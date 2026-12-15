@@ -8,7 +8,7 @@
   --pswp-error-text-color: var(--on-media-scrim);
 
   .pswp__button--arrow {
-    top: var(--lightbox-picture-middle, 50%);
+    top: 50%;
     width: var(--tap-target);
     height: var(--tap-target);
     margin-top: calc(var(--tap-target) / -2);

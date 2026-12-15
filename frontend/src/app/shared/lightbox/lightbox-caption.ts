@@ -18,7 +18,7 @@ export type CaptionSource = (index: number) => LightboxCaption | null;
 
 const REMEASURE_EVENTS = ['resize', 'loadComplete'] as const;
 const HIDDEN: CaptionPlacement = { kind: 'hidden' };
-const MAX_RESERVED_SHARE = 1 / 3;
+const MAX_CAPTION_SHARE = 1 / 6;
 
 export function placeCaption(view: CaptionView): CaptionPlacement {
   if (view.zoomedPastFit) {
@@ -66,7 +66,7 @@ function fillCaption(element: HTMLElement, caption: LightboxCaption | null): voi
   element.replaceChildren(...(caption ?? []).map((node) => node.cloneNode(true)));
 }
 
-/** Fits each picture above its caption: a slide's caption is measured off-screen, once per width. */
+/** Keeps a caption's height free below its picture, and above it too so every picture has the same middle. */
 class CaptionRoom {
   private readonly heights = new Map<string, number>();
   private measurer: HTMLElement | null = null;
@@ -78,8 +78,8 @@ class CaptionRoom {
 
   reserveFor(index: number, viewport: Point): Padding {
     const height = this.findHeight(index, viewport.x) ?? 0;
-    const bottom = height <= viewport.y * MAX_RESERVED_SHARE ? height : 0;
-    return { top: 0, right: 0, bottom, left: 0 };
+    const room = height <= viewport.y * MAX_CAPTION_SHARE ? height : 0;
+    return { top: room, right: 0, bottom: room, left: 0 };
   }
 
   private findHeight(index: number, viewportWidth: number): number | null {

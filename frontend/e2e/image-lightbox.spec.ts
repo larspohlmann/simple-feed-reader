@@ -1,4 +1,4 @@
-import { test, expect, Locator, Page } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 import { signInWithLayout } from './support/auth';
 import { sizedSvg } from './support/images';
 import { entryWire, stubOneArticle } from './support/reader';
@@ -64,10 +64,9 @@ async function currentPictureBox(page: Page): Promise<{ y: number; height: numbe
   });
 }
 
-async function distanceFromPictureMiddle(page: Page, arrow: Locator): Promise<number> {
+async function distanceFromViewportMiddle(page: Page): Promise<number> {
   const picture = await currentPictureBox(page);
-  const button = (await arrow.boundingBox())!;
-  return Math.abs(button.y + button.height / 2 - (picture.y + picture.height / 2));
+  return Math.abs(picture.y + picture.height / 2 - DESKTOP.height / 2);
 }
 
 test.describe('Image lightbox', () => {
@@ -89,22 +88,29 @@ test.describe('Image lightbox', () => {
     expect(captionBox!.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height - 1);
   });
 
-  test('centres the arrows on each picture, however long its caption', async ({ page }) => {
+  test('keeps pictures and arrows at one height, however long the caption', async ({ page }) => {
     expect(await signInWithLayout(page, 'list')).toBe(true);
-    const longCaption = 'A caption long enough to wrap over several lines. '.repeat(12);
+    const longCaption = 'A caption long enough to wrap over several lines. '.repeat(8);
     const pictures = await openArticle(page, BODY.replace('First caption', longCaption));
     await pictures.first().click();
 
     const lightbox = page.locator('.app-lightbox');
+    const caption = lightbox.locator('.app-lightbox-caption');
     const next = lightbox.locator('.pswp__button--arrow--next');
-    await expect.poll(() => distanceFromPictureMiddle(page, next)).toBeLessThanOrEqual(1);
-    expect((await lightbox.locator('.app-lightbox-caption').boundingBox())!.height).toBeGreaterThan(
-      60,
-    );
+    await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
+    await expect(caption).not.toHaveClass(/overlay/);
+    const longCaptionBox = (await caption.boundingBox())!;
+    const pictureBox = await currentPictureBox(page);
+    expect(longCaptionBox.height).toBeGreaterThan(60);
+    expect(longCaptionBox.y).toBeGreaterThanOrEqual(pictureBox.y + pictureBox.height - 1);
+    const nextBox = (await next.boundingBox())!;
 
     await next.click();
-    const previous = lightbox.locator('.pswp__button--arrow--prev');
-    await expect.poll(() => distanceFromPictureMiddle(page, previous)).toBeLessThanOrEqual(1);
+    await expect(caption).toHaveText('Second title');
+    await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
+    const previousBox = (await lightbox.locator('.pswp__button--arrow--prev').boundingBox())!;
+    expect(previousBox.y).toBe(nextBox.y);
+    expect(nextBox.y + nextBox.height / 2).toBeCloseTo(DESKTOP.height / 2, 0);
   });
 
   test('opens a body picture at the versions its data-srcset lists', async ({ page }) => {

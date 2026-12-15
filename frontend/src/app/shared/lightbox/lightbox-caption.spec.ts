@@ -54,7 +54,6 @@ describe('registerCaptionElement', () => {
     index: 0,
     pan: { x: 0, y: bottom - 400 * zoomLevel },
     height: 400,
-    panAreaSize: { x: 1000, y: 800 },
     currZoomLevel: zoomLevel,
     zoomLevels: { initial: 1 },
     content: { element: document.createElement('img') },
@@ -228,11 +227,12 @@ describe('registerCaptionElement', () => {
     expect(caption.classList).toContain('hidden');
   });
 
-  describe('reserves room for the caption under the picture', () => {
+  describe('reserves the caption height above and below the picture', () => {
     const viewport = { x: 1000, y: 900 };
     const captionHeights = new Map([
       ['A cat', 60],
-      ['A long story', 400],
+      ['Just a sixth', 150],
+      ['A long story', 151],
     ]);
     let measured: jest.SpyInstance<number, []>;
 
@@ -248,39 +248,40 @@ describe('registerCaptionElement', () => {
       measured.mockRestore();
     });
 
-    const reservedBottom = (photoSwipe: FakePhotoSwipe, index: number, size = viewport) =>
+    const reservedRoom = (photoSwipe: FakePhotoSwipe, index: number, size = viewport) =>
       photoSwipe.options.paddingFn?.(size, {}, index);
 
-    it('reserves the slide caption height at the bottom', () => {
+    it('reserves it on both sides, so every picture keeps the same middle', () => {
       const photoSwipe = openWith(['A cat', null]);
 
-      expect(reservedBottom(photoSwipe, 0)).toEqual({ top: 0, right: 0, bottom: 60, left: 0 });
-      expect(reservedBottom(photoSwipe, 1)).toMatchObject({ bottom: 0 });
+      expect(reservedRoom(photoSwipe, 0)).toEqual({ top: 60, right: 0, bottom: 60, left: 0 });
+      expect(reservedRoom(photoSwipe, 1)).toMatchObject({ top: 0, bottom: 0 });
     });
 
     it('measures off-screen, leaving the shown caption alone', () => {
       const photoSwipe = openWith(['First', 'A cat']);
 
-      reservedBottom(photoSwipe, 1);
+      reservedRoom(photoSwipe, 1);
 
       expect(photoSwipe.uiElement('caption').textContent).toBe('First');
     });
 
-    it('reserves nothing for a caption taller than a third of the viewport', () => {
-      const photoSwipe = openWith(['A long story']);
+    it('reserves nothing for a caption taller than a sixth of the viewport', () => {
+      const photoSwipe = openWith(['Just a sixth', 'A long story']);
 
-      expect(reservedBottom(photoSwipe, 0)).toMatchObject({ bottom: 0 });
+      expect(reservedRoom(photoSwipe, 0)).toMatchObject({ top: 150, bottom: 150 });
+      expect(reservedRoom(photoSwipe, 1)).toMatchObject({ top: 0, bottom: 0 });
     });
 
     it('measures a caption once per viewport width', () => {
       const photoSwipe = openWith(['A cat']);
       measured.mockClear();
 
-      reservedBottom(photoSwipe, 0);
-      reservedBottom(photoSwipe, 0);
+      reservedRoom(photoSwipe, 0);
+      reservedRoom(photoSwipe, 0);
       expect(measured).toHaveBeenCalledTimes(1);
 
-      reservedBottom(photoSwipe, 0, { x: 400, y: 900 });
+      reservedRoom(photoSwipe, 0, { x: 400, y: 900 });
       expect(measured).toHaveBeenCalledTimes(2);
     });
   });

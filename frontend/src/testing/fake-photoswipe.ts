@@ -8,7 +8,6 @@ export interface FakeSlide {
   readonly index: number;
   readonly pan: { readonly x: number; readonly y: number };
   readonly height: number;
-  readonly panAreaSize: { readonly x: number; readonly y: number };
   readonly currZoomLevel: number;
   readonly zoomLevels: { readonly initial: number };
   readonly content: { readonly element: HTMLElement | undefined };
