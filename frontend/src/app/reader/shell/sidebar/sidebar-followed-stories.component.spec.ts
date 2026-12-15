@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { Router, provideRouter } from '@angular/router';
+import { aFollowedStory } from '../../../../testing/entry-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { LayoutService } from '../../layout.service';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
@@ -10,15 +11,8 @@ import { storyRootState } from '../../trending/story';
 import { SidebarFollowedStoriesComponent } from './sidebar-followed-stories.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 
-const story = (id: number, over: Partial<FollowedStoryDto> = {}): FollowedStoryDto => ({
-  id,
-  headline: `Headline ${id}`,
-  newCount: 0,
-  unreadCount: 0,
-  quiet: false,
-  lastJoinedAt: '2026-11-16T10:00:00+00:00',
-  ...over,
-});
+const story = (id: number, over: Partial<FollowedStoryDto> = {}): FollowedStoryDto =>
+  aFollowedStory({ id, headline: `Headline ${id}`, ...over });
 
 describe('SidebarFollowedStoriesComponent (#2128)', () => {
   const unfollow = jest.fn();

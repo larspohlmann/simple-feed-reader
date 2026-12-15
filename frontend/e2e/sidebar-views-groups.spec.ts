@@ -4,6 +4,7 @@ import type { LabelTalliesResponse } from '../src/app/reader/labels/labels.model
 import type { FollowedStoriesResponseDto } from '../src/app/reader/trending/trending.models';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { aSubscription } from '../src/testing/subscription-testing';
+import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
 import { expectNear, measureToken } from './support/first-line';
 import { savedSearchWire, stubOneFeedReader, subscriptionsJson } from './support/reader';
@@ -35,17 +36,7 @@ const LABELS: LabelTalliesResponse = {
 };
 
 const FOLLOWED: FollowedStoriesResponseDto = {
-  stories: [
-    {
-      id: 9,
-      headline: 'A followed story',
-      newCount: 120,
-      unreadEntryIds: [1, 2, 3],
-      quiet: false,
-      lastJoinedAt: '2026-11-18T07:00:00Z',
-    },
-  ],
-  nextBuildDueAt: null,
+  stories: [aFollowedStoryWire({ id: 9, newCount: 120, unreadEntryIds: [1, 2, 3] })],
 };
 
 /** Every view the groups can show, or none of the optional ones. */
@@ -80,8 +71,7 @@ async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views):
   );
   await page.route(
     (url) => url.pathname === '/api/trending/followed',
-    (route) =>
-      route.fulfill({ json: everyView ? FOLLOWED : { stories: [], nextBuildDueAt: null } }),
+    (route) => route.fulfill({ json: everyView ? FOLLOWED : { stories: [] } }),
   );
   await stubAccountProfile(
     page,

@@ -3,11 +3,8 @@
 
 :host {
   @include count-badge.disc(calc(var(--icon-sm) - var(--space-0)));
-  @include row.chevron-badge;
+  @include row.corner-badge;
 
-  top: calc(-1 * var(--space-1));
-  right: calc(-1 * var(--space-1));
-  left: auto;
   padding: 0 var(--space-0);
   background: var(--border);
   box-shadow: none;

@@ -210,7 +210,7 @@ export async function stubTrending(page: Page): Promise<void> {
   );
   await page.route(
     (url) => url.pathname === '/api/trending/followed',
-    (route) => route.fulfill({ json: { stories: [], nextBuildDueAt: null } }),
+    (route) => route.fulfill({ json: { stories: [] } }),
   );
 }
 

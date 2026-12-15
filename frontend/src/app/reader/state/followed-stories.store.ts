@@ -77,6 +77,12 @@ export class FollowedStoriesStore {
     if (this.loads.isStale()) this.load();
   }
 
+  /** After a read, which moves no count for a reader who follows nothing. */
+  recountUnread(): void {
+    if (this.answered() && this.followed().length === 0) return;
+    this.load();
+  }
+
   private clear(): void {
     this.loads.forget();
     this.followed.set([]);

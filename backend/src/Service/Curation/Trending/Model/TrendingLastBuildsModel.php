@@ -47,20 +47,6 @@ final readonly class TrendingLastBuildsModel
         return $this->activeFeedCountByWindow[$window->value] ?? 0;
     }
 
-    /** Null while the window was never built: it is due now. */
-    public function computeDueAt(TrendingWindow $window): ?\DateTimeImmutable
-    {
-        return $this->findBuiltAt($window)?->modify(\sprintf('+%d seconds', $window->rebuildIntervalSeconds()));
-    }
-
-    /** A ticking window may change at its next tick, any other at its next build; null while one was never built. */
-    public function computeNextBuildDueAt(): ?\DateTimeImmutable
-    {
-        $nextChanges = array_map($this->computeNextChangeAt(...), TrendingWindow::cases());
-
-        return \in_array(null, $nextChanges, true) ? null : min($nextChanges);
-    }
-
     /** The last build's duration, or the window's estimate when it was never built. */
     public function expectedDurationMilliseconds(TrendingWindow $window): int
     {
@@ -72,15 +58,5 @@ final readonly class TrendingLastBuildsModel
     {
         return $this->tickDurationMillisecondsByWindow[TrendingWindow::Day->value]
             ?? TrendingWindow::Day->firstTickEstimateMilliseconds();
-    }
-
-    private function computeNextChangeAt(TrendingWindow $window): ?\DateTimeImmutable
-    {
-        $tickSeconds = $window->tickIntervalSeconds();
-        if ($tickSeconds === null) {
-            return $this->computeDueAt($window);
-        }
-
-        return $this->findUpdatedAt($window)?->modify(\sprintf('+%d seconds', $tickSeconds));
     }
 }

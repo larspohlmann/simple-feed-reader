@@ -9,14 +9,10 @@ use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\Subscription;
-use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
-use App\Repository\TrendingSnapshotRepository;
-use App\Service\Curation\Trending\Model\StoryMatchModel;
-use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\TrendingFixtures;
@@ -87,30 +83,6 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
             [[$unread->requireId()], []],
             array_column($this->followedStories(), 'unreadEntryIds'),
         );
-    }
-
-    public function testTheFollowedListSaysWhenTheNextBuildIsDue(): void
-    {
-        $reader = $this->signInAsOwner('follow-next-build@example.com');
-        foreach ([TrendingWindow::Day, TrendingWindow::Week] as $window) {
-            $this->snapshots()->recordSnapshot(new TrendingBuildReportModel(
-                $reader->requireId(),
-                $window,
-                new \DateTimeImmutable('2031-05-14 09:50:00', new \DateTimeZone('UTC')),
-                0,
-                0,
-                0,
-                1,
-                1,
-                new StoryMatchModel([], [], 0),
-                0,
-            ));
-        }
-
-        $this->client->request('GET', '/api/trending/followed');
-
-        self::assertResponseIsSuccessful();
-        self::assertSame('2031-05-14T09:55:00+00:00', $this->payload($this->client)['nextBuildDueAt']);
     }
 
     public function testFollowingTwiceKeepsTheFirstVisit(): void
@@ -507,14 +479,6 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         self::assertIsNumeric($count);
 
         return (int) $count;
-    }
-
-    private function snapshots(): TrendingSnapshotRepository
-    {
-        $repository = $this->entityManager()->getRepository(TrendingSnapshot::class);
-        self::assertInstanceOf(TrendingSnapshotRepository::class, $repository);
-
-        return $repository;
     }
 
     /** @return array{Feed, Feed, Feed, Feed, Feed, Feed} four article feeds and two social accounts the reader follows */

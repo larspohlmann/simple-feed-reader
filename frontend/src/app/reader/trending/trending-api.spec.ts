@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../core/api';
-import { aStory } from '../../../testing/entry-testing';
+import { aFollowedStoryWire, aStory } from '../../../testing/entry-testing';
 import { ListPage } from '../state/list-page';
 import { TrendingApi } from './trending-api';
 import { FollowedStoriesResponseDto } from './trending.models';
@@ -86,17 +86,7 @@ describe('TrendingApi (#2017)', () => {
   });
 
   it("reads the reader's followed stories (#2128)", () => {
-    const followed = {
-      stories: [
-        {
-          id: 3,
-          headline: 'Storm',
-          newCount: 2,
-          quiet: false,
-          lastJoinedAt: '2026-11-16T07:00:00+00:00',
-        },
-      ],
-    };
+    const followed = { stories: [aFollowedStoryWire({ id: 3, newCount: 2, unreadEntryIds: [8] })] };
     let answer: FollowedStoriesResponseDto | undefined;
     api.followed().subscribe((stories) => (answer = stories));
     const request = ctrl.expectOne('https://api.test/api/trending/followed');

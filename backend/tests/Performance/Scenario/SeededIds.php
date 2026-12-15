@@ -29,15 +29,11 @@ final readonly class SeededIds
     /** @return list<int> */
     public function findOtherUserIds(int $userId): array
     {
-        $ids = $this->connection->fetchFirstColumn(
+        return $this->requireIds(
             'SELECT id FROM app_user WHERE id <> :userId ORDER BY id',
             ['userId' => $userId],
+            'other user',
         );
-        if ($ids === []) {
-            throw new \LogicException('The dataset holds no user other than ' . $userId . '.');
-        }
-
-        return array_map(self::toId(...), $ids);
     }
 
     public function findParentTagId(int $userId): int
@@ -55,32 +51,24 @@ final readonly class SeededIds
     /** @return list<int> */
     public function findSavedSearchIds(int $userId): array
     {
-        $ids = $this->connection->fetchFirstColumn(
+        return $this->requireIds(
             'SELECT id FROM saved_search WHERE user_id = :userId ORDER BY id',
             ['userId' => $userId],
+            'saved search',
         );
-        if ($ids === []) {
-            throw new \LogicException('The dataset holds no saved search for user ' . $userId . '.');
-        }
-
-        return array_map(self::toId(...), $ids);
     }
 
     /** @return non-empty-list<int> */
     public function findBusiestStoryIds(int $userId, int $count): array
     {
-        $ids = $this->connection->fetchFirstColumn(
+        return $this->requireIds(
             'SELECT story.id FROM trending_story story'
             . ' JOIN trending_story_entry member ON member.story_id = story.id'
             . ' WHERE story.user_id = :userId'
             . ' GROUP BY story.id ORDER BY COUNT(*) DESC, story.id LIMIT ' . $count,
             ['userId' => $userId],
+            'trending story',
         );
-        if ($ids === []) {
-            throw new \LogicException('The dataset holds no trending story for user ' . $userId . '.');
-        }
-
-        return array_map(self::toId(...), $ids);
     }
 
     public function findFirstTrendingStoryId(int $userId): int
@@ -232,6 +220,21 @@ final readonly class SeededIds
         }
 
         return $ids;
+    }
+
+    /**
+     * @param array<string, int> $parameters
+     *
+     * @return non-empty-list<int>
+     */
+    private function requireIds(string $sql, array $parameters, string $description): array
+    {
+        $ids = $this->connection->fetchFirstColumn($sql, $parameters);
+        if ($ids === []) {
+            throw new \LogicException('The dataset holds no ' . $description . '.');
+        }
+
+        return array_map(self::toId(...), $ids);
     }
 
     /** @param array<string, int> $parameters */

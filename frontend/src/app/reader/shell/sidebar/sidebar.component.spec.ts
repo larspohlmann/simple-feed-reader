@@ -24,6 +24,7 @@ import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../mo
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
 import { TrendingUnopened } from '../../trending/trending.models';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
+import { aFollowedStory } from '../../../../testing/entry-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { LayoutService } from '../../layout.service';
 import { SidebarVisibilityService } from '../sidebar-visibility.service';
@@ -305,9 +306,7 @@ describe('SidebarComponent', () => {
         model: 'model',
         capabilities: null,
       });
-      fixture.componentRef.setInput('followedStories', [
-        { id: 1, headline: 'Story', newCount: 0, unreadCount: 0, quiet: false, lastJoinedAt: 'x' },
-      ]);
+      fixture.componentRef.setInput('followedStories', [aFollowedStory()]);
       fixture.detectChanges();
       const [first, second] = groups(fixture.nativeElement as HTMLElement);
 

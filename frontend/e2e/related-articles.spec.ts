@@ -1,5 +1,5 @@
 import { test, expect, Locator, Page, Route } from '@playwright/test';
-import { aLinkCard } from '../src/testing/entry-testing';
+import { aFollowedStoryWire, aLinkCard } from '../src/testing/entry-testing';
 import type { EntryDto } from '../src/app/reader/models';
 import type { ReadingLayout } from '../src/app/reader/reading-layout.service';
 import { nextFrames, settleAnimations } from './support/animations';
@@ -431,17 +431,7 @@ test.describe('Related articles (#2919)', () => {
         (route) =>
           route.fulfill({
             json: {
-              stories: [
-                {
-                  id: STORY_ID,
-                  headline: 'The harbour bridge story',
-                  newCount: 0,
-                  unreadEntryIds: [],
-                  quiet: false,
-                  lastJoinedAt: '2026-08-01T12:00:00+00:00',
-                },
-              ],
-              nextBuildDueAt: null,
+              stories: [aFollowedStoryWire({ id: STORY_ID, headline: 'The harbour bridge story' })],
             },
           }),
       );

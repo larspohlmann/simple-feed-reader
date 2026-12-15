@@ -82,7 +82,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
           currentSelection as Signal<Selection>,
         ),
         { provide: SavedSearchesStore, useValue: { load: jest.fn() } },
-        { provide: FollowedStoriesStore, useValue: { load: jest.fn() } },
+        { provide: FollowedStoriesStore, useValue: { recountUnread: jest.fn() } },
         { provide: EntryRowCache, useValue: { markHiddenLocally: jest.fn() } },
       ],
     });
@@ -165,7 +165,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
 
     expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(SavedSearchesStore).load).not.toHaveBeenCalled();
-    expect(TestBed.inject(FollowedStoriesStore).load).not.toHaveBeenCalled();
+    expect(TestBed.inject(FollowedStoriesStore).recountUnread).not.toHaveBeenCalled();
   });
 
   it('marks a feed group read through the mark-read endpoint', () => {
@@ -285,7 +285,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
           signal<Selection>({ kind: 'all', unread: true }) as Signal<Selection>,
         ),
         { provide: SavedSearchesStore, useValue: { load: jest.fn() } },
-        { provide: FollowedStoriesStore, useValue: { load: jest.fn() } },
+        { provide: FollowedStoriesStore, useValue: { recountUnread: jest.fn() } },
         { provide: EntryRowCache, useValue: { markHiddenLocally: jest.fn() } },
       ],
     });
@@ -306,7 +306,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
     expect(preferences.confirmMarkRead()).toBe(true);
     expect(showToast).not.toHaveBeenCalled();
     expect(TestBed.inject(SavedSearchesStore).load).toHaveBeenCalledTimes(1);
-    expect(TestBed.inject(FollowedStoriesStore).load).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(FollowedStoriesStore).recountUnread).toHaveBeenCalledTimes(1);
   });
 
   it('turns the confirmation off when the user confirms for good', () => {
@@ -326,7 +326,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
 
     expect(markEntriesRead).toHaveBeenCalledWith([1, 2]);
     expect(TestBed.inject(SavedSearchesStore).load).toHaveBeenCalledTimes(1);
-    expect(TestBed.inject(FollowedStoriesStore).load).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(FollowedStoriesStore).recountUnread).toHaveBeenCalledTimes(1);
     expect(preferences.confirmMarkRead()).toBe(false);
   });
 

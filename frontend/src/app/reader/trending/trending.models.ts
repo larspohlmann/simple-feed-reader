@@ -61,7 +61,6 @@ export interface FollowedStoryWire {
 
 export interface FollowedStoriesResponseDto {
   stories: FollowedStoryWire[];
-  nextBuildDueAt: string | null;
 }
 
 /** A Trending story's page (#2128, #2329): `newEntryIds` are its rows whose `joinedAt` is after `lastOpenedAt`,

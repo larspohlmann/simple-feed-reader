@@ -241,5 +241,6 @@ describe('BulkSubscriptionActions', () => {
 
     expect(reloadSubscriptions).toHaveBeenCalled();
     expect(reloadLabels).toHaveBeenCalledTimes(1);
+    http.expectOne(`${BASE}/api/trending/followed`).flush({ stories: [] });
   });
 });
