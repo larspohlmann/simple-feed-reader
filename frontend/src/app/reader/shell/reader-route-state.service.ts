@@ -39,7 +39,6 @@ export class ReaderRouteState {
   private readonly preferences = inject(PreferencesService);
   private readonly offlineReading = inject(OfflineReading);
   private readonly trail = inject(RelatedTrail);
-  private readonly requested = new Set<number>();
 
   private readonly queryParameters = toSignal(this.route.queryParamMap, {
     initialValue: convertToParamMap({}),
@@ -97,8 +96,12 @@ export class ReaderRouteState {
     effect(() => {
       const id = this.entryId();
       const entries = this.entries();
+      untracked(() => this.fetchUnlistedEntry(id, entries));
+    });
+    effect(() => {
+      const entries = this.entries();
       const kept = this.keptEntryIds();
-      untracked(() => this.fetchUnlistedEntry(id, entries, kept));
+      untracked(() => entries.releaseUnlistedExcept(kept));
     });
     // Waits for the account, whose stored window a bare Trending link opens; only the
     // account's own switch, never a stale device cache, may take Trending out of the URL.
@@ -126,27 +129,16 @@ export class ReaderRouteState {
     });
   }
 
-  private fetchUnlistedEntry(
-    id: number | null,
-    entries: EntriesStore,
-    kept: ReadonlySet<number>,
-  ): void {
-    entries.releaseUnlistedExcept(kept);
-    if (id == null || isListed(entries, id) || entries.entry(id) || this.requested.has(id)) return;
+  private fetchUnlistedEntry(id: number | null, entries: EntriesStore): void {
+    if (id == null || isListed(entries, id) || entries.entry(id)) return;
     const adoptState = this.rows.detailStateAdopter(id);
-    this.requested.add(id);
     this.api.entry(id).subscribe({
-      // Kept-guarded: a slow answer for an abandoned deep link must not replace the entry now open.
       next: (response) => {
-        this.requested.delete(id);
         if (!this.keptEntryIds().has(id)) return;
         entries.holdUnlisted(response.entry, adoptState);
         this.bodyService.seed(response.entry.id, response.entry, response.aiSummary);
       },
-      error: () => {
-        this.requested.delete(id);
-        void this.holdStoredEntry(id, entries, adoptState);
-      },
+      error: () => void this.holdStoredEntry(id, entries, adoptState),
     });
   }
 

@@ -37,6 +37,16 @@ describe('ReaderRouteState', () => {
     releaseUnlistedExcept: jest.Mock;
   };
   let held: Map<number, EntryDto>;
+  let cover: ReturnType<typeof signal<{ context: { entries: unknown } } | null>>;
+  const aStore = (store: Map<number, EntryDto>): typeof entries => ({
+    entries: signal<EntryDto[]>([]),
+    entry: jest.fn((id: number) => store.get(id) ?? null),
+    holdUnlisted: jest.fn((entry: EntryDto) => store.set(entry.id, entry)),
+    releaseUnlisted: jest.fn(() => store.clear()),
+    releaseUnlistedExcept: jest.fn((ids: ReadonlySet<number>) => {
+      for (const id of [...store.keys()]) if (!ids.has(id)) store.delete(id);
+    }),
+  });
   let chain: ReturnType<typeof signal<readonly TrailStop[]>>;
   let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let entryRequest: jest.Mock;
@@ -53,15 +63,8 @@ describe('ReaderRouteState', () => {
     chain = signal<readonly TrailStop[]>([{ entry: '514-stored', link: null }]);
     queryParams = new BehaviorSubject(convertToParamMap({ entry: '514-stored' }));
     entryRequest = jest.fn(() => detailAnswer);
-    entries = {
-      entries: signal<EntryDto[]>([]),
-      entry: jest.fn((id: number) => held.get(id) ?? null),
-      holdUnlisted: jest.fn((entry: EntryDto) => held.set(entry.id, entry)),
-      releaseUnlisted: jest.fn(() => held.clear()),
-      releaseUnlistedExcept: jest.fn((ids: ReadonlySet<number>) => {
-        for (const id of [...held.keys()]) if (!ids.has(id)) held.delete(id);
-      }),
-    };
+    entries = aStore(held);
+    cover = signal(null);
     seed = jest.fn();
     findEntry = jest.fn(async (id: number) => (id === 514 ? STORED : null));
     findBody = jest.fn(async (id: number) =>
@@ -83,7 +86,7 @@ describe('ReaderRouteState', () => {
         { provide: EntryRowCache, useValue: { detailStateAdopter: jest.fn(() => adoptState) } },
         { provide: RelatedTrail, useValue: { chain } },
         { provide: EntriesStore, useValue: entries },
-        { provide: ListCover, useValue: { list: signal(null) } },
+        { provide: ListCover, useValue: { list: cover } },
         {
           provide: ListPreferences,
           useValue: {
@@ -205,6 +208,21 @@ describe('ReaderRouteState', () => {
       slow.next(answer(7));
 
       expect(entries.entry(7)).not.toBeNull();
+    });
+
+    it('asks again for the open article when the list cover switches to another store', () => {
+      const slow = new Subject<EntryDetailResponse>();
+      const layerHeld = new Map<number, EntryDto>();
+      const layer = aStore(layerHeld);
+      entryRequest.mockImplementation(() => slow);
+      openAt(7);
+
+      cover.set({ context: { entries: layer } });
+      TestBed.tick();
+      slow.next(answer(7));
+
+      expect(entryRequest.mock.calls.filter(([id]) => id === 7)).toHaveLength(2);
+      expect(layerHeld.has(7)).toBe(true);
     });
 
     it('drops the slow answer of an article that is not in the chain', () => {
