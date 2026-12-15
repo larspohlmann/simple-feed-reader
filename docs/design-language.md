@@ -2342,6 +2342,9 @@ contained ancestor (#100).
 
 **A full-screen article takes the page from the list (#2038).** The shell's `PageScrollOwner`
 keeps one page and a stack of layers (`appPageLayer`: the list column, each `.article-overlay`).
+Each article of a related chain is a layer of its own, and so is a link page opened over one, so
+back uncovers the article beneath with its offset and open section as they were (#2969). A covered
+article is quiet: its players stop and nothing in it autoplays.
 The top layer is in the flow and owns the document's offset; every layer beneath carries
 `.page-pinned` (`position: fixed` in the list column's box, shifted up by `--page-pin-top`), so
 it looks exactly as it did, and its `PageScrollHost` reports the pin, hears no scroll and moves
