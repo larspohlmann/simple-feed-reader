@@ -10,6 +10,15 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.6] - 2026-12-15
+
+## What's Changed
+* fix(#2995): check for a new version when the app is resumed by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2996
+* fix(#2997): show the new frontend after an update installed in the settings by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2998
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.5...v1.13.6
+
 ## [v1.13.5] - 2026-12-15
 
 ## What's Changed
