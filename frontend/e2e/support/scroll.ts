@@ -42,7 +42,8 @@ export interface TouchPoint {
   readonly y: number;
 }
 
-/** A one-finger drag on the first match of `selector`, from `from` through `to`, not yet lifted. */
+/** A one-finger drag on the first match of `selector`, from `from` through `to`, not yet lifted.
+ *  Plain events, as Playwright's WebKit lets no page construct a `Touch`. */
 export async function touchDrag(
   page: Page,
   selector: string,
@@ -55,10 +56,9 @@ export async function touchDrag(
     .evaluate(
       (target, points) => {
         const fire = (type: string, point: { x: number; y: number }): void => {
-          const touch = new Touch({ identifier: 1, target, clientX: point.x, clientY: point.y });
-          target.dispatchEvent(
-            new TouchEvent(type, { bubbles: true, cancelable: true, touches: [touch] }),
-          );
+          const touch = { identifier: 1, target, clientX: point.x, clientY: point.y };
+          const event = new Event(type, { bubbles: true, cancelable: true });
+          target.dispatchEvent(Object.assign(event, { touches: [touch] }));
         };
         const midway = {
           x: (points.from.x + points.to.x) / 2,
@@ -77,6 +77,8 @@ export async function liftTouch(page: Page, selector: string): Promise<void> {
     .locator(selector)
     .first()
     .evaluate((target) =>
-      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] })),
+      target.dispatchEvent(
+        Object.assign(new Event('touchend', { bubbles: true }), { touches: [] }),
+      ),
     );
 }
