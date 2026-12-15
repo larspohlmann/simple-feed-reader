@@ -2,6 +2,8 @@ import { Signal, inject, signal } from '@angular/core';
 
 /** The class a pinned layer carries; the reader shell's stylesheet fixes it in place. */
 export const PAGE_PINNED_CLASS = 'page-pinned';
+/** The class a pinned layer carries while it is hidden beneath another, or on its way out. */
+export const PAGE_COVERED_CLASS = 'page-covered';
 /** The class a layer keeps once a layer has covered it: its slide-in is over and never runs again (#2788). */
 export const PAGE_ENTERED_CLASS = 'page-entered';
 /** The class a layer carries while a gesture moves it; the layers pinned beneath it are painted then. */
@@ -51,6 +53,7 @@ export class PageLayer {
       this.element.classList.add(PAGE_PINNED_CLASS, PAGE_ENTERED_CLASS);
     }
     this.hold(top);
+    this.element.classList.add(PAGE_COVERED_CLASS);
     this.coveredState.set(true);
   }
 
@@ -58,11 +61,17 @@ export class PageLayer {
     if (this.top !== null) this.hold(top);
   }
 
+  /** On top again, though still pinned until `unpin()`. */
+  uncover(): void {
+    this.element.classList.remove(PAGE_COVERED_CLASS);
+    this.coveredState.set(false);
+  }
+
   /** Back into the flow; returns the offset the page must take in the same task. */
   unpin(): number {
     const top = this.pinnedTop;
     this.top = null;
-    this.coveredState.set(false);
+    this.uncover();
     this.element.classList.remove(PAGE_PINNED_CLASS);
     this.element.style.removeProperty(PAGE_PIN_TOP);
     return top;

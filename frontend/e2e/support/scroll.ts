@@ -90,3 +90,27 @@ export const BACK_DRAG_PX = 240;
 export async function dragBack(page: Page, selector: string): Promise<void> {
   await touchDrag(page, selector, { x: 20, y: 200 }, { x: 20 + BACK_DRAG_PX, y: 210 });
 }
+
+/** Runs `back` and collects where `selector`'s `edge` is in each frame while the uncovered layer is still pinned. */
+export async function edgeWhileUncovering(
+  page: Page,
+  { selector, edge }: { selector: string; edge: 'top' | 'left' },
+  back: () => Promise<unknown>,
+): Promise<number[]> {
+  const positions = page.evaluate(
+    ({ selector, edge }) =>
+      new Promise<number[]>((resolve) => {
+        const seen: number[] = [];
+        const sample = (): void => {
+          const uncovered = document.querySelector('.main > .page-pinned:not(.page-covered)');
+          if (uncovered) seen.push(document.querySelector(selector)!.getBoundingClientRect()[edge]);
+          if (!uncovered && seen.length > 0) resolve(seen);
+          else requestAnimationFrame(sample);
+        };
+        sample();
+      }),
+    { selector, edge },
+  );
+  await back();
+  return positions;
+}

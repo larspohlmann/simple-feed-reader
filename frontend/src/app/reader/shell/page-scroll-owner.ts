@@ -28,6 +28,7 @@ export class PageScrollOwner {
   }
 
   enter(layer: PageLayer): void {
+    this.offsetHold.release();
     const beneath = this.layers.at(-1);
     this.layers.push(layer);
     this.markOverlaid();
@@ -41,6 +42,7 @@ export class PageScrollOwner {
   /** Pins the leaver so its leave animation plays in place, and gives the page back to the
    *  layer beneath at its offset, all before the next paint. */
   leave(layer: PageLayer): void {
+    this.offsetHold.release();
     const index = this.layers.indexOf(layer);
     if (index === -1) return;
     const onTop = index === this.layers.length - 1;
@@ -50,8 +52,21 @@ export class PageScrollOwner {
     const from = this.page.scrollTop;
     layer.pinAt(from);
     const beneath = this.layers.at(-1);
-    if (!beneath) return;
-    this.offsetHold.handOff({ from, to: beneath.unpin() });
+    if (beneath) this.giveBackTo(beneath, from);
+  }
+
+  /** The layer stays pinned until the offset holds: iOS WebKit blanks one that joins the flow in the
+   *  frame the page is scrolled (#2969). Pinned it has no height, so its container reserves it. */
+  private giveBackTo(layer: PageLayer, from: number): void {
+    const container = layer.element.parentElement;
+    const to = layer.pinnedTop;
+    layer.uncover();
+    container?.style.setProperty('min-height', `${layer.element.offsetHeight}px`);
+    this.offsetHold.handOff({ from, to }, () => {
+      const top = layer.unpin();
+      container?.style.removeProperty('min-height');
+      if (top !== to) this.page.scrollTop = top;
+    });
   }
 
   private remPx(): number {

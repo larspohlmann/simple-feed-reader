@@ -161,6 +161,12 @@ app-reader-header.hidden {
   width: var(--list-column-width, 100%);
 }
 
+/* On top again in the split view, a layer keeps its column, or the reader pane would slide into it. */
+.main.split > .page-pinned:not(.page-covered) {
+  position: relative;
+  top: auto;
+}
+
 .article-overlay.article-leave {
   pointer-events: none;
   animation: none;
@@ -241,7 +247,7 @@ app-reader-header.hidden {
    scroll (#2459); merely hidden, its rows cost iOS ~200 ms a frame under a touch scroll (#2692).
    Back only while the layer directly above slides or is dragged (#2536). A transition, not an
    animation: an animation replays `article-enter` on unpinning (#2527). */
-.main > .page-pinned:not(.article-leave, :has(+ .page-moving)) {
+.main > .page-covered:not(.article-leave, :has(+ .page-moving)) {
   display: none;
   transition: display 0s $layer-slide allow-discrete;
 }

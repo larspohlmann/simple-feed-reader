@@ -1,5 +1,5 @@
 import { Signal, afterRenderEffect } from '@angular/core';
-import { PAGE_PINNED_CLASS } from '../../shared/scroll-host/page-layer';
+import { PAGE_COVERED_CLASS } from '../../shared/scroll-host/page-layer';
 
 /** When the sidebar collapses, focus the "Show sidebar" button so a keyboard user who clicked "Hide
  *  sidebar" is not dropped to `<body>`. Armed only once the sidebar has been visible, so the very
@@ -23,6 +23,6 @@ export function focusShowSidebarButtonOnCollapse(
 
 function visibleButton(shell: HTMLElement): HTMLButtonElement | undefined {
   return [...shell.querySelectorAll<HTMLButtonElement>('.sidebar-show')].find(
-    (button) => button.closest(`.${PAGE_PINNED_CLASS}`) === null,
+    (button) => button.closest(`.${PAGE_COVERED_CLASS}`) === null,
   );
 }

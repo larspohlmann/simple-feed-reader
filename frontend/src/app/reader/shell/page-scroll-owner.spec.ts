@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { PAGE_LEAD_REM, PAGE_OVERLAID_CLASS, PageScrollOwner } from './page-scroll-owner';
-import { PAGE_LEAD, PageLayer } from '../../shared/scroll-host/page-layer';
+import { PAGE_COVERED_CLASS, PAGE_LEAD, PageLayer } from '../../shared/scroll-host/page-layer';
 import { LayoutService } from '../layout.service';
+import { HOLD_MS } from './page-offset-hold';
 import {
   restorePageScroll,
   stubPageHeight,
@@ -52,6 +53,7 @@ describe('PageScrollOwner', () => {
   }
 
   const state = (layer: PageLayer): string => (layer.pinned ? 'pinned' : 'in flow');
+  const takeThePage = (type = 'touchstart'): boolean => window.dispatchEvent(new Event(type));
 
   it('leaves the first layer in the flow and the page where it is', () => {
     page.top = 1200;
@@ -90,7 +92,7 @@ describe('PageScrollOwner', () => {
     expect(page.top).toBe(0);
   });
 
-  it('hands the page back in one call: the leaver pinned and the list in flow before it moves', () => {
+  it('moves the page beneath a list still pinned, as iOS blanks one that joins the flow with it', () => {
     const { list, article } = listUnderArticle();
     page.top = 640;
     const writes: string[] = [];
@@ -105,7 +107,7 @@ describe('PageScrollOwner', () => {
 
     owner.leave(article);
 
-    expect(writes).toEqual(['article pinned, list in flow, page 1200']);
+    expect(writes).toEqual(['article pinned, list pinned, page 1200']);
     expect(article.pinnedTop).toBe(640);
     expect(root.classList).not.toContain(PAGE_OVERLAID_CLASS);
   });
@@ -120,10 +122,12 @@ describe('PageScrollOwner', () => {
 
     owner.leave(link);
     expect(page.top).toBe(640);
+    takeThePage();
     expect([state(article), state(list)]).toEqual(['in flow', 'pinned']);
 
     owner.leave(article);
     expect(page.top).toBe(1200);
+    takeThePage();
     expect(state(list)).toBe('in flow');
   });
 
@@ -164,6 +168,87 @@ describe('PageScrollOwner', () => {
     owner.leave(article);
     expect(page.top).toBe(640);
     expect(article.pinned).toBe(true);
+  });
+
+  describe('while the uncovered layer waits for the page to settle (#2969)', () => {
+    const HEIGHT = 9000;
+    let container: HTMLElement;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      stubPageHeight(30000);
+      container = document.createElement('main');
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    /** The list at 1200 with an article over it read to 640, just closed. */
+    function backToList(): { list: PageLayer; article: PageLayer } {
+      const layers = listUnderArticle();
+      Object.defineProperty(layers.list.element, 'offsetHeight', { value: HEIGHT });
+      container.append(layers.list.element);
+      page.top = 640;
+      owner.leave(layers.article);
+      return layers;
+    }
+
+    it('shows it pinned with its height reserved, then puts it into the flow', () => {
+      const { list } = backToList();
+
+      expect(list.covered()).toBe(false);
+      expect(list.element.classList).not.toContain(PAGE_COVERED_CLASS);
+      expect([state(list), container.style.minHeight]).toEqual(['pinned', `${HEIGHT}px`]);
+
+      jest.advanceTimersByTime(HOLD_MS + 32);
+
+      expect([state(list), container.style.minHeight]).toEqual(['in flow', '']);
+      expect(page.top).toBe(1200);
+    });
+
+    it.each(['touchstart', 'wheel', 'pointerdown', 'keydown'])(
+      'puts it into the flow at once on %s, and leaves the page to the reader',
+      (type) => {
+        const { list } = backToList();
+
+        takeThePage(type);
+        expect([state(list), container.style.minHeight]).toEqual(['in flow', '']);
+
+        page.top = 1300;
+        jest.advanceTimersByTime(HOLD_MS + 32);
+        expect(page.top).toBe(1300);
+      },
+    );
+
+    it('takes the offset the layer was moved to meanwhile', () => {
+      const { list } = backToList();
+
+      list.moveTo(1500);
+      takeThePage();
+
+      expect(page.top).toBe(1500);
+    });
+
+    it('keeps a scroll that sent no input, such as a tap on the iOS status bar', () => {
+      backToList();
+
+      page.top = 0;
+      jest.advanceTimersByTime(HOLD_MS + 32);
+
+      expect(page.top).toBe(0);
+    });
+
+    it('opens the next layer over it from where it waits', () => {
+      const { list } = backToList();
+
+      owner.enter(layerAt(0));
+
+      expect([list.pinnedTop, list.covered()]).toEqual([1200, true]);
+      expect([page.top, container.style.minHeight]).toEqual([lead, '']);
+      jest.advanceTimersByTime(HOLD_MS + 32);
+      expect([state(list), page.top]).toEqual(['pinned', lead]);
+    });
   });
 
   it('drops its class from the page with the reader', () => {

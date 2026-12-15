@@ -113,7 +113,7 @@ async function openArticleFromList(page: Page) {
 
 async function expectListBackAtItsOffset(page: Page): Promise<void> {
   await expect(page.locator('.article-overlay')).toHaveCount(0);
-  await expect(page.locator('section.list')).not.toHaveClass(/page-pinned/);
+  await expect(page.locator('section.list')).not.toHaveClass(/page-covered/);
   expect(await pageScrollY(page)).toBe(LIST_OFFSET);
 }
 
@@ -135,7 +135,7 @@ test.describe('A full-screen article owns the page on a phone', () => {
     const { row, rowY } = await openArticleFromList(page);
 
     expect(await pageScrollY(page)).toBe(0);
-    await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).toHaveClass(/page-covered/);
     await expect(page.locator('section.list')).toHaveCSS('display', 'none');
     await dragBack(page, `${LAYER} .reader`);
     await expect(page.locator('section.list')).not.toHaveCSS('display', 'none');
@@ -223,13 +223,13 @@ test.describe('A full-screen article owns the page on a phone', () => {
     const linkReader = page.locator('app-link-reader');
     await expect(linkReader.getByText(LAST_PARAGRAPH)).toBeAttached();
     expect(await pageScrollY(page)).toBe(0);
-    await expect(page.locator('.article-overlay').first()).toHaveClass(/page-pinned/);
+    await expect(page.locator('.article-overlay').first()).toHaveClass(/page-covered/);
     await scrollPageTo(page, ARTICLE_OFFSET);
 
     await linkReader.locator('.corner-back').click();
     await expect(linkReader).toHaveCount(0);
     expect(await pageScrollY(page)).toBe(articleOffset);
-    await expect(page.locator('.article-overlay')).not.toHaveClass(/page-pinned/);
+    await expect(page.locator('.article-overlay')).not.toHaveClass(/page-covered/);
 
     await page.locator(`${LAYER} .corner-back`).click();
     await expectListBackAtItsOffset(page);
@@ -245,7 +245,7 @@ test.describe('A full-screen article owns the page beneath the app bar on a wide
     await openReader(page, 'list');
     await openArticleFromList(page);
     expect(await pageScrollY(page)).toBe(0);
-    await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).toHaveClass(/page-covered/);
     const sidebar = page.locator('aside.sidebar');
     const sidebarY = (await sidebar.boundingBox())!.y;
 
@@ -317,13 +317,13 @@ test.describe('Switching between split view and full screen with an article open
     await expect(page.locator('.main.split > .reader app-article-layer')).not.toHaveClass(
       /on-page/,
     );
-    await expect(page.locator('section.list')).not.toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).not.toHaveClass(/page-covered/);
 
     // Resized mid-test on purpose; each wait below gates on the layout actually switching.
     await page.setViewportSize(MEDIUM);
     await expect(page.locator('.main.split')).toHaveCount(0);
     await expect(page.locator(LAYER)).toHaveClass(/on-page/);
-    await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).toHaveClass(/page-covered/);
     await nextFrames(page);
     const paragraph = page.locator(`${LAYER} .scroller p`).first();
     const top = await pageScrollY(page);
@@ -334,13 +334,13 @@ test.describe('Switching between split view and full screen with an article open
 
     await page.locator(`${LAYER} .corner-back`).click();
     await expect(page.locator('.article-overlay')).toHaveCount(0);
-    await expect(page.locator('section.list')).not.toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).not.toHaveClass(/page-covered/);
     await scrollPageTo(page, LIST_OFFSET);
 
     await page.setViewportSize(WIDE);
     await expect(page.locator('.main.split')).toHaveCount(1);
     await expect(page.locator('.article-overlay')).toHaveCount(0);
-    await expect(page.locator('section.list')).not.toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).not.toHaveClass(/page-covered/);
   });
 });
 
@@ -386,6 +386,6 @@ test.describe('An action sheet over a full-screen article', () => {
     expect(await pageScrollY(page)).toBe(SHEET_OFFSET);
     await expect(bar).not.toHaveClass(/hidden/);
     expect(await fill()).toBeCloseTo(fillBefore, 1);
-    await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).toHaveClass(/page-covered/);
   });
 });

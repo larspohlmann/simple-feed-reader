@@ -1,4 +1,5 @@
 import {
+  PAGE_COVERED_CLASS,
   PAGE_ENTERED_CLASS,
   PAGE_MOVING_CLASS,
   PAGE_PINNED_CLASS,
@@ -69,6 +70,17 @@ describe('PageLayer', () => {
     layer.moveTo(900);
     expect(layer.pinned).toBe(false);
     expect(element.style.getPropertyValue(PAGE_PIN_TOP)).toBe('');
+  });
+
+  it('shows again while still pinned once uncovered (#2969)', () => {
+    const layer = new PageLayer(element);
+    layer.pinAt(1200);
+    expect(element.classList).toContain(PAGE_COVERED_CLASS);
+
+    layer.uncover();
+
+    expect(element.classList).not.toContain(PAGE_COVERED_CLASS);
+    expect([layer.covered(), layer.pinned, layer.pinnedTop]).toEqual([false, true, 1200]);
   });
 
   it('returns its offset as it goes back into the flow', () => {

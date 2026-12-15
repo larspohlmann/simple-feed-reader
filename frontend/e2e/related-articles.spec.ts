@@ -7,7 +7,13 @@ import { signInWithLayout, stubMePreferences } from './support/auth';
 import { withInlineImage } from './support/images';
 import { railFilledFraction } from './support/progress-rail';
 import { entryDetailJson, entryWire, readerFailedJson, stubEntryStates } from './support/reader';
-import { BACK_DRAG_PX, dragBack, liftTouch, pageScrollY } from './support/scroll';
+import {
+  edgeWhileUncovering,
+  BACK_DRAG_PX,
+  dragBack,
+  liftTouch,
+  pageScrollY,
+} from './support/scroll';
 
 const PHONE = { width: 375, height: 667 };
 const PHONE_ON_ITS_SIDE = { width: 667, height: 375 };
@@ -15,9 +21,9 @@ const DESKTOP = { width: 1280, height: 900 };
 
 const STORY_ID = 12;
 
-const TOP_OVERLAY = '.article-overlay:not(.page-pinned)';
+const TOP_OVERLAY = '.article-overlay:not(.page-covered)';
 /** The split pane's article has no overlay around it. */
-const LAYER = ':not(.page-pinned) > app-reader-view app-article-layer';
+const LAYER = ':not(.page-covered) > app-reader-view app-article-layer';
 
 function storyEntry(id: number, title: string, source: string): EntryDto {
   return entryWire({
@@ -282,7 +288,7 @@ function readUncovered(page: Page): Promise<string> {
   return page.evaluate(() => {
     const pinned = document
       .elementsFromPoint(8, window.innerHeight / 2)
-      .map((element) => element.closest('.page-pinned'))
+      .map((element) => element.closest('.page-covered'))
       .find((layer) => layer !== null);
     if (pinned?.matches('.list')) return 'the list';
     return pinned?.querySelector('h1.title')?.textContent?.trim() ?? 'nothing';
@@ -464,6 +470,22 @@ test.describe('Related articles (#2919)', () => {
       await expect(star).toHaveAttribute('aria-pressed', 'false');
       failSave();
       await expect(star).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('the sidebar stays in place while back uncovers the previous article', async ({
+      page,
+    }) => {
+      await openArticleA(page);
+      await expandRelated(page);
+      await openRelatedCard(page, ARTICLE_B);
+
+      const tops = await edgeWhileUncovering(page, { selector: 'aside.sidebar', edge: 'top' }, () =>
+        page.evaluate(() => history.back()),
+      );
+
+      await expectArticle(page, ARTICLE_A);
+      expect(await pageScrollY(page)).toBeGreaterThan(0);
+      expect(tops.filter((top) => top !== 0)).toEqual([]);
     });
 
     test('a sidebar button mid-chain opens the sidebar and keeps the article', async ({ page }) => {

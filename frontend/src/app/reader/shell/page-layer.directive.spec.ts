@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PageLayerDirective } from './page-layer.directive';
 import { PageScrollOwner, PAGE_LEAD_REM } from './page-scroll-owner';
-import { PAGE_PINNED_CLASS, PageLayer } from '../../shared/scroll-host/page-layer';
+import { PAGE_COVERED_CLASS, PageLayer } from '../../shared/scroll-host/page-layer';
 import { restorePageScroll, trackPageScrollTop } from '../../../testing/scroll-testing';
 
 @Component({ selector: 'app-layer-probe', template: '' })
@@ -59,8 +59,8 @@ describe('PageLayerDirective', () => {
   it("pins the list where it stood when an overlay enters, and opens the page at the overlay's lead", () => {
     setOpen(true);
 
-    expect(host().querySelector('.list')!.classList).toContain(PAGE_PINNED_CLASS);
-    expect(host().querySelector('.overlay')!.classList).not.toContain(PAGE_PINNED_CLASS);
+    expect(host().querySelector('.list')!.classList).toContain(PAGE_COVERED_CLASS);
+    expect(host().querySelector('.overlay')!.classList).not.toContain(PAGE_COVERED_CLASS);
     expect(page.top).toBe(PAGE_LEAD_REM * 16);
   });
 
@@ -70,7 +70,7 @@ describe('PageLayerDirective', () => {
 
     setOpen(false);
 
-    expect(host().querySelector('.list')!.classList).not.toContain(PAGE_PINNED_CLASS);
+    expect(host().querySelector('.list')!.classList).not.toContain(PAGE_COVERED_CLASS);
     expect(page.top).toBe(1200);
   });
 
