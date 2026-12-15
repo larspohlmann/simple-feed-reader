@@ -11,7 +11,6 @@ import {
   untracked,
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { ARTICLE_FOCUS_CURVE, needsReadingTail, readingBlocks } from './reading-focus';
 import { type ReadingFocusBinding, bindReadingFocus } from './reading-focus-binding';
@@ -38,6 +37,11 @@ function isPresent(element: HTMLElement | undefined): element is HTMLElement {
   return element !== undefined;
 }
 
+function isDisplayed(element: HTMLElement): boolean {
+  const { width, height } = element.getBoundingClientRect();
+  return width !== 0 || height !== 0;
+}
+
 /** The article's reading scope — the body and the sections below it: the reading-focus
  *  dimming, the tail space below it and where the progress rail ends. `connect` and
  *  `observeResizes` create its effects, so the host decides where they fall in
@@ -47,7 +51,6 @@ export class ReadingScope {
   private readonly language = inject(LanguageService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly pageLayer = inject(PageLayer, { optional: true });
   private scroller: Signal<ScrollHost | undefined> = signal(undefined);
   private content: ElementQuery = signal(undefined);
   private trailing: Signal<readonly TrailingPart[]> = signal([]);
@@ -131,10 +134,9 @@ export class ReadingScope {
   /**
    * Measure how far the scope reaches on screen. Takes the article's own content box — never
    * the panel's, which already includes the tail and would feed the measurement back into itself.
-   * A covered article is not displayed, so it keeps its last measurement.
+   * A `display: none` article keeps its last measurement; a covered one may still show, beneath a slide.
    */
   private measureScrollRange(): void {
-    if (untracked(() => this.pageLayer?.covered())) return;
     const scroller = untracked(this.scroller);
     const content = untracked(this.content)?.nativeElement;
     if (!scroller || !content) {
@@ -142,6 +144,7 @@ export class ReadingScope {
       this.readingBottom.set(0);
       return;
     }
+    if (!isDisplayed(content)) return;
     const lastPart = this.presentElements(this.trailing()).at(-1) ?? content;
     this.viewportHeight.set(scroller.clientHeight);
     this.readingBottom.set(scroller.toContentY(lastPart.getBoundingClientRect().bottom));

@@ -10,6 +10,7 @@ import { ReadingFocusGate } from './reading-focus-gate.service';
 import { ReadingScope, type TrailingPart } from './reading-scope.service';
 import {
   MockResizeObserver,
+  fireResizeOf,
   installMockResizeObserver,
 } from '../../../../testing/resize-observer-testing';
 
@@ -103,19 +104,42 @@ describe('ReadingScope', () => {
     ]);
   });
 
-  it('keeps its last measurement while the article is covered, whose hidden parts measure nothing', () => {
-    const content = partEndingAt(900);
-    const scope = connectScope({ content });
-    expect(scope.hasTail()).toBe(true);
+  describe('while another article covers it (#2969)', () => {
+    const showAt = (content: HTMLElement, bottom: number): void => {
+      content.getBoundingClientRect = () =>
+        ({ top: 0, bottom, width: 300, height: bottom }) as DOMRect;
+    };
+    const hide = (content: HTMLElement): void => {
+      content.getBoundingClientRect = () => ({ top: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+    };
 
-    pageLayer.pinAt(0);
-    content.getBoundingClientRect = () => ({ top: 0, bottom: 0 }) as DOMRect;
-    window.dispatchEvent(new Event('resize'));
-    expect(scope.hasTail()).toBe(true);
+    it('keeps its last measurement once it is no longer displayed', () => {
+      const content = partEndingAt(900);
+      const scope = connectScope({ content });
 
-    pageLayer.unpin();
-    window.dispatchEvent(new Event('resize'));
-    expect(scope.hasTail()).toBe(false);
+      pageLayer.pinAt(0);
+      hide(content);
+      fireResizeOf(content);
+      window.dispatchEvent(new Event('resize'));
+
+      expect(scope.hasTail()).toBe(true);
+      expect(scope.readingEnd()).toBe(900);
+    });
+
+    it('measures as it shows beneath the sliding article, since uncovering resizes nothing', () => {
+      const content = partEndingAt(900);
+      const scope = connectScope({ content });
+      pageLayer.pinAt(0);
+      hide(content);
+      fireResizeOf(content);
+
+      showAt(content, 500);
+      fireResizeOf(content);
+      pageLayer.unpin();
+
+      expect(scope.hasTail()).toBe(false);
+      expect(scope.readingEnd()).toBe(500);
+    });
   });
 
   it('re-measures when the body, the link cards or the comments change size', () => {

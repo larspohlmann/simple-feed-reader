@@ -570,7 +570,7 @@ describe('ArticlePageComponent', () => {
       expect(frame.contentWindow === reloaded).toBe(true);
     });
 
-    it('closes the lightbox a covered article left open', () => {
+    it('has the lightbox forget a covered article', () => {
       const lightbox = layered.debugElement.injector.get(ArticleLightbox);
       const forget = jest.spyOn(lightbox, 'forgetArticle');
 
