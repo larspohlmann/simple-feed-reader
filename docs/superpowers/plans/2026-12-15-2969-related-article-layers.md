@@ -42,13 +42,16 @@
 - `export interface TrailStop { readonly entry: string | null; readonly link: string | null }`
 - `readonly chain: Signal<readonly TrailStop[]>`: never empty, the current stop last.
 - `depth` is `chain().length - 1`. `record()`, `stepBack()`, `takeReturn()` and `returnsTo()` keep their signatures.
+- `stepBackFrom(depth: number): boolean`: goes to the stop beneath `depth` and, once the route has changed, cuts the chain there; false at depth 0. `stepBack()` is `stepBackFrom(this.depth())`.
 
 - [ ] **Step 1: Failing tests**
   - `'keeps the chain until the route has changed'`: at A, `record()` leaves `chain()` at `[A]`; after `routeTo(B)` it is `[A, B]`; `stepBack()` leaves it there; after `routeTo(A)` it is `[A]`.
   - `'starts a new chain when the route changes any other way'`: `[A, B]`, then `routeTo(X)` gives `[X]`.
+  - `'keeps the chain when a link opens or closes over the current article'`: from `[A, B]`, `routeTo(B + link L)` gives `[A, B+L]`, and `routeTo(B)` gives `[A, B]`.
+  - `'steps back from a stop below the top'`: from `[A, B, C]`, `stepBackFrom(1)` navigates to A and ends at `[A]`; `stepBackFrom(0)` is false and navigates nowhere.
   - `'steps back once for a double tap on back'`: from `[A, B, C]`, `stepBack()` twice before the route changes navigates to B both times and ends at `[A, B]`.
-- [ ] **Step 2:** Run the spec; the three fail.
-- [ ] **Step 3:** Replace `stops` with `chain`. `record()` only sets `expected = 'jump'`. `follow(current)` appends on a jump, drops the last on an expected return, else sets `[current]`.
+- [ ] **Step 2:** Run the spec; the new tests fail.
+- [ ] **Step 3:** Replace `stops` with `chain`. `record()` only sets `expected = 'jump'`. `follow(current)` appends on a jump, cuts the chain on an expected return, replaces the top stop when the change keeps its (non-null) entry, else sets `[current]`.
 - [ ] **Step 4:** The spec passes, the existing cases included. Commit.
 
 ### Task 2: The store holds every unlisted article of the chain
@@ -96,6 +99,8 @@
 
 ```ts
 interface LayerBase {
+  /** The stop's place in the chain. */
+  readonly depth: number;
   /** `${depth}:entry` or `${depth}:link`; stable while the stop is in the chain. */
   readonly key: string;
   readonly covered: boolean;
@@ -116,9 +121,11 @@ Rules: a stop gives its entry layer, then its link layer. A stop whose entry has
   - `'uncovers that article on back, with nothing fetched'`: after `stepBack()` and the route change, the same element is unpinned, its related section is still expanded, and no request is pending.
   - `'stacks a related article over a link reader'`.
   - `'drops every layer when the chain closes to the list'`.
+  - `'a link opened in a related article's body keeps both articles mounted'`.
+  - `'back from an article whose next one is still loading leaves that article'`: at A with B's entry unanswered, A's back closes to the list; at `[A, B]` with C unanswered, B's back uncovers A.
   - `'shows the current article alone in the split view'`.
 - [ ] **Step 3:** Run; they fail.
-- [ ] **Step 4:** Implement the service. Replace the two full-screen `@if` overlays with one `@for (layer of articleLayers.layers(); track layer.key)`. Give `readerPane` and `linkPane` their entry, target, card, `covered` and `returnsTo` through the outlet context; the split branch passes the current stop's. `articleFullscreen` reads `layers().length > 0`. Move `openEntryTags` to a per-entry lookup.
+- [ ] **Step 4:** Implement the service. Replace the two full-screen `@if` overlays with one `@for (layer of articleLayers.layers(); track layer.key)`. Give `readerPane` and `linkPane` their entry, target, card, `covered` and `returnsTo` through the outlet context; the split branch passes the current stop's. Each layer's `(back)` calls `trail.stepBackFrom(layer.depth)` before its close, so back always leaves the article it was pressed on; a link over its own entry (`0:link` over `0:entry`, or any depth) closes only the link when the stop was not itself opened as one by a jump. `articleFullscreen` reads `layers().length > 0`. Move `openEntryTags` to a per-entry lookup.
 - [ ] **Step 5:** Service and shell specs pass. Commit.
 
 ### Task 5: A covered article goes quiet
@@ -136,7 +143,7 @@ Rules: a stop gives its entry layer, then its link layer. A stop whose entry has
   - Article page: `'a covered article stops its media and embeds, and autoplays nothing'` and `'an uncovered one may autoplay again'` (`suspend()` / `resume()`).
   - Body: `'the cinema key leaves a covered article alone'`.
 - [ ] **Step 2:** Run; they fail.
-- [ ] **Step 3:** Implement with one effect in `ArticlePageComponent` on the optional `PageLayer`. The podcast player bar is not article media and keeps playing. Check that a YouTube embed with chapters still seeks after its reload; if not, rebuild its player as a new render does.
+- [ ] **Step 3:** Implement with one effect in `ArticlePageComponent` on the optional `PageLayer`. `pause-media.ts` also calls `suspend()` / `resume()`: if it can reach an article's coordinator, its `resume()` must not wake a covered one. The podcast player bar is not article media and keeps playing. Check that a YouTube embed with chapters still seeks after its reload; if not, rebuild its player as a new render does.
 - [ ] **Step 4:** Specs pass. Commit.
 
 ### Task 6: Real gestures, docs, gate
