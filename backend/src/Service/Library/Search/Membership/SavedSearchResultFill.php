@@ -56,9 +56,6 @@ final readonly class SavedSearchResultFill
     private function findNewestResultIds(User $owner, SearchTermsModel $terms): array
     {
         $feedIds = $this->feeds->idsInSavedSearchesForUser($owner->requireId());
-        if ($feedIds === []) {
-            return [];
-        }
         $result = $this->search->search(
             new EntrySearchQuery($owner->requireId(), $terms, limit: EntryQuery::MAX_LIMIT, feedIds: $feedIds),
         );
