@@ -114,4 +114,13 @@ describe('LinkArticleSource', () => {
 
     expect(source.failure()?.lostConnection).toBe(true);
   });
+
+  it('drops its pending load when it is destroyed', () => {
+    source.show(LINK, null);
+    expect(replies.observed).toBe(true);
+
+    TestBed.resetTestingModule();
+
+    expect(replies.observed).toBe(false);
+  });
 });

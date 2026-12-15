@@ -11,7 +11,6 @@ describe('RelatedLinkNavigation', () => {
     openedCard: jest.fn(),
     layer: jest.fn(() => calls.push('layer')),
     openAlone: jest.fn(() => calls.push('openAlone')),
-    close: jest.fn(() => calls.push('close')),
   };
   const trail = { record: jest.fn(() => calls.push('record')) };
   const card = aLinkCard({ url: 'https://news.test/a' });
@@ -44,14 +43,6 @@ describe('RelatedLinkNavigation', () => {
 
     expect(calls).toEqual(['record', 'layer']);
     expect(shell.layer).toHaveBeenCalledWith(card);
-  });
-
-  it('closes through the shell without recording', () => {
-    const navigation = setUp();
-
-    navigation.close();
-
-    expect(calls).toEqual(['close']);
   });
 
   it('finds an opened card through the shell', () => {

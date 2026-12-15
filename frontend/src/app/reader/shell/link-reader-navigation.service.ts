@@ -9,7 +9,6 @@ export abstract class LinkReaderNavigation {
   abstract openedCard(url: string): LinkCardDto | null;
   abstract layer(card: LinkCardDto): void;
   abstract openAlone(card: LinkCardDto): void;
-  abstract close(): void;
 }
 
 @Injectable()
@@ -30,10 +29,6 @@ export class RoutedLinkReaderNavigation extends LinkReaderNavigation {
   openAlone(card: LinkCardDto): void {
     this.remember(card);
     this.navigate({ link: linkParam(signedUrlOf(card)), entry: null });
-  }
-
-  close(): void {
-    this.navigate({ link: null });
   }
 
   private remember(card: LinkCardDto): void {

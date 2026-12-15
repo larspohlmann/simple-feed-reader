@@ -53,14 +53,4 @@ describe('RoutedLinkReaderNavigation', () => {
     expect(navigation.openedCard(other.url)).toBe(other);
     expect(navigation.openedCard('https://news.test/unopened')).toBeNull();
   });
-
-  it('closes the card', () => {
-    navigation.close();
-
-    expect(navigate).toHaveBeenCalledWith([], {
-      relativeTo: route,
-      queryParams: { link: null },
-      queryParamsHandling: 'merge',
-    });
-  });
 });

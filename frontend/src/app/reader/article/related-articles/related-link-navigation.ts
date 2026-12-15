@@ -22,8 +22,4 @@ export class RelatedLinkNavigation extends LinkReaderNavigation {
     this.trail.record();
     this.shellNavigation.openAlone(card);
   }
-
-  close(): void {
-    this.shellNavigation.close();
-  }
 }
