@@ -41,8 +41,8 @@ export class RelatedArticles {
   private readonly revealRequests = new Subject<void>();
   private requested: RelatedTarget | null = null;
   private target: RelatedTarget | null = null;
-  private firstPage: 'unasked' | 'loading' | 'settled' = 'unasked';
   private revealPending = false;
+  private readonly firstPage = signal<'unasked' | 'loading' | 'settled'>('unasked');
   private readonly cursor = signal<string | null>(null);
   private readonly heldItems = signal<HeldItem<EntryDto>[]>([]);
   private readonly memberCountState = signal(0);
@@ -57,6 +57,7 @@ export class RelatedArticles {
   readonly expanded: Signal<boolean> = this.expandedState.asReadonly();
   readonly hasMore = computed(() => this.cursor() !== null);
   readonly shown = computed(() => this.memberCountState() > 0);
+  readonly loadingFirstPage = computed(() => this.firstPage() === 'loading');
   readonly revealed: Observable<void> = this.revealRequests.asObservable();
 
   constructor() {
@@ -97,11 +98,11 @@ export class RelatedArticles {
     else this.expand();
   }
 
-  /** Expands the section; it scrolls itself into view once its first page shows, or it lands short of the top. */
+  /** Expands the section; it scrolls itself into view as soon as it shows, its first page loaded or not. */
   reveal(): void {
     this.revealPending = true;
     this.expand();
-    this.revealOnceListed();
+    this.revealOnceShown();
   }
 
   private list(target: RelatedTarget | null): void {
@@ -113,15 +114,15 @@ export class RelatedArticles {
     this.cursor.set(null);
     this.loadingMoreState.set(false);
     this.expandedState.set(false);
-    this.firstPage = 'unasked';
+    this.firstPage.set('unasked');
     this.revealPending = false;
     if (target !== null && this.trail.takeReturn()) this.reveal();
     else this.requests.next({ target, cursor: null, countOnly: true });
   }
 
   private requestFirstPage(): void {
-    if (this.firstPage !== 'unasked' || this.target === null) return;
-    this.firstPage = 'loading';
+    if (this.firstPage() !== 'unasked' || this.target === null) return;
+    this.firstPage.set('loading');
     this.requests.next({ target: this.target, cursor: null, countOnly: false });
   }
 
@@ -160,12 +161,12 @@ export class RelatedArticles {
   }
 
   private settleFirstPage(): void {
-    this.firstPage = 'settled';
-    this.revealOnceListed();
+    this.firstPage.set('settled');
+    this.revealOnceShown();
   }
 
-  private revealOnceListed(): void {
-    if (!this.revealPending || this.firstPage !== 'settled') return;
+  private revealOnceShown(): void {
+    if (!this.revealPending || !(this.shown() || this.firstPage() === 'settled')) return;
     this.revealPending = false;
     this.revealRequests.next();
   }

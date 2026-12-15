@@ -321,19 +321,34 @@ describe('RelatedArticles', () => {
     expect(related.shown()).toBe(false);
   });
 
-  it('asks to be scrolled to only once its first page has arrived', () => {
+  it('asks to be scrolled to at once, while its first page still loads', () => {
     const first = new Subject<RelatedArticlesPage>();
+    countAnswer.mockReturnValue(of(aPage([1], null)));
     pages.push(first);
     related.show(ENTRY_7);
     const reveals = jest.fn();
     related.revealed.subscribe(reveals);
 
     related.reveal();
-    expect(related.expanded()).toBe(true);
+    expect([related.expanded(), related.loadingFirstPage()]).toEqual([true, true]);
+    expect(reveals).toHaveBeenCalledTimes(1);
+
+    first.next(aPage([1], null));
+    expect(related.loadingFirstPage()).toBe(false);
+    expect(reveals).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for its first page to be scrolled to while it shows nothing yet (#2965)', () => {
+    const first = new Subject<RelatedArticlesPage>();
+    takeReturn.mockReturnValue(true);
+    pages.push(first);
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+
+    related.show(ENTRY_7);
     expect(reveals).not.toHaveBeenCalled();
 
     first.next(aPage([1], null));
-    expect(related.items().map((entry) => entry.id)).toEqual([1]);
     expect(reveals).toHaveBeenCalledTimes(1);
   });
 
@@ -364,6 +379,7 @@ describe('RelatedArticles', () => {
 
   it('drops a pending scroll when another article opens', () => {
     pages.push(NEVER, of(aPage([2], null)));
+    countAnswer.mockReturnValue(NEVER);
     related.show(ENTRY_7);
     const reveals = jest.fn();
     related.revealed.subscribe(reveals);

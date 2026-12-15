@@ -8,7 +8,7 @@ import {
   readerFailedJson,
   stubEntryStates,
 } from './support/reader';
-import { dragBack, liftTouch } from './support/scroll';
+import { dragBack, edgesWhileGoingBack, liftTouch } from './support/scroll';
 import type { EntryDto } from '../src/app/reader/models';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 import type {
@@ -462,6 +462,29 @@ test.describe("a story's list slides inside the list column in the split layout"
       await expectSlides(page, reducedMotion, '.story-overlay > app-story-layer');
     });
   }
+});
+
+test.describe("back from a story's list in the split layout", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('leaves the list and the reader pane in their columns', async ({ page }) => {
+    await openStoryFromTrending(page, 'pane');
+    await settleAnimations(page.locator('.main'));
+    const leftOf = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().left);
+    const columns = [await leftOf('.main'), await leftOf('.main.split .reader')];
+
+    const frames = await edgesWhileGoingBack(page, ['section.list', '.main.split .reader'], 'left');
+
+    const displaced = frames.filter((lefts) =>
+      lefts.some((left, column) => Math.abs(left - columns[column]) > 1),
+    );
+    expect(displaced).toEqual([]);
+    expect(await leftOf('section.list .list-frame')).toBeCloseTo(columns[0], 0);
+  });
 });
 
 test.describe("a story's list is full screen on a phone, as an article is", () => {

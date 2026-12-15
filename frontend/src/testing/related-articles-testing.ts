@@ -16,6 +16,7 @@ export class FakeRelatedArticles {
   readonly memberCount = signal(0);
   readonly story = signal<StoryRef | null>(null);
   readonly loadingMore = signal(false);
+  readonly loadingFirstPage = signal(false);
   readonly expanded = signal(false);
   readonly hasMore = signal(false);
   readonly shown = computed(() => this.memberCount() > 0);

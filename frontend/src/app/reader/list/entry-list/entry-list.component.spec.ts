@@ -3041,6 +3041,21 @@ describe('EntryListComponent', () => {
       expect(fill(fixture)).toBe('50');
     });
 
+    it('fills again once the layer over the list is gone, for what changed beneath it', () => {
+      const layer = new PageLayer(document.createElement('section'));
+      const fixture = mount(pagedList, [{ provide: PageLayer, useValue: layer }]);
+      scrollTo(fixture, layOut(fixture, 100, 1100), 1300);
+      layer.pinAt(1300);
+      fixture.componentRef.setInput('titleCount', { value: 300, counts: 'items' });
+      fixture.detectChanges();
+      expect(fill(fixture)).toBe('50');
+
+      layer.uncover();
+      fixture.detectChanges();
+
+      expect(Number(fill(fixture))).toBeLessThan(10);
+    });
+
     it('stands on the right edge on a wide layout too', () => {
       const fixture = mount(pagedList, [wideLayout]);
       const scroller = layOut(fixture, 100, 1100);

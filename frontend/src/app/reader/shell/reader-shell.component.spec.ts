@@ -1040,6 +1040,7 @@ describe('ReaderShellComponent', () => {
       expect(fixture.componentInstance.headerHidden()).toBe(true);
 
       closeArticle(fixture);
+      window.dispatchEvent(new Event('touchstart'));
       rows.scrollTo(810); // a small further scroll DOWN on the list
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(true);
@@ -1086,11 +1087,11 @@ describe('ReaderShellComponent', () => {
       const list = (fixture.nativeElement as HTMLElement).querySelector('section.list')!;
 
       openArticle(fixture);
-      expect(list.classList).toContain('page-pinned');
+      expect(list.classList).toContain('page-covered');
       expect(rows.top).toBe(PAGE_LEAD_REM * 16);
 
       closeArticle(fixture);
-      expect(list.classList).not.toContain('page-pinned');
+      expect(list.classList).not.toContain('page-covered');
       expect(rows.top).toBe(800);
     });
 
@@ -1282,8 +1283,8 @@ describe('ReaderShellComponent', () => {
       overlay.querySelector('h1.title')?.textContent?.trim();
     const relatedToggleIn = (overlay: HTMLElement) =>
       overlay.querySelector<HTMLButtonElement>('.related-toggle')!;
-    const pinned = (fixture: Shell) =>
-      overlays(fixture).map((overlay) => overlay.classList.contains('page-pinned'));
+    const covered = (fixture: Shell) =>
+      overlays(fixture).map((overlay) => overlay.classList.contains('page-covered'));
 
     const article = (id: number) => ({
       ...entry,
@@ -1367,7 +1368,7 @@ describe('ReaderShellComponent', () => {
       const topReader = (fixture: Shell) =>
         fixture.debugElement.query(
           By.css(
-            '.article-overlay:not(.page-pinned) app-reader-view, section.reader app-reader-view',
+            '.article-overlay:not(.page-covered) app-reader-view, section.reader app-reader-view',
           ),
         );
 
@@ -1436,7 +1437,7 @@ describe('ReaderShellComponent', () => {
 
       expect(left).not.toBeNull();
       expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
-      expect(pinned(fixture)).toEqual([true, false]);
+      expect(covered(fixture)).toEqual([true, false]);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
     });
 
@@ -1474,7 +1475,7 @@ describe('ReaderShellComponent', () => {
       routeTo(fixture, { entry: '1' });
 
       expect(overlays(fixture)).toHaveLength(1);
-      expect(pinned(fixture)).toEqual([false]);
+      expect(covered(fixture)).toEqual([false]);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
       expect(relatedToggleIn(overlays(fixture)[0]).getAttribute('aria-expanded')).toBe('true');
       expect(ctrl.match(() => true).map((request) => request.request.url)).toEqual([]);
@@ -1490,7 +1491,7 @@ describe('ReaderShellComponent', () => {
       expect(overlays(fixture)).toHaveLength(2);
       expect(readerIn(overlays(fixture)[0])).toBe(first);
       expect(readerIn(overlays(fixture)[1])).toBe(second);
-      expect(pinned(fixture)).toEqual([true, false]);
+      expect(covered(fixture)).toEqual([true, false]);
 
       routeTo(fixture, { entry: '1' });
       expect(overlays(fixture)).toHaveLength(1);
@@ -1508,7 +1509,7 @@ describe('ReaderShellComponent', () => {
       routeTo(fixture, { tag: '5' });
 
       expect(overlays(fixture)).toEqual([]);
-      expect(list(fixture).classList).not.toContain('page-pinned');
+      expect(list(fixture).classList).not.toContain('page-covered');
     });
 
     it('goes back to the left article when the next one fails, so its card asks again', async () => {
@@ -1540,7 +1541,7 @@ describe('ReaderShellComponent', () => {
 
       jumpTo(fixture, 2);
 
-      expect(pinned(fixture)).toEqual([true, true, false]);
+      expect(covered(fixture)).toEqual([true, true, false]);
       expect(overlays(fixture)[1].querySelector('app-link-reader')).toBe(linkReader);
       expect(titleIn(overlays(fixture)[2])).toBe('e2');
     });
@@ -1552,7 +1553,7 @@ describe('ReaderShellComponent', () => {
       routeTo(fixture, {});
 
       expect(overlays(fixture)).toEqual([]);
-      expect(list(fixture).classList).not.toContain('page-pinned');
+      expect(list(fixture).classList).not.toContain('page-covered');
       expect(fixture.componentInstance.articleFullscreen()).toBe(false);
     });
 
@@ -1563,7 +1564,7 @@ describe('ReaderShellComponent', () => {
 
       routeTo(fixture, { entry: '2', link: LINK });
 
-      expect(pinned(fixture)).toEqual([true, true, false]);
+      expect(covered(fixture)).toEqual([true, true, false]);
       expect(readers[0]).toBe(readerIn(overlays(fixture)[0]));
       expect(readers[1]).toBe(readerIn(overlays(fixture)[1]));
       expect(overlays(fixture)[2].querySelector('app-link-reader')).not.toBeNull();
@@ -1576,15 +1577,15 @@ describe('ReaderShellComponent', () => {
       startJump(fixture, { entry: '2' });
       expect(overlays(fixture)).toHaveLength(1);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
-      expect(pinned(fixture)).toEqual([false]);
-      expect(list(fixture).classList).toContain('page-pinned');
+      expect(covered(fixture)).toEqual([false]);
+      expect(list(fixture).classList).toContain('page-covered');
 
       pressBackOn(fixture, overlays(fixture)[0]);
       expect(lastNavigation(navigate)).toEqual({ entry: null, link: null });
 
       answerEntry(fixture, 2);
       startJump(fixture, { entry: '3' });
-      expect(pinned(fixture)).toEqual([true, false]);
+      expect(covered(fixture)).toEqual([true, false]);
 
       pressBackOn(fixture, overlays(fixture)[1]);
       expect(lastNavigation(navigate)).toEqual({ entry: '1', link: null });
@@ -1592,7 +1593,7 @@ describe('ReaderShellComponent', () => {
 
       expect(overlays(fixture)).toHaveLength(1);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
-      expect(pinned(fixture)).toEqual([false]);
+      expect(covered(fixture)).toEqual([false]);
     });
 
     it('leaves the current article on top when the one beneath it loads late', () => {
@@ -1603,7 +1604,7 @@ describe('ReaderShellComponent', () => {
       answerEntry(fixture, 2);
 
       expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e3']);
-      expect(pinned(fixture)).toEqual([true, false]);
+      expect(covered(fixture)).toEqual([true, false]);
     });
 
     it('shows a change to a covered article on its layer', () => {
@@ -5816,15 +5817,15 @@ describe('ReaderShellComponent', () => {
 
       screen.isWide.set(false);
       fixture.detectChanges();
-      expect(host.querySelector('section.list')!.classList).toContain('page-pinned');
-      expect(host.querySelector('.article-overlay')!.classList).not.toContain('page-pinned');
+      expect(host.querySelector('section.list')!.classList).toContain('page-covered');
+      expect(host.querySelector('.article-overlay')!.classList).not.toContain('page-covered');
       expect(host.querySelector('.article-overlay app-article-layer')!.classList).toContain(
         'on-page',
       );
 
       screen.isWide.set(true);
       fixture.detectChanges();
-      expect(host.querySelector('section.list')!.classList).not.toContain('page-pinned');
+      expect(host.querySelector('section.list')!.classList).not.toContain('page-covered');
       expect(host.querySelector('section.reader app-article-layer')!.classList).not.toContain(
         'on-page',
       );

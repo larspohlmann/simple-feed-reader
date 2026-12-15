@@ -2351,8 +2351,11 @@ article is quiet: its players stop and nothing in it autoplays.
 The top layer is in the flow and owns the document's offset; every layer beneath carries
 `.page-pinned` (`position: fixed` in the list column's box, shifted up by `--page-pin-top`), so
 it looks exactly as it did, and its `PageScrollHost` reports the pin, hears no scroll and moves
-the pin on a write. Back pins the leaving layer, unpins the one beneath and writes its offset in
-one call, before the next paint. An article layer on the page never clips itself, as iOS WebKit
+the pin on a write. While hidden it carries `.page-covered` too. Back pins the leaving layer,
+uncovers the one beneath and writes its offset in one call, before the next paint. The uncovered
+layer stays pinned, its height reserved on `.main`, until `PageOffsetHold` lets go (600 ms, or the
+first touch, wheel or key): iOS WebKit blanks a layer that joins the flow in the frame the page is
+scrolled (#2969). An article layer on the page never clips itself, as iOS WebKit
 blanks a clipped one for some frames when the offset is written (#2969); `.body` cuts the swipe's
 overflow. The article layer's chrome sits in two zero-height **sticky**
 wrappers (`.chrome-head`, `.chrome-foot`), never `fixed` boxes: the frame's swipe and the

@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { injectCovered } from '../scroll-host/page-layer';
 import type { ScrollHost } from '../scroll-host/scroll-host';
 import { overflowsViewport, scrollProgress } from './scroll-progress';
 
@@ -26,6 +27,7 @@ export interface ScrollProgressRailOptions {
  *  fill without change detection (#501). */
 export class ScrollProgressRail {
   private readonly injector = inject(Injector);
+  private readonly covered = injectCovered();
   private rail?: HTMLElement;
 
   readonly overflows = signal(false);
@@ -40,6 +42,7 @@ export class ScrollProgressRail {
 
   private readonly _paintAfterRender = effect(() => {
     this.options.layout();
+    if (this.covered()) return;
     afterNextRender(() => this.paint(), { injector: this.injector });
   });
 

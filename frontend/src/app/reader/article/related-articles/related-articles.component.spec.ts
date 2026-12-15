@@ -146,6 +146,21 @@ describe('RelatedArticlesComponent', () => {
     expect(element.querySelector('.blocks')!.classList).toContain('airy');
   });
 
+  it('keeps room for its first page while that loads', () => {
+    const fixture = mount();
+    related.expanded.set(true);
+    related.loadingFirstPage.set(true);
+    const element = withArticles(fixture, 0);
+    related.memberCount.set(2);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.blocks.loading app-skeleton')).not.toBeNull();
+
+    related.loadingFirstPage.set(false);
+    fixture.detectChanges();
+    expect(element.querySelector('.blocks.loading, app-skeleton')).toBeNull();
+  });
+
   it('scrolls the page to itself once a reveal has rendered it expanded', () => {
     const fixture = mount();
     const element = withArticles(fixture);

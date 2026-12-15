@@ -7,7 +7,13 @@ import { signInWithLayout, stubMePreferences } from './support/auth';
 import { withInlineImage } from './support/images';
 import { railFilledFraction } from './support/progress-rail';
 import { entryDetailJson, entryWire, readerFailedJson, stubEntryStates } from './support/reader';
-import { BACK_DRAG_PX, dragBack, liftTouch, pageScrollY } from './support/scroll';
+import {
+  edgesWhileGoingBack,
+  BACK_DRAG_PX,
+  dragBack,
+  liftTouch,
+  pageScrollY,
+} from './support/scroll';
 
 const PHONE = { width: 375, height: 667 };
 const PHONE_ON_ITS_SIDE = { width: 667, height: 375 };
@@ -15,9 +21,9 @@ const DESKTOP = { width: 1280, height: 900 };
 
 const STORY_ID = 12;
 
-const TOP_OVERLAY = '.article-overlay:not(.page-pinned)';
+const TOP_OVERLAY = '.article-overlay:not(.page-covered)';
 /** The split pane's article has no overlay around it. */
-const LAYER = ':not(.page-pinned) > app-reader-view app-article-layer';
+const LAYER = ':not(.page-covered) > app-reader-view app-article-layer';
 
 function storyEntry(id: number, title: string, source: string): EntryDto {
   return entryWire({
@@ -255,6 +261,10 @@ async function jumpToRelated(page: Page): Promise<void> {
 
   await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(relatedBlocks(page).first()).toBeVisible();
+  await expectRelatedAtTop(page);
+}
+
+async function expectRelatedAtTop(page: Page): Promise<void> {
   const gap = async () =>
     (await relatedSection(page).boundingBox())!.y - (await readingPaneTop(page));
   await expect
@@ -280,12 +290,12 @@ async function swipeBack(page: Page): Promise<void> {
 /** What the swipe has uncovered at the left edge: an article, by its title, or the list. */
 function readUncovered(page: Page): Promise<string> {
   return page.evaluate(() => {
-    const pinned = document
+    const coveredLayer = document
       .elementsFromPoint(8, window.innerHeight / 2)
-      .map((element) => element.closest('.page-pinned'))
+      .map((element) => element.closest('.page-covered'))
       .find((layer) => layer !== null);
-    if (pinned?.matches('.list')) return 'the list';
-    return pinned?.querySelector('h1.title')?.textContent?.trim() ?? 'nothing';
+    if (coveredLayer?.matches('.list')) return 'the list';
+    return coveredLayer?.querySelector('h1.title')?.textContent?.trim() ?? 'nothing';
   });
 }
 
@@ -466,6 +476,20 @@ test.describe('Related articles (#2919)', () => {
       await expect(star).toHaveAttribute('aria-pressed', 'true');
     });
 
+    test('the sidebar stays in place while back uncovers the previous article', async ({
+      page,
+    }) => {
+      await openArticleA(page);
+      await expandRelated(page);
+      await openRelatedCard(page, ARTICLE_B);
+
+      const tops = await edgesWhileGoingBack(page, ['aside.sidebar'], 'top');
+
+      await expectArticle(page, ARTICLE_A);
+      expect(await pageScrollY(page)).toBeGreaterThan(0);
+      expect(tops.filter(([top]) => top !== 0)).toEqual([]);
+    });
+
     test('a sidebar button mid-chain opens the sidebar and keeps the article', async ({ page }) => {
       await openArticleA(page, { layout: 'pane' });
       await page.getByRole('button', { name: 'Hide sidebar' }).click();
@@ -550,6 +574,53 @@ test.describe('Related articles (#2919)', () => {
             'The linked bridge story',
           ),
       );
+    });
+
+    test('the meta link jumps before the related articles have loaded', async ({ page }) => {
+      await openArticleA(page);
+      const answerRelated = await holdAnswer(
+        page,
+        `/api/entries/${ARTICLE_A.id}/story-related`,
+        (route) => route.fallback(),
+      );
+
+      await relatedLink(page).click();
+      await expectRelatedAtTop(page);
+      await expect(relatedBlocks(page)).toHaveCount(0);
+
+      answerRelated();
+      await expect(relatedBlocks(page).first()).toBeVisible();
+      await expect(page.locator(`${LAYER} app-related-articles app-skeleton`)).toHaveCount(0);
+    });
+
+    test('a section shorter than the screen gives its reserved room back gradually', async ({
+      page,
+    }) => {
+      await openArticleA(page, { memberCount: () => 1, storyOf: () => [ARTICLE_B] });
+      const answerRelated = await holdAnswer(
+        page,
+        `/api/entries/${ARTICLE_A.id}/story-related`,
+        (route) => route.fallback(),
+      );
+      await relatedLink(page).click();
+      await expectRelatedAtTop(page);
+
+      const heights = page.locator(`${LAYER} app-related-articles .blocks`).evaluate(
+        (blocks) =>
+          new Promise<number[]>((resolve) => {
+            const seen = [blocks.getBoundingClientRect().height];
+            const sample = (): void => {
+              const height = blocks.getBoundingClientRect().height;
+              if (height !== seen.at(-1)) seen.push(height);
+              if (seen.length > 1 && blocks.getAnimations().length === 0) resolve(seen);
+              else requestAnimationFrame(sample);
+            };
+            sample();
+          }),
+      );
+      answerRelated();
+
+      expect((await heights).length).toBeGreaterThan(3);
     });
 
     test('a slow related article never shows the list', async ({ page }) => {

@@ -58,6 +58,20 @@
   flex-direction: column;
   gap: var(--magazine-gap);
   margin-top: var(--space-4);
+  min-height: 0;
+  transition: min-height var(--spring-panel-duration) ease-out;
+}
+
+/* A screen of room, so a jump reaches the section's top before its cards arrive; given back
+   gradually, or a short section would snap the page down. */
+.blocks.loading {
+  min-height: 100dvh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blocks {
+    transition: none;
+  }
 }
 
 /* `.rows.magazine.airy`'s card values, without the list's sheet column: the article sheet is the ground. */

@@ -31,8 +31,8 @@ export class PageOffsetHold {
   }
 
   /** Undoes a return to `from` until HOLD_MS pass, the user takes the page, or the app writes
-   *  another offset. */
-  handOff({ from, to }: PageOffsetHandoff): void {
+   *  another offset; `whenOver` runs then. */
+  handOff({ from, to }: PageOffsetHandoff, whenOver?: () => void): void {
     this.release();
     const origins = [this.rememberFrameOrigin(from), from];
     this.page.scrollTop = to;
@@ -61,6 +61,7 @@ export class PageOffsetHold {
     handoff.signal.addEventListener('abort', () => {
       this.view.cancelAnimationFrame(frame);
       stopObservingWrites();
+      whenOver?.();
     });
     this.zone.runOutsideAngular(() => {
       USER_TAKEOVER_EVENTS.forEach((type) =>
@@ -74,7 +75,7 @@ export class PageOffsetHold {
     });
   }
 
-  private release(): void {
+  release(): void {
     this.current?.abort();
     this.current = null;
   }
