@@ -8,7 +8,7 @@ import { withInlineImage } from './support/images';
 import { railFilledFraction } from './support/progress-rail';
 import { entryDetailJson, entryWire, readerFailedJson, stubEntryStates } from './support/reader';
 import {
-  edgeWhileUncovering,
+  edgesWhileGoingBack,
   BACK_DRAG_PX,
   dragBack,
   liftTouch,
@@ -290,12 +290,12 @@ async function swipeBack(page: Page): Promise<void> {
 /** What the swipe has uncovered at the left edge: an article, by its title, or the list. */
 function readUncovered(page: Page): Promise<string> {
   return page.evaluate(() => {
-    const pinned = document
+    const coveredLayer = document
       .elementsFromPoint(8, window.innerHeight / 2)
       .map((element) => element.closest('.page-covered'))
       .find((layer) => layer !== null);
-    if (pinned?.matches('.list')) return 'the list';
-    return pinned?.querySelector('h1.title')?.textContent?.trim() ?? 'nothing';
+    if (coveredLayer?.matches('.list')) return 'the list';
+    return coveredLayer?.querySelector('h1.title')?.textContent?.trim() ?? 'nothing';
   });
 }
 
@@ -483,13 +483,11 @@ test.describe('Related articles (#2919)', () => {
       await expandRelated(page);
       await openRelatedCard(page, ARTICLE_B);
 
-      const tops = await edgeWhileUncovering(page, { selector: 'aside.sidebar', edge: 'top' }, () =>
-        page.evaluate(() => history.back()),
-      );
+      const tops = await edgesWhileGoingBack(page, ['aside.sidebar'], 'top');
 
       await expectArticle(page, ARTICLE_A);
       expect(await pageScrollY(page)).toBeGreaterThan(0);
-      expect(tops.filter((top) => top !== 0)).toEqual([]);
+      expect(tops.filter(([top]) => top !== 0)).toEqual([]);
     });
 
     test('a sidebar button mid-chain opens the sidebar and keeps the article', async ({ page }) => {
@@ -593,6 +591,36 @@ test.describe('Related articles (#2919)', () => {
       answerRelated();
       await expect(relatedBlocks(page).first()).toBeVisible();
       await expect(page.locator(`${LAYER} app-related-articles app-skeleton`)).toHaveCount(0);
+    });
+
+    test('a section shorter than the screen gives its reserved room back gradually', async ({
+      page,
+    }) => {
+      await openArticleA(page, { memberCount: () => 1, storyOf: () => [ARTICLE_B] });
+      const answerRelated = await holdAnswer(
+        page,
+        `/api/entries/${ARTICLE_A.id}/story-related`,
+        (route) => route.fallback(),
+      );
+      await relatedLink(page).click();
+      await expectRelatedAtTop(page);
+
+      const heights = page.locator(`${LAYER} app-related-articles .blocks`).evaluate(
+        (blocks) =>
+          new Promise<number[]>((resolve) => {
+            const seen = [blocks.getBoundingClientRect().height];
+            const sample = (): void => {
+              const height = blocks.getBoundingClientRect().height;
+              if (height !== seen.at(-1)) seen.push(height);
+              if (seen.length > 1 && blocks.getAnimations().length === 0) resolve(seen);
+              else requestAnimationFrame(sample);
+            };
+            sample();
+          }),
+      );
+      answerRelated();
+
+      expect((await heights).length).toBeGreaterThan(3);
     });
 
     test('a slow related article never shows the list', async ({ page }) => {

@@ -172,6 +172,7 @@ describe('PageScrollOwner', () => {
 
   describe('while the uncovered layer waits for the page to settle (#2969)', () => {
     const HEIGHT = 9000;
+    const outlastTheHold = (): unknown => jest.advanceTimersByTime(HOLD_MS + 2 * 16);
     let container: HTMLElement;
 
     beforeEach(() => {
@@ -201,7 +202,7 @@ describe('PageScrollOwner', () => {
       expect(list.element.classList).not.toContain(PAGE_COVERED_CLASS);
       expect([state(list), container.style.minHeight]).toEqual(['pinned', `${HEIGHT}px`]);
 
-      jest.advanceTimersByTime(HOLD_MS + 32);
+      outlastTheHold();
 
       expect([state(list), container.style.minHeight]).toEqual(['in flow', '']);
       expect(page.top).toBe(1200);
@@ -216,7 +217,7 @@ describe('PageScrollOwner', () => {
         expect([state(list), container.style.minHeight]).toEqual(['in flow', '']);
 
         page.top = 1300;
-        jest.advanceTimersByTime(HOLD_MS + 32);
+        outlastTheHold();
         expect(page.top).toBe(1300);
       },
     );
@@ -234,9 +235,19 @@ describe('PageScrollOwner', () => {
       backToList();
 
       page.top = 0;
-      jest.advanceTimersByTime(HOLD_MS + 32);
+      outlastTheHold();
 
       expect(page.top).toBe(0);
+    });
+
+    it('keeps waiting while a layer beneath it leaves', () => {
+      const bottom = layerAt(0);
+      owner.enter(bottom);
+      const { list } = backToList();
+
+      owner.leave(bottom);
+
+      expect(state(list)).toBe('pinned');
     });
 
     it('opens the next layer over it from where it waits', () => {
@@ -246,7 +257,7 @@ describe('PageScrollOwner', () => {
 
       expect([list.pinnedTop, list.covered()]).toEqual([1200, true]);
       expect([page.top, container.style.minHeight]).toEqual([lead, '']);
-      jest.advanceTimersByTime(HOLD_MS + 32);
+      outlastTheHold();
       expect([state(list), page.top]).toEqual(['pinned', lead]);
     });
   });

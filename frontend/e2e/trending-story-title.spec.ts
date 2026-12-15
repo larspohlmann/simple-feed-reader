@@ -8,7 +8,7 @@ import {
   readerFailedJson,
   stubEntryStates,
 } from './support/reader';
-import { edgeWhileUncovering, dragBack, liftTouch } from './support/scroll';
+import { dragBack, edgesWhileGoingBack, liftTouch } from './support/scroll';
 import type { EntryDto } from '../src/app/reader/models';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 import type {
@@ -467,20 +467,23 @@ test.describe("a story's list slides inside the list column in the split layout"
 test.describe("back from a story's list in the split layout", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('leaves the reader pane where it is', async ({ page }) => {
+  test('leaves the list and the reader pane in their columns', async ({ page }) => {
     await openStoryFromTrending(page, 'pane');
     await settleAnimations(page.locator('.main'));
-    const left = await page
-      .locator('.main.split .reader')
-      .evaluate((reader) => reader.getBoundingClientRect().left);
+    const leftOf = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().left);
+    const columns = [await leftOf('.main'), await leftOf('.main.split .reader')];
 
-    const lefts = await edgeWhileUncovering(
-      page,
-      { selector: '.main.split .reader', edge: 'left' },
-      () => page.evaluate(() => history.back()),
+    const frames = await edgesWhileGoingBack(page, ['section.list', '.main.split .reader'], 'left');
+
+    const displaced = frames.filter((lefts) =>
+      lefts.some((left, column) => Math.abs(left - columns[column]) > 1),
     );
-
-    expect(lefts.filter((seen) => Math.abs(seen - left) > 1)).toEqual([]);
+    expect(displaced).toEqual([]);
+    expect(await leftOf('section.list .list-frame')).toBeCloseTo(columns[0], 0);
   });
 });
 

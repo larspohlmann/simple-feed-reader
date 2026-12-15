@@ -42,13 +42,13 @@ export class PageScrollOwner {
   /** Pins the leaver so its leave animation plays in place, and gives the page back to the
    *  layer beneath at its offset, all before the next paint. */
   leave(layer: PageLayer): void {
-    this.offsetHold.release();
     const index = this.layers.indexOf(layer);
     if (index === -1) return;
     const onTop = index === this.layers.length - 1;
     this.layers.splice(index, 1);
     this.markOverlaid();
     if (!onTop) return;
+    this.offsetHold.release();
     const from = this.page.scrollTop;
     layer.pinAt(from);
     const beneath = this.layers.at(-1);

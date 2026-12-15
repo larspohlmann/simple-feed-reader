@@ -91,26 +91,32 @@ export async function dragBack(page: Page, selector: string): Promise<void> {
   await touchDrag(page, selector, { x: 20, y: 200 }, { x: 20 + BACK_DRAG_PX, y: 210 });
 }
 
-/** Runs `back` and collects where `selector`'s `edge` is in each frame while the uncovered layer is still pinned. */
-export async function edgeWhileUncovering(
+/** Goes back and collects each selector's `edge` in every frame while the uncovered layer is still pinned. */
+export async function edgesWhileGoingBack(
   page: Page,
-  { selector, edge }: { selector: string; edge: 'top' | 'left' },
-  back: () => Promise<unknown>,
-): Promise<number[]> {
+  selectors: readonly string[],
+  edge: 'top' | 'left',
+): Promise<number[][]> {
   const positions = page.evaluate(
-    ({ selector, edge }) =>
-      new Promise<number[]>((resolve) => {
-        const seen: number[] = [];
+    ({ selectors, edge }) =>
+      new Promise<number[][]>((resolve) => {
+        const seen: number[][] = [];
         const sample = (): void => {
           const uncovered = document.querySelector('.main > .page-pinned:not(.page-covered)');
-          if (uncovered) seen.push(document.querySelector(selector)!.getBoundingClientRect()[edge]);
+          if (uncovered) {
+            seen.push(
+              selectors.map(
+                (selector) => document.querySelector(selector)!.getBoundingClientRect()[edge],
+              ),
+            );
+          }
           if (!uncovered && seen.length > 0) resolve(seen);
           else requestAnimationFrame(sample);
         };
         sample();
       }),
-    { selector, edge },
+    { selectors, edge },
   );
-  await back();
+  await page.evaluate(() => history.back());
   return positions;
 }

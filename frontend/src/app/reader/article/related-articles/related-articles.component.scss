@@ -58,6 +58,7 @@
   flex-direction: column;
   gap: var(--magazine-gap);
   margin-top: var(--space-4);
+  min-height: 0;
   transition: min-height var(--spring-panel-duration) ease-out;
 }
 

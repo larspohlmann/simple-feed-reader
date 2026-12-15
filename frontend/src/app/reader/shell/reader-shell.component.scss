@@ -164,7 +164,7 @@ app-reader-header.hidden {
 /* On top again in the split view, a layer keeps its column, or the reader pane would slide into it. */
 .main.split > .page-pinned:not(.page-covered) {
   position: relative;
-  top: auto;
+  inset: auto;
 }
 
 .article-overlay.article-leave {
