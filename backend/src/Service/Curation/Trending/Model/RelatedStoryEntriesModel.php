@@ -13,12 +13,13 @@ final readonly class RelatedStoryEntriesModel
     public function __construct(
         public array $rows,
         public int $memberCount,
+        public ?RelatedStoryModel $story,
     ) {
     }
 
     public static function none(): self
     {
-        return new self([], 0);
+        return new self([], 0, null);
     }
 
     /** @param list<EntryListRow> $rows */

@@ -379,7 +379,8 @@ in a viewport `@media`. Every `appListAction` switches form together — all
 labelled in the wide form, all icon-only in the compact form, no per-action
 short label or opt-out (the global rule lives in
 `frontend/src/styles/_list-action.scss`); the reader-view nav is not covered and
-keeps its per-action `mobile-icon-only` modifier and a viewport `@media`. Dart
+keeps its per-action `mobile-icon-only` modifier and a viewport `@media`, as does the article footer's
+follow-story bell (`app-related-story-follow`). Dart
 Sass does not resolve a variable inside an `@container` prelude — interpolate
 it: `@container list-header (width <= #{bp.$container-list-header-compact})`. A
 bare `bp.$…` compiles to an invalid condition that silently never matches

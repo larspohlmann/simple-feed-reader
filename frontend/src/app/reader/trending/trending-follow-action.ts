@@ -3,7 +3,7 @@ import { ListContext } from '../state/list-context';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { TrendingStoryDto } from './trending.models';
 
-/** Follow on a Trending card or a story's list (#2128, #2329): a toggle the followed stories show at once and put back if the request
+/** Follow on a Trending card, a story's list or an article of it (#2128, #2329, #2975): a toggle the followed stories show at once and put back if the request
  *  fails, with its list's error banner and retry. */
 @Injectable()
 export class TrendingFollowAction {

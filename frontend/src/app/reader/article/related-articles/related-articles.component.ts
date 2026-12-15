@@ -17,6 +17,7 @@ import { MagazineStyleService } from '../../../core/preferences/magazine-style.s
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticles } from './related-articles';
+import { RelatedStoryFollowComponent } from './related-story-follow.component';
 import { RelatedEntryActions } from './related-entry-actions';
 import { RelatedLinkNavigation } from './related-link-navigation';
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
@@ -24,7 +25,7 @@ import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service
 /** The article footer's collapsed magazine of the other articles in the reader's stories. */
 @Component({
   selector: 'app-related-articles',
-  imports: [TranslocoPipe, IconComponent, MagazineBlockComponent],
+  imports: [TranslocoPipe, IconComponent, MagazineBlockComponent, RelatedStoryFollowComponent],
   templateUrl: './related-articles.component.html',
   styleUrl: './related-articles.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

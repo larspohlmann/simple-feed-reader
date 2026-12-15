@@ -62,6 +62,10 @@ final readonly class RelatedStoryEntries
 
     private function list(RelatedStoryListQuery $query): RelatedStoryEntriesModel
     {
-        return new RelatedStoryEntriesModel($this->related->listMembers($query), $this->related->countMembers($query));
+        return new RelatedStoryEntriesModel(
+            $this->related->listMembers($query),
+            $this->related->countMembers($query),
+            $this->related->findLatestJoinedStory($query->userId, $query->storyIds),
+        );
     }
 }

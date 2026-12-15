@@ -251,7 +251,7 @@ describe('ReaderViewComponent', () => {
     loadMock = jest.fn(() => of<ReaderContent>(aReaderFailure()));
     reloadMock = jest.fn(() => of<ReaderContent>(aReaderArticle()));
     relatedArticlesMock = jest.fn(() =>
-      of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0 }),
+      of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0, story: null }),
     );
     fakeBody = new FakeEntryBodyService();
     fakeBody.setDefault(1, DEFAULT_BODY);
@@ -1328,7 +1328,7 @@ describe('ReaderViewComponent', () => {
 
     it('re-measures the reading scope when the related section expands (#2965)', () => {
       relatedArticlesMock.mockReturnValue(
-        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 3 }),
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 3, story: null }),
       );
       const fixture = mount(entry());
       const host = stubGeometry(fixture, 400, 800);
@@ -2995,7 +2995,7 @@ describe('ReaderViewComponent', () => {
     beforeEach(() => {
       stubComments(signal<CommentsState>({ status: 'idle' }));
       relatedArticlesMock.mockReturnValue(
-        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 3 }),
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 3, story: null }),
       );
     });
 
@@ -3066,7 +3066,7 @@ describe('ReaderViewComponent', () => {
 
     it('shows neither section nor link without related articles', () => {
       relatedArticlesMock.mockReturnValue(
-        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0 }),
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0, story: null }),
       );
       const fixture = mount(entry());
 

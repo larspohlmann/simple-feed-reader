@@ -1,0 +1,19 @@
+@let label = (followed() ? 'reader.unfollowStory' : 'reader.followStory') | transloco;
+<button
+  type="button"
+  appListAction
+  appNeedsServer
+  class="mobile-icon-only"
+  [attr.aria-label]="label"
+  [attr.title]="
+    (followed() ? 'reader.actionHint.unfollowStory' : 'reader.actionHint.followStory') | transloco
+  "
+  (click)="follow.toggle(story())"
+>
+  <app-icon
+    [name]="followed() ? 'notifications_active' : 'notification_add'"
+    size="sm"
+    [fill]="followed()"
+  />
+  <span class="txt">{{ label }}</span>
+</button>

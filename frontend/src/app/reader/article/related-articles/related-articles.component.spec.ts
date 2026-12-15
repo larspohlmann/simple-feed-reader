@@ -20,6 +20,9 @@ import { RelatedArticlesComponent } from './related-articles.component';
 import { RelatedEntryActions } from './related-entry-actions';
 import { RelatedLinkNavigation } from './related-link-navigation';
 import { RelatedTrail } from './related-trail';
+import { FollowedStoriesStore } from '../../state/followed-stories.store';
+import { TrendingFollowAction } from '../../trending/trending-follow-action';
+import { RelatedStoryFollowComponent } from './related-story-follow.component';
 
 describe('RelatedArticlesComponent', () => {
   let related: FakeRelatedArticles;
@@ -46,8 +49,12 @@ describe('RelatedArticlesComponent', () => {
           provide: MagazineStyleService,
           useValue: { airy: computed(() => magazineStyle() === 'airy') },
         },
+        { provide: FollowedStoriesStore, useValue: { isFollowed: () => false } },
         { provide: ArticlePageComponent, useValue: { scrollToElement } },
       ],
+    });
+    TestBed.overrideComponent(RelatedStoryFollowComponent, {
+      set: { providers: [{ provide: TrendingFollowAction, useValue: { toggle: jest.fn() } }] },
     });
     return TestBed.createComponent(RelatedArticlesComponent);
   }
@@ -153,5 +160,58 @@ describe('RelatedArticlesComponent', () => {
 
     expect(scrollToElement).toHaveBeenCalledWith(element);
     expect(expandedAtScroll).toBe(true);
+  });
+
+  describe('following the story (#2975)', () => {
+    const bell = (element: HTMLElement) =>
+      element.querySelector<HTMLButtonElement>('app-related-story-follow button');
+
+    function mountInStory() {
+      const fixture = mount();
+      related.story.set({ id: 12, followed: false });
+      return fixture;
+    }
+
+    it('shows the bell beside the heading, collapsed', () => {
+      const element = withArticles(mountInStory());
+
+      expect(bell(element)!.textContent).toContain('Follow story');
+      expect(element.querySelector('h2 app-related-story-follow')).toBeNull();
+    });
+
+    it('shows no bell without a story', () => {
+      expect(bell(withArticles(mount()))).toBeNull();
+    });
+
+    it('shows no bell while the section shows nothing', () => {
+      const fixture = mountInStory();
+      fixture.detectChanges();
+
+      expect(bell(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+
+    it.each([false, true])(
+      'leaves the section as it was when clicked, expanded: %s',
+      (expanded) => {
+        const fixture = mountInStory();
+        related.expanded.set(expanded);
+        const element = withArticles(fixture);
+
+        bell(element)!.click();
+        fixture.detectChanges();
+
+        expect(related.expanded()).toBe(expanded);
+      },
+    );
+
+    it('drops the bell when the story goes with the target', () => {
+      const fixture = mountInStory();
+      const element = withArticles(fixture);
+
+      related.story.set(null);
+      fixture.detectChanges();
+
+      expect(bell(element)).toBeNull();
+    });
   });
 });
