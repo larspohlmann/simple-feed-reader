@@ -138,7 +138,7 @@ Rules: a stop gives its entry layer, then its link layer. A stop whose entry has
 **Interfaces — produces:**
 - `PageLayer.covered: Signal<boolean>`, true from `pinAt` to `unpin`.
 - `ListAutoplayCoordinator.stopAll(): void`: pauses the current player and everything played by hand.
-- `ArticleBody.quiet(): void`: reloads each `.reader-embed` iframe by writing its own `src` back, the one way to stop any provider's player.
+- `ArticleBody.quiet(): void`: reloads each `.reader-embed` iframe by inserting it again (`frame.replaceWith(frame)`), which stops any provider's player. Writing `src` back does not stop a hidden lazy frame, and adds a history entry in Chromium.
 
 - [ ] **Step 1: Failing tests**
   - Layer: `covered` follows `pinAt` and `unpin`.
