@@ -2,7 +2,6 @@ import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { elementScrollHost } from '../../../../testing/scroll-testing';
-import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { articleHost } from '../../../../testing/article-host-testing';
 import { ReadingFocusApplier, type ReadingFocusConfig } from './reading-focus-applier';
@@ -74,17 +73,14 @@ function focusBlocks(): HTMLElement[] {
 
 describe('ReadingScope', () => {
   const active = signal(true);
-  let pageLayer: PageLayer;
 
   beforeEach(() => {
     jest.mocked(ReadingFocusApplier).mockClear();
     active.set(true);
     installMockResizeObserver();
-    pageLayer = new PageLayer(document.createElement('div'));
     TestBed.configureTestingModule({
       providers: [
         ReadingScope,
-        { provide: PageLayer, useValue: pageLayer },
         { provide: ReadingFocusGate, useValue: { active } },
         { provide: LanguageService, useValue: { lang: signal('en') } },
       ],
@@ -117,7 +113,6 @@ describe('ReadingScope', () => {
       const content = partEndingAt(900);
       const scope = connectScope({ content });
 
-      pageLayer.pinAt(0);
       hide(content);
       fireResizeOf(content);
       window.dispatchEvent(new Event('resize'));
@@ -129,13 +124,11 @@ describe('ReadingScope', () => {
     it('measures as it shows beneath the sliding article, since uncovering resizes nothing', () => {
       const content = partEndingAt(900);
       const scope = connectScope({ content });
-      pageLayer.pinAt(0);
       hide(content);
       fireResizeOf(content);
 
       showAt(content, 500);
       fireResizeOf(content);
-      pageLayer.unpin();
 
       expect(scope.hasTail()).toBe(false);
       expect(scope.readingEnd()).toBe(500);
