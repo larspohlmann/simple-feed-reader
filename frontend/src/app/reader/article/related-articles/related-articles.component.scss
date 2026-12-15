@@ -12,6 +12,13 @@
   border-top: 1px solid var(--border-strong);
 }
 
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 .title {
   @include type.headline(500, var(--lh-tight));
 

@@ -7,14 +7,21 @@ import { provideConnectivityForTest } from '../../../../testing/connectivity-tes
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ReaderApi } from '../../reader-api';
 import { EntryRowCache } from '../../state/entry-row-cache';
+import { StoryRef } from '../../trending/trending.models';
 import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
 import { RelatedArticles } from './related-articles';
 import { RelatedArticlesApi } from './related-articles-api';
 import { RelatedTrail } from './related-trail';
 
 function aPage(ids: number[], nextCursor: string | null, memberCount = 3): RelatedArticlesPage {
-  return { entries: ids.map((id) => anEntry({ id })), nextCursor, memberCount };
+  return { entries: ids.map((id) => anEntry({ id })), nextCursor, memberCount, story: null };
 }
+
+function inStory(page: RelatedArticlesPage, story: StoryRef): RelatedArticlesPage {
+  return { ...page, story };
+}
+
+const STORY_12: StoryRef = { id: 12, followed: false };
 
 const ENTRY_7: RelatedTarget = { kind: 'entry', id: 7 };
 const ENTRY_8: RelatedTarget = { kind: 'entry', id: 8 };
@@ -77,6 +84,46 @@ describe('RelatedArticles', () => {
     related.show(null);
 
     expect(takeReturn).not.toHaveBeenCalled();
+  });
+
+  it('names the story from the count, before the section opens', () => {
+    countAnswer.mockReturnValue(of(inStory(aPage([], null), STORY_12)));
+
+    related.show(ENTRY_7);
+
+    expect(related.story()).toEqual(STORY_12);
+    expect(related.expanded()).toBe(false);
+  });
+
+  it('takes the story from the page when it opens without a count', () => {
+    takeReturn.mockReturnValue(true);
+    pages.push(of(inStory(aPage([1], null), STORY_12)));
+
+    related.show(ENTRY_7);
+
+    expect(related.story()).toEqual(STORY_12);
+  });
+
+  it('forgets the story when the target changes', () => {
+    countAnswer
+      .mockReturnValueOnce(of(inStory(aPage([], null), STORY_12)))
+      .mockReturnValueOnce(NEVER);
+    related.show(ENTRY_7);
+
+    related.show(ENTRY_8);
+
+    expect(related.story()).toBeNull();
+  });
+
+  it('never gives the old story to the new article when its answer comes late', () => {
+    const first = new Subject<RelatedArticlesPage>();
+    countAnswer.mockReturnValueOnce(first).mockReturnValueOnce(NEVER);
+    related.show(ENTRY_7);
+    related.show(ENTRY_8);
+
+    first.next(inStory(aPage([], null), STORY_12));
+
+    expect(related.story()).toBeNull();
   });
 
   it('only counts while collapsed', () => {

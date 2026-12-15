@@ -15,6 +15,7 @@ import { EntryDto } from '../../models';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { EntryStatesLoader } from '../../state/entry-states-loader';
 import { HeldItem } from '../../state/held-item';
+import { StoryRef } from '../../trending/trending.models';
 import { RelatedArticlesApi } from './related-articles-api';
 import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
 import { RelatedTrail } from './related-trail';
@@ -45,11 +46,13 @@ export class RelatedArticles {
   private readonly cursor = signal<string | null>(null);
   private readonly heldItems = signal<HeldItem<EntryDto>[]>([]);
   private readonly memberCountState = signal(0);
+  private readonly storyState = signal<StoryRef | null>(null);
   private readonly loadingMoreState = signal(false);
   private readonly expandedState = signal(false);
 
   readonly items: Signal<EntryDto[]> = computed(() => this.heldItems().map((held) => held.item()));
   readonly memberCount: Signal<number> = this.memberCountState.asReadonly();
+  readonly story: Signal<StoryRef | null> = this.storyState.asReadonly();
   readonly loadingMore: Signal<boolean> = this.loadingMoreState.asReadonly();
   readonly expanded: Signal<boolean> = this.expandedState.asReadonly();
   readonly hasMore = computed(() => this.cursor() !== null);
@@ -106,6 +109,7 @@ export class RelatedArticles {
     this.target = target;
     this.keep([]);
     this.memberCountState.set(0);
+    this.storyState.set(null);
     this.cursor.set(null);
     this.loadingMoreState.set(false);
     this.expandedState.set(false);
@@ -136,7 +140,10 @@ export class RelatedArticles {
 
   private fetchCount(target: RelatedTarget) {
     return this.api.page(target, null, 1).pipe(
-      tap((page) => this.memberCountState.set(page.memberCount)),
+      tap((page) => {
+        this.memberCountState.set(page.memberCount);
+        this.storyState.set(page.story);
+      }),
       catchError(() => EMPTY),
     );
   }
@@ -146,6 +153,7 @@ export class RelatedArticles {
     this.keep(appending ? [...this.heldItems(), ...held] : held);
     this.states.load(held.flatMap((item) => item.ids));
     this.memberCountState.set(page.memberCount);
+    this.storyState.set(page.story);
     this.cursor.set(page.nextCursor);
     this.loadingMoreState.set(false);
     this.settleFirstPage();

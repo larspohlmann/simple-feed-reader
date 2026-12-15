@@ -11,6 +11,8 @@ import { liftTouch, touchDrag } from './support/scroll';
 const PHONE = { width: 375, height: 667 };
 const DESKTOP = { width: 1280, height: 900 };
 
+const STORY_ID = 12;
+
 const LAYER = 'app-reader-view app-article-layer';
 
 function storyEntry(id: number, title: string, source: string): EntryDto {
@@ -71,6 +73,7 @@ function fulfilRelated(route: Route, entries: EntryDto[], memberCount: number): 
       entries: entries.slice(0, limit),
       nextCursor: entries.length > limit ? 'more' : null,
       memberCount,
+      story: memberCount > 0 ? { id: STORY_ID, followed: false } : null,
     },
   });
 }
@@ -209,6 +212,10 @@ function relatedCard(page: Page, entry: EntryDto): Locator {
     .filter({ hasText: entry.title });
 }
 
+function storyBell(page: Page): Locator {
+  return page.locator(`${LAYER} app-related-story-follow button`);
+}
+
 function relatedSection(page: Page): Locator {
   return page.locator(`${LAYER} app-related-articles section`);
 }
@@ -279,6 +286,39 @@ test.describe('Related articles (#2919)', () => {
       await expect(linkReader).toContainText('The linked bridge story');
       await expect.poll(() => new URL(page.url()).searchParams.get('link')).toBe(linkParam);
       expect(new URL(page.url()).searchParams.get('entry')).toBeNull();
+    });
+
+    test('the bell follows the story and the section stays as it was', async ({ page }) => {
+      await openArticleA(page);
+      await page.route(
+        (url) => url.pathname === `/api/trending/stories/${STORY_ID}/follow`,
+        (route) => route.fulfill({ status: 204 }),
+      );
+      await page.route(
+        (url) => url.pathname === '/api/trending/followed',
+        (route) =>
+          route.fulfill({
+            json: {
+              stories: [
+                {
+                  id: STORY_ID,
+                  headline: 'The harbour bridge story',
+                  newCount: 0,
+                  quiet: false,
+                  lastJoinedAt: '2026-08-01T12:00:00+00:00',
+                },
+              ],
+              nextBuildDueAt: null,
+            },
+          }),
+      );
+      await storyBell(page).scrollIntoViewIfNeeded();
+      await expect(storyBell(page)).toHaveAccessibleName('Follow story');
+
+      await storyBell(page).click();
+
+      await expect(storyBell(page)).toHaveAccessibleName('Unfollow story');
+      await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'false');
     });
 
     test('a related card flips its star as it saves, and puts it back when the save fails', async ({
@@ -364,6 +404,18 @@ test.describe('Related articles (#2919)', () => {
 
       await page.locator(`${LAYER} .bar .close`).click();
       await expect(page.locator('.article-overlay')).toHaveCount(0);
+    });
+
+    test('the bell shows as a 44px icon without its label', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openArticleA(page);
+      await storyBell(page).scrollIntoViewIfNeeded();
+
+      await expect(storyBell(page).locator('.txt')).toBeHidden();
+      await expect(storyBell(page)).toHaveAccessibleName('Follow story');
+      const box = (await storyBell(page).boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
     });
 
     test('an article in no story shows neither the link nor the section', async ({ page }) => {
