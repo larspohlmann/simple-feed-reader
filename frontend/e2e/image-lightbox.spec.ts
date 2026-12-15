@@ -98,7 +98,6 @@ test.describe('Image lightbox', () => {
     const caption = lightbox.locator('.app-lightbox-caption');
     const next = lightbox.locator('.pswp__button--arrow--next');
     await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
-    await expect(caption).not.toHaveClass(/overlay/);
     const longCaptionBox = (await caption.boundingBox())!;
     const pictureBox = await currentPictureBox(page);
     expect(longCaptionBox.height).toBeGreaterThan(60);
@@ -111,6 +110,26 @@ test.describe('Image lightbox', () => {
     const previousBox = (await lightbox.locator('.pswp__button--arrow--prev').boundingBox())!;
     expect(previousBox.y).toBe(nextBox.y);
     expect(nextBox.y + nextBox.height / 2).toBeCloseTo(DESKTOP.height / 2, 0);
+  });
+
+  test('scrolls a very long caption below the picture, cut at a whole line', async ({ page }) => {
+    expect(await signInWithLayout(page, 'list')).toBe(true);
+    const endlessCaption = 'A caption that goes on and on and on. '.repeat(60);
+    const pictures = await openArticle(page, BODY.replace('First caption', endlessCaption));
+    await pictures.first().click();
+
+    const caption = page.locator('.app-lightbox .app-lightbox-caption');
+    await expect(caption).toHaveClass(/more-below/);
+    await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
+    const pictureBox = await currentPictureBox(page);
+    const captionBox = (await caption.boundingBox())!;
+    expect(captionBox.y).toBeGreaterThanOrEqual(pictureBox.y + pictureBox.height - 1);
+    expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(DESKTOP.height);
+    const shownLines = await caption.evaluate(
+      (element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+    );
+    expect(shownLines).toBeGreaterThanOrEqual(2);
+    expect(shownLines).toBeCloseTo(Math.round(shownLines), 1);
   });
 
   test('opens a body picture at the versions its data-srcset lists', async ({ page }) => {
