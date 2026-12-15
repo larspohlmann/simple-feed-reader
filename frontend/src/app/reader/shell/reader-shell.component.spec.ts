@@ -76,7 +76,11 @@ import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast
 import { PasskeyOfferDialogComponent } from './passkey-offer-dialog.component';
 import { refreshReport } from '../../../testing/refresh-report';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
-import { restorePageScroll, trackPageScrollTop } from '../../../testing/scroll-testing';
+import {
+  restorePageScroll,
+  stubPageHeight,
+  trackPageScrollTop,
+} from '../../../testing/scroll-testing';
 import {
   MockResizeObserver,
   installMockResizeObserver,
@@ -279,6 +283,9 @@ describe('ReaderShellComponent', () => {
     ctrl = TestBed.inject(HttpTestingController);
   }
 
+  const routeStateOf = (fixture: ComponentFixture<ReaderShellComponent>): ReaderRouteState =>
+    fixture.debugElement.injector.get(ReaderRouteState);
+
   /** Answers every state call on the wire with the state `entries` carry (#2779). */
   function answerStates(...entries: EntryDto[]): void {
     ctrl
@@ -286,11 +293,11 @@ describe('ReaderShellComponent', () => {
       .forEach((request) => request.flush({ states: entries.map(pickEntryState) }));
   }
 
-  /** Answers the open article's related-story requests with an empty page (#2919). */
-  function answerRelatedArticles(expected: number): void {
+  /** Answers the related-story requests on the wire with an empty page, and returns how many there were (#2919). */
+  function answerRelatedArticles(memberCount = 0): number {
     const related = ctrl.match((request) => request.url.endsWith('/story-related'));
-    expect(related).toHaveLength(expected);
-    related.forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount: 0 }));
+    related.forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount }));
+    return related.length;
   }
 
   /** The followed stories load only while Trending is on (#2913). */
@@ -1070,8 +1077,6 @@ describe('ReaderShellComponent', () => {
     });
 
     afterEach(() => {
-      const root = document.documentElement;
-      delete (root as unknown as { scrollHeight?: number }).scrollHeight;
       jest.restoreAllMocks();
     });
 
@@ -1113,7 +1118,7 @@ describe('ReaderShellComponent', () => {
 
     it('holds the page for the drawer only, never with a CDK block (#2038, #2088)', () => {
       const root = document.documentElement;
-      Object.defineProperty(root, 'scrollHeight', { value: 5000, configurable: true });
+      stubPageHeight(5000);
       jest.spyOn(window, 'scroll').mockImplementation(() => undefined);
       const { fixture } = bootNarrowScrolledDown();
       screen.isNarrow.set(true);
@@ -1228,7 +1233,7 @@ describe('ReaderShellComponent', () => {
     // The entry is still unread/unviewed (rollback), but the effect must NOT
     // re-fire a PATCH.
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
   });
 
@@ -1256,99 +1261,8 @@ describe('ReaderShellComponent', () => {
     qp.next(convertToParamMap({ entry: '1' }));
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
-  });
-
-  describe('stepping back through related articles (#2919)', () => {
-    function openViewedArticle() {
-      const fixture = boot({ isHidden: true, isViewed: true });
-      qp.next(convertToParamMap({ entry: '1' }));
-      fixture.detectChanges();
-      answerRelatedArticles(1);
-      return fixture;
-    }
-
-    const trailOf = (fixture: ComponentFixture<ReaderShellComponent>) =>
-      fixture.debugElement.injector.get(RelatedTrail);
-
-    function jumpToRelated(fixture: ComponentFixture<ReaderShellComponent>) {
-      trailOf(fixture).record();
-      qp.next(convertToParamMap({ entry: '2' }));
-      fixture.detectChanges();
-      const next = { ...entry, id: 2, isHidden: true, isViewed: true };
-      ctrl.expectOne('https://api.test/api/entries/2').flush({
-        entry: { ...next, contentHtml: '<p>Next</p>' },
-        completed: { id: 2 },
-      });
-      fixture.detectChanges();
-      answerStates(next);
-      answerRelatedArticles(1);
-    }
-
-    const topReader = (fixture: ComponentFixture<ReaderShellComponent>) =>
-      fixture.debugElement.query(
-        By.css(
-          '.article-overlay:not(.page-pinned) app-reader-view, section.reader app-reader-view',
-        ),
-      );
-
-    const triggerBack = (fixture: ComponentFixture<ReaderShellComponent>) =>
-      topReader(fixture).triggerEventHandler('back');
-
-    it('steps back to the previous article instead of closing', () => {
-      const fixture = openViewedArticle();
-      jumpToRelated(fixture);
-      const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
-      const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
-
-      triggerBack(fixture);
-
-      expect(closeEntry).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(
-        [],
-        expect.objectContaining({
-          queryParams: { entry: '1', link: null },
-          queryParamsHandling: 'merge',
-        }),
-      );
-    });
-
-    it('closes to the list on the chain’s first article', () => {
-      const fixture = openViewedArticle();
-      const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
-
-      triggerBack(fixture);
-
-      expect(closeEntry).toHaveBeenCalled();
-    });
-
-    it('lets the show-sidebar button open the sidebar and keeps the trail', () => {
-      const fixture = openViewedArticle();
-      TestBed.inject(SidebarVisibilityService).hide();
-      fixture.detectChanges();
-      jumpToRelated(fixture);
-
-      (
-        (fixture.nativeElement as HTMLElement).querySelector(
-          '[aria-label="Show sidebar"]',
-        ) as HTMLButtonElement
-      ).click();
-      fixture.detectChanges();
-
-      expect(TestBed.inject(SidebarVisibilityService).hidden()).toBe(false);
-      expect(trailOf(fixture).depth()).toBe(1);
-    });
-
-    it('names the article back returns to while a chain is open', () => {
-      const fixture = openViewedArticle();
-      const reader = () => topReader(fixture).componentInstance as ReaderViewComponent;
-      expect(reader().returnsTo()).toBe('list');
-
-      jumpToRelated(fixture);
-
-      expect(reader().returnsTo()).toBe('article');
-    });
   });
 
   describe('the layers of a related chain (#2969)', () => {
@@ -1389,28 +1303,18 @@ describe('ReaderShellComponent', () => {
       fixture.debugElement.injector.get(ChangeDetectorRef).detectChanges();
     }
 
-    function answerRelated(memberCount: number): void {
-      ctrl
-        .match((request) => request.url.endsWith('/story-related'))
-        .forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount }));
-    }
-
     function answerLinkPage(): void {
       ctrl
         .match((request) => request.url.includes('/reader'))
         .forEach((request) =>
-          request.flush({
-            status: 'ok',
-            url: 'https://news.test/story',
-            title: 'The linked story',
-            byline: null,
-            siteName: 'News',
-            contentHtml: '<p>Linked.</p>',
-            excerpt: null,
-            length: 7,
-            leadImageUrl: null,
-            paywalled: false,
-          }),
+          request.flush(
+            aReaderArticle({
+              url: 'https://news.test/story',
+              title: 'The linked story',
+              siteName: 'News',
+              contentHtml: '<p>Linked.</p>',
+            }),
+          ),
         );
     }
 
@@ -1421,7 +1325,7 @@ describe('ReaderShellComponent', () => {
       });
       fixture.detectChanges();
       answerStates(article(id));
-      answerRelated(3);
+      answerRelatedArticles(3);
       fixture.detectChanges();
     }
 
@@ -1432,7 +1336,7 @@ describe('ReaderShellComponent', () => {
       const fixture = boot({ isHidden: true, isViewed: true, ...overrides });
       routeTo(fixture, params);
       answerLinkPage();
-      answerRelated(3);
+      answerRelatedArticles(3);
       fixture.detectChanges();
       return fixture;
     }
@@ -1458,6 +1362,71 @@ describe('ReaderShellComponent', () => {
       jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     const lastNavigation = (navigate: jest.SpyInstance) => navigate.mock.lastCall[1].queryParams;
+
+    describe('stepping back through related articles (#2919)', () => {
+      const topReader = (fixture: Shell) =>
+        fixture.debugElement.query(
+          By.css(
+            '.article-overlay:not(.page-pinned) app-reader-view, section.reader app-reader-view',
+          ),
+        );
+
+      const triggerBack = (fixture: Shell) => topReader(fixture).triggerEventHandler('back');
+
+      it('steps back to the previous article instead of closing', () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+        const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
+        const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+
+        triggerBack(fixture);
+
+        expect(closeEntry).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith(
+          [],
+          expect.objectContaining({
+            queryParams: { entry: '1', link: null },
+            queryParamsHandling: 'merge',
+          }),
+        );
+      });
+
+      it('closes to the list on the chain’s first article', () => {
+        const fixture = openFirst();
+        const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+
+        triggerBack(fixture);
+
+        expect(closeEntry).toHaveBeenCalled();
+      });
+
+      it('lets the show-sidebar button open the sidebar and keeps the trail', () => {
+        const fixture = openFirst();
+        TestBed.inject(SidebarVisibilityService).hide();
+        fixture.detectChanges();
+        jumpTo(fixture, 2);
+
+        (
+          (fixture.nativeElement as HTMLElement).querySelector(
+            '[aria-label="Show sidebar"]',
+          ) as HTMLButtonElement
+        ).click();
+        fixture.detectChanges();
+
+        expect(TestBed.inject(SidebarVisibilityService).hidden()).toBe(false);
+        expect(trailOf(fixture).depth()).toBe(1);
+      });
+
+      it('names the article back returns to while a chain is open', () => {
+        const fixture = openFirst();
+        const reader = () => topReader(fixture).componentInstance as ReaderViewComponent;
+        expect(reader().returnsTo()).toBe('list');
+
+        jumpTo(fixture, 2);
+
+        expect(reader().returnsTo()).toBe('article');
+      });
+    });
 
     it('keeps the left article mounted beneath a related one', () => {
       const fixture = openFirst();
@@ -1493,7 +1462,7 @@ describe('ReaderShellComponent', () => {
       const fixture = openFirst();
       relatedToggleIn(overlays(fixture)[0]).click();
       fixture.detectChanges();
-      answerRelated(3);
+      answerRelatedArticles(3);
       fixture.detectChanges();
       const left = readerIn(overlays(fixture)[0]);
       jumpTo(fixture, 2);
@@ -1675,7 +1644,7 @@ describe('ReaderShellComponent', () => {
         expect(patch.request.body).toEqual({ isKept: true });
         expect(keepButtonIn(overlays(fixture)[0]).getAttribute('aria-pressed')).toBe('true');
         expect(readerIn(overlays(fixture)[0])).toBe(reader);
-        expect(fixture.componentInstance.openEntry()?.id).toBe(1);
+        expect(routeStateOf(fixture).openEntry()?.id).toBe(1);
       });
 
       it('stays on screen without a word when it cannot be fetched, and is asked for once', async () => {
@@ -1830,7 +1799,7 @@ describe('ReaderShellComponent', () => {
       const fixture = boot({ isHidden: true, isViewed: true });
       fixture.componentInstance.layout.set('pane');
       routeTo(fixture, { entry: '1' });
-      answerRelated(3);
+      answerRelatedArticles(3);
       fixture.detectChanges();
       navigations();
       const pane = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.reader')!;
@@ -1843,7 +1812,7 @@ describe('ReaderShellComponent', () => {
         .flush(null, { status: 500, statusText: 'err' });
       await new Promise((resolve) => setTimeout(resolve));
       routeTo(fixture, { entry: '1' });
-      answerRelated(3);
+      answerRelatedArticles(3);
       fixture.detectChanges();
 
       expect(relatedToggleIn(pane).getAttribute('aria-expanded')).toBe('true');
@@ -1854,7 +1823,7 @@ describe('ReaderShellComponent', () => {
       const fixture = boot({ isHidden: true, isViewed: true });
       fixture.componentInstance.layout.set('pane');
       routeTo(fixture, { entry: '1' });
-      answerRelated(3);
+      answerRelatedArticles(3);
 
       jumpTo(fixture, 2);
 
@@ -1923,7 +1892,7 @@ describe('ReaderShellComponent', () => {
     fixture.detectChanges();
     ctrl.expectOne('https://api.test/api/subscriptions/counts');
 
-    fixture.componentInstance.entryActions.toggleRead(fixture.componentInstance.openEntry()!);
+    fixture.componentInstance.entryActions.toggleRead(routeStateOf(fixture).openEntry()!);
     fixture.detectChanges();
 
     const patches = ctrl.match((request) => request.url.endsWith('/entries/1/state'));
@@ -1943,7 +1912,7 @@ describe('ReaderShellComponent', () => {
     );
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
   });
 
@@ -2066,7 +2035,7 @@ describe('ReaderShellComponent', () => {
         qp.next(convertToParamMap({ entry: '1' }));
         fixture.detectChanges();
         expect(fixture.componentInstance.articleFullscreen()).toBe(layout !== 'pane');
-        answerRelatedArticles(1);
+        expect(answerRelatedArticles()).toBe(1);
         ctrl.verify();
       },
     );
@@ -2211,7 +2180,7 @@ describe('ReaderShellComponent', () => {
       }),
       null,
     );
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
   });
 
@@ -2255,7 +2224,7 @@ describe('ReaderShellComponent', () => {
       .expectOne('https://api.test/api/entries/complete')
       .flush({ entries: [{ id: 514, pending: false, linkCards: [aLinkCard()] }] });
 
-    const routeState = fixture.debugElement.injector.get(ReaderRouteState);
+    const routeState = routeStateOf(fixture);
     fixture.componentInstance.entryActions.favorite(routeState.openEntry()!);
     expect(routeState.openEntry()!.isFavorite).toBe(true);
     ctrl
@@ -2333,7 +2302,7 @@ describe('ReaderShellComponent', () => {
     });
 
     expect(TestBed.inject(EntriesStore).entries()[0].share).toBe('media');
-    expect(fixture.debugElement.injector.get(ReaderRouteState).openEntry()?.share).toBe('media');
+    expect(routeStateOf(fixture).openEntry()?.share).toBe('media');
     jest.useRealTimers();
   });
 
@@ -5940,7 +5909,7 @@ describe('ReaderShellComponent', () => {
       const fixture = boot({ linkCards: [aLinkCard()] });
       openLink(fixture, { entry: '99', link: UNKNOWN_LINK });
 
-      expect(fixture.componentInstance.openEntry()).toBeNull();
+      expect(routeStateOf(fixture).openEntry()).toBeNull();
       expect(linkReaderOf(fixture).returnsTo()).toBe('article');
     });
 

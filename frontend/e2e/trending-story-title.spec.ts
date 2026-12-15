@@ -8,7 +8,7 @@ import {
   readerFailedJson,
   stubEntryStates,
 } from './support/reader';
-import { liftTouch, touchDrag } from './support/scroll';
+import { dragBack, liftTouch } from './support/scroll';
 import type { EntryDto } from '../src/app/reader/models';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 import type {
@@ -516,7 +516,7 @@ test.describe("a story's list goes back on the article's swipe (phone)", () => {
       const requests = stubbed.trendingRequests();
       await settleAnimations(page.locator('.story-overlay'));
 
-      await touchDrag(page, 'app-story-layer', { x: 20, y: 400 }, { x: 260, y: 410 });
+      await dragBack(page, 'app-story-layer');
       await expect(layer(page)).toHaveAttribute('style', /translate3d\(240px/);
       await liftTouch(page, 'app-story-layer');
 
@@ -551,7 +551,7 @@ test.describe("a story's article goes back to the story beneath it (phone)", () 
   }
 
   async function swipeBack(page: Page): Promise<void> {
-    await touchDrag(page, `${ARTICLE} .reader`, { x: 20, y: 400 }, { x: 260, y: 410 });
+    await dragBack(page, `${ARTICLE} .reader`);
     await liftTouch(page, `${ARTICLE} .reader`);
     await expect(page.locator(ARTICLE)).toHaveCount(0);
     await settleAnimations(page.locator('.main'));

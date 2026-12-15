@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { PageScrollHost } from './page-scroll-host';
 import { ScrollHosts } from './scroll-hosts.service';
 import { PageLayer } from './page-layer';
-import { restorePageScroll, trackPageScrollTop } from '../../../testing/scroll-testing';
+import {
+  restorePageScroll,
+  stubPageHeight,
+  trackPageScrollTop,
+} from '../../../testing/scroll-testing';
 
 const inZone = <T>(run: () => T): T => run();
 
@@ -60,9 +64,8 @@ describe('PageScrollHost', () => {
     });
 
     it('measures past its lead', () => {
-      Object.defineProperty(root, 'scrollHeight', { value: 5000, configurable: true });
+      stubPageHeight(5000);
       expect(leadingHost().scrollHeight).toBe(4904);
-      delete (root as unknown as { scrollHeight?: number }).scrollHeight;
     });
   });
 
@@ -75,7 +78,7 @@ describe('PageScrollHost', () => {
 
   it('measures from the viewport', () => {
     Object.defineProperty(window, 'innerHeight', { value: 812, configurable: true });
-    Object.defineProperty(root, 'scrollHeight', { value: 5000, configurable: true });
+    stubPageHeight(5000);
     page.top = 300;
     const host = pageHost();
     expect(host.clientHeight).toBe(812);

@@ -7,7 +7,7 @@ import { signInWithLayout, stubMePreferences } from './support/auth';
 import { withInlineImage } from './support/images';
 import { railFilledFraction } from './support/progress-rail';
 import { entryDetailJson, entryWire, readerFailedJson, stubEntryStates } from './support/reader';
-import { liftTouch, pageScrollY, touchDrag } from './support/scroll';
+import { BACK_DRAG_PX, dragBack, liftTouch, pageScrollY } from './support/scroll';
 
 const PHONE = { width: 375, height: 667 };
 const PHONE_ON_ITS_SIDE = { width: 667, height: 375 };
@@ -264,14 +264,11 @@ async function jumpToRelated(page: Page): Promise<void> {
   expect(await gap()).toBeGreaterThanOrEqual(0);
 }
 
-const SWIPE_DISTANCE = 240;
-
 async function swipeWithoutLifting(page: Page): Promise<void> {
-  const y = page.viewportSize()!.height / 2;
-  await touchDrag(page, `${TOP_OVERLAY} .reader`, { x: 20, y }, { x: 20 + SWIPE_DISTANCE, y });
+  await dragBack(page, `${TOP_OVERLAY} .reader`);
   await expect(page.locator(`${TOP_OVERLAY} .frame`)).toHaveAttribute(
     'style',
-    new RegExp(`translate3d\\(${SWIPE_DISTANCE}px`),
+    new RegExp(`translate3d\\(${BACK_DRAG_PX}px`),
   );
 }
 
@@ -342,15 +339,19 @@ async function countFramesShowingList(page: Page): Promise<void> {
   });
 }
 
-/** Holds `entry`'s answer until the returned function is called. */
-async function holdArticle(page: Page, entry: EntryDto): Promise<() => void> {
+/** Holds back `answer` to every request for `path` until the returned function is called. */
+async function holdAnswer(
+  page: Page,
+  path: string,
+  answer: (route: Route) => Promise<void>,
+): Promise<() => void> {
   let release: () => void = () => undefined;
   const released = new Promise<void>((resolve) => (release = resolve));
   await page.route(
-    (url) => url.pathname === `/api/entries/${entry.id}`,
+    (url) => url.pathname === path,
     async (route) => {
       await released;
-      await route.fallback();
+      await answer(route);
     },
   );
   return release;
@@ -456,12 +457,9 @@ test.describe('Related articles (#2919)', () => {
       await star.click();
       await expect(star).toHaveAttribute('aria-pressed', 'true');
 
-      let failSave: () => void = () => undefined;
-      const saveHeld = new Promise<void>((resolve) => (failSave = resolve));
-      await page.route(`**/api/entries/${ARTICLE_B.id}/state`, async (route) => {
-        await saveHeld;
-        await route.fulfill({ status: 500, json: { title: 'Fixture failure' } });
-      });
+      const failSave = await holdAnswer(page, `/api/entries/${ARTICLE_B.id}/state`, (route) =>
+        route.fulfill({ status: 500, json: { title: 'Fixture failure' } }),
+      );
       await star.click();
       await expect(star).toHaveAttribute('aria-pressed', 'false');
       failSave();
@@ -558,7 +556,9 @@ test.describe('Related articles (#2919)', () => {
       await openArticleA(page);
       await expandRelated(page);
       await expect(page.locator('section.list')).toHaveCSS('display', 'none');
-      const releaseArticleB = await holdArticle(page, ARTICLE_B);
+      const releaseArticleB = await holdAnswer(page, `/api/entries/${ARTICLE_B.id}`, (route) =>
+        route.fallback(),
+      );
       await countFramesShowingList(page);
 
       const asked = page.waitForRequest(

@@ -82,3 +82,11 @@ export async function liftTouch(page: Page, selector: string): Promise<void> {
       ),
     );
 }
+
+/** How far `dragBack` moves the layer it drags. */
+export const BACK_DRAG_PX = 240;
+
+/** A finger drags `selector` far enough to the right to go back once it lifts. */
+export async function dragBack(page: Page, selector: string): Promise<void> {
+  await touchDrag(page, selector, { x: 20, y: 200 }, { x: 20 + BACK_DRAG_PX, y: 210 });
+}

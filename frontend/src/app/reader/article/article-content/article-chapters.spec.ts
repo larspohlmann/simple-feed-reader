@@ -5,6 +5,7 @@ import { provideAccountIdentity } from '../../../../testing/account-identity-tes
 import { MIXCLOUD_WIDGET_URL, WIDGET_URL } from '../../../../testing/embed-media-testing';
 import {
   deliverMessage,
+  deliverYoutubeReady,
   messagesOf,
   recordPosts,
 } from '../../../../testing/frame-playback-testing';
@@ -219,11 +220,7 @@ describe('ArticleChapters', () => {
       const posted = recordPosts(frame);
       const articleChapters = chapters();
       articleChapters.attachToFrame(frame, CHAPTERS);
-      deliverMessage(
-        frame,
-        JSON.stringify({ event: 'onReady' }),
-        'https://www.youtube-nocookie.com',
-      );
+      deliverYoutubeReady(frame);
 
       articleChapters.followTrack(NEXT_TRACK);
       openReaderPanels(host);
@@ -308,11 +305,7 @@ describe('ArticleChapters', () => {
       articleChapters.attachToFrame(video, LIST);
       articleChapters.attachToFrame(widget, LIST);
       widgetPosts.length = 0;
-      deliverMessage(
-        video,
-        JSON.stringify({ event: 'onReady' }),
-        'https://www.youtube-nocookie.com',
-      );
+      deliverYoutubeReady(video);
 
       tapSecondRow(video);
 
@@ -408,11 +401,7 @@ describe('ArticleChapters', () => {
       articleChapters.attachToFrame(video, LIST);
 
       articleChapters.followTrack(WIDGET_TRACK);
-      deliverMessage(
-        video,
-        JSON.stringify({ event: 'onReady' }),
-        'https://www.youtube-nocookie.com',
-      );
+      deliverYoutubeReady(video);
       tapSecondRow(video);
 
       expect(playFrom).not.toHaveBeenCalled();

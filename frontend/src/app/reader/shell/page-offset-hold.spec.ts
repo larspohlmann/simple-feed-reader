@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { ScrollHosts } from '../../shared/scroll-host/scroll-hosts.service';
 import type { ScrollHost } from '../../shared/scroll-host/scroll-host';
-import { restorePageScroll, trackPageScrollTop } from '../../../testing/scroll-testing';
+import {
+  restorePageScroll,
+  stubPageHeight,
+  trackPageScrollTop,
+} from '../../../testing/scroll-testing';
 import { HOLD_MS, PageOffsetHold } from './page-offset-hold';
 
 const FRAME_MS = 16;
@@ -16,14 +20,13 @@ describe('PageOffsetHold', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     page = trackPageScrollTop();
-    Object.defineProperty(root, 'scrollHeight', { value: PAGE_HEIGHT, configurable: true });
+    stubPageHeight(PAGE_HEIGHT);
     host = TestBed.inject(ScrollHosts).forPage(document.body);
     offsetHold = TestBed.runInInjectionContext(() => new PageOffsetHold(host));
   });
 
   afterEach(() => {
     TestBed.resetTestingModule();
-    delete (root as unknown as { scrollHeight?: number }).scrollHeight;
     restorePageScroll();
     jest.useRealTimers();
   });
@@ -107,18 +110,17 @@ describe('PageOffsetHold', () => {
   });
 
   it('lands an offset the page was too short for once it grows (#2088)', () => {
-    let height = window.innerHeight;
-    Object.defineProperty(root, 'scrollHeight', { get: () => height, configurable: true });
+    stubPageHeight(window.innerHeight);
     Object.defineProperty(root, 'scrollTop', {
       configurable: true,
       get: () => page.top,
-      set: (top: number) => (page.top = Math.min(top, height - window.innerHeight)),
+      set: (top: number) => (page.top = Math.min(top, root.scrollHeight - window.innerHeight)),
     });
     offsetHold.handOff({ from: 1084, to: 96 });
     jest.advanceTimersByTime(FRAME_MS * 2);
     expect(page.top).toBe(0);
 
-    height = PAGE_HEIGHT;
+    stubPageHeight(PAGE_HEIGHT);
     jest.advanceTimersByTime(FRAME_MS * 2);
 
     expect(page.top).toBe(96);

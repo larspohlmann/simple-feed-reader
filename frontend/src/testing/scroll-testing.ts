@@ -25,6 +25,17 @@ export function layOutElements(): () => void {
   return () => spy.mockRestore();
 }
 
+/** Give `element` a box, since jsdom lays none out. */
+export function placeAt(element: HTMLElement, top: number, height: number): void {
+  element.getBoundingClientRect = () =>
+    ({ top, bottom: top + height, width: 300, height }) as DOMRect;
+}
+
+/** Give `element` the empty box of one that is not displayed. */
+export function hide(element: HTMLElement): void {
+  element.getBoundingClientRect = () => ({ top: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+}
+
 /** Make the document the page scroller with a settable offset; undo with `restorePageScroll`. */
 export function trackPageScrollTop(): { top: number } {
   const root = document.documentElement;
@@ -32,10 +43,20 @@ export function trackPageScrollTop(): { top: number } {
   return trackScrollTop(root);
 }
 
-/** Remove what `trackPageScrollTop` installed, so no later spec inherits it. */
+/** Give the page a height, since jsdom does no layout; undo with `restorePageScroll`. */
+export function stubPageHeight(height: number): void {
+  Object.defineProperty(document.documentElement, 'scrollHeight', {
+    value: height,
+    configurable: true,
+  });
+}
+
+/** Remove what `trackPageScrollTop` and `stubPageHeight` installed, so no later spec inherits it. */
 export function restorePageScroll(): void {
   delete (document as unknown as { scrollingElement?: Element }).scrollingElement;
-  delete (document.documentElement as unknown as { scrollTop?: number }).scrollTop;
+  const root = document.documentElement as unknown as { scrollTop?: number; scrollHeight?: number };
+  delete root.scrollTop;
+  delete root.scrollHeight;
 }
 
 export function scrollerOf(fixture: { nativeElement: unknown }): HTMLElement {

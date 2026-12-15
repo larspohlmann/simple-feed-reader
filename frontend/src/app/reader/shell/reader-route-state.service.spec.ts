@@ -223,9 +223,7 @@ describe('ReaderRouteState', () => {
 
     it('sends no second request for an article whose answer is still on the wire', () => {
       entryRequest.mockImplementation(() => detailAnswer);
-      chain.set([{ entry: '7-a', link: null }]);
-      queryParams.next(convertToParamMap({ entry: '7-a' }));
-      TestBed.tick();
+      openAt(7);
       chain.set([
         { entry: '7-a', link: null },
         { entry: '8-a', link: null },
@@ -240,15 +238,8 @@ describe('ReaderRouteState', () => {
     it('holds the slow answer of a chain article that is no longer the open one', () => {
       const slow = new Subject<EntryDetailResponse>();
       entryRequest.mockImplementation((id: number) => (id === 7 ? slow : of(answer(id))));
-      chain.set([{ entry: '7-a', link: null }]);
-      queryParams.next(convertToParamMap({ entry: '7-a' }));
-      TestBed.tick();
-      chain.set([
-        { entry: '7-a', link: null },
-        { entry: '8-a', link: null },
-      ]);
-      queryParams.next(convertToParamMap({ entry: '8-a' }));
-      TestBed.tick();
+      openAt(7);
+      openAt(7, 8);
 
       slow.next(answer(7));
 
@@ -273,12 +264,8 @@ describe('ReaderRouteState', () => {
     it('drops the slow answer of an article that is not in the chain', () => {
       const slow = new Subject<EntryDetailResponse>();
       entryRequest.mockImplementation((id: number) => (id === 7 ? slow : of(answer(id))));
-      chain.set([{ entry: '7-a', link: null }]);
-      queryParams.next(convertToParamMap({ entry: '7-a' }));
-      TestBed.tick();
-      chain.set([{ entry: '9-a', link: null }]);
-      queryParams.next(convertToParamMap({ entry: '9-a' }));
-      TestBed.tick();
+      openAt(7);
+      openAt(9);
 
       slow.next(answer(7));
 

@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { PAGE_LEAD_REM, PAGE_OVERLAID_CLASS, PageScrollOwner } from './page-scroll-owner';
 import { PAGE_LEAD, PageLayer } from '../../shared/scroll-host/page-layer';
 import { LayoutService } from '../layout.service';
-import { restorePageScroll, trackPageScrollTop } from '../../../testing/scroll-testing';
+import {
+  restorePageScroll,
+  stubPageHeight,
+  trackPageScrollTop,
+} from '../../../testing/scroll-testing';
 
 describe('PageScrollOwner', () => {
   const root = document.documentElement;
@@ -171,12 +175,11 @@ describe('PageScrollOwner', () => {
   describe('when iOS puts back the offset a switch replaced (#2074)', () => {
     beforeEach(() => {
       jest.useFakeTimers();
-      Object.defineProperty(root, 'scrollHeight', { value: 30000, configurable: true });
+      stubPageHeight(30000);
     });
 
     afterEach(() => {
       jest.useRealTimers();
-      delete (root as unknown as { scrollHeight?: number }).scrollHeight;
     });
 
     it('holds the entering layer at its lead, though pinning cut the offset short first', () => {

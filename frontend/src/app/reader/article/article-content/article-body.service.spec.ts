@@ -10,7 +10,7 @@ import { TestBed } from '@angular/core/testing';
 import { articleHost } from '../../../../testing/article-host-testing';
 import { stubScrollIntoView } from '../../../../testing/article-islands-testing';
 import {
-  deliverMessage,
+  deliverYoutubeReady,
   messagesOf,
   recordPosts,
 } from '../../../../testing/frame-playback-testing';
@@ -422,13 +422,7 @@ describe('ArticleBody', () => {
       document.body.append(content);
       await Promise.resolve();
       const frame = content.querySelector('iframe')!;
-      const ready = (): void =>
-        deliverMessage(
-          frame,
-          JSON.stringify({ event: 'onReady' }),
-          'https://www.youtube-nocookie.com',
-        );
-      ready();
+      deliverYoutubeReady(frame);
       openReaderPanels(content);
 
       injector.get(ArticleBody).quiet();
@@ -438,7 +432,7 @@ describe('ArticleBody', () => {
       const seek = expect.objectContaining({ func: 'seekTo', args: [256, true] });
       expect(messagesOf(posted)).not.toContainEqual(seek);
 
-      ready();
+      deliverYoutubeReady(frame);
       expect(messagesOf(posted)).toContainEqual(seek);
     });
   });
