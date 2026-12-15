@@ -15,6 +15,7 @@ use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Repository\DatabaseSavedSearchMatcher;
 use App\Repository\EntryListRepository;
+use App\Repository\FeedRepository;
 use App\Repository\SavedSearchEntryMembershipRepository;
 use App\Service\Library\Search\EntrySearch\LikeEntrySearch;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
@@ -25,12 +26,15 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\RecordingSavedSearchMatcher;
+use App\Tests\Support\RequiresServices;
 use App\Tests\Support\TranscriptSearchFixtures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
 
 final class SavedSearchResultFillTest extends DbTestCase
 {
+    use RequiresServices;
+
     private User $user;
     private Feed $feed;
     private RecordingLogger $logger;
@@ -121,7 +125,7 @@ final class SavedSearchResultFillTest extends DbTestCase
     public function testPostsOfANetworkLeftOutOfSavedSearchesTakeNoPlace(): void
     {
         $article = $this->entry('Climate report');
-        $posts = $this->subscribedFeed(NetworkFeedSubscriptions::BLUESKY_PROFILE);
+        $posts = $this->subscribe(NetworkFeedSubscriptions::BLUESKY_PROFILE)->getFeed();
         for ($minute = 1; $minute <= 100; $minute++) {
             $this->entry('Climate post ' . $minute, $minute, $posts);
         }
@@ -135,7 +139,7 @@ final class SavedSearchResultFillTest extends DbTestCase
     public function testPostsOfANetworkIncludedInSavedSearchesAreStored(): void
     {
         $this->entityManager->persist(new SavedSearchNetworkInclusion($this->user, SocialNetwork::Bluesky));
-        $posts = $this->subscribedFeed(NetworkFeedSubscriptions::BLUESKY_PROFILE);
+        $posts = $this->subscribe(NetworkFeedSubscriptions::BLUESKY_PROFILE)->getFeed();
         $post = $this->entry('Climate post', 0, $posts);
         $search = $this->search('climate');
 
@@ -146,14 +150,28 @@ final class SavedSearchResultFillTest extends DbTestCase
 
     public function testACopyInASwitchedOffFeedDoesNotHideTheStory(): void
     {
-        $switchedOff = $this->subscribedFeed('https://example.com/off.xml', new InclusionChange(savedSearches: false));
-        $this->entry('Climate report', 0, $switchedOff, 'same-story');
+        $switchedOff = $this->subscribe('https://example.com/off.xml');
+        $switchedOff->changeInclusions(new InclusionChange(savedSearches: false));
+        $this->entry('Climate report', 0, $switchedOff->getFeed(), 'same-story');
         $shown = $this->entry('Climate report', 0, $this->feed, 'same-story');
         $search = $this->search('climate');
 
         $this->fill()->fillFromSearchResult($search);
 
         self::assertSame([$shown->requireId()], $this->memberEntryIds($search));
+    }
+
+    public function testAReaderWithoutAFeedInSavedSearchesGetsAnEmptyOne(): void
+    {
+        $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['user' => $this->user]);
+        self::assertNotNull($subscription);
+        $subscription->changeInclusions(new InclusionChange(savedSearches: false));
+        $this->entry('Climate report');
+        $search = $this->search('climate');
+
+        $this->fill()->fillFromSearchResult($search);
+
+        self::assertSame([], $this->memberEntryIds($search));
     }
 
     public function testOnlyWhatTheMatcherConfirmsIsStored(): void
@@ -195,17 +213,11 @@ final class SavedSearchResultFillTest extends DbTestCase
 
     private function fill(?SavedSearchMatcherInterface $matcher = null): SavedSearchResultFill
     {
-        $entries = self::getContainer()->get(EntryListRepository::class);
-        $databaseMatcher = self::getContainer()->get(DatabaseSavedSearchMatcher::class);
-        $memberships = self::getContainer()->get(SavedSearchEntryMembershipRepository::class);
-        self::assertInstanceOf(EntryListRepository::class, $entries);
-        self::assertInstanceOf(DatabaseSavedSearchMatcher::class, $databaseMatcher);
-        self::assertInstanceOf(SavedSearchEntryMembershipRepository::class, $memberships);
-
         return new SavedSearchResultFill(
-            new LikeEntrySearch($entries),
-            $matcher ?? $databaseMatcher,
-            $memberships,
+            $this->requireFromContainer(FeedRepository::class),
+            new LikeEntrySearch($this->requireFromContainer(EntryListRepository::class)),
+            $matcher ?? $this->requireFromContainer(DatabaseSavedSearchMatcher::class),
+            $this->requireFromContainer(SavedSearchEntryMembershipRepository::class),
             new MockClock('2026-07-12T00:00:00Z'),
             $this->logger,
         );
@@ -220,13 +232,9 @@ final class SavedSearchResultFillTest extends DbTestCase
         return $search;
     }
 
-    private function subscribedFeed(string $url, ?InclusionChange $change = null): Feed
+    private function subscribe(string $url): Subscription
     {
-        $subscription = new NetworkFeedSubscriptions($this->entityManager)->subscribe($this->user, $url);
-        $subscription->changeInclusions($change ?? new InclusionChange());
-        $this->entityManager->flush();
-
-        return $subscription->getFeed();
+        return new NetworkFeedSubscriptions($this->entityManager)->subscribe($this->user, $url);
     }
 
     private function entry(string $title, int $minute = 0, ?Feed $feed = null, ?string $urlHash = null): Entry
@@ -248,11 +256,7 @@ final class SavedSearchResultFillTest extends DbTestCase
         return $entry;
     }
 
-    /**
-     * @return list<int>
-     *
-     * @phpstan-impure
-     */
+    /** @return list<int> */
     private function memberEntryIds(SavedSearch $search): array
     {
         return new TranscriptSearchFixtures($this->entityManager)->memberEntryIds($search);

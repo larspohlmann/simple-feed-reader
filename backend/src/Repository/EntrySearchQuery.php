@@ -17,6 +17,7 @@ final readonly class EntrySearchQuery
     /** The effective page size — already clamped, never the raw request value. */
     public int $limit;
 
+    /** @param list<int>|null $feedIds the subscribed feeds to search; null searches them all */
     public function __construct(
         public int $userId,
         public SearchTermsModel $terms,
@@ -24,15 +25,9 @@ final readonly class EntrySearchQuery
         int $limit = EntryQuery::DEFAULT_LIMIT,
         public bool $unread = false,
         public ListOrder $order = ListOrder::NewestFirst,
-        public bool $onlySavedSearchFeeds = false,
+        public ?array $feedIds = null,
     ) {
         $this->limit = EntryQuery::clampLimit($limit);
-    }
-
-    /** The newest matches a saved search with these terms would show: read ones too, switched-off feeds left out. */
-    public static function forSavedSearch(int $userId, SearchTermsModel $terms): self
-    {
-        return new self($userId, $terms, limit: EntryQuery::MAX_LIMIT, onlySavedSearchFeeds: true);
     }
 
     #[\NoDiscard]
@@ -45,7 +40,7 @@ final readonly class EntrySearchQuery
             $this->limit,
             false,
             $this->order,
-            $this->onlySavedSearchFeeds,
+            $this->feedIds,
         );
     }
 

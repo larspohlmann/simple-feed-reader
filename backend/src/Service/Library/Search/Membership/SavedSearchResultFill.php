@@ -7,7 +7,9 @@ namespace App\Service\Library\Search\Membership;
 use App\Entity\SavedSearch;
 use App\Entity\User;
 use App\Repository\EntryListRow;
+use App\Repository\EntryQuery;
 use App\Repository\EntrySearchQuery;
+use App\Repository\FeedRepository;
 use App\Service\Library\Search\EntrySearch\EntrySearchInterface;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
 use App\Service\Library\Search\Membership\SavedSearchMatcher\SavedSearchMatcherInterface;
@@ -24,6 +26,7 @@ use Psr\Log\LoggerInterface;
 final readonly class SavedSearchResultFill
 {
     public function __construct(
+        private FeedRepository $feeds,
         private EntrySearchInterface $search,
         private SavedSearchMatcherInterface $matcher,
         private SavedSearchMembershipWriterInterface $memberships,
@@ -52,7 +55,13 @@ final readonly class SavedSearchResultFill
     /** @return list<int> */
     private function findNewestResultIds(User $owner, SearchTermsModel $terms): array
     {
-        $result = $this->search->search(EntrySearchQuery::forSavedSearch($owner->requireId(), $terms));
+        $feedIds = $this->feeds->idsInSavedSearchesForUser($owner->requireId());
+        if ($feedIds === []) {
+            return [];
+        }
+        $result = $this->search->search(
+            new EntrySearchQuery($owner->requireId(), $terms, limit: EntryQuery::MAX_LIMIT, feedIds: $feedIds),
+        );
 
         return EntryListRow::collectEntryIds($result->rows);
     }

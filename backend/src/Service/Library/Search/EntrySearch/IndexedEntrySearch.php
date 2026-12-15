@@ -28,9 +28,7 @@ final readonly class IndexedEntrySearch implements EntrySearchInterface
 
     public function search(EntrySearchQuery $query): EntrySearchResultModel
     {
-        $feedIds = $query->onlySavedSearchFeeds
-            ? $this->feeds->idsInSavedSearchesForUser($query->userId)
-            : $this->feeds->idsSubscribedByUser($query->userId);
+        $feedIds = $query->feedIds ?? $this->feeds->idsSubscribedByUser($query->userId);
         if ($feedIds === []) {
             return EntrySearchResultModel::rowsOnly([]);
         }

@@ -18,7 +18,7 @@ A new service, `Service/Library/Search/Membership/SavedSearchResultFill`, runs o
 
 1. Run the search through `EntrySearchInterface`: the owner's id, the saved terms and mode, newest first,
    `EntryQuery::MAX_LIMIT` (100) rows, read and unread. Only feeds that saved searches show count
-   (`EntrySearchQuery::forSavedSearch()`): a social network is off until the reader includes it, and its posts would
+   (`FeedRepository::idsInSavedSearchesForUser()`): a social network is off until the reader includes it, and its posts would
    otherwise take the 100 places and leave the saved search empty.
 2. Ask `SavedSearchMatcherInterface` which of those entries the search matches. The interactive search falls back to
    the database when the engine is down; the matcher never does, so the table keeps one matcher's recall.

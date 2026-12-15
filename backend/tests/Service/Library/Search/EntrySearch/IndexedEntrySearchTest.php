@@ -7,12 +7,9 @@ namespace App\Tests\Service\Library\Search\EntrySearch;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\InclusionChange;
-use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\ListOrder;
-use App\Enum\SocialNetwork;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
@@ -132,31 +129,22 @@ final class IndexedEntrySearchTest extends DbTestCase
         self::assertFalse($reader->received->terms->isWholeWord);
     }
 
-    public function testASavedSearchAsksOnlyForTheFeedsItShows(): void
+    public function testTheFeedsTheQueryNamesReachTheReaderInsteadOfEverySubscribedOne(): void
     {
-        $feeds = new NetworkFeedSubscriptions($this->entityManager);
-        $included = $feeds->subscribe($this->user, NetworkFeedSubscriptions::MASTODON_PROFILE);
-        $feeds->subscribe($this->user, NetworkFeedSubscriptions::BLUESKY_PROFILE);
-        $feeds->subscribe($this->user, 'https://off.example.com/feed.xml')
-            ->changeInclusions(new InclusionChange(savedSearches: false));
-        $other = new User('other-reader@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
-        $this->entityManager->persist($other);
-        $this->entityManager->persist(new SavedSearchNetworkInclusion($this->user, SocialNetwork::Mastodon));
-        $this->entityManager->persist(new SavedSearchNetworkInclusion($other, SocialNetwork::Bluesky));
-        $this->entityManager->flush();
+        $named = new NetworkFeedSubscriptions($this->entityManager)
+            ->subscribe($this->user, 'https://named.example.com/feed.xml')
+            ->getFeed()
+            ->requireId();
         $reader = new FakeSearchIndexReader();
 
-        $this->search($reader, EntrySearchQuery::forSavedSearch(
-            $this->user->requireId(),
-            SearchTermsModel::fromInput('angular'),
+        $this->search($reader, new EntrySearchQuery(
+            userId: $this->user->requireId(),
+            terms: SearchTermsModel::fromInput('angular'),
+            feedIds: [$named],
         ));
 
         self::assertNotNull($reader->received);
-        self::assertEqualsCanonicalizing(
-            [$this->feed->requireId(), $included->getFeed()->requireId()],
-            $reader->received->feedIds,
-        );
-        self::assertSame(100, $reader->received->limit);
+        self::assertSame([$named], $reader->received->feedIds);
     }
 
     public function testTheCallersSubscribedFeedIdsReachTheReader(): void

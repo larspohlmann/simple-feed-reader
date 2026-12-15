@@ -7,11 +7,11 @@ namespace App\Tests\Service\Library\Search;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\SavedSearch;
-use App\Entity\Subscription;
 use App\Entity\User;
 use App\Service\Library\Search\Model\SavedSearchDefinitionModel;
 use App\Service\Library\Search\SavedSearchEditor;
 use App\Tests\DbTestCase;
+use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\TranscriptSearchFixtures;
@@ -92,12 +92,9 @@ final class SavedSearchEditorTest extends DbTestCase
 
     private function subscribedFeed(User $user): Feed
     {
-        $feed = new Feed('https://example.com/opera.xml');
-        $this->entityManager->persist($feed);
-        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
-        $this->entityManager->flush();
-
-        return $feed;
+        return new NetworkFeedSubscriptions($this->entityManager)
+            ->subscribe($user, NetworkFeedSubscriptions::PLAIN)
+            ->getFeed();
     }
 
     private function entryArrivedNow(Feed $feed, string $title): Entry

@@ -86,15 +86,9 @@ final readonly class EntryScopePredicates
 
     public function inSavedSearches(QueryBuilder $qb, EntryAliases $aliases): void
     {
-        ThreadRootDql::restrict($qb, $aliases);
-        $this->inSavedSearchFeeds($qb, $aliases);
-        $this->applyNotMuted($qb, $aliases);
-    }
-
-    private function inSavedSearchFeeds(QueryBuilder $qb, EntryAliases $aliases): void
-    {
         $feed = 'searchFeed' . ucfirst($aliases->entry);
 
+        ThreadRootDql::restrict($qb, $aliases);
         InclusionScopeDql::restrict($qb, $aliases->subscription, InclusionSurface::SavedSearches);
         $qb->andWhere(\sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s = %3$s.feed AND %4$s)',
@@ -103,6 +97,7 @@ final readonly class EntryScopePredicates
             $aliases->entry,
             SavedSearchNetworkDql::buildIncluded($feed),
         ));
+        $this->applyNotMuted($qb, $aliases);
     }
 
     /** Only the caller's labels count, through the `:user` every list-row query binds. */
@@ -131,8 +126,9 @@ final readonly class EntryScopePredicates
         $qb->andWhere($this->terms->build($qb, $query->terms, 'term', $aliases->entry));
         ThreadRootDql::restrict($qb, $aliases);
         $this->applyNotMuted($qb, $aliases);
-        if ($query->onlySavedSearchFeeds) {
-            $this->inSavedSearchFeeds($qb, $aliases);
+        if ($query->feedIds !== null) {
+            $qb->andWhere($aliases->entry . '.feed IN (:searchFeedIds)')
+                ->setParameter('searchFeedIds', $query->feedIds);
         }
         if ($query->unread) {
             $this->unread($qb, $aliases);
