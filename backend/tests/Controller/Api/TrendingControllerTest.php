@@ -301,7 +301,7 @@ final class TrendingControllerTest extends ApiTestCase
         self::assertSame(['window' => 'day', 'builtAt' => null, 'stories' => []], $this->payload($this->client));
     }
 
-    public function testAReaderWithoutASnapshotSeesNoStoriesAndNoBuildDue(): void
+    public function testAReaderWithoutASnapshotSeesNoStories(): void
     {
         [$headers, $reader] = $this->bearerAndUser('trending-unbuilt@example.com');
         [, $builtFor] = $this->bearerAndUser('trending-unbuilt-other@example.com');
@@ -329,10 +329,6 @@ final class TrendingControllerTest extends ApiTestCase
         $this->client->request('GET', '/api/trending?window=day', server: $headers);
         self::assertResponseIsSuccessful();
         self::assertSame(['window' => 'day', 'builtAt' => null, 'stories' => []], $this->payload($this->client));
-
-        $this->client->request('GET', '/api/trending/followed', server: $headers);
-        self::assertResponseIsSuccessful();
-        self::assertNull($this->payload($this->client)['nextBuildDueAt']);
     }
 
     public function testAnUnknownWindowIsAValidationProblem(): void

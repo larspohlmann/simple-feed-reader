@@ -73,7 +73,7 @@ describe('StoryActionsComponent (#2128)', () => {
         {
           provide: TrendingApi,
           useValue: {
-            followed: () => of({ stories: [], nextBuildDueAt: null }),
+            followed: () => of({ stories: [] }),
             unfollow: () => of(undefined),
           },
         },

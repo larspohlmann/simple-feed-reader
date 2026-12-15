@@ -325,12 +325,20 @@
   }
 }
 
-// A count disc on a chevron's shoulder (notifications bell, subtag badge).
+// A count disc on a chevron's shoulder (notifications bell).
 @mixin chevron-badge {
   position: absolute;
   z-index: 1;
   top: 0;
   left: 55%;
+}
+
+// A count disc on a lead's or chevron's corner, anchored at its end so a wide count grows over the icon.
+@mixin corner-badge {
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--space-1));
+  right: calc(-1 * var(--space-1));
 }
 
 @mixin dots {

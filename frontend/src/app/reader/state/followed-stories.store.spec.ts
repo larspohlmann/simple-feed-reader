@@ -4,23 +4,16 @@ import { Subject, of, throwError } from 'rxjs';
 import { FollowedStoriesResponseDto, FollowedStoryWire } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
 import { PreferencesService } from '../../core/preferences/preferences.service';
-import { aStory } from '../../../testing/entry-testing';
+import { aFollowedStoryWire, aStory } from '../../../testing/entry-testing';
 import { FollowedStoriesStore } from './followed-stories.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
 
 describe('FollowedStoriesStore (#2128)', () => {
-  const story = (id: number, newCount = 0): FollowedStoryWire => ({
-    id,
-    headline: `Story ${id}`,
-    newCount,
-    unreadEntryIds: [],
-    quiet: false,
-    lastJoinedAt: '2026-11-16T10:00:00+00:00',
-  });
+  const story = (id: number, newCount = 0): FollowedStoryWire =>
+    aFollowedStoryWire({ id, headline: `Story ${id}`, newCount });
   const rows = [story(3, 2), story(5, 0)];
   const reply = (stories: FollowedStoryWire[]): FollowedStoriesResponseDto => ({
     stories,
-    nextBuildDueAt: null,
   });
 
   let trendingEnabled: WritableSignal<boolean>;
@@ -181,19 +174,6 @@ describe('FollowedStoriesStore (#2128)', () => {
       expect(followed).toHaveBeenCalledTimes(2);
     });
 
-    it('loads before the next build is due, as reads elsewhere change the unread counts (#2982)', () => {
-      const followed = jest.fn(() =>
-        of({ ...reply(rows), nextBuildDueAt: '2026-11-16T13:00:00+00:00' }),
-      );
-      const store = setup({ followed });
-      store.load();
-
-      jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
-      store.reloadIfStale();
-
-      expect(followed).toHaveBeenCalledTimes(2);
-    });
-
     it('does not stack a request on one that is still out', () => {
       const response = new Subject<FollowedStoriesResponseDto>();
       const followed = jest.fn(() => response);
@@ -219,6 +199,29 @@ describe('FollowedStoriesStore (#2128)', () => {
 
       expect(followed).toHaveBeenCalledTimes(2);
       expect(ids(store)).toEqual([3, 5]);
+    });
+  });
+
+  describe('recountUnread()', () => {
+    it('asks nothing once the server has said the reader follows no story', () => {
+      const followed = answering([]);
+      const store = setup({ followed });
+
+      store.recountUnread();
+      expect(followed).toHaveBeenCalledTimes(1);
+
+      store.recountUnread();
+      expect(followed).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks again for a reader who follows one', () => {
+      const followed = answering();
+      const store = setup({ followed });
+      store.load();
+
+      store.recountUnread();
+
+      expect(followed).toHaveBeenCalledTimes(2);
     });
   });
 

@@ -106,7 +106,7 @@ export class MarkReadActions {
   private recount(): void {
     this.subscriptions.reloadCountsQuietly();
     this.savedSearches.load();
-    this.followedStories.load();
+    this.followedStories.recountUnread();
   }
 
   private markReadRequest(target: MarkReadTarget, until: string): Observable<void> {

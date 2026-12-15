@@ -234,7 +234,7 @@ export class EntryStateActions implements EntryActionHandler {
       onSaved: () => {
         this.subscriptions.reloadCountsQuietly();
         this.trendingUnopened.load();
-        this.followedStories.load();
+        this.followedStories.recountUnread();
       },
       onFailed: () => {
         this.subscriptions.markArticleUnread(entry);
@@ -293,7 +293,7 @@ export class EntryStateActions implements EntryActionHandler {
       next: () => {
         this.rows.markHiddenLocally(ids);
         this.subscriptions.reloadCountsQuietly();
-        this.followedStories.load();
+        this.followedStories.recountUnread();
       },
       error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
     });

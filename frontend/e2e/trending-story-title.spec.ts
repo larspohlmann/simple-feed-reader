@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import { nextFrames, settleAnimations } from './support/animations';
 import { signInWithLayout, stubMePreferences } from './support/auth';
 import {
@@ -53,15 +54,8 @@ function trendingWith(followed: boolean): TrendingResponseDto {
 }
 
 function followedWith(followed: boolean): FollowedStoriesResponseDto {
-  const story = {
-    id: STORY_ID,
-    headline: TITLE,
-    newCount: 0,
-    unreadEntryIds: [],
-    quiet: false,
-    lastJoinedAt: '2026-11-18T07:00:00Z',
-  };
-  return { stories: followed ? [story] : [], nextBuildDueAt: null };
+  const story = aFollowedStoryWire({ id: STORY_ID, headline: TITLE });
+  return { stories: followed ? [story] : [] };
 }
 
 function storyPage(id: number, followed: boolean, over: Partial<StoryPageDto> = {}): StoryPageDto {

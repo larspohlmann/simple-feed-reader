@@ -15,7 +15,6 @@ use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\TrendingPlacementSql;
-use App\Repository\TrendingSnapshotRepository;
 use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryHistoryRepository;
@@ -729,7 +728,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         $this->clock->modify('2031-05-16 13:00:00');
         self::assertSame([true], array_map(
             static fn (FollowedStoryModel $story): bool => $story->quiet,
-            $this->following()->followedBy($reader->requireId())->stories,
+            $this->following()->followedBy($reader->requireId()),
         ));
     }
 
@@ -1301,14 +1300,11 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     {
         $stories = $this->entityManager->getRepository(TrendingStory::class);
         self::assertInstanceOf(TrendingStoryRepository::class, $stories);
-        $snapshots = $this->entityManager->getRepository(TrendingSnapshot::class);
-        self::assertInstanceOf(TrendingSnapshotRepository::class, $snapshots);
 
         return new TrendingStoryFollowing(
             $stories,
             $this->follows(),
             self::getContainer()->get(TrendingStoryEntryListRepository::class),
-            $snapshots,
             new NaiveUtcClock($this->clock),
         );
     }

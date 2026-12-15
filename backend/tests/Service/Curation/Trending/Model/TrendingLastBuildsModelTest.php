@@ -10,57 +10,6 @@ use PHPUnit\Framework\TestCase;
 
 final class TrendingLastBuildsModelTest extends TestCase
 {
-    public function testTheNextChangeIsDueOneTickAfterTheDaysBuild(): void
-    {
-        $builds = new TrendingLastBuildsModel(
-            ['day' => self::utc('2031-05-14 10:00:00'), 'week' => self::utc('2031-05-14 09:30:00')],
-            [],
-            [],
-        );
-
-        self::assertEquals(self::utc('2031-05-14 10:05:00'), $builds->computeNextBuildDueAt());
-    }
-
-    public function testTheNextChangeIsTheWeeksBuildWhenItIsDueBeforeTheNextTick(): void
-    {
-        $builds = new TrendingLastBuildsModel(
-            [
-                'day' => self::utc('2031-05-14 10:00:00'),
-                'week' => self::utc('2031-05-14 10:02:00')->modify(
-                    \sprintf('-%d seconds', TrendingWindow::Week->rebuildIntervalSeconds()),
-                ),
-            ],
-            [],
-            [],
-        );
-
-        self::assertEquals(self::utc('2031-05-14 10:02:00'), $builds->computeNextBuildDueAt());
-    }
-
-    public function testTheNextChangeIsDueOneTickAfterTheDaysLatestUpdate(): void
-    {
-        $builds = new TrendingLastBuildsModel(
-            ['day' => self::utc('2031-05-14 10:00:00'), 'week' => self::utc('2031-05-14 09:45:00')],
-            [],
-            [],
-            ['day' => self::utc('2031-05-14 10:25:00')],
-        );
-
-        self::assertEquals(self::utc('2031-05-14 10:30:00'), $builds->computeNextBuildDueAt());
-    }
-
-    public function testATickAloneGivesNoNextChangeWhileTheWeekWasNeverBuilt(): void
-    {
-        $builds = new TrendingLastBuildsModel(
-            ['day' => self::utc('2031-05-14 10:00:00')],
-            [],
-            [],
-            ['day' => self::utc('2031-05-14 10:25:00')],
-        );
-
-        self::assertNull($builds->computeNextBuildDueAt());
-    }
-
     public function testTheLatestUpdateIsTheTickWhenItCameAfterTheBuild(): void
     {
         $builds = new TrendingLastBuildsModel(
@@ -106,27 +55,6 @@ final class TrendingLastBuildsModelTest extends TestCase
         $builds = new TrendingLastBuildsModel(['day' => self::utc('2031-05-14 10:00:00')], ['day' => 5_000], []);
 
         self::assertSame(2_000, $builds->expectedTickMilliseconds());
-    }
-
-    public function testNoNextBuildTimeWhileAWindowWasNeverBuilt(): void
-    {
-        $builds = new TrendingLastBuildsModel(['day' => self::utc('2031-05-14 10:00:00')], [], []);
-
-        self::assertNull($builds->computeNextBuildDueAt());
-    }
-
-    public function testAWindowIsDueItsIntervalAfterItsBuild(): void
-    {
-        $builds = new TrendingLastBuildsModel(['day' => self::utc('2031-05-14 10:00:00')], [], []);
-
-        self::assertEquals(self::utc('2031-05-14 11:00:00'), $builds->computeDueAt(TrendingWindow::Day));
-    }
-
-    public function testAWindowNeverBuiltHasNoDueTime(): void
-    {
-        $builds = new TrendingLastBuildsModel(['day' => self::utc('2031-05-14 10:00:00')], [], []);
-
-        self::assertNull($builds->computeDueAt(TrendingWindow::Week));
     }
 
     private static function utc(string $time): \DateTimeImmutable

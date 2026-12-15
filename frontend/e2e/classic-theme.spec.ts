@@ -79,7 +79,7 @@ async function openTrending(page: Page, theme: string): Promise<void> {
   );
   await page.route(
     (url) => url.pathname === '/api/trending/followed',
-    (route) => route.fulfill({ json: { stories: [], nextBuildDueAt: null } }),
+    (route) => route.fulfill({ json: { stories: [] } }),
   );
   await page.goto('/?view=trending&window=day');
   await expect(page.locator('app-story-headline .title')).toHaveText(STORY_TITLE);

@@ -3,6 +3,8 @@ import { EntryDto, EntryStateDto } from '../app/reader/models';
 import { QuotedPostDto } from '../app/reader/quoted-post/quoted-post';
 import { LinkCardDto } from '../app/reader/link-card/link-card';
 import {
+  FollowedStoryDto,
+  FollowedStoryWire,
   StoryArticleDto,
   StoryCard,
   TrendingStoryDto,
@@ -114,6 +116,25 @@ export function aStory(overrides: Partial<TrendingStoryDto> = {}): TrendingStory
     articles,
     ...overrides,
   };
+}
+
+/** A followed story as the server sends it, with nothing new or unread. */
+export function aFollowedStoryWire(overrides: Partial<FollowedStoryWire> = {}): FollowedStoryWire {
+  return {
+    id: 1,
+    headline: 'A followed story',
+    newCount: 0,
+    unreadEntryIds: [],
+    quiet: false,
+    lastJoinedAt: '2026-11-16T10:00:00+00:00',
+    ...overrides,
+  };
+}
+
+/** A followed story as the store hands it to the sidebar, with nothing new or unread. */
+export function aFollowedStory(overrides: Partial<FollowedStoryDto> = {}): FollowedStoryDto {
+  const { unreadEntryIds, ...story } = aFollowedStoryWire();
+  return { ...story, unreadCount: unreadEntryIds.length, ...overrides };
 }
 
 export function aQuotedPost(overrides: Partial<QuotedPostDto> = {}): QuotedPostDto {

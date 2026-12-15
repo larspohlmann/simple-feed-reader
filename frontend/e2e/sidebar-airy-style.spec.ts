@@ -85,7 +85,7 @@ async function stubSidebar(page: Page, initialStyle: SidebarStyle): Promise<void
   );
   await page.route(
     (url) => url.pathname === '/api/trending/followed',
-    getOnly(() => ({ stories: [], nextBuildDueAt: null })),
+    getOnly(() => ({ stories: [] })),
   );
   await page.route(
     (url) => url.pathname === '/api/entries',
