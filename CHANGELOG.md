@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.5] - 2026-12-15
+
+## What's Changed
+* fix(#2993): keep lightbox pictures at one height and scroll long captions by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2994
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.4...v1.13.5
+
 ## [v1.13.4] - 2026-12-15
 
 ## What's Changed
