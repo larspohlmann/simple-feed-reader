@@ -1,15 +1,22 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, Params, Router, convertToParamMap } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Observable, Subject } from 'rxjs';
+import { TokenStore } from '../../core/auth/token.store';
+import { Problem, parseProblem } from '../../core/problem';
 import { ReaderApi } from '../reader-api';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntriesStore } from '../state/entries.store';
 import { DetailStateAdopter, EntryRowCache } from '../state/entry-row-cache';
 import { ListPreferences } from '../list/list-preferences.service';
 import { selectionFromRoute } from '../query/reader-matcher';
+import { RelatedTrail, collectEntryIds } from '../article/related-articles/related-trail';
 import { sameSelection, trendingWindowOf } from '../query/query';
 import { AccountViewContext } from '../query/account-view-context';
-import { signedUrlFromParam, sameSignedUrl } from '../query/link-param';
+import { SignedUrl } from '../query/link-param';
+import { EntryDto } from '../models';
+import { LinkCardDto } from '../link-card/link-card';
 import { linkCardWithUrl } from '../link-card/link-card-with-url';
 import { LinkReaderNavigation } from './link-reader-navigation.service';
 import { TrendingWindowService } from '../trending/trending-window.service';
@@ -17,11 +24,18 @@ import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ListCover } from './list-cover';
 import { OfflineReading } from '../../offline/reading/offline-reading.service';
 
+/** An article neither the server nor the offline library could give. */
+export interface UnavailableEntry {
+  readonly id: number;
+  readonly problem: Problem;
+}
+
 @Injectable()
 export class ReaderRouteState {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(ReaderApi);
+  private readonly signedIn = inject(TokenStore).isAuthenticated;
   private readonly bodyService = inject(EntryBodyService);
   private readonly rows = inject(EntryRowCache);
   private readonly routeEntries = inject(EntriesStore);
@@ -36,6 +50,7 @@ export class ReaderRouteState {
   private readonly trendingWindow = inject(TrendingWindowService);
   private readonly preferences = inject(PreferencesService);
   private readonly offlineReading = inject(OfflineReading);
+  private readonly trail = inject(RelatedTrail);
 
   private readonly queryParameters = toSignal(this.route.queryParamMap, {
     initialValue: convertToParamMap({}),
@@ -53,23 +68,15 @@ export class ReaderRouteState {
   });
   private readonly inSearch = computed(() => this.parsed().selection.kind === 'search');
   readonly entryId = computed(() => this.parsed().entryId);
+  /** The open article and every article of the related chain beneath it. */
+  private readonly keptEntryIds = computed(() => {
+    const ids = collectEntryIds(this.trail.chain());
+    const open = this.entryId();
+    return new Set(open === null ? ids : [...ids, open]);
+  });
+  private readonly unavailableEntries = new Subject<UnavailableEntry>();
+  readonly entryUnavailable$: Observable<UnavailableEntry> = this.unavailableEntries.asObservable();
   readonly storyId = computed(() => this.parsed().storyId);
-  readonly linkTarget = computed(() => signedUrlFromParam(this.queryParameters().get('link')), {
-    equal: sameSignedUrl,
-  });
-
-  /** The open link's card: the one just clicked, else the first listed card with its URL; null on a deep link to neither. */
-  readonly openLinkCard = computed(() => {
-    const target = this.linkTarget();
-    if (target === null) return null;
-    const opened = this.linkNavigation.opened();
-    if (opened?.url === target.url) return opened;
-    const open = this.openEntry();
-    return (
-      (open && linkCardWithUrl([open], target.url)) ??
-      linkCardWithUrl(this.entries().entries(), target.url)
-    );
-  });
 
   readonly openEntry = computed(() => {
     const id = this.entryId();
@@ -77,6 +84,9 @@ export class ReaderRouteState {
   });
   /** Identity only: effects keyed on it fire once per opened entry, never on its flag changes. */
   readonly openEntryId = computed(() => this.openEntry()?.id ?? null);
+  private readonly openEntryMissing = computed(
+    () => this.entryId() !== null && this.openEntry() === null,
+  );
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.routeEntries.releaseUnlisted());
@@ -87,7 +97,13 @@ export class ReaderRouteState {
     effect(() => {
       const id = this.entryId();
       const entries = this.entries();
+      if (id === null || !this.openEntryMissing()) return;
       untracked(() => this.fetchUnlistedEntry(id, entries));
+    });
+    effect(() => {
+      const entries = this.entries();
+      const kept = this.keptEntryIds();
+      untracked(() => entries.releaseUnlistedExcept(kept));
     });
     // Waits for the account, whose stored window a bare Trending link opens; only the
     // account's own switch, never a stale device cache, may take Trending out of the URL.
@@ -105,6 +121,15 @@ export class ReaderRouteState {
     });
   }
 
+  /** The card opened by click, else the one on the entry beneath the link, else the first listed one. */
+  findLinkCard(target: SignedUrl, entry: EntryDto | null): LinkCardDto | null {
+    return (
+      this.linkNavigation.openedCard(target.url) ??
+      (entry && linkCardWithUrl([entry], target.url)) ??
+      linkCardWithUrl(this.entries().entries(), target.url)
+    );
+  }
+
   /** So the URL says what the parse opened. */
   private correctUrl(correction: Params): void {
     void this.router.navigate([], {
@@ -115,40 +140,37 @@ export class ReaderRouteState {
     });
   }
 
-  private fetchUnlistedEntry(id: number | null, entries: EntriesStore): void {
-    if (id == null || isListed(entries, id)) {
-      entries.releaseUnlisted();
-      return;
-    }
-    if (entries.entry(id)) return;
-    entries.releaseUnlisted();
+  private fetchUnlistedEntry(id: number, entries: EntriesStore): void {
+    if (!this.signedIn()) return;
     const adoptState = this.rows.detailStateAdopter(id);
     this.api.entry(id).subscribe({
-      // Id-guarded: a slow answer for an abandoned deep link must not replace the entry now open.
       next: (response) => {
-        if (this.entryId() !== id) return;
+        if (!this.keptEntryIds().has(id)) return;
         entries.holdUnlisted(response.entry, adoptState);
         this.bodyService.seed(response.entry.id, response.entry, response.aiSummary);
       },
-      error: () => void this.holdStoredEntry(id, entries, adoptState),
+      error: (error: HttpErrorResponse) =>
+        void this.holdStoredEntry(id, entries, adoptState).then((held) => {
+          if (!held && this.signedIn())
+            this.unavailableEntries.next({ id, problem: parseProblem(error) });
+        }),
     });
   }
 
+  /** Whether the offline library holds the entry. */
   private async holdStoredEntry(
     id: number,
     entries: EntriesStore,
     adoptState: DetailStateAdopter,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const [entry, body] = await Promise.all([
       this.offlineReading.findEntry(id),
       this.offlineReading.findBody(id),
     ]);
-    if (entry === null || this.entryId() !== id) return;
+    if (entry === null) return false;
+    if (!this.keptEntryIds().has(id)) return true;
     entries.holdUnlisted(entry, adoptState);
     if (body !== null) this.bodyService.seed(id, body.detail, body.aiSummary);
+    return true;
   }
-}
-
-function isListed(entries: EntriesStore, id: number): boolean {
-  return entries.entries().some((entry) => entry.id === id);
 }

@@ -9,7 +9,9 @@ export class RelatedLinkNavigation extends LinkReaderNavigation {
   private readonly trail = inject(RelatedTrail);
   private readonly shellNavigation = inject(LinkReaderNavigation, { skipSelf: true });
 
-  readonly opened = this.shellNavigation.opened;
+  openedCard(url: string): LinkCardDto | null {
+    return this.shellNavigation.openedCard(url);
+  }
 
   layer(card: LinkCardDto): void {
     this.trail.record();
@@ -19,9 +21,5 @@ export class RelatedLinkNavigation extends LinkReaderNavigation {
   openAlone(card: LinkCardDto): void {
     this.trail.record();
     this.shellNavigation.openAlone(card);
-  }
-
-  close(): void {
-    this.shellNavigation.close();
   }
 }

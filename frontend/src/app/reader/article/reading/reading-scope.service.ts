@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { ARTICLE_FOCUS_CURVE, needsReadingTail, readingBlocks } from './reading-focus';
+import { ARTICLE_FOCUS_CURVE, isDisplayed, needsReadingTail, readingBlocks } from './reading-focus';
 import { type ReadingFocusBinding, bindReadingFocus } from './reading-focus-binding';
 import { sectionedUnits } from './reading-sections';
 
@@ -129,6 +129,7 @@ export class ReadingScope {
   /**
    * Measure how far the scope reaches on screen. Takes the article's own content box — never
    * the panel's, which already includes the tail and would feed the measurement back into itself.
+   * A `display: none` article keeps its last measurement; a covered one may still show, beneath a slide.
    */
   private measureScrollRange(): void {
     const scroller = untracked(this.scroller);
@@ -138,6 +139,7 @@ export class ReadingScope {
       this.readingBottom.set(0);
       return;
     }
+    if (!isDisplayed(content)) return;
     const lastPart = this.presentElements(this.trailing()).at(-1) ?? content;
     this.viewportHeight.set(scroller.clientHeight);
     this.readingBottom.set(scroller.toContentY(lastPart.getBoundingClientRect().bottom));

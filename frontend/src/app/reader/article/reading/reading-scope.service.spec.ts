@@ -1,7 +1,7 @@
 import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { elementScrollHost } from '../../../../testing/scroll-testing';
+import { elementScrollHost, hide, placeAt } from '../../../../testing/scroll-testing';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { articleHost } from '../../../../testing/article-host-testing';
 import { ReadingFocusApplier, type ReadingFocusConfig } from './reading-focus-applier';
@@ -9,6 +9,7 @@ import { ReadingFocusGate } from './reading-focus-gate.service';
 import { ReadingScope, type TrailingPart } from './reading-scope.service';
 import {
   MockResizeObserver,
+  fireResizeOf,
   installMockResizeObserver,
 } from '../../../../testing/resize-observer-testing';
 
@@ -23,20 +24,20 @@ const VIEWPORT = 800;
 
 function partEndingAt(bottom: number, html = '<p>Text</p>'): HTMLElement {
   const part = articleHost(html);
-  part.getBoundingClientRect = () => ({ top: 0, bottom }) as DOMRect;
+  placeAt(part, 0, bottom);
   return part;
 }
 
 function partSpanning(top: number, bottom: number): HTMLElement {
   const part = articleHost('<p>Comment</p>');
-  part.getBoundingClientRect = () => ({ top, bottom, height: bottom - top }) as DOMRect;
+  placeAt(part, top, bottom - top);
   return part;
 }
 
 function scrollerOfViewport(): ScrollHost {
   const scroller = document.createElement('div');
   Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: VIEWPORT });
-  scroller.getBoundingClientRect = () => ({ top: 0, bottom: VIEWPORT }) as DOMRect;
+  placeAt(scroller, 0, VIEWPORT);
   return elementScrollHost(scroller);
 }
 
@@ -97,6 +98,33 @@ describe('ReadingScope', () => {
       'Body two',
       'Comment',
     ]);
+  });
+
+  describe('while another article covers it (#2969)', () => {
+    it('keeps its last measurement once it is no longer displayed', () => {
+      const content = partEndingAt(900);
+      const scope = connectScope({ content });
+
+      hide(content);
+      fireResizeOf(content);
+      window.dispatchEvent(new Event('resize'));
+
+      expect(scope.hasTail()).toBe(true);
+      expect(scope.readingEnd()).toBe(900);
+    });
+
+    it('measures as it shows beneath the sliding article, since uncovering resizes nothing', () => {
+      const content = partEndingAt(900);
+      const scope = connectScope({ content });
+      hide(content);
+      fireResizeOf(content);
+
+      placeAt(content, 0, 500);
+      fireResizeOf(content);
+
+      expect(scope.hasTail()).toBe(false);
+      expect(scope.readingEnd()).toBe(500);
+    });
   });
 
   it('re-measures when the body, the link cards or the comments change size', () => {

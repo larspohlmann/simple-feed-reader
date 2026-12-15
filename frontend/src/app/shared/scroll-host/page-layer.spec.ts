@@ -102,4 +102,15 @@ describe('PageLayer', () => {
 
     expect(element.classList).toContain(PAGE_ENTERED_CLASS);
   });
+
+  it('is covered from its pinning until it is back in the flow', () => {
+    const layer = new PageLayer(element);
+    expect(layer.covered()).toBe(false);
+
+    layer.pinAt(0);
+    expect(layer.covered()).toBe(true);
+
+    layer.unpin();
+    expect(layer.covered()).toBe(false);
+  });
 });

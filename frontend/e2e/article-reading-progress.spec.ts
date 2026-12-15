@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInWithLayout } from './support/auth';
+import { railFilledFraction } from './support/progress-rail';
 import { entryDetailJson, entryWire, readerFailedJson } from './support/reader';
 import { scrollPageTo, scrollPageToEnd } from './support/scroll';
 
@@ -54,15 +55,6 @@ async function openArticle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300); // slide-in animation + first focus pass
   return pane;
-}
-
-/** How full the rail is, as a fraction of its height: it fills downward at every width (#435, #2038). */
-async function railFilledFraction(pane: ReturnType<Page['locator']>): Promise<number> {
-  return pane.evaluate((el) => {
-    const rail = el.querySelector('app-progress-rail')!;
-    const fill = rail.querySelector('i')!;
-    return fill.getBoundingClientRect().height / rail.getBoundingClientRect().height;
-  });
 }
 
 test.describe('Article reading progress', () => {

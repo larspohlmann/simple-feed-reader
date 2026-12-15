@@ -100,10 +100,15 @@ export async function stubMePreferences(
         });
       } catch (error) {
         // A fetch the test ended under fails late, and Playwright charges it to the worker's next test.
-        if (!page.isClosed()) throw error;
+        if (!page.isClosed() && !isDisposed(error)) throw error;
       }
     },
   );
+}
+
+/** The test's end disposes a response shortly before its page counts as closed. */
+function isDisposed(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('has been disposed');
 }
 
 /** An account's saved preferences with nothing switched on that a spec does not ask for. */

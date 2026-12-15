@@ -1,3 +1,5 @@
+import { Signal, inject, signal } from '@angular/core';
+
 /** The class a pinned layer carries; the reader shell's stylesheet fixes it in place. */
 export const PAGE_PINNED_CLASS = 'page-pinned';
 /** The class a layer keeps once a layer has covered it: its slide-in is over and never runs again (#2788). */
@@ -9,12 +11,17 @@ export const PAGE_PIN_TOP = '--page-pin-top';
 /** How far a leading layer's content starts below its top; it pads that much above its content. */
 export const PAGE_LEAD = '--page-lead';
 
+const NEVER_COVERED = signal(false).asReadonly();
+
 /** One of the reader's page-sized layers, the list or a full-screen article (#2038): in the
  *  page's flow while it owns the page, pinned at its own offset while a layer above does. */
 export class PageLayer {
   private top: number | null = null;
   private documentTop = 0;
   private leadTop = 0;
+  private readonly coveredState = signal(false);
+  /** Whether a layer above owns the page, or this one is on its way out. */
+  readonly covered = this.coveredState.asReadonly();
 
   constructor(readonly element: HTMLElement) {}
 
@@ -44,6 +51,7 @@ export class PageLayer {
       this.element.classList.add(PAGE_PINNED_CLASS, PAGE_ENTERED_CLASS);
     }
     this.hold(top);
+    this.coveredState.set(true);
   }
 
   moveTo(top: number): void {
@@ -54,6 +62,7 @@ export class PageLayer {
   unpin(): number {
     const top = this.pinnedTop;
     this.top = null;
+    this.coveredState.set(false);
     this.element.classList.remove(PAGE_PINNED_CLASS);
     this.element.style.removeProperty(PAGE_PIN_TOP);
     return top;
@@ -71,4 +80,10 @@ export class PageLayer {
     this.top = top;
     this.element.style.setProperty(PAGE_PIN_TOP, `${top - this.documentTop}px`);
   }
+}
+
+/** `PageLayer.covered` of the layer around; false where there is none, as in the split view.
+ *  Call from an injection context. */
+export function injectCovered(): Signal<boolean> {
+  return inject(PageLayer, { optional: true })?.covered ?? NEVER_COVERED;
 }

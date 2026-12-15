@@ -54,6 +54,11 @@ export function deliverMessage(frame: HTMLIFrameElement, data: unknown, origin: 
   window.dispatchEvent(event);
 }
 
+/** The message a YouTube player posts once it takes commands. */
+export function deliverYoutubeReady(frame: HTMLIFrameElement): void {
+  deliverMessage(frame, JSON.stringify({ event: 'onReady' }), 'https://www.youtube-nocookie.com');
+}
+
 export function frameOf(host: HTMLElement): HTMLIFrameElement {
   const frame = host.querySelector('iframe');
   if (!frame) throw new Error('no frame in the host');

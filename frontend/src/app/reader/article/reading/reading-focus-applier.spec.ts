@@ -1,5 +1,5 @@
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { elementScrollHost } from '../../../../testing/scroll-testing';
+import { elementScrollHost, hide, placeAt } from '../../../../testing/scroll-testing';
 import { ReadingFocusApplier } from './reading-focus-applier';
 import { LIST_FOCUS_CURVE } from './reading-focus';
 import { SENTENCE_CLASS, sectionedUnits } from './reading-sections';
@@ -17,6 +17,7 @@ function scrollerWith(count: number): {
   blocks: () => HTMLElement[];
 } {
   const element = document.createElement('div');
+  placeAt(element, 0, 600);
   for (let index = 0; index < count; index++)
     element.appendChild(document.createElement('article'));
   const blocks = (): HTMLElement[] => Array.from(element.children) as HTMLElement[];
@@ -158,6 +159,31 @@ it('refresh() re-observes newly added blocks', async () => {
   applier.destroy();
 });
 
+describe('while the content is not displayed (#2969)', () => {
+  it('keeps the opacities it last measured, and measures again once it shows', async () => {
+    const { element, scroller, blocks } = scrollerWith(1);
+    Object.defineProperty(element, 'clientHeight', { value: 600, configurable: true });
+    const [block] = blocks();
+    placeAt(block, 300, 20);
+    const applier = new ReadingFocusApplier({ scroller, blocks, curve: LIST_FOCUS_CURVE });
+    await frames();
+    expect(block.style.opacity).toBe('1');
+
+    hide(element);
+    hide(block);
+    observer().fire();
+    await frames();
+    expect(block.style.opacity).toBe('1');
+
+    placeAt(element, 0, 600);
+    placeAt(block, 580, 20);
+    observer().fire();
+    await frames();
+    expect(Number(block.style.opacity)).toBeLessThan(1);
+    applier.destroy();
+  });
+});
+
 it('picks up a row revealed between two refreshes on the next scroll', async () => {
   const { element, scroller, blocks } = scrollerWith(2);
   const applier = new ReadingFocusApplier({
@@ -195,11 +221,6 @@ describe('splitting a tall block into sections', () => {
     'Sentence one is long enough here. Sentence two is long enough here. ' +
     'Sentence three is long enough here. Sentence four is long enough here.';
 
-  function stubRect(element: HTMLElement, top: number, height: number): void {
-    element.getBoundingClientRect = () =>
-      ({ top, height, bottom: top + height, left: 0, right: 0, width: 0, x: 0, y: 0 }) as DOMRect;
-  }
-
   function tallArticle(): {
     scroller: ScrollHost;
     block: HTMLElement;
@@ -210,7 +231,7 @@ describe('splitting a tall block into sections', () => {
     element.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
     const block = document.createElement('p');
     block.textContent = FOUR_SENTENCES;
-    stubRect(block, 0, 400); // taller than half the 600px scroller
+    placeAt(block, 0, 400); // taller than half the 600px scroller
     element.appendChild(block);
     return {
       scroller: elementScrollHost(element),
@@ -235,7 +256,7 @@ describe('splitting a tall block into sections', () => {
 
     const spans = Array.from(block.querySelectorAll<HTMLElement>(`span.${SENTENCE_CLASS}`));
     expect(spans).toHaveLength(4);
-    spans.forEach((span, index) => stubRect(span, 200 + index * 100, 100)); // stacked down the scroller
+    spans.forEach((span, index) => placeAt(span, 200 + index * 100, 100)); // stacked down the scroller
     observer().fire();
     await frames();
 
@@ -250,11 +271,11 @@ describe('splitting a tall block into sections', () => {
     const applier = articleApplier(scroller, blocks);
     await frames();
     const spans = Array.from(block.querySelectorAll<HTMLElement>(`span.${SENTENCE_CLASS}`));
-    spans.forEach((span, index) => stubRect(span, index * 100, 100));
+    spans.forEach((span, index) => placeAt(span, index * 100, 100));
     observer().fire();
     await frames();
 
-    stubRect(block, 0, 100); // shorter than half the scroller now
+    placeAt(block, 0, 100); // shorter than half the scroller now
     observer().fire();
     await frames();
 
@@ -268,7 +289,7 @@ describe('splitting a tall block into sections', () => {
     const applier = articleApplier(scroller, blocks);
     await frames();
     const spans = Array.from(block.querySelectorAll<HTMLElement>(`span.${SENTENCE_CLASS}`));
-    spans.forEach((span, index) => stubRect(span, index * 100, 100));
+    spans.forEach((span, index) => placeAt(span, index * 100, 100));
     observer().fire();
     await frames();
 

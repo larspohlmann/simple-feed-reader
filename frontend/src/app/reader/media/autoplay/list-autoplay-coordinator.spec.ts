@@ -412,4 +412,35 @@ describe('ListAutoplayCoordinator', () => {
       expect(unlockedVideos.refill).not.toHaveBeenCalled();
     });
   });
+
+  describe('stopAll', () => {
+    it('stops the autoplaying and the hand-played media', () => {
+      const { coordinator } = setUp();
+      const autoplayed = aPlayer();
+      coordinator.register(autoplayed);
+      report(autoplayed.element, 1);
+
+      coordinator.stopAll();
+      expect(autoplayed.stop).toHaveBeenCalledTimes(1);
+
+      const byHand = aMediumPlayedByHand();
+      coordinator.nowPlaying(byHand);
+      coordinator.stopAll();
+      expect(byHand.stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('no longer holds autoplay for the medium it stopped', () => {
+      const { coordinator } = setUp();
+      const player = aPlayer();
+      coordinator.register(player);
+      coordinator.nowPlaying(aMediumPlayedByHand());
+      TestBed.tick();
+
+      coordinator.stopAll();
+      TestBed.tick();
+      report(player.element, 1);
+
+      expect(player.start).toHaveBeenCalledTimes(1);
+    });
+  });
 });

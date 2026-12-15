@@ -222,6 +222,12 @@
   height: auto;
 }
 
+/* The shell's `.body` cuts the swipe's overflow here: iOS blanks a clipped, isolated layer for some
+   frames when the page offset is written (#2969). */
+:host(.on-page) {
+  overflow: visible;
+}
+
 /* No longer a scroller; an inline-size container only, so `cqb` reads the viewport. */
 :host(.on-page) .scroller {
   height: auto;

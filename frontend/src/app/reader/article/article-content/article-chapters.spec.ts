@@ -5,6 +5,7 @@ import { provideAccountIdentity } from '../../../../testing/account-identity-tes
 import { MIXCLOUD_WIDGET_URL, WIDGET_URL } from '../../../../testing/embed-media-testing';
 import {
   deliverMessage,
+  deliverYoutubeReady,
   messagesOf,
   recordPosts,
 } from '../../../../testing/frame-playback-testing';
@@ -194,6 +195,22 @@ describe('ArticleChapters', () => {
       expect(current?.querySelector('.reader-chapters__title')?.textContent).toBe('B');
     });
 
+    it('keeps a list on the audio player when the frames reload', () => {
+      const audio = TestBed.inject(AudioPlayerService);
+      const playFrom = jest.spyOn(audio, 'playFrom').mockImplementation(() => undefined);
+      const host = document.createElement('div');
+      host.innerHTML = VIDEO_BODY;
+      const articleChapters = chapters();
+      articleChapters.attachToFrame(host.querySelector('iframe')!, CHAPTERS);
+      articleChapters.followTrack(VIDEO_TRACK);
+
+      articleChapters.followReloadedFrames();
+      openReaderPanels(host);
+      host.querySelectorAll<HTMLButtonElement>('.reader-chapters__row')[1].click();
+
+      expect(playFrom).toHaveBeenCalledWith(VIDEO_TRACK, 60);
+    });
+
     it('leaves a list on its frame when another track is followed', () => {
       const audio = TestBed.inject(AudioPlayerService);
       const playFrom = jest.spyOn(audio, 'playFrom').mockImplementation(() => undefined);
@@ -203,11 +220,7 @@ describe('ArticleChapters', () => {
       const posted = recordPosts(frame);
       const articleChapters = chapters();
       articleChapters.attachToFrame(frame, CHAPTERS);
-      deliverMessage(
-        frame,
-        JSON.stringify({ event: 'onReady' }),
-        'https://www.youtube-nocookie.com',
-      );
+      deliverYoutubeReady(frame);
 
       articleChapters.followTrack(NEXT_TRACK);
       openReaderPanels(host);
@@ -292,11 +305,7 @@ describe('ArticleChapters', () => {
       articleChapters.attachToFrame(video, LIST);
       articleChapters.attachToFrame(widget, LIST);
       widgetPosts.length = 0;
-      deliverMessage(
-        video,
-        JSON.stringify({ event: 'onReady' }),
-        'https://www.youtube-nocookie.com',
-      );
+      deliverYoutubeReady(video);
 
       tapSecondRow(video);
 
@@ -392,11 +401,7 @@ describe('ArticleChapters', () => {
       articleChapters.attachToFrame(video, LIST);
 
       articleChapters.followTrack(WIDGET_TRACK);
-      deliverMessage(
-        video,
-        JSON.stringify({ event: 'onReady' }),
-        'https://www.youtube-nocookie.com',
-      );
+      deliverYoutubeReady(video);
       tapSecondRow(video);
 
       expect(playFrom).not.toHaveBeenCalled();

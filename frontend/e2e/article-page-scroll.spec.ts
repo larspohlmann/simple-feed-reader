@@ -11,6 +11,7 @@ import {
   stubOneFeedReader,
 } from './support/reader';
 import {
+  dragBack,
   liftTouch,
   pageScrollY,
   pageScrollHeight,
@@ -136,7 +137,7 @@ test.describe('A full-screen article owns the page on a phone', () => {
     expect(await pageScrollY(page)).toBe(0);
     await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
     await expect(page.locator('section.list')).toHaveCSS('display', 'none');
-    await touchDrag(page, `${LAYER} .reader`, { x: 20, y: 400 }, { x: 260, y: 410 });
+    await dragBack(page, `${LAYER} .reader`);
     await expect(page.locator('section.list')).not.toHaveCSS('display', 'none');
     expect((await row.boundingBox())!.y).toBeCloseTo(rowY, 0);
     await liftTouch(page, `${LAYER} .reader`);
@@ -184,7 +185,7 @@ test.describe('A full-screen article owns the page on a phone', () => {
     await scrollPageTo(page, ARTICLE_OFFSET);
 
     await expect(page.locator('section.list')).toHaveCSS('display', 'none');
-    await touchDrag(page, `${LAYER} .reader`, { x: 20, y: 400 }, { x: 260, y: 410 });
+    await dragBack(page, `${LAYER} .reader`);
     await expect(page.locator(`${LAYER} .frame`)).toHaveAttribute('style', /translate3d\(240px/);
     await expect(page.locator('section.list')).not.toHaveCSS('display', 'none');
     expect((await row.boundingBox())!.y).toBeCloseTo(rowY, 0);

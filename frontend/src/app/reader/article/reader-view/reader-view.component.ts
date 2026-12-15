@@ -103,6 +103,7 @@ const LEMMY_ACTIONS: PostActionsView = {
   ],
   providers: [
     ArticleSource,
+    ReaderModeService,
     { provide: SHARE_RECORDER, useClass: EntryShareRecorder },
     EntryArticlePage,
     HandedAutoplayRegion,

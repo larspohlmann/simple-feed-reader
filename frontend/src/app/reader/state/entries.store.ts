@@ -54,8 +54,8 @@ export class EntriesStore {
   private readonly offlineReading = inject(OfflineReading);
 
   private readonly heldItems = signal<HeldItem[]>([]);
-  /** The open entry when the loaded list does not hold it, e.g. a deep link; `entries()` never shows it. */
-  private readonly unlisted = signal<HeldItem<EntryDto> | null>(null);
+  /** The open articles the loaded list does not hold, e.g. a deep link or a related chain; `entries()` never shows them. */
+  private readonly unlisted = signal<readonly HeldItem<EntryDto>[]>([]);
   private readonly failure = new RetryableFailure();
   readonly items = computed(() => this.heldItems().map((held) => held.item()));
   /** Every article the list shows, a story's included; for lookups, not for counting rows. */
@@ -83,7 +83,7 @@ export class EntriesStore {
   constructor() {
     onIdentityChange(() => {
       this.listRequest?.unsubscribe();
-      this.keep([], null);
+      this.keep([], []);
     });
     inject(DestroyRef).onDestroy(() => this.rows.release(this));
   }
@@ -216,18 +216,28 @@ export class EntriesStore {
   entry(id: number): EntryDto | null {
     const listed = this.entries().find((entry) => entry.id === id);
     if (listed) return listed;
-    const held = this.unlisted()?.item();
-    return held?.id === id ? held : null;
+    return (
+      this.unlisted()
+        .find((held) => held.item().id === id)
+        ?.item() ?? null
+    );
   }
 
   holdUnlisted(entry: EntryDto, adoptState: DetailStateAdopter): void {
     const held = this.rows.cachedDetail(listRowOf(entry), adoptState);
-    this.keep(this.heldItems(), held);
+    const others = this.unlisted().filter((other) => other.item().id !== entry.id);
+    this.keep(this.heldItems(), [...others, held]);
     this.states.load(held.ids);
   }
 
   releaseUnlisted(): void {
-    this.keep(this.heldItems(), null);
+    this.keep(this.heldItems(), []);
+  }
+
+  releaseUnlistedExcept(ids: ReadonlySet<number>): void {
+    const kept = this.unlisted().filter((held) => ids.has(held.item().id));
+    if (kept.length === this.unlisted().length) return;
+    this.keep(this.heldItems(), kept);
   }
 
   /** Optimistic patch of one entry's flags in every list that holds it; reverts only that entry if the PATCH
@@ -298,11 +308,10 @@ export class EntriesStore {
     return held;
   }
 
-  private keep(items: HeldItem[], unlisted: HeldItem<EntryDto> | null): void {
+  private keep(items: HeldItem[], unlisted: readonly HeldItem<EntryDto>[]): void {
     this.heldItems.set(items);
     this.unlisted.set(unlisted);
-    const held = unlisted ? [...items, unlisted] : items;
-    this.rows.hold(this, new Set(held.flatMap((item) => item.ids)));
+    this.rows.hold(this, new Set([...items, ...unlisted].flatMap((item) => item.ids)));
   }
 }
 

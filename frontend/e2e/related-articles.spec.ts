@@ -5,15 +5,19 @@ import type { ReadingLayout } from '../src/app/reader/reading-layout.service';
 import { nextFrames, settleAnimations } from './support/animations';
 import { signInWithLayout, stubMePreferences } from './support/auth';
 import { withInlineImage } from './support/images';
+import { railFilledFraction } from './support/progress-rail';
 import { entryDetailJson, entryWire, readerFailedJson, stubEntryStates } from './support/reader';
-import { liftTouch, touchDrag } from './support/scroll';
+import { BACK_DRAG_PX, dragBack, liftTouch, pageScrollY } from './support/scroll';
 
 const PHONE = { width: 375, height: 667 };
+const PHONE_ON_ITS_SIDE = { width: 667, height: 375 };
 const DESKTOP = { width: 1280, height: 900 };
 
 const STORY_ID = 12;
 
-const LAYER = 'app-reader-view app-article-layer';
+const TOP_OVERLAY = '.article-overlay:not(.page-pinned)';
+/** The split pane's article has no overlay around it. */
+const LAYER = ':not(.page-pinned) > app-reader-view app-article-layer';
 
 function storyEntry(id: number, title: string, source: string): EntryDto {
   return entryWire({
@@ -78,9 +82,20 @@ function fulfilRelated(route: Route, entries: EntryDto[], memberCount: number): 
   });
 }
 
-/** Each article's story holds the other two; `memberCount` 0 answers an article in no story. */
-async function stubArticles(page: Page, memberCount: (entry: EntryDto) => number): Promise<void> {
-  await stubEntryStates(page, ARTICLES);
+function findOtherArticles(article: EntryDto): EntryDto[] {
+  return ARTICLES.filter((other) => other.id !== article.id).reverse();
+}
+
+interface StubbedStories {
+  /** 0 answers an article in no story. */
+  memberCount?: (entry: EntryDto) => number;
+  /** Each article's story holds the other two unless a test says otherwise. */
+  storyOf?: (entry: EntryDto) => EntryDto[];
+}
+
+async function stubArticles(page: Page, stories: StubbedStories = {}): Promise<void> {
+  const { memberCount = () => 2, storyOf = findOtherArticles } = stories;
+  await stubEntryStates(page, [...ARTICLES, LINK_POST]);
   await page.route('**/api/entries/mark-read-batch', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/entries/*/reader', (route) =>
     route.fulfill({ json: readerFailedJson('unextractable') }),
@@ -104,26 +119,28 @@ async function stubArticles(page: Page, memberCount: (entry: EntryDto) => number
         return route.fulfill({ json: entryDetailJson(article, LONG_BODY) });
       },
     );
-    const others = ARTICLES.filter((other) => other.id !== article.id).reverse();
     const members = memberCount(article);
     await page.route(
       (url) => url.pathname === `/api/entries/${article.id}/story-related`,
-      (route) => fulfilRelated(route, members > 0 ? others : [], members),
+      (route) => fulfilRelated(route, members > 0 ? storyOf(article) : [], members),
     );
   }
 }
 
-interface ReaderOptions {
+function stubLinkedPage(page: Page): Promise<unknown> {
+  return page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: LINKED_PAGE }));
+}
+
+interface ReaderOptions extends StubbedStories {
   layout?: ReadingLayout;
   magazineStyle?: 'boxed' | 'airy';
-  memberCount?: (entry: EntryDto) => number;
 }
 
 async function openArticleA(page: Page, options: ReaderOptions = {}): Promise<void> {
-  const { layout = 'magazine', magazineStyle = 'boxed', memberCount = () => 2 } = options;
+  const { layout = 'magazine', magazineStyle = 'boxed', ...stories } = options;
   test.skip(!(await signInWithLayout(page, layout)), 'seeded admin login unavailable');
   await stubMePreferences(page, () => ({ trendingEnabled: true, magazineStyle }));
-  await stubArticles(page, memberCount);
+  await stubArticles(page, stories);
   await page.reload();
   await page.getByText(ARTICLE_A.title, { exact: true }).first().click();
   await expectArticle(page, ARTICLE_A);
@@ -133,8 +150,7 @@ async function openArticleA(page: Page, options: ReaderOptions = {}): Promise<vo
 async function openLinkReader(page: Page): Promise<Locator> {
   test.skip(!(await signInWithLayout(page, 'magazine')), 'seeded admin login unavailable');
   await stubMePreferences(page, () => ({ trendingEnabled: true }));
-  await stubArticles(page, () => 2);
-  await stubEntryStates(page, [...ARTICLES, LINK_POST]);
+  await stubArticles(page);
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => {
@@ -142,7 +158,7 @@ async function openLinkReader(page: Page): Promise<Locator> {
       return route.fulfill({ json: { entries: [LINK_POST], nextCursor: null } });
     },
   );
-  await page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: LINKED_PAGE }));
+  await stubLinkedPage(page);
   await page.route(
     (url) => url.pathname === '/api/entries/story-related' && url.searchParams.has('url'),
     (route) => fulfilRelated(route, [ARTICLE_C, ARTICLE_B], 2),
@@ -220,6 +236,17 @@ function relatedSection(page: Page): Locator {
   return page.locator(`${LAYER} app-related-articles section`);
 }
 
+/** Waits out a jump's smooth scroll and the dip it lands with, which carries the section past the pane's top. */
+async function settleLanding(page: Page): Promise<void> {
+  const scrolled = async () => {
+    const before = await pageScrollY(page);
+    await nextFrames(page);
+    return (await pageScrollY(page)) - before;
+  };
+  await expect.poll(scrolled).toBe(0);
+  await settleAnimations(page.locator(`${LAYER} .reader`));
+}
+
 async function jumpToRelated(page: Page): Promise<void> {
   await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(relatedBlocks(page)).toHaveCount(0);
@@ -233,7 +260,101 @@ async function jumpToRelated(page: Page): Promise<void> {
   await expect
     .poll(gap, { message: 'the section lands at the top of the reading pane' })
     .toBeLessThan(40);
+  await settleLanding(page);
   expect(await gap()).toBeGreaterThanOrEqual(0);
+}
+
+async function swipeWithoutLifting(page: Page): Promise<void> {
+  await dragBack(page, `${TOP_OVERLAY} .reader`);
+  await expect(page.locator(`${TOP_OVERLAY} .frame`)).toHaveAttribute(
+    'style',
+    new RegExp(`translate3d\\(${BACK_DRAG_PX}px`),
+  );
+}
+
+async function swipeBack(page: Page): Promise<void> {
+  await swipeWithoutLifting(page);
+  await liftTouch(page, `${TOP_OVERLAY} .reader`);
+}
+
+/** What the swipe has uncovered at the left edge: an article, by its title, or the list. */
+function readUncovered(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const pinned = document
+      .elementsFromPoint(8, window.innerHeight / 2)
+      .map((element) => element.closest('.page-pinned'))
+      .find((layer) => layer !== null);
+    if (pinned?.matches('.list')) return 'the list';
+    return pinned?.querySelector('h1.title')?.textContent?.trim() ?? 'nothing';
+  });
+}
+
+/** Opens `card`, in article A's related section, and swipes back: A lies beneath, as it was left. */
+async function expectArticleABeneathSwipeFrom(
+  page: Page,
+  card: Locator,
+  expectOpened: () => Promise<void>,
+): Promise<void> {
+  const articleA = page
+    .locator('.article-overlay')
+    .filter({ has: page.locator('h1.title', { hasText: ARTICLE_A.title }) });
+  const cardInA = articleA.locator(card);
+  await cardInA.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await nextFrames(page);
+  const offset = await pageScrollY(page);
+  const cardY = (await cardInA.boundingBox())!.y;
+  expect(offset, 'article A never scrolled, so its offset proves nothing').toBeGreaterThan(0);
+
+  await cardInA.click();
+  await expectOpened();
+  await settleAnimations(page.locator('.main'));
+  await swipeWithoutLifting(page);
+
+  await expect.poll(() => readUncovered(page)).toBe(ARTICLE_A.title);
+  await expect(articleA.locator('h1.title')).toBeVisible();
+  await expect(page.locator('section.list')).toHaveCSS('display', 'none');
+  expect(Math.abs((await cardInA.boundingBox())!.y - cardY)).toBeLessThanOrEqual(2);
+
+  await liftTouch(page, `${TOP_OVERLAY} .reader`);
+  await expectArticle(page, ARTICLE_A);
+  await expect(page.locator('.article-overlay')).toHaveCount(1);
+  expect(Math.abs((await pageScrollY(page)) - offset)).toBeLessThanOrEqual(2);
+  await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'true');
+}
+
+declare global {
+  interface Window {
+    framesShowingList: number;
+  }
+}
+
+async function countFramesShowingList(page: Page): Promise<void> {
+  await page.locator('section.list').evaluate((list) => {
+    window.framesShowingList = 0;
+    const sample = (): void => {
+      if (getComputedStyle(list).display !== 'none') window.framesShowingList++;
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+}
+
+/** Holds back `answer` to every request for `path` until the returned function is called. */
+async function holdAnswer(
+  page: Page,
+  path: string,
+  answer: (route: Route) => Promise<void>,
+): Promise<() => void> {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      await released;
+      await answer(route);
+    },
+  );
+  return release;
 }
 
 test.describe('Related articles (#2919)', () => {
@@ -276,13 +397,14 @@ test.describe('Related articles (#2919)', () => {
         .first()
         .click();
       await expectArticle(page, ARTICLE_B);
-      await expect(linkReader).toHaveCount(0);
+      await expect(linkReader).toBeHidden();
 
       await page
         .locator(`${LAYER} .bar`)
         .getByRole('button', { name: 'Back to article', exact: true })
         .click();
 
+      await expect(linkReader).toBeVisible();
       await expect(linkReader).toContainText('The linked bridge story');
       await expect.poll(() => new URL(page.url()).searchParams.get('link')).toBe(linkParam);
       expect(new URL(page.url()).searchParams.get('entry')).toBeNull();
@@ -335,12 +457,9 @@ test.describe('Related articles (#2919)', () => {
       await star.click();
       await expect(star).toHaveAttribute('aria-pressed', 'true');
 
-      let failSave: () => void = () => undefined;
-      const saveHeld = new Promise<void>((resolve) => (failSave = resolve));
-      await page.route(`**/api/entries/${ARTICLE_B.id}/state`, async (route) => {
-        await saveHeld;
-        await route.fulfill({ status: 500, json: { title: 'Fixture failure' } });
-      });
+      const failSave = await holdAnswer(page, `/api/entries/${ARTICLE_B.id}/state`, (route) =>
+        route.fulfill({ status: 500, json: { title: 'Fixture failure' } }),
+      );
       await star.click();
       await expect(star).toHaveAttribute('aria-pressed', 'false');
       failSave();
@@ -394,8 +513,7 @@ test.describe('Related articles (#2919)', () => {
       await page.locator(`${LAYER} .bar .close`).click();
       await expectArticle(page, ARTICLE_B);
 
-      await touchDrag(page, `${LAYER} .reader`, { x: 20, y: 400 }, { x: 260, y: 410 });
-      await liftTouch(page, `${LAYER} .reader`);
+      await swipeBack(page);
       await expectArticle(page, ARTICLE_A);
       await expect(page.locator(`${LAYER} .bar .close`)).toHaveAttribute(
         'aria-label',
@@ -404,6 +522,77 @@ test.describe('Related articles (#2919)', () => {
 
       await page.locator(`${LAYER} .bar .close`).click();
       await expect(page.locator('.article-overlay')).toHaveCount(0);
+    });
+
+    test('the previous article shows beneath the swipe', async ({ page }) => {
+      await openArticleA(page);
+      await expandRelated(page);
+
+      await expectArticleABeneathSwipeFrom(
+        page,
+        page.locator('app-related-articles').getByText(ARTICLE_B.title, { exact: true }).first(),
+        () => expectArticle(page, ARTICLE_B),
+      );
+    });
+
+    test('the previous article shows beneath the swipe from a link card out of its section', async ({
+      page,
+    }) => {
+      await stubLinkedPage(page);
+      await openArticleA(page, { storyOf: () => [LINK_POST, ARTICLE_B] });
+      await expandRelated(page);
+
+      await expectArticleABeneathSwipeFrom(
+        page,
+        page.locator('app-related-articles app-link-card button.open-in-reader').first(),
+        () =>
+          expect(page.locator(`${TOP_OVERLAY} app-link-reader`)).toContainText(
+            'The linked bridge story',
+          ),
+      );
+    });
+
+    test('a slow related article never shows the list', async ({ page }) => {
+      await openArticleA(page);
+      await expandRelated(page);
+      await expect(page.locator('section.list')).toHaveCSS('display', 'none');
+      const releaseArticleB = await holdAnswer(page, `/api/entries/${ARTICLE_B.id}`, (route) =>
+        route.fallback(),
+      );
+      await countFramesShowingList(page);
+
+      const asked = page.waitForRequest(
+        (request) => new URL(request.url()).pathname === `/api/entries/${ARTICLE_B.id}`,
+      );
+      await relatedCard(page, ARTICLE_B).getByText(ARTICLE_B.title, { exact: true }).click();
+      await asked;
+      await nextFrames(page);
+      await expectArticle(page, ARTICLE_A);
+      expect(await page.evaluate(() => window.framesShowingList)).toBe(0);
+
+      releaseArticleB();
+      await expectArticle(page, ARTICLE_B);
+      expect(await page.evaluate(() => window.framesShowingList)).toBe(0);
+    });
+
+    test('a swipe back after the phone turned leaves the right progress rail', async ({ page }) => {
+      await openArticleA(page);
+      await expandRelated(page);
+      await openRelatedCard(page, ARTICLE_B);
+
+      await page.setViewportSize(PHONE_ON_ITS_SIDE);
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(PHONE_ON_ITS_SIDE.width);
+      await nextFrames(page);
+      await swipeBack(page);
+      await expectArticle(page, ARTICLE_A);
+      await nextFrames(page);
+      const filled = await railFilledFraction(page.locator(LAYER));
+
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await nextFrames(page);
+      const filledOnceMeasuredAgain = await railFilledFraction(page.locator(LAYER));
+      expect(filledOnceMeasuredAgain).toBeGreaterThan(0);
+      expect(filled).toBeCloseTo(filledOnceMeasuredAgain, 2);
     });
 
     test('the bell shows as a 44px icon without its label', async ({ page }) => {

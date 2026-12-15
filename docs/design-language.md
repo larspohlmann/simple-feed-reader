@@ -2345,11 +2345,16 @@ contained ancestor (#100).
 
 **A full-screen article takes the page from the list (#2038).** The shell's `PageScrollOwner`
 keeps one page and a stack of layers (`appPageLayer`: the list column, each `.article-overlay`).
+Each article of a related chain is a layer of its own, and so is a link page opened over one, so
+back uncovers the article beneath with its offset and open section as they were (#2969). A covered
+article is quiet: its players stop and nothing in it autoplays.
 The top layer is in the flow and owns the document's offset; every layer beneath carries
 `.page-pinned` (`position: fixed` in the list column's box, shifted up by `--page-pin-top`), so
 it looks exactly as it did, and its `PageScrollHost` reports the pin, hears no scroll and moves
 the pin on a write. Back pins the leaving layer, unpins the one beneath and writes its offset in
-one call, before the next paint. The article layer's chrome sits in two zero-height **sticky**
+one call, before the next paint. An article layer on the page never clips itself, as iOS WebKit
+blanks a clipped one for some frames when the offset is written (#2969); `.body` cuts the swipe's
+overflow. The article layer's chrome sits in two zero-height **sticky**
 wrappers (`.chrome-head`, `.chrome-foot`), never `fixed` boxes: the frame's swipe and the
 overlay's slide transform their ancestors, which would trap a fixed child (#100). While pinned,
 they turn absolute at `--page-pin-top`. The band the chrome covers pads the article's own content

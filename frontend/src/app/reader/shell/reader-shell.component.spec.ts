@@ -12,6 +12,8 @@ import {
 } from '@angular/common/http/testing';
 import {
   ActivatedRoute,
+  NavigationSkipped,
+  NavigationSkippedCode,
   NavigationStart,
   Router,
   Event as RouterEvent,
@@ -20,7 +22,7 @@ import {
 } from '@angular/router';
 import { By, Title } from '@angular/platform-browser';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
-import { Provider, WritableSignal, signal } from '@angular/core';
+import { ChangeDetectorRef, Provider, WritableSignal, signal } from '@angular/core';
 import { API_BASE_URL } from '../../core/api';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
@@ -32,7 +34,13 @@ import { ReaderShellComponent } from './reader-shell.component';
 import { ListHeaderComponent } from '../list/list-header/list-header.component';
 import { EntryListComponent } from '../list/entry-list/entry-list.component';
 import { ListScrollMemory } from '../scroll/list-scroll-memory';
-import { EntryDto, SavedSearchDto, SavedSearchWire, UnreadTotalsDto } from '../models';
+import {
+  EntryDto,
+  ReaderContent,
+  SavedSearchDto,
+  SavedSearchWire,
+  UnreadTotalsDto,
+} from '../models';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { PENDING_POLL_INTERVAL_MS } from './pending-entries-poll.service';
 import { LinkReaderNavigation } from './link-reader-navigation.service';
@@ -68,7 +76,11 @@ import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast
 import { PasskeyOfferDialogComponent } from './passkey-offer-dialog.component';
 import { refreshReport } from '../../../testing/refresh-report';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
-import { restorePageScroll, trackPageScrollTop } from '../../../testing/scroll-testing';
+import {
+  restorePageScroll,
+  stubPageHeight,
+  trackPageScrollTop,
+} from '../../../testing/scroll-testing';
 import {
   MockResizeObserver,
   installMockResizeObserver,
@@ -84,6 +96,7 @@ import {
   aStoryArticle,
   aStoryCard,
 } from '../../../testing/entry-testing';
+import { aReaderArticle, aReaderFailure } from '../../../testing/reader-content-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { provideTrendingUnopenedStub } from '../../../testing/trending-unopened-testing';
@@ -200,6 +213,7 @@ describe('ReaderShellComponent', () => {
     };
     sessionStorage.clear(); // OnboardingSkip persists here; don't leak across tests
     localStorage.clear(); // LanguageService caches the lang; a de test must not leak into the next
+    localStorage.setItem('sfr.jwt', 'signed.in.token');
     auth.isAdmin.mockReturnValue(false); // default non-admin; a test opting in overrides it
     // Reset the #624 offer state too: a test below sets passkeyOfferAnswered
     // to false and calls the two marking methods, and neither must leak into
@@ -269,6 +283,9 @@ describe('ReaderShellComponent', () => {
     ctrl = TestBed.inject(HttpTestingController);
   }
 
+  const routeStateOf = (fixture: ComponentFixture<ReaderShellComponent>): ReaderRouteState =>
+    fixture.debugElement.injector.get(ReaderRouteState);
+
   /** Answers every state call on the wire with the state `entries` carry (#2779). */
   function answerStates(...entries: EntryDto[]): void {
     ctrl
@@ -276,11 +293,11 @@ describe('ReaderShellComponent', () => {
       .forEach((request) => request.flush({ states: entries.map(pickEntryState) }));
   }
 
-  /** Answers the open article's related-story requests with an empty page (#2919). */
-  function answerRelatedArticles(expected: number): void {
+  /** Answers the related-story requests on the wire with an empty page, and returns how many there were (#2919). */
+  function answerRelatedArticles(memberCount = 0): number {
     const related = ctrl.match((request) => request.url.endsWith('/story-related'));
-    expect(related).toHaveLength(expected);
-    related.forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount: 0 }));
+    related.forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount }));
+    return related.length;
   }
 
   /** The followed stories load only while Trending is on (#2913). */
@@ -1060,8 +1077,6 @@ describe('ReaderShellComponent', () => {
     });
 
     afterEach(() => {
-      const root = document.documentElement;
-      delete (root as unknown as { scrollHeight?: number }).scrollHeight;
       jest.restoreAllMocks();
     });
 
@@ -1103,7 +1118,7 @@ describe('ReaderShellComponent', () => {
 
     it('holds the page for the drawer only, never with a CDK block (#2038, #2088)', () => {
       const root = document.documentElement;
-      Object.defineProperty(root, 'scrollHeight', { value: 5000, configurable: true });
+      stubPageHeight(5000);
       jest.spyOn(window, 'scroll').mockImplementation(() => undefined);
       const { fixture } = bootNarrowScrolledDown();
       screen.isNarrow.set(true);
@@ -1218,7 +1233,7 @@ describe('ReaderShellComponent', () => {
     // The entry is still unread/unviewed (rollback), but the effect must NOT
     // re-fire a PATCH.
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
   });
 
@@ -1246,79 +1261,582 @@ describe('ReaderShellComponent', () => {
     qp.next(convertToParamMap({ entry: '1' }));
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
   });
 
-  describe('stepping back through related articles (#2919)', () => {
-    function openViewedArticle() {
-      const fixture = boot({ isHidden: true, isViewed: true });
-      qp.next(convertToParamMap({ entry: '1' }));
+  describe('the layers of a related chain (#2969)', () => {
+    const LINK = `${A_READER_TOKEN}~https://news.test/story`;
+    type Shell = ComponentFixture<ReaderShellComponent>;
+
+    const trailOf = (fixture: Shell) => fixture.debugElement.injector.get(RelatedTrail);
+    const overlays = (fixture: Shell) => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.article-overlay:not(.article-leave)',
+      ),
+    ];
+    const list = (fixture: Shell) =>
+      (fixture.nativeElement as HTMLElement).querySelector('section.list')!;
+    const readerIn = (overlay: HTMLElement) => overlay.querySelector('app-reader-view');
+    const titleIn = (overlay: HTMLElement) =>
+      overlay.querySelector('h1.title')?.textContent?.trim();
+    const relatedToggleIn = (overlay: HTMLElement) =>
+      overlay.querySelector<HTMLButtonElement>('.related-toggle')!;
+    const pinned = (fixture: Shell) =>
+      overlays(fixture).map((overlay) => overlay.classList.contains('page-pinned'));
+
+    const article = (id: number) => ({
+      ...entry,
+      id,
+      title: `e${id}`,
+      isHidden: true,
+      isViewed: true,
+    });
+
+    function routeTo(fixture: Shell, params: Record<string, string>): void {
+      qp.next(convertToParamMap(params));
       fixture.detectChanges();
-      answerRelatedArticles(1);
+    }
+
+    /** Renders the shell's own view alone, with the trail's effect on the new route still to run. */
+    function renderBeforeEffects(fixture: Shell): void {
+      fixture.debugElement.injector.get(ChangeDetectorRef).detectChanges();
+    }
+
+    function answerLinkPage(): void {
+      ctrl
+        .match((request) => request.url.includes('/reader'))
+        .forEach((request) =>
+          request.flush(
+            aReaderArticle({
+              url: 'https://news.test/story',
+              title: 'The linked story',
+              siteName: 'News',
+              contentHtml: '<p>Linked.</p>',
+            }),
+          ),
+        );
+    }
+
+    function answerEntry(fixture: Shell, id: number, overrides: Partial<EntryDto> = {}): void {
+      ctrl.expectOne(`https://api.test/api/entries/${id}`).flush({
+        entry: { ...article(id), ...overrides, contentHtml: `<p>${id}</p>` },
+        completed: { id },
+      });
+      fixture.detectChanges();
+      answerStates(article(id));
+      answerRelatedArticles(3);
+      fixture.detectChanges();
+    }
+
+    function openFirst(
+      params: Record<string, string> = { entry: '1' },
+      overrides: Partial<EntryDto> = {},
+    ): Shell {
+      const fixture = boot({ isHidden: true, isViewed: true, ...overrides });
+      routeTo(fixture, params);
+      answerLinkPage();
+      answerRelatedArticles(3);
+      fixture.detectChanges();
       return fixture;
     }
 
-    const trailOf = (fixture: ComponentFixture<ReaderShellComponent>) =>
-      fixture.debugElement.injector.get(RelatedTrail);
-
-    const triggerBack = (fixture: ComponentFixture<ReaderShellComponent>) =>
-      fixture.debugElement.query(By.directive(ReaderViewComponent)).triggerEventHandler('back');
-
-    it('steps back to the previous article instead of closing', () => {
-      const fixture = openViewedArticle();
+    function startJump(fixture: Shell, params: Record<string, string>): void {
       trailOf(fixture).record();
-      const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
-      const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+      routeTo(fixture, params);
+    }
 
-      triggerBack(fixture);
+    function jumpTo(fixture: Shell, id: number, overrides: Partial<EntryDto> = {}): void {
+      startJump(fixture, { entry: `${id}` });
+      answerEntry(fixture, id, overrides);
+    }
 
-      expect(closeEntry).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(
-        [],
-        expect.objectContaining({
-          queryParams: { entry: '1', link: null },
-          queryParamsHandling: 'merge',
-        }),
+    function pressBackOn(fixture: Shell, overlay: HTMLElement): void {
+      fixture.debugElement
+        .query((element) => element.nativeElement === overlay)
+        .query(By.css('app-reader-view, app-link-reader'))
+        .triggerEventHandler('back');
+    }
+
+    const navigations = () =>
+      jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const lastNavigation = (navigate: jest.SpyInstance) => navigate.mock.lastCall[1].queryParams;
+
+    describe('stepping back through related articles (#2919)', () => {
+      const topReader = (fixture: Shell) =>
+        fixture.debugElement.query(
+          By.css(
+            '.article-overlay:not(.page-pinned) app-reader-view, section.reader app-reader-view',
+          ),
+        );
+
+      const triggerBack = (fixture: Shell) => topReader(fixture).triggerEventHandler('back');
+
+      it('steps back to the previous article instead of closing', () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+        const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
+        const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+
+        triggerBack(fixture);
+
+        expect(closeEntry).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith(
+          [],
+          expect.objectContaining({
+            queryParams: { entry: '1', link: null },
+            queryParamsHandling: 'merge',
+          }),
+        );
+      });
+
+      it('closes to the list on the chain’s first article', () => {
+        const fixture = openFirst();
+        const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+
+        triggerBack(fixture);
+
+        expect(closeEntry).toHaveBeenCalled();
+      });
+
+      it('lets the show-sidebar button open the sidebar and keeps the trail', () => {
+        const fixture = openFirst();
+        TestBed.inject(SidebarVisibilityService).hide();
+        fixture.detectChanges();
+        jumpTo(fixture, 2);
+
+        (
+          (fixture.nativeElement as HTMLElement).querySelector(
+            '[aria-label="Show sidebar"]',
+          ) as HTMLButtonElement
+        ).click();
+        fixture.detectChanges();
+
+        expect(TestBed.inject(SidebarVisibilityService).hidden()).toBe(false);
+        expect(trailOf(fixture).depth()).toBe(1);
+      });
+
+      it('names the article back returns to while a chain is open', () => {
+        const fixture = openFirst();
+        const reader = () => topReader(fixture).componentInstance as ReaderViewComponent;
+        expect(reader().returnsTo()).toBe('list');
+
+        jumpTo(fixture, 2);
+
+        expect(reader().returnsTo()).toBe('article');
+      });
+    });
+
+    it('keeps the left article mounted beneath a related one', () => {
+      const fixture = openFirst();
+      const left = readerIn(overlays(fixture)[0]);
+
+      jumpTo(fixture, 2);
+
+      expect(left).not.toBeNull();
+      expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
+      expect(pinned(fixture)).toEqual([true, false]);
+      expect(readerIn(overlays(fixture)[0])).toBe(left);
+    });
+
+    it('never shows the next article in the layer of the one left', () => {
+      const fixture = openFirst();
+      const left = fixture.debugElement.query(By.directive(ReaderViewComponent))
+        .componentInstance as ReaderViewComponent;
+      TestBed.inject(EntriesStore).holdUnlisted(article(2), () => undefined);
+
+      trailOf(fixture).record();
+      qp.next(convertToParamMap({ entry: '2' }));
+      renderBeforeEffects(fixture);
+      expect(fixture.componentInstance.entryId()).toBe(2);
+      expect(trailOf(fixture).depth()).toBe(0);
+      expect(left.entry().id).toBe(1);
+
+      fixture.detectChanges();
+      expect(left.entry().id).toBe(1);
+      expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
+    });
+
+    it('uncovers that article on back, with nothing fetched', () => {
+      const fixture = openFirst();
+      relatedToggleIn(overlays(fixture)[0]).click();
+      fixture.detectChanges();
+      answerRelatedArticles(3);
+      fixture.detectChanges();
+      const left = readerIn(overlays(fixture)[0]);
+      jumpTo(fixture, 2);
+      ctrl.match(() => true);
+      const navigate = navigations();
+
+      pressBackOn(fixture, overlays(fixture)[1]);
+      expect(lastNavigation(navigate)).toEqual({ entry: '1', link: null });
+      routeTo(fixture, { entry: '1' });
+
+      expect(overlays(fixture)).toHaveLength(1);
+      expect(pinned(fixture)).toEqual([false]);
+      expect(readerIn(overlays(fixture)[0])).toBe(left);
+      expect(relatedToggleIn(overlays(fixture)[0]).getAttribute('aria-expanded')).toBe('true');
+      expect(ctrl.match(() => true).map((request) => request.request.url)).toEqual([]);
+    });
+
+    it('keeps the articles the browser goes back through', () => {
+      const fixture = openFirst();
+      jumpTo(fixture, 2);
+      jumpTo(fixture, 3);
+      const [first, second] = overlays(fixture).map(readerIn);
+
+      routeTo(fixture, { entry: '2' });
+      expect(overlays(fixture)).toHaveLength(2);
+      expect(readerIn(overlays(fixture)[0])).toBe(first);
+      expect(readerIn(overlays(fixture)[1])).toBe(second);
+      expect(pinned(fixture)).toEqual([true, false]);
+
+      routeTo(fixture, { entry: '1' });
+      expect(overlays(fixture)).toHaveLength(1);
+      expect(readerIn(overlays(fixture)[0])).toBe(first);
+    });
+
+    it('leaves no article over a list opened after a card was tapped twice', () => {
+      const fixture = openFirst();
+      startJump(fixture, { entry: '2' });
+
+      trailOf(fixture).record();
+      (TestBed.inject(Router).events as Subject<RouterEvent>).next(
+        new NavigationSkipped(2, '/?entry=2', '', NavigationSkippedCode.IgnoredSameUrlNavigation),
       );
+      routeTo(fixture, { tag: '5' });
+
+      expect(overlays(fixture)).toEqual([]);
+      expect(list(fixture).classList).not.toContain('page-pinned');
     });
 
-    it('closes to the list on the chain’s first article', () => {
-      const fixture = openViewedArticle();
-      const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+    it('goes back to the left article when the next one fails, so its card asks again', async () => {
+      const fixture = openFirst();
+      const left = readerIn(overlays(fixture)[0]);
+      const navigate = navigations();
+      const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+      startJump(fixture, { entry: '2' });
 
-      triggerBack(fixture);
+      ctrl
+        .expectOne('https://api.test/api/entries/2')
+        .flush({ type: 'x', title: 'Broken', status: 500 }, { status: 500, statusText: 'err' });
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(showProblem).toHaveBeenCalledWith(expect.objectContaining({ title: 'Broken' }));
+      expect(lastNavigation(navigate)).toEqual({ entry: '1', link: null });
+      routeTo(fixture, { entry: '1' });
 
-      expect(closeEntry).toHaveBeenCalled();
+      expect(overlays(fixture)).toHaveLength(1);
+      expect(readerIn(overlays(fixture)[0])).toBe(left);
+
+      jumpTo(fixture, 2);
+      expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
     });
 
-    it('lets the show-sidebar button open the sidebar and keeps the trail', () => {
-      const fixture = openViewedArticle();
-      TestBed.inject(SidebarVisibilityService).hide();
-      fixture.detectChanges();
-      trailOf(fixture).record();
+    it('stacks a related article over a link reader', () => {
+      const fixture = openFirst({ entry: '1', link: LINK });
+      const linkReader = overlays(fixture)[1].querySelector('app-link-reader');
+      expect(linkReader).not.toBeNull();
 
-      (
-        (fixture.nativeElement as HTMLElement).querySelector(
-          '[aria-label="Show sidebar"]',
-        ) as HTMLButtonElement
-      ).click();
-      fixture.detectChanges();
+      jumpTo(fixture, 2);
 
-      expect(TestBed.inject(SidebarVisibilityService).hidden()).toBe(false);
-      expect(trailOf(fixture).depth()).toBe(1);
+      expect(pinned(fixture)).toEqual([true, true, false]);
+      expect(overlays(fixture)[1].querySelector('app-link-reader')).toBe(linkReader);
+      expect(titleIn(overlays(fixture)[2])).toBe('e2');
     });
 
-    it('names the article back returns to while a chain is open', () => {
-      const fixture = openViewedArticle();
-      const reader = () =>
-        fixture.debugElement.query(By.directive(ReaderViewComponent)).componentInstance;
-      expect(reader().returnsTo()).toBe('list');
+    it('drops every layer when the chain closes to the list', () => {
+      const fixture = openFirst();
+      jumpTo(fixture, 2);
 
-      trailOf(fixture).record();
+      routeTo(fixture, {});
+
+      expect(overlays(fixture)).toEqual([]);
+      expect(list(fixture).classList).not.toContain('page-pinned');
+      expect(fixture.componentInstance.articleFullscreen()).toBe(false);
+    });
+
+    it("a link opened in a related article's body keeps both articles mounted", () => {
+      const fixture = openFirst();
+      jumpTo(fixture, 2);
+      const readers = overlays(fixture).map(readerIn);
+
+      routeTo(fixture, { entry: '2', link: LINK });
+
+      expect(pinned(fixture)).toEqual([true, true, false]);
+      expect(readers[0]).toBe(readerIn(overlays(fixture)[0]));
+      expect(readers[1]).toBe(readerIn(overlays(fixture)[1]));
+      expect(overlays(fixture)[2].querySelector('app-link-reader')).not.toBeNull();
+    });
+
+    it('back from an article whose next one is still loading leaves that article', () => {
+      const fixture = openFirst();
+      const navigate = navigations();
+      const left = readerIn(overlays(fixture)[0]);
+      startJump(fixture, { entry: '2' });
+      expect(overlays(fixture)).toHaveLength(1);
+      expect(readerIn(overlays(fixture)[0])).toBe(left);
+      expect(pinned(fixture)).toEqual([false]);
+      expect(list(fixture).classList).toContain('page-pinned');
+
+      pressBackOn(fixture, overlays(fixture)[0]);
+      expect(lastNavigation(navigate)).toEqual({ entry: null, link: null });
+
+      answerEntry(fixture, 2);
+      startJump(fixture, { entry: '3' });
+      expect(pinned(fixture)).toEqual([true, false]);
+
+      pressBackOn(fixture, overlays(fixture)[1]);
+      expect(lastNavigation(navigate)).toEqual({ entry: '1', link: null });
+      routeTo(fixture, { entry: '1' });
+
+      expect(overlays(fixture)).toHaveLength(1);
+      expect(readerIn(overlays(fixture)[0])).toBe(left);
+      expect(pinned(fixture)).toEqual([false]);
+    });
+
+    it('leaves the current article on top when the one beneath it loads late', () => {
+      const fixture = openFirst();
+      startJump(fixture, { entry: '2' });
+      jumpTo(fixture, 3);
+
+      answerEntry(fixture, 2);
+
+      expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e3']);
+      expect(pinned(fixture)).toEqual([true, false]);
+    });
+
+    it('shows a change to a covered article on its layer', () => {
+      const fixture = openFirst();
+      jumpTo(fixture, 2);
+      const left = fixture.debugElement.queryAll(By.directive(ReaderViewComponent))[0]
+        .componentInstance as ReaderViewComponent;
+      expect(left.entry().isFavorite).toBe(false);
+
+      fixture.componentInstance.entryActions.favorite(left.entry());
       fixture.detectChanges();
 
-      expect(reader().returnsTo()).toBe('article');
+      expect(left.entry()).toMatchObject({ id: 1, isFavorite: true });
+    });
+
+    describe('an open article the reloaded list no longer holds', () => {
+      const keepButtonIn = (overlay: HTMLElement) =>
+        overlay.querySelector<HTMLButtonElement>('button[aria-label="Keep"]')!;
+
+      function reloadListWithout(fixture: Shell): void {
+        TestBed.inject(EntriesStore).reload();
+        ctrl
+          .expectOne((request) => request.url === 'https://api.test/api/entries')
+          .flush({ entries: [], nextCursor: null });
+        fixture.detectChanges();
+      }
+
+      it('still takes a Keep, in the view it was read in', () => {
+        const fixture = openFirst();
+        const reader = readerIn(overlays(fixture)[0]);
+
+        reloadListWithout(fixture);
+        answerEntry(fixture, 1);
+        keepButtonIn(overlays(fixture)[0]).click();
+        fixture.detectChanges();
+
+        const patch = ctrl.expectOne('https://api.test/api/entries/1/state');
+        expect(patch.request.body).toEqual({ isKept: true });
+        expect(keepButtonIn(overlays(fixture)[0]).getAttribute('aria-pressed')).toBe('true');
+        expect(readerIn(overlays(fixture)[0])).toBe(reader);
+        expect(routeStateOf(fixture).openEntry()?.id).toBe(1);
+      });
+
+      it('stays on screen without a word when it cannot be fetched, and is asked for once', async () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+        const navigate = navigations();
+        const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+        routeTo(fixture, { entry: '1' });
+        const reader = readerIn(overlays(fixture)[0]);
+
+        reloadListWithout(fixture);
+        ctrl
+          .expectOne('https://api.test/api/entries/1')
+          .flush(null, { status: 500, statusText: 'err' });
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+        reloadListWithout(fixture);
+
+        ctrl.expectNone('https://api.test/api/entries/1');
+        expect(showProblem).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(readerIn(overlays(fixture)[0])).toBe(reader);
+      });
+
+      it('shows no problem over a related article that cannot be fetched again', async () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+        const navigate = navigations();
+        const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+
+        TestBed.inject(EntriesStore).releaseUnlisted();
+        fixture.detectChanges();
+        ctrl
+          .expectOne('https://api.test/api/entries/2')
+          .flush(null, { status: 500, statusText: 'err' });
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+
+        expect(showProblem).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
+      });
+    });
+
+    describe('signing out', () => {
+      async function signOut(fixture: Shell) {
+        const navigate = navigations();
+        const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+        TestBed.inject(TokenStore).clear();
+        fixture.detectChanges();
+        const asked = ctrl.match((request) => /\/entries\/\d+$/.test(request.url));
+        asked.forEach((request) => request.flush(null, { status: 401, statusText: 'err' }));
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+        return {
+          asked: asked.length,
+          toasts: showProblem.mock.calls.length,
+          navigations: navigate.mock.calls.length,
+        };
+      }
+
+      it('asks for no article again, and goes nowhere', async () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+
+        expect(await signOut(fixture)).toEqual({ asked: 0, toasts: 0, navigations: 0 });
+      });
+
+      it('goes nowhere when the next article’s answer is what ended the session', async () => {
+        const fixture = openFirst();
+        startJump(fixture, { entry: '2' });
+
+        expect(await signOut(fixture)).toEqual({ asked: 1, toasts: 0, navigations: 0 });
+      });
+    });
+
+    describe('the reader and original views', () => {
+      const WITH_PAGE = { url: 'https://news.test/page' };
+      const bodyIn = (overlay: HTMLElement) => overlay.querySelector('.content')?.textContent;
+      const modeToggleIn = (overlay: HTMLElement) =>
+        overlay.querySelector<HTMLButtonElement>('button.mode');
+
+      async function answerReader(fixture: Shell, id: number, content: ReaderContent) {
+        await new Promise((resolve) => setTimeout(resolve));
+        ctrl.expectOne(`https://api.test/api/entries/${id}/reader`).flush(content);
+        fixture.detectChanges();
+      }
+
+      const extracted = (text: string) => aReaderArticle({ contentHtml: `<p>${text}</p>` });
+
+      function goBack(fixture: Shell): void {
+        navigations();
+        pressBackOn(fixture, overlays(fixture)[1]);
+        routeTo(fixture, { entry: '1' });
+      }
+
+      it('keeps the extracted article when the related one fails to extract', async () => {
+        const fixture = openFirst({ entry: '1' }, WITH_PAGE);
+        await answerReader(fixture, 1, extracted('First extracted'));
+        jumpTo(fixture, 2, WITH_PAGE);
+        await answerReader(fixture, 2, aReaderFailure());
+
+        const [first, second] = overlays(fixture);
+        expect(bodyIn(first)).toBe('First extracted');
+        expect(modeToggleIn(first)).not.toBeNull();
+        expect(modeToggleIn(second)).toBeNull();
+
+        goBack(fixture);
+
+        expect(bodyIn(overlays(fixture)[0])).toBe('First extracted');
+        expect(modeToggleIn(overlays(fixture)[0])).not.toBeNull();
+      });
+
+      it('keeps a failed article on its own body when the related one extracts', async () => {
+        const fixture = openFirst({ entry: '1' }, WITH_PAGE);
+        await answerReader(fixture, 1, aReaderFailure());
+        jumpTo(fixture, 2, WITH_PAGE);
+        await answerReader(fixture, 2, extracted('Second extracted'));
+
+        const [first, second] = overlays(fixture);
+        expect(bodyIn(second)).toBe('Second extracted');
+        expect(modeToggleIn(first)).toBeNull();
+        expect(first.querySelector('app-warning-box')).not.toBeNull();
+
+        goBack(fixture);
+
+        expect(modeToggleIn(overlays(fixture)[0])).toBeNull();
+        expect(overlays(fixture)[0].querySelector('app-warning-box')).not.toBeNull();
+      });
+
+      it('keeps an article switched to its original beneath a related one', async () => {
+        const fixture = openFirst({ entry: '1' }, WITH_PAGE);
+        await answerReader(fixture, 1, extracted('First extracted'));
+        modeToggleIn(overlays(fixture)[0])!.click();
+        fixture.detectChanges();
+        const original = bodyIn(overlays(fixture)[0]);
+        expect(original).not.toBe('First extracted');
+
+        jumpTo(fixture, 2, WITH_PAGE);
+        await answerReader(fixture, 2, extracted('Second extracted'));
+        expect(bodyIn(overlays(fixture)[0])).toBe(original);
+
+        goBack(fixture);
+
+        expect(bodyIn(overlays(fixture)[0])).toBe(original);
+        expect(modeToggleIn(overlays(fixture)[0])!.getAttribute('aria-pressed')).toBe('false');
+      });
+    });
+
+    it('reopens the related section in the split view when the next article fails', async () => {
+      screen.isWide.set(true);
+      const fixture = boot({ isHidden: true, isViewed: true });
+      fixture.componentInstance.layout.set('pane');
+      routeTo(fixture, { entry: '1' });
+      answerRelatedArticles(3);
+      fixture.detectChanges();
+      navigations();
+      const pane = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.reader')!;
+      expect(relatedToggleIn(pane).getAttribute('aria-expanded')).toBe('false');
+
+      startJump(fixture, { entry: '2' });
+      expect(readerIn(pane)).toBeNull();
+      ctrl
+        .expectOne('https://api.test/api/entries/2')
+        .flush(null, { status: 500, statusText: 'err' });
+      await new Promise((resolve) => setTimeout(resolve));
+      routeTo(fixture, { entry: '1' });
+      answerRelatedArticles(3);
+      fixture.detectChanges();
+
+      expect(relatedToggleIn(pane).getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('shows the current article alone in the split view', () => {
+      screen.isWide.set(true);
+      const fixture = boot({ isHidden: true, isViewed: true });
+      fixture.componentInstance.layout.set('pane');
+      routeTo(fixture, { entry: '1' });
+      answerRelatedArticles(3);
+
+      jumpTo(fixture, 2);
+
+      const readers = fixture.debugElement.queryAll(By.directive(ReaderViewComponent));
+      expect(readers).toHaveLength(1);
+      expect(readers[0].componentInstance.entry().id).toBe(2);
+      expect(readers[0].componentInstance.returnsTo()).toBe('article');
+      expect(overlays(fixture)).toEqual([]);
+      const navigate = navigations();
+
+      readers[0].triggerEventHandler('back');
+
+      expect(lastNavigation(navigate)).toEqual({ entry: '1', link: null });
     });
   });
 
@@ -1374,7 +1892,7 @@ describe('ReaderShellComponent', () => {
     fixture.detectChanges();
     ctrl.expectOne('https://api.test/api/subscriptions/counts');
 
-    fixture.componentInstance.entryActions.toggleRead(fixture.componentInstance.openEntry()!);
+    fixture.componentInstance.entryActions.toggleRead(routeStateOf(fixture).openEntry()!);
     fixture.detectChanges();
 
     const patches = ctrl.match((request) => request.url.endsWith('/entries/1/state'));
@@ -1394,7 +1912,7 @@ describe('ReaderShellComponent', () => {
     );
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
   });
 
@@ -1517,7 +2035,7 @@ describe('ReaderShellComponent', () => {
         qp.next(convertToParamMap({ entry: '1' }));
         fixture.detectChanges();
         expect(fixture.componentInstance.articleFullscreen()).toBe(layout !== 'pane');
-        answerRelatedArticles(1);
+        expect(answerRelatedArticles()).toBe(1);
         ctrl.verify();
       },
     );
@@ -1662,7 +2180,7 @@ describe('ReaderShellComponent', () => {
       }),
       null,
     );
-    answerRelatedArticles(1);
+    expect(answerRelatedArticles()).toBe(1);
     ctrl.verify();
   });
 
@@ -1706,7 +2224,7 @@ describe('ReaderShellComponent', () => {
       .expectOne('https://api.test/api/entries/complete')
       .flush({ entries: [{ id: 514, pending: false, linkCards: [aLinkCard()] }] });
 
-    const routeState = fixture.debugElement.injector.get(ReaderRouteState);
+    const routeState = routeStateOf(fixture);
     fixture.componentInstance.entryActions.favorite(routeState.openEntry()!);
     expect(routeState.openEntry()!.isFavorite).toBe(true);
     ctrl
@@ -1784,7 +2302,7 @@ describe('ReaderShellComponent', () => {
     });
 
     expect(TestBed.inject(EntriesStore).entries()[0].share).toBe('media');
-    expect(fixture.debugElement.injector.get(ReaderRouteState).openEntry()?.share).toBe('media');
+    expect(routeStateOf(fixture).openEntry()?.share).toBe('media');
     jest.useRealTimers();
   });
 
@@ -5391,8 +5909,8 @@ describe('ReaderShellComponent', () => {
       const fixture = boot({ linkCards: [aLinkCard()] });
       openLink(fixture, { entry: '99', link: UNKNOWN_LINK });
 
-      expect(fixture.componentInstance.openEntry()).toBeNull();
-      expect(fixture.componentInstance.linkReturnsTo()).toBe('article');
+      expect(routeStateOf(fixture).openEntry()).toBeNull();
+      expect(linkReaderOf(fixture).returnsTo()).toBe('article');
     });
 
     it('closes the link reader by dropping the link and keeping the entry', () => {
@@ -5404,7 +5922,10 @@ describe('ReaderShellComponent', () => {
 
       expect(nav).toHaveBeenCalledWith(
         [],
-        expect.objectContaining({ queryParams: { link: null }, queryParamsHandling: 'merge' }),
+        expect.objectContaining({
+          queryParams: { entry: '1', link: null },
+          queryParamsHandling: 'merge',
+        }),
       );
     });
 
@@ -5416,14 +5937,13 @@ describe('ReaderShellComponent', () => {
       expect(fixture.componentInstance.articleFullscreen()).toBe(true);
     });
 
-    it('resolves the open link card from a listed entry by its url, or null when none carries it', () => {
+    it('finds the card of a link on a listed entry by its url, or null when none carries it', () => {
       const fixture = boot({ linkCards: [aLinkCard({ title: 'Stored card' })] });
       openLink(fixture, { link: LINK });
-      const routeState = fixture.debugElement.injector.get(ReaderRouteState);
-      expect(routeState.openLinkCard()?.title).toBe('Stored card');
+      expect(linkReaderOf(fixture).card()?.title).toBe('Stored card');
 
       openLink(fixture, { link: UNKNOWN_LINK });
-      expect(routeState.openLinkCard()).toBeNull();
+      expect(linkReaderOf(fixture).card()).toBeNull();
     });
 
     it('prefers the card just opened over listed ones, even when no listed entry carries it', () => {
@@ -5434,8 +5954,7 @@ describe('ReaderShellComponent', () => {
 
       openLink(fixture, { link: linkParam(signedUrlOf(opened)) });
 
-      const routeState = fixture.debugElement.injector.get(ReaderRouteState);
-      expect(routeState.openLinkCard()?.title).toBe('Clicked card');
+      expect(linkReaderOf(fixture).card()?.title).toBe('Clicked card');
     });
   });
   describe("a Trending story's list over the list (#2329)", () => {

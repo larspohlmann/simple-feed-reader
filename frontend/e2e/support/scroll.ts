@@ -42,7 +42,8 @@ export interface TouchPoint {
   readonly y: number;
 }
 
-/** A one-finger drag on the first match of `selector`, from `from` through `to`, not yet lifted. */
+/** A one-finger drag on the first match of `selector`, from `from` through `to`, not yet lifted.
+ *  Plain events, as Playwright's WebKit lets no page construct a `Touch`. */
 export async function touchDrag(
   page: Page,
   selector: string,
@@ -55,10 +56,9 @@ export async function touchDrag(
     .evaluate(
       (target, points) => {
         const fire = (type: string, point: { x: number; y: number }): void => {
-          const touch = new Touch({ identifier: 1, target, clientX: point.x, clientY: point.y });
-          target.dispatchEvent(
-            new TouchEvent(type, { bubbles: true, cancelable: true, touches: [touch] }),
-          );
+          const touch = { identifier: 1, target, clientX: point.x, clientY: point.y };
+          const event = new Event(type, { bubbles: true, cancelable: true });
+          target.dispatchEvent(Object.assign(event, { touches: [touch] }));
         };
         const midway = {
           x: (points.from.x + points.to.x) / 2,
@@ -77,6 +77,16 @@ export async function liftTouch(page: Page, selector: string): Promise<void> {
     .locator(selector)
     .first()
     .evaluate((target) =>
-      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] })),
+      target.dispatchEvent(
+        Object.assign(new Event('touchend', { bubbles: true }), { touches: [] }),
+      ),
     );
+}
+
+/** How far `dragBack` moves the layer it drags. */
+export const BACK_DRAG_PX = 240;
+
+/** A finger drags `selector` far enough to the right to go back once it lifts. */
+export async function dragBack(page: Page, selector: string): Promise<void> {
+  await touchDrag(page, selector, { x: 20, y: 200 }, { x: 20 + BACK_DRAG_PX, y: 210 });
 }

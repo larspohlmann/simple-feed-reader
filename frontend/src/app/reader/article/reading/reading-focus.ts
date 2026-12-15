@@ -89,6 +89,12 @@ export function readingBlocks(root: Element): HTMLElement[] {
   return blocks;
 }
 
+/** Whether the element has a box: a `display: none` one measures zero all round. */
+export function isDisplayed(element: HTMLElement): boolean {
+  const { width, height } = element.getBoundingClientRect();
+  return width !== 0 || height !== 0;
+}
+
 /**
  * Whether an article needs tail space below it so its closing paragraphs can
  * still scroll up into the reading-focus band (#107). `contentBottom` is the

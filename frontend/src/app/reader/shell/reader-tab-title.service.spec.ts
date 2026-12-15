@@ -2,19 +2,20 @@ import { DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PageTitleService } from '../../core/i18n/page-title.service';
 import { EntryDto } from '../models';
-import { LinkArticleSource } from '../article/link-reader/link-article-source.service';
 import { ListContext } from '../state/list-context';
 import { ListCover } from './list-cover';
 import { ListHeading } from './list-heading.service';
+import { OpenLinkTitle } from './open-link-title';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ReaderTabTitle } from './reader-tab-title.service';
+
+const LINK_READER = {};
 
 function setup({
   openEntry = null,
   linkTitle = '',
 }: { openEntry?: Pick<EntryDto, 'title' | 'source'> | null; linkTitle?: string } = {}) {
   const pageTitle = { useText: jest.fn() };
-  const link = { title: signal(linkTitle) };
   TestBed.configureTestingModule({
     providers: [
       ReaderTabTitle,
@@ -25,12 +26,14 @@ function setup({
         useValue: { tabTitle: () => 'Unread', titleCount: () => ({ value: 3 }) },
       },
       { provide: ReaderRouteState, useValue: { openEntry: signal(openEntry) } },
-      { provide: LinkArticleSource, useValue: link },
+      OpenLinkTitle,
     ],
   });
+  const openLink = TestBed.inject(OpenLinkTitle);
+  if (linkTitle !== '') openLink.show(linkTitle, LINK_READER);
   TestBed.inject(ReaderTabTitle);
   TestBed.tick();
-  return { pageTitle, link };
+  return { pageTitle, openLink };
 }
 
 describe('ReaderTabTitle', () => {
@@ -85,14 +88,25 @@ describe('ReaderTabTitle', () => {
   });
 
   it('restores the article title when the link closes', () => {
-    const { pageTitle, link } = setup({
+    const { pageTitle, openLink } = setup({
       openEntry: { title: 'Headline', source: 'Feed' },
       linkTitle: 'A shared story',
     });
 
-    link.title.set('');
+    openLink.clear(LINK_READER);
     TestBed.tick();
 
     expect(pageTitle.useText).toHaveBeenLastCalledWith('Headline');
+  });
+
+  it('names the tab after the uncovered link only', () => {
+    const { pageTitle, openLink } = setup({ linkTitle: 'The covered story' });
+
+    openLink.show('The story above', {});
+    openLink.clear(LINK_READER);
+    TestBed.tick();
+
+    expect(openLink.title()).toBe('The story above');
+    expect(pageTitle.useText).toHaveBeenLastCalledWith('The story above');
   });
 });

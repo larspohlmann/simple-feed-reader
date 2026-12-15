@@ -2,13 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 export type ReaderMode = 'reader' | 'original';
 
-/**
- * Shared reader/original toggle state for the open article. Lifting it out of
- * ReaderViewComponent lets the top bar drive the switch while the article view
- * still owns the loading lifecycle that decides whether toggling is possible.
- * Only one article is ever open at a time, so a single shared instance is safe.
- */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ReaderModeService {
   readonly mode = signal<ReaderMode>('reader');
   /** True once a reader-extracted article exists to switch to/from. */

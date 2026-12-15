@@ -1121,6 +1121,30 @@ describe('EntriesStore', () => {
       expect(store.entry(9)).toBe(before);
     });
 
+    it('holds several unlisted entries, and drops those outside the kept ids', () => {
+      store.holdUnlisted(entry(7), rows.detailStateAdopter(7));
+      store.holdUnlisted(entry(8), rows.detailStateAdopter(8));
+
+      store.releaseUnlistedExcept(new Set([7]));
+
+      expect(store.entry(7)?.id).toBe(7);
+      expect(store.entry(8)).toBeNull();
+      expect(store.entry(9)).toBeNull();
+    });
+
+    it('keeps its unlisted entries when the list reloads', () => {
+      store.holdUnlisted(entry(7), rows.detailStateAdopter(7));
+
+      store.load({ view: 'unread' });
+      ctrl
+        .expectOne((request) => request.url === 'https://api.test/api/entries')
+        .flush({ entries: [entry(2)], nextCursor: null });
+
+      expect(store.entry(7)?.id).toBe(7);
+      expect(store.entry(9)?.id).toBe(9);
+      expect(store.entries().map((listed) => listed.id)).toEqual([2]);
+    });
+
     it('lets go of it on release and on an identity change', () => {
       store.releaseUnlisted();
       expect(store.entry(9)).toBeNull();

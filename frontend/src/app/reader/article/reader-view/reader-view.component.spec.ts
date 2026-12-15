@@ -45,6 +45,7 @@ import {
   resizeTo,
 } from '../../../../testing/resize-observer-testing';
 import {
+  layOutElements,
   scrollerOf,
   spyOnSpringJump,
   stubCssEscape,
@@ -433,7 +434,12 @@ describe('ReaderViewComponent', () => {
   });
 
   describe('reading focus setting', () => {
-    beforeEach(() => localStorage.setItem('sfr.readingFocus', 'true'));
+    let restoreLayout: () => void;
+    beforeEach(() => {
+      localStorage.setItem('sfr.readingFocus', 'true');
+      restoreLayout = layOutElements();
+    });
+    afterEach(() => restoreLayout());
 
     it('clears dimming from the open article when disabled', async () => {
       const fixture = mount(entryWithBody('<p>First</p><p>Second</p>'));
@@ -2212,7 +2218,7 @@ describe('ReaderViewComponent', () => {
     const fixture = mount(entry());
     expect(hero(fixture)).toBeNull();
 
-    TestBed.inject(ReaderModeService).toggle();
+    fixture.debugElement.injector.get(ReaderModeService).toggle();
     fixture.detectChanges();
 
     expect(hero(fixture)!.getAttribute('src')).toBe('https://img.test/feed.jpg');
@@ -2300,12 +2306,15 @@ describe('ReaderViewComponent', () => {
   });
 
   describe('comments section (#1140)', () => {
+    let restoreLayout: () => void;
     let commentsState: WritableSignal<CommentsState>;
 
     beforeEach(() => {
       commentsState = signal<CommentsState>({ status: 'idle' });
       stubComments(commentsState);
+      restoreLayout = layOutElements();
     });
+    afterEach(() => restoreLayout());
 
     function commentsSection(fixture: { nativeElement: HTMLElement }): Element | null {
       return fixture.nativeElement.querySelector('article app-entry-comments');
@@ -2873,7 +2882,7 @@ describe('ReaderViewComponent', () => {
         );
         fakeBody.seedTranscript(1, '<p>Notes</p>', TRANSCRIPT);
         const fixture = mount(episode());
-        TestBed.inject(ReaderModeService).toggle();
+        fixture.debugElement.injector.get(ReaderModeService).toggle();
         fixture.detectChanges();
 
         const panel = root(fixture).querySelector('app-episode-transcript')!;

@@ -13,8 +13,9 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
-import { LinkReaderNavigation, provideLinkNavigation } from './link-reader-navigation.service';
+import { provideLinkNavigation } from './link-reader-navigation.service';
 import { ReaderRouteState } from './reader-route-state.service';
+import { ArticleLayers } from './article-layers.service';
 import { ListHeading } from './list-heading.service';
 import { EntryStateActions } from './entry-state-actions.service';
 import { provideTrendingStoryActions } from '../trending/story-actions/story-actions';
@@ -28,6 +29,7 @@ import { provideRouteList } from './route-list-context';
 import { ListContext } from '../state/list-context';
 import { RefreshActions } from './refresh-actions.service';
 import { ListReload } from './list-reload.service';
+import { OpenLinkTitle } from './open-link-title';
 import { ReaderTabTitle } from './reader-tab-title.service';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -50,14 +52,13 @@ import { entryChangeParams } from '../query/link-param';
 import { ListOrderService } from '../list/list-order.service';
 import { ListPreferences } from '../list/list-preferences.service';
 import { ListScrollReset } from '../scroll/list-scroll-reset';
-import { EntryDto, SubscriptionTagDto, TagDto } from '../models';
+import { SubscriptionTagDto, TagDto } from '../models';
 import { ReaderHeaderComponent } from './header/reader-header.component';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { EntryListComponent } from '../list/entry-list/entry-list.component';
 import { NotificationListComponent } from '../notifications/notification-list/notification-list.component';
 import { ReaderViewComponent } from '../article/reader-view/reader-view.component';
 import { LinkReaderComponent } from '../article/link-reader/link-reader.component';
-import { LinkArticleSource } from '../article/link-reader/link-article-source.service';
 import { RelatedTrail } from '../article/related-articles/related-trail';
 import { AudioPlayerBarComponent } from './audio-player-bar/audio-player-bar.component';
 import { ManageActions } from '../feeds/manage/manage-actions.service';
@@ -133,9 +134,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
     StoryOverlay,
     RefreshActions,
     ListReload,
-    LinkArticleSource,
+    OpenLinkTitle,
     ReaderTabTitle,
     RelatedTrail,
+    ArticleLayers,
     { provide: EntryActionHandler, useExisting: EntryStateActions },
   ],
 })
@@ -181,11 +183,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly routeState = inject(ReaderRouteState);
   readonly selection = this.routeState.selection;
   readonly entryId = this.routeState.entryId;
-  readonly openEntry = this.routeState.openEntry;
-  readonly linkTarget = this.routeState.linkTarget;
-  readonly linkReturnsTo = computed(() => (this.entryId() === null ? 'list' : 'article'));
-  protected readonly linkNavigation = inject(LinkReaderNavigation);
-  protected readonly trail = inject(RelatedTrail);
+  protected readonly articleLayers = inject(ArticleLayers);
   readonly heading = inject(ListHeading);
   readonly entryActions = inject(EntryStateActions);
   readonly markRead = inject(MarkReadActions);
@@ -203,10 +201,6 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
       tagsBySubscription.set(subscription.id, subscription.tags);
     return tagsBySubscription;
   });
-  readonly openEntryTags = computed(() => {
-    const entry = this.openEntry();
-    return entry ? (this.feedTags().get(entry.subscriptionId) ?? []) : [];
-  });
   readonly paneMode = computed(() => this.layout.mode() === 'pane' && this.screen.isWide());
   readonly searchPane = computed(
     () =>
@@ -215,7 +209,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly splitView = computed(() => this.paneMode() || this.searchPane());
   /** An article or link card filling the whole main area (not the split pane). */
   readonly articleFullscreen = computed(
-    () => (this.openEntry() !== null || this.linkTarget() !== null) && !this.splitView(),
+    () => this.articleLayers.layers().length > 0 && !this.splitView(),
   );
 
   /** The user's tags for the mobile swipe row (the sidebar covers wider screens). */
@@ -360,12 +354,6 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** The top bar's empty middle was tapped: send the list back to the top. */
   onScrollListTop(): void {
     this.visibleList()?.scrollToTop();
-  }
-
-  /** Reader-view outputs are payload-less; apply them to the currently open entry. */
-  withOpen(action: (entry: EntryDto) => void): void {
-    const entry = this.openEntry();
-    if (entry) action(entry);
   }
 
   onMarkAboveRead(ids: number[]): void {

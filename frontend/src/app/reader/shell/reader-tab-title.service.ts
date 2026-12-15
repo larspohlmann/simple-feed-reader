@@ -2,9 +2,9 @@ import { Injectable, effect, inject } from '@angular/core';
 import { PageTitleService } from '../../core/i18n/page-title.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { entryDisplayTitle } from '../entry/entry-text';
-import { LinkArticleSource } from '../article/link-reader/link-article-source.service';
 import { onScreen } from './list-cover';
 import { ListHeading } from './list-heading.service';
+import { OpenLinkTitle } from './open-link-title';
 
 /** Names the tab after the open link's page, else the open article, else the list on screen (#2329).
  *  The reader route carries no title of its own, so this is the only writer
@@ -14,7 +14,7 @@ export class ReaderTabTitle {
   private readonly pageTitle = inject(PageTitleService);
   private readonly heading = onScreen(inject(ListHeading), (list) => list.heading);
   private readonly openEntry = inject(ReaderRouteState).openEntry;
-  private readonly linkTitle = inject(LinkArticleSource).title;
+  private readonly linkTitle = inject(OpenLinkTitle).title;
 
   constructor() {
     effect(() => {

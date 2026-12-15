@@ -1,8 +1,8 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
 import { HeroImageDto, ImageRenditionDto, ReaderContent } from '../../models';
-import { SignedUrl } from '../../query/link-param';
-import { ReaderRouteState } from '../../shell/reader-route-state.service';
+import { LinkCardDto } from '../../link-card/link-card';
+import { SignedUrl, sameSignedUrl } from '../../query/link-param';
 import { ReaderContentService } from '../content/reader-content.service';
 import { ReaderLoad } from '../content/reader-load';
 import { linkPageKey } from '../reading/article-page-key';
@@ -17,19 +17,20 @@ import {
 import { SavedSummary, SummaryTarget } from '../summary/summary.models';
 import { plainTextOf } from '../summary/body-text';
 
-/** The page behind the link card the route opens; idle while none is open. */
+/** The page behind the link its reader shows. */
 @Injectable()
 export class LinkArticleSource implements ArticlePageSource {
   private readonly reader = inject(ReaderContentService);
-  private readonly routeState = inject(ReaderRouteState);
   private readonly load = new ReaderLoad();
   private readonly leadFailed = signal(false);
 
-  private readonly card = this.routeState.openLinkCard;
+  private readonly shownTarget = signal<SignedUrl | null>(null);
+  private readonly target = computed(() => this.shownTarget() ?? notShownYet());
+  private readonly card = signal<LinkCardDto | null>(null);
   private readonly article = this.load.article;
   readonly loading = this.load.loading;
 
-  readonly key = computed(() => linkPageKey(this.requireTarget().url));
+  readonly key = computed(() => linkPageKey(this.target().url));
   readonly title = computed(() => this.card()?.title || this.article()?.title || '');
   readonly shareTitle = this.title;
   readonly titleHidden = signal(false).asReadonly();
@@ -69,21 +70,20 @@ export class LinkArticleSource implements ArticlePageSource {
   );
   readonly socialPost = signal(false).asReadonly();
   readonly summaryTarget = computed<SummaryTarget | null>(() => {
-    const target = this.routeState.linkTarget();
-    return target === null ? null : { kind: 'link', url: target.url, token: target.token };
+    const { url, token } = this.target();
+    return { kind: 'link', url, token };
   });
-  readonly savedSummary = computed<SavedSummary | null>(() => {
-    const target = this.routeState.linkTarget();
-    const kept = target === null ? null : this.reader.findKeptSummary(target.url);
-    return kept ?? this.load.payload()?.aiSummary ?? null;
-  });
+  readonly savedSummary = computed<SavedSummary | null>(
+    () => this.reader.findKeptSummary(this.target().url) ?? this.load.payload()?.aiSummary ?? null,
+  );
   readonly summaryText = computed(() => plainTextOf(this.body()?.html ?? ''));
 
-  constructor() {
-    effect(() => {
-      const target = this.routeState.linkTarget();
-      untracked(() => (target === null ? this.load.idle() : this.run(this.reader.load(target))));
-    });
+  /** Show a link; only another link loads, so a new card for the same one keeps the page. */
+  show(target: SignedUrl, card: LinkCardDto | null): void {
+    this.card.set(card);
+    if (sameSignedUrl(untracked(this.shownTarget), target)) return;
+    this.shownTarget.set(target);
+    this.run(this.reader.load(target));
   }
 
   dropLead(): void {
@@ -91,19 +91,15 @@ export class LinkArticleSource implements ArticlePageSource {
   }
 
   reload(): void {
-    const target = this.routeState.linkTarget();
-    if (target !== null) this.run(this.reader.reload(target));
-  }
-
-  /** Only the open link reader reads its page, and it is mounted only while a link is open. */
-  private requireTarget(): SignedUrl {
-    const target = this.routeState.linkTarget();
-    if (target === null) throw new Error('LinkArticleSource: no link open');
-    return target;
+    this.run(this.reader.reload(this.target()));
   }
 
   private run(source: Observable<ReaderContent>): void {
     this.leadFailed.set(false);
     this.load.run(source);
   }
+}
+
+function notShownYet(): never {
+  throw new Error('LinkArticleSource: no link shown yet');
 }
