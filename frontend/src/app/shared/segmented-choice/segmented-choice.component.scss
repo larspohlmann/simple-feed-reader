@@ -1,5 +1,7 @@
 @use '../../theme/glass-rim';
 
+$rim-inner-radius: calc(var(--radius) - 1px);
+
 .seg {
   display: inline-flex;
   flex: 1 1 auto;
@@ -28,13 +30,13 @@
 
 // The end buttons round themselves: an overflow clip on .seg would clip the rim's ring too.
 .seg .option:first-child {
-  border-start-start-radius: inherit;
-  border-end-start-radius: inherit;
+  border-start-start-radius: $rim-inner-radius;
+  border-end-start-radius: $rim-inner-radius;
 }
 
 .seg .option:last-child {
-  border-start-end-radius: inherit;
-  border-end-end-radius: inherit;
+  border-start-end-radius: $rim-inner-radius;
+  border-end-end-radius: $rim-inner-radius;
 }
 
 .seg .option + .option {
