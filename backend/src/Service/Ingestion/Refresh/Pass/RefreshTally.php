@@ -25,23 +25,16 @@ final class RefreshTally
     public function record(FeedRefreshResultModel $result, Feed $feed): void
     {
         $outcome = $result->outcome;
-        // An aborted feed's flush rolled back, so it is still due: it counts as failed, never as processed.
-        if (FeedOutcome::Aborted === $outcome) {
-            $this->failed++;
-            $this->aborted = true;
-
-            return;
-        }
-
         $this->processed++;
         $this->entriesCreated += $result->entriesCreated;
 
         match ($outcome) {
             FeedOutcome::Fetched => $this->fetched++,
             FeedOutcome::NotModified => $this->notModified++,
-            FeedOutcome::Failed => $this->failed++,
+            FeedOutcome::Failed, FeedOutcome::Aborted => $this->failed++,
             FeedOutcome::Throttled => $this->throttled++,
         };
+        $this->aborted = $this->aborted || FeedOutcome::Aborted === $outcome;
 
         if ($outcome->broughtContent()) {
             $this->faviconEligibleFeeds[] = $feed;

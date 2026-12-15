@@ -34,6 +34,8 @@ final class WordBoundaryTest extends TestCase
         yield 'a longer text is cut before a space and ends in an ellipsis' => ['one two three', 10, 'one two…'];
         yield 'punctuation before the cut goes' => ['one two, three', 10, 'one two…'];
         yield 'the ellipsis counts towards the length' => ['one two', 6, 'one…'];
+        yield 'a dash before the cut goes' => ['one two – three', 11, 'one two…'];
+        yield 'an emoji sharing bytes with a dash stays whole' => ['one 🔔 three', 8, 'one 🔔…'];
     }
 
     #[DataProvider('clippedTexts')]

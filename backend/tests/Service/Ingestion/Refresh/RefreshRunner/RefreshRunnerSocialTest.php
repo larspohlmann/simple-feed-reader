@@ -166,7 +166,7 @@ final class RefreshRunnerSocialTest extends DbTestCase
             ->run(RefreshRequestModel::allDue(300));
 
         self::assertSame('aborted', $report->status);
-        self::assertSame(2, $report->remaining, 'the feed whose flush failed is still due, as is the unasked one');
+        self::assertSame(1, $report->remaining, 'the unasked feed is still due; the failed one is postponed');
         self::assertCount(2, $http->requests, 'the third timeline is never asked once the run aborted');
     }
 
@@ -227,7 +227,7 @@ final class RefreshRunnerSocialTest extends DbTestCase
         $report = $this->runner($http, flushing: $failing)->run(RefreshRequestModel::allDue(300));
 
         self::assertSame('aborted', $report->status);
-        self::assertSame(2, $report->remaining, 'three due, one stored before the failing one');
+        self::assertSame(1, $report->remaining, 'three due, one stored and one postponed');
     }
 
     private function runner(

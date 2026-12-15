@@ -29,7 +29,7 @@ final class WordBoundary
             return $text;
         }
 
-        return rtrim(self::cut($text, $maxLength - 1), self::DANGLING_PUNCTUATION) . self::ELLIPSIS;
+        return mb_rtrim(self::cut($text, $maxLength - 1), self::DANGLING_PUNCTUATION) . self::ELLIPSIS;
     }
 
     private function __construct()

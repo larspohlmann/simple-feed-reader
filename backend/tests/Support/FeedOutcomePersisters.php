@@ -6,11 +6,13 @@ namespace App\Tests\Support;
 
 use App\Entity\Feed;
 use App\Repository\FeedRepository;
+use App\Service\Foundation\Persistence\ManagerReopener;
 use App\Service\Ingestion\Ingest\PlatformEntryRules;
 use App\Service\Ingestion\Refresh\FeedBodyParser;
 use App\Service\Ingestion\Refresh\FeedOutcomePersister;
 use App\Service\Ingestion\Refresh\FeedShareEnrichment;
 use App\Service\Ingestion\Refresh\IncomingPageStore;
+use App\Service\Ingestion\Refresh\UnstorableFeedPostponer;
 use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Social\BlueskyPost\BlueskyEntryRule;
 use App\Service\Social\BlueskyPost\PostEnricher;
@@ -18,6 +20,7 @@ use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\SelfThreadEnricher;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Assert;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -38,6 +41,7 @@ final class FeedOutcomePersisters
         private readonly EntityManagerInterface $entityManager,
         private readonly ClockInterface $clock,
         private readonly FeedBodyParser $bodyParser,
+        private readonly ManagerReopener $managerReopener,
     ) {
         $this->flushingEntityManager = $entityManager;
         $this->indexWriter = new RecordingSearchIndexWriter();
@@ -53,7 +57,15 @@ final class FeedOutcomePersisters
         $bodyParser = $container->get(FeedBodyParser::class);
         Assert::assertInstanceOf(FeedBodyParser::class, $bodyParser);
 
-        return new self($entityManager, $clock, $bodyParser);
+        return new self($entityManager, $clock, $bodyParser, self::managerReopener($container));
+    }
+
+    public static function managerReopener(ContainerInterface $container): ManagerReopener
+    {
+        $registry = $container->get('doctrine');
+        Assert::assertInstanceOf(ManagerRegistry::class, $registry);
+
+        return new ManagerReopener($registry);
     }
 
     /** Only the outcome flushes go through this EntityManager; the repositories keep the real one. */
@@ -131,6 +143,7 @@ final class FeedOutcomePersisters
                 EntryIndexers::with($this->indexWriter),
             ),
             $shareEnrichment,
+            new UnstorableFeedPostponer($this->managerReopener, $this->entityManager, $feeds, $scheduler),
             $this->logger,
         );
     }

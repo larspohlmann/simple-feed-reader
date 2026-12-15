@@ -11,7 +11,7 @@ enum FeedOutcome
     case Failed;
     /** The site is rationing requests; the feed is healthy and will be asked again shortly. */
     case Throttled;
-    /** Persistence failed; the EntityManager may be closed, so the run must stop. */
+    /** Persistence failed and the feed was postponed; the pass's other feeds are detached, so the run must stop. */
     case Aborted;
 
     /**

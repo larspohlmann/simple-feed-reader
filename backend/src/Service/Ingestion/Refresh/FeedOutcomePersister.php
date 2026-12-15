@@ -18,8 +18,7 @@ use App\Service\Outbound\Fetch\Exception\FetchException;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Service\Social\Social\Model\TimelinePageModel;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Psr\Log\LoggerInterface;
@@ -36,6 +35,7 @@ final readonly class FeedOutcomePersister
         private FeedScheduler $scheduler,
         private IncomingPageStore $pageStore,
         private FeedShareEnrichment $shareEnrichment,
+        private UnstorableFeedPostponer $postponer,
         private LoggerInterface $logger,
     ) {
     }
@@ -49,7 +49,11 @@ final readonly class FeedOutcomePersister
         return $this->guarded($feed, fn (): FeedRefreshResultModel => $this->record($feed, $outcome, $context));
     }
 
-    /** A social timeline's page: stored through the very step a fetched body takes, each reply linked to its parent. */
+    /**
+     * A social timeline's page: stored through the very step a fetched body takes, each reply linked to its parent.
+     *
+     * @throws \DateMalformedStringException
+     */
     public function storeTimeline(Feed $feed, TimelinePageModel $page, \DateTimeImmutable $now): FeedRefreshResultModel
     {
         $context = new FeedIngestContext($now, $feed->getLastSuccessfulFetchAt());
@@ -60,11 +64,13 @@ final readonly class FeedOutcomePersister
         );
     }
 
+    /** @throws \DateMalformedStringException */
     public function storeFailure(Feed $feed, \Exception $failure): FeedRefreshResultModel
     {
         return $this->guarded($feed, fn (): FeedRefreshResultModel => $this->recordFailure($feed, $failure));
     }
 
+    /** @throws \DateMalformedStringException */
     public function storeThrottled(Feed $feed, ?int $retryAfterSeconds): FeedRefreshResultModel
     {
         return $this->guarded(
@@ -73,22 +79,22 @@ final readonly class FeedOutcomePersister
         );
     }
 
-    /** @param \Closure(): FeedRefreshResultModel $store */
+    /**
+     * @param \Closure(): FeedRefreshResultModel $store
+     *
+     * @throws \DateMalformedStringException
+     */
     private function guarded(Feed $feed, \Closure $store): FeedRefreshResultModel
     {
         try {
             return $store();
-        } catch (
-            UniqueConstraintViolationException |
-            ForeignKeyConstraintViolationException |
-            ORMException $exception
-        ) {
-            // A failed flush closes the EntityManager, so the run must stop here. The FK case is a feed whose
-            // last subscriber left mid-run and whose row was reclaimed under the fetch.
+        } catch (DriverException | ORMException $exception) {
+            // A failed flush closes the EntityManager and detaches the pass's other feeds, so the run must stop here.
             $this->logger->error(
                 'Refresh aborted: persistence failed for {url}',
                 ['url' => $feed->getUrl(), 'exception' => $exception],
             );
+            $this->postponer->postponeFeed($feed->requireId());
 
             return FeedRefreshResultModel::fromOutcome(FeedOutcome::Aborted);
         }

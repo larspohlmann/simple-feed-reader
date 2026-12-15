@@ -96,7 +96,7 @@ final readonly class RefreshRunner implements RefreshRunnerInterface
             }
 
             if ($pass->tally->isAborted()) {
-                // The EntityManager is likely closed: no favicons, no countDue, no prune.
+                // The pass's feeds are detached: no favicons, no countDue, no prune.
                 return $pass->abortedDuringOutcomes();
             }
 

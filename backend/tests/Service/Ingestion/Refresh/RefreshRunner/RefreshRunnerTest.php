@@ -1554,7 +1554,7 @@ final class RefreshRunnerTest extends DbTestCase
         self::assertSame(1, $report->failed);
         self::assertSame(1, $report->throttled);
         self::assertSame(0, $report->skippedForBudget);
-        self::assertSame(2, $report->remaining);
+        self::assertSame(1, $report->remaining);
         self::assertSame(0, $report->pruned);
         self::assertNotContains($untouched->getUrl(), $this->fetcher->fetchedUrls());
     }

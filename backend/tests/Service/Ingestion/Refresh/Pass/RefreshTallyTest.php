@@ -53,7 +53,7 @@ final class RefreshTallyTest extends TestCase
         self::assertFalse($tally->isAborted());
     }
 
-    public function testAnAbortedFeedCountsAsFailedButNotAsProcessed(): void
+    public function testAnAbortedFeedCountsAsFailedAndProcessed(): void
     {
         $tally = new RefreshTally();
         $fetched = new Feed('https://a.example.com/feed');
@@ -65,7 +65,7 @@ final class RefreshTallyTest extends TestCase
         );
 
         self::assertSame(1, $tally->failed());
-        self::assertSame(1, $tally->processed());
+        self::assertSame(2, $tally->processed());
         self::assertSame(2, $tally->entriesCreated());
         self::assertTrue($tally->isAborted());
         self::assertSame([$fetched], $tally->faviconEligibleFeeds());
