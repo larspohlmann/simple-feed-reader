@@ -11,7 +11,7 @@ import { entryIdFromParam } from '../query/slug';
 import { RelatedTrail } from '../article/related-articles/related-trail';
 import { sameSelection, trendingWindowOf } from '../query/query';
 import { AccountViewContext } from '../query/account-view-context';
-import { SignedUrl, signedUrlFromParam, sameSignedUrl } from '../query/link-param';
+import { SignedUrl } from '../query/link-param';
 import { EntryDto } from '../models';
 import { LinkCardDto } from '../link-card/link-card';
 import { linkCardWithUrl } from '../link-card/link-card-with-url';
@@ -65,9 +65,6 @@ export class ReaderRouteState {
     return new Set(open === null ? ids : [...ids, open]);
   });
   readonly storyId = computed(() => this.parsed().storyId);
-  readonly linkTarget = computed(() => signedUrlFromParam(this.queryParameters().get('link')), {
-    equal: sameSignedUrl,
-  });
 
   readonly openEntry = computed(() => {
     const id = this.entryId();
