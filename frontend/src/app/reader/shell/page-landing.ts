@@ -7,15 +7,15 @@ import { PageOffsetHold, USER_TAKEOVER_EVENTS } from './page-offset-hold';
 /** How long a layer stays pinned over the page already at its offset. */
 export const LANDING_MS = 300;
 
-/** Gives the page back to an article beneath another with no blank frame (#2969): iOS WebKit learns of
- *  a written offset some frames late, and tiles a layer that joins the flow before that for the old one.
- *  So the page takes the offset first, beneath the pinned layer, which joins the flow once LANDING_MS
- *  pass or the reader takes the page. Built in an injection context. */
+/** iOS WebKit blanks an article that joins the flow in the frame its offset is written (#2969): so it
+ *  stays pinned while the page takes the offset, until LANDING_MS pass or the reader takes the page.
+ *  Built in an injection context. */
 export class PageLanding {
-  private readonly document = inject(DOCUMENT);
-  private readonly view = this.document.defaultView ?? window;
+  private readonly view = inject(DOCUMENT).defaultView ?? window;
   private readonly zone = inject(NgZone);
   private layer: PageLayer | null = null;
+  /** The layers' container: pinned, they give it no height, and what sticks beside them needs it. */
+  private container: HTMLElement | null = null;
   private timer = 0;
 
   constructor(
@@ -36,7 +36,8 @@ export class PageLanding {
   start(layer: PageLayer, from: number): void {
     this.layer = layer;
     layer.land();
-    this.document.body.style.minHeight = `${layer.documentBottom}px`;
+    this.container = layer.element.parentElement;
+    this.container?.style.setProperty('min-height', `${layer.element.offsetHeight}px`);
     this.offsetHold.handOff({ from, to: layer.pinnedTop });
     this.zone.runOutsideAngular(() => {
       this.timer = this.view.setTimeout(() => this.finish(), LANDING_MS);
@@ -47,8 +48,9 @@ export class PageLanding {
   finish(): void {
     if (!this.layer) return;
     this.view.clearTimeout(this.timer);
-    this.page.scrollTop = this.layer.unpin();
-    this.document.body.style.minHeight = '';
-    this.layer = null;
+    const top = this.layer.unpin();
+    if (!this.offsetHold.scrolledAwayFrom(top)) this.page.scrollTop = top;
+    this.container?.style.removeProperty('min-height');
+    this.layer = this.container = null;
   }
 }

@@ -41,11 +41,6 @@ export class PageLayer {
     return this.leadTop;
   }
 
-  /** How far down the document the pinned layer reaches. */
-  get documentBottom(): number {
-    return this.documentTop + this.element.offsetHeight;
-  }
-
   leadBy(lead: number): void {
     this.leadTop = lead;
     this.element.style.setProperty(PAGE_LEAD, `${lead}px`);

@@ -222,7 +222,8 @@ describe('PageScrollOwner', () => {
 
   describe('back to an article beneath another (#2969)', () => {
     const HEIGHT = 9000;
-    const reserved = (): string => document.body.style.minHeight;
+    const container = document.createElement('main');
+    const reserved = (): string => container.style.minHeight;
     const shown = (layer: PageLayer): boolean =>
       !layer.pinned || layer.element.classList.contains(PAGE_LANDING_CLASS);
     const settle = (): unknown => jest.advanceTimersByTime(LANDING_MS);
@@ -240,6 +241,7 @@ describe('PageScrollOwner', () => {
     function articleLayer(): PageLayer {
       const layer = layerAt(0);
       Object.defineProperty(layer.element, 'offsetHeight', { value: HEIGHT });
+      container.append(layer.element);
       return layer;
     }
 
@@ -287,6 +289,43 @@ describe('PageScrollOwner', () => {
         expect(page.top).toBe(700);
       },
     );
+
+    it('keeps a scroll that sent no input, such as a tap on the iOS status bar', () => {
+      const { article, related } = relatedOverArticle();
+      owner.leave(related);
+
+      page.top = 0;
+      settle();
+
+      expect(state(article)).toBe('in flow');
+      expect(page.top).toBe(0);
+    });
+
+    it('undoes a return to the offset left that the landing ends on (#2074)', () => {
+      const { related } = relatedOverArticle();
+      owner.leave(related);
+
+      page.top = 300;
+      takeThePage();
+
+      expect(page.top).toBe(640);
+    });
+
+    it('lands each article for its full time when back is pressed twice quickly', () => {
+      const { article, related } = relatedOverArticle();
+      const last = articleLayer();
+      owner.enter(last);
+      owner.leave(last);
+      jest.advanceTimersByTime(LANDING_MS - 100);
+      owner.leave(related);
+
+      jest.advanceTimersByTime(LANDING_MS - 100);
+      expect(state(article)).toBe('pinned');
+
+      jest.advanceTimersByTime(100);
+      expect(state(article)).toBe('in flow');
+      expect(page.top).toBe(640);
+    });
 
     it('goes back twice quickly, to the list as ever', () => {
       const { list, article, related } = relatedOverArticle();

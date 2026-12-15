@@ -128,14 +128,4 @@ describe('PageLayer', () => {
     layer.unpin();
     expect(element.classList).not.toContain(PAGE_LANDING_CLASS);
   });
-
-  it('knows how far down the document it reaches while pinned', () => {
-    showsAt(100, 1200);
-    Object.defineProperty(element, 'offsetHeight', { value: 5000, configurable: true });
-    const layer = new PageLayer(element);
-
-    layer.pinAt(1200);
-
-    expect(layer.documentBottom).toBe(5100);
-  });
 });

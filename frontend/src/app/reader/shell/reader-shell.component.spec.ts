@@ -1506,6 +1506,8 @@ describe('ReaderShellComponent', () => {
 
       expect(overlays(fixture)).toHaveLength(1);
       expect(beneath(fixture)).toEqual([false]);
+      window.dispatchEvent(new Event('touchstart'));
+      expect(overlays(fixture)[0].classList).not.toContain('page-pinned');
       expect(readerIn(overlays(fixture)[0])).toBe(left);
       expect(relatedToggleIn(overlays(fixture)[0]).getAttribute('aria-expanded')).toBe('true');
       expect(ctrl.match(() => true).map((request) => request.request.url)).toEqual([]);
