@@ -81,7 +81,7 @@ final class RefreshPassTest extends DbTestCase
 
     public function testAnAbortDuringOutcomesLeavesEveryUnprocessedFeedRemaining(): void
     {
-        $feeds = $this->feeds(10);
+        $feeds = $this->feeds(15);
         $pass = $this->pass($feeds, self::WHOLE_BATCH_BUDGET);
         iterator_to_array($pass->startedFeeds());
         // Every count gets a distinct value, so a swapped argument in RefreshPass::aborted() fails this test.
@@ -99,13 +99,13 @@ final class RefreshPassTest extends DbTestCase
         $report = $pass->abortedDuringOutcomes();
 
         self::assertSame('aborted', $report->status);
-        self::assertSame(10, $report->total);
+        self::assertSame(15, $report->total);
         self::assertSame(3, $report->fetched);
         self::assertSame(2, $report->notModified);
         self::assertSame(4, $report->failed);
         self::assertSame(1, $report->throttled);
         self::assertSame(0, $report->skippedForBudget);
-        self::assertSame(1, $report->remaining);
+        self::assertSame(5, $report->remaining);
         self::assertSame(0, $report->pruned);
     }
 

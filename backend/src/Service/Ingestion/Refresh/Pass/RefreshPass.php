@@ -69,7 +69,7 @@ final readonly class RefreshPass
         $this->claims->releaseAll();
     }
 
-    /** Persistence failed while outcomes were stored: every feed not yet processed, the failing one too, is due. */
+    /** Persistence failed while outcomes were stored: every feed not yet processed is still due. */
     public function abortedDuringOutcomes(): RefreshReportModel
     {
         return $this->aborted(\count($this->feeds) - $this->tally->processed());
