@@ -99,6 +99,12 @@ function embedBox(source: EmbedSource, player: EmbedPlayer, title: string): HTML
   return box;
 }
 
+/** Stops whatever the frame plays by putting the same element back in. Writing its `src` back defers the
+ *  reload of a hidden lazy frame, which plays on, and costs a press of Back in Chromium (#2969). */
+export function reloadEmbedFrame(frame: HTMLIFrameElement): void {
+  frame.replaceWith(frame);
+}
+
 /** An embed frame, still detached: insert it only once built, since iOS WebKit honours `referrerpolicy` only on a frame whose src precedes insertion (#1594). */
 export function embedFrame({ url, allow }: EmbedSource, title: string): HTMLIFrameElement {
   const frame = document.createElement('iframe');

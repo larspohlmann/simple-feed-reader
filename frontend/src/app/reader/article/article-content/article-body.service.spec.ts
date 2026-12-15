@@ -9,12 +9,18 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { articleHost } from '../../../../testing/article-host-testing';
 import { stubScrollIntoView } from '../../../../testing/article-islands-testing';
+import {
+  deliverMessage,
+  messagesOf,
+  recordPosts,
+} from '../../../../testing/frame-playback-testing';
 import { openReaderPanels } from '../../../../testing/reader-panel-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testing';
 import { fakeHls, firstPlay, resetFakeHls } from '../../../../testing/hls-testing';
 import { ArticleBody } from './article-body.service';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
 import { PlayingMedium } from '../../media/autoplay/autoplay-player';
@@ -79,6 +85,7 @@ stubScrollIntoView();
 describe('ArticleBody', () => {
   let imageProxy: ReturnType<typeof neverRecoveringImageProxy>;
   let injector: EnvironmentInjector;
+  let pageLayer: PageLayer;
   let decorated: jest.Mock<void, [HTMLElement]>;
   let content: HTMLElement;
   let autoplay: { nowPlaying: jest.Mock; stopped: jest.Mock };
@@ -152,8 +159,14 @@ describe('ArticleBody', () => {
       ],
     });
     autoplay = { nowPlaying: jest.fn(), stopped: jest.fn() };
+    pageLayer = new PageLayer(document.createElement('div'));
     injector = createEnvironmentInjector(
-      [ArticleBody, ArticleLightbox, { provide: ListAutoplayCoordinator, useValue: autoplay }],
+      [
+        ArticleBody,
+        ArticleLightbox,
+        { provide: ListAutoplayCoordinator, useValue: autoplay },
+        { provide: PageLayer, useValue: pageLayer },
+      ],
       TestBed.inject(EnvironmentInjector),
     );
   });
@@ -354,6 +367,80 @@ describe('ArticleBody', () => {
     pressT();
 
     expect(cinemaWidened()).toBe(true);
+  });
+
+  it('the cinema key leaves a covered article alone', async () => {
+    connectBody(YOUTUBE);
+    await Promise.resolve();
+
+    pageLayer.pinAt(0);
+    pressT();
+    expect(cinemaWidened()).toBe(false);
+
+    pageLayer.unpin();
+    pressT();
+    expect(cinemaWidened()).toBe(true);
+  });
+
+  describe('going quiet', () => {
+    const VIMEO = '<a href="https://player.vimeo.com/video/76979871">Film</a>';
+
+    it('reloads every embed in place, whoever provides it', async () => {
+      connectBody(YOUTUBE + SOUNDCLOUD + VIMEO);
+      document.body.append(content);
+      await Promise.resolve();
+      const frames = Array.from(content.querySelectorAll('iframe'));
+      const windows = frames.map((frame) => frame.contentWindow);
+      const sources = frames.map((frame) => frame.getAttribute('src'));
+      expect(frames).toHaveLength(3);
+
+      injector.get(ArticleBody).quiet();
+
+      expect(Array.from(content.querySelectorAll('iframe'))).toEqual(frames);
+      expect(frames.map((frame) => frame.getAttribute('src'))).toEqual(sources);
+      frames.forEach((frame, index) => {
+        expect(frame.contentWindow).not.toBeNull();
+        expect(frame.contentWindow === windows[index]).toBe(false);
+      });
+    });
+
+    it('leaves a frame without a source alone', async () => {
+      connectBody('<p>Text</p>');
+      content.innerHTML = '<div class="reader-embed"><iframe></iframe></div>';
+      document.body.append(content);
+      const frame = content.querySelector('iframe')!;
+      const window = frame.contentWindow;
+
+      injector.get(ArticleBody).quiet();
+
+      expect(frame.contentWindow === window).toBe(true);
+    });
+
+    it('holds a chapter tapped after it until the reloaded video is ready', async () => {
+      chapters.set(CHAPTERS);
+      connectBody(YOUTUBE);
+      document.body.append(content);
+      await Promise.resolve();
+      const frame = content.querySelector('iframe')!;
+      const ready = (): void =>
+        deliverMessage(
+          frame,
+          JSON.stringify({ event: 'onReady' }),
+          'https://www.youtube-nocookie.com',
+        );
+      ready();
+      openReaderPanels(content);
+
+      injector.get(ArticleBody).quiet();
+      TestBed.tick();
+      const posted = recordPosts(frame);
+      content.querySelectorAll<HTMLButtonElement>('.reader-chapters__row')[1].click();
+      const seek = expect.objectContaining({ func: 'seekTo', args: [256, true] });
+      expect(messagesOf(posted)).not.toContainEqual(seek);
+
+      ready();
+      expect(messagesOf(posted)).toContainEqual(seek);
+    });
   });
 
   it('lets go of the body and the document once destroyed', async () => {

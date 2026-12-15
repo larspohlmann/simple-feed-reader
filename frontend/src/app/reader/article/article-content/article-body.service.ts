@@ -8,17 +8,20 @@ import {
   computed,
   effect,
   inject,
+  signal,
 } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { decorateArticle } from '../decorators/decorate-article';
 import { releaseHlsStreams } from '../../media/hls-streams';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
 import { HandPlayedMedia } from '../../media/autoplay/hand-played-media';
-import { withScriptablePlayer } from '../../media/media-embeds';
+import { reloadEmbedFrame, withScriptablePlayer } from '../../media/media-embeds';
 import { AudioPlayerService, AudioTrack } from '../../audio-player.service';
 import { EmbedMedia, embedMediaOfFrame } from '../../audio/embed-media';
 import { EmbedTrackOrigin } from '../../audio/embed-track';
+import { EMBED_BOX } from '../decorators/player-box';
 import { rewriteLinks } from '../decorators/own-instance-body-links';
 import { ownInstanceUrl } from '../../own-instance/own-instance-url';
 import { OwnInstanceLinks } from '../../own-instance/own-instance-links.service';
@@ -79,17 +82,31 @@ export class ArticleBody {
   private readonly bodyAudio = new ArticleBodyAudio(this.islands, this.audio, this.launcher);
   private readonly embedDetails = new ArticleEmbedDetails(inject(EmbedDetailsApi), this.audio);
   private readonly storedImages = inject(StoredImages);
+  private readonly pageLayer = inject(PageLayer, { optional: true });
+  private content: ArticleBodyParts['content'] = signal(undefined);
 
   constructor() {
-    const onKeydown = (event: KeyboardEvent): void => this.playerBars.toggleCinemaByKey(event);
+    const onKeydown = (event: KeyboardEvent): void => {
+      if (!this.pageLayer?.covered()) this.playerBars.toggleCinemaByKey(event);
+    };
     this.zone.runOutsideAngular(() => document.addEventListener('keydown', onKeydown));
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', onKeydown));
   }
 
   connect(parts: ArticleBodyParts): void {
+    this.content = parts.content;
     this.recoverFailedMedia(parts);
     this.decorateEachRender(parts);
     this.openLinksOnOwnInstance(parts);
+  }
+
+  /** Stops every embed's player, whichever provider's: most take no command to pause. */
+  quiet(): void {
+    const frames = this.content()?.nativeElement.querySelectorAll<HTMLIFrameElement>(
+      `${EMBED_BOX} iframe[src]`,
+    );
+    for (const frame of Array.from(frames ?? [])) reloadEmbedFrame(frame);
+    this.chapters.followReloadedFrames();
   }
 
   /** Body media arrive as server HTML, so one capturing listener gives images the proxy

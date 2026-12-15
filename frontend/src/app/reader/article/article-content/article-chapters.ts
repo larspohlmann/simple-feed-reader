@@ -24,7 +24,7 @@ export function chapterFrames(host: HTMLElement): HTMLIFrameElement[] {
 
 interface ShownList {
   readonly frame: HTMLIFrameElement;
-  readonly mediaUrl: string;
+  readonly media: EmbedMedia;
   readonly player: WritableSignal<ChapterPlayer>;
 }
 
@@ -46,13 +46,22 @@ export class ArticleChapters {
       inputBinding('chapters', () => chapters),
       inputBinding('player', player),
     ]);
-    this.shown.push({ frame, mediaUrl: media.url, player });
+    this.shown.push({ frame, media, player });
   }
 
   /** Once an embed is the audio player's track, its list seeks the player, not the paused frame (#1815). */
   followTrack(track: AudioTrack): void {
-    for (const shown of this.shown.filter((each) => each.mediaUrl === track.url)) {
+    for (const shown of this.shown.filter((each) => each.media.url === track.url)) {
       shown.player.set(this.audioPlayer(track));
+    }
+  }
+
+  /** A reloaded frame holds a new player, which its list has to greet as on a new render. */
+  followReloadedFrames(): void {
+    for (const { frame, media, player } of this.shown) {
+      player.update((current) =>
+        current instanceof AudioChapterPlayer ? current : this.embedPlayer(frame, media),
+      );
     }
   }
 

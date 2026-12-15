@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
 import { ProxiedImageDirective } from '../../../shared/proxied-image/proxied-image.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -22,7 +23,9 @@ import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading
 import { WarningBoxComponent } from '../../../shared/warning-box/warning-box.component';
 import { ReadingWidthService } from '../../../core/preferences/reading-width.service';
 import { ArticleLayerComponent } from '../article-layer/article-layer.component';
+import { ArticleBody } from '../article-content/article-body.service';
 import { ArticleContentComponent } from '../article-content/article-content.component';
+import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
 import { PaywallNoticeComponent } from '../paywall-notice/paywall-notice.component';
 import { ReaderTocComponent } from '../reader-toc/reader-toc.component';
 import { ShareAvailability } from '../share/share-availability';
@@ -104,6 +107,8 @@ export class ArticlePageComponent {
   );
   private readonly restore = inject(ArticleScrollRestore);
   private readonly lightbox = inject(ArticleLightbox);
+  private readonly autoplay = inject(ListAutoplayCoordinator);
+  private readonly pageLayer = inject(PageLayer, { optional: true });
 
   private readonly slots = contentChildren(ArticlePageSlotDirective);
   protected readonly notices = this.slotNamed('notices');
@@ -111,6 +116,7 @@ export class ArticlePageComponent {
   protected readonly footer = this.slotNamed('footer');
 
   private readonly articleContent = viewChild(ArticleContentComponent);
+  private readonly articleBody = viewChild(ArticleContentComponent, { read: ArticleBody });
   private readonly content = computed(() => this.articleContent()?.element);
   private readonly leadImage = viewChild<ElementRef<HTMLImageElement>>('leadImage');
   private readonly titleHeading = viewChild<ElementRef<HTMLElement>>('titleHeading');
@@ -146,6 +152,10 @@ export class ArticlePageComponent {
     effect(() =>
       this.lightbox.showLead(this.leadImage()?.nativeElement ?? null, this.source.leadVersions()),
     );
+    effect(() => {
+      const covered = this.pageLayer?.covered() ?? false;
+      untracked(() => (covered ? this.goQuiet() : this.autoplay.resume()));
+    });
     this.scope.connect({ scroller: this.scroller, content: this.content, trailing: this.trailing });
     this.scope.observeResizes();
     inject(ArticleSelection).connect(this.content);
@@ -184,6 +194,14 @@ export class ArticlePageComponent {
 
   protected onScroll(scrollTop: number): void {
     if (!this.layer()?.leaving()) this.restore.remember(scrollTop);
+  }
+
+  /** Beneath another article this one stays mounted, so nothing in it stops by being destroyed. */
+  private goQuiet(): void {
+    this.autoplay.suspend();
+    this.autoplay.stopAll();
+    this.articleBody()?.quiet();
+    this.lightbox.forgetArticle();
   }
 
   private slotNamed(name: ArticlePageSlotName) {

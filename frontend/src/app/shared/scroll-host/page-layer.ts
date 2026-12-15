@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 /** The class a pinned layer carries; the reader shell's stylesheet fixes it in place. */
 export const PAGE_PINNED_CLASS = 'page-pinned';
 /** The class a layer keeps once a layer has covered it: its slide-in is over and never runs again (#2788). */
@@ -15,6 +17,9 @@ export class PageLayer {
   private top: number | null = null;
   private documentTop = 0;
   private leadTop = 0;
+  private readonly coveredState = signal(false);
+  /** Whether a layer above owns the page, or this one is on its way out. */
+  readonly covered = this.coveredState.asReadonly();
 
   constructor(readonly element: HTMLElement) {}
 
@@ -44,6 +49,7 @@ export class PageLayer {
       this.element.classList.add(PAGE_PINNED_CLASS, PAGE_ENTERED_CLASS);
     }
     this.hold(top);
+    this.coveredState.set(true);
   }
 
   moveTo(top: number): void {
@@ -54,6 +60,7 @@ export class PageLayer {
   unpin(): number {
     const top = this.pinnedTop;
     this.top = null;
+    this.coveredState.set(false);
     this.element.classList.remove(PAGE_PINNED_CLASS);
     this.element.style.removeProperty(PAGE_PIN_TOP);
     return top;

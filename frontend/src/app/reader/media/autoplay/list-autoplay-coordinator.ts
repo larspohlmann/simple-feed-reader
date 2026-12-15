@@ -90,6 +90,13 @@ export class ListAutoplayCoordinator {
     if (this.region === null || this.region() !== undefined) this.unlockedVideos.refill();
   }
 
+  /** Stops what plays now, by hand or not; autoplay goes on unless suspended too. */
+  stopAll(): void {
+    this.stopCurrent();
+    this.stopPlayingByHandBut(null);
+    this.heldByHand.set(false);
+  }
+
   suspend(): void {
     this.suspended.set(true);
   }
@@ -133,7 +140,7 @@ export class ListAutoplayCoordinator {
     return best;
   }
 
-  private stopPlayingByHandBut(medium: PlayingMedium): void {
+  private stopPlayingByHandBut(medium: PlayingMedium | null): void {
     for (const other of this.playingByHand) {
       if (other === medium) continue;
       this.playingByHand.delete(other);

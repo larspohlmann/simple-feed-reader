@@ -21,6 +21,15 @@ import { ArticlePageComponent } from './article-page.component';
 import { scrollerOf, stubCssEscape } from '../../../../testing/scroll-testing';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { noAutoplayRegion, provideArticlePage } from './provide-article-page';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { ListAutoplayService } from '../../../core/preferences/list-autoplay.service';
+import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
+import { AutoplayPlayer } from '../../media/autoplay/autoplay-player';
+import {
+  MockIntersectionObserver,
+  installMockIntersectionObserver,
+  restoreIntersectionObserver,
+} from '../../../../testing/intersection-observer-testing';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 @Injectable()
@@ -64,6 +73,20 @@ class StubPageSource extends StubArticlePageSource {
 class HostComponent {
   opened = 0;
 }
+
+@Component({
+  imports: [ArticlePageComponent],
+  providers: [
+    StubPageSource,
+    provideArticlePage({
+      source: StubPageSource,
+      autoplayRegion: () => () => document.body,
+    }),
+    { provide: PageLayer, useFactory: () => new PageLayer(document.createElement('div')) },
+  ],
+  template: `<app-article-page backLabel="Back" [fullscreen]="true" />`,
+})
+class LayeredHostComponent {}
 
 describe('ArticlePageComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -459,5 +482,101 @@ describe('ArticlePageComponent', () => {
     }
 
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 700 }));
+  });
+
+  describe('as a layer another article covers (#2969)', () => {
+    const MEDIA_BODY =
+      '<audio controls src="https://x.test/a.mp3"></audio>' +
+      '<a href="https://player.vimeo.com/video/76979871">Film</a>';
+
+    let layered: ComponentFixture<LayeredHostComponent>;
+    let element: HTMLElement;
+    let layer: PageLayer;
+
+    beforeEach(async () => {
+      installMockIntersectionObserver();
+      TestBed.overrideProvider(ListAutoplayService, { useValue: { enabled: signal(true) } });
+      layered = TestBed.createComponent(LayeredHostComponent);
+      const { injector } = layered.debugElement;
+      injector.get(StubPageSource).body.set({ html: MEDIA_BODY, pageUrl: null, network: null });
+      layer = injector.get(PageLayer);
+      element = layered.nativeElement as HTMLElement;
+      document.body.append(element);
+      layered.detectChanges();
+      await Promise.resolve();
+      layered.detectChanges();
+    });
+
+    afterEach(() => {
+      restoreIntersectionObserver();
+      element.remove();
+    });
+
+    function cover(): void {
+      layer.pinAt(0);
+      layered.detectChanges();
+    }
+
+    function uncover(): void {
+      layer.unpin();
+      layered.detectChanges();
+    }
+
+    function registerVisiblePlayer(): { start: jest.Mock; stop: jest.Mock } {
+      const player = { element: document.createElement('div'), start: jest.fn(), stop: jest.fn() };
+      element.append(player.element);
+      const coordinator = layered.debugElement.injector.get(ListAutoplayCoordinator);
+      coordinator.register(player satisfies AutoplayPlayer);
+      MockIntersectionObserver.report(player.element, 1);
+      return player;
+    }
+
+    it('a covered article stops its media and embeds, and autoplays nothing', () => {
+      const audio = element.querySelector('audio')!;
+      const pause = jest.spyOn(audio, 'pause').mockImplementation(() => undefined);
+      Object.defineProperty(audio, 'paused', { configurable: true, value: false });
+      audio.dispatchEvent(new Event('play'));
+      const frame = element.querySelector<HTMLIFrameElement>('.reader-embed iframe')!;
+      const playing = frame.contentWindow;
+
+      cover();
+
+      expect(pause).toHaveBeenCalledTimes(1);
+      expect(frame.isConnected).toBe(true);
+      expect(frame.contentWindow === playing).toBe(false);
+      expect(registerVisiblePlayer().start).not.toHaveBeenCalled();
+    });
+
+    it('an uncovered one may autoplay again', () => {
+      const player = registerVisiblePlayer();
+      expect(player.start).toHaveBeenCalledTimes(1);
+
+      cover();
+      expect(player.stop).toHaveBeenCalledTimes(1);
+
+      uncover();
+      expect(player.start).toHaveBeenCalledTimes(2);
+    });
+
+    it('reloads its embeds once, not again when uncovered', () => {
+      const frame = element.querySelector<HTMLIFrameElement>('.reader-embed iframe')!;
+      const rendered = frame.contentWindow;
+      cover();
+      const reloaded = frame.contentWindow;
+      expect(reloaded === rendered).toBe(false);
+
+      uncover();
+
+      expect(frame.contentWindow === reloaded).toBe(true);
+    });
+
+    it('closes the lightbox a covered article left open', () => {
+      const lightbox = layered.debugElement.injector.get(ArticleLightbox);
+      const forget = jest.spyOn(lightbox, 'forgetArticle');
+
+      cover();
+
+      expect(forget).toHaveBeenCalledTimes(1);
+    });
   });
 });

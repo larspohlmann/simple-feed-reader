@@ -2,6 +2,7 @@ import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { elementScrollHost } from '../../../../testing/scroll-testing';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { articleHost } from '../../../../testing/article-host-testing';
 import { ReadingFocusApplier, type ReadingFocusConfig } from './reading-focus-applier';
@@ -72,14 +73,17 @@ function focusBlocks(): HTMLElement[] {
 
 describe('ReadingScope', () => {
   const active = signal(true);
+  let pageLayer: PageLayer;
 
   beforeEach(() => {
     jest.mocked(ReadingFocusApplier).mockClear();
     active.set(true);
     installMockResizeObserver();
+    pageLayer = new PageLayer(document.createElement('div'));
     TestBed.configureTestingModule({
       providers: [
         ReadingScope,
+        { provide: PageLayer, useValue: pageLayer },
         { provide: ReadingFocusGate, useValue: { active } },
         { provide: LanguageService, useValue: { lang: signal('en') } },
       ],
@@ -97,6 +101,21 @@ describe('ReadingScope', () => {
       'Body two',
       'Comment',
     ]);
+  });
+
+  it('keeps its last measurement while the article is covered, whose hidden parts measure nothing', () => {
+    const content = partEndingAt(900);
+    const scope = connectScope({ content });
+    expect(scope.hasTail()).toBe(true);
+
+    pageLayer.pinAt(0);
+    content.getBoundingClientRect = () => ({ top: 0, bottom: 0 }) as DOMRect;
+    window.dispatchEvent(new Event('resize'));
+    expect(scope.hasTail()).toBe(true);
+
+    pageLayer.unpin();
+    window.dispatchEvent(new Event('resize'));
+    expect(scope.hasTail()).toBe(false);
   });
 
   it('re-measures when the body, the link cards or the comments change size', () => {

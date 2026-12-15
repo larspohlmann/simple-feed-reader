@@ -2,6 +2,7 @@ import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { ArticleSelection, SELECTION_SETTLE_MS } from './article-selection.service';
 
 describe('ArticleSelection', () => {
@@ -9,6 +10,7 @@ describe('ArticleSelection', () => {
   let body: HTMLElement;
   let outside: HTMLElement;
   let selection: ArticleSelection;
+  let pageLayer: PageLayer;
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -19,8 +21,13 @@ describe('ArticleSelection', () => {
     document.body.append(body, outside);
     page = new StubArticlePageSource();
     page.key.set('entry:1');
+    pageLayer = new PageLayer(document.createElement('div'));
     TestBed.configureTestingModule({
-      providers: [ArticleSelection, { provide: ARTICLE_PAGE_SOURCE, useValue: page }],
+      providers: [
+        ArticleSelection,
+        { provide: ARTICLE_PAGE_SOURCE, useValue: page },
+        { provide: PageLayer, useValue: pageLayer },
+      ],
     });
     selection = TestBed.inject(ArticleSelection);
     selection.connect(signal(new ElementRef(body)));
@@ -61,6 +68,18 @@ describe('ArticleSelection', () => {
 
     expect(selection.quote()).toEqual({ text: 'One two three', words: 3, anchorable: true });
     expect(selection.range()?.toString()).toBe('One two three');
+  });
+
+  it('offers no quote from a covered article', () => {
+    select(paragraph(0), [0, 'One two three'.length]);
+    settle();
+
+    pageLayer.pinAt(0);
+    expect(selection.quote()).toBeNull();
+    expect(selection.range()).toBeNull();
+
+    pageLayer.unpin();
+    expect(selection.quote()?.text).toBe('One two three');
   });
 
   it('ignores fewer than three words', () => {

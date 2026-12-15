@@ -194,6 +194,22 @@ describe('ArticleChapters', () => {
       expect(current?.querySelector('.reader-chapters__title')?.textContent).toBe('B');
     });
 
+    it('keeps a list on the audio player when the frames reload', () => {
+      const audio = TestBed.inject(AudioPlayerService);
+      const playFrom = jest.spyOn(audio, 'playFrom').mockImplementation(() => undefined);
+      const host = document.createElement('div');
+      host.innerHTML = VIDEO_BODY;
+      const articleChapters = chapters();
+      articleChapters.attachToFrame(host.querySelector('iframe')!, CHAPTERS);
+      articleChapters.followTrack(VIDEO_TRACK);
+
+      articleChapters.followReloadedFrames();
+      openReaderPanels(host);
+      host.querySelectorAll<HTMLButtonElement>('.reader-chapters__row')[1].click();
+
+      expect(playFrom).toHaveBeenCalledWith(VIDEO_TRACK, 60);
+    });
+
     it('leaves a list on its frame when another track is followed', () => {
       const audio = TestBed.inject(AudioPlayerService);
       const playFrom = jest.spyOn(audio, 'playFrom').mockImplementation(() => undefined);

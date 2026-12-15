@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { ARTICLE_FOCUS_CURVE, needsReadingTail, readingBlocks } from './reading-focus';
 import { type ReadingFocusBinding, bindReadingFocus } from './reading-focus-binding';
@@ -46,6 +47,7 @@ export class ReadingScope {
   private readonly language = inject(LanguageService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pageLayer = inject(PageLayer, { optional: true });
   private scroller: Signal<ScrollHost | undefined> = signal(undefined);
   private content: ElementQuery = signal(undefined);
   private trailing: Signal<readonly TrailingPart[]> = signal([]);
@@ -129,8 +131,10 @@ export class ReadingScope {
   /**
    * Measure how far the scope reaches on screen. Takes the article's own content box — never
    * the panel's, which already includes the tail and would feed the measurement back into itself.
+   * A covered article is not displayed, so it keeps its last measurement.
    */
   private measureScrollRange(): void {
+    if (untracked(() => this.pageLayer?.covered())) return;
     const scroller = untracked(this.scroller);
     const content = untracked(this.content)?.nativeElement;
     if (!scroller || !content) {
