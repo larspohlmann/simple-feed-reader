@@ -34,7 +34,13 @@ import { ReaderShellComponent } from './reader-shell.component';
 import { ListHeaderComponent } from '../list/list-header/list-header.component';
 import { EntryListComponent } from '../list/entry-list/entry-list.component';
 import { ListScrollMemory } from '../scroll/list-scroll-memory';
-import { EntryDto, ReaderContent, SavedSearchDto, SavedSearchWire, UnreadTotalsDto } from '../models';
+import {
+  EntryDto,
+  ReaderContent,
+  SavedSearchDto,
+  SavedSearchWire,
+  UnreadTotalsDto,
+} from '../models';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { PENDING_POLL_INTERVAL_MS } from './pending-entries-poll.service';
 import { LinkReaderNavigation } from './link-reader-navigation.service';
@@ -1641,6 +1647,76 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
 
       expect(left.entry()).toMatchObject({ id: 1, isFavorite: true });
+    });
+
+    describe('an open article the reloaded list no longer holds', () => {
+      const keepButtonIn = (overlay: HTMLElement) =>
+        overlay.querySelector<HTMLButtonElement>('button[aria-label="Keep"]')!;
+
+      function reloadListWithout(fixture: Shell): void {
+        TestBed.inject(EntriesStore).reload();
+        ctrl
+          .expectOne((request) => request.url === 'https://api.test/api/entries')
+          .flush({ entries: [], nextCursor: null });
+        fixture.detectChanges();
+      }
+
+      it('still takes a Keep, in the view it was read in', () => {
+        const fixture = openFirst();
+        const reader = readerIn(overlays(fixture)[0]);
+
+        reloadListWithout(fixture);
+        answerEntry(fixture, 1);
+        keepButtonIn(overlays(fixture)[0]).click();
+        fixture.detectChanges();
+
+        const patch = ctrl.expectOne('https://api.test/api/entries/1/state');
+        expect(patch.request.body).toEqual({ isKept: true });
+        expect(keepButtonIn(overlays(fixture)[0]).getAttribute('aria-pressed')).toBe('true');
+        expect(readerIn(overlays(fixture)[0])).toBe(reader);
+        expect(fixture.componentInstance.openEntry()?.id).toBe(1);
+      });
+
+      it('stays on screen without a word when it cannot be fetched, and is asked for once', async () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+        const navigate = navigations();
+        const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+        routeTo(fixture, { entry: '1' });
+        const reader = readerIn(overlays(fixture)[0]);
+
+        reloadListWithout(fixture);
+        ctrl
+          .expectOne('https://api.test/api/entries/1')
+          .flush(null, { status: 500, statusText: 'err' });
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+        reloadListWithout(fixture);
+
+        ctrl.expectNone('https://api.test/api/entries/1');
+        expect(showProblem).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(readerIn(overlays(fixture)[0])).toBe(reader);
+      });
+
+      it('shows no problem over a related article that cannot be fetched again', async () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+        const navigate = navigations();
+        const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+
+        TestBed.inject(EntriesStore).releaseUnlisted();
+        fixture.detectChanges();
+        ctrl
+          .expectOne('https://api.test/api/entries/2')
+          .flush(null, { status: 500, statusText: 'err' });
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+
+        expect(showProblem).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
+      });
     });
 
     describe('the reader and original views', () => {

@@ -93,6 +93,7 @@ export class ReaderRouteState {
     effect(() => {
       const id = this.entryId();
       const entries = this.entries();
+      this.openEntryId(); // A reload that drops the open article asks for it again.
       untracked(() => this.fetchUnlistedEntry(id, entries));
     });
     effect(() => {
