@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Enum\FeedStatus;
+use App\Enum\InclusionSurface;
 use App\Enum\SocialAccountStatus;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
@@ -144,6 +145,22 @@ final class FeedRepository extends ServiceEntityRepository implements RestoreFee
             ->getArrayResult();
 
         return array_map(static fn (array $row): int => (int) $row['id'], $rows);
+    }
+
+    /** @return list<int> the subscribed feeds whose entries the user's saved searches show */
+    public function idsInSavedSearchesForUser(int $userId): array
+    {
+        $qb = $this->createQueryBuilder('f')
+            ->select('f.id')
+            ->join(Subscription::class, 's', 'ON', 's.feed = f AND s.user = :user')
+            ->andWhere(SavedSearchNetworkDql::buildIncluded('f'))
+            ->setParameter('user', $userId);
+        InclusionScopeDql::restrict($qb, 's', InclusionSurface::SavedSearches);
+
+        /** @var list<int> $ids */
+        $ids = $qb->getQuery()->getSingleColumnResult();
+
+        return $ids;
     }
 
     /**

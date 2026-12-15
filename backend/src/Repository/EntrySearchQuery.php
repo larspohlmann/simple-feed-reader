@@ -24,14 +24,29 @@ final readonly class EntrySearchQuery
         int $limit = EntryQuery::DEFAULT_LIMIT,
         public bool $unread = false,
         public ListOrder $order = ListOrder::NewestFirst,
+        public bool $onlySavedSearchFeeds = false,
     ) {
         $this->limit = EntryQuery::clampLimit($limit);
+    }
+
+    /** The newest matches a saved search with these terms would show: read ones too, switched-off feeds left out. */
+    public static function forSavedSearch(int $userId, SearchTermsModel $terms): self
+    {
+        return new self($userId, $terms, limit: EntryQuery::MAX_LIMIT, onlySavedSearchFeeds: true);
     }
 
     #[\NoDiscard]
     public function withoutReadFilter(): self
     {
-        return new self($this->userId, $this->terms, $this->cursor, $this->limit, false, $this->order);
+        return new self(
+            $this->userId,
+            $this->terms,
+            $this->cursor,
+            $this->limit,
+            false,
+            $this->order,
+            $this->onlySavedSearchFeeds,
+        );
     }
 
     public function ordering(): EntryListOrdering

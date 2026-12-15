@@ -7,9 +7,12 @@ namespace App\Tests\Service\Library\Search\Membership;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\InclusionChange;
 use App\Entity\SavedSearch;
+use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\SocialNetwork;
 use App\Repository\DatabaseSavedSearchMatcher;
 use App\Repository\EntryListRepository;
 use App\Repository\SavedSearchEntryMembershipRepository;
@@ -19,6 +22,7 @@ use App\Service\Library\Search\Membership\SavedSearchMatcher\SavedSearchMatcherI
 use App\Service\Library\Search\Membership\SavedSearchResultFill;
 use App\Service\Library\Search\Model\SavedSearchDefinitionModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\RecordingSavedSearchMatcher;
 use App\Tests\Support\TranscriptSearchFixtures;
@@ -79,8 +83,12 @@ final class SavedSearchResultFillTest extends DbTestCase
         $this->entry($otherTitle);
         $search = $this->search($definition->term, $definition->wholeWord, $definition->phrase);
 
-        $this->fill()->fillFromSearchResult($search);
+        $matcher = new RecordingSavedSearchMatcher();
 
+        $this->fill($matcher)->fillFromSearchResult($search);
+        self::assertSame([$hit->requireId()], $matcher->calls[0]['candidates']);
+
+        $this->fill()->fillFromSearchResult($search);
         self::assertSame([$hit->requireId()], $this->memberEntryIds($search));
     }
 
@@ -108,6 +116,44 @@ final class SavedSearchResultFillTest extends DbTestCase
         self::assertCount(1, $matcher->calls);
         self::assertCount(100, $matcher->calls[0]['candidates']);
         self::assertNotContains($oldest->requireId(), $matcher->calls[0]['candidates']);
+    }
+
+    public function testPostsOfANetworkLeftOutOfSavedSearchesTakeNoPlace(): void
+    {
+        $article = $this->entry('Climate report');
+        $posts = $this->subscribedFeed(NetworkFeedSubscriptions::BLUESKY_PROFILE);
+        for ($minute = 1; $minute <= 100; $minute++) {
+            $this->entry('Climate post ' . $minute, $minute, $posts);
+        }
+        $search = $this->search('climate');
+
+        $this->fill()->fillFromSearchResult($search);
+
+        self::assertSame([$article->requireId()], $this->memberEntryIds($search));
+    }
+
+    public function testPostsOfANetworkIncludedInSavedSearchesAreStored(): void
+    {
+        $this->entityManager->persist(new SavedSearchNetworkInclusion($this->user, SocialNetwork::Bluesky));
+        $posts = $this->subscribedFeed(NetworkFeedSubscriptions::BLUESKY_PROFILE);
+        $post = $this->entry('Climate post', 0, $posts);
+        $search = $this->search('climate');
+
+        $this->fill()->fillFromSearchResult($search);
+
+        self::assertSame([$post->requireId()], $this->memberEntryIds($search));
+    }
+
+    public function testACopyInASwitchedOffFeedDoesNotHideTheStory(): void
+    {
+        $switchedOff = $this->subscribedFeed('https://example.com/off.xml', new InclusionChange(savedSearches: false));
+        $this->entry('Climate report', 0, $switchedOff, 'same-story');
+        $shown = $this->entry('Climate report', 0, $this->feed, 'same-story');
+        $search = $this->search('climate');
+
+        $this->fill()->fillFromSearchResult($search);
+
+        self::assertSame([$shown->requireId()], $this->memberEntryIds($search));
     }
 
     public function testOnlyWhatTheMatcherConfirmsIsStored(): void
@@ -174,17 +220,27 @@ final class SavedSearchResultFillTest extends DbTestCase
         return $search;
     }
 
-    private function entry(string $title, int $minute = 0): Entry
+    private function subscribedFeed(string $url, ?InclusionChange $change = null): Feed
+    {
+        $subscription = new NetworkFeedSubscriptions($this->entityManager)->subscribe($this->user, $url);
+        $subscription->changeInclusions($change ?? new InclusionChange());
+        $this->entityManager->flush();
+
+        return $subscription->getFeed();
+    }
+
+    private function entry(string $title, int $minute = 0, ?Feed $feed = null, ?string $urlHash = null): Entry
     {
         $publishedAt = new \DateTimeImmutable('2026-07-10T00:00:00Z')->modify(\sprintf('+%d minutes', $minute));
         $guid = bin2hex(random_bytes(8));
         $entry = new Entry(
-            $this->feed,
+            $feed ?? $this->feed,
             $guid,
             'https://example.com/' . $guid,
             $title,
             new \DateTimeImmutable('2026-07-01T00:00:00Z'),
             $publishedAt,
+            $urlHash,
         );
         $this->entityManager->persist($entry);
         $this->entityManager->flush();

@@ -7,7 +7,6 @@ namespace App\Service\Library\Search\Membership;
 use App\Entity\SavedSearch;
 use App\Entity\User;
 use App\Repository\EntryListRow;
-use App\Repository\EntryQuery;
 use App\Repository\EntrySearchQuery;
 use App\Service\Library\Search\EntrySearch\EntrySearchInterface;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
@@ -54,9 +53,9 @@ final readonly class SavedSearchResultFill
     private function findNewestResultIds(User $owner, SearchTermsModel $terms): array
     {
         $result = $this->search->search(
-            new EntrySearchQuery($owner->requireId(), $terms, limit: EntryQuery::MAX_LIMIT),
+            EntrySearchQuery::forSavedSearch($owner->requireId(), $terms),
         );
 
-        return array_map(static fn (EntryListRow $row): int => $row->entry->requireId(), $result->rows);
+        return EntryListRow::collectEntryIds($result->rows);
     }
 }
