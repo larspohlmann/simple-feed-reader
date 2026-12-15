@@ -10,6 +10,19 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.3] - 2026-12-15
+
+## What's Changed
+* fix(#2970): run the jump to the top into the landing spring as one motion by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2971
+* fix(#2973): centre the lightbox arrows on the picture by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2974
+* feat(#2975): follow the story from the related articles header by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2976
+* fix(#2969): keep the previous article beneath the one opened from it by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2977
+* fix(#2969): no blank frame on back, and jump to related articles at once by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2979
+* fix(#2978): keep clipped emoji whole, and postpone a feed the database refuses by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2980
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.2...v1.13.3
+
 ## [v1.13.2] - 2026-12-14
 
 ## What's Changed
