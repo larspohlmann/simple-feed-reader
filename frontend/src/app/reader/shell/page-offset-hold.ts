@@ -34,7 +34,7 @@ export class PageOffsetHold {
    *  another offset. */
   handOff({ from, to }: PageOffsetHandoff): void {
     this.release();
-    const origins = [this.resolveFrameOrigin(from), from];
+    const origins = [this.rememberFrameOrigin(from), from];
     this.page.scrollTop = to;
     let cutShort = !sameOffset(this.page.scrollTop, to);
     const handoff = new AbortController();
@@ -79,7 +79,7 @@ export class PageOffsetHold {
     this.current = null;
   }
 
-  private resolveFrameOrigin(from: number): number {
+  private rememberFrameOrigin(from: number): number {
     if (this.frameOrigin !== null) return this.frameOrigin;
     this.frameOrigin = from;
     this.zone.runOutsideAngular(() =>
