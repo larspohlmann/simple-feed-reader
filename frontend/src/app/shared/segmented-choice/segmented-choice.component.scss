@@ -1,7 +1,5 @@
 @use '../../theme/glass-rim';
 
-$rim-inner-radius: calc(var(--radius) - 1px);
-
 .seg {
   display: inline-flex;
   flex: 1 1 auto;
@@ -10,9 +8,18 @@ $rim-inner-radius: calc(var(--radius) - 1px);
   @include glass-rim.ring(var(--border-strong), control);
 }
 
+// The rim paints over the fill's edge: zoom rounds border widths, so a fill beside the rim shows a gap (#2985).
+.seg {
+  border: 0;
+
+  &::after {
+    inset: 0;
+  }
+}
+
 .seg .option {
   flex: 1 1 auto;
-  padding: var(--space-1) var(--space-3);
+  padding: calc(var(--space-1) + var(--space-0) / 2) var(--space-3);
   font-size: var(--fs-sm);
   background: none;
   border: none;
@@ -24,19 +31,19 @@ $rim-inner-radius: calc(var(--radius) - 1px);
 }
 
 .seg.compact .option {
-  padding: var(--space-1) var(--space-2);
+  padding-inline: var(--space-2);
   white-space: nowrap;
 }
 
 // The end buttons round themselves: an overflow clip on .seg would clip the rim's ring too.
 .seg .option:first-child {
-  border-start-start-radius: $rim-inner-radius;
-  border-end-start-radius: $rim-inner-radius;
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
 }
 
 .seg .option:last-child {
-  border-start-end-radius: $rim-inner-radius;
-  border-end-end-radius: $rim-inner-radius;
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
 }
 
 .seg .option + .option {
