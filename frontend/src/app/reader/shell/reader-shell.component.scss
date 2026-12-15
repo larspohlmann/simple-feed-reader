@@ -239,9 +239,10 @@ app-reader-header.hidden {
 
 /* Out of the render tree once the layer above has slid over it: painted, it showed through a fast
    scroll (#2459); merely hidden, its rows cost iOS ~200 ms a frame under a touch scroll (#2692).
-   Back only while the layer directly above slides or is dragged (#2536). A transition, not an
+   Back only while the layer directly above slides or is dragged (#2536), or once it is on top
+   again and landing (#2969). A transition, not an
    animation: an animation replays `article-enter` on unpinning (#2527). */
-.main > .page-pinned:not(.article-leave, :has(+ .page-moving)) {
+.main > .page-pinned:not(.article-leave, .page-landing, :has(+ .page-moving)) {
   display: none;
   transition: display 0s $layer-slide allow-discrete;
 }

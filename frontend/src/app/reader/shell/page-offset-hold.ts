@@ -5,7 +5,7 @@ import type { ScrollHost } from '../../shared/scroll-host/scroll-host';
 
 export const HOLD_MS = 600;
 const SAME_OFFSET_PX = 2;
-const USER_TAKEOVER_EVENTS = ['touchstart', 'wheel', 'pointerdown', 'keydown'];
+export const USER_TAKEOVER_EVENTS = ['touchstart', 'wheel', 'pointerdown', 'keydown'];
 
 export interface PageOffsetHandoff {
   readonly from: number;

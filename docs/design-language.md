@@ -2349,7 +2349,11 @@ The top layer is in the flow and owns the document's offset; every layer beneath
 `.page-pinned` (`position: fixed` in the list column's box, shifted up by `--page-pin-top`), so
 it looks exactly as it did, and its `PageScrollHost` reports the pin, hears no scroll and moves
 the pin on a write. Back pins the leaving layer, unpins the one beneath and writes its offset in
-one call, before the next paint. The article layer's chrome sits in two zero-height **sticky**
+one call, before the next paint. An article uncovered beneath another lands first (`PageLanding`):
+it stays pinned, with the page's height reserved, while the page takes its offset, and joins the
+flow 300 ms later or at the first touch, wheel or key, as iOS WebKit paints it blank for some frames
+otherwise (#2969). For the same reason an article layer on the page never clips itself; `.body` cuts
+the swipe's overflow. The article layer's chrome sits in two zero-height **sticky**
 wrappers (`.chrome-head`, `.chrome-foot`), never `fixed` boxes: the frame's swipe and the
 overlay's slide transform their ancestors, which would trap a fixed child (#100). While pinned,
 they turn absolute at `--page-pin-top`. The band the chrome covers pads the article's own content

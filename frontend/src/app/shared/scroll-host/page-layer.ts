@@ -6,6 +6,8 @@ export const PAGE_PINNED_CLASS = 'page-pinned';
 export const PAGE_ENTERED_CLASS = 'page-entered';
 /** The class a layer carries while a gesture moves it; the layers pinned beneath it are painted then. */
 export const PAGE_MOVING_CLASS = 'page-moving';
+/** The class a pinned layer carries once it is on top again, until it joins the flow (#2969). */
+export const PAGE_LANDING_CLASS = 'page-landing';
 /** How far the page had scrolled into a pinned layer; its pinned box is shifted up by it. */
 export const PAGE_PIN_TOP = '--page-pin-top';
 /** How far a leading layer's content starts below its top; it pads that much above its content. */
@@ -39,6 +41,11 @@ export class PageLayer {
     return this.leadTop;
   }
 
+  /** How far down the document the pinned layer reaches. */
+  get documentBottom(): number {
+    return this.documentTop + this.element.offsetHeight;
+  }
+
   leadBy(lead: number): void {
     this.leadTop = lead;
     this.element.style.setProperty(PAGE_LEAD, `${lead}px`);
@@ -58,12 +65,18 @@ export class PageLayer {
     if (this.top !== null) this.hold(top);
   }
 
+  /** On top again, though still pinned while the page takes its offset. */
+  land(): void {
+    this.element.classList.add(PAGE_LANDING_CLASS);
+    this.coveredState.set(false);
+  }
+
   /** Back into the flow; returns the offset the page must take in the same task. */
   unpin(): number {
     const top = this.pinnedTop;
     this.top = null;
     this.coveredState.set(false);
-    this.element.classList.remove(PAGE_PINNED_CLASS);
+    this.element.classList.remove(PAGE_PINNED_CLASS, PAGE_LANDING_CLASS);
     this.element.style.removeProperty(PAGE_PIN_TOP);
     return top;
   }

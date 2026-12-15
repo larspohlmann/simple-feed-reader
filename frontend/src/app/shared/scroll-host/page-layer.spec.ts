@@ -1,5 +1,6 @@
 import {
   PAGE_ENTERED_CLASS,
+  PAGE_LANDING_CLASS,
   PAGE_MOVING_CLASS,
   PAGE_PINNED_CLASS,
   PAGE_PIN_TOP,
@@ -112,5 +113,29 @@ describe('PageLayer', () => {
 
     layer.unpin();
     expect(layer.covered()).toBe(false);
+  });
+
+  it('lands uncovered and marked, still pinned, until it is in the flow (#2969)', () => {
+    const layer = new PageLayer(element);
+    layer.pinAt(900);
+
+    layer.land();
+
+    expect(layer.pinnedTop).toBe(900);
+    expect(layer.covered()).toBe(false);
+    expect(element.classList).toContain(PAGE_LANDING_CLASS);
+
+    layer.unpin();
+    expect(element.classList).not.toContain(PAGE_LANDING_CLASS);
+  });
+
+  it('knows how far down the document it reaches while pinned', () => {
+    showsAt(100, 1200);
+    Object.defineProperty(element, 'offsetHeight', { value: 5000, configurable: true });
+    const layer = new PageLayer(element);
+
+    layer.pinAt(1200);
+
+    expect(layer.documentBottom).toBe(5100);
   });
 });

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PAGE_LEAD_REM, PAGE_OVERLAID_CLASS, PageScrollOwner } from './page-scroll-owner';
-import { PAGE_LEAD, PageLayer } from '../../shared/scroll-host/page-layer';
+import { LANDING_MS } from './page-landing';
+import { PAGE_LANDING_CLASS, PAGE_LEAD, PageLayer } from '../../shared/scroll-host/page-layer';
 import { LayoutService } from '../layout.service';
 import { restorePageScroll, trackPageScrollTop } from '../../../testing/scroll-testing';
 
@@ -47,6 +48,8 @@ describe('PageScrollOwner', () => {
     return { list, article };
   }
 
+  /** The reader's finger on the page, which ends a landing. */
+  const takeThePage = (): boolean => window.dispatchEvent(new Event('touchstart'));
   const state = (layer: PageLayer): string => (layer.pinned ? 'pinned' : 'in flow');
 
   it('leaves the first layer in the flow and the page where it is', () => {
@@ -116,6 +119,7 @@ describe('PageScrollOwner', () => {
 
     owner.leave(link);
     expect(page.top).toBe(640);
+    takeThePage();
     expect([state(article), state(list)]).toEqual(['in flow', 'pinned']);
 
     owner.leave(article);
@@ -213,6 +217,149 @@ describe('PageScrollOwner', () => {
       jest.advanceTimersByTime(32);
 
       expect(page.top).toBe(1200);
+    });
+  });
+
+  describe('back to an article beneath another (#2969)', () => {
+    const HEIGHT = 9000;
+    const reserved = (): string => document.body.style.minHeight;
+    const shown = (layer: PageLayer): boolean =>
+      !layer.pinned || layer.element.classList.contains(PAGE_LANDING_CLASS);
+    const settle = (): unknown => jest.advanceTimersByTime(LANDING_MS);
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      Object.defineProperty(root, 'scrollHeight', { value: 30000, configurable: true });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      delete (root as unknown as { scrollHeight?: number }).scrollHeight;
+    });
+
+    function articleLayer(): PageLayer {
+      const layer = layerAt(0);
+      Object.defineProperty(layer.element, 'offsetHeight', { value: HEIGHT });
+      return layer;
+    }
+
+    /** The list at 1200, an article over it read to 640, and a related one over that read to 300. */
+    function relatedOverArticle(): Record<'list' | 'article' | 'related', PageLayer> {
+      const layers = { list: layerAt(0), article: articleLayer(), related: articleLayer() };
+      owner.enter(layers.list);
+      page.top = 1200;
+      owner.enter(layers.article);
+      page.top = 640;
+      owner.enter(layers.related);
+      page.top = 300;
+      return layers;
+    }
+
+    it('moves the page beneath the uncovered article first, and puts it into the flow later', () => {
+      const { article, related } = relatedOverArticle();
+
+      owner.leave(related);
+
+      expect(page.top).toBe(640);
+      expect([state(article), shown(article), article.covered()]).toEqual(['pinned', true, false]);
+      expect(reserved()).toBe(`${HEIGHT}px`);
+
+      settle();
+      expect(state(article)).toBe('in flow');
+      expect(page.top).toBe(640);
+      expect(reserved()).toBe('');
+    });
+
+    it.each(['touchstart', 'touchmove', 'wheel', 'pointerdown', 'keydown'])(
+      'gives the article the page at once on %s',
+      (type) => {
+        const { article, related } = relatedOverArticle();
+        owner.leave(related);
+
+        window.dispatchEvent(new Event(type));
+
+        expect(state(article)).toBe('in flow');
+        expect(page.top).toBe(640);
+        expect(reserved()).toBe('');
+
+        page.top = 700;
+        settle();
+        expect(page.top).toBe(700);
+      },
+    );
+
+    it('goes back twice quickly, to the list as ever', () => {
+      const { list, article, related } = relatedOverArticle();
+
+      owner.leave(related);
+      jest.advanceTimersByTime(48);
+      owner.leave(article);
+
+      expect([state(list), state(article)]).toEqual(['in flow', 'pinned']);
+      expect(page.top).toBe(1200);
+      expect(reserved()).toBe('');
+      settle();
+      expect([state(list), state(article)]).toEqual(['in flow', 'pinned']);
+      expect(page.top).toBe(1200);
+    });
+
+    it('opens the next article over one still landing', () => {
+      const { article, related } = relatedOverArticle();
+      owner.leave(related);
+      const next = articleLayer();
+
+      owner.enter(next);
+
+      expect([article.pinnedTop, shown(article), state(next)]).toEqual([640, false, 'in flow']);
+      expect(page.top).toBe(lead);
+      expect(reserved()).toBe('');
+      settle();
+      expect(page.top).toBe(lead);
+    });
+
+    it.each([
+      ['from the top', (layers: PageLayer[]) => layers.reverse()],
+      ['from beneath', (layers: PageLayer[]) => layers],
+    ])('closes a whole chain to the list in one task, %s', (_, order) => {
+      const { list, article, related } = relatedOverArticle();
+
+      order([article, related]).forEach((layer) => owner.leave(layer));
+
+      expect(state(list)).toBe('in flow');
+      expect(page.top).toBe(1200);
+      expect(reserved()).toBe('');
+    });
+
+    it('takes the place the article was moved to while it landed', () => {
+      const { article, related } = relatedOverArticle();
+      owner.leave(related);
+
+      article.moveTo(2400);
+      settle();
+
+      expect(page.top).toBe(2400);
+    });
+
+    it('still undoes a return to the offset left, once the article is in the flow (#2074)', () => {
+      const { article, related } = relatedOverArticle();
+      owner.leave(related);
+      settle();
+      expect(state(article)).toBe('in flow');
+
+      page.top = 300;
+      jest.advanceTimersByTime(32);
+
+      expect(page.top).toBe(640);
+    });
+
+    it('keeps no reservation once the reader is gone', () => {
+      const { list, article, related } = relatedOverArticle();
+      owner.leave(related);
+
+      [list, article].forEach((layer) => owner.leave(layer));
+      TestBed.resetTestingModule();
+
+      expect(reserved()).toBe('');
     });
   });
 });

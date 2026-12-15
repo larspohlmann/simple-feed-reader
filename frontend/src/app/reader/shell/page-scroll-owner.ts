@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { ScrollHosts } from '../../shared/scroll-host/scroll-hosts.service';
 import type { PageLayer } from '../../shared/scroll-host/page-layer';
+import { PageLanding } from './page-landing';
 import { PageOffsetHold } from './page-offset-hold';
 import { LayoutService } from '../layout.service';
 
@@ -18,6 +19,7 @@ export class PageScrollOwner {
   private readonly document = inject(DOCUMENT);
   private readonly page = inject(ScrollHosts).forPage(this.document.body);
   private readonly offsetHold = new PageOffsetHold(this.page);
+  private readonly landing = new PageLanding(this.page, this.offsetHold);
   private readonly layout = inject(LayoutService);
   private readonly layers: PageLayer[] = [];
 
@@ -28,6 +30,7 @@ export class PageScrollOwner {
   }
 
   enter(layer: PageLayer): void {
+    this.landing.finish();
     const beneath = this.layers.at(-1);
     this.layers.push(layer);
     this.markOverlaid();
@@ -39,8 +42,10 @@ export class PageScrollOwner {
   }
 
   /** Pins the leaver so its leave animation plays in place, and gives the page back to the
-   *  layer beneath at its offset, all before the next paint. */
+   *  layer beneath at its offset, all before the next paint. The bottom layer is in the flow
+   *  with that; one above it lands first. */
   leave(layer: PageLayer): void {
+    this.landing.finish();
     const index = this.layers.indexOf(layer);
     if (index === -1) return;
     const onTop = index === this.layers.length - 1;
@@ -51,7 +56,8 @@ export class PageScrollOwner {
     layer.pinAt(from);
     const beneath = this.layers.at(-1);
     if (!beneath) return;
-    this.offsetHold.handOff({ from, to: beneath.unpin() });
+    if (beneath === this.layers[0]) this.offsetHold.handOff({ from, to: beneath.unpin() });
+    else this.landing.start(beneath, from);
   }
 
   private remPx(): number {
