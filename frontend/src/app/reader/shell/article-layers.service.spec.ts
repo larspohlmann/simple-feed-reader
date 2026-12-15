@@ -79,12 +79,11 @@ describe('ArticleLayers', () => {
     chain.set([at(FIRST, LINK)]);
 
     expect(layers.layers()).toEqual([
-      { kind: 'entry', depth: 0, key: '0:entry', covered: true, returnsTo: 'list', entry: FIRST },
+      { kind: 'entry', depth: 0, key: '0:entry', returnsTo: 'list', entry: FIRST },
       {
         kind: 'link',
         depth: 0,
         key: '0:link',
-        covered: false,
         returnsTo: 'article',
         target: LINK,
         card,
@@ -104,13 +103,13 @@ describe('ArticleLayers', () => {
     loaded.set([FIRST]);
     chain.set([at(FIRST), at(SECOND)]);
 
-    expect(layers.layers()).toMatchObject([{ key: '0:entry', covered: false, entry: FIRST }]);
+    expect(layers.layers()).toMatchObject([{ key: '0:entry', entry: FIRST }]);
 
     loaded.set([FIRST, SECOND]);
 
     expect(layers.layers()).toMatchObject([
-      { key: '0:entry', covered: true, entry: FIRST },
-      { key: '1:entry', covered: false, entry: SECOND },
+      { key: '0:entry', entry: FIRST },
+      { key: '1:entry', entry: SECOND },
     ]);
   });
 
@@ -121,10 +120,15 @@ describe('ArticleLayers', () => {
     expect(layers.layers().map(entryOf)).toEqual([FIRST, SECOND, FIRST]);
   });
 
-  it('covers every layer but the last', () => {
-    chain.set([at(FIRST, LINK), at(SECOND), at(THIRD)]);
+  it('stays as it is when a row outside the chain changes', () => {
+    chain.set([at(FIRST), at(SECOND)]);
+    const before = layers.layers();
 
-    expect(layers.layers().map((layer) => layer.covered)).toEqual([true, true, true, false]);
+    loaded.set([FIRST, SECOND, { ...THIRD, isFavorite: true }]);
+    expect(layers.layers()).toBe(before);
+
+    loaded.set([FIRST, { ...SECOND, isFavorite: true }, THIRD]);
+    expect(layers.layers()).not.toBe(before);
   });
 
   it('keeps the last known version of a covered entry the list drops, uncovered again included', () => {

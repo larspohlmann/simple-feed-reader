@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Signal, inject, signal } from '@angular/core';
 
 /** The class a pinned layer carries; the reader shell's stylesheet fixes it in place. */
 export const PAGE_PINNED_CLASS = 'page-pinned';
@@ -10,6 +10,8 @@ export const PAGE_MOVING_CLASS = 'page-moving';
 export const PAGE_PIN_TOP = '--page-pin-top';
 /** How far a leading layer's content starts below its top; it pads that much above its content. */
 export const PAGE_LEAD = '--page-lead';
+
+const NEVER_COVERED = signal(false).asReadonly();
 
 /** One of the reader's page-sized layers, the list or a full-screen article (#2038): in the
  *  page's flow while it owns the page, pinned at its own offset while a layer above does. */
@@ -78,4 +80,10 @@ export class PageLayer {
     this.top = top;
     this.element.style.setProperty(PAGE_PIN_TOP, `${top - this.documentTop}px`);
   }
+}
+
+/** `PageLayer.covered` of the layer around; false where there is none, as in the split view.
+ *  Call from an injection context. */
+export function injectCovered(): Signal<boolean> {
+  return inject(PageLayer, { optional: true })?.covered ?? NEVER_COVERED;
 }

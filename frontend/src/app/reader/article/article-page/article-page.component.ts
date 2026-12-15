@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
 import { ProxiedImageDirective } from '../../../shared/proxied-image/proxied-image.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -108,7 +108,7 @@ export class ArticlePageComponent {
   private readonly restore = inject(ArticleScrollRestore);
   private readonly lightbox = inject(ArticleLightbox);
   private readonly autoplay = inject(ListAutoplayCoordinator);
-  private readonly pageLayer = inject(PageLayer, { optional: true });
+  private readonly covered = injectCovered();
 
   private readonly slots = contentChildren(ArticlePageSlotDirective);
   protected readonly notices = this.slotNamed('notices');
@@ -153,7 +153,7 @@ export class ArticlePageComponent {
       this.lightbox.showLead(this.leadImage()?.nativeElement ?? null, this.source.leadVersions()),
     );
     effect(() => {
-      const covered = this.pageLayer?.covered() ?? false;
+      const covered = this.covered();
       untracked(() => (covered ? this.goQuiet() : this.autoplay.resume()));
     });
     this.scope.connect({ scroller: this.scroller, content: this.content, trailing: this.trailing });

@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
-import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { decorateArticle } from '../decorators/decorate-article';
 import { releaseHlsStreams } from '../../media/hls-streams';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
@@ -82,12 +82,12 @@ export class ArticleBody {
   private readonly bodyAudio = new ArticleBodyAudio(this.islands, this.audio, this.launcher);
   private readonly embedDetails = new ArticleEmbedDetails(inject(EmbedDetailsApi), this.audio);
   private readonly storedImages = inject(StoredImages);
-  private readonly pageLayer = inject(PageLayer, { optional: true });
+  private readonly covered = injectCovered();
   private content: ArticleBodyParts['content'] = signal(undefined);
 
   constructor() {
     const onKeydown = (event: KeyboardEvent): void => {
-      if (!this.pageLayer?.covered()) this.playerBars.toggleCinemaByKey(event);
+      if (!this.covered()) this.playerBars.toggleCinemaByKey(event);
     };
     this.zone.runOutsideAngular(() => document.addEventListener('keydown', onKeydown));
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', onKeydown));

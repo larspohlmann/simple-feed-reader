@@ -3,7 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ArticleReturn } from '../article/article-page/article-page.component';
-import { RelatedTrail, TrailStop } from '../article/related-articles/related-trail';
+import {
+  RelatedTrail,
+  TrailStop,
+  collectEntryIds,
+} from '../article/related-articles/related-trail';
 import { LinkCardDto } from '../link-card/link-card';
 import { EntryDto } from '../models';
 import { SignedUrl, signedUrlFromParam } from '../query/link-param';
@@ -17,7 +21,6 @@ interface LayerBase {
   readonly depth: number;
   /** `${depth}:entry` or `${depth}:link`; stable while the stop is in the chain. */
   readonly key: string;
-  readonly covered: boolean;
   readonly returnsTo: ArticleReturn;
 }
 
@@ -44,6 +47,7 @@ export class ArticleLayers {
   private readonly entries = linkedSignal<ReadonlyMap<number, EntryDto | null>, EntriesById>({
     source: () => this.findChainEntries(),
     computation: (found, previous) => withLastKnown(found, previous?.value),
+    equal: sameEntries,
   });
   private readonly stack = computed(() => this.buildStack());
 
@@ -90,16 +94,12 @@ export class ArticleLayers {
 
   private findChainEntries(): ReadonlyMap<number, EntryDto | null> {
     const { entries } = this.list();
-    const ids = this.trail.chain().flatMap((stop) => entryIdOf(stop) ?? []);
-    return new Map(ids.map((id) => [id, entries.entry(id)]));
+    return new Map(collectEntryIds(this.trail.chain()).map((id) => [id, entries.entry(id)]));
   }
 
   private buildStack(): readonly ArticleLayer[] {
     const entries = this.entries();
-    const layers = this.trail
-      .chain()
-      .flatMap((stop, depth) => this.buildStopLayers(stop, depth, entries));
-    return layers.map((layer, index) => ({ ...layer, covered: index < layers.length - 1 }));
+    return this.trail.chain().flatMap((stop, depth) => this.buildStopLayers(stop, depth, entries));
   }
 
   private buildStopLayers(stop: TrailStop, depth: number, entries: EntriesById): ArticleLayer[] {
@@ -112,7 +112,6 @@ export class ArticleLayers {
         kind: 'entry',
         depth,
         key: `${depth}:entry`,
-        covered: false,
         returnsTo: depth === 0 ? 'list' : 'article',
         entry,
       });
@@ -122,7 +121,6 @@ export class ArticleLayers {
         kind: 'link',
         depth,
         key: `${depth}:link`,
-        covered: false,
         returnsTo: depth === 0 && id === null ? 'list' : 'article',
         target,
         card: this.routeState.findLinkCard(target, entry),
@@ -146,6 +144,10 @@ function withLastKnown(
     if (shown !== undefined) entries.set(id, shown);
   }
   return entries;
+}
+
+function sameEntries(left: EntriesById, right: EntriesById): boolean {
+  return left.size === right.size && [...left].every(([id, entry]) => right.get(id) === entry);
 }
 
 /** `PageScrollOwner` puts every new layer on top, so one that loads beneath a layer already up waits for it to go. */

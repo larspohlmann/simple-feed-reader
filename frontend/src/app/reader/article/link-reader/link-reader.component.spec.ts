@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -18,6 +18,8 @@ import { ReaderContentService } from '../content/reader-content.service';
 import { SignedUrl } from '../../query/link-param';
 import { LinkReaderComponent } from './link-reader.component';
 import { ArticlePageComponent } from '../article-page/article-page.component';
+import { PageLayerDirective } from '../../shell/page-layer.directive';
+import { PageScrollOwner } from '../../shell/page-scroll-owner';
 import { OpenLinkTitle } from '../../shell/open-link-title';
 import {
   longArticleHtml,
@@ -54,6 +56,22 @@ const linkedPageFailure = aReaderFailure({
   url: 'https://news.test/story',
   detail: 'HTTP 503',
 });
+
+/** Link readers in page layers, as the shell stacks them. */
+@Component({
+  imports: [LinkReaderComponent, PageLayerDirective],
+  providers: [PageScrollOwner],
+  template: `
+    @for (target of targets(); track target.url) {
+      <div appPageLayer animate.leave="article-leave">
+        <app-link-reader [target]="target" [card]="null" returnsTo="article" />
+      </div>
+    }
+  `,
+})
+class StackedLinksComponent {
+  readonly targets = signal<readonly SignedUrl[]>([]);
+}
 
 describe('LinkReaderComponent', () => {
   let replies: Subject<ReaderContent>;
@@ -249,62 +267,74 @@ describe('LinkReaderComponent', () => {
   });
 
   describe('several at once (#2969)', () => {
+    const THIRD_LINK: SignedUrl = { url: 'https://news.test/third', token: A_READER_TOKEN };
     const secondPage = aReaderArticle({
       url: SECOND_LINK.url,
       title: 'The second story',
       contentHtml: '<p>SECOND PAGE</p>',
     });
+    const pages = new Map<string, ReaderContent>([
+      [FIRST_LINK.url, linkedPage],
+      [SECOND_LINK.url, secondPage],
+      [THIRD_LINK.url, { ...linkedPage, url: THIRD_LINK.url }],
+    ]);
 
-    function mountTarget(target: SignedUrl, page: ReaderContent) {
-      loadTarget.mockReturnValueOnce(of(page));
-      const fixture = TestBed.createComponent(LinkReaderComponent);
-      fixture.componentRef.setInput('target', target);
-      fixture.componentRef.setInput('card', null);
-      fixture.componentRef.setInput('returnsTo', 'article');
-      fixture.detectChanges();
+    function stack(...targets: SignedUrl[]): ComponentFixture<StackedLinksComponent> {
+      loadTarget.mockImplementation((target: SignedUrl) => of(pages.get(target.url)!));
+      const fixture = TestBed.createComponent(StackedLinksComponent);
+      restack(fixture, ...targets);
       return fixture;
+    }
+
+    function restack(
+      fixture: ComponentFixture<StackedLinksComponent>,
+      ...targets: SignedUrl[]
+    ): void {
+      fixture.componentInstance.targets.set(targets);
+      fixture.detectChanges();
     }
 
     const tabTitle = () => TestBed.inject(OpenLinkTitle).title();
 
     it('two link readers each keep their own page', () => {
-      const first = mountTarget(FIRST_LINK, linkedPage);
-      const second = mountTarget(SECOND_LINK, secondPage);
-      first.detectChanges();
+      const fixture = stack(FIRST_LINK, SECOND_LINK);
 
-      expect(elementOf(first).querySelector('h1')!.textContent).toContain('The extracted story');
-      expect(elementOf(first).querySelector('.content')!.textContent).toContain('LINKED PAGE');
-      expect(elementOf(second).querySelector('h1')!.textContent).toContain('The second story');
-      expect(elementOf(second).querySelector('.content')!.textContent).toContain('SECOND PAGE');
+      const [first, second] = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-link-reader',
+      );
+      expect(first.querySelector('h1')!.textContent).toContain('The extracted story');
+      expect(first.querySelector('.content')!.textContent).toContain('LINKED PAGE');
+      expect(second.querySelector('h1')!.textContent).toContain('The second story');
+      expect(second.querySelector('.content')!.textContent).toContain('SECOND PAGE');
     });
 
-    it('leaves the tab to the link above once covered, and takes it back uncovered', () => {
-      const below = mountTarget(FIRST_LINK, linkedPage);
+    it('leaves the tab to the link above once covered, and takes it back as that one leaves', () => {
+      const fixture = stack(FIRST_LINK);
       expect(tabTitle()).toBe('The extracted story');
-      const above = mountTarget(SECOND_LINK, secondPage);
 
-      below.componentRef.setInput('covered', true);
-      below.detectChanges();
+      restack(fixture, FIRST_LINK, SECOND_LINK);
       expect(tabTitle()).toBe('The second story');
 
-      above.destroy();
-      expect(tabTitle()).toBe('');
-      below.componentRef.setInput('covered', false);
-      below.detectChanges();
+      restack(fixture, FIRST_LINK);
       expect(tabTitle()).toBe('The extracted story');
+    });
+
+    it('leaves the tab unnamed as the only link leaves', () => {
+      const fixture = stack(FIRST_LINK);
+
+      restack(fixture);
+
+      expect(tabTitle()).toBe('');
     });
 
     it('keeps the title of the link above when covered or closed, even one that reads the same', () => {
-      const samePage = { ...secondPage, title: linkedPage.title };
-      const below = mountTarget(FIRST_LINK, linkedPage);
-      mountTarget(SECOND_LINK, samePage);
+      const fixture = stack(FIRST_LINK);
 
-      below.componentRef.setInput('covered', true);
-      below.detectChanges();
-      expect(tabTitle()).toBe(samePage.title);
+      restack(fixture, FIRST_LINK, THIRD_LINK);
+      expect(tabTitle()).toBe('The extracted story');
 
-      below.destroy();
-      expect(tabTitle()).toBe(samePage.title);
+      restack(fixture, THIRD_LINK);
+      expect(tabTitle()).toBe('The extracted story');
     });
   });
 

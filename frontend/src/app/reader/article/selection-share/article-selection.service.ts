@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { debounceTime, fromEvent } from 'rxjs';
 import { SelectedQuote } from './selected-quote';
@@ -39,8 +39,8 @@ export class ArticleSelection {
   private readonly live = signal<LiveSelection | null>(null, { equal: sameSelection });
   private readonly keptQuote = signal<SelectedQuote | null>(null);
   private readonly page = inject(ARTICLE_PAGE_SOURCE);
-  private readonly pageLayer = inject(PageLayer, { optional: true });
-  private readonly shown = computed(() => (this.pageLayer?.covered() ? null : this.live()));
+  private readonly covered = injectCovered();
+  private readonly shown = computed(() => (this.covered() ? null : this.live()));
   private body: Signal<ElementRef<HTMLElement> | undefined> | null = null;
 
   readonly quote = computed(() => this.shown()?.quote ?? null);
