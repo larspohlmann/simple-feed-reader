@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import {
+  EMPTY,
   Observable,
   catchError,
   exhaustMap,
@@ -14,10 +15,13 @@ import {
   of,
   switchMap,
   take,
+  throttleTime,
 } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { isTabHidden } from '../core/tab-visibility';
 import { ConnectivityService } from './connectivity.service';
+
+export const UPDATE_CHECK_INTERVAL_MS = 5 * 60_000;
 
 /** Moves the app onto a new build the service worker has ready, never mid-article. */
 @Injectable({ providedIn: 'root' })
@@ -30,6 +34,7 @@ export class AppUpdates {
 
   start(): void {
     if (!this.swUpdate.isEnabled) return;
+    this.checkOnResume();
     this.swUpdate.unrecoverable
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.reloadPage());
@@ -46,15 +51,33 @@ export class AppUpdates {
       .subscribe(() => this.reloadPage());
   }
 
+  /** The worker itself only checks on a page load, which a resumed home-screen app never does. */
+  private checkOnResume(): void {
+    this.tabShown()
+      .pipe(
+        filter(() => !this.connectivity.unreachable()),
+        throttleTime(UPDATE_CHECK_INTERVAL_MS),
+        switchMap(() => from(this.swUpdate.checkForUpdate()).pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
+  }
+
+  private tabShown(): Observable<unknown> {
+    return fromEvent(document, 'visibilitychange').pipe(filter(() => !isTabHidden()));
+  }
+
   private quietMoments(): Observable<unknown> {
-    const tabShown = fromEvent(document, 'visibilitychange').pipe(
-      filter(() => !isTabHidden() && !this.isArticleOpen(this.router.url)),
+    const shownWithoutArticle = this.tabShown().pipe(
+      filter(() => !this.isArticleOpen(this.router.url)),
     );
     const listReached = this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       filter((event) => !this.isArticleOpen(event.urlAfterRedirects)),
     );
-    return merge(tabShown, listReached).pipe(filter(() => !this.connectivity.unreachable()));
+    return merge(shownWithoutArticle, listReached).pipe(
+      filter(() => !this.connectivity.unreachable()),
+    );
   }
 
   private isArticleOpen(url: string): boolean {

@@ -5,6 +5,7 @@ import presets from 'jest-preset-angular/presets/index.js';
 export default {
   displayName: 'frontend',
   ...presets.createCjsPreset(),
+  setupFiles: ['<rootDir>/jest-keep-node-event-target.ts'],
   setupFilesAfterEnv: ['<rootDir>/setup-jest.ts'],
   // Transloco and its @jsverse/utils dep ship untranspiled ESM; let Jest transform
   // them instead of choking on `export` in node_modules.

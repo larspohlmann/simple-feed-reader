@@ -4,13 +4,14 @@ import { Router, provideRouter } from '@angular/router';
 import { SwUpdate, UnrecoverableStateEvent, VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
-import { AppUpdates } from './app-updates.service';
+import { AppUpdates, UPDATE_CHECK_INTERVAL_MS } from './app-updates.service';
 import { ConnectivityService } from './connectivity.service';
 
 describe('AppUpdates', () => {
   let versionUpdates: Subject<VersionEvent>;
   let unrecoverable: Subject<UnrecoverableStateEvent>;
   let activateUpdate: jest.Mock<Promise<boolean>, []>;
+  let checkForUpdate: jest.Mock<Promise<boolean>, []>;
   let reloadPage: jest.Mock<void, []>;
   let router: Router;
   let unreachable: WritableSignal<boolean>;
@@ -26,13 +27,18 @@ describe('AppUpdates', () => {
     document.dispatchEvent(new Event('visibilitychange'));
   }
 
+  function resume(): void {
+    setVisibility('hidden');
+    setVisibility('visible');
+  }
+
   function startWith(isEnabled: boolean): void {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         {
           provide: SwUpdate,
-          useValue: { isEnabled, versionUpdates, unrecoverable, activateUpdate },
+          useValue: { isEnabled, versionUpdates, unrecoverable, activateUpdate, checkForUpdate },
         },
         { provide: PAGE_RELOAD, useValue: reloadPage },
         { provide: ConnectivityService, useValue: { unreachable } },
@@ -46,6 +52,7 @@ describe('AppUpdates', () => {
     versionUpdates = new Subject<VersionEvent>();
     unrecoverable = new Subject<UnrecoverableStateEvent>();
     activateUpdate = jest.fn(() => Promise.resolve(true));
+    checkForUpdate = jest.fn(() => Promise.resolve(false));
     reloadPage = jest.fn();
     unreachable = signal(false);
     setVisibility('visible');
@@ -157,8 +164,86 @@ describe('AppUpdates', () => {
     expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
+  it('checks for an update when the app is shown again, not when it is hidden', () => {
+    startWith(true);
+    setVisibility('hidden');
+    expect(checkForUpdate).not.toHaveBeenCalled();
+
+    setVisibility('visible');
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks for an update even while an article is open', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept&entry=12');
+    resume();
+
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks again only once the interval has passed', () => {
+    jest.useFakeTimers();
+    try {
+      startWith(true);
+      resume();
+      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS - 1);
+      resume();
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1);
+      resume();
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('an unreachable server is not asked, and does not use up the interval', () => {
+    startWith(true);
+    unreachable.set(true);
+    resume();
+    expect(checkForUpdate).not.toHaveBeenCalled();
+
+    unreachable.set(false);
+    resume();
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps checking after a check failed', async () => {
+    jest.useFakeTimers();
+    try {
+      startWith(true);
+      checkForUpdate.mockRejectedValueOnce(new Error('offline'));
+      resume();
+      await jest.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS);
+      resume();
+
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps checking after a check that never settled', () => {
+    jest.useFakeTimers();
+    try {
+      startWith(true);
+      checkForUpdate.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      resume();
+      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
+      resume();
+
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('subscribes to nothing when the service worker is disabled', () => {
     startWith(false);
+    resume();
+
+    expect(checkForUpdate).not.toHaveBeenCalled();
 
     expect(versionUpdates.observed).toBe(false);
     expect(unrecoverable.observed).toBe(false);
