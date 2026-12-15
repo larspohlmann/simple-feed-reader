@@ -52,11 +52,12 @@ describe('SubscriptionReload', () => {
       .mockImplementation(() => undefined);
   });
 
-  it('reloads the subscriptions, the label tallies and the Trending badge after a subscribe or unsubscribe', () => {
+  it('reloads the subscriptions, the label tallies, the followed stories and the Trending badge after a subscribe or unsubscribe', () => {
     reload.afterMembershipChange();
 
     expect(reloadSubscriptions).toHaveBeenCalledTimes(1);
     expect(reloadLabels).toHaveBeenCalledTimes(1);
+    expect(loadFollowedStories).toHaveBeenCalledTimes(1);
     expect(badge.load).toHaveBeenCalledTimes(1);
   });
 

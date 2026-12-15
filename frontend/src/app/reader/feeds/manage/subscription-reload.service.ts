@@ -31,6 +31,7 @@ export class SubscriptionReload {
   afterMembershipChange(): void {
     this.subscriptions.reloadQuietly();
     this.labels.reload();
+    this.followedStories.load();
     this.trendingUnopened.load();
   }
 }
