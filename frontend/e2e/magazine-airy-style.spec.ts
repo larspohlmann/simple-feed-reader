@@ -335,11 +335,9 @@ test('un-favouriting the first entry leaves no rule above the new first block', 
 });
 
 /**
- * A reduced-motion viewer should not sit through the 260ms rule-close: the
- * override selector must beat the shorthand `animation` rule that re-sets
- * the duration, not just share its (dead) specificity.
+ * A reduced-motion viewer skips the fade: its override must beat the slot's `animation` shorthand.
  */
-test('reduced motion collapses the airy leaving slot in ~1ms, not 260ms', async ({ page }) => {
+test('reduced motion collapses the airy leaving slot in ~1ms, not 120ms', async ({ page }) => {
   const favourited = ENTRIES.map((e) => ({ ...e, isFavorite: true }));
   await stubAccount(page, 'airy', favourited);
   await stubEntryStateWrites(page);
@@ -357,10 +355,9 @@ test('reduced motion collapses the airy leaving slot in ~1ms, not 260ms', async 
     /leaving/,
   );
 
-  const inner = slot.locator('.row-slot-inner');
   await expect(
-    inner.evaluate((el) => getComputedStyle(el).animationDuration),
-    'the rule-close animation must honour reduced motion, not the 0.26s shorthand',
+    slot.evaluate((el) => getComputedStyle(el).animationDuration),
+    'the fade must honour reduced motion, not its 0.12s shorthand',
   ).resolves.toBe('0.001s');
 
   await expect

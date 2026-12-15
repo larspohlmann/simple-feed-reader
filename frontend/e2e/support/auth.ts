@@ -150,7 +150,12 @@ export async function stubAccountProfile(
           createdAt: '2026-07-01T00:00:00+00:00',
           locale: 'en',
           trialEndsAt: null,
-          ai: { ready: false, model: null, capabilities: null },
+          ai: {
+            ready: false,
+            model: null,
+            capabilities: null,
+            summaries: { available: false, model: null },
+          },
           mail: { enabled: false },
           emailVerified: true,
           ...profile,
