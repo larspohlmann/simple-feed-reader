@@ -1,6 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { presetLocalStorage, STUB_PROFILE } from './support/auth';
-import { rightEdge } from './support/geometry';
+import { countTextLines } from './support/first-line';
+import { boxOf, rightEdge } from './support/geometry';
 import { stubOneFeedReader } from './support/reader';
 
 const PHONE_WIDTHS = [320, 390];
@@ -71,32 +72,6 @@ const NOTIFICATIONS: Notification[] = [
   },
 ];
 
-async function countLines(control: Locator): Promise<number> {
-  return control.evaluate((element) => {
-    const label = document.createRange();
-    label.selectNodeContents(element);
-    const tops = Array.from(label.getClientRects())
-      .filter((rect) => rect.width > 0)
-      .map((rect) => Math.round(rect.top));
-    return new Set(tops).size;
-  });
-}
-
-/** The width the row's longest text run takes on screen, whichever element holds it. */
-async function measureMessageWidth(row: Locator): Promise<number> {
-  return row.evaluate((element) => {
-    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    let message: Node | null = null;
-    while (texts.nextNode()) {
-      const length = texts.currentNode.textContent!.trim().length;
-      if (length > (message?.textContent?.trim().length ?? 0)) message = texts.currentNode;
-    }
-    const range = document.createRange();
-    range.selectNodeContents(message!);
-    return range.getBoundingClientRect().width;
-  });
-}
-
 for (const { name, raise } of NOTIFICATIONS) {
   for (const width of PHONE_WIDTHS) {
     for (const language of LANGUAGES) {
@@ -110,13 +85,13 @@ for (const { name, raise } of NOTIFICATIONS) {
         await expect(row).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
 
-        expect(await measureMessageWidth(row)).toBeGreaterThan(READABLE_MESSAGE_WIDTH);
+        const message = await boxOf(row.locator('.notice-message, .text, .msg'));
+        expect(message.width).toBeGreaterThan(READABLE_MESSAGE_WIDTH);
         const controls = await row.locator('button, a').all();
         expect(controls.length).toBeGreaterThan(0);
         const rowRight = await rightEdge(row);
         for (const control of controls) {
-          expect(await countLines(control)).toBe(1);
-          // The refresh banner's close button reaches into the padding, for its tap target.
+          expect(await countTextLines(control)).toBe(1);
           expect(await rightEdge(control)).toBeLessThanOrEqual(rowRight);
         }
       });

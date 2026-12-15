@@ -1061,8 +1061,7 @@ Every notification that puts controls beside a message lays them out with these
 three mixins: `row` on the surface, `message` on the text, `controls` around the
 buttons and links. The message keeps at least `20ch`; the controls never shrink,
 and wrap onto their own line, aligned right, where both don't fit (#2865, #2981).
-Used by the error banner, the toast, and the shell's refresh banner and
-empty-catalog warning. A new notification uses them too, and joins
+A new notification uses them too, and joins
 `e2e/notification-row-mobile.spec.ts`. Each surface keeps its own colours and
 padding.
 

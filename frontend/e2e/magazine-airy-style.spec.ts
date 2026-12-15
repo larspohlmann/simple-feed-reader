@@ -334,9 +334,6 @@ test('un-favouriting the first entry leaves no rule above the new first block', 
   ).resolves.toBe('0px');
 });
 
-/**
- * A reduced-motion viewer skips the fade: its override must beat the slot's `animation` shorthand.
- */
 test('reduced motion collapses the airy leaving slot in ~1ms, not 120ms', async ({ page }) => {
   const favourited = ENTRIES.map((e) => ({ ...e, isFavorite: true }));
   await stubAccount(page, 'airy', favourited);

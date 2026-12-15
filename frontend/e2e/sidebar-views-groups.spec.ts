@@ -85,7 +85,16 @@ async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views):
   await stubAccountProfile(
     page,
     { sidebarStyle: style, trendingEnabled: everyView },
-    { profile: { ai: { ready: everyView, model: everyView ? 'stub' : null, capabilities: null } } },
+    {
+      profile: {
+        ai: {
+          ready: everyView,
+          model: everyView ? 'stub' : null,
+          capabilities: null,
+          summaries: { available: false, model: null },
+        },
+      },
+    },
   );
   await presetLocalStorage(page, { 'sfr.theme': 'light', 'sfr.layout': 'magazine' });
 }

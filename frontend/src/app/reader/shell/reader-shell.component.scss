@@ -387,16 +387,20 @@ app-audio-player-bar {
   @include notice-row.controls;
 }
 
-/* The post-onboarding fetch banner: an in-flow strip inside `.under-header`. */
-.fetch-banner {
+.fetch-banner,
+.catalog-warning {
   @include notice-row.row;
 
   margin: 0;
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+/* The post-onboarding fetch banner: an in-flow strip inside `.under-header`. */
+.fetch-banner {
   background: var(--accent-soft);
   color: var(--text-primary);
-  font-size: var(--fs-sm);
 
   button {
     border: 0;
@@ -423,14 +427,8 @@ app-audio-player-bar {
 /* The admin-only warning that no catalog is imported: an in-flow strip inside
    `.under-header`, stacking under the fetch banner. */
 .catalog-warning {
-  @include notice-row.row;
-
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
   background: var(--bg-danger);
   color: var(--danger);
-  font-size: var(--fs-sm);
 
   a {
     color: inherit;
