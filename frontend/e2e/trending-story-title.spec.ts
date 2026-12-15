@@ -452,6 +452,7 @@ test.describe("a story's list slides inside the list column in the split layout"
 
       expect(clip.overflow).toBe('clip');
       expect(clip.gap).toBeGreaterThanOrEqual(-1);
+      await settleAnimations(page.locator('.main'));
       const inset = await backInsetInColumn(page);
       expect(inset).toBeGreaterThanOrEqual(0);
       // Hiding the sidebar moves the column while the list it took over cannot be measured.
