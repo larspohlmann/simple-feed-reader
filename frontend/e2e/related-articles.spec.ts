@@ -229,6 +229,17 @@ function relatedSection(page: Page): Locator {
   return page.locator(`${LAYER} app-related-articles section`);
 }
 
+/** Waits out a jump's smooth scroll and the dip it lands with, which carries the section past the pane's top. */
+async function settleLanding(page: Page): Promise<void> {
+  const scrolled = async () => {
+    const before = await pageScrollY(page);
+    await nextFrames(page);
+    return (await pageScrollY(page)) - before;
+  };
+  await expect.poll(scrolled).toBe(0);
+  await settleAnimations(page.locator(`${LAYER} .reader`));
+}
+
 async function jumpToRelated(page: Page): Promise<void> {
   await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(relatedBlocks(page)).toHaveCount(0);
@@ -242,6 +253,7 @@ async function jumpToRelated(page: Page): Promise<void> {
   await expect
     .poll(gap, { message: 'the section lands at the top of the reading pane' })
     .toBeLessThan(40);
+  await settleLanding(page);
   expect(await gap()).toBeGreaterThanOrEqual(0);
 }
 
