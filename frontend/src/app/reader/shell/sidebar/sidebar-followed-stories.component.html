@@ -6,10 +6,10 @@
       [attr.aria-expanded]="expanded()"
       (click)="toggle()"
     >
-      <app-icon name="notifications_active" size="md" />
+      <app-sidebar-followed-bell class="lead" [newCount]="newTotal()" />
       <span class="label">{{ 'reader.followedStories' | transloco }}</span>
-      @if (newTotal() > 0) {
-        <span class="section-count">{{ newTotal() }}</span>
+      @if (unreadTotal() > 0) {
+        <span class="section-count">{{ unreadTotal() }}</span>
       }
     </button>
     <span class="slot" aria-hidden="true"></span>
@@ -25,7 +25,7 @@
   </div>
   @if (expanded()) {
     <div class="sublist">
-      @for (story of stories(); track story.id) {
+      @for (story of storyList.visible(); track story.id) {
         <div class="followed-row" [class.active]="story.id === activeStoryId()">
           <a
             class="nav"
@@ -34,7 +34,7 @@
             queryParamsHandling="merge"
             [state]="storyRootState(story.id)"
           >
-            <app-icon name="notifications_active" size="md" />
+            <app-sidebar-followed-bell class="lead" [newCount]="story.newCount" />
             <span class="name">{{
               story.headline ?? ('reader.followedStoryFallback' | transloco)
             }}</span>
@@ -43,8 +43,8 @@
                 {{ 'reader.followedStoryQuiet' | transloco }}
               </span>
             }
-            @if (story.newCount > 0) {
-              <span class="count">{{ story.newCount }}</span>
+            @if (story.unreadCount > 0) {
+              <span class="count">{{ story.unreadCount }}</span>
             }
           </a>
           <app-sidebar-row-menu
@@ -60,6 +60,11 @@
           <span class="trail" aria-hidden="true"></span>
         </div>
       }
+      <app-sidebar-show-more
+        [expanded]="storyList.expanded()"
+        [hiddenCount]="storyList.hiddenCount()"
+        (toggled)="storyList.toggle()"
+      />
     </div>
   }
 }

@@ -1,7 +1,7 @@
 import { WritableSignal, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
-import { FollowedStoriesResponseDto, FollowedStoryDto } from '../trending/trending.models';
+import { FollowedStoriesResponseDto, FollowedStoryWire } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { aStory } from '../../../testing/entry-testing';
@@ -9,15 +9,16 @@ import { FollowedStoriesStore } from './followed-stories.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
 
 describe('FollowedStoriesStore (#2128)', () => {
-  const story = (id: number, newCount = 0): FollowedStoryDto => ({
+  const story = (id: number, newCount = 0): FollowedStoryWire => ({
     id,
     headline: `Story ${id}`,
     newCount,
+    unreadEntryIds: [],
     quiet: false,
     lastJoinedAt: '2026-11-16T10:00:00+00:00',
   });
   const rows = [story(3, 2), story(5, 0)];
-  const reply = (stories: FollowedStoryDto[]): FollowedStoriesResponseDto => ({
+  const reply = (stories: FollowedStoryWire[]): FollowedStoriesResponseDto => ({
     stories,
     nextBuildDueAt: null,
   });
@@ -35,7 +36,9 @@ describe('FollowedStoriesStore (#2128)', () => {
     return TestBed.inject(FollowedStoriesStore);
   }
 
-  const answering = (stories: FollowedStoryDto[] = rows) => jest.fn(() => of(reply(stories)));
+  const ids = (store: FollowedStoriesStore) => store.stories().map(({ id }) => id);
+
+  const answering = (stories: FollowedStoryWire[] = rows) => jest.fn(() => of(reply(stories)));
 
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-11-16T12:00:00Z') });
@@ -48,7 +51,50 @@ describe('FollowedStoriesStore (#2128)', () => {
 
     store.load();
 
-    expect(store.stories()).toEqual(rows);
+    expect(ids(store)).toEqual([3, 5]);
+  });
+
+  describe('the unread count (#2982)', () => {
+    const unread = (unreadEntryIds: number[]): FollowedStoryWire => ({
+      ...story(3),
+      unreadEntryIds,
+    });
+
+    it('falls in every story holding the entry as soon as it is read, and returns when the save fails', () => {
+      const store = setup({
+        followed: answering([unread([10, 11]), { ...story(5), unreadEntryIds: [11] }]),
+      });
+      const counts = () => store.stories().map(({ unreadCount }) => unreadCount);
+      store.load();
+      expect(counts()).toEqual([2, 1]);
+
+      store.markEntryRead(11);
+      expect(counts()).toEqual([1, 0]);
+
+      store.markEntryUnread(11);
+      expect(counts()).toEqual([2, 1]);
+    });
+
+    it('keeps an entry read while a load was out read once its answer lands', () => {
+      const pending = new Subject<FollowedStoriesResponseDto>();
+      const store = setup({ followed: () => pending });
+      store.load();
+
+      store.markEntryRead(10);
+      pending.next(reply([unread([10, 11])]));
+
+      expect(store.byId(3)?.unreadCount).toBe(1);
+    });
+
+    it("takes the server's word on an entry read before the load was sent", () => {
+      const store = setup({ followed: answering([unread([10])]) });
+      store.load();
+      store.markEntryRead(10);
+
+      store.load();
+
+      expect(store.byId(3)?.unreadCount).toBe(1);
+    });
   });
 
   describe('with Trending switched off (#2913)', () => {
@@ -74,7 +120,7 @@ describe('FollowedStoriesStore (#2128)', () => {
       TestBed.tick();
 
       expect(followed).toHaveBeenCalledTimes(1);
-      expect(store.stories()).toEqual(rows);
+      expect(ids(store)).toEqual([3, 5]);
     });
 
     it('drops the stories and the load on the wire once the reader switches Trending off', () => {
@@ -100,7 +146,7 @@ describe('FollowedStoriesStore (#2128)', () => {
     const store = setup({ followed: answering() });
     store.load();
 
-    expect(store.byId(5)).toEqual(rows[1]);
+    expect(store.byId(5)?.headline).toBe('Story 5');
     expect(store.byId(99)).toBeNull();
   });
 
@@ -159,7 +205,7 @@ describe('FollowedStoriesStore (#2128)', () => {
       store.reloadIfStale();
 
       expect(followed).toHaveBeenCalledTimes(2);
-      expect(store.stories()).toEqual(rows);
+      expect(ids(store)).toEqual([3, 5]);
     });
   });
 
@@ -220,7 +266,7 @@ describe('FollowedStoriesStore (#2128)', () => {
 
     store.load();
 
-    expect(store.stories()).toEqual(rows);
+    expect(ids(store)).toEqual([3, 5]);
   });
 
   describe('markOpened()', () => {
@@ -281,7 +327,7 @@ describe('FollowedStoriesStore (#2128)', () => {
   });
 
   describe('a load already out when the reader acts', () => {
-    function loadStillOut(afterwards: FollowedStoryDto[], api: Partial<TrendingApi>) {
+    function loadStillOut(afterwards: FollowedStoryWire[], api: Partial<TrendingApi>) {
       const stale = new Subject<FollowedStoriesResponseDto>();
       const followed = jest
         .fn()
@@ -513,7 +559,7 @@ describe('FollowedStoriesStore (#2128)', () => {
       store.unfollow(3);
 
       expect(unfollow).toHaveBeenCalledWith(3);
-      expect(store.stories()).toEqual([rows[1]]);
+      expect(ids(store)).toEqual([5]);
     });
 
     it('keeps the row on failure', () => {
@@ -525,7 +571,7 @@ describe('FollowedStoriesStore (#2128)', () => {
 
       store.unfollow(3);
 
-      expect(store.stories()).toEqual(rows);
+      expect(ids(store)).toEqual([3, 5]);
     });
   });
 });

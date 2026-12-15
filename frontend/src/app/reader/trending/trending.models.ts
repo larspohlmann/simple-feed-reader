@@ -45,17 +45,23 @@ export type StorySources = Pick<StoryCard, 'outletCount' | 'shareCount'>;
 export type StoryRef = Pick<StoryCard, 'id' | 'followed'>;
 
 /** A story the reader follows, as the sidebar lists it (#2128). */
-export interface FollowedStoryDto {
+/** The sidebar's view of a followed story; the store counts `unreadCount` from the wire's ids. */
+export interface FollowedStoryDto extends Omit<FollowedStoryWire, 'unreadEntryIds'> {
+  unreadCount: number;
+}
+
+export interface FollowedStoryWire {
   id: number;
   headline: string | null;
   /** Members that joined since the reader last opened the story. */
   newCount: number;
+  unreadEntryIds: number[];
   quiet: boolean;
   lastJoinedAt: string;
 }
 
 export interface FollowedStoriesResponseDto {
-  stories: FollowedStoryDto[];
+  stories: FollowedStoryWire[];
   nextBuildDueAt: string | null;
 }
 

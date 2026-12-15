@@ -57,6 +57,7 @@ function followedWith(followed: boolean): FollowedStoriesResponseDto {
     id: STORY_ID,
     headline: TITLE,
     newCount: 0,
+    unreadEntryIds: [],
     quiet: false,
     lastJoinedAt: '2026-11-18T07:00:00Z',
   };

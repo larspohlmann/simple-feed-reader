@@ -11,6 +11,7 @@ import { EntrySocialActs } from '../state/entry-social-acts';
 import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimistic-patches';
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
 import { Selection } from '../query/query';
@@ -43,6 +44,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
+  private readonly followedStories = inject(FollowedStoriesStore);
   private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly labels = inject(LabelsStore);
   private readonly routeState = inject(ReaderRouteState);
@@ -227,6 +229,7 @@ export class EntryStateActions implements EntryActionHandler {
     if (entry.isHidden) return {};
     this.subscriptions.markArticleRead(entry);
     this.savedSearches.markEntryRead(entry.id);
+    this.followedStories.markEntryRead(entry.id);
     return {
       onSaved: () => {
         this.subscriptions.reloadCountsQuietly();
@@ -235,6 +238,7 @@ export class EntryStateActions implements EntryActionHandler {
       onFailed: () => {
         this.subscriptions.markArticleUnread(entry);
         this.savedSearches.markEntryUnread(entry.id);
+        this.followedStories.markEntryUnread(entry.id);
       },
     };
   }

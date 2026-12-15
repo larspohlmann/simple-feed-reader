@@ -2,16 +2,26 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { cappedRows } from '../../../shared/row-limit';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { FollowedStoryDto } from '../../trending/trending.models';
 import { STORY_LIST_QUERY_PARAMS, storyListLink, storyRootState } from '../../trending/story';
+import { SidebarFollowedBellComponent } from './sidebar-followed-bell.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
+import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
 /** The sidebar's "Followed stories" card (#2128): one row per followed Trending story, in the server's order. */
 @Component({
   selector: 'app-sidebar-followed-stories',
-  imports: [RouterLink, TranslocoPipe, IconComponent, SidebarRowMenuComponent],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    IconComponent,
+    SidebarFollowedBellComponent,
+    SidebarRowMenuComponent,
+    SidebarShowMoreComponent,
+  ],
   templateUrl: './sidebar-followed-stories.component.html',
   styleUrl: './sidebar-followed-stories.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,8 +40,16 @@ export class SidebarFollowedStoriesComponent {
   protected readonly newTotal = computed(() =>
     this.stories().reduce((sum, story) => sum + story.newCount, 0),
   );
+  protected readonly unreadTotal = computed(() =>
+    this.stories().reduce((sum, story) => sum + story.unreadCount, 0),
+  );
+  protected readonly storyList = cappedRows({
+    rows: this.stories,
+    isPinned: (story) => story.id === this.activeStoryId(),
+  });
 
   toggle(): void {
     this.expanded.update((open) => !open);
+    this.storyList.collapse();
   }
 }

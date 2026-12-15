@@ -1,0 +1,18 @@
+@use '../../../theme/count-badge';
+
+:host {
+  --icon-lead-self: var(--icon-md);
+
+  position: relative;
+}
+
+.badge {
+  @include count-badge.disc(calc(var(--icon-sm) - var(--space-0)));
+
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--space-1));
+
+  // Anchored at its end, so a wide count grows over the bell and never over the title.
+  right: calc(-1 * var(--space-1));
+}

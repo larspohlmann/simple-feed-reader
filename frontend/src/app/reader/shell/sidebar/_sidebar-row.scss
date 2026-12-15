@@ -142,7 +142,7 @@
 
   @include icon-lead.fixed-row-slots(
     var(--row-box),
-    '> .lead, > app-icon, > .nav > .lead, > .nav > app-icon, > .section-link > app-icon',
+    '> .lead, > app-icon, > .nav > .lead, > .nav > app-icon, > .section-link > .lead, > .section-link > app-icon',
     '> .name, > .label, > .nav > .name, > .nav > .label, > .section-link > .label',
     $gap: var(--row-gap)
   );
@@ -229,6 +229,7 @@
   .active .count,
   .active > app-icon,
   .folder-head.current .section-count,
+  .folder-head.current .section-link > .lead,
   .folder-head.current .section-link > app-icon {
     color: var(--accent);
   }
@@ -442,6 +443,7 @@
     padding-left: var(--icon-lead-space);
   }
 
+  .folder-head:not(.current) .section-link > .lead,
   .folder-head:not(.current) .section-link > app-icon {
     color: var(--text-muted);
   }

@@ -19,6 +19,7 @@ import { ReaderApi } from '../reader-api';
 import { SocialPostApi } from '../social-post-api';
 import { Selection } from '../query/query';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
@@ -47,6 +48,7 @@ interface Collaborators {
   subscriptions: object;
   routeState: object;
   savedSearches?: object;
+  followedStories?: object;
   toast?: object;
   rows?: object;
   socialActs?: object;
@@ -77,6 +79,13 @@ function createActions(collaborators: Collaborators): EntryStateActions {
       { provide: SubscriptionsStore, useValue: collaborators.subscriptions },
       provideTrendingUnopenedStub(badge),
       { provide: SavedSearchesStore, useValue: collaborators.savedSearches ?? {} },
+      {
+        provide: FollowedStoriesStore,
+        useValue: collaborators.followedStories ?? {
+          markEntryRead: jest.fn(),
+          markEntryUnread: jest.fn(),
+        },
+      },
       { provide: ReaderRouteState, useValue: collaborators.routeState },
       { provide: ToastService, useValue: collaborators.toast ?? { show: jest.fn() } },
       { provide: ArticlePostActions, useValue: {} },
@@ -118,6 +127,7 @@ describe('EntryStateActions liking (#1600)', () => {
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
+        { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
           provide: ReaderRouteState,
@@ -230,6 +240,7 @@ describe('EntryStateActions opening', () => {
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
+        { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
           provide: ReaderRouteState,
@@ -251,6 +262,7 @@ describe('EntryStateActions opening', () => {
 });
 
 describe('EntryStateActions reading counts (#1679)', () => {
+  const followedStories = { markEntryRead: jest.fn(), markEntryUnread: jest.fn() };
   const markArticleRead = jest.fn();
   const markArticleUnread = jest.fn();
   const reloadCountsQuietly = jest.fn();
@@ -275,11 +287,21 @@ describe('EntryStateActions reading counts (#1679)', () => {
         reloadCountsQuietly,
       },
       savedSearches: { markEntryRead: jest.fn(), markEntryUnread: jest.fn() },
+      followedStories,
       routeState: { openEntryId, openEntry, selection: () => ({ kind: 'all' }) },
     });
   });
 
   const outcome = (call = 0): StateSaveOutcome => setState.mock.calls[call][2] ?? {};
+
+  it('takes a read entry out of the followed stories’ unread counts, and a failed save puts it back (#2982)', () => {
+    actions.toggleRead(anEntry({ id: 41 }));
+
+    expect(followedStories.markEntryRead).toHaveBeenCalledWith(41);
+    expect(followedStories.markEntryUnread).not.toHaveBeenCalled();
+    outcome().onFailed?.(aProblem);
+    expect(followedStories.markEntryUnread).toHaveBeenCalledWith(41);
+  });
 
   it('ticking an unread entry reads the article, and a failed save puts it back', () => {
     const entry = anEntry();
@@ -629,6 +651,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
+        { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
           provide: ReaderRouteState,
@@ -694,6 +717,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
+        { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
           provide: ReaderRouteState,
@@ -760,6 +784,7 @@ describe('EntryStateActions voting (#2218)', () => {
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
+        { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
           provide: ReaderRouteState,
@@ -1104,6 +1129,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
+        { provide: FollowedStoriesStore, useValue: {} },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId: signal(null), openEntry: signal(null) },
@@ -1332,6 +1358,7 @@ describe('EntryStateActions retrying a failed favorite from the banner (#2587)',
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
+        { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: { reload: jest.fn() } },
         {
           provide: ReaderRouteState,

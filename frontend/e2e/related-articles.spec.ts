@@ -436,6 +436,7 @@ test.describe('Related articles (#2919)', () => {
                   id: STORY_ID,
                   headline: 'The harbour bridge story',
                   newCount: 0,
+                  unreadEntryIds: [],
                   quiet: false,
                   lastJoinedAt: '2026-08-01T12:00:00+00:00',
                 },
