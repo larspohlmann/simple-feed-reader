@@ -518,7 +518,8 @@ need an `::after` of its own. A clipped see-through element takes `filled` with
 the fill of the surface it sits on (organise's `.seg`, add-feed's
 `.preview-rows`), and so does an `<input>`, which renders no `::after` (the
 colour field's `.picker`, the global field rule). `<app-segmented-choice>` sits on
-varying surfaces, so it dropped its clip and rounds its end buttons instead. An
+varying surfaces, so it dropped its clip and rounds its end buttons instead; it also drops the
+host border, so the rim paints over the fill and no gap opens at fractional zoom (#2985). An
 element with a translucent fill or border (the loading card's fill, the toast's
 40%-accent border) rings too: under `filled` the rim layer would show through a
 translucent fill.
