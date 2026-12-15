@@ -59,16 +59,9 @@ describe('PageScrollHost', () => {
       expect(leadingHost().scrollTop).toBe(0);
     });
 
-    it('scrolls to and measures past its lead', () => {
+    it('measures past its lead', () => {
       Object.defineProperty(root, 'scrollHeight', { value: 5000, configurable: true });
-      const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-      const host = leadingHost();
-
-      host.scrollTo({ top: 0, behavior: 'smooth' });
-
-      expect(scrollTo).toHaveBeenCalledWith({ top: 96, behavior: 'smooth' });
-      expect(announced).toEqual([96]);
-      expect(host.scrollHeight).toBe(4904);
+      expect(leadingHost().scrollHeight).toBe(4904);
       delete (root as unknown as { scrollHeight?: number }).scrollHeight;
     });
   });
@@ -99,12 +92,6 @@ describe('PageScrollHost', () => {
     expect(pageHost().scrollPaddingTop()).toBe(96);
     content.style.scrollPaddingTop = '';
     content.remove();
-  });
-
-  it('scrolls the window', () => {
-    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-    pageHost().scrollTo({ top: 0, behavior: 'smooth' });
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
   });
 
   it('listens to window scrolls until removed', () => {
@@ -160,18 +147,15 @@ describe('PageScrollHost', () => {
     });
 
     it('moves its pin on a write and leaves the page to the layer above', () => {
-      const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
       const layer = new PageLayer(element);
       const host = layerHost(layer);
       layer.pinAt(1200);
       page.top = 300;
 
       host.scrollTop = 900;
-      host.scrollTo({ top: 800, behavior: 'smooth' });
 
-      expect(layer.pinnedTop).toBe(800);
+      expect(layer.pinnedTop).toBe(900);
       expect(page.top).toBe(300);
-      expect(scrollTo).not.toHaveBeenCalled();
     });
 
     it('is the page again once unpinned', () => {

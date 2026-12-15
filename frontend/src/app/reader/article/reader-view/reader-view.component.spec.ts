@@ -44,7 +44,12 @@ import {
   installMockResizeObserver,
   resizeTo,
 } from '../../../../testing/resize-observer-testing';
-import { scrollerOf, stubCssEscape, trackScrollTop } from '../../../../testing/scroll-testing';
+import {
+  scrollerOf,
+  spyOnSpringJump,
+  stubCssEscape,
+  trackScrollTop,
+} from '../../../../testing/scroll-testing';
 import { longArticleHtml, settleContent } from '../../../../testing/article-page-testing';
 import {
   MockIntersectionObserver,
@@ -233,6 +238,8 @@ function stubComments(state: Signal<CommentsState>): void {
 
 describe('ReaderViewComponent', () => {
   let imageProxy: { recover: jest.Mock<Promise<ProxyOutcome>, [HTMLImageElement]> };
+
+  afterEach(() => jest.restoreAllMocks());
 
   beforeEach(() => {
     imageProxy = { recover: jest.fn().mockResolvedValue('failed') };
@@ -963,11 +970,9 @@ describe('ReaderViewComponent', () => {
       const button = host.querySelector('app-to-top-button button') as HTMLButtonElement;
       expect(button).not.toBeNull();
 
-      const scroller = scrollerOf(fixture);
-      const scrollTo = jest.fn();
-      scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo;
+      const springJump = spyOnSpringJump();
       button.click();
-      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+      expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 0);
     });
 
     it('hides again when scrolled back near the top', () => {
@@ -989,8 +994,7 @@ describe('ReaderViewComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
       scrollArticleTo(fixture, 900);
       fixture.detectChanges();
-      const scroller = scrollerOf(fixture);
-      scroller.scrollTo = jest.fn() as unknown as typeof scroller.scrollTo;
+      spyOnSpringJump();
 
       (host.querySelector('app-to-top-button button') as HTMLButtonElement).click();
 
@@ -1660,8 +1664,7 @@ describe('ReaderViewComponent', () => {
     const computedStyle = jest
       .spyOn(window, 'getComputedStyle')
       .mockReturnValue({ scrollPaddingTop: '120px' } as CSSStyleDeclaration);
-    const scrollTo = jest.fn();
-    scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo;
+    const springJump = spyOnSpringJump();
     const restoreCss = stubCssEscape();
 
     try {
@@ -1674,38 +1677,7 @@ describe('ReaderViewComponent', () => {
       restoreCss();
     }
 
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 580 }));
-  });
-
-  it('dips the article on the spring once a contents jump lands (#2935)', async () => {
-    const fixture = mount(entryWithBody('<h2>A</h2><p>a</p><h2>B</h2><p>b</p><h2>C</h2><p>c</p>'));
-    await Promise.resolve();
-    fixture.detectChanges();
-    const scroller = scrollerOf(fixture);
-    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 3000 });
-    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 });
-    const heading = scroller.querySelector('.content h2:last-of-type') as HTMLElement;
-    heading.getBoundingClientRect = () => ({ top: 700 }) as DOMRect;
-    scroller.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
-    scroller.scrollTo = jest.fn() as unknown as typeof scroller.scrollTo;
-    const reader = scroller.querySelector('.reader') as HTMLElement;
-    const animate = jest.fn();
-    reader.animate = animate;
-    const restoreCss = stubCssEscape();
-
-    try {
-      const element = fixture.nativeElement as HTMLElement;
-      element.querySelector<HTMLButtonElement>('.reader-panel__toggle')!.click();
-      fixture.detectChanges();
-      element.querySelector<HTMLButtonElement>('.toc-list li:last-child button')!.click();
-    } finally {
-      restoreCss();
-    }
-    expect(animate).not.toHaveBeenCalled();
-    scroller.scrollTop = 700;
-    scroller.dispatchEvent(new Event('scroll'));
-
-    expect(animate).toHaveBeenCalledTimes(1);
+    expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 580);
   });
 
   describe('full-screen toolbar hide-on-scroll', () => {
@@ -2366,8 +2338,7 @@ describe('ReaderViewComponent', () => {
         const computedStyle = jest
           .spyOn(window, 'getComputedStyle')
           .mockReturnValue({ scrollPaddingTop: '120px' } as CSSStyleDeclaration);
-        const scrollTo = jest.fn();
-        scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo;
+        const springJump = spyOnSpringJump();
 
         const link = discussionLink(fixture)!;
         const click = new MouseEvent('click', { cancelable: true });
@@ -2376,7 +2347,7 @@ describe('ReaderViewComponent', () => {
 
         expect(link.getAttribute('href')).toBe('#comments');
         expect(click.defaultPrevented).toBe(true);
-        expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 780 }));
+        expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 780);
       });
 
       it.each([

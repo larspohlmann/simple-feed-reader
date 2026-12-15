@@ -280,6 +280,9 @@
     0
   );
 
+  /* The impulse's speed as it leaves rest, in depths per second; a jump arrives at it (#2970). */
+  --spring-impulse-launch: 41.4;
+
   /* spring(1400, 60): firmer and quicker, 1.5 % overshoot, for rows gliding up into a closed gap (#2948). */
   --spring-glide: linear(
     0,
@@ -395,6 +398,7 @@
     --spring-panel-duration: 0.28s;
     --spring-glide: cubic-bezier(0.22, 1, 0.36, 1);
     --spring-glide-duration: 0.28s;
+    --spring-impulse-launch: 0;
   }
 }
 

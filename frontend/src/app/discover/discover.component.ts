@@ -19,8 +19,7 @@ import { IconComponent } from '../shared/icon/icon.component';
 import { TagGlyphComponent } from '../shared/tag-glyph/tag-glyph.component';
 import { OverlayPanelComponent } from '../shared/overlay-panel/overlay-panel.component';
 import { ScrollHosts } from '../shared/scroll-host/scroll-hosts.service';
-import { bounceOnArrival } from '../shared/scroll-host/scroll-landing';
-import { prefersReducedMotion } from '../core/reduced-motion';
+import { SpringJump } from '../shared/scroll-host/spring-jump.service';
 import { SubscriptionsStore } from '../reader/state/subscriptions.store';
 import { TagsStore } from '../reader/state/tags.store';
 import { ActiveCategory } from './active-category';
@@ -48,7 +47,7 @@ const JUMP_SETTLE_MS = 700;
     CategoryChipsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CatalogSelection, ActiveCategory],
+  providers: [CatalogSelection, ActiveCategory, SpringJump],
   templateUrl: './discover.component.html',
   styleUrl: './discover.component.scss',
 })
@@ -77,8 +76,7 @@ export class DiscoverComponent implements OnDestroy {
   private readonly sectionList = viewChild<ElementRef<HTMLElement>>('sectionList');
   private readonly panel = viewChild.required(OverlayPanelComponent);
   private readonly scrollHosts = inject(ScrollHosts);
-  private readonly reduceMotion = prefersReducedMotion();
-  private stopLanding: () => void = () => undefined;
+  private readonly springJump = inject(SpringJump);
   private observer: IntersectionObserver | null = null;
   private settleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -147,7 +145,6 @@ export class DiscoverComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.observer?.disconnect();
     if (this.settleTimer) clearTimeout(this.settleTimer);
-    this.stopLanding();
   }
 
   onJump(categoryId: number): void {
@@ -165,10 +162,8 @@ export class DiscoverComponent implements OnDestroy {
     const scroller = this.scrollHosts.forElement(this.panel().body().nativeElement);
     const top =
       scroller.toContentY(section.getBoundingClientRect().top) - scroller.scrollPaddingTop();
-    scroller.scrollTo({ top, behavior: this.reduceMotion ? 'auto' : 'smooth' });
-    this.stopLanding();
     const list = this.sectionList()?.nativeElement;
-    if (list && !this.reduceMotion) this.stopLanding = bounceOnArrival(scroller, list, top);
+    if (list) this.springJump.start(scroller, list, top);
   }
 
   onSkip(): void {

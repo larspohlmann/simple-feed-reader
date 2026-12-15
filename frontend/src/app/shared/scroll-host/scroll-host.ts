@@ -6,7 +6,6 @@ export interface ScrollHost {
   scrollTop: number;
   readonly clientHeight: number;
   readonly scrollHeight: number;
-  scrollTo(options: ScrollToOptions): void;
   viewportTop(): number;
   /** A viewport y as an offset in the scrolled content. */
   toContentY(viewportY: number): number;
@@ -46,10 +45,6 @@ export class ElementScrollHost implements ScrollHost {
 
   get scrollHeight(): number {
     return this.content.scrollHeight;
-  }
-
-  scrollTo(options: ScrollToOptions): void {
-    this.content.scrollTo(options);
   }
 
   viewportTop(): number {
