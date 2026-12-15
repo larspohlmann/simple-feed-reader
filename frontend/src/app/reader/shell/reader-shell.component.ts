@@ -180,10 +180,9 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly listOrder = inject(ListOrderService);
   protected readonly listPreferences = inject(ListPreferences);
   protected readonly routeList = inject(ListContext);
-  protected readonly routeState = inject(ReaderRouteState);
+  private readonly routeState = inject(ReaderRouteState);
   readonly selection = this.routeState.selection;
   readonly entryId = this.routeState.entryId;
-  readonly openEntry = this.routeState.openEntry;
   protected readonly articleLayers = inject(ArticleLayers);
   readonly heading = inject(ListHeading);
   readonly entryActions = inject(EntryStateActions);

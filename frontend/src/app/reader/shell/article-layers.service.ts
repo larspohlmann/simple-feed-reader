@@ -24,8 +24,8 @@ interface LayerBase {
   readonly returnsTo: ArticleReturn;
 }
 
-export type EntryLayer = LayerBase & { readonly kind: 'entry'; readonly entry: EntryDto };
-export type LinkLayer = LayerBase & {
+type EntryLayer = LayerBase & { readonly kind: 'entry'; readonly entry: EntryDto };
+type LinkLayer = LayerBase & {
   readonly kind: 'link';
   readonly target: SignedUrl;
   readonly card: LinkCardDto | null;
