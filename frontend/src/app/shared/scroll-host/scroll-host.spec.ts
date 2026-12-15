@@ -47,15 +47,6 @@ describe('ElementScrollHost', () => {
     expect(new ElementScrollHost(element, inZone).toContentY(100)).toBe(344);
   });
 
-  it('delegates scrollTo to the element at call time', () => {
-    const element = document.createElement('div');
-    const host = new ElementScrollHost(element, inZone);
-    const scrollTo = jest.fn();
-    element.scrollTo = scrollTo as unknown as typeof element.scrollTo;
-    host.scrollTo({ top: 0, behavior: 'auto' });
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
-  });
-
   it('listens to element scroll events until removed', () => {
     const element = document.createElement('div');
     const listener = jest.fn();

@@ -7,6 +7,7 @@ import {
   restorePageScroll,
   scrollerOf,
   trackPageScrollTop,
+  spyOnSpringJump,
 } from '../../../../testing/scroll-testing';
 import { installMockResizeObserver, resizeTo } from '../../../../testing/resize-observer-testing';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
@@ -81,6 +82,8 @@ class PageLayerHostComponent {
 describe('ArticleLayerComponent', () => {
   let fixture: ComponentFixture<LayerHostComponent>;
   let element: HTMLElement;
+
+  afterEach(() => jest.restoreAllMocks());
 
   beforeEach(() => {
     installMockResizeObserver();
@@ -267,9 +270,7 @@ describe('ArticleLayerComponent', () => {
   });
 
   it('jumps to the top and lands focus on the heading it is given', () => {
-    const scroller = scrollerOf(fixture);
-    const scrollToSpy = jest.fn();
-    scroller.scrollTo = scrollToSpy as unknown as typeof scroller.scrollTo;
+    const springJump = spyOnSpringJump();
     const heading = document.createElement('h1');
     heading.tabIndex = -1;
     document.body.appendChild(heading);
@@ -278,25 +279,13 @@ describe('ArticleLayerComponent', () => {
 
     layer.scrollToTop(heading);
 
-    expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    expect(springJump).toHaveBeenCalledWith(
+      expect.objectContaining({ content: scrollerOf(fixture) }),
+      element.querySelector('.reader'),
+      0,
+    );
     expect(document.activeElement).toBe(heading);
     heading.remove();
-  });
-  it('dips the article on the spring once the jump lands at the top (#2932)', () => {
-    scrollTo(1200);
-    const reader = element.querySelector('.reader') as HTMLElement;
-    const animate = jest.fn();
-    reader.animate = animate;
-    const scroller = scrollerOf(fixture);
-    scroller.scrollTo = jest.fn() as unknown as typeof scroller.scrollTo;
-    const layer = fixture.debugElement.query(By.directive(ArticleLayerComponent))
-      .componentInstance as ArticleLayerComponent;
-
-    layer.scrollToTop(undefined);
-    expect(animate).not.toHaveBeenCalled();
-    scrollTo(0);
-
-    expect(animate).toHaveBeenCalledTimes(1);
   });
 });
 

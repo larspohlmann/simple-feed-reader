@@ -50,6 +50,7 @@ import { closeLeavingGaps } from './gap-close';
 import { ListReadingFocus } from './list-reading-focus';
 import { EstimatedListBottom } from './estimated-list-bottom';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { SpringJump } from '../../../shared/scroll-host/spring-jump.service';
 import { ScrollHosts } from '../../../shared/scroll-host/scroll-hosts.service';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
@@ -65,7 +66,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
 
 @Component({
   selector: 'app-entry-list',
-  providers: [ListAutoplayCoordinator, UnlockedVideoElements, NearViewportMedia],
+  providers: [ListAutoplayCoordinator, UnlockedVideoElements, NearViewportMedia, SpringJump],
   imports: [
     NgTemplateOutlet,
     TranslocoPipe,
@@ -322,7 +323,6 @@ export class EntryListComponent {
     selection: this.selection,
     loading: this.loading,
     layout: this.layout,
-    reduceMotion: this.reduceMotion,
     onReloaded: () => this.content.clearHidden(),
   });
 

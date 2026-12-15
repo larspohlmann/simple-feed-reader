@@ -50,6 +50,15 @@ describe('spring easing', () => {
     expect(tokens()).toContain(`--spring-impulse: ${SPRING_380_26_IMPULSE};`);
   });
 
+  it('declares the speed the impulse of spring(380, 26) leaves rest at (#2970)', () => {
+    const decay = 26 / 2;
+    const frequency = Math.sqrt(380 - decay ** 2);
+    const peakAt = Math.atan(frequency / decay) / frequency;
+    const peakPerUnitSpeed = (Math.exp(-decay * peakAt) * Math.sin(frequency * peakAt)) / frequency;
+
+    expect(tokens()).toContain(`--spring-impulse-launch: ${(1 / peakPerUnitSpeed).toFixed(1)};`);
+  });
+
   it('declares the spring(700, 40) a sliding panel takes as --spring-panel (#2966)', () => {
     expect(tokens()).toContain(`--spring-panel: ${SPRING_700_40}; --spring-panel-duration: 0.32s;`);
   });
@@ -65,7 +74,8 @@ describe('spring easing', () => {
       '@supports not (transition-timing-function: linear(0, 1)) { :root { ' +
         '--spring: cubic-bezier(0.22, 1, 0.36, 1); --spring-duration: 0.28s; ' +
         '--spring-panel: cubic-bezier(0.22, 1, 0.36, 1); --spring-panel-duration: 0.28s; ' +
-        '--spring-glide: cubic-bezier(0.22, 1, 0.36, 1); --spring-glide-duration: 0.28s; } }',
+        '--spring-glide: cubic-bezier(0.22, 1, 0.36, 1); --spring-glide-duration: 0.28s; ' +
+        '--spring-impulse-launch: 0; } }',
     );
   });
 

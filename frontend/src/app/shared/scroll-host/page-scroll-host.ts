@@ -44,20 +44,6 @@ export class PageScrollHost implements ScrollHost {
     return this.scrollingElement.scrollHeight - this.lead;
   }
 
-  scrollTo(options: ScrollToOptions): void {
-    if (options.top === undefined) {
-      if (!this.held()) this.view.scrollTo(options);
-      return;
-    }
-    const top = options.top + this.lead;
-    if (this.held()) {
-      this.pageTop = top;
-      return;
-    }
-    this.announceWrite(top);
-    this.view.scrollTo({ ...options, top });
-  }
-
   viewportTop(): number {
     return 0;
   }

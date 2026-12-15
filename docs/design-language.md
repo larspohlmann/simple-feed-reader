@@ -596,12 +596,14 @@ instead: `spring(700, 40)`, 2.7 % overshoot, settled in `0.32s` (#2963, #2966). 
   card, clear of `--loading-overlay-top` and `--loading-overlay-bottom` (#2963). A list
   insets it at `list-chrome.$header-edge`, the header's current lower edge, not
   `$header-clear`, which reserves the tallest header and left the card low on a scrolled phone.
-- **A smooth jump lands on the spring (#2932, #2935):** back to top, a contents or
-  related-articles jump in an article, a category jump on Discover. The scroll stays the
-  browser's native smooth scroll, whose curve CSS cannot set. When it arrives,
-  `bounceOnArrival()` (`shared/scroll-host/scroll-landing.ts`) dips the content by
-  `--space-5` on `--spring-impulse`, the way it was travelling: the same spring struck
-  from rest, which ends where it began.
+- **A smooth jump runs into the spring as one motion (#2932, #2935, #2970):** back to top, a
+  contents or related-articles jump in an article, a category jump on Discover. `SpringJump`
+  (`shared/scroll-host/spring-jump.service.ts`, provided by the component that jumps) drives the
+  scroll itself, 0.3 to 0.6s by distance, and arrives at the speed `--spring-impulse` launches
+  with; the content then dips by `--space-5`, the way it was travelling, and returns to where it
+  began. A short jump arrives slower and dips less. Never pair the spring with the browser's
+  native smooth scroll: that brakes to a stop, so the dip reads as a kick. Wheel, pointer or key
+  input stops the jump.
 - **Does not spring:** exits (a leaving panel or row must not bounce itself, and the
   list's close animations are timed against each other), motion that follows
   the scroll (`--bar-slide`), progress bars, colour and background fades, and
