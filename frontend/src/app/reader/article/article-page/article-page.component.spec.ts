@@ -72,6 +72,8 @@ describe('ArticlePageComponent', () => {
   const offline = signal(false);
   const mode = signal<OfflineMode>('automatic');
 
+  afterEach(() => jest.restoreAllMocks());
+
   beforeEach(() => {
     offline.set(false);
     mode.set('automatic');
@@ -457,6 +459,5 @@ describe('ArticlePageComponent', () => {
     }
 
     expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 700);
-    springJump.mockRestore();
   });
 });

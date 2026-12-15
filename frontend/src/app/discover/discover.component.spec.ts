@@ -105,6 +105,7 @@ describe('DiscoverComponent', () => {
   });
 
   afterEach(() => http.verify());
+  afterEach(() => jest.restoreAllMocks());
 
   /** Every visit fetches afresh, so a test needing a different catalog mounts its own component. */
   const mountWith = (catalog: {
@@ -247,7 +248,6 @@ describe('DiscoverComponent', () => {
       element.querySelector('main.sections'),
       600,
     );
-    springJump.mockRestore();
   });
 
   it('wires the scroll-spy to the sections that render after the catalog loads', () => {

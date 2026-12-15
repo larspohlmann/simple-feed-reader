@@ -114,7 +114,7 @@ export class ArticleLayerComponent {
 
   scrollToTop(heading: HTMLElement | undefined): void {
     this.jumpTo(0);
-    // The unmounting button would drop focus to <body>; without preventScroll focus() cancels the scroll.
+    // The unmounting button would drop focus to <body>.
     heading?.focus({ preventScroll: true });
   }
 

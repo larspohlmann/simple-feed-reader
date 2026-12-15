@@ -7,9 +7,6 @@ const SHORTEST_JUMP_MS = 300;
 const LONGEST_JUMP_MS = 600;
 const JUMP_MS_PER_PX = 0.06;
 
-/** How fast `--spring-impulse` leaves rest: dip depths per millisecond, from spring(380, 26). */
-const IMPULSE_LAUNCH_RATE = 0.0414;
-
 /** Arriving at up to this multiple of its average speed, a jump never has to brake and speed up again. */
 const FASTEST_ARRIVAL = 1.5;
 
@@ -43,7 +40,7 @@ export class SpringJump {
   start(scroller: ScrollHost, content: HTMLElement, destination: number): void {
     this.stop();
     if (this.reduceMotion) {
-      scroller.scrollTo({ top: destination, behavior: 'auto' });
+      scroller.scrollTop = destination;
       return;
     }
     const jump = this.planJump(scroller, content, destination);
@@ -75,17 +72,12 @@ export class SpringJump {
       SHORTEST_JUMP_MS + Math.abs(distance) * JUMP_MS_PER_PX,
       LONGEST_JUMP_MS,
     );
+    const style = getComputedStyle(content);
     const speed = Math.min(
-      this.fullDipDepth(content) * IMPULSE_LAUNCH_RATE,
+      parseFloat(style.getPropertyValue('--space-5')) * launchRate(style),
       (FASTEST_ARRIVAL * Math.abs(distance)) / duration,
     );
     return { from, distance, duration, arrivalSpeed: Math.sign(distance) * speed };
-  }
-
-  /** 0 where the browser cannot play the spring: the jump then brakes to a stop. */
-  private fullDipDepth(content: HTMLElement): number {
-    if (!this.view.CSS.supports('transition-timing-function', 'linear(0, 1)')) return 0;
-    return parseFloat(this.view.getComputedStyle(content).getPropertyValue('--space-5'));
   }
 
   private run(jump: Jump, scroller: ScrollHost, content: HTMLElement): void {
@@ -103,6 +95,11 @@ export class SpringJump {
   }
 }
 
+/** How fast `--spring-impulse` leaves rest, in dip depths per millisecond; 0 where the browser cannot play it. */
+function launchRate(style: CSSStyleDeclaration): number {
+  return parseFloat(style.getPropertyValue('--spring-impulse-launch')) / 1000;
+}
+
 /** A cubic from rest at `from` to `arrivalSpeed` at the destination. */
 function positionAt(jump: Jump, elapsed: number): number {
   const progress = elapsed / jump.duration;
@@ -115,7 +112,7 @@ function positionAt(jump: Jump, elapsed: number): number {
 function dipOnSpring(content: HTMLElement, speed: number, arrivedAt: number): void {
   if (speed === 0) return;
   const style = getComputedStyle(content);
-  const depth = -speed / IMPULSE_LAUNCH_RATE;
+  const depth = -speed / launchRate(style);
   const dip = content.animate(
     [{ transform: 'translateY(0)' }, { transform: `translateY(${depth}px)` }],
     {

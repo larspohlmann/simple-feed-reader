@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { settleAnimations } from './support/animations';
 import { STUB_PROFILE } from './support/auth';
 import { entryWire, stubEntryStates, stubOneArticle, stubOneFeedReader } from './support/reader';
 import { scrollPageTo } from './support/scroll';
@@ -25,23 +26,11 @@ interface DiscBox {
   bottom: number;
 }
 
-/** Waits out every finite animation on the page: the discs' entrance, the article's slide-in. */
-function settled(page: Page): Promise<unknown> {
-  return page.evaluate(() =>
-    Promise.allSettled(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-        .map((animation) => animation.finished),
-    ),
-  );
-}
-
 /** Each disc's distance to the viewport's left, right and bottom edges. */
 async function discAt(page: Page, selector: string): Promise<DiscBox> {
   const disc = page.locator(selector);
   await expect(disc).toBeVisible();
-  await settled(page);
+  await settleAnimations(page.locator('html'));
   return disc.evaluate((element) => {
     const box = element.getBoundingClientRect();
     return {
@@ -75,7 +64,7 @@ async function openScrolledArticle(page: Page): Promise<void> {
   await page.goto('/?subscription=1');
   await page.getByText('Fixture entry 1', { exact: true }).click();
   await expect(page.locator('app-reader-view .content p').last()).toBeAttached();
-  await settled(page);
+  await settleAnimations(page.locator('html'));
   await scrollPageTo(page, 1200);
   // The corner actions fade on a scroll down (#2684); a reader's scroll back up shows them.
   const cornerActions = page.locator('app-reader-view .corner-actions');

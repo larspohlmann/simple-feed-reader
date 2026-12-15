@@ -239,6 +239,8 @@ function stubComments(state: Signal<CommentsState>): void {
 describe('ReaderViewComponent', () => {
   let imageProxy: { recover: jest.Mock<Promise<ProxyOutcome>, [HTMLImageElement]> };
 
+  afterEach(() => jest.restoreAllMocks());
+
   beforeEach(() => {
     imageProxy = { recover: jest.fn().mockResolvedValue('failed') };
     localStorage.clear();
@@ -971,7 +973,6 @@ describe('ReaderViewComponent', () => {
       const springJump = spyOnSpringJump();
       button.click();
       expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 0);
-      springJump.mockRestore();
     });
 
     it('hides again when scrolled back near the top', () => {
@@ -993,10 +994,9 @@ describe('ReaderViewComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
       scrollArticleTo(fixture, 900);
       fixture.detectChanges();
-      const springJump = spyOnSpringJump();
+      spyOnSpringJump();
 
       (host.querySelector('app-to-top-button button') as HTMLButtonElement).click();
-      springJump.mockRestore();
 
       expect(document.activeElement).toBe(host.querySelector('h1.title'));
     });
@@ -1678,7 +1678,6 @@ describe('ReaderViewComponent', () => {
     }
 
     expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 580);
-    springJump.mockRestore();
   });
 
   describe('full-screen toolbar hide-on-scroll', () => {
@@ -2349,7 +2348,6 @@ describe('ReaderViewComponent', () => {
         expect(link.getAttribute('href')).toBe('#comments');
         expect(click.defaultPrevented).toBe(true);
         expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 780);
-        springJump.mockRestore();
       });
 
       it.each([

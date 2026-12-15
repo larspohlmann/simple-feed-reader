@@ -149,9 +149,7 @@ export class ListScrollState {
     // user's jump has to win.
     this.cancelSettle();
     this.springJump.start(scroller, scroller.content, 0);
-    // Say the bar is expanded now rather than waiting for a scroll event: the
-    // tap expands it immediately instead of ~300ms later, and an interrupted
-    // scroll gesture (wheel/touch — see cancelSettle) may never reach 0 at all.
+    // Expand the bar now: a jump the user interrupts may never reach 0.
     this.collapsed.set(false);
     // `lastScrollTop` deliberately keeps its pre-jump value — zeroing it would
     // read the smooth scroll's first event as a large scroll down and re-collapse

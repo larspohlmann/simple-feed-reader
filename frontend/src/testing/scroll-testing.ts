@@ -56,7 +56,7 @@ export class ElementBackedScrollHosts extends ScrollHosts {
   }
 }
 
-/** Records the jumps a component asks for: jsdom has neither layout nor `CSS.supports`. */
+/** Records the jumps a component asks for: jsdom does no layout. */
 export function spyOnSpringJump(): jest.SpyInstance<void, Parameters<SpringJump['start']>> {
   return jest.spyOn(SpringJump.prototype, 'start').mockImplementation();
 }

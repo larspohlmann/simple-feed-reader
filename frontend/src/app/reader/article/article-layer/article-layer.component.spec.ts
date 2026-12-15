@@ -83,6 +83,8 @@ describe('ArticleLayerComponent', () => {
   let fixture: ComponentFixture<LayerHostComponent>;
   let element: HTMLElement;
 
+  afterEach(() => jest.restoreAllMocks());
+
   beforeEach(() => {
     installMockResizeObserver();
     TestBed.configureTestingModule({
@@ -284,7 +286,6 @@ describe('ArticleLayerComponent', () => {
     );
     expect(document.activeElement).toBe(heading);
     heading.remove();
-    springJump.mockRestore();
   });
 });
 
