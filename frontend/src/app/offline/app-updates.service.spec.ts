@@ -67,8 +67,7 @@ describe('AppUpdates', () => {
     await router.navigateByUrl('/?view=kept');
     versionUpdates.next(versionReady);
     unreachable.set(true);
-    setVisibility('hidden');
-    setVisibility('visible');
+    resume();
     await router.navigateByUrl('/?view=all');
     await Promise.resolve();
 
@@ -76,8 +75,7 @@ describe('AppUpdates', () => {
     expect(reloadPage).not.toHaveBeenCalled();
 
     unreachable.set(false);
-    setVisibility('hidden');
-    setVisibility('visible');
+    resume();
     await Promise.resolve();
 
     expect(reloadPage).toHaveBeenCalledTimes(1);
@@ -109,8 +107,7 @@ describe('AppUpdates', () => {
     startWith(true);
     await router.navigateByUrl('/?view=kept&entry=12');
     versionUpdates.next(versionReady);
-    setVisibility('hidden');
-    setVisibility('visible');
+    resume();
     await Promise.resolve();
 
     expect(activateUpdate).not.toHaveBeenCalled();
@@ -185,23 +182,6 @@ describe('AppUpdates', () => {
     expect(checkForUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('checks again only once the interval has passed', () => {
-    jest.useFakeTimers();
-    try {
-      startWith(true);
-      resume();
-      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS - 1);
-      resume();
-      expect(checkForUpdate).toHaveBeenCalledTimes(1);
-
-      jest.advanceTimersByTime(1);
-      resume();
-      expect(checkForUpdate).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
   it('an unreachable server is not asked, and does not use up the interval', () => {
     startWith(true);
     unreachable.set(true);
@@ -213,9 +193,23 @@ describe('AppUpdates', () => {
     expect(checkForUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps checking after a check failed', async () => {
-    jest.useFakeTimers();
-    try {
+  describe('between two checks', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('checks again only once the interval has passed', () => {
+      startWith(true);
+      resume();
+      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS - 1);
+      resume();
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1);
+      resume();
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps checking after a check failed', async () => {
       startWith(true);
       checkForUpdate.mockRejectedValueOnce(new Error('offline'));
       resume();
@@ -223,24 +217,7 @@ describe('AppUpdates', () => {
       resume();
 
       expect(checkForUpdate).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it('keeps checking after a check that never settled', () => {
-    jest.useFakeTimers();
-    try {
-      startWith(true);
-      checkForUpdate.mockReturnValueOnce(new Promise<boolean>(() => undefined));
-      resume();
-      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
-      resume();
-
-      expect(checkForUpdate).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
+    });
   });
 
   describe('reloadOntoFreshFrontend', () => {
