@@ -20,6 +20,7 @@ use App\Service\Library\Search\Model\EntrySearchResultModel;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\FakeSearchIndexReader;
+use App\Tests\Support\NetworkFeedSubscriptions;
 
 /** What IndexedEntrySearch does with a faked reader; rowsByIdsForUser's own security is EntryRowsByIdsTest's job. */
 final class IndexedEntrySearchTest extends DbTestCase
@@ -126,6 +127,24 @@ final class IndexedEntrySearchTest extends DbTestCase
 
         self::assertNotNull($reader->received);
         self::assertFalse($reader->received->terms->isWholeWord);
+    }
+
+    public function testTheFeedsTheQueryNamesReachTheReaderInsteadOfEverySubscribedOne(): void
+    {
+        $named = new NetworkFeedSubscriptions($this->entityManager)
+            ->subscribe($this->user, 'https://named.example.com/feed.xml')
+            ->getFeed()
+            ->requireId();
+        $reader = new FakeSearchIndexReader();
+
+        $this->search($reader, new EntrySearchQuery(
+            userId: $this->user->requireId(),
+            terms: SearchTermsModel::fromInput('angular'),
+            feedIds: [$named],
+        ));
+
+        self::assertNotNull($reader->received);
+        self::assertSame([$named], $reader->received->feedIds);
     }
 
     public function testTheCallersSubscribedFeedIdsReachTheReader(): void

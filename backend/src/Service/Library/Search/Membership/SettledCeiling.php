@@ -9,7 +9,7 @@ use Psr\Clock\ClockInterface;
 
 final readonly class SettledCeiling
 {
-    /** How old an entry must be before it is matched, so an engine's async indexing has landed. */
+    /** How old an entry must be before a sweep matches it, so an engine's async indexing has landed. */
     public const int SETTLE_SECONDS = 60;
 
     public function __construct(private EntryMembershipSweepRepository $entries, private ClockInterface $clock)
