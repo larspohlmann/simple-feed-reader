@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInWithLayout } from './support/auth';
+import { boxOf, centreY } from './support/geometry';
 import { sizedSvg } from './support/images';
 import { entryWire, stubOneArticle } from './support/reader';
 
@@ -98,18 +99,17 @@ test.describe('Image lightbox', () => {
     const caption = lightbox.locator('.app-lightbox-caption');
     const next = lightbox.locator('.pswp__button--arrow--next');
     await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
-    const longCaptionBox = (await caption.boundingBox())!;
+    const longCaptionBox = await boxOf(caption);
     const pictureBox = await currentPictureBox(page);
     expect(longCaptionBox.height).toBeGreaterThan(60);
     expect(longCaptionBox.y).toBeGreaterThanOrEqual(pictureBox.y + pictureBox.height - 1);
-    const nextBox = (await next.boundingBox())!;
+    const nextCentre = await centreY(next);
 
     await next.click();
     await expect(caption).toHaveText('Second title');
     await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
-    const previousBox = (await lightbox.locator('.pswp__button--arrow--prev').boundingBox())!;
-    expect(previousBox.y).toBe(nextBox.y);
-    expect(nextBox.y + nextBox.height / 2).toBeCloseTo(DESKTOP.height / 2, 0);
+    expect(await centreY(lightbox.locator('.pswp__button--arrow--prev'))).toBe(nextCentre);
+    expect(nextCentre).toBeCloseTo(DESKTOP.height / 2, 0);
   });
 
   test('scrolls a very long caption below the picture, cut at a whole line', async ({ page }) => {
@@ -122,7 +122,7 @@ test.describe('Image lightbox', () => {
     await expect(caption).toHaveClass(/more-below/);
     await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
     const pictureBox = await currentPictureBox(page);
-    const captionBox = (await caption.boundingBox())!;
+    const captionBox = await boxOf(caption);
     expect(captionBox.y).toBeGreaterThanOrEqual(pictureBox.y + pictureBox.height - 1);
     expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(DESKTOP.height);
     const shownLines = await caption.evaluate(

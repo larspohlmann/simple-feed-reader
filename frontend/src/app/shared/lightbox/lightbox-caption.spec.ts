@@ -1,20 +1,7 @@
 import type PhotoSwipe from 'photoswipe';
 import { FakePhotoSwipe, FakeSlide } from '../../../testing/fake-photoswipe';
-import { placeCaption, registerCaptionElement } from './lightbox-caption';
+import { registerCaptionElement } from './lightbox-caption';
 import { LightboxCaption } from './lightbox-slide';
-
-describe('placeCaption', () => {
-  it('places the caption right under the image', () => {
-    expect(placeCaption({ imageBottom: 500, zoomedPastFit: false })).toEqual({
-      kind: 'below',
-      top: 500,
-    });
-  });
-
-  it('hides it while zoomed past fit', () => {
-    expect(placeCaption({ imageBottom: 500, zoomedPastFit: true })).toEqual({ kind: 'hidden' });
-  });
-});
 
 describe('registerCaptionElement', () => {
   const slideEndingAt = (bottom: number, zoomLevel = 1): FakeSlide => ({

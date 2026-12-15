@@ -2,25 +2,9 @@ import type PhotoSwipe from 'photoswipe';
 import type { Padding, Point } from 'photoswipe';
 import { LightboxCaption } from './lightbox-slide';
 
-export interface CaptionView {
-  readonly imageBottom: number;
-  readonly zoomedPastFit: boolean;
-}
-
-export type CaptionPlacement =
-  { readonly kind: 'below'; readonly top: number } | { readonly kind: 'hidden' };
-
 export type CaptionSource = (index: number) => LightboxCaption | null;
 
 const REMEASURE_EVENTS = ['resize', 'loadComplete'] as const;
-const HIDDEN: CaptionPlacement = { kind: 'hidden' };
-
-export function placeCaption(view: CaptionView): CaptionPlacement {
-  if (view.zoomedPastFit) {
-    return { kind: 'hidden' };
-  }
-  return { kind: 'below', top: view.imageBottom };
-}
 
 export function registerCaptionElement(photoSwipe: PhotoSwipe, captions: CaptionSource): void {
   const room = new CaptionRoom(photoSwipe, captions);
@@ -99,10 +83,13 @@ function createMeasurer(root: HTMLElement): HTMLElement {
   return measurer;
 }
 
+type Slide = NonNullable<PhotoSwipe['currSlide']>;
+
 /** Measures the caption once per slide or size, so a pan, zoom, scroll or wheel frame only does geometry. */
 class CaptionPosition {
   private scrollRoom = 0;
-  private shown: string | null = null;
+  /** Null while hidden, undefined until placed. */
+  private shownTop: number | null | undefined;
 
   constructor(
     private readonly element: HTMLElement,
@@ -114,7 +101,7 @@ class CaptionPosition {
     // Measured unhidden: a hidden caption has no height to scroll.
     this.element.classList.remove('hidden');
     this.scrollRoom = this.element.scrollHeight - this.element.clientHeight;
-    this.shown = null;
+    this.shownTop = undefined;
     this.place();
     this.markMoreBelow();
   }
@@ -130,17 +117,17 @@ class CaptionPosition {
   place(): void {
     const slide = this.photoSwipe.currSlide;
     if (slide === undefined) return;
-    const placement = this.element.hasChildNodes()
-      ? placeCaption({
-          // From geometry, not the <img> rect: Safari appends the image only after decode().
-          imageBottom: slide.pan.y + slide.height * slide.currZoomLevel,
-          zoomedPastFit: slide.currZoomLevel > slide.zoomLevels.initial,
-        })
-      : HIDDEN;
-    const shown = placement.kind === 'below' ? `below ${placement.top}` : placement.kind;
-    if (shown === this.shown) return;
-    this.shown = shown;
-    this.element.classList.toggle('hidden', placement.kind === 'hidden');
-    this.element.style.top = placement.kind === 'below' ? `${placement.top}px` : '';
+    const top = this.findTop(slide);
+    if (top === this.shownTop) return;
+    this.shownTop = top;
+    this.element.classList.toggle('hidden', top === null);
+    this.element.style.top = top === null ? '' : `${top}px`;
+  }
+
+  private findTop(slide: Slide): number | null {
+    const zoomedPastFit = slide.currZoomLevel > slide.zoomLevels.initial;
+    if (zoomedPastFit || !this.element.hasChildNodes()) return null;
+    // From geometry, not the <img> rect: Safari appends the image only after decode().
+    return slide.pan.y + slide.height * slide.currZoomLevel;
   }
 }

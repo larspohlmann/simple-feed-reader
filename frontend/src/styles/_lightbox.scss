@@ -86,13 +86,8 @@
 
   .app-lightbox-caption,
   .app-lightbox-caption-measurer {
-    --caption-line: calc(1em * var(--lh-normal));
-
     // Whole lines only: at most seven, and no more than a fifth of the viewport.
-    --caption-text-height: min(
-      7 * var(--caption-line),
-      round(down, 20% - 2 * var(--space-2), var(--caption-line))
-    );
+    --caption-text-height: min(7lh, round(down, 20% - 2 * var(--space-2), 1lh));
 
     position: absolute;
     left: 50%;
@@ -110,13 +105,13 @@
     line-height: var(--lh-normal);
     text-align: center;
     transform: translateX(-50%);
-
-    &.hidden {
-      display: none;
-    }
   }
 
   .app-lightbox-caption {
+    &.hidden {
+      display: none;
+    }
+
     &.more-below::after {
       content: 'expand_more';
       display: flex;
