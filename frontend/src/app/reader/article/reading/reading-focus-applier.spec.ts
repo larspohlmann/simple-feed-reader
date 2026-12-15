@@ -11,8 +11,13 @@ import {
 const frames = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
-function placeAt(element: HTMLElement, top: number, height: number, width = 300): void {
-  element.getBoundingClientRect = () => ({ top, bottom: top + height, width, height }) as DOMRect;
+function placeAt(element: HTMLElement, top: number, height: number): void {
+  element.getBoundingClientRect = () =>
+    ({ top, bottom: top + height, width: 300, height }) as DOMRect;
+}
+
+function hide(element: HTMLElement): void {
+  element.getBoundingClientRect = () => ({ top: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
 }
 
 function scrollerWith(count: number): {
@@ -173,8 +178,8 @@ describe('while the content is not displayed (#2969)', () => {
     await frames();
     expect(block.style.opacity).toBe('1');
 
-    placeAt(element, 0, 0, 0);
-    placeAt(block, 0, 0, 0);
+    hide(element);
+    hide(block);
     observer().fire();
     await frames();
     expect(block.style.opacity).toBe('1');
