@@ -28,7 +28,7 @@ interface DiscBox {
 /** Waits out every finite animation on the page: the discs' entrance, the article's slide-in. */
 function settled(page: Page): Promise<unknown> {
   return page.evaluate(() =>
-    Promise.all(
+    Promise.allSettled(
       document
         .getAnimations()
         .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
