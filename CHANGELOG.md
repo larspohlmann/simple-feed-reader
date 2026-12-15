@@ -10,6 +10,20 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.4] - 2026-12-15
+
+## What's Changed
+* feat(#2982): unread counts and a bubble for new articles on the followed stories by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2983
+* fix(#2985): fill the segmented choice's end options to the rim's inner corner by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2986
+* fix(#2981): keep button labels whole and give every notification one row layout by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2984
+* refactor(#2982): simplify the followed-story counts by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2988
+* fix(#2987): a new saved search shows its newest matches at once by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2989
+* fix(#2985): paint the segmented choice's rim over its fill, so no zoom level opens a gap by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2990
+* fix(#2991): show Followed stories below Trending in the sidebar by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2992
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.3...v1.13.4
+
 ## [v1.13.3] - 2026-12-15
 
 ## What's Changed
