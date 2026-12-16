@@ -30,6 +30,7 @@ export abstract class FramePlayback implements PlaybackElement {
   private paused = true;
   private failed = false;
   private startAt: number | null = null;
+  private startedFrom: number | null = null;
 
   private readonly onMessage = (event: MessageEvent): void => {
     if (!this.frame || event.origin !== this.origin) return;
@@ -62,8 +63,11 @@ export abstract class FramePlayback implements PlaybackElement {
 
   set currentTime(seconds: number) {
     this.time = seconds;
-    if (!this.started) this.startAt = seconds;
-    if (this.started || this.isStarting()) this.seekTo(seconds);
+    if (!this.started) {
+      this.startAt = seconds;
+      return;
+    }
+    this.seekTo(seconds);
   }
 
   get duration(): number {
@@ -183,7 +187,7 @@ export abstract class FramePlayback implements PlaybackElement {
 
   protected reportPlaying(): void {
     this.started = true;
-    this.startAt = null;
+    this.seekToLatePlace();
     if (!this.paused) return;
     this.paused = false;
     this.emit('play');
@@ -223,7 +227,15 @@ export abstract class FramePlayback implements PlaybackElement {
   }
 
   private startFromHeldPosition(): void {
+    this.startedFrom = this.startAt;
     this.start(this.startAt);
+  }
+
+  /** A place set after the start was asked for: no provider seeks reliably before it plays. */
+  private seekToLatePlace(): void {
+    const place = this.startAt;
+    this.startAt = null;
+    if (place && place !== this.startedFrom) this.seekTo(place);
   }
 
   private resetState(): void {
@@ -236,10 +248,7 @@ export abstract class FramePlayback implements PlaybackElement {
     this.paused = true;
     this.failed = false;
     this.startAt = null;
-  }
-
-  private isStarting(): boolean {
-    return this.ready && !this.paused;
+    this.startedFrom = null;
   }
 
   private hasLength(): boolean {

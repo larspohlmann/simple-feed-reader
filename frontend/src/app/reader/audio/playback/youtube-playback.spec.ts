@@ -198,12 +198,14 @@ describe('YouTubePlayback', () => {
   });
 
   describe('a place restored with the metadata, after the start was asked for (#3019)', () => {
-    it('is sent to the player at once', async () => {
-      const { playback, posted } = readyPlayback();
+    it('is sent to the player once it plays, and not while it starts', async () => {
+      const { playback, frame, posted } = readyPlayback();
       await playback.play();
 
       playback.currentTime = 256;
+      expect(messagesOf(posted).at(-1)).toEqual(playerCommand('playVideo', []));
 
+      delivery(frame, { event: 'onStateChange', info: 1 });
       expect(messagesOf(posted).at(-1)).toEqual(playerCommand('seekTo', [256, true]));
       playback.dispose();
     });
@@ -219,6 +221,7 @@ describe('YouTubePlayback', () => {
       expect(events).toEqual(['play']);
 
       delivery(frame, { event: 'infoDelivery', info: { playerState: 1 } });
+      expect(playback.currentTime).toBe(256);
       delivery(frame, { event: 'infoDelivery', info: { currentTime: 257 } });
 
       expect(playback.currentTime).toBe(257);
