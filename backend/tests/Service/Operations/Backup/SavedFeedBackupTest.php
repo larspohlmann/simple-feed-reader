@@ -141,7 +141,7 @@ final class SavedFeedBackupTest extends DbTestCase
     private function savedFeedOf(User $user): Feed
     {
         $feed = new Feed(sprintf('saved:%d', $user->requireId()));
-        $feed->setTitle('Saved from feeds');
+        $feed->setTitle('Saved articles');
         $feed->setSourceFormat(SourceFormat::SAVED);
         $this->entityManager->persist($feed);
         $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-10-17 09:00:00')));

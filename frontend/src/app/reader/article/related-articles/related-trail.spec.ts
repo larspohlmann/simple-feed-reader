@@ -95,6 +95,43 @@ describe('RelatedTrail', () => {
     expect(trail.depth()).toBe(0);
   });
 
+  describe('replacing the topmost page', () => {
+    const replacesUrl = () => (navigate.mock.lastCall as [unknown, { replaceUrl?: true }])[1];
+
+    it('puts an article where a lone link was, with no step added', () => {
+      setUp({ link: 'L' });
+
+      trail.replaceTop({ entry: '9', link: null });
+      expect(navigatedTo()).toEqual({ entry: '9', link: null });
+      expect(replacesUrl().replaceUrl).toBe(true);
+      routeTo({ entry: '9' });
+
+      expect(trail.chain()).toEqual([stop('9')]);
+    });
+
+    it('leads back to the article the link was open over', () => {
+      setUp({ entry: 'A', link: 'L' });
+
+      trail.replaceTop({ entry: '9', link: null });
+      routeTo({ entry: '9' });
+      expect(trail.chain()).toEqual([stop('A'), stop('9')]);
+
+      trail.stepBack();
+      expect(navigatedTo()).toEqual({ entry: 'A', link: null });
+    });
+
+    it('puts a link back where its article was', () => {
+      setUp({ entry: 'A' });
+      trail.record();
+      routeTo({ entry: 'B' });
+
+      trail.replaceTop({ entry: null, link: 'L' });
+      routeTo({ link: 'L' });
+
+      expect(trail.chain()).toEqual([stop('A'), { entry: null, link: 'L' }]);
+    });
+  });
+
   it('records a double tap on a card once', () => {
     setUp({ entry: 'A' });
 

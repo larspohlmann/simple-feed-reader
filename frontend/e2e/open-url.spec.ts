@@ -1,6 +1,6 @@
 import { test, expect, Locator, Page } from '@playwright/test';
 import { A_READER_TOKEN } from '../src/testing/entry-testing';
-import type { OpenedUrl } from '../src/app/reader/reader-api';
+import type { OpenedUrl } from '../src/app/reader/opened-page-api';
 import { nextFrames } from './support/animations';
 import {
   STUB_TOKEN,

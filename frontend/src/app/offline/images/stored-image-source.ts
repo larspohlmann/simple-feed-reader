@@ -44,9 +44,10 @@ export function deferStoredImages(html: string, storedUrls: ReadonlySet<string>)
   return parsed.body.innerHTML;
 }
 
+/** Compares each url only up to the first character html may hold escaped, so it can say yes too often, never no. */
 function mentionsAny(html: string, urls: ReadonlySet<string>): boolean {
   for (const url of urls) {
-    if (html.includes(url) || html.includes(url.replaceAll('&', '&amp;'))) return true;
+    if (html.includes(url.split(/[^\w:/.%-]/, 1)[0])) return true;
   }
   return false;
 }

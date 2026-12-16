@@ -20,7 +20,7 @@ import { noAutoplayRegion, provideArticlePage } from '../article-page/provide-ar
 import { LinkArticleSource } from './link-article-source.service';
 import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { LinkCardDto } from '../../link-card/link-card';
-import { SignedUrl } from '../../query/link-param';
+import { SignedUrl, sameSignedUrl } from '../../query/link-param';
 import { OpenLinkTitle } from '../../shell/open-link-title';
 import { ArticleSummaryActions } from '../summary/article-summary-actions';
 import { SummaryLinkComponent } from '../summary/summary-link.component';
@@ -28,7 +28,17 @@ import { ArticlePageSlotDirective } from '../article-page/article-page-slot.dire
 import { RelatedArticles } from '../related-articles/related-articles';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
+import { PageArticleSwap } from '../../shell/page-article-swap.service';
+import { IconComponent } from '../../../shared/icon/icon.component';
+import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
+import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
+import { injectOffline } from '../../../offline/connectivity.service';
 import { type TrailingPart } from '../reading/reading-scope.service';
+
+const MARK_BUTTONS = [
+  { mark: 'kept', icon: 'bookmark', labelKey: 'reader.keep' },
+  { mark: 'favorite', icon: 'star', labelKey: 'reader.favorite' },
+] as const;
 
 /** A link card's page in the reader, with only the chrome a page that is no entry has. */
 @Component({
@@ -37,6 +47,9 @@ import { type TrailingPart } from '../reading/reading-scope.service';
     TranslocoPipe,
     ArticlePageComponent,
     ArticlePageSlotDirective,
+    IconComponent,
+    FlagToggleDirective,
+    ListActionDirective,
     SummaryLinkComponent,
     RelatedArticlesComponent,
     RelatedArticlesLinkComponent,
@@ -58,6 +71,13 @@ export class LinkReaderComponent implements OnChanges {
   readonly back = output<void>();
 
   protected readonly source = inject(LinkArticleSource);
+  protected readonly markButtons = MARK_BUTTONS;
+  protected readonly swap = inject(PageArticleSwap);
+  private readonly offline = injectOffline();
+  private readonly shownLink = computed(() => this.target(), { equal: sameSignedUrl });
+  protected readonly canSave = computed(
+    () => this.source.body() !== null && this.swap.saving() === null,
+  );
   protected readonly summary = inject(ArticleSummaryActions);
   protected readonly backLabelKeys = ARTICLE_BACK_LABEL_KEYS;
 
@@ -78,6 +98,12 @@ export class LinkReaderComponent implements OnChanges {
     effect(() => {
       const title = this.covered() ? null : this.source.title();
       untracked(() => this.nameTab(title));
+    });
+    effect((onCleanup) => {
+      const target = this.shownLink();
+      if (untracked(this.offline)) return;
+      const asking = untracked(() => this.swap.showArticleOf(target));
+      onCleanup(() => asking.unsubscribe());
     });
     inject(DestroyRef).onDestroy(() => this.openLinkTitle.clear(this));
   }

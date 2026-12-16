@@ -79,11 +79,11 @@ describe('ArticleLayers', () => {
     chain.set([at(FIRST, LINK)]);
 
     expect(layers.layers()).toEqual([
-      { kind: 'entry', depth: 0, key: '0:entry', returnsTo: 'list', entry: FIRST },
+      { kind: 'entry', depth: 0, key: '0', returnsTo: 'list', entry: FIRST },
       {
         kind: 'link',
         depth: 0,
-        key: '0:link',
+        key: '1',
         returnsTo: 'article',
         target: LINK,
         card,
@@ -96,28 +96,40 @@ describe('ArticleLayers', () => {
     loaded.set([]);
     chain.set([at(FIRST, LINK)]);
 
-    expect(keys()).toEqual(['0:link']);
+    expect(keys()).toEqual(['1']);
   });
 
   it('keeps the left article on top until the next one has loaded', () => {
     loaded.set([FIRST]);
     chain.set([at(FIRST), at(SECOND)]);
 
-    expect(layers.layers()).toMatchObject([{ key: '0:entry', entry: FIRST }]);
+    expect(layers.layers()).toMatchObject([{ key: '0', entry: FIRST }]);
 
     loaded.set([FIRST, SECOND]);
 
     expect(layers.layers()).toMatchObject([
-      { key: '0:entry', entry: FIRST },
-      { key: '1:entry', entry: SECOND },
+      { key: '0', entry: FIRST },
+      { key: '1', entry: SECOND },
     ]);
   });
 
   it('gives A, B, A three keys', () => {
     chain.set([at(FIRST), at(SECOND), at(FIRST)]);
 
-    expect(keys()).toEqual(['0:entry', '1:entry', '2:entry']);
+    expect(keys()).toEqual(['0', '1', '2']);
     expect(layers.layers().map(entryOf)).toEqual([FIRST, SECOND, FIRST]);
+  });
+
+  it('gives the article that replaces a link page the key of that page', () => {
+    chain.set([linkAlone(LINK)]);
+    expect(keys()).toEqual(['0']);
+    chain.set([at(SECOND)]);
+    expect(keys()).toEqual(['0']);
+
+    chain.set([at(FIRST, LINK)]);
+    expect(keys()).toEqual(['0', '1']);
+    chain.set([at(FIRST), at(SECOND)]);
+    expect(keys()).toEqual(['0', '1']);
   });
 
   it('stays as it is when a row outside the chain changes', () => {
@@ -148,7 +160,7 @@ describe('ArticleLayers', () => {
 
   it('forgets an entry once its stop has left the chain', () => {
     chain.set([at(FIRST)]);
-    expect(keys()).toEqual(['0:entry']);
+    expect(keys()).toEqual(['0']);
 
     chain.set([CLOSED]);
     expect(keys()).toEqual([]);
@@ -160,7 +172,7 @@ describe('ArticleLayers', () => {
 
   it('keeps no entry for the next account', () => {
     chain.set([at(FIRST)]);
-    expect(keys()).toEqual(['0:entry']);
+    expect(keys()).toEqual(['0']);
 
     TestBed.inject(TokenStore).set('another.account.token');
     loaded.set([]);
@@ -181,30 +193,30 @@ describe('ArticleLayers', () => {
     loaded.set([]);
     chain.set([at(FIRST, LINK)]);
 
-    expect(layers.layers()).toMatchObject([{ key: '0:link', returnsTo: 'article' }]);
+    expect(layers.layers()).toMatchObject([{ key: '1', returnsTo: 'article' }]);
   });
 
   it('holds back an article that loads beneath a layer already up, until that one goes', () => {
     loaded.set([FIRST, THIRD]);
     chain.set([at(FIRST), at(SECOND), at(THIRD)]);
-    expect(keys()).toEqual(['0:entry', '2:entry']);
+    expect(keys()).toEqual(['0', '2']);
 
     loaded.set([FIRST, SECOND, THIRD]);
-    expect(keys()).toEqual(['0:entry', '2:entry']);
+    expect(keys()).toEqual(['0', '2']);
 
     chain.set([at(FIRST), at(SECOND)]);
-    expect(keys()).toEqual(['0:entry', '1:entry']);
+    expect(keys()).toEqual(['0', '1']);
   });
 
   it('names the current stop’s entry and link, a late entry beneath its link included', () => {
     loaded.set([FIRST]);
     chain.set([at(FIRST), at(SECOND, LINK)]);
     expect(layers.currentEntry()).toBeUndefined();
-    expect(layers.currentLink()).toMatchObject({ key: '1:link' });
+    expect(layers.currentLink()).toMatchObject({ key: '2' });
 
     loaded.set([FIRST, SECOND]);
 
-    expect(layers.currentEntry()).toMatchObject({ key: '1:entry', entry: SECOND });
+    expect(layers.currentEntry()).toMatchObject({ key: '1', entry: SECOND });
   });
 
   describe('when the next article cannot be loaded', () => {
@@ -246,7 +258,7 @@ describe('ArticleLayers', () => {
 
     it('leaves an article alone that is still on screen, or that a link covers', () => {
       chain.set([at(FIRST), at(SECOND)]);
-      expect(keys()).toEqual(['0:entry', '1:entry']);
+      expect(keys()).toEqual(['0', '1']);
       loaded.set([FIRST]);
       fail(SECOND);
 
@@ -264,7 +276,7 @@ describe('ArticleLayers', () => {
     it('closes a link over its own entry', () => {
       chain.set([at(FIRST), at(SECOND, LINK)]);
 
-      pressBackOn('1:link');
+      pressBackOn('2');
 
       expect(closeLinkAt).toHaveBeenCalledWith(1);
       expect(stepBackFrom).not.toHaveBeenCalled();
@@ -273,11 +285,11 @@ describe('ArticleLayers', () => {
 
     it('steps back from any other layer above the first', () => {
       chain.set([at(FIRST), linkAlone(LINK)]);
-      pressBackOn('1:link');
+      pressBackOn('1');
       expect(stepBackFrom).toHaveBeenLastCalledWith(1);
 
       chain.set([at(FIRST), at(SECOND), at(THIRD)]);
-      pressBackOn('1:entry');
+      pressBackOn('1');
       expect(stepBackFrom).toHaveBeenCalledTimes(2);
       expect(closeLinkAt).not.toHaveBeenCalled();
       expect(closeEntry).not.toHaveBeenCalled();
@@ -285,9 +297,9 @@ describe('ArticleLayers', () => {
 
     it('closes the first stop to the list', () => {
       chain.set([at(FIRST)]);
-      pressBackOn('0:entry');
+      pressBackOn('0');
       chain.set([linkAlone(LINK)]);
-      pressBackOn('0:link');
+      pressBackOn('0');
 
       expect(closeEntry).toHaveBeenCalledTimes(2);
       expect(closeLinkAt).not.toHaveBeenCalled();

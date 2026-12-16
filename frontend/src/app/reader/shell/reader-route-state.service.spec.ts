@@ -261,6 +261,20 @@ describe('ReaderRouteState', () => {
       expect(layerHeld.has(7)).toBe(true);
     });
 
+    it('loads an article ahead of the route that opens it, which then asks for nothing', () => {
+      entryRequest.mockImplementation((id: number) => of(answer(id)));
+      const loaded = jest.fn();
+
+      TestBed.inject(ReaderRouteState).holdEntry(7).subscribe(loaded);
+
+      expect(loaded).toHaveBeenCalledWith(7);
+      expect(entries.entry(7)).not.toBeNull();
+      expect(seed).toHaveBeenCalledWith(7, expect.anything(), answer(7).aiSummary);
+      entryRequest.mockClear();
+      openAt(7);
+      expect(entryRequest).not.toHaveBeenCalled();
+    });
+
     it('drops the slow answer of an article that is not in the chain', () => {
       const slow = new Subject<EntryDetailResponse>();
       entryRequest.mockImplementation((id: number) => (id === 7 ? slow : of(answer(id))));

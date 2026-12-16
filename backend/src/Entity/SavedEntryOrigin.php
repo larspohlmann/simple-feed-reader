@@ -7,7 +7,7 @@ namespace App\Entity;
 use App\Repository\SavedEntryOriginRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/** The origin of an RSS article in a "Saved from feeds" feed; a row only such copies have. */
+/** The site or RSS feed an article in a "Saved articles" feed came from; a row only such articles have. */
 #[ORM\Entity(repositoryClass: SavedEntryOriginRepository::class)]
 #[ORM\Table(name: 'saved_entry_origin')]
 final class SavedEntryOrigin

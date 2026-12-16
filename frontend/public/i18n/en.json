@@ -1851,7 +1851,7 @@
       "bluesky": "Saved from Bluesky",
       "mastodon": "Saved from Mastodon",
       "lemmy": "Saved from Lemmy",
-      "feeds": "Saved from feeds"
+      "feeds": "Saved articles"
     },
     "toggleSocialFeeds": "Toggle {{network}} feeds",
     "toggleLemmyCommunities": "Toggle {{network}} communities",

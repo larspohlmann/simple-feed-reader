@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, of } from 'rxjs';
+import { Subject, Subscription, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { NO_EMBED_DETAILS } from '../../../../testing/embed-details-testing';
 import {
@@ -36,7 +36,9 @@ import {
 } from '../selection-share/article-selection.service';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
+import { PageMark } from '../../opened-page-api';
 import { ReaderApi } from '../../reader-api';
+import { PageArticleSwap } from '../../shell/page-article-swap.service';
 import { RelatedArticlesApi } from '../related-articles/related-articles-api';
 import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
@@ -74,6 +76,10 @@ class StackedLinksComponent {
 }
 
 describe('LinkReaderComponent', () => {
+  const saving = signal<PageMark | null>(null);
+  const save = jest.fn();
+  const showArticleOf = jest.fn(() => Subscription.EMPTY);
+  const offline = signal(false);
   let replies: Subject<ReaderContent>;
   let loadTarget: jest.Mock;
   let reloadTarget: jest.Mock;
@@ -81,6 +87,10 @@ describe('LinkReaderComponent', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    saving.set(null);
+    offline.set(false);
+    save.mockReset();
+    showArticleOf.mockClear();
     installMockResizeObserver();
     replies = new Subject<ReaderContent>();
     loadTarget = jest.fn(() => replies);
@@ -91,7 +101,8 @@ describe('LinkReaderComponent', () => {
     TestBed.configureTestingModule({
       imports: [LinkReaderComponent, provideTranslocoTesting()],
       providers: [
-        ...provideConnectivityForTest(),
+        ...provideConnectivityForTest(offline),
+        { provide: PageArticleSwap, useValue: { saving, save, showArticleOf } },
         provideAccountIdentity(),
         OpenLinkTitle,
         {
@@ -371,6 +382,80 @@ describe('LinkReaderComponent', () => {
       .click();
 
     expect(reloadTarget).toHaveBeenCalledWith(FIRST_LINK);
+  });
+
+  describe('saving the page (#3000)', () => {
+    const button = (fixture: ComponentFixture<LinkReaderComponent>, label: string) =>
+      elementOf(fixture).querySelector<HTMLButtonElement>(`.nav button[aria-label="${label}"]`)!;
+
+    it.each([
+      ['Keep', 'kept'],
+      ['Favorite', 'favorite'],
+    ])('%s saves it with that mark', (label, mark) => {
+      const fixture = mount();
+      expect(button(fixture, label).disabled).toBe(true);
+      reply(fixture, linkedPage);
+
+      button(fixture, label).click();
+
+      expect(save).toHaveBeenCalledWith(FIRST_LINK, mark);
+    });
+
+    it('saves it from the corner too', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+
+      for (const label of ['Keep', 'Favorite']) {
+        elementOf(fixture)
+          .querySelector<HTMLButtonElement>(`.corner-actions button[aria-label="${label}"]`)!
+          .click();
+      }
+
+      expect(save.mock.calls).toEqual([
+        [FIRST_LINK, 'kept'],
+        [FIRST_LINK, 'favorite'],
+      ]);
+    });
+
+    it('offers neither while one is being saved, offline, or without a readable page', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+      const disabled = () =>
+        [button(fixture, 'Keep'), button(fixture, 'Favorite')].map((each) => each.disabled);
+      expect(disabled()).toEqual([false, false]);
+
+      saving.set('kept');
+      fixture.detectChanges();
+      expect(disabled()).toEqual([true, true]);
+
+      saving.set(null);
+      offline.set(true);
+      fixture.detectChanges();
+      expect(disabled()).toEqual([true, true]);
+
+      const failed = mount();
+      offline.set(false);
+      reply(failed, linkedPageFailure);
+      expect(button(failed, 'Keep').disabled).toBe(true);
+    });
+
+    it('asks for the article of each link it shows, not offline', () => {
+      const fixture = mount();
+      expect(showArticleOf).toHaveBeenLastCalledWith(FIRST_LINK);
+
+      fixture.componentRef.setInput('target', { ...FIRST_LINK });
+      fixture.detectChanges();
+      expect(showArticleOf).toHaveBeenCalledTimes(1);
+
+      fixture.componentRef.setInput('target', SECOND_LINK);
+      fixture.detectChanges();
+      expect(showArticleOf).toHaveBeenLastCalledWith(SECOND_LINK);
+
+      showArticleOf.mockClear();
+      offline.set(true);
+      mount();
+      expect(showArticleOf).not.toHaveBeenCalled();
+    });
   });
 
   it('carries none of the entry reader chrome', () => {

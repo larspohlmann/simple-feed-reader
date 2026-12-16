@@ -9,7 +9,7 @@ import { A_READER_TOKEN } from '../../../testing/entry-testing';
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
-import { OpenedUrl, ReaderApi } from '../reader-api';
+import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
 import { UrlOpener } from './url-opener.service';
 
 @Component({ template: '', providers: [UrlOpener] })
@@ -93,7 +93,7 @@ describe('UrlOpener', () => {
           { path: '', component: ReaderStubComponent },
           { path: 'settings', component: OtherPageStubComponent },
         ]),
-        { provide: ReaderApi, useValue: { openUrl } },
+        { provide: OpenedPageApi, useValue: { openUrl } },
         { provide: ToastService, useValue: { showProblem } },
       ],
     });

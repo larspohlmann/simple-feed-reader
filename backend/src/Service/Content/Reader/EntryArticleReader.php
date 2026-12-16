@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Content\Reader;
 
 use App\Entity\Entry;
+use App\Enum\SourceFormat;
 use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
 use App\Service\Content\Reader\Model\EntryHintsModel;
@@ -34,7 +35,7 @@ final readonly class EntryArticleReader
         }
 
         $result = $this->extractor->extract($url, $this->hints($entry));
-        if ($result->preview !== null) {
+        if ($result->preview !== null && !SourceFormat::isSaved($entry->getFeed()->getSourceFormat())) {
             $this->siteIcon->rememberIcon($result->preview->url, $result->preview->iconUrl);
         }
 

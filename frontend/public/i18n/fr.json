@@ -1851,7 +1851,7 @@
       "bluesky": "Enregistrés depuis Bluesky",
       "mastodon": "Enregistrés depuis Mastodon",
       "lemmy": "Enregistrés depuis Lemmy",
-      "feeds": "Enregistrés depuis les flux"
+      "feeds": "Articles enregistrés"
     },
     "toggleSocialFeeds": "Afficher/masquer les flux {{network}}",
     "toggleLemmyCommunities": "Afficher/masquer les communautés {{network}}",

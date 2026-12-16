@@ -475,7 +475,7 @@ final class EntryStateUpdaterTest extends DbTestCase
         self::assertTrue($this->isEntryStored($target));
     }
 
-    /** @return array{User, Entry} a favourite and kept post in the user's "Saved from feeds" */
+    /** @return array{User, Entry} a favourite and kept post in the user's "Saved articles" */
     private function seedSavedPost(): array
     {
         [$user, $saved] = $this->seedSavedEntry();

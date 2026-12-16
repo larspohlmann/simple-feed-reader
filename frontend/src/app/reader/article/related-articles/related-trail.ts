@@ -2,6 +2,7 @@ import { Injectable, Signal, computed, effect, inject, signal, untracked } from 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
+  NavigationBehaviorOptions,
   NavigationCancel,
   NavigationCancellationCode,
   NavigationError,
@@ -78,6 +79,18 @@ export class RelatedTrail {
     return true;
   }
 
+  /** Puts `stop` where the topmost page is; an article beneath its link stays open beneath `stop`. */
+  replaceTop(stop: TrailStop): void {
+    const top = this.chain().at(-1);
+    const beneath = this.chain().slice(0, -1);
+    const isLinkOverArticle = top !== undefined && top.entry !== null && top.link !== null;
+    this.reopen(
+      stop,
+      isLinkOverArticle ? [...beneath, { entry: top.entry, link: null }] : beneath,
+      { replaceUrl: true },
+    );
+  }
+
   closeLinkAt(depth: number): void {
     const stop = this.chain()[depth];
     if (stop === undefined) return;
@@ -85,20 +98,25 @@ export class RelatedTrail {
   }
 
   /** With the route already at `stop` there is nothing to navigate to, and no route change to follow. */
-  private reopen(stop: TrailStop, kept: readonly TrailStop[]): void {
+  private reopen(
+    stop: TrailStop,
+    kept: readonly TrailStop[],
+    history: NavigationBehaviorOptions = {},
+  ): void {
     if (sameStop(stop, this.current())) {
       this.openChain.set([...kept, stop]);
       return;
     }
     this.expected = { stop, kept };
-    this.navigateTo(stop);
+    this.navigateTo(stop, history);
   }
 
-  private navigateTo(stop: TrailStop): void {
+  private navigateTo(stop: TrailStop, history: NavigationBehaviorOptions): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { entry: stop.entry, link: stop.link },
       queryParamsHandling: 'merge',
+      ...history,
     });
   }
 

@@ -160,7 +160,7 @@ describe('BulkSubscriptionActions', () => {
     };
 
     it('names the one Saved feed that all leaving feeds share', () => {
-      expect(confirmMessage(subscriptions(2))).toContain('move to Saved from feeds');
+      expect(confirmMessage(subscriptions(2))).toContain('move to Saved articles');
     });
 
     it('says "their Saved feeds" when the destinations differ', () => {
@@ -170,24 +170,24 @@ describe('BulkSubscriptionActions', () => {
     it('warns about a saved feed leaving with the others', () => {
       const savedFeed = makeSubscription({
         id: 22,
-        title: 'Saved from feeds',
+        title: 'Saved articles',
         sourceFormat: 'saved',
       });
 
       expect(confirmMessage([bluesky, savedFeed])).toContain(
-        'The saved posts in Saved from feeds are deleted for good.',
+        'The saved posts in Saved articles are deleted for good.',
       );
     });
 
     it('says the posts move to a new Saved feed when their destination leaves too', () => {
       const savedFeed = makeSubscription({
         id: 22,
-        title: 'Saved from feeds',
+        title: 'Saved articles',
         sourceFormat: 'saved',
       });
 
       expect(confirmMessage([subscriptions(1)[0], savedFeed])).toContain(
-        'move to a new Saved from feeds.',
+        'move to a new Saved articles.',
       );
     });
   });

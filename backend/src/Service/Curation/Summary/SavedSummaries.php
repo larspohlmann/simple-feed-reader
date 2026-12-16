@@ -40,6 +40,12 @@ final readonly class SavedSummaries
         return $target === null ? null : $this->summaries->findForTarget($user, $target);
     }
 
+    /** For an article being created from the link's page, so it has no summary yet; the caller flushes both. */
+    public function moveToEntry(User $user, string $url, Entry $entry): void
+    {
+        $this->findForLinkUrl($user, $url)?->moveToEntry($entry);
+    }
+
     /** @throws SummaryLinkNotFoundException when the user never opened the URL and no link card has it */
     public function requireLinkTarget(User $user, string $url): SummaryTarget
     {

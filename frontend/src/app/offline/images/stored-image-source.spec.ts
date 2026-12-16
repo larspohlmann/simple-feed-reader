@@ -115,6 +115,16 @@ describe('deferStoredImages', () => {
     expect(parse).not.toHaveBeenCalled();
   });
 
+  it('finds a stored url whose other characters the server escapes (#3000)', () => {
+    const url = 'https://img.test/a+b.jpg?w=640&by=@ada';
+    const html = deferStoredImages(
+      '<img src="https://img.test/a&#43;b.jpg?w&#61;640&amp;by&#61;&#64;ada">',
+      new Set([url]),
+    );
+
+    expect(html).toContain('data-stored-src');
+  });
+
   it('finds a stored url whose ampersand the html escapes', () => {
     const url = 'https://img.test/a.jpg?w=640&h=480';
     const html = deferStoredImages(

@@ -2,12 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, Params, Router, convertToParamMap } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, map, tap } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ReaderApi } from '../reader-api';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntriesStore } from '../state/entries.store';
+import { EntryDetailResponse } from '../state/completed-entry';
 import { DetailStateAdopter, EntryRowCache } from '../state/entry-row-cache';
 import { ListPreferences } from '../list/list-preferences.service';
 import { injectQueryParameters } from '../query/inject-query-parameters';
@@ -129,6 +130,16 @@ export class ReaderRouteState {
     );
   }
 
+  /** Loads an article into the list on screen, so a route change to it shows it at once. Answers its id. */
+  holdEntry(id: number): Observable<number> {
+    const entries = this.entries();
+    const adoptState = this.rows.detailStateAdopter(id);
+    return this.api.entry(id).pipe(
+      tap((response) => this.holdResponse(response, entries, adoptState)),
+      map(() => id),
+    );
+  }
+
   /** So the URL says what the parse opened. */
   private correctUrl(correction: Params): void {
     void this.router.navigate([], {
@@ -145,8 +156,7 @@ export class ReaderRouteState {
     this.api.entry(id).subscribe({
       next: (response) => {
         if (!this.keptEntryIds().has(id)) return;
-        entries.holdUnlisted(response.entry, adoptState);
-        this.bodyService.seed(response.entry.id, response.entry, response.aiSummary);
+        this.holdResponse(response, entries, adoptState);
       },
       error: (error: HttpErrorResponse) =>
         void this.holdStoredEntry(id, entries, adoptState).then((held) => {
@@ -154,6 +164,15 @@ export class ReaderRouteState {
             this.unavailableEntries.next({ id, problem: parseProblem(error) });
         }),
     });
+  }
+
+  private holdResponse(
+    { entry, aiSummary }: EntryDetailResponse,
+    entries: EntriesStore,
+    adoptState: DetailStateAdopter,
+  ): void {
+    entries.holdUnlisted(entry, adoptState);
+    this.bodyService.seed(entry.id, entry, aiSummary);
   }
 
   /** Whether the offline library holds the entry. */

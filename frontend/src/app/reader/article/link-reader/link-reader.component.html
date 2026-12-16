@@ -4,6 +4,22 @@
   [trailing]="trailingParts"
   (back)="back.emit()"
 >
+  @for (button of markButtons; track button.mark) {
+    <button
+      pageBarFlags
+      appListAction
+      class="mobile-icon-only"
+      type="button"
+      [attr.aria-label]="button.labelKey | transloco"
+      [appFlagToggle]="false"
+      [appFlagToggleBusy]="!canSave()"
+      [appFlagTogglePending]="swap.saving() === button.mark"
+      (click)="swap.save(target(), button.mark)"
+    >
+      <app-icon [name]="button.icon" size="sm" />
+      <span class="txt">{{ button.labelKey | transloco }}</span>
+    </button>
+  }
   <span pageByline>{{ source.nameplate() }}</span>
   <app-related-articles-link pageMetaTail />
   @if (summary.linkShown()) {
@@ -12,4 +28,19 @@
   <ng-template appArticlePageSlot="footer">
     <app-related-articles />
   </ng-template>
+  @for (button of markButtons; track button.mark) {
+    <button
+      pageCorner
+      class="corner-flag"
+      type="button"
+      [attr.aria-label]="button.labelKey | transloco"
+      [attr.title]="button.labelKey | transloco"
+      [appFlagToggle]="false"
+      [appFlagToggleBusy]="!canSave()"
+      [appFlagTogglePending]="swap.saving() === button.mark"
+      (click)="swap.save(target(), button.mark)"
+    >
+      <app-icon [name]="button.icon" size="dense" />
+    </button>
+  }
 </app-article-page>

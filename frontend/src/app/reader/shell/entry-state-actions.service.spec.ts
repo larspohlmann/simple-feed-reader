@@ -23,6 +23,7 @@ import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
+import { PageArticleSwap } from './page-article-swap.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { EntryDto, EntryStatePatch } from '../models';
@@ -88,12 +89,15 @@ function createActions(collaborators: Collaborators): EntryStateActions {
         },
       },
       { provide: ReaderRouteState, useValue: collaborators.routeState },
+      { provide: PageArticleSwap, useValue: { showPageOf } },
       { provide: ToastService, useValue: collaborators.toast ?? { show: jest.fn() } },
       { provide: ArticlePostActions, useValue: {} },
     ],
   });
   return TestBed.inject(EntryStateActions);
 }
+
+const showPageOf = jest.fn<void, [EntryDto, () => void]>();
 
 describe('EntryStateActions liking (#1600)', () => {
   const setLiked = jest.fn<Observable<void>, [EntryDto, boolean, ActOutcome]>(() => EMPTY);
@@ -130,6 +134,7 @@ describe('EntryStateActions liking (#1600)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId: signal(null), openEntry: signal(null) },
@@ -243,6 +248,7 @@ describe('EntryStateActions opening', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId: signal(null), openEntry: signal(null) },
@@ -384,7 +390,11 @@ describe('EntryStateActions on a saved post deleted with its last flag (#2756)',
   const setState = jest.fn<void, [number, EntryStatePatch, StateSaveOutcome?]>();
   let actions: EntryStateActions;
 
+  const openEntryId = signal<number | null>(null);
+
   beforeEach(() => {
+    openEntryId.set(null);
+    showPageOf.mockReset();
     reloadCountsQuietly.mockReset();
     setState.mockReset();
     actions = createActions({
@@ -392,7 +402,7 @@ describe('EntryStateActions on a saved post deleted with its last flag (#2756)',
       subscriptions: { bumpCount: jest.fn(), reloadCountsQuietly },
       labels: { reload: jest.fn() },
       routeState: {
-        openEntryId: signal(null),
+        openEntryId,
         openEntry: signal(null),
         selection: () => ({ kind: 'all' }),
       },
@@ -407,6 +417,19 @@ describe('EntryStateActions on a saved post deleted with its last flag (#2756)',
     act(anEntry({ id: 7, isKept: true, isFavorite: true, isShared: true }));
     setState.mock.calls[0][2]?.onDeleted?.();
 
+    expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
+    expect(reloadCountsQuietly).toHaveBeenCalled();
+    expect(showPageOf).not.toHaveBeenCalled();
+  });
+
+  it('keeps the open article readable as its page once the server deleted it (#3000)', () => {
+    const entry = anEntry({ id: 7, isKept: true });
+    openEntryId.set(7);
+    actions.keep(entry);
+
+    setState.mock.calls[0][2]?.onDeleted?.();
+
+    expect(showPageOf).toHaveBeenCalledWith(entry, expect.any(Function));
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
     expect(reloadCountsQuietly).toHaveBeenCalled();
   });
@@ -669,6 +692,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId, openEntry: signal(null), selection: () => ({ kind: 'all' }) },
@@ -735,6 +759,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId, openEntry: signal(null), selection: () => ({ kind: 'all' }) },
@@ -802,6 +827,7 @@ describe('EntryStateActions voting (#2218)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId: signal(null), openEntry },
@@ -1146,6 +1172,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId: signal(null), openEntry: signal(null) },
@@ -1376,6 +1403,7 @@ describe('EntryStateActions retrying a failed favorite from the banner (#2587)',
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: LabelsStore, useValue: { reload: jest.fn() } },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
           useValue: { openEntryId: signal(null), openEntry: signal(null) },
