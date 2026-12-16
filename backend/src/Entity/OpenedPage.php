@@ -43,6 +43,7 @@ final class OpenedPage
     #[ORM\Column(name: 'opened_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $openedAt;
 
+    /** @noinspection AutowireWrongClass Built with new, never autowired */
     public function __construct(
         User $user,
         string $url,
