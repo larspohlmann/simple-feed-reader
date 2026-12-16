@@ -15,6 +15,11 @@ import { EntryRowCache } from '../state/entry-row-cache';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { ReaderRouteState } from './reader-route-state.service';
 
+export interface PageSave {
+  readonly url: string;
+  readonly mark: PageMark;
+}
+
 /** Puts the user's article of an address in place of its link page, and the page back once the article is gone. */
 @Injectable()
 export class PageArticleSwap {
@@ -28,8 +33,8 @@ export class PageArticleSwap {
   private readonly rows = inject(EntryRowCache);
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
-  private readonly savingMark = signal<PageMark | null>(null);
-  readonly saving = this.savingMark.asReadonly();
+  private readonly runningSave = signal<PageSave | null>(null);
+  readonly saving = this.runningSave.asReadonly();
   private readerLeft = false;
 
   constructor() {
@@ -52,10 +57,10 @@ export class PageArticleSwap {
   }
 
   save(target: SignedUrl, mark: PageMark): void {
-    if (this.savingMark() !== null) return;
-    this.savingMark.set(mark);
+    if (this.runningSave() !== null) return;
+    this.runningSave.set({ url: target.url, mark });
     this.savePage(target, mark)
-      .pipe(finalize(() => this.savingMark.set(null)))
+      .pipe(finalize(() => this.runningSave.set(null)))
       .subscribe({
         next: (entryId) => {
           this.carryPosition(linkPageKey(target.url), entryPageKey(entryId));

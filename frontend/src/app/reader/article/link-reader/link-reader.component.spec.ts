@@ -76,7 +76,7 @@ class StackedLinksComponent {
 }
 
 describe('LinkReaderComponent', () => {
-  const saving = signal<PageMark | null>(null);
+  const saving = signal<{ url: string; mark: PageMark } | null>(null);
   const save = jest.fn();
   const showArticleOf = jest.fn(() => Subscription.EMPTY);
   const offline = signal(false);
@@ -424,7 +424,7 @@ describe('LinkReaderComponent', () => {
         [button(fixture, 'Keep'), button(fixture, 'Favorite')].map((each) => each.disabled);
       expect(disabled()).toEqual([false, false]);
 
-      saving.set('kept');
+      saving.set({ url: FIRST_LINK.url, mark: 'kept' });
       fixture.detectChanges();
       expect(disabled()).toEqual([true, true]);
 
@@ -437,6 +437,26 @@ describe('LinkReaderComponent', () => {
       offline.set(false);
       reply(failed, linkedPageFailure);
       expect(button(failed, 'Keep').disabled).toBe(true);
+    });
+
+    it('lays the loading overlay over the page while it is saved, its text still there (#3007)', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+      const isOverlaid = () => {
+        fixture.detectChanges();
+        return elementOf(fixture).querySelector('app-loading-overlay')!.matches('.shown');
+      };
+      expect(isOverlaid()).toBe(false);
+
+      saving.set({ url: FIRST_LINK.url, mark: 'kept' });
+      expect(isOverlaid()).toBe(true);
+      expect(elementOf(fixture).querySelector('.content')).not.toBeNull();
+
+      saving.set({ url: SECOND_LINK.url, mark: 'kept' });
+      expect(isOverlaid()).toBe(false);
+
+      saving.set(null);
+      expect(isOverlaid()).toBe(false);
     });
 
     it('asks for the article of each link it shows, not offline', () => {
