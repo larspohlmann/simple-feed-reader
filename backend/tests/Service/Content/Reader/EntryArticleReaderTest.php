@@ -8,11 +8,14 @@ use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Entity\Headline;
+use App\Enum\SourceFormat;
 use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
+use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\Reader\EntryArticleReader;
 use App\Service\Content\Reader\ExtractionCoverageGate;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
+use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Tests\Support\FakeArticleExtractor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -96,6 +99,41 @@ final class EntryArticleReaderTest extends TestCase
 
         self::assertSame(ExtractionFailure::Mismatch, $result->reason);
         self::assertSame('https://example.com/article', $result->url);
+    }
+
+    public function testAnArticlesSiteIconIsRemembered(): void
+    {
+        $siteIcon = $this->createMock(SiteIconInterface::class);
+        $siteIcon->expects($this->once())->method('rememberIcon')
+            ->with('https://example.com/article', 'https://example.com/icon.png');
+
+        $this->readWithIcon($siteIcon, $this->entry('https://example.com/article'));
+    }
+
+    public function testASavedArticlesSiteIconStaysWithItsReader(): void
+    {
+        $siteIcon = $this->createMock(SiteIconInterface::class);
+        $siteIcon->expects($this->never())->method('rememberIcon');
+        $entry = $this->entry('https://example.com/article');
+        $entry->getFeed()->setSourceFormat(SourceFormat::SAVED);
+
+        $this->readWithIcon($siteIcon, $entry);
+    }
+
+    private function readWithIcon(SiteIconInterface $siteIcon, Entry $entry): void
+    {
+        $url = 'https://example.com/article';
+        $this->extractor->willReturn(ExtractionResultModel::ok(
+            $url,
+            'Post',
+            null,
+            null,
+            '<p>Body</p>',
+            null,
+            preview: new PagePreviewModel($url, 'Post', null, null, 'Example', null, 'https://example.com/icon.png'),
+        ));
+
+        new EntryArticleReader($this->extractor, new ExtractionCoverageGate(), $siteIcon)->read($entry);
     }
 
     private function entry(?string $url): Entry

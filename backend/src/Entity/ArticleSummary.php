@@ -87,6 +87,15 @@ final class ArticleSummary
         $this->createdAt = $at;
     }
 
+    /** The page it was written for became this article, read in the same reader. */
+    public function moveToEntry(Entry $entry): void
+    {
+        $this->entry = $entry;
+        $this->sharedLink = null;
+        $this->openedPage = null;
+        $this->source = SummarySource::Reader;
+    }
+
     public function getId(): ?int
     {
         return $this->id;
