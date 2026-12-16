@@ -107,15 +107,12 @@ async function stubShareableEntry(
 
 test('a crosspost sends to Bluesky once and retries only Mastodon', async ({ page }) => {
   await stubShareableEntry(page);
-  await page.route(
-    (url) => url.pathname === '/api/social/link-composer',
-    (route) => {
-      const network = new URL(route.request().url()).searchParams.get('network');
-      return route.fulfill({
-        json: composerContext(network === 'mastodon' ? 'mastodon' : 'bluesky'),
-      });
-    },
-  );
+  await page.route('**/api/social/link-composer', (route) => {
+    const { network } = route.request().postDataJSON() as { network: string };
+    return route.fulfill({
+      json: composerContext(network === 'mastodon' ? 'mastodon' : 'bluesky'),
+    });
+  });
   const sends: string[] = [];
   let mastodonAttempts = 0;
   await page.route(
@@ -161,15 +158,12 @@ test('a crosspost to all three networks sends one Lemmy post with its title and 
   page,
 }) => {
   await stubShareableEntry(page, [...ACCOUNTS, LEMMY_ACCOUNT]);
-  await page.route(
-    (url) => url.pathname === '/api/social/link-composer',
-    (route) => {
-      const network = new URL(route.request().url()).searchParams.get('network');
-      return route.fulfill({
-        json: composerContext(network === 'mastodon' || network === 'lemmy' ? network : 'bluesky'),
-      });
-    },
-  );
+  await page.route('**/api/social/link-composer', (route) => {
+    const { network } = route.request().postDataJSON() as { network: string };
+    return route.fulfill({
+      json: composerContext(network === 'mastodon' || network === 'lemmy' ? network : 'bluesky'),
+    });
+  });
   const sends: { network: string; body: Record<string, unknown> }[] = [];
   await page.route(
     (url) => url.pathname === '/api/social/links',

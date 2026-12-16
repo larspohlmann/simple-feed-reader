@@ -69,7 +69,7 @@ describe('ComposerApi', () => {
     ctrl.expectOne(`https://api.test/api/entries/7/social/replies?address=${REPLY}`).flush({});
   });
 
-  it('GETs the composer context for the shared URL and its title on a network, on a chosen account', () => {
+  it('POSTs the shared URL, title and quote for the composer context, none of it in the address', () => {
     const composerPath = 'https://api.test/api/social/link-composer';
     api
       .context({
@@ -77,23 +77,31 @@ describe('ComposerApi', () => {
         network: 'bluesky',
         url: SHARED_URL,
         title: 'A story',
-        quote: null,
+        quote: 'A line',
       })
       .subscribe();
     const bluesky = ctrl.expectOne((request) => request.url === composerPath);
-    expect(bluesky.request.method).toBe('GET');
-    expect(bluesky.request.params.get('network')).toBe('bluesky');
-    expect(bluesky.request.params.get('url')).toBe(SHARED_URL);
-    expect(bluesky.request.params.get('title')).toBe('A story');
-    expect(bluesky.request.params.has('accountId')).toBe(false);
+    expect(bluesky.request.urlWithParams).toBe(composerPath);
+    expect(bluesky.request.method).toBe('POST');
+    expect(bluesky.request.body).toEqual({
+      network: 'bluesky',
+      url: SHARED_URL,
+      title: 'A story',
+      quote: 'A line',
+    });
     bluesky.flush({});
 
     api
       .context({ kind: 'link', network: 'mastodon', url: SHARED_URL, title: '', quote: null }, 4)
       .subscribe();
     const mastodon = ctrl.expectOne((request) => request.url === composerPath);
-    expect(mastodon.request.params.get('network')).toBe('mastodon');
-    expect(mastodon.request.params.get('accountId')).toBe('4');
+    expect(mastodon.request.urlWithParams).toBe(composerPath);
+    expect(mastodon.request.body).toEqual({
+      network: 'mastodon',
+      url: SHARED_URL,
+      title: '',
+      accountId: 4,
+    });
     mastodon.flush({});
   });
 
@@ -111,35 +119,6 @@ describe('ComposerApi', () => {
     expect(toPost.request.params.keys()).toEqual([]);
     expect(toPost.request.body).toEqual({ ...draft, network: 'mastodon', url: SHARED_URL });
     toPost.flush({ address: 'https://x/1', url: null });
-  });
-
-  it('sends the quote the composer starts from only when there is one', () => {
-    const composerPath = 'https://api.test/api/social/link-composer';
-    api
-      .context({
-        kind: 'link',
-        network: 'mastodon',
-        url: SHARED_URL,
-        title: 'A story',
-        quote: 'A line',
-      })
-      .subscribe();
-    const quoted = ctrl.expectOne((request) => request.url === composerPath);
-    expect(quoted.request.params.get('quote')).toBe('A line');
-    quoted.flush({});
-
-    api
-      .context({
-        kind: 'link',
-        network: 'mastodon',
-        url: SHARED_URL,
-        title: 'A story',
-        quote: null,
-      })
-      .subscribe();
-    const plain = ctrl.expectOne((request) => request.url === composerPath);
-    expect(plain.request.params.has('quote')).toBe(false);
-    plain.flush({});
   });
 
   it('GETs the composer of a text post by its network, and POSTs the post with the network in the body', () => {

@@ -193,7 +193,8 @@ token works for every user. The token of an opened address works only for the us
 
 `POST /api/entries/story-related` with `{"url": …}` lists the subscribed articles of the Trending stories a link page
 belongs to, paged by `limit` and `cursor` in the same body. It is a POST for the same reason. An entry's own list stays
-at `GET /api/entries/{id}/story-related`.
+at `GET /api/entries/{id}/story-related`. Likewise `POST /api/social/link-composer` takes the `network`, `url`, `title`,
+`quote` and `accountId` of a link to share in its body, and answers what the composer starts from.
 
 An address can carry a private token anywhere, so reading a page writes `opened_page`, a row of that user alone, and
 never creates a `shared_link`. Only a link card with exactly that address is refreshed. The AI summary hangs on the

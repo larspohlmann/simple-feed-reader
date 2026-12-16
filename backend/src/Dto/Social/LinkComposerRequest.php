@@ -9,7 +9,7 @@ use App\Enum\SocialNetwork;
 use App\Service\Social\Publishing\Model\LinkTargetModel;
 use Symfony\Component\Validator\Constraints as Assert;
 
-final readonly class LinkTargetQuery
+final readonly class LinkComposerRequest
 {
     /** The longest selection the composer starts from; share-content.ts clips to the same `QUOTE_MAX`. */
     public const int QUOTE_MAX = 2500;
@@ -23,14 +23,15 @@ final readonly class LinkTargetQuery
         public string $title = '',
         #[Assert\Length(max: self::QUOTE_MAX)]
         public string $quote = '',
+        public ?int $accountId = null,
     ) {
     }
 
-    public function toLinkTarget(?int $accountId): LinkTargetModel
+    public function toLinkTarget(): LinkTargetModel
     {
         return new LinkTargetModel(
             $this->network,
-            $accountId,
+            $this->accountId,
             $this->url,
             mb_substr($this->title, 0, LinkCardContent::TITLE_MAX),
             $this->quote,

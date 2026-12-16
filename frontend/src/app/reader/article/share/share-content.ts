@@ -3,7 +3,7 @@ import { SelectedQuote } from '../selection-share/selected-quote';
 import { quoteShareUrl } from './quote-share-url';
 import { stripTracking } from './tracking-params';
 
-/** The longest quote the composer is sent; `LinkTargetQuery::QUOTE_MAX` refuses more. */
+/** The longest quote the composer is sent; `LinkComposerRequest::QUOTE_MAX` refuses more. */
 export const QUOTE_MAX = 2500;
 
 export interface SharedPage {

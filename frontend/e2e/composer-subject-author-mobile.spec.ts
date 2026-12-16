@@ -76,10 +76,7 @@ test('a replied-to name stays whole and its handle keeps one line on a phone (#2
     route.fulfill({ json: readerFailedJson() }),
   );
   await page.route('**/api/client-errors', (route) => route.fulfill({ status: 204 }));
-  await page.route(
-    (url) => url.pathname === '/api/social/link-composer',
-    (route) => route.fulfill({ json: CONTEXT }),
-  );
+  await page.route('**/api/social/link-composer', (route) => route.fulfill({ json: CONTEXT }));
 
   await page.setViewportSize(PHONE);
   await page.goto('/?subscription=1');
