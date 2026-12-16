@@ -37,14 +37,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $client = self::createClient();
         $headers = $this->bearerFor($this->factory()->create('card-reader-ok@example.com'));
         $fake = $this->installFake();
-        $fake->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        ));
+        $fake->willReturn(self::okResult(self::URL));
 
         $this->postToReader($client, $headers, $this->signedBody());
 
@@ -60,14 +53,9 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
     {
         $client = self::createClient();
         $headers = $this->bearerFor($this->factory()->create('card-reader-shape@example.com'));
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-            preview: new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
+        $this->installFake()->willReturn(self::okResult(
+            self::URL,
+            new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
         ));
 
         $this->postToReader($client, $headers, $this->signedBody());
@@ -89,7 +77,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $link = SharedLinks::of($this->entityManager(), new LinkCardContent(self::URL, 'T', null, null, 'example.com'));
         $this->saveLinkSummary($other, $link, 'Not yours.');
         $this->saveLinkSummary($user, $link, 'Yours.');
-        $this->installFake()->willReturn(self::okResult());
+        $this->installFake()->willReturn(self::okResult(self::URL));
 
         $this->postToReader($client, $headers, $this->signedBody());
 
@@ -106,23 +94,11 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $other = $this->factory()->create('card-reader-nosummary-other@example.com');
         $link = SharedLinks::of($this->entityManager(), new LinkCardContent(self::URL, 'T', null, null, 'example.com'));
         $this->saveLinkSummary($other, $link, 'Not yours.');
-        $this->installFake()->willReturn(self::okResult());
+        $this->installFake()->willReturn(self::okResult(self::URL));
 
         $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertNull($this->payload($client)['aiSummary']);
-    }
-
-    private static function okResult(): ExtractionResultModel
-    {
-        return ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        );
     }
 
     private function saveLinkSummary(User $user, SharedLink $link, string $text): void
@@ -144,14 +120,9 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         $link = SharedLinks::of($entityManager, new LinkCardContent(self::URL, 'First', null, null, 'example.com'));
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-            preview: new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
+        $this->installFake()->willReturn(self::okResult(
+            self::URL,
+            new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
         ));
 
         $this->postToReader($client, $headers, $this->signedBody());
@@ -242,14 +213,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $client = self::createClient();
         $user = $this->factory()->create('card-reader-offline@example.com');
         $headers = $this->bearerFor($user);
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        ));
+        $this->installFake()->willReturn(self::okResult(self::URL));
         $this->spendReaderBudget($user);
 
         $this->postToReader($client, $headers, [...$this->signedBody(), 'for' => 'offline']);

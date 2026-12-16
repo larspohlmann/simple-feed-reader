@@ -287,12 +287,7 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
     /** @param array<string, mixed> $body */
     private function postLink(array $body): void
     {
-        $this->client->request(
-            'POST',
-            '/api/entries/story-related',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode($body, \JSON_THROW_ON_ERROR),
-        );
+        $this->postJsonBody($this->client, '/api/entries/story-related', $body);
     }
 
     /**

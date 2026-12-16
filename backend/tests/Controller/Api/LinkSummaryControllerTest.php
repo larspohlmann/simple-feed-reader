@@ -6,7 +6,6 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\LinkCardContent;
 use App\Entity\User;
-use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ReaderEndpointFixtures;
@@ -60,14 +59,9 @@ final class LinkSummaryControllerTest extends ApiTestCase
     {
         $this->client->disableReboot();
         $url = 'https://example.com/opened-by-hand';
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: $url,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-            preview: new PagePreviewModel($url, 'Opened', null, null, 'Example', null),
+        $this->installFake()->willReturn(self::okResult(
+            $url,
+            new PagePreviewModel($url, 'Opened', null, null, 'Example', null),
         ));
         $this->postToReader(
             $this->client,
@@ -97,14 +91,7 @@ final class LinkSummaryControllerTest extends ApiTestCase
         self::assertSame('A link summary.', $done['data']['text']);
         self::assertNull($done['data']['source']);
 
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        ));
+        $this->installFake()->willReturn(self::okResult(self::URL));
         $this->postToReader(
             $this->client,
             $this->bearerFor($this->user),

@@ -8,7 +8,6 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ReaderEndpointFixtures;
@@ -70,14 +69,7 @@ final class OpenUrlControllerTest extends ApiTestCase
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('open-url-unknown@example.com');
         $url = 'https://example.com/page?utm_source=share#part';
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: $url,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        ));
+        $this->installFake()->willReturn(self::okResult($url));
 
         $this->open($client, $headers, $url);
 
@@ -173,11 +165,6 @@ final class OpenUrlControllerTest extends ApiTestCase
     /** @param array<string, string> $headers */
     private function open(KernelBrowser $client, array $headers, string $url): void
     {
-        $client->request(
-            'POST',
-            '/api/reader/open',
-            server: $headers + ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(['url' => $url], \JSON_THROW_ON_ERROR),
-        );
+        $this->postJsonBody($client, '/api/reader/open', ['url' => $url], $headers);
     }
 }

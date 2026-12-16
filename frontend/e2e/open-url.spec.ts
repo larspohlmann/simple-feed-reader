@@ -90,7 +90,7 @@ test('the browser back button never opens the page a second time', async ({ page
   expect(asked).toEqual([PAGE_URL]);
 });
 
-test("another user's link shows that the page could not be read", async ({ page }) => {
+test('a link the server refuses shows that the page could not be read', async ({ page }) => {
   await stubAuthToken(page);
   await stubOneFeedApi(page, 'Fixture feed');
   await page.route('**/api/reader', (route) =>

@@ -119,7 +119,7 @@ final class OpenedPagePrivacyTest extends ApiTestCase
     {
         $token = $this->askToOpen($this->factory()->create('token-owner@example.com'), self::PRIVATE_URL);
         $stranger = $this->factory()->create('token-stranger@example.com');
-        $this->extractor->willReturn($this->okResult(self::PRIVATE_URL, 'Title'));
+        $this->extractor->willReturn(self::okPage(self::PRIVATE_URL, 'Title'));
 
         $this->postToReader(
             $this->client,
@@ -182,7 +182,7 @@ final class OpenedPagePrivacyTest extends ApiTestCase
     {
         $reader = $this->readerWithAi('token-own@example.com');
         $token = $this->askToOpen($reader, self::PRIVATE_URL);
-        $this->extractor->willReturn($this->okResult(self::PRIVATE_URL, 'Title'));
+        $this->extractor->willReturn(self::okPage(self::PRIVATE_URL, 'Title'));
         $this->chat()->queueContent('Of the page.');
 
         $this->postToReader(
@@ -201,7 +201,7 @@ final class OpenedPagePrivacyTest extends ApiTestCase
     {
         $this->storeCard(self::CARD_URL);
         $token = $this->cardTokenFor(self::CARD_URL);
-        $this->extractor->willReturn($this->okResult(self::CARD_URL, 'Title'));
+        $this->extractor->willReturn(self::okPage(self::CARD_URL, 'Title'));
 
         foreach (['card-first@example.com', 'card-second@example.com'] as $email) {
             $reader = $this->readerWithAi($email);
@@ -288,32 +288,22 @@ final class OpenedPagePrivacyTest extends ApiTestCase
 
     private function openPage(User $reader, string $url, string $title): void
     {
-        $this->read($reader, $url, $this->okResult($url, $title));
+        $this->read($reader, $url, self::okPage($url, $title));
         self::assertResponseIsSuccessful();
     }
 
-    private function okResult(string $url, string $title): ExtractionResultModel
+    private static function okPage(string $url, string $title): ExtractionResultModel
     {
-        return ExtractionResultModel::ok(
-            url: $url,
-            title: $title,
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-            preview: new PagePreviewModel($url, $title, 'A private description', null, 'Example', null),
+        return self::okResult(
+            $url,
+            new PagePreviewModel($url, $title, 'A private description', null, 'Example', null),
         );
     }
 
     /** The token the server answers for an address the reader enters. */
     private function askToOpen(User $reader, string $url): string
     {
-        $this->client->request(
-            'POST',
-            '/api/reader/open',
-            server: $this->jsonBearerFor($reader),
-            content: json_encode(['url' => $url], \JSON_THROW_ON_ERROR),
-        );
+        $this->postJsonBody($this->client, '/api/reader/open', ['url' => $url], $this->bearerFor($reader));
         $link = $this->payload($this->client)['link'];
         self::assertIsArray($link);
         self::assertIsString($link['readerToken']);
@@ -372,18 +362,11 @@ final class OpenedPagePrivacyTest extends ApiTestCase
 
     private function requestSummary(User $reader, string $url, string $token): void
     {
-        $this->client->request(
-            'POST',
+        $this->postJsonBody(
+            $this->client,
             '/api/reader/summary',
-            server: $this->jsonBearerFor($reader),
-            content: json_encode(
-                [
-                    'url' => $url,
-                    'token' => $token,
-                    'text' => implode(' ', array_fill(0, 200, 'word')),
-                ],
-                \JSON_THROW_ON_ERROR,
-            ),
+            ['url' => $url, 'token' => $token, 'text' => implode(' ', array_fill(0, 200, 'word'))],
+            $this->bearerFor($reader),
         );
     }
 

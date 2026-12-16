@@ -6,6 +6,8 @@ namespace App\Tests\Support;
 
 use App\Entity\User;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
+use App\Service\Content\Reader\Model\ExtractionResultModel;
+use App\Service\Content\Reader\Model\PagePreviewModel;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -42,11 +44,19 @@ trait ReaderEndpointFixtures
      */
     private function postToReader(KernelBrowser $client, array $headers, array $body): void
     {
-        $client->request(
-            'POST',
-            '/api/reader',
-            server: [...$headers, 'CONTENT_TYPE' => 'application/json'],
-            content: json_encode($body, \JSON_THROW_ON_ERROR),
+        $this->postJsonBody($client, '/api/reader', $body, $headers);
+    }
+
+    private static function okResult(string $url, ?PagePreviewModel $preview = null): ExtractionResultModel
+    {
+        return ExtractionResultModel::ok(
+            url: $url,
+            title: 'Extracted',
+            byline: null,
+            siteName: 'Example',
+            contentHtml: '<p>Body</p>',
+            excerpt: null,
+            preview: $preview,
         );
     }
 
