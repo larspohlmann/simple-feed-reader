@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.7] - 2026-12-16
+
+## What's Changed
+* fix(#3005): count the worker as running while the For you task is not in use by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3006
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.6...v1.13.7
+
 ## [v1.13.6] - 2026-12-15
 
 ## What's Changed

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Enum\PlannedTaskDriver;
+use App\Service\Curation\Recommendation\Run\Model\RecommendationDriverKind;
+use App\Service\Curation\Recommendation\Run\WorkerPresence;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
 use App\Service\Operations\PlannedTask\Model\StartedRunModel;
@@ -27,6 +29,7 @@ final class PlannedTaskRunListener implements ResetInterface
         private readonly PlannedTaskRecorder $recorder,
         private readonly ScheduledPlannedTasks $scheduledTasks,
         private readonly PlannedTaskActivity $activity,
+        private readonly WorkerPresence $presence,
     ) {
     }
 
@@ -46,6 +49,7 @@ final class PlannedTaskRunListener implements ResetInterface
         if (!$this->activity->isActive($task)) {
             $event->shouldCancel(true);
             $this->recorder->recordIdle($run);
+            $this->presence->mark(RecommendationDriverKind::PersistentWorker);
 
             return;
         }

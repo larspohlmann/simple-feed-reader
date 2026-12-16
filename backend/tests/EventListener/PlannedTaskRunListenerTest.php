@@ -7,10 +7,12 @@ namespace App\Tests\EventListener;
 use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskDriver;
 use App\Repository\PlannedTaskRunRepository;
+use App\Service\Curation\Recommendation\Run\WorkerPresence;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskEventModel;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatus;
 use App\Service\Operations\PlannedTask\PlannedTaskOverview;
+use App\Service\Operations\Worker\AdvanceRecommendationRuns;
 use App\Service\Operations\Worker\RebuildDueTrendingStories;
 use App\Service\Operations\Worker\RefreshDueFeeds;
 use App\Service\Operations\Worker\WorkerSchedule;
@@ -130,6 +132,18 @@ final class PlannedTaskRunListenerTest extends DbTestCase
         self::assertSame($run[0]['kept_up_at'], $run[0]['finished_at']);
         self::assertNull($run[0]['missed_at']);
         self::assertEquals(0, $run[0]['misses_since_kept_up']);
+    }
+
+    public function testACancelledFiringStillShowsTheWorkerAsRunning(): void
+    {
+        $presence = self::getContainer()->get(WorkerPresence::class);
+        self::assertInstanceOf(WorkerPresence::class, $presence);
+        self::assertFalse($presence->hasPersistentRecommendationWorker());
+
+        $event = $this->dispatchPreRun(new ServiceCallMessage(AdvanceRecommendationRuns::class), 'firing-13');
+
+        self::assertTrue($event->shouldCancel());
+        self::assertTrue($presence->hasPersistentRecommendationWorker());
     }
 
     public function testACancelledFiringLeavesTheNextTasksRunRecorded(): void
