@@ -1851,7 +1851,7 @@
       "bluesky": "Guardado de Bluesky",
       "mastodon": "Guardado de Mastodon",
       "lemmy": "Guardado de Lemmy",
-      "feeds": "Guardado de feeds"
+      "feeds": "Artículos guardados"
     },
     "toggleSocialFeeds": "Mostrar u ocultar feeds de {{network}}",
     "toggleLemmyCommunities": "Mostrar u ocultar comunidades de {{network}}",

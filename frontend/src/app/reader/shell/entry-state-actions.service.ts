@@ -21,6 +21,7 @@ import { entryChangeParams } from '../query/link-param';
 import { EntryDto, EntryListRowDto, EntryStatePatch } from '../models';
 import { isEntryLiked } from '../entry-social';
 import { ToastService } from '../../shared/toast/toast.service';
+import { PageArticleSwap } from './page-article-swap.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ArticlePostActions } from '../article/post-actions/article-post-actions.service';
 import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
@@ -48,6 +49,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly labels = inject(LabelsStore);
   private readonly routeState = inject(ReaderRouteState);
+  private readonly pageSwap = inject(PageArticleSwap);
   private readonly toast = inject(ToastService);
   private readonly postActions = inject(ArticlePostActions);
   private readonly transloco = inject(TranslocoService);
@@ -211,6 +213,17 @@ export class EntryStateActions implements EntryActionHandler {
     this.subscriptions.reloadCountsQuietly();
   }
 
+  /** The article is gone with its last mark, yet stays readable as the page it was saved from. */
+  private leaveDeleted(entry: EntryDto): void {
+    if (this.routeState.openEntryId() !== entry.id) {
+      this.leaveGonePost(entry.id);
+      return;
+    }
+    this.list().markLeaving(entry.id);
+    this.pageSwap.showPageOf(entry, () => this.closeEntry());
+    this.subscriptions.reloadCountsQuietly();
+  }
+
   private dropRemovedPost({ id, network }: RemovedPost): void {
     this.toast.show({
       message: this.transloco.translate('reader.postDeletedThere', {
@@ -265,7 +278,7 @@ export class EntryStateActions implements EntryActionHandler {
   private saveState(entry: EntryDto, patch: EntryStatePatch, outcome: StateSaveOutcome): void {
     const local = localStatePatch(patch);
     const saved = local.isHidden === true ? this.withFoldedSharesRead(entry, outcome) : outcome;
-    const leavingWhenDeleted = { ...saved, onDeleted: () => this.leaveGonePost(entry.id) };
+    const leavingWhenDeleted = { ...saved, onDeleted: () => this.leaveDeleted(entry) };
     this.list().entries.setState(
       entry.id,
       patch,

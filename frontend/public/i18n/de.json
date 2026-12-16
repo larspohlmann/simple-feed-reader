@@ -1851,7 +1851,7 @@
       "bluesky": "Gespeichert aus Bluesky",
       "mastodon": "Gespeichert aus Mastodon",
       "lemmy": "Gespeichert aus Lemmy",
-      "feeds": "Gespeichert aus Feeds"
+      "feeds": "Gespeicherte Artikel"
     },
     "toggleSocialFeeds": "{{network}}-Feeds ein-/ausklappen",
     "toggleLemmyCommunities": "{{network}}-Communities ein-/ausklappen",

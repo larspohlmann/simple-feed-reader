@@ -54,7 +54,7 @@ final class SavedFeedsTest extends DbTestCase
         $mastodon = $this->savedFeeds()->ensureSubscription($this->user, SocialNetwork::Mastodon);
         $again = $this->savedFeeds()->ensureSubscription($this->user, null);
 
-        self::assertSame('Saved from feeds', $feeds->getFeed()->getTitle());
+        self::assertSame('Saved articles', $feeds->getFeed()->getTitle());
         self::assertNull($feeds->getFeed()->getNetwork());
         self::assertSame('Saved from Mastodon', $mastodon->getFeed()->getTitle());
         self::assertSame($feeds->requireId(), $again->requireId());

@@ -19,7 +19,7 @@ import { ReaderRouteState, UnavailableEntry } from './reader-route-state.service
 interface LayerBase {
   /** The stop's place in the chain. */
   readonly depth: number;
-  /** `${depth}:entry` or `${depth}:link`; stable while the stop is in the chain. */
+  /** The page's place among all open pages, so an article replacing its link page keeps the layer. */
   readonly key: string;
   readonly returnsTo: ArticleReturn;
 }
@@ -31,6 +31,13 @@ type LinkLayer = LayerBase & {
   readonly card: LinkCardDto | null;
 };
 export type ArticleLayer = EntryLayer | LinkLayer;
+
+interface PlacedStop {
+  readonly stop: TrailStop;
+  readonly depth: number;
+  /** How many pages are open beneath the stop. */
+  readonly place: number;
+}
 
 type EntriesById = ReadonlyMap<number, EntryDto>;
 
@@ -99,10 +106,18 @@ export class ArticleLayers {
 
   private buildStack(): readonly ArticleLayer[] {
     const entries = this.entries();
-    return this.trail.chain().flatMap((stop, depth) => this.buildStopLayers(stop, depth, entries));
+    let place = 0;
+    return this.trail.chain().flatMap((stop, depth) => {
+      const layers = this.buildStopLayers({ stop, depth, place }, entries);
+      place += countPages(stop);
+      return layers;
+    });
   }
 
-  private buildStopLayers(stop: TrailStop, depth: number, entries: EntriesById): ArticleLayer[] {
+  private buildStopLayers(
+    { stop, depth, place }: PlacedStop,
+    entries: EntriesById,
+  ): ArticleLayer[] {
     const id = entryIdOf(stop);
     const entry = id === null ? null : (entries.get(id) ?? null);
     const target = signedUrlFromParam(stop.link);
@@ -111,7 +126,7 @@ export class ArticleLayers {
       layers.push({
         kind: 'entry',
         depth,
-        key: `${depth}:entry`,
+        key: String(place),
         returnsTo: depth === 0 ? 'list' : 'article',
         entry,
       });
@@ -120,7 +135,7 @@ export class ArticleLayers {
       layers.push({
         kind: 'link',
         depth,
-        key: `${depth}:link`,
+        key: String(place + countPages(stop) - 1),
         returnsTo: depth === 0 && id === null ? 'list' : 'article',
         target,
         card: this.routeState.findLinkCard(target, entry),
@@ -128,6 +143,10 @@ export class ArticleLayers {
     }
     return layers;
   }
+}
+
+function countPages(stop: TrailStop): number {
+  return Number(entryIdOf(stop) !== null) + Number(stop.link !== null);
 }
 
 function entryIdOf(stop: TrailStop | undefined): number | null {

@@ -27,7 +27,7 @@ final readonly class SavedFeedFactory
         return $this->feedFactory->create(
             SavedFeedUrl::buildUrl($userId, $network),
             SourceFormat::SAVED,
-            'Saved from ' . ($network?->displayName() ?? 'feeds'),
+            $network === null ? 'Saved articles' : 'Saved from ' . $network->displayName(),
         );
     }
 

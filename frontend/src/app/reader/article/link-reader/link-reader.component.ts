@@ -28,6 +28,11 @@ import { ArticlePageSlotDirective } from '../article-page/article-page-slot.dire
 import { RelatedArticles } from '../related-articles/related-articles';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
+import { PageArticleSwap } from '../../shell/page-article-swap.service';
+import { IconComponent } from '../../../shared/icon/icon.component';
+import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
+import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
+import { injectOffline } from '../../../offline/connectivity.service';
 import { type TrailingPart } from '../reading/reading-scope.service';
 
 /** A link card's page in the reader, with only the chrome a page that is no entry has. */
@@ -37,6 +42,9 @@ import { type TrailingPart } from '../reading/reading-scope.service';
     TranslocoPipe,
     ArticlePageComponent,
     ArticlePageSlotDirective,
+    IconComponent,
+    FlagToggleDirective,
+    ListActionDirective,
     SummaryLinkComponent,
     RelatedArticlesComponent,
     RelatedArticlesLinkComponent,
@@ -58,6 +66,11 @@ export class LinkReaderComponent implements OnChanges {
   readonly back = output<void>();
 
   protected readonly source = inject(LinkArticleSource);
+  protected readonly swap = inject(PageArticleSwap);
+  private readonly offline = injectOffline();
+  protected readonly canSave = computed(
+    () => this.source.body() !== null && this.swap.saving() === null,
+  );
   protected readonly summary = inject(ArticleSummaryActions);
   protected readonly backLabelKeys = ARTICLE_BACK_LABEL_KEYS;
 
@@ -78,6 +91,12 @@ export class LinkReaderComponent implements OnChanges {
     effect(() => {
       const title = this.covered() ? null : this.source.title();
       untracked(() => this.nameTab(title));
+    });
+    effect((onCleanup) => {
+      const target = this.target();
+      if (untracked(this.offline)) return;
+      const asking = untracked(() => this.swap.showArticleOf(target));
+      onCleanup(() => asking.unsubscribe());
     });
     inject(DestroyRef).onDestroy(() => this.openLinkTitle.clear(this));
   }

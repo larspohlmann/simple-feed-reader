@@ -71,7 +71,7 @@ final class SavedPostRescueTest extends DbTestCase
         self::assertTrue($this->stateOf($copies[0])->isFavorite());
         self::assertEquals(new EntryOrigin('Heise', 'https://heise.example/favicon.ico'), $this->originOf($copies[0]));
         self::assertNull($this->feedAt('https://heise.example/feed.xml'));
-        self::assertSame('Saved from feeds', $saved->getTitle());
+        self::assertSame('Saved articles', $saved->getTitle());
     }
 
     public function testAKeptPostOfABlueskyProfileFeedKeepsItsPosterAndItsLike(): void

@@ -174,7 +174,7 @@ describe('OrganiseStore', () => {
     const emptySaved = makeSubscription({
       id: 30,
       feedId: 30,
-      title: 'Saved from feeds',
+      title: 'Saved articles',
       sourceFormat: 'saved',
       entryCount: 0,
     });

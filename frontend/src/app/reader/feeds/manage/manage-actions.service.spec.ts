@@ -208,7 +208,7 @@ describe('ManageActions', () => {
   it('unsubscribe: warns that a saved feed’s posts are deleted for good', () => {
     closed = undefined;
     service.unsubscribe(
-      makeSubscription({ id: 8, title: 'Saved from feeds', sourceFormat: 'saved' }),
+      makeSubscription({ id: 8, title: 'Saved articles', sourceFormat: 'saved' }),
     );
 
     expect(JSON.stringify(open.mock.calls[0])).toContain('Its saved posts are deleted for good.');

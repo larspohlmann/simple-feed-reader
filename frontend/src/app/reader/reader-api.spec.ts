@@ -683,6 +683,24 @@ describe('ReaderApi', () => {
     expect(received).toEqual({ entryId: 12, link: null });
   });
 
+  it('POSTs a signed url to save with its mark', () => {
+    let received: { entryId: number } | undefined;
+    api
+      .savePage({ url: 'https://news.test/a', token: 'signed' }, 'kept')
+      .subscribe((saved) => (received = saved));
+
+    const testRequest = ctrl.expectOne('https://api.test/api/reader/save');
+    expect(testRequest.request.method).toBe('POST');
+    expect(testRequest.request.body).toEqual({
+      url: 'https://news.test/a',
+      token: 'signed',
+      mark: 'kept',
+    });
+    testRequest.flush({ entryId: 12 });
+
+    expect(received).toEqual({ entryId: 12 });
+  });
+
   it('POSTs a signed url for its reader content, none of it in the address', () => {
     let received: ReaderContent | undefined;
     api
