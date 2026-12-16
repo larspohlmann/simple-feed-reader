@@ -1338,6 +1338,14 @@
       },
       "failGeneric": "Diese Seite kann nicht abonniert werden."
     },
+    "openUrl": {
+      "title": "Webseite öffnen",
+      "urlLabel": "Webadresse",
+      "pasteAndOpen": "Einfügen und öffnen",
+      "open": "Öffnen",
+      "clipboardRefused": "Die Zwischenablage konnte nicht gelesen werden. Füge die Adresse in das Feld ein.",
+      "clipboardNoUrl": "Die Zwischenablage enthält keine Webadresse."
+    },
     "tagForm": {
       "newTitle": "Neuer Tag",
       "editTitle": "Tag bearbeiten",
@@ -1626,6 +1634,7 @@
     "refreshStalled": "Die Aktualisierung kam nicht mehr voran. Einige Feeds sind noch fällig — versuchen Sie es in einigen Minuten erneut.",
     "retryFetch": "Erneut versuchen",
     "addFeed": "Feed hinzufügen",
+    "openUrl": "Webseite öffnen",
     "allItems": "Alle Einträge",
     "favorites": "Favoriten",
     "kept": "Gemerkt",

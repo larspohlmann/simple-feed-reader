@@ -1338,6 +1338,14 @@
       },
       "failGeneric": "This page can't be subscribed."
     },
+    "openUrl": {
+      "title": "Open a web page",
+      "urlLabel": "Web address",
+      "pasteAndOpen": "Paste and open",
+      "open": "Open",
+      "clipboardRefused": "The clipboard could not be read. Paste the address into the field.",
+      "clipboardNoUrl": "The clipboard holds no web address."
+    },
     "tagForm": {
       "newTitle": "New tag",
       "editTitle": "Edit tag",
@@ -1626,6 +1634,7 @@
     "refreshStalled": "The refresh stopped making progress. Some feeds are still due — try again in a few minutes.",
     "retryFetch": "Retry",
     "addFeed": "Add feed",
+    "openUrl": "Open a web page",
     "allItems": "All items",
     "favorites": "Favorites",
     "kept": "Kept",

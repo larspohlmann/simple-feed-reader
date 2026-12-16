@@ -1338,6 +1338,14 @@
       },
       "failGeneric": "Impossible de s'abonner à cette page."
     },
+    "openUrl": {
+      "title": "Ouvrir une page web",
+      "urlLabel": "Adresse web",
+      "pasteAndOpen": "Coller et ouvrir",
+      "open": "Ouvrir",
+      "clipboardRefused": "Impossible de lire le presse-papiers. Collez l'adresse dans le champ.",
+      "clipboardNoUrl": "Le presse-papiers ne contient pas d'adresse web."
+    },
     "tagForm": {
       "newTitle": "Nouvelle étiquette",
       "editTitle": "Modifier l'étiquette",
@@ -1626,6 +1634,7 @@
     "refreshStalled": "L'actualisation n'avance plus. Certains flux sont encore à récupérer — réessayez dans quelques minutes.",
     "retryFetch": "Réessayer",
     "addFeed": "Ajouter un flux",
+    "openUrl": "Ouvrir une page web",
     "allItems": "Tout",
     "favorites": "Favoris",
     "kept": "Mis de côté",

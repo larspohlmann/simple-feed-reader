@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, NavigationBehaviorOptions, Params, Router } from '@angular/router';
@@ -5,17 +6,19 @@ import { EMPTY, Observable, Subscription, catchError, filter, map, tap, throwErr
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
+import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-dialog.component';
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { linkParam } from '../query/link-param';
 import { OpenedUrl, ReaderApi } from '../reader-api';
 
-/** Opens any web address in the reader, from a caller or from the route's `?open=`. */
+/** Opens any web address in the reader, from a caller, its own dialog or the route's `?open=`. */
 @Injectable()
 export class UrlOpener {
   private readonly api = inject(ReaderApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(Dialog);
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
   private readonly queryParameters = injectQueryParameters();
@@ -32,6 +35,13 @@ export class UrlOpener {
       if (url === null) return;
       const opening = untracked(() => this.openRequested(url));
       onCleanup(() => opening.unsubscribe());
+    });
+  }
+
+  askForUrl(): void {
+    this.dialog.open<void, OpenUrlDialogData>(OpenUrlDialogComponent, {
+      panelClass: 'app-dialog',
+      data: { open: (url) => this.open(url) },
     });
   }
 

@@ -179,8 +179,8 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Injected for its effect: holding it opens the passkey offer when due. */
   private readonly passkeyOffer = inject(PasskeyFirstBootOffer);
 
-  /** Injected for its effect: holding it opens the page an `?open=` address names. */
-  private readonly urlOpener = inject(UrlOpener);
+  /** Holding it also opens the page an `?open=` address names. */
+  protected readonly urlOpener = inject(UrlOpener);
 
   readonly listOrder = inject(ListOrderService);
   protected readonly listPreferences = inject(ListPreferences);

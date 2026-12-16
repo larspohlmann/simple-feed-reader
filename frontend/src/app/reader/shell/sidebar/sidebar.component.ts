@@ -183,6 +183,7 @@ export class SidebarComponent {
 
   readonly refresh = output<void>();
   readonly addFeed = output<void>();
+  readonly openUrl = output<void>();
   readonly closeDrawer = output<void>();
   /** The settled search term from the field, or '' when it is cleared. */
   // Semantic "settled search term" output, not a DOM element's search event.

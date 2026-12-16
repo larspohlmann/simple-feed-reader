@@ -1338,6 +1338,14 @@
       },
       "failGeneric": "No es posible suscribirse a esta página."
     },
+    "openUrl": {
+      "title": "Abrir una página web",
+      "urlLabel": "Dirección web",
+      "pasteAndOpen": "Pegar y abrir",
+      "open": "Abrir",
+      "clipboardRefused": "No se pudo leer el portapapeles. Pega la dirección en el campo.",
+      "clipboardNoUrl": "El portapapeles no contiene ninguna dirección web."
+    },
     "tagForm": {
       "newTitle": "Nueva etiqueta",
       "editTitle": "Editar etiqueta",
@@ -1626,6 +1634,7 @@
     "refreshStalled": "La actualización dejó de avanzar. Algunos feeds siguen pendientes; vuelve a intentarlo en unos minutos.",
     "retryFetch": "Reintentar",
     "addFeed": "Añadir feed",
+    "openUrl": "Abrir una página web",
     "allItems": "Todo",
     "favorites": "Favoritos",
     "kept": "Conservados",

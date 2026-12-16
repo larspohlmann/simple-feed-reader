@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import { A_READER_TOKEN } from '../src/testing/entry-testing';
 import type { OpenedUrl } from '../src/app/reader/reader-api';
 import { nextFrames } from './support/animations';
@@ -43,6 +43,17 @@ async function expectOpenedPage(page: Page): Promise<void> {
     .poll(() => new URL(page.url()).searchParams.get('link'))
     .toBe(`${A_READER_TOKEN}~${PAGE_URL}`);
   expect(new URL(page.url()).searchParams.has('open')).toBe(false);
+}
+
+async function expectFooterInsidePanel(dialog: Locator): Promise<void> {
+  const buttons = dialog.locator('footer button');
+  await expect(buttons).toHaveText(['Cancel', 'Paste and open', 'Open']);
+  const panelBox = (await dialog.boundingBox())!;
+  for (const button of await buttons.all()) {
+    const buttonBox = (await button.boundingBox())!;
+    expect(buttonBox.x).toBeGreaterThanOrEqual(panelBox.x);
+    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+  }
 }
 
 test('an address opens the page it names, and closing it shows the list', async ({ page }) => {
@@ -121,4 +132,49 @@ test('a reader without feeds is sent to the feed picker only after closing the p
     .getByRole('button', { name: 'Back to list', exact: true })
     .click();
   await expect(page).toHaveURL(/\/discover$/);
+});
+
+test('the sidebar button asks for an address and opens its page', async ({ page }) => {
+  await stubAuthToken(page);
+  const asked = await stubOpenedPage(page);
+  await page.goto('/');
+  await page.locator('.search-card').getByRole('button', { name: 'Open a web page' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Open a web page' });
+  const address = dialog.getByRole('textbox', { name: 'Web address' });
+  await expect(address).toBeFocused();
+  await address.fill(PAGE_URL);
+  await dialog.getByRole('button', { name: 'Open', exact: true }).click();
+
+  await expectOpenedPage(page);
+  await expect(dialog).toHaveCount(0);
+  expect(asked).toEqual([PAGE_URL]);
+
+  await page.goBack();
+  await expect(page.locator('app-link-reader')).toHaveCount(0);
+  await expect(page.locator('app-entry-list')).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('the drawer button opens the page and leaves the drawer closed', async ({ page }) => {
+    await stubAuthToken(page);
+    const asked = await stubOpenedPage(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    const drawer = page.locator('aside.sidebar');
+    await expect(drawer).toHaveClass(/\bopen\b/);
+    await drawer.getByRole('button', { name: 'Open a web page' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Open a web page' });
+    await expectFooterInsidePanel(dialog);
+    await dialog.getByRole('textbox', { name: 'Web address' }).fill(PAGE_URL);
+    await dialog.getByRole('button', { name: 'Open', exact: true }).click();
+
+    await expectOpenedPage(page);
+    await expect(dialog).toHaveCount(0);
+    await expect(drawer).not.toHaveClass(/\bopen\b/);
+    expect(asked).toEqual([PAGE_URL]);
+  });
 });

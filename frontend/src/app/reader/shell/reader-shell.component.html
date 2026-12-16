@@ -108,6 +108,7 @@
       [searchLoading]="heading.searching()"
       (refresh)="refresh.refreshAll()"
       (addFeed)="refresh.addFeed()"
+      (openUrl)="urlOpener.askForUrl()"
       (closeDrawer)="setSidebarOpen(false)"
       (search)="onSearch($event)"
       (toggleDigest)="savedSearch.confirmToggleDigest($event)"
