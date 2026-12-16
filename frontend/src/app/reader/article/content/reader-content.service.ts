@@ -1,11 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, from, of, switchMap, tap, timeout } from 'rxjs';
+import { MonoTypeOperatorFunction, Observable, from, of, switchMap, tap, timeout } from 'rxjs';
 import { ReaderApi } from '../../reader-api';
 import { ReaderCacheService, ReaderTarget, readerCacheKey } from './reader-cache.service';
 import { ReaderArticle, ReaderContent } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 import { SignedUrl } from '../../query/link-param';
 import { SavedSummary } from '../summary/summary.models';
+import { AccountIdentity } from '../../../core/auth/account-identity';
 import { accountSignal } from '../../../core/auth/session-identity';
 
 /**
@@ -24,6 +25,7 @@ export class ReaderContentService {
   private readonly api = inject(ReaderApi);
   private readonly cache = inject(ReaderCacheService);
   private readonly offlineReading = inject(OfflineReading);
+  private readonly identity = inject(AccountIdentity);
   private readonly keptSummaries = accountSignal<ReadonlyMap<string, SavedSummary>>(new Map());
 
   load(target: ReaderTarget): Observable<ReaderContent> {
@@ -36,9 +38,7 @@ export class ReaderContentService {
   reload(target: ReaderTarget): Observable<ReaderContent> {
     return from(this.cache.delete(readerCacheKey(target))).pipe(
       switchMap(() => this.fetchAndCache(target)),
-      tap((content) => {
-        if (content.status === 'ok') void this.updateStored(target, content);
-      }),
+      this.storeForSameAccount((article) => this.updateStored(target, article)),
     );
   }
 
@@ -50,9 +50,12 @@ export class ReaderContentService {
   /** A link page's summary shows at once, then rides on its cached and its stored copy, so the next open shows it. */
   async keepSummary(target: SignedUrl, summary: SavedSummary): Promise<void> {
     this.keptSummaries.update((kept) => new Map(kept).set(target.url, summary));
+    const userId = this.identity.userId();
     const key = readerCacheKey(target);
     const cached = await this.cache.get(key);
+    if (this.identity.userId() !== userId) return;
     if (cached) await this.cache.put(key, { ...cached, aiSummary: summary });
+    if (this.identity.userId() !== userId) return;
     await this.offlineReading.keepLinkSummary(target.url, summary);
   }
 
@@ -78,10 +81,18 @@ export class ReaderContentService {
   private fetchAndCache(target: ReaderTarget): Observable<ReaderContent> {
     return this.fetch(target).pipe(
       timeout({ first: ReaderContentService.LOAD_TIMEOUT_MS }),
-      tap((content) => {
-        if (content.status === 'ok') void this.cache.put(readerCacheKey(target), content);
-      }),
+      this.storeForSameAccount((article) => this.cache.put(readerCacheKey(target), article)),
     );
+  }
+
+  /** Stores a successful extraction, unless another account signed in since it was asked for. */
+  private storeForSameAccount(
+    store: (article: ReaderArticle) => Promise<void>,
+  ): MonoTypeOperatorFunction<ReaderContent> {
+    const userId = this.identity.userId();
+    return tap((content) => {
+      if (content.status === 'ok' && this.identity.userId() === userId) void store(content);
+    });
   }
 
   private fetch(target: ReaderTarget): Observable<ReaderContent> {
