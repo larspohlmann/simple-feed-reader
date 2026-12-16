@@ -1920,8 +1920,8 @@ final class EntryListTest extends DbTestCase
     public function testFindNewestSubscribedIdByUrlHashPrefersTheLaterEffectiveDate(): void
     {
         $otherFeed = $this->subscribedFeed('https://example.com/second.xml');
-        $this->entryWithUrlHash($this->feed, 'older-copy', '2026-07-02T00:00:00Z', 'url-hash-c');
         $newer = $this->entryWithUrlHash($otherFeed, 'newer-copy', '2026-07-03T00:00:00Z', 'url-hash-c');
+        $this->entryWithUrlHash($this->feed, 'older-copy', '2026-07-02T00:00:00Z', 'url-hash-c');
 
         self::assertSame(
             $newer->requireId(),
