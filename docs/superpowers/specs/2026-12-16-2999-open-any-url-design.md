@@ -48,8 +48,8 @@ installed app.
   limit (60 in 5 minutes) and `UrlGuard`.
 - `ReaderUrlSignature` now also vouches for URLs a signed-in user entered; its docblock says so.
 - **An opened page belongs to one user.** A token can sit anywhere in an address, so an opened page never creates a
-  `shared_link` row. It gets a row in `opened_page`: user, address, URL hash, title, language, time last opened, unique
-  by user and hash. Opening it again updates the row. Nobody else's request ever reads it.
+  `shared_link` row. It gets a row in `opened_page`: user, address, URL hash, title, language, time last loaded, unique
+  by user and hash. Loading it again updates the row. Nobody else's request ever reads it.
 - **An opened page's link works for its user alone** (Lars, 2026-12-16). The token of `POST /api/reader/open` is bound
   to the user who opened the page. Another signed-in user sending the same URL and token to `POST /api/reader` or
   `POST /api/reader/summary` gets the `404` of a wrong token; nothing is fetched and no row is written. A link card's
@@ -61,13 +61,14 @@ installed app.
   (other tracking parameters, a fragment) is an opened page.
 - **AI summary.** It hangs on the user's `opened_page` row, or on the link card when the opened address is exactly the
   card's and the user has no row for it. A video page stores no row, as before.
-- **Cleanup.** The row and its summary go 30 days after the page was last opened, or with the account. Keeping a page
-  for good is #3000.
+- **Cleanup.** The row and its summary go 30 days after the server last loaded the page, or with the account. A reopen
+  out of the browser's cache does not count. Keeping a page for good is #3000.
 - **Page load by POST.** `POST /api/reader` with `{url, token, for}` replaces `GET /api/reader?url=…`, so the address
   stays out of the web server's access log. The offline download of link cards moves with it, and so do
   the link page's related-stories request (`POST /api/entries/story-related`) and the composer that shares it
   (`POST /api/social/link-composer`). A browser request for
   `/?open=…` or a reload of `/?link=…` still names the address to the web server; #3001 decides about that.
+  Image requests can still carry part of a page's address (`GET /api/image-proxy?url=…`); that is accepted.
 - One migration, for MySQL and SQLite.
 
 **Frontend**
@@ -94,7 +95,7 @@ The answer names an entry id or a signed URL, both of which a native client can 
   unknown URL signed and accepted by `POST /api/reader`; bare host; refused scheme and missing TLD; signed out.
 - The page row is created once on success, never on a failure, and no `shared_link` row with it. Two users opening one
   address get two rows and two summaries. A card under another spelling of the address stays untouched. The sweep keeps a
-  page opened 29 days ago and deletes one opened 31 days ago, with its summary.
+  page loaded 29 days ago and deletes one loaded 31 days ago, with its summary.
 - Frontend: dialog, clipboard states, `?open=` including history and failure, login return.
 - A look at the real page, desktop and phone, before the PR.
 

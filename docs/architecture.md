@@ -199,8 +199,12 @@ at `GET /api/entries/{id}/story-related`. Likewise `POST /api/social/link-compos
 
 An address can carry a private token anywhere, so reading a page writes `opened_page`, a row of that user alone, and
 never creates a `shared_link`. Only a link card with exactly that address is refreshed. The AI summary hangs on the
-user's row, or on the link card when they have none. Row and summary go 30 days after the page was last opened; the
-user's own AI call log keeps its copy of the title, text and summary until newer runs push it out.
+user's row, or on the link card when they have none. Row and summary go 30 days after the server last loaded the page; a
+reopen out of the browser's cache does not count. The user's own AI call log keeps its copy of the title, text and
+summary until newer runs push it out.
+
+Image requests can still carry part of a page's address: a relative image resolves under it, and one the browser cannot
+load goes through `GET /api/image-proxy?url=…`.
 
 The same holds for every store users share: the extractor writes none. The site icon cache is keyed by host and shown
 to every user, so only a feed entry's article and a card opened by its exact address may call `rememberIcon()`.
