@@ -1,17 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  ActivatedRoute,
-  NavigationBehaviorOptions,
-  Params,
-  Router,
-  convertToParamMap,
-} from '@angular/router';
+import { ActivatedRoute, NavigationBehaviorOptions, Params, Router } from '@angular/router';
 import { Observable, Subscription, catchError, map, throwError } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
+import { injectQueryParameters } from '../query/inject-query-parameters';
 import { linkParam } from '../query/link-param';
 import { OpenedUrl, ReaderApi } from '../reader-api';
 
@@ -24,9 +18,7 @@ export class UrlOpener {
   private readonly toast = inject(ToastService);
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
-  private readonly queryParameters = toSignal(this.route.queryParamMap, {
-    initialValue: convertToParamMap({}),
-  });
+  private readonly queryParameters = injectQueryParameters();
   private readonly requestedUrl = computed(() => this.queryParameters().get('open'));
   private readonly openArticles = computed(() =>
     [this.queryParameters().get('entry'), this.queryParameters().get('link')].filter(

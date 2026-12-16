@@ -1,5 +1,5 @@
 import { Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
   NavigationCancel,
@@ -8,8 +8,8 @@ import {
   NavigationSkipped,
   Router,
   Event as RouterEvent,
-  convertToParamMap,
 } from '@angular/router';
+import { injectQueryParameters } from '../../query/inject-query-parameters';
 import { entryIdFromParam } from '../../query/slug';
 
 /** An open article as its raw query params name it; `link` is the link reader over it. */
@@ -28,9 +28,7 @@ interface ExpectedReturn {
 export class RelatedTrail {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly queryParameters = toSignal(this.route.queryParamMap, {
-    initialValue: convertToParamMap({}),
-  });
+  private readonly queryParameters = injectQueryParameters();
   private readonly current = computed(
     (): TrailStop => ({
       entry: this.queryParameters().get('entry'),

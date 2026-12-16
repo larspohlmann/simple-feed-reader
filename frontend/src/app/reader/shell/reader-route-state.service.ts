@@ -10,6 +10,7 @@ import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntriesStore } from '../state/entries.store';
 import { DetailStateAdopter, EntryRowCache } from '../state/entry-row-cache';
 import { ListPreferences } from '../list/list-preferences.service';
+import { injectQueryParameters } from '../query/inject-query-parameters';
 import { selectionFromRoute } from '../query/reader-matcher';
 import { RelatedTrail, collectEntryIds } from '../article/related-articles/related-trail';
 import { sameSelection, trendingWindowOf } from '../query/query';
@@ -52,9 +53,7 @@ export class ReaderRouteState {
   private readonly offlineReading = inject(OfflineReading);
   private readonly trail = inject(RelatedTrail);
 
-  private readonly queryParameters = toSignal(this.route.queryParamMap, {
-    initialValue: convertToParamMap({}),
-  });
+  private readonly queryParameters = injectQueryParameters();
   private readonly pathParameters = toSignal(this.route.paramMap, {
     initialValue: convertToParamMap({}),
   });
