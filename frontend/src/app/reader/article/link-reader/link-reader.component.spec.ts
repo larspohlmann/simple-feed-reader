@@ -400,6 +400,22 @@ describe('LinkReaderComponent', () => {
       expect(save).toHaveBeenCalledWith(FIRST_LINK, mark);
     });
 
+    it('saves it from the corner too', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+
+      for (const label of ['Keep', 'Favorite']) {
+        elementOf(fixture)
+          .querySelector<HTMLButtonElement>(`.corner-actions button[aria-label="${label}"]`)!
+          .click();
+      }
+
+      expect(save.mock.calls).toEqual([
+        [FIRST_LINK, 'kept'],
+        [FIRST_LINK, 'favorite'],
+      ]);
+    });
+
     it('offers neither while one is being saved, offline, or without a readable page', () => {
       const fixture = mount();
       reply(fixture, linkedPage);
