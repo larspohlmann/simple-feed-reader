@@ -3,6 +3,7 @@ import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { StubAudioPlayer } from '../../../testing/stub-audio-player';
 import { VIDEO_MEDIA, WATCH_URL } from '../../../testing/embed-media-testing';
 import { ChapterDto, EntryDto } from '../models';
+import { noEmbedDetails } from '../../../testing/embed-details-testing';
 import { StubListenLauncher } from '../../../testing/stub-listen-launcher';
 import type { TrackDetails } from './audio-track';
 import { embedTrackOrigin, toEmbedTrack } from './embed-track';
@@ -19,8 +20,6 @@ const entry = (over: Partial<EntryDto> = {}): EntryDto =>
     attachments: [{ url: EPISODE, mimeType: 'audio/mpeg' }],
     ...over,
   }) as EntryDto;
-
-const noDetails = { detailsOf: () => EMPTY };
 
 function setUp(subject: EntryDto | null = entry()) {
   const player = new StubAudioPlayer();
@@ -54,7 +53,7 @@ describe('EntryAudio', () => {
     const player = new StubAudioPlayer();
     const video = entry({ attachments: [] });
     const audio = new EntryAudio(
-      { entry: () => video, embed: { media: () => VIDEO_MEDIA, details: noDetails } },
+      { entry: () => video, embed: { media: () => VIDEO_MEDIA, details: noEmbedDetails } },
       player.asService(),
       new StubListenLauncher(player).asService(),
     );
@@ -70,7 +69,7 @@ describe('EntryAudio', () => {
     const audio = new EntryAudio(
       {
         entry: () => entry(),
-        embed: { media: () => VIDEO_MEDIA, details: noDetails },
+        embed: { media: () => VIDEO_MEDIA, details: noEmbedDetails },
       },
       player.asService(),
       new StubListenLauncher(player).asService(),

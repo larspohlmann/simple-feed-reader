@@ -2,7 +2,7 @@ import { computed, untracked } from '@angular/core';
 import { EMPTY, catchError } from 'rxjs';
 import { AudioPlayerService } from '../audio-player.service';
 import { firstAudioAttachment, toAudioTrack } from './audio-attachment';
-import { AudioTrack, chaptersOnly } from './audio-track';
+import { chaptersOnly } from './audio-track';
 import type { EmbedMedia } from './embed-media';
 import { embedTrackOrigin, toEmbedTrack } from './embed-track';
 import type { EmbedDetailsApi } from '../embed-details-api';
@@ -28,12 +28,16 @@ export class EntryAudio {
     firstAudioAttachment(this.source.entry()?.attachments ?? []),
   );
 
+  private readonly embed = computed(() =>
+    this.attachment() ? null : (this.source.embed?.media() ?? null),
+  );
+
   readonly track = computed(() => {
     const entry = this.source.entry();
     if (!entry) return null;
     const attachment = this.attachment();
     if (attachment) return toAudioTrack(entry, attachment, this.source.chapters?.() ?? []);
-    const embed = this.source.embed?.media();
+    const embed = this.embed();
     return embed ? toEmbedTrack(embedTrackOrigin(entry), embed) : null;
   });
 
@@ -66,7 +70,8 @@ export class EntryAudio {
 
   play(): void {
     const track = this.track();
-    if (track) this.launcher.listen(track, () => this.describeEmbed(track));
+    const embed = this.embed();
+    if (track) this.launcher.listen(track, () => this.describe(embed));
   }
 
   togglePlaying(): void {
@@ -86,16 +91,14 @@ export class EntryAudio {
     const track = this.track();
     if (!track) return;
     this.player.toggleQueued(track);
-    if (this.player.isQueued(track.url)) this.describeEmbed(track);
+    if (this.player.isQueued(track.url)) this.describe(this.embed());
   }
 
-  private describeEmbed(track: AudioTrack): void {
-    const embed = this.source.embed;
-    const media = embed?.media();
-    if (!embed || media?.url !== track.url) return;
-    embed.details
-      .detailsOf(media)
+  private describe(embed: EmbedMedia | null): void {
+    if (!embed) return;
+    this.source.embed?.details
+      .detailsOf(embed)
       .pipe(catchError(() => EMPTY))
-      .subscribe((details) => this.player.describe(track.url, details));
+      .subscribe((details) => this.player.describe(embed.url, details));
   }
 }
