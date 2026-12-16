@@ -73,6 +73,10 @@ export class LinkReaderComponent implements OnChanges {
   protected readonly source = inject(LinkArticleSource);
   protected readonly markButtons = MARK_BUTTONS;
   protected readonly swap = inject(PageArticleSwap);
+  protected readonly savingMark = computed(() => {
+    const save = this.swap.saving();
+    return save?.url === this.target().url ? save.mark : null;
+  });
   private readonly offline = injectOffline();
   private readonly shownLink = computed(() => this.target(), { equal: sameSignedUrl });
   protected readonly canSave = computed(

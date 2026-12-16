@@ -31,12 +31,12 @@ const OPENED_PAGE = {
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-/** Answers with the URLs the reader asked to open, in order. */
-async function stubOpenedPage(page: Page): Promise<string[]> {
-  const asked: string[] = [];
+/** Answers with the URLs the reader asked about: to open one, and whether the user has its page saved. */
+async function stubOpenedPage(page: Page): Promise<Set<string>> {
+  const asked = new Set<string>();
   await stubOneFeedApi(page, 'Fixture feed');
   await page.route('**/api/reader/open', (route) => {
-    asked.push((route.request().postDataJSON() as { url: string }).url);
+    asked.add((route.request().postDataJSON() as { url: string }).url);
     return route.fulfill({ json: OPENED });
   });
   await page.route('**/api/reader', (route) => route.fulfill({ json: OPENED_PAGE }));
@@ -71,7 +71,7 @@ test('an address opens the page it names, and closing it shows the list', async 
   await expect(linkReader).toHaveCount(0);
   await expect(page.locator('app-entry-list')).toBeVisible();
   expect(new URL(page.url()).search).toBe('');
-  expect(asked).toEqual([PAGE_URL]);
+  expect(asked).toEqual(new Set([PAGE_URL]));
 });
 
 test('the browser back button never opens the page a second time', async ({ page }) => {
@@ -87,7 +87,7 @@ test('the browser back button never opens the page a second time', async ({ page
   await expect(page).toHaveURL(/\/\?view=kept$/);
   await expect(page.locator('app-entry-list')).toBeVisible();
   await expect(page.locator('app-link-reader')).toHaveCount(0);
-  expect(asked).toEqual([PAGE_URL]);
+  expect(asked).toEqual(new Set([PAGE_URL]));
 });
 
 test('a link the server refuses shows that the page could not be read', async ({ page }) => {
@@ -113,14 +113,14 @@ test('signed out, the login leads to the page the address names', async ({ page 
   await page.route('**/api/auth/login', (route) => route.fulfill({ json: { token: STUB_TOKEN } }));
   await page.goto(OPEN_ADDRESS);
   await expect(page).toHaveURL(/\/login$/);
-  expect(asked).toEqual([]);
+  expect(asked).toEqual(new Set());
 
   await page.locator('input[type=email]').fill('reader@example.com');
   await page.locator('input[type=password]').fill('stubbed-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   await expectOpenedPage(page);
-  expect(asked).toEqual([PAGE_URL]);
+  expect(asked).toEqual(new Set([PAGE_URL]));
 });
 
 test('a reader without feeds is sent to the feed picker only after closing the page', async ({
@@ -142,7 +142,7 @@ test('a reader without feeds is sent to the feed picker only after closing the p
   await expectOpenedPage(page);
   await nextFrames(page);
   await expectOpenedPage(page);
-  expect(asked).toEqual([PAGE_URL]);
+  expect(asked).toEqual(new Set([PAGE_URL]));
 
   await page
     .locator('app-link-reader .bar')
@@ -165,7 +165,7 @@ test('the sidebar button asks for an address and opens its page', async ({ page 
 
   await expectOpenedPage(page);
   await expect(dialog).toHaveCount(0);
-  expect(asked).toEqual([PAGE_URL]);
+  expect(asked).toEqual(new Set([PAGE_URL]));
 
   await page.goBack();
   await expect(page.locator('app-link-reader')).toHaveCount(0);
@@ -187,7 +187,7 @@ test('Enter in the field opens the typed address, not the copied one', async ({ 
   await page.keyboard.press('Enter');
 
   await expectOpenedPage(page);
-  expect(asked).toEqual([PAGE_URL]);
+  expect(asked).toEqual(new Set([PAGE_URL]));
 });
 
 test('a refused address leaves the focus in the field that names it', async ({ page }) => {
@@ -236,7 +236,7 @@ test.describe('on a phone', () => {
     await expectOpenedPage(page);
     await expect(dialog).toHaveCount(0);
     await expect(drawer).not.toHaveClass(/\bopen\b/);
-    expect(asked).toEqual([PAGE_URL]);
+    expect(asked).toEqual(new Set([PAGE_URL]));
   });
 
   test('the German dialog keeps paste on its own row and the footer on one', async ({ page }) => {

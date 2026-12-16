@@ -2,6 +2,7 @@
   [fullscreen]="fullscreen()"
   [backLabel]="backLabelKeys[returnsTo()] | transloco"
   [trailing]="trailingParts"
+  [busy]="savingMark() !== null"
   (back)="back.emit()"
 >
   @for (button of markButtons; track button.mark) {
@@ -13,7 +14,7 @@
       [attr.aria-label]="button.labelKey | transloco"
       [appFlagToggle]="false"
       [appFlagToggleBusy]="!canSave()"
-      [appFlagTogglePending]="swap.saving() === button.mark"
+      [appFlagTogglePending]="savingMark() === button.mark"
       (click)="swap.save(target(), button.mark)"
     >
       <app-icon [name]="button.icon" size="sm" />
@@ -37,7 +38,7 @@
       [attr.title]="button.labelKey | transloco"
       [appFlagToggle]="false"
       [appFlagToggleBusy]="!canSave()"
-      [appFlagTogglePending]="swap.saving() === button.mark"
+      [appFlagTogglePending]="savingMark() === button.mark"
       (click)="swap.save(target(), button.mark)"
     >
       <app-icon [name]="button.icon" size="dense" />

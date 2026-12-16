@@ -48,6 +48,8 @@ async function stubReader(page: Page): Promise<void> {
       );
     }
     if (path.endsWith('/tags')) return json({ tags: [] });
+    if (path.endsWith('/labels')) return json({ labels: [] });
+    if (path.endsWith('/trending/followed')) return json({ stories: [] });
     if (path.endsWith('/api/saved-searches')) return json(savedSearchesJson(SAVED_SEARCH));
     if (path.includes('/entries/saved-searches')) {
       return json({ entries: [ENTRY], nextCursor: null });

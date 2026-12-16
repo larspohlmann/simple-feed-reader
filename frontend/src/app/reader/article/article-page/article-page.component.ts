@@ -94,6 +94,8 @@ export class ArticlePageComponent {
   readonly fullscreen = input(false);
   readonly backLabel = input.required<string>();
   readonly trailing = input<readonly TrailingPart[]>([]);
+  /** Lays the loading overlay over the page without taking its body away. */
+  readonly busy = input(false);
 
   readonly openOriginal = output<void>();
   readonly back = output<void>();

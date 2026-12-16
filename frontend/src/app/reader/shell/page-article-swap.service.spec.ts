@@ -126,7 +126,7 @@ describe('PageArticleSwap', () => {
 
       swap.save(LINK, 'kept');
       expect(savePage).toHaveBeenCalledWith(LINK, 'kept');
-      expect(swap.saving()).toBe('kept');
+      expect(swap.saving()).toEqual({ url: LINK.url, mark: 'kept' });
       saved.next({ entryId: 12 });
       saved.complete();
       held.next(12);
