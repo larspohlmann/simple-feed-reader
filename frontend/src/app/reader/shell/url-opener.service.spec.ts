@@ -49,26 +49,33 @@ describe('UrlOpener', () => {
 
   const visit = (url: string): Promise<unknown> => harness.navigateByUrl(url);
 
+  /** The route effect belongs to the reader component, so it runs with its change detection. */
+  const settle = async (): Promise<void> => {
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+  };
+
   const mergeParams = async (queryParams: Record<string, string | null>): Promise<void> => {
     await TestBed.inject(Router).navigate([], { queryParams, queryParamsHandling: 'merge' });
-    await harness.fixture.whenStable();
+    await settle();
     navigate.mockClear();
   };
 
   const answer = async (index: number, opened: OpenedUrl): Promise<void> => {
     answers[index].next(opened);
     answers[index].complete();
-    await harness.fixture.whenStable();
+    await settle();
   };
 
   const refuse = async (index: number, status = 422): Promise<void> => {
     answers[index].error(new HttpErrorResponse({ status, error: { ...REFUSED, status } }));
-    await harness.fixture.whenStable();
+    await settle();
   };
 
   const goBack = async (): Promise<void> => {
     TestBed.inject(Location).back();
-    await harness.fixture.whenStable();
+    await settle();
   };
 
   beforeEach(async () => {
@@ -150,6 +157,30 @@ describe('UrlOpener', () => {
       expect(showProblem).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     });
+
+    it.each<[string, () => Promise<void>]>([
+      ['answer', () => answer(0, ENTRY_ANSWER)],
+      ['refusal', () => refuse(0, 401)],
+    ])('only completes when the %s comes after signing out', async (_outcome, arrive) => {
+      const { completed, failed } = await openFromList();
+      TestBed.inject(TokenStore).clear();
+      await arrive();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+    });
+
+    it('drops the page the address is still asking for', async () => {
+      const reader = await harness.navigateByUrl(openAddress(OTHER_URL), ReaderStubComponent);
+      reader.opener.open(PAGE_URL).subscribe();
+      await answer(1, LINK_ANSWER);
+      await answer(0, ENTRY_ANSWER);
+
+      expect(openUrl.mock.calls).toEqual([[OTHER_URL], [PAGE_URL]]);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(readParams()).toEqual({ link: LINK_PARAM });
+    });
   });
 
   describe('the ?open= address', () => {
@@ -189,10 +220,13 @@ describe('UrlOpener', () => {
       expect(openUrl).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves an ended session to the login redirect', async () => {
+    it.each<[string, () => Promise<void>]>([
+      ['answer', () => answer(0, ENTRY_ANSWER)],
+      ['refusal', () => refuse(0, 401)],
+    ])('leaves the way to the login alone when the %s comes late', async (_outcome, arrive) => {
       await visit(openAddress(PAGE_URL));
       TestBed.inject(TokenStore).clear();
-      await refuse(0, 401);
+      await arrive();
 
       expect(showProblem).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
@@ -246,7 +280,7 @@ describe('UrlOpener', () => {
 
     it('clears an empty address without asking', async () => {
       await visit('/?open=&tag=5');
-      await harness.fixture.whenStable();
+      await settle();
 
       expect(openUrl).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));

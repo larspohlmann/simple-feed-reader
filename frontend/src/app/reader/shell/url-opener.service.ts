@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, NavigationBehaviorOptions, Params, Router } from '@angular/router';
-import { Observable, Subscription, catchError, map, throwError } from 'rxjs';
+import { EMPTY, Observable, Subscription, catchError, filter, map, tap, throwError } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -35,9 +35,12 @@ export class UrlOpener {
     });
   }
 
-  /** Errors with a `Problem`. */
+  /** Errors with a `Problem`; completes without opening anything once the user is signed out. */
   open(url: string): Observable<void> {
-    return this.fetchOpenedUrl(url).pipe(map((opened) => this.navigate(paramsOpening(opened))));
+    return this.fetchOpenedUrl(url).pipe(
+      tap((opened) => this.navigate(paramsOpening(opened))),
+      map(() => undefined),
+    );
   }
 
   private openRequested(url: string): Subscription {
@@ -56,8 +59,6 @@ export class UrlOpener {
   }
 
   private refuseRequested(problem: Problem, articlesBefore: readonly string[]): void {
-    // The interceptor is on its way to the login, which returns to this address.
-    if (!this.signedIn()) return;
     if (!this.hasNewArticle(articlesBefore)) this.toast.showProblem(problem);
     this.replaceAddress({ open: null });
   }
@@ -66,10 +67,14 @@ export class UrlOpener {
     return this.openArticles().some((param) => !articlesBefore.includes(param));
   }
 
+  /** Silent once signed out: a navigation would supersede the one to the login. */
   private fetchOpenedUrl(url: string): Observable<OpenedUrl> {
-    return this.api
-      .openUrl(url)
-      .pipe(catchError((error: HttpErrorResponse) => throwError(() => parseProblem(error))));
+    return this.api.openUrl(url).pipe(
+      filter(() => this.signedIn()),
+      catchError((error: HttpErrorResponse) =>
+        this.signedIn() ? throwError(() => parseProblem(error)) : EMPTY,
+      ),
+    );
   }
 
   private replaceAddress(queryParams: Params): void {
