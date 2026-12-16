@@ -197,6 +197,35 @@ describe('YouTubePlayback', () => {
     });
   });
 
+  describe('a place restored with the metadata, after the start was asked for (#3019)', () => {
+    it('is sent to the player at once', async () => {
+      const { playback, posted } = readyPlayback();
+      await playback.play();
+
+      playback.currentTime = 256;
+
+      expect(messagesOf(posted).at(-1)).toEqual(playerCommand('seekTo', [256, true]));
+      playback.dispose();
+    });
+
+    it('is not overwritten by the zero the player reports before it starts', async () => {
+      const { playback, frame, events } = readyPlayback();
+      await playback.play();
+      playback.currentTime = 256;
+
+      delivery(frame, { event: 'infoDelivery', info: { currentTime: 0, playerState: -1 } });
+
+      expect(playback.currentTime).toBe(256);
+      expect(events).toEqual(['play']);
+
+      delivery(frame, { event: 'infoDelivery', info: { playerState: 1 } });
+      delivery(frame, { event: 'infoDelivery', info: { currentTime: 257 } });
+
+      expect(playback.currentTime).toBe(257);
+      playback.dispose();
+    });
+  });
+
   describe('pause and seek', () => {
     it('pauses the player once ready', async () => {
       const { playback, frame, posted } = readyPlayback();

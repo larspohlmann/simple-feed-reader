@@ -62,11 +62,8 @@ export abstract class FramePlayback implements PlaybackElement {
 
   set currentTime(seconds: number) {
     this.time = seconds;
-    if (!this.started) {
-      this.startAt = seconds;
-      return;
-    }
-    this.seekTo(seconds);
+    if (!this.started) this.startAt = seconds;
+    if (this.started || this.isStarting()) this.seekTo(seconds);
   }
 
   get duration(): number {
@@ -166,6 +163,7 @@ export abstract class FramePlayback implements PlaybackElement {
   }
 
   protected reportTime(seconds: number): void {
+    if (this.startAt) return;
     this.time = seconds;
     this.emit('timeupdate');
   }
@@ -238,6 +236,10 @@ export abstract class FramePlayback implements PlaybackElement {
     this.paused = true;
     this.failed = false;
     this.startAt = null;
+  }
+
+  private isStarting(): boolean {
+    return this.ready && !this.paused;
   }
 
   private hasLength(): boolean {
