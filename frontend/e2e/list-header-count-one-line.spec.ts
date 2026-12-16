@@ -67,6 +67,8 @@ async function stubReader(page: Page): Promise<void> {
       return json({ ...STUB_PROFILE, email: 'fixture@example.invalid', roles: ['ROLE_USER'] });
     }
     if (path.endsWith('/api/tags')) return json({ tags: [] });
+    if (path.endsWith('/api/labels')) return json({ labels: [] });
+    if (path.endsWith('/api/trending/followed')) return json({ stories: [] });
     if (path.endsWith('/api/saved-searches')) return json({ savedSearches: [] });
     if (path.endsWith('/api/setup/status')) {
       return json({ needsSetup: false, mailEnabled: true, passkeySignInAvailable: false });
