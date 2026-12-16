@@ -10,11 +10,10 @@ use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Repository\ArticleSummaryRepository;
 use App\Repository\OpenedPageRepository;
-use App\Repository\SharedLinkRepository;
+use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Curation\Summary\Exception\SummaryLinkNotFoundException;
 use App\Service\Curation\Summary\Model\SummaryRequestModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
-use App\Service\Foundation\Url\UrlNormalizer;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Saved summaries are read whether or not summaries are enabled: switching them off only hides the button. */
@@ -23,8 +22,7 @@ final readonly class SavedSummaries
     public function __construct(
         private ArticleSummaryRepository $summaries,
         private OpenedPageRepository $openedPages,
-        private SharedLinkRepository $sharedLinks,
-        private UrlNormalizer $urlNormalizer,
+        private SharedLinkWriter $linkWriter,
         private EntityManagerInterface $entityManager,
         private NaiveUtcClock $clock,
     ) {
@@ -72,8 +70,7 @@ final readonly class SavedSummaries
         if ($page !== null) {
             return SummaryTarget::forOpenedPage($page);
         }
-        $urlHash = $this->urlNormalizer->hash($url);
-        $link = $urlHash === null ? null : $this->sharedLinks->findByExactUrl($url, $urlHash);
+        $link = $this->linkWriter->findByExactUrl($url);
 
         return $link === null ? null : SummaryTarget::forLink($link);
     }
