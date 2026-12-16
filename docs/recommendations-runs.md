@@ -214,6 +214,9 @@ and the cron sweep. A driver marks its row before each run and, through `SweepSt
 during a provider call (at most once every 30 seconds). A browser poll tick is not a driver kind and marks nothing:
 claiming liveness for it would stop every other tab from driving its own run.
 
+The worker skips a task whose feature nobody uses (#2952), advancing runs included. `PlannedTaskRunListener` marks the
+persistent worker's row on each skipped firing, so an idle worker still counts as running.
+
 A row counts as fresh for `WorkerPresence::FRESH_SECONDS` (960 s). The window is sized against the longest gap between
 two touches, not against the sweep cadence. Chunks keep a streaming call's row fresh however long the call runs, so
 the gap that remains is the silence before the first chunk: the slow profile's first-byte timeout of 900 s, plus time
