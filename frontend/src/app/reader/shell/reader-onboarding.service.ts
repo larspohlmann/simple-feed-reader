@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { CatalogAvailability } from '../feeds/catalog/catalog-availability';
 import { OnboardingSkip } from '../feeds/catalog/onboarding-skip';
+import { injectQueryParameters } from '../query/inject-query-parameters';
 import { RefreshService } from '../state/refresh.service';
 
 @Injectable()
@@ -14,6 +15,11 @@ export class ReaderOnboarding {
   private readonly catalog = inject(CatalogAvailability);
   private readonly skip = inject(OnboardingSkip);
   private readonly refresh = inject(RefreshService);
+  private readonly queryParameters = injectQueryParameters();
+
+  private readonly addressNamesArticle = computed(() =>
+    ['open', 'entry', 'link'].some((name) => this.queryParameters().has(name)),
+  );
 
   readonly showCatalogEmptyWarning = computed(
     () => this.auth.isAdmin() && this.catalog.knownEmpty(),
@@ -55,6 +61,7 @@ export class ReaderOnboarding {
   constructor() {
     effect(() => {
       if (!this.emptySubscriptionsNeedingOnboarding() || !this.catalog.hasEntries()) return;
+      if (this.addressNamesArticle()) return;
       void this.router.navigate(['/discover'], { replaceUrl: true });
     });
 

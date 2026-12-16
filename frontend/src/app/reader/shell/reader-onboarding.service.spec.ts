@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { RefreshService } from '../state/refresh.service';
@@ -13,6 +14,7 @@ interface Account {
 }
 
 describe('ReaderOnboarding', () => {
+  let queryParameters: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   const navigate = jest.fn().mockResolvedValue(true);
   const user = signal<Account | null>(null);
   const accountLoadFailed = signal(false);
@@ -52,10 +54,12 @@ describe('ReaderOnboarding', () => {
     subscriptions.resolved.set(true);
     subscriptions.error.set(null);
     subscriptions.subscriptions.set([]);
+    queryParameters = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       providers: [
         ReaderOnboarding,
         { provide: Router, useValue: { navigate } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParameters } },
         { provide: AuthService, useValue: auth },
         { provide: SubscriptionsStore, useValue: subscriptions },
         { provide: RefreshService, useValue: refresh },
@@ -73,6 +77,22 @@ describe('ReaderOnboarding', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/discover'], { replaceUrl: true });
   });
+
+  it.each(['open', 'entry', 'link'])(
+    'waits for the article an address names by %s before it redirects',
+    (param) => {
+      queryParameters.next(convertToParamMap({ [param]: 'named', tag: '3' }));
+      user.set(reader(true));
+      start();
+      expect(navigate).not.toHaveBeenCalled();
+
+      queryParameters.next(convertToParamMap({ tag: '3' }));
+      TestBed.tick();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/discover'], { replaceUrl: true });
+    },
+  );
 
   it('leaves an empty reader alone when the catalog offers nothing', () => {
     user.set(reader(false));

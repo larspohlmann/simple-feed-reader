@@ -1,8 +1,9 @@
 import { test, expect, Page } from '@playwright/test';
 import { A_READER_TOKEN } from '../src/testing/entry-testing';
 import type { OpenedUrl } from '../src/app/reader/reader-api';
-import { STUB_TOKEN, stubAccountApi, stubAuthToken } from './support/auth';
-import { stubOneFeedApi } from './support/reader';
+import { nextFrames } from './support/animations';
+import { STUB_TOKEN, stubAccountApi, stubAccountProfile, stubAuthToken } from './support/auth';
+import { stubOneFeedApi, subscriptionsJson } from './support/reader';
 
 const PAGE_URL = 'https://news.test/story?id=7&x=a%20b#part';
 const OPEN_ADDRESS = `/?open=${encodeURIComponent(PAGE_URL)}`;
@@ -92,4 +93,32 @@ test('signed out, the login leads to the page the address names', async ({ page 
 
   await expectOpenedPage(page);
   expect(asked).toEqual([PAGE_URL]);
+});
+
+test('a reader without feeds is sent to the feed picker only after closing the page', async ({
+  page,
+}) => {
+  await stubAuthToken(page);
+  await stubAccountProfile(page, {}, { profile: { catalog: { hasEntries: true } } });
+  const asked = await stubOpenedPage(page);
+  await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) =>
+    route.fulfill({ json: subscriptionsJson([]) }),
+  );
+  const accountRead = page.waitForResponse((response) => /\/api\/me$/.test(response.url()));
+  const subscriptionsRead = page.waitForResponse((response) =>
+    /\/api\/subscriptions$/.test(response.url()),
+  );
+  await page.goto(OPEN_ADDRESS);
+  await Promise.all([accountRead, subscriptionsRead]);
+
+  await expectOpenedPage(page);
+  await nextFrames(page);
+  await expectOpenedPage(page);
+  expect(asked).toEqual([PAGE_URL]);
+
+  await page
+    .locator('app-link-reader .bar')
+    .getByRole('button', { name: 'Back to list', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/discover$/);
 });
