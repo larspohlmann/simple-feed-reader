@@ -6,6 +6,7 @@ import { IconComponent, IconSize } from '../../../shared/icon/icon.component';
 import { BusyDirective } from '../../../shared/busy/busy.directive';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
 import { EntryDto } from '../../models';
+import { EmbedDetailsApi } from '../../embed-details-api';
 import { AudioPlayerService } from '../../audio-player.service';
 import { embedMediaOfUrl } from '../../audio/embed-media';
 import { EntryAudio } from '../../audio/entry-audio';
@@ -43,7 +44,13 @@ export class EntryActionsComponent {
   /** Where the label button of a favorite or kept entry goes: `list` leads the star, `article` follows the tick. */
   readonly labelMenu = input<'list' | 'article'>('list');
   protected readonly entryAudio = new EntryAudio(
-    { entry: this.entry, embed: () => embedMediaOfUrl(this.entry().url ?? '') },
+    {
+      entry: this.entry,
+      embed: {
+        media: () => embedMediaOfUrl(this.entry().url ?? ''),
+        details: inject(EmbedDetailsApi),
+      },
+    },
     inject(AudioPlayerService),
     inject(ListenLauncher),
   );

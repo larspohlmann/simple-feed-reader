@@ -7,11 +7,14 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { EntryActionsComponent } from './entry-actions.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { EntryDto } from '../../models';
+import { EmbedDetailsApi } from '../../embed-details-api';
+import type { TrackDetails } from '../../audio/audio-track';
+import { embedTrackOrigin, toEmbedTrack } from '../../audio/embed-track';
 import { EntryActionHandler } from './entry-action-handler';
 import { AudioPlayerService } from '../../audio-player.service';
 import { StubAudioPlayer } from '../../../../testing/stub-audio-player';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
-import { VIDEO_ID, WATCH_URL } from '../../../../testing/embed-media-testing';
+import { VIDEO_ID, VIDEO_MEDIA, WATCH_URL } from '../../../../testing/embed-media-testing';
 import { anEntry } from '../../../../testing/entry-testing';
 import { OpensEntryDirective } from '../../list/opens-entry.directive';
 import { LabelMenu } from '../../labels/label-menu.service';
@@ -135,10 +138,12 @@ const episode = (): EntryDto =>
 
 describe('EntryActionsComponent', () => {
   let player: StubAudioPlayer;
+  const detailsOf = jest.fn((): Observable<TrackDetails> => EMPTY);
   let labelMenu: { open: jest.Mock; isOpenAt: jest.Mock; closeWithin: jest.Mock };
 
   beforeEach(() => {
     player = new StubAudioPlayer();
+    detailsOf.mockClear();
     labelMenu = { open: jest.fn(), isOpenAt: jest.fn(() => false), closeWithin: jest.fn() };
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
@@ -146,6 +151,7 @@ describe('EntryActionsComponent', () => {
         ...provideConnectivityForTest(),
         { provide: AudioPlayerService, useValue: player.asService() },
         { provide: LabelMenu, useValue: labelMenu },
+        { provide: EmbedDetailsApi, useValue: { detailsOf } },
         provideAccountIdentity(),
       ],
     });
@@ -498,6 +504,8 @@ describe('EntryActionsComponent', () => {
   });
 
   describe('on a YouTube video (#3015)', () => {
+    const aVideoTrack = toEmbedTrack(embedTrackOrigin(anEntry({ url: WATCH_URL })), VIDEO_MEDIA);
+
     it('plays it and queues it without opening the card', () => {
       const fixture = mount(anEntry({ url: WATCH_URL }));
       const [play, queue] = buttons(fixture);
@@ -509,6 +517,18 @@ describe('EntryActionsComponent', () => {
       expect(player.played.map((track) => track.url)).toEqual([WATCH_URL]);
       expect(player.queue()).toEqual([WATCH_URL]);
       expect(fixture.componentInstance.cardOpened).toBe(false);
+    });
+
+    it('asks for its details once it is queued, and shows the length the playlist has (#3016)', () => {
+      const fixture = mount(anEntry({ url: WATCH_URL }));
+      expect(detailsOf).not.toHaveBeenCalled();
+
+      buttons(fixture)[1].click();
+      player.tracks.set([{ ...aVideoTrack, durationInSeconds: 344 }]);
+      fixture.detectChanges();
+
+      expect(detailsOf).toHaveBeenCalledWith(VIDEO_MEDIA);
+      expect(fixture.nativeElement.querySelector('.duration').textContent.trim()).toBe('5:44');
     });
 
     it('offers neither on a Short', () => {

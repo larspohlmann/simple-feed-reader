@@ -1,18 +1,25 @@
 import { computed, untracked } from '@angular/core';
+import { EMPTY, catchError } from 'rxjs';
 import { AudioPlayerService } from '../audio-player.service';
 import { firstAudioAttachment, toAudioTrack } from './audio-attachment';
-import { chaptersOnly } from './audio-track';
+import { AudioTrack, chaptersOnly } from './audio-track';
 import type { EmbedMedia } from './embed-media';
 import { embedTrackOrigin, toEmbedTrack } from './embed-track';
+import type { EmbedDetailsApi } from '../embed-details-api';
 import { ChapterDto, EntryDto } from '../models';
 import { formatDuration } from '../format';
 import { ListenLauncher } from './listen-launcher';
+
+export interface EntryEmbed {
+  readonly media: () => EmbedMedia | null;
+  readonly details: Pick<EmbedDetailsApi, 'detailsOf'>;
+}
 
 export interface EntryAudioSource {
   readonly entry: () => EntryDto | null | undefined;
   readonly chapters?: () => ChapterDto[];
   /** Played when the entry has no audio enclosure. */
-  readonly embed?: () => EmbedMedia | null;
+  readonly embed?: EntryEmbed;
 }
 
 /** An entry's audio enclosure, else its embed, with the controls the article view and the list rows share (#1436). */
@@ -26,14 +33,19 @@ export class EntryAudio {
     if (!entry) return null;
     const attachment = this.attachment();
     if (attachment) return toAudioTrack(entry, attachment, this.source.chapters?.() ?? []);
-    const embed = this.source.embed?.();
+    const embed = this.source.embed?.media();
     return embed ? toEmbedTrack(embedTrackOrigin(entry), embed) : null;
   });
 
-  /** The feed-declared length as `m:ss`, or null when the feed declares none. */
+  /** The feed-declared length as `m:ss`, else the one the playlist knows, else null. */
   readonly duration = computed(() => {
-    const seconds = this.attachment()?.durationInSeconds;
+    const seconds = this.attachment()?.durationInSeconds ?? this.queuedTrack()?.durationInSeconds;
     return seconds ? formatDuration(seconds) : null;
+  });
+
+  private readonly queuedTrack = computed(() => {
+    const url = this.track()?.url;
+    return this.player.tracks().find((track) => track.url === url);
   });
 
   readonly queued = computed(() => {
@@ -54,7 +66,7 @@ export class EntryAudio {
 
   play(): void {
     const track = this.track();
-    if (track) this.launcher.listen(track);
+    if (track) this.launcher.listen(track, () => this.describeEmbed(track));
   }
 
   togglePlaying(): void {
@@ -72,6 +84,18 @@ export class EntryAudio {
 
   toggleQueued(): void {
     const track = this.track();
-    if (track) this.player.toggleQueued(track);
+    if (!track) return;
+    this.player.toggleQueued(track);
+    if (this.player.isQueued(track.url)) this.describeEmbed(track);
+  }
+
+  private describeEmbed(track: AudioTrack): void {
+    const embed = this.source.embed;
+    const media = embed?.media();
+    if (!embed || media?.url !== track.url) return;
+    embed.details
+      .detailsOf(media)
+      .pipe(catchError(() => EMPTY))
+      .subscribe((details) => this.player.describe(track.url, details));
   }
 }

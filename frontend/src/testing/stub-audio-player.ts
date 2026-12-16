@@ -6,6 +6,7 @@ import { PlaybackPosition } from '../app/reader/chapters/chapter-player';
  *  jsdom plays no media, so the real service never reaches `playing`. */
 export class StubAudioPlayer implements Pick<
   AudioPlayerService,
+  | 'tracks'
   | 'current'
   | 'playbackPosition'
   | 'playing'
@@ -19,6 +20,7 @@ export class StubAudioPlayer implements Pick<
   | 'describe'
 > {
   readonly queue = signal<string[]>([]);
+  readonly tracks = signal<readonly AudioTrack[]>([]);
   readonly current = signal<AudioTrack | null>(null);
   readonly playbackPosition = signal<PlaybackPosition>({ seconds: 0, durationSeconds: null });
   readonly playing = signal(false);
