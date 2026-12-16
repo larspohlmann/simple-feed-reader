@@ -488,6 +488,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $previewLanguage = new PreviewLanguage(
             new LanguageGuess(new LanguageDetectionFactory()->createForFeedLanguages()),
         );
+        $source = fn (): EmbedDetailsSourceInterface => $this->providerDetails;
 
         return new LinkArticleReader(
             $this->extractor,
@@ -508,8 +509,8 @@ final class LinkArticleReaderTest extends DbTestCase
                 new EmbedDetails(
                     new EmbedDetailsCache(new ArrayAdapter()),
                     new ServiceLocator([
-                        ChapteredEmbed::YouTube->value => fn (): EmbedDetailsSourceInterface => $this->providerDetails,
-                        ChapteredEmbed::SoundCloud->value => fn (): EmbedDetailsSourceInterface => $this->providerDetails,
+                        ChapteredEmbed::YouTube->value => $source,
+                        ChapteredEmbed::SoundCloud->value => $source,
                     ]),
                 ),
             ),
