@@ -13,6 +13,7 @@ final readonly class ExtractionResultModel
 {
     /** Derived, not stored: a failure always carries a reason and a success never does. */
     public bool $ok;
+    public ?\DateTimeImmutable $publishedAt;
 
     private function __construct(
         public ?string $url,
@@ -27,6 +28,13 @@ final readonly class ExtractionResultModel
         public ?PagePreviewModel $preview,
     ) {
         $this->ok = $reason === null;
+        $this->publishedAt = null;
+    }
+
+    #[\NoDiscard]
+    public function withPublishedAt(?\DateTimeImmutable $publishedAt): self
+    {
+        return clone($this, ['publishedAt' => $publishedAt]);
     }
 
     public static function ok(

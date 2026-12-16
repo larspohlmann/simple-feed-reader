@@ -38,7 +38,7 @@ final class ReaderJsonTest extends TestCase
             'Example',
             '<p>Body.</p>',
             'Body.',
-        );
+        )->withPublishedAt(new \DateTimeImmutable('2025-09-23T08:30:09Z'));
 
         $json = ReaderJson::one($result, null, new \DateTimeImmutable('2026-09-07T00:00:00Z'));
 
@@ -54,6 +54,7 @@ final class ReaderJsonTest extends TestCase
                 'excerpt' => 'Body.',
                 'paywalled' => false,
                 'originalHero' => null,
+                'publishedAt' => '2025-09-23T08:30:09+00:00',
                 'extractedAt' => '2026-09-07T00:00:00+00:00',
             ],
             $json,

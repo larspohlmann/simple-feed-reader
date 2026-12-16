@@ -24,6 +24,8 @@ export interface ReaderArticle {
    *  body server-side. The reader view needs no field of its own: its lead
    *  picture is restored into contentHtml during extraction (#681). */
   originalHero: HeroImageDto | null;
+  /** Known for an opened video only. */
+  publishedAt?: string | null;
   extractedAt: string;
   /** Only the link reader's `POST /api/reader` carries it. */
   aiSummary?: SavedSummary | null;

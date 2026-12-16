@@ -15,7 +15,7 @@ final class ReaderJson
      * @return array{status: 'ok', url: string, title: string, byline: string|null,
      *   siteName: string|null, siteIconUrl: string|null, contentHtml: string, excerpt: string|null, paywalled: bool,
      *   originalHero: array{url: string, width: int|null, height: int|null}|null,
-     *   extractedAt: string}
+     *   publishedAt: string|null, extractedAt: string}
      *  |array{status: 'failed', url: string|null, reason: string, detail: string|null,
      *   originalHero: array{url: string, width: int|null, height: int|null}|null}
      */
@@ -45,6 +45,7 @@ final class ReaderJson
             'excerpt' => $result->excerpt,
             'paywalled' => $result->paywalled,
             'originalHero' => self::hero($originalHero),
+            'publishedAt' => $result->publishedAt?->format(\DateTimeInterface::ATOM),
             'extractedAt' => $now->format(\DateTimeInterface::ATOM),
         ];
     }

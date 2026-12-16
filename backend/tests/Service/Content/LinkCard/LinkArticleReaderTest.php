@@ -13,8 +13,10 @@ use App\Enum\FeedLanguage;
 use App\Enum\LanguageSource;
 use App\Repository\SharedLinkRepository;
 use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
+use App\Service\Content\Chapter\Model\EmbedDescriptionModel;
 use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\LinkCard\Model\NewSharedLinkModel;
+use App\Service\Content\LinkCard\PlayerArticles;
 use App\Service\Content\OpenedPage\OpenedPages as OpenedPagesService;
 use App\Service\Content\Reader\Media\EmbedProvider\YouTubeEmbedProvider;
 use App\Service\Content\Reader\Media\EmbedProviders;
@@ -30,6 +32,7 @@ use App\Service\Ingestion\Language\Factory\LanguageDetectionFactory;
 use App\Service\Ingestion\Language\LanguageGuess;
 use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Tests\DbTestCase;
+use App\Tests\Service\Content\Chapter\CountingSource;
 use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\OpenedPages;
 use App\Tests\Support\PostEnrichers;
@@ -49,6 +52,7 @@ final class LinkArticleReaderTest extends DbTestCase
 
     private FakeArticleExtractor $extractor;
     private MockClock $clock;
+    private CountingSource $videoDetails;
     private User $user;
 
     protected function setUp(): void
@@ -57,6 +61,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->extractor = new FakeArticleExtractor();
         $this->clock = new MockClock(self::OPENED_AT, 'UTC');
         $this->user = $this->user('link-reader@example.com');
+        $this->videoDetails = CountingSource::failingWith(403);
     }
 
     public function testAnOkExtractionRefreshesTheRow(): void
@@ -311,6 +316,44 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertSame(0, $this->countRows());
     }
 
+    public function testAVideoShowsWhatYouTubeTellsAboutIt(): void
+    {
+        $this->storePlayerRow();
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
+        $publishedAt = new \DateTimeImmutable('2025-09-23 08:30:09');
+        $this->videoDetails = new CountingSource(new EmbedDescriptionModel(
+            'Tikka Masala',
+            344,
+            "For 4 & more\n\nhttps://example.com/recipe",
+            null,
+            'Spice Eats',
+            $publishedAt,
+        ));
+
+        $result = $this->reader()->extract($this->user, self::WATCH);
+
+        self::assertSame('Tikka Masala', $result->title);
+        self::assertSame('Spice Eats', $result->siteName);
+        self::assertSame($publishedAt, $result->publishedAt);
+        self::assertSame("For 4 & more\n\nhttps://example.com/recipe", $result->excerpt);
+        self::assertStringStartsWith(self::PLAYER_LINK . '<p>For 4 &amp; more</p>', (string) $result->contentHtml);
+        self::assertStringContainsString('href="https://example.com/recipe"', (string) $result->contentHtml);
+    }
+
+    public function testAVideoYouTubeTellsLittleAboutKeepsTheCardsText(): void
+    {
+        $this->storePlayerRow();
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
+        $this->videoDetails = CountingSource::describing(' ');
+
+        $result = $this->reader()->extract($this->user, self::WATCH);
+
+        self::assertSame('A talk', $result->title);
+        self::assertSame('YouTube', $result->siteName);
+        self::assertSame('Said <first> & more', $result->excerpt);
+        self::assertNull($result->publishedAt);
+    }
+
     public function testAPlayerPageLeavesItsRowAlone(): void
     {
         $this->storePlayerRow();
@@ -433,9 +476,13 @@ final class LinkArticleReaderTest extends DbTestCase
             new PageSiteIcon(),
             $previewLanguage,
             $this->entityManager,
-            new EmbedProviders([new YouTubeEmbedProvider()]),
-            new MediaMarkup(),
-            new EntrySanitizer(new TrailingBlankRemover()),
+            new PlayerArticles(
+                new EmbedProviders([new YouTubeEmbedProvider()]),
+                new MediaMarkup(),
+                new EntrySanitizer(new TrailingBlankRemover()),
+                PostEnrichers::sharedLinkWriter($this->entityManager),
+                $this->videoDetails,
+            ),
         );
     }
 }
