@@ -5,6 +5,7 @@ import { SubscriptionsStore } from '../state/subscriptions.store';
 import { CatalogAvailability } from '../feeds/catalog/catalog-availability';
 import { OnboardingSkip } from '../feeds/catalog/onboarding-skip';
 import { injectQueryParameters } from '../query/inject-query-parameters';
+import { namesArticle } from '../query/names-article';
 import { RefreshService } from '../state/refresh.service';
 
 @Injectable()
@@ -17,9 +18,7 @@ export class ReaderOnboarding {
   private readonly refresh = inject(RefreshService);
   private readonly queryParameters = injectQueryParameters();
 
-  private readonly addressNamesArticle = computed(() =>
-    ['open', 'entry', 'link'].some((name) => this.queryParameters().has(name)),
-  );
+  private readonly addressNamesArticle = computed(() => namesArticle(this.queryParameters()));
 
   readonly showCatalogEmptyWarning = computed(
     () => this.auth.isAdmin() && this.catalog.knownEmpty(),
