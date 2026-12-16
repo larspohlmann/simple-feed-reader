@@ -41,6 +41,14 @@ final class SharedLinkRepository extends ServiceEntityRepository
         return $found;
     }
 
+    /** An equal hash is not enough: another spelling of the address may carry a user's private token. */
+    public function findByExactUrl(string $url, string $urlHash): ?SharedLink
+    {
+        $link = $this->byUrlHashes([$urlHash])[$urlHash] ?? null;
+
+        return $link?->preview()->url === $url ? $link : null;
+    }
+
     /**
      * The rows a writer is about to reference, their GC mark cleared before they are read: a sweep between the read
      * and the writer's flush can then only mark them again, and deletion needs a further grace.

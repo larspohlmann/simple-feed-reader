@@ -185,6 +185,10 @@ subscribes to a feed carrying that address (the newest copy), else `{"entryId": 
 the address signed as entered. Open the entry as any list entry, or pass the link's `url` and `readerToken` to
 `GET /api/reader`, which keeps the per-user limit. A refused address is a `422` problem with `errors.url`.
 
+An address can carry a private token anywhere, so reading a page writes `opened_page`, a row of that user alone, and
+never creates a `shared_link`. Only a link card with exactly that address is refreshed. The AI summary hangs on the
+user's row, or on the link card when they have none. Row and summary go 30 days after the page was last opened.
+
 ## 7. Where database access lives
 
 Every query lives in `backend/src/Repository/`: DQL, the ORM and DBAL query builders, native SQL and DBAL statements
@@ -265,7 +269,7 @@ may run either way (`Ingest → Reader` and `LinkCard → Ingest` both cross `In
 | `Outbound` | Fetch, Proxy, Image, Mail |
 | `Sourcing` (finding feeds) | Discovery, Preview, Catalog, FeedDirectory |
 | `Ingestion` (feed to entries) | Feed, Parser, Category, Language, Scraper, Ingest, Refresh, Retention |
-| `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, LinkResolution, Comments, Transcript, Chapter |
+| `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, LinkResolution, OpenedPage, Comments, Transcript, Chapter |
 | `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Label, Mute, Reading, SavedPosts, SavedListExport, Search, Opml, EntryList |
 | `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, AuthorHandle, Thread, Bluesky, Mastodon, Lemmy |
 | `Curation` | Recommendation, Ai, StoryAi, Trending, YourStream |

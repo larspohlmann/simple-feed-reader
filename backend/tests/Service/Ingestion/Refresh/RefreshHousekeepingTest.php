@@ -15,6 +15,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryIndexers;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SeedsOrphanedFeeds;
@@ -133,6 +134,7 @@ final class RefreshHousekeepingTest extends DbTestCase
                 new MockClock(self::NOW, 'UTC'),
                 EntryIndexers::with(new RecordingSearchIndexWriter()),
                 PostEnrichers::sharedLinks($this->entityManager),
+                OpenedPages::repository($this->entityManager),
                 CanonicalItems::readRepository($this->entityManager),
             ),
             $this->historyWiring(self::NOW)->recorder(),

@@ -58,6 +58,7 @@ final class LinkSummaryControllerTest extends ApiTestCase
 
     public function testAPageOpenedWithoutALinkCardCanBeSummarised(): void
     {
+        $this->client->disableReboot();
         $url = 'https://example.com/opened-by-hand';
         $this->installFake()->willReturn(ExtractionResultModel::ok(
             url: $url,
@@ -78,7 +79,9 @@ final class LinkSummaryControllerTest extends ApiTestCase
 
         $this->requestSummary($url, $this->readerTokenFor($url));
 
-        self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
+        $done = ServerSentEvents::parseLast((string) $this->client->getInternalResponse()->getContent());
+        self::assertSame('done', $done['event']);
+        self::assertSame('A summary.', $done['data']['text']);
     }
 
     public function testStreamsTheSummaryAndTheReaderThenCarriesIt(): void

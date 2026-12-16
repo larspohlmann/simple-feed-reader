@@ -40,7 +40,7 @@ final class SummaryRunRepositoryTest extends DbTestCase
 
     private function summaryRun(User $owner): SummaryRun
     {
-        $summaryRun = new SummaryRun($owner, null, null, new \DateTimeImmutable('2026-10-03 09:00:00'));
+        $summaryRun = new SummaryRun($owner, null, new \DateTimeImmutable('2026-10-03 09:00:00'));
         $this->entityManager->persist($summaryRun);
         $this->entityManager->flush();
 

@@ -54,6 +54,7 @@ use App\Enum\YourStreamPrecision;
 use App\Service\Identity\Account\AccountReset;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\StoredUserSettings;
@@ -293,6 +294,24 @@ final class AccountResetTest extends DbTestCase
         self::assertCount(1, $summaries->findBy(['user' => $bystanderId]));
     }
 
+    public function testAResetForgetsTheOpenedPages(): void
+    {
+        [$user] = $this->seedAccount('reset-opened-pages@example.com');
+        $bystander = $this->user('reset-opened-pages-bystander@example.com');
+        $openedAt = new \DateTimeImmutable('2026-12-16T10:00:00Z');
+        foreach ([$user, $bystander] as $reader) {
+            OpenedPages::store($this->entityManager, $reader, 'https://example.com/opened', $openedAt);
+        }
+        $bystanderId = $bystander->requireId();
+
+        $this->reset()->reset($user);
+
+        self::assertEquals(
+            [$bystanderId],
+            $this->entityManager->getConnection()->fetchFirstColumn('SELECT user_id FROM opened_page'),
+        );
+    }
+
     public function testAResetForgetsTheSummarySettings(): void
     {
         [$user] = $this->seedAccount('reset-summary-settings@example.com');
@@ -338,8 +357,9 @@ final class AccountResetTest extends DbTestCase
     {
         [$user, , $entry] = $this->seedAccount('reset-summary-runs@example.com');
         $bystander = $this->user('reset-summary-runs-bystander@example.com');
-        $summaryRun = new SummaryRun($user, $entry, null, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
-        $bystandersRun = new SummaryRun($bystander, $entry, null, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
+        $target = SummaryTarget::forEntry($entry, SummarySource::Reader);
+        $summaryRun = new SummaryRun($user, $target, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
+        $bystandersRun = new SummaryRun($bystander, $target, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
         $this->entityManager->persist($summaryRun);
         $this->entityManager->persist($bystandersRun);
         $this->entityManager->persist(

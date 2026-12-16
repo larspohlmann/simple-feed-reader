@@ -33,6 +33,10 @@ final class SummaryRun
     #[ORM\JoinColumn(name: 'shared_link_id', nullable: true, onDelete: 'SET NULL')]
     private ?SharedLink $sharedLink;
 
+    #[ORM\ManyToOne(targetEntity: OpenedPage::class)]
+    #[ORM\JoinColumn(name: 'opened_page_id', nullable: true, onDelete: 'SET NULL')]
+    private ?OpenedPage $openedPage;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
@@ -44,11 +48,12 @@ final class SummaryRun
     private ProviderUsage $providerUsage;
 
     /** @noinspection AutowireWrongClass Built with new, never autowired */
-    public function __construct(User $user, ?Entry $entry, ?SharedLink $sharedLink, \DateTimeImmutable $createdAt)
+    public function __construct(User $user, ?SummaryTarget $target, \DateTimeImmutable $createdAt)
     {
         $this->user = $user;
-        $this->entry = $entry;
-        $this->sharedLink = $sharedLink;
+        $this->entry = $target?->entry();
+        $this->sharedLink = $target?->sharedLink();
+        $this->openedPage = $target?->openedPage();
         $this->createdAt = $createdAt;
         $this->providerUsage = new ProviderUsage();
     }
@@ -71,6 +76,11 @@ final class SummaryRun
     public function getSharedLink(): ?SharedLink
     {
         return $this->sharedLink;
+    }
+
+    public function getOpenedPage(): ?OpenedPage
+    {
+        return $this->openedPage;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

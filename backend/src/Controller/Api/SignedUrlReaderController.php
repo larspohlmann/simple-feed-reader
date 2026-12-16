@@ -55,7 +55,7 @@ final readonly class SignedUrlReaderController
         );
 
         return new JsonResponse([
-            ...ReaderJson::one($this->linkArticles->extract($url), null, $this->clock->now()),
+            ...ReaderJson::one($this->linkArticles->extract($user, $url), null, $this->clock->now()),
             'aiSummary' => ArticleSummaryJson::saved($this->savedSummaries->findForLinkUrl($user, $url)),
         ]);
     }

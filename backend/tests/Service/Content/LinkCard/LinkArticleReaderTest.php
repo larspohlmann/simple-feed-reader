@@ -6,18 +6,22 @@ namespace App\Tests\Service\Content\LinkCard;
 
 use App\Entity\LinkCardContent;
 use App\Entity\LinkLanguage;
+use App\Entity\OpenedPage;
 use App\Entity\SharedLink;
+use App\Entity\User;
 use App\Enum\FeedLanguage;
 use App\Enum\LanguageSource;
 use App\Repository\SharedLinkRepository;
 use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\LinkCard\Model\NewSharedLinkModel;
+use App\Service\Content\OpenedPage\OpenedPages as OpenedPagesService;
 use App\Service\Content\Reader\Media\EmbedProvider\YouTubeEmbedProvider;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Sanitize\TrailingBlankRemover;
 use App\Service\Foundation\Url\UrlNormalizer;
@@ -26,22 +30,32 @@ use App\Service\Ingestion\Language\LanguageGuess;
 use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Tests\DbTestCase;
 use App\Tests\Support\FakeArticleExtractor;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\PostEnrichers;
+use App\Tests\Support\SeedsUsers;
+use Symfony\Component\Clock\MockClock;
 
 final class LinkArticleReaderTest extends DbTestCase
 {
+    use SeedsUsers;
+
     private const string URL = 'https://example.com/a';
     private const string WATCH = 'https://www.youtube.com/watch?v=Xic3faS00Qs';
     private const string PLAYER_LINK = '<a href="https://www.youtube-nocookie.com/embed/Xic3faS00Qs"'
         . ' rel="noopener noreferrer" target="_blank">'
         . '<img src="https://i.ytimg.com/vi/Xic3faS00Qs/hqdefault.jpg" alt="Watch on YouTube" /></a>';
+    private const string OPENED_AT = '2026-12-16 10:00:00';
 
     private FakeArticleExtractor $extractor;
+    private MockClock $clock;
+    private User $user;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->extractor = new FakeArticleExtractor();
+        $this->clock = new MockClock(self::OPENED_AT, 'UTC');
+        $this->user = $this->user('link-reader@example.com');
     }
 
     public function testAnOkExtractionRefreshesTheRow(): void
@@ -49,7 +63,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storeRow(null);
         $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
 
-        $result = $this->reader()->extract(self::URL);
+        $result = $this->reader()->extract($this->user, self::URL);
 
         self::assertTrue($result->ok);
         self::assertEquals(
@@ -68,7 +82,7 @@ final class LinkArticleReaderTest extends DbTestCase
         )]);
         $this->extractor->willReturn(self::ok(new PagePreviewModel(self::URL, 'Fresh', null, null, 'Example', null)));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
         self::assertEquals(
             new LinkCardContent(self::URL, 'Fresh', 'Said first', 'https://cdn.example/thumb.jpg', 'Example'),
@@ -76,22 +90,12 @@ final class LinkArticleReaderTest extends DbTestCase
         );
     }
 
-    public function testATrackedAddressRefreshesItsRow(): void
-    {
-        $this->storeRow(null);
-        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
-
-        $this->reader()->extract(self::URL . '?utm_source=share');
-
-        self::assertSame('Fresh', $this->storedRow()->preview()->title);
-    }
-
     public function testAnUnsetLanguageIsFilledFromTheStatedTag(): void
     {
         $this->storeRow(null);
         $this->extractor->willReturn(self::ok(self::preview('Fresh', FeedLanguage::French)));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
         self::assertSame(FeedLanguage::French, $this->storedRow()->getLanguage());
         self::assertSame(LanguageSource::Stated, $this->storedRow()->getLanguageSource());
@@ -102,7 +106,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storeRow(LinkLanguage::guessed(FeedLanguage::French));
         $this->extractor->willReturn(self::ok(self::preview('Fresh', FeedLanguage::English)));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
         self::assertSame(FeedLanguage::English, $this->storedRow()->getLanguage());
         self::assertSame(LanguageSource::Stated, $this->storedRow()->getLanguageSource());
@@ -114,7 +118,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storeRow(LinkLanguage::stated(FeedLanguage::German));
         $this->extractor->willReturn(self::ok(self::preview('Fresh', FeedLanguage::English)));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
         self::assertSame(FeedLanguage::German, $this->storedRow()->getLanguage());
     }
@@ -124,7 +128,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storeRow(LinkLanguage::guessed(FeedLanguage::German));
         $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
         self::assertSame(FeedLanguage::German, $this->storedRow()->getLanguage());
         self::assertSame(LanguageSource::Guessed, $this->storedRow()->getLanguageSource());
@@ -136,7 +140,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $failed = ExtractionResultModel::failed(self::URL, ExtractionFailure::Fetch, 'HTTP 403');
         $this->extractor->willReturn($failed);
 
-        self::assertSame($failed, $this->reader()->extract(self::URL));
+        self::assertSame($failed, $this->reader()->extract($this->user, self::URL));
         self::assertSame('First', $this->storedRow()->preview()->title);
         self::assertNull($this->storedRow()->getLanguage());
     }
@@ -146,7 +150,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storeRow(null);
         $this->extractor->willReturn(self::ok(self::preview('  ', FeedLanguage::French)));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
         self::assertSame('First', $this->storedRow()->preview()->title);
         self::assertNull($this->storedRow()->getLanguage());
@@ -159,134 +163,111 @@ final class LinkArticleReaderTest extends DbTestCase
             ExtractionResultModel::ok(self::URL, 'Extracted', null, 'Example', '<p>B</p>', null),
         );
 
-        self::assertTrue($this->reader()->extract(self::URL)->ok);
+        self::assertTrue($this->reader()->extract($this->user, self::URL)->ok);
         self::assertSame('First', $this->storedRow()->preview()->title);
     }
 
-    public function testAnOkExtractionStoresARowForAnUnknownPage(): void
-    {
-        $this->extractor->willReturn(self::ok(self::preview('Fresh', FeedLanguage::French)));
-
-        $result = $this->reader()->extract(self::URL);
-
-        self::assertTrue($result->ok);
-        self::assertEquals(1, $this->countRows());
-        $row = $this->storedRow();
-        self::assertEquals(
-            new LinkCardContent(self::URL, 'Fresh', 'Now said', 'https://example.com/i.jpg', 'Example'),
-            $row->preview(),
-        );
-        self::assertSame(FeedLanguage::French, $row->getLanguage());
-        self::assertSame(LanguageSource::Stated, $row->getLanguageSource());
-    }
-
-    public function testTheNewRowIsFoundUnderTheOpenedAddress(): void
-    {
-        $preview = new PagePreviewModel('https://landing.example/b', 'Fresh', null, null, 'Landing', null);
-        $this->extractor->willReturn(self::ok($preview));
-
-        $this->reader()->extract(self::URL);
-
-        self::assertSame(self::URL, $this->storedRow()->preview()->url);
-        self::assertSame('Landing', $this->storedRow()->preview()->siteName);
-        self::assertEquals(1, $this->countRows());
-    }
-
-    public function testATrackedAddressStoresTheRowWithoutTracking(): void
-    {
-        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
-
-        $this->reader()->extract(self::URL . '?utm_source=share');
-
-        self::assertSame(self::URL, $this->storedRow()->preview()->url);
-        self::assertEquals(1, $this->countRows());
-    }
-
-    public function testOpeningTwiceKeepsOneRowAndRefreshesIt(): void
-    {
-        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
-        $this->reader()->extract(self::URL);
-        $this->extractor->willReturn(self::ok(self::preview('Fresher', null)));
-
-        $this->reader()->extract(self::URL . '?utm_source=share');
-
-        self::assertEquals(1, $this->countRows());
-        self::assertSame('Fresher', $this->storedRow()->preview()->title);
-    }
-
-    public function testAFragmentIsNotStoredWithTheOpenedAddress(): void
-    {
-        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
-
-        $this->reader()->extract(self::URL . '#private-fragment');
-
-        self::assertSame(self::URL, $this->storedRow()->preview()->url);
-    }
-
-    public function testTheSameAddressWithAFragmentFindsTheRow(): void
-    {
-        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
-        $this->reader()->extract(self::URL);
-        $this->extractor->willReturn(self::ok(self::preview('Fresher', null)));
-
-        $this->reader()->extract(self::URL . '#section');
-
-        self::assertEquals(1, $this->countRows());
-        self::assertSame('Fresher', $this->storedRow()->preview()->title);
-    }
-
-    public function testALaterWriterOfThePlainAddressGetsThePlainAddress(): void
-    {
-        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
-        $this->reader()->extract(self::URL . '#private-fragment');
-
-        $link = PostEnrichers::sharedLinkWriter($this->entityManager)
-            ->ensureLink(new LinkCardContent(self::URL, 'Feed card', null, null, 'Feed'), null);
-
-        self::assertSame(self::URL, $link->preview()->url);
-    }
-
-    public function testAReopenedPageSurvivesTheSweep(): void
+    public function testAnotherSpellingOfACardStoresThePageForTheUser(): void
     {
         $this->storeRow(null);
-        $now = new \DateTimeImmutable('2026-12-16 10:00:00');
-        $this->entityManager->getConnection()->executeStatement(
-            'UPDATE shared_link SET unreferenced_since = ?',
-            [$now->modify('-2 days')->format('Y-m-d H:i:s')],
-        );
         $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
 
-        $this->reader()->extract(self::URL);
-        $this->sharedLinks()->sweepUnreferenced($now, $now->modify('-1 day'));
+        $this->reader()->extract($this->user, self::URL . '?utm_source=share');
 
-        self::assertEquals(1, $this->countRows());
+        self::assertSame('First', $this->storedRow()->preview()->title);
+        self::assertSame('Fresh', $this->requirePage(self::URL . '?utm_source=share')->getTitle());
     }
 
-    public function testAFailedExtractionStoresNoRow(): void
+    public function testAnOkExtractionStoresAnUnknownPageForTheUser(): void
+    {
+        $preview = new PagePreviewModel('https://landing.example/b', 'Fresh', null, null, 'L', FeedLanguage::French);
+        $this->extractor->willReturn(self::ok($preview));
+
+        $result = $this->reader()->extract($this->user, self::URL);
+
+        self::assertTrue($result->ok);
+        self::assertEquals(0, $this->countRows());
+        $page = $this->requirePage(self::URL);
+        self::assertSame(self::URL, $page->getUrl());
+        self::assertSame('Fresh', $page->getTitle());
+        self::assertSame(FeedLanguage::French, $page->getLanguage());
+        self::assertEquals(new \DateTimeImmutable(self::OPENED_AT), $page->getOpenedAt());
+        self::assertSame($this->user->requireId(), $page->getUser()->requireId());
+    }
+
+    public function testOpeningTwiceKeepsOnePageAndUpdatesIt(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+        $this->reader()->extract($this->user, self::URL);
+        $this->extractor->willReturn(self::ok(self::preview('Fresher', FeedLanguage::French)));
+        $this->clock->modify('+3 days');
+
+        $this->reader()->extract($this->user, self::URL);
+
+        self::assertEquals(1, $this->countPages());
+        $page = $this->requirePage(self::URL);
+        self::assertSame('Fresher', $page->getTitle());
+        self::assertSame(FeedLanguage::French, $page->getLanguage());
+        self::assertEquals(new \DateTimeImmutable(self::OPENED_AT)->modify('+3 days'), $page->getOpenedAt());
+    }
+
+    public function testAStoredPageIsUpdatedAlthoughACardHasItsAddressNow(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+        $this->reader()->extract($this->user, self::URL);
+        $this->storeRow(null);
+        $this->clock->modify('+3 days');
+
+        $this->reader()->extract($this->user, self::URL);
+
+        self::assertSame('Fresh', $this->storedRow()->preview()->title);
+        self::assertEquals(
+            new \DateTimeImmutable(self::OPENED_AT)->modify('+3 days'),
+            $this->requirePage(self::URL)->getOpenedAt(),
+        );
+    }
+
+    public function testAnotherUsersPageDoesNotMakeACardAPage(): void
+    {
+        OpenedPages::store(
+            $this->entityManager,
+            $this->user('other-link-reader@example.com'),
+            self::URL,
+            new \DateTimeImmutable(self::OPENED_AT),
+        );
+        $this->storeRow(null);
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+
+        $this->reader()->extract($this->user, self::URL);
+
+        self::assertEquals(1, $this->countPages());
+    }
+
+    public function testAFailedExtractionStoresNoPage(): void
     {
         $this->extractor->willReturn(ExtractionResultModel::failed(self::URL, ExtractionFailure::Fetch, 'HTTP 403'));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
-        self::assertEquals(0, $this->countRows());
+        self::assertEquals(0, $this->countPages());
     }
 
-    public function testAPlayerPageStoresNoRow(): void
+    public function testAPlayerPageStoresNoPage(): void
     {
         $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
 
-        $this->reader()->extract(self::WATCH);
-
+        self::assertTrue($this->reader()->extract($this->user, self::WATCH)->ok);
+        self::assertEquals(0, $this->countPages());
         self::assertEquals(0, $this->countRows());
     }
 
-    public function testAPreviewWithoutATitleStoresNoRow(): void
+    public function testAPageWithoutATitleIsStoredUnderItsSite(): void
     {
         $this->extractor->willReturn(self::ok(self::preview('  ', FeedLanguage::French)));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
-        self::assertEquals(0, $this->countRows());
+        self::assertSame('Example', $this->requirePage(self::URL)->getTitle());
     }
 
     public function testTheRowsUrlIsKept(): void
@@ -295,7 +276,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $preview = new PagePreviewModel('https://landing.example/b', 'Fresh', null, null, 'Landing', null);
         $this->extractor->willReturn(self::ok($preview));
 
-        $this->reader()->extract(self::URL);
+        $this->reader()->extract($this->user, self::URL);
 
         self::assertSame(self::URL, $this->storedRow()->preview()->url);
         self::assertSame('Landing', $this->storedRow()->preview()->siteName);
@@ -306,7 +287,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storePlayerRow();
         $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
 
-        $result = $this->reader()->extract(self::WATCH);
+        $result = $this->reader()->extract($this->user, self::WATCH);
 
         self::assertTrue($result->ok);
         self::assertSame(self::WATCH, $result->url);
@@ -321,7 +302,7 @@ final class LinkArticleReaderTest extends DbTestCase
     {
         $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
 
-        $result = $this->reader()->extract(self::WATCH);
+        $result = $this->reader()->extract($this->user, self::WATCH);
 
         self::assertSame('Watch on YouTube', $result->title);
         self::assertSame(self::PLAYER_LINK, $result->contentHtml);
@@ -334,7 +315,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storePlayerRow();
         $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
 
-        $this->reader()->extract(self::WATCH);
+        $this->reader()->extract($this->user, self::WATCH);
 
         self::assertEquals(
             new LinkCardContent(self::WATCH, 'A talk', 'Said <first> & more', null, 'YouTube'),
@@ -347,7 +328,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storePlayerRow('  ', '  ');
         $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
 
-        $result = $this->reader()->extract(self::WATCH);
+        $result = $this->reader()->extract($this->user, self::WATCH);
 
         self::assertSame('Watch on YouTube', $result->title);
         self::assertSame(self::PLAYER_LINK, $result->contentHtml);
@@ -359,7 +340,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $failed = ExtractionResultModel::failed(self::URL, ExtractionFailure::PlayerPage);
         $this->extractor->willReturn($failed);
 
-        self::assertSame($failed, $this->reader()->extract(self::URL));
+        self::assertSame($failed, $this->reader()->extract($this->user, self::URL));
     }
 
     private static function ok(PagePreviewModel $preview): ExtractionResultModel
@@ -410,6 +391,20 @@ final class LinkArticleReaderTest extends DbTestCase
         return $row;
     }
 
+    private function requirePage(string $url): OpenedPage
+    {
+        $this->entityManager->clear();
+        $page = OpenedPages::repository($this->entityManager)->findForUser($this->user, $url);
+        self::assertInstanceOf(OpenedPage::class, $page);
+
+        return $page;
+    }
+
+    private function countPages(): mixed
+    {
+        return $this->entityManager->getConnection()->fetchOne('SELECT COUNT(*) FROM opened_page');
+    }
+
     private function countRows(): mixed
     {
         return $this->entityManager->getConnection()->fetchOne('SELECT COUNT(*) FROM shared_link');
@@ -422,10 +417,19 @@ final class LinkArticleReaderTest extends DbTestCase
 
     private function reader(): LinkArticleReader
     {
+        $previewLanguage = new PreviewLanguage(
+            new LanguageGuess(new LanguageDetectionFactory()->createForFeedLanguages()),
+        );
+
         return new LinkArticleReader(
             $this->extractor,
             PostEnrichers::sharedLinkWriter($this->entityManager),
-            new PreviewLanguage(new LanguageGuess(new LanguageDetectionFactory()->createForFeedLanguages())),
+            new OpenedPagesService(
+                OpenedPages::repository($this->entityManager),
+                $previewLanguage,
+                new NaiveUtcClock($this->clock),
+            ),
+            $previewLanguage,
             $this->entityManager,
             new EmbedProviders([new YouTubeEmbedProvider()]),
             new MediaMarkup(),

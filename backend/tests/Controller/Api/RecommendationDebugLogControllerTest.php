@@ -565,7 +565,7 @@ final class RecommendationDebugLogControllerTest extends ApiTestCase
 
     private function persistSummaryRunAt(User $user, \DateTimeImmutable $createdAt): SummaryRun
     {
-        $summaryRun = new SummaryRun($user, null, null, $createdAt);
+        $summaryRun = new SummaryRun($user, null, $createdAt);
         $this->entityManager()->persist($summaryRun);
 
         return $summaryRun;

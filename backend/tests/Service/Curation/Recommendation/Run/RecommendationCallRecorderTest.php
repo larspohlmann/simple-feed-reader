@@ -303,7 +303,7 @@ final class RecommendationCallRecorderTest extends DbTestCase
 
     public function testSummaryRunCallsLogAndBillTheSummaryRun(): void
     {
-        $summaryRun = new SummaryRun($this->user, null, null, new \DateTimeImmutable('2026-12-12T09:00:00Z'));
+        $summaryRun = new SummaryRun($this->user, null, new \DateTimeImmutable('2026-12-12T09:00:00Z'));
         $this->entityManager->persist($summaryRun);
         $this->entityManager->flush();
         $call = $this->recorder->beginForSummaryRun($summaryRun, $this->request([]));

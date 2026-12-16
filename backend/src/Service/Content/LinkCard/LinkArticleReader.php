@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Service\Content\LinkCard;
 
 use App\Entity\SharedLink;
+use App\Entity\User;
 use App\Service\Content\LinkCard\Support\StorableLinkCard;
+use App\Service\Content\OpenedPage\OpenedPages;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Media\MediaMarkup;
@@ -15,21 +17,21 @@ use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Text\Support\HtmlEscape;
 use App\Service\Foundation\Text\Support\ParagraphedText;
-use App\Service\Foundation\Url\Support\FragmentFreeUrl;
 use App\Service\Ingestion\Language\PreviewLanguage;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Opens a shared link's article and stores its row from the page just read: refreshed when there is one, created under
- * the opened address when a page was opened without a link card. Only an ok extraction writes, so a consent wall or a
- * bot challenge, which fail, never replace a good preview.
- * A video page opens as its provider's player, with the stored card's text, and leaves its row alone.
+ * Opens the page of a signed URL and stores what it read. A shared link is refreshed only when its address is exactly
+ * the opened one; any other address may be private to the user, so it goes to their own opened page. Only an ok
+ * extraction writes, so a consent wall or a bot challenge, which fail, never replace a good preview.
+ * A video page opens as its provider's player, with the stored card's text, and stores nothing.
  */
 final readonly class LinkArticleReader
 {
     public function __construct(
         private ArticleExtractorInterface $extractor,
         private SharedLinkWriter $linkWriter,
+        private OpenedPages $openedPages,
         private PreviewLanguage $previewLanguage,
         private EntityManagerInterface $entityManager,
         private EmbedProviders $embeds,
@@ -38,7 +40,7 @@ final readonly class LinkArticleReader
     ) {
     }
 
-    public function extract(string $url): ExtractionResultModel
+    public function extract(User $user, string $url): ExtractionResultModel
     {
         $result = $this->extractor->extract($url);
         if ($result->reason === ExtractionFailure::PlayerPage) {
@@ -47,11 +49,12 @@ final readonly class LinkArticleReader
         if (!$result->ok || $result->preview === null) {
             return $result;
         }
-        $link = $this->linkWriter->claimKnownLinks([$url])[$url] ?? null;
-        if ($link === null) {
-            $this->store($url, $result->preview);
-        } else {
+        $link = $this->linkWriter->findByExactUrl($url);
+        if ($link !== null) {
             $this->refresh($link, $result->preview);
+        }
+        if ($link === null || $this->openedPages->hasPage($user, $url)) {
+            $this->openedPages->recordOpening($user, $url, $result->preview);
         }
 
         return $result;
@@ -79,15 +82,6 @@ final readonly class LinkArticleReader
                 . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...)))),
             excerpt: $description,
         );
-    }
-
-    private function store(string $url, PagePreviewModel $preview): void
-    {
-        $card = StorableLinkCard::fromCard($preview->card()->withUrl(FragmentFreeUrl::stripFragment($url)));
-        if ($card === null) {
-            return;
-        }
-        $this->linkWriter->ensureLink($card, $preview->language);
     }
 
     private function refresh(SharedLink $link, PagePreviewModel $preview): void

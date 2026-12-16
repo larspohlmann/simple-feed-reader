@@ -15,6 +15,7 @@ use App\Enum\SummarySource;
 use App\Repository\RetentionRepository;
 use App\Repository\SharedLinkRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\ThreadChains;
@@ -69,6 +70,27 @@ final class ArticleSummaryRetentionTest extends DbTestCase
         );
 
         self::assertSame(1, $this->storedSummaries());
+    }
+
+    public function testDeletingAUserTakesTheirOpenedPages(): void
+    {
+        $user = $this->user('user-opened@example.com');
+        $bystander = $this->user('bystander-opened@example.com');
+        foreach ([$user, $bystander] as $reader) {
+            OpenedPages::store(
+                $this->entityManager,
+                $reader,
+                'https://example.com/opened',
+                new \DateTimeImmutable(self::WRITTEN_AT),
+            );
+        }
+
+        $this->entityManager->getConnection()->executeStatement(
+            'DELETE FROM app_user WHERE id = ?',
+            [$user->requireId()],
+        );
+
+        self::assertSame(1, $this->countRows('opened_page'));
     }
 
     private function entryWithSummary(string $email): Entry

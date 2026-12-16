@@ -152,6 +152,18 @@ final class SharedLinkWriterTest extends DbTestCase
         self::assertSame(1, $this->storedRows());
     }
 
+    public function testALinkIsFoundByItsExactUrlAlone(): void
+    {
+        $writer = $this->writer();
+        $writer->ensureLink(self::card('https://example.com/known', 'Known'), null);
+
+        self::assertSame('Known', $writer->findByExactUrl('https://example.com/known')?->preview()->title);
+        self::assertNull($writer->findByExactUrl('https://example.com/known?utm_source=x'));
+        self::assertNull($writer->findByExactUrl('https://example.com/known#part'));
+        self::assertNull($writer->findByExactUrl('https://EXAMPLE.com/known'));
+        self::assertNull($writer->findByExactUrl('/relative'));
+    }
+
     public function testAUrlThatDoesNotHashHasNoLink(): void
     {
         $this->expectException(UnhashableLinkException::class);

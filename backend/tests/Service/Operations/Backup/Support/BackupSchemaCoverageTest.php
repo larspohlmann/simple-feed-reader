@@ -29,6 +29,7 @@ use App\Entity\MailServerSettings;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
+use App\Entity\OpenedPage;
 use App\Entity\PlannedTaskRun;
 use App\Entity\PrivateFeedSyncChange;
 use App\Entity\ProfileRun;
@@ -229,6 +230,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'AiProviderSettings row, which a backup drops; quick to set again after a restore.',
         ArticleSummary::class => 'The AI summaries written for articles and link-reader pages (#2886). Regenerable AI '
             . 'output, kept out of the backup by decision (Lars, 2026-12-12); written again on demand.',
+        OpenedPage::class => 'The pages the reader opened by their address (#2999). Kept for 30 days to hold their '
+            . 'summary, which a backup drops; an address can carry a private token, so it stays out of the file.',
         StoryAiRun::class => 'The calls and costs of the story AI tasks (#2329). Run history; meaningless once its '
             . 'stories are gone.',
         SummaryRun::class => 'The calls and costs of the AI summaries (#2886). Run history; meaningless once its '

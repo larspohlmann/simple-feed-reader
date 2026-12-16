@@ -247,6 +247,7 @@ These rows belong to your account. A backup drops each of them completely.
 | `StorySettings` | Which AI connection writes your Trending story text, and whether stories get their own titles. The connection is one the file leaves out, and the switch is quick to set again after a restore. |
 | `SummarySettings` | Whether articles get AI summaries, and which AI connection writes them. The connection is one the file leaves out, and the switch is quick to set again after a restore. |
 | `ArticleSummary` | The AI summaries you had written for articles and for pages opened in the link reader. It is regenerable AI output, so the file leaves it out. Summarise again after a restore. |
+| `OpenedPage` | The web pages you opened by their address: the address, the title and when you last opened it. A row lives for 30 days and only holds the page's summary, which the file leaves out too. An address can carry a private token, and a backup is a file you handle and send. Open the page again after a restore. |
 | `StoryAiRun` | The calls and costs of the AI tasks that write your Trending stories. It is history, and has no meaning once the restore replaces the stories. |
 | `SummaryRun` | The calls and costs of the AI summaries you asked for. It is history, and has no meaning once the restore replaces the articles. |
 | `DigestSettings` | Your email digest settings: on or off, how often, the format, the hour and the weekday, and when the last digest went out. The backup format does not carry them yet. A restored "last sent" date would only delay the next send. |

@@ -536,7 +536,7 @@ final class RecommendationRunHistoryControllerTest extends ApiTestCase
 
     private function persistSummaryRunAt(User $user, \DateTimeImmutable $createdAt): SummaryRun
     {
-        $run = new SummaryRun($user, null, null, $createdAt);
+        $run = new SummaryRun($user, null, $createdAt);
         $this->entityManager()->persist($run);
         $this->entityManager()->flush();
 
