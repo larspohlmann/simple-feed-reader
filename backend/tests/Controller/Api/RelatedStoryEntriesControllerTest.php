@@ -184,7 +184,7 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
     {
         $this->signInAsOwner('related-blank@example.com');
 
-        $this->client->request('GET', '/api/entries/story-related', ['url' => '']);
+        $this->postLink(['url' => '']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
@@ -193,10 +193,38 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
     {
         $this->signInAsOwner('related-route@example.com');
 
-        $this->client->request('GET', '/api/entries/story-related', ['url' => self::LINK]);
+        $this->postLink(['url' => self::LINK]);
 
         self::assertResponseIsSuccessful();
         self::assertArrayHasKey('memberCount', $this->payload($this->client));
+    }
+
+    public function testALinkInTheRequestUrlIsRefused(): void
+    {
+        $this->signInAsOwner('related-get@example.com');
+
+        $this->client->request('GET', '/api/entries/story-related', ['url' => self::LINK]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
+    }
+
+    public function testALinksArticlesArePagedByTheBody(): void
+    {
+        $reader = $this->signInAsOwner('related-link-paging@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $this->fixtures->postSharing($alpha, 'Sharing post', '2031-05-14 07:00:00', self::LINK),
+            $this->fixtures->entry($beta, 'Older', '2031-05-14 08:00:00'),
+            $this->fixtures->entry($gamma, 'Newer', '2031-05-14 09:00:00'),
+        );
+
+        $first = $this->relatedLink(self::LINK, ['limit' => 1]);
+        $second = $this->relatedLink(self::LINK, ['limit' => 1, 'cursor' => $first['nextCursor']]);
+
+        self::assertSame(['Newer'], $this->titles($first));
+        self::assertSame(['Older'], $this->titles($second));
     }
 
     public function testItRequiresAuthentication(): void
@@ -236,13 +264,28 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         return $this->payload($this->client);
     }
 
-    /** @return array<string, mixed> */
-    private function relatedLink(string $url): array
+    /**
+     * @param array<string, mixed> $paging
+     *
+     * @return array<string, mixed>
+     */
+    private function relatedLink(string $url, array $paging = []): array
     {
-        $this->client->request('GET', '/api/entries/story-related', ['url' => $url]);
+        $this->postLink(['url' => $url, ...$paging]);
         self::assertResponseIsSuccessful();
 
         return $this->payload($this->client);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function postLink(array $body): void
+    {
+        $this->client->request(
+            'POST',
+            '/api/entries/story-related',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode($body, \JSON_THROW_ON_ERROR),
+        );
     }
 
     /**

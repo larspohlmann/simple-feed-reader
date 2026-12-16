@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../../../core/api';
 import { transientGatewayRetryInterceptor } from '../../../core/http/retry-transient-gateway-errors';
 import { PAGE_SIZE } from '../../list/paging';
 import { RelatedArticlesApi } from './related-articles-api';
+import { RelatedTarget } from './related-articles.models';
 
 describe('RelatedArticlesApi', () => {
   let api: RelatedArticlesApi;
@@ -33,14 +34,18 @@ describe('RelatedArticlesApi', () => {
     testRequest.flush({ entries: [], nextCursor: null, memberCount: 0 });
   });
 
-  it('GETs the related story articles of a link, with the cursor', () => {
+  it('POSTs a link for its related story articles, with the cursor and no address in the URL', () => {
     api.page({ kind: 'link', url: 'https://x.test/a?b=1' }, 'abc').subscribe();
     const testRequest = ctrl.expectOne(
       (request) => request.url === 'https://api.test/api/entries/story-related',
     );
-    expect(testRequest.request.params.get('url')).toBe('https://x.test/a?b=1');
-    expect(testRequest.request.params.get('limit')).toBe(String(PAGE_SIZE));
-    expect(testRequest.request.params.get('cursor')).toBe('abc');
+    expect(testRequest.request.urlWithParams).toBe('https://api.test/api/entries/story-related');
+    expect(testRequest.request.method).toBe('POST');
+    expect(testRequest.request.body).toEqual({
+      url: 'https://x.test/a?b=1',
+      limit: PAGE_SIZE,
+      cursor: 'abc',
+    });
     testRequest.flush({ entries: [], nextCursor: null, memberCount: 0 });
   });
 
@@ -51,11 +56,13 @@ describe('RelatedArticlesApi', () => {
       .flush({ entries: [], nextCursor: null, memberCount: 2 });
   });
 
-  it('retries after a transient gateway error', () => {
+  it.each<[RelatedTarget, string]>([
+    [{ kind: 'entry', id: 7 }, 'https://api.test/api/entries/7/story-related?limit=1'],
+    [{ kind: 'link', url: 'https://x.test/a' }, 'https://api.test/api/entries/story-related'],
+  ])('retries after a transient gateway error: %o', (target, url) => {
     jest.useFakeTimers();
     const pages: unknown[] = [];
-    api.page({ kind: 'entry', id: 7 }, null, 1).subscribe((page) => pages.push(page));
-    const url = 'https://api.test/api/entries/7/story-related?limit=1';
+    api.page(target, null, 1).subscribe((page) => pages.push(page));
 
     ctrl.expectOne(url).flush(null, { status: 503, statusText: 'Service Unavailable' });
     jest.advanceTimersByTime(2000);

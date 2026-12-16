@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
@@ -17,13 +17,17 @@ export class RelatedArticlesApi {
     cursor?: string | null,
     limit = PAGE_SIZE,
   ): Observable<RelatedArticlesPage> {
-    const path = target.kind === 'entry' ? `${target.id}/story-related` : 'story-related';
-    let params = new HttpParams().set('limit', limit);
-    if (target.kind === 'link') params = params.set('url', target.url);
-    if (cursor) params = params.set('cursor', cursor);
-    return this.http.get<RelatedArticlesPage>(`${this.base}/api/entries/${path}`, {
-      params,
-      context: retryingTransientGatewayErrors(),
-    });
+    const paging = { limit, ...(cursor && { cursor }) };
+    const context = retryingTransientGatewayErrors();
+    return target.kind === 'entry'
+      ? this.http.get<RelatedArticlesPage>(`${this.base}/api/entries/${target.id}/story-related`, {
+          params: paging,
+          context,
+        })
+      : this.http.post<RelatedArticlesPage>(
+          `${this.base}/api/entries/story-related`,
+          { url: target.url, ...paging },
+          { context },
+        );
   }
 }

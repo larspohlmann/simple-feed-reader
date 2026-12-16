@@ -62,7 +62,8 @@ installed app.
 - **Cleanup.** The row and its summary go 30 days after the page was last opened, or with the account. Keeping a page
   for good is #3000.
 - **Page load by POST.** `POST /api/reader` with `{url, token, for}` replaces `GET /api/reader?url=…`, so the address
-  stays out of the web server's access log. The offline download of link cards moves with it. A browser request for
+  stays out of the web server's access log. The offline download of link cards moves with it, and so does
+  the link page's related-stories request (`POST /api/entries/story-related`). A browser request for
   `/?open=…` or a reload of `/?link=…` still names the address to the web server; #3001 decides about that.
 - One migration, for MySQL and SQLite.
 

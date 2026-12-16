@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryPageParameters;
-use App\Dto\Entry\RelatedLinkParameters;
+use App\Dto\Entry\RelatedLinkRequest;
 use App\Entity\User;
 use App\Http\RelatedStoryPage;
 use App\Service\Curation\Trending\RelatedStoryEntries;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
@@ -42,17 +45,15 @@ final readonly class RelatedStoryEntriesController
         return new JsonResponse($this->relatedPage->from($result->withRows($rows), $listPage->limit));
     }
 
-    #[Route('/story-related', name: 'api_entries_story_related_link', methods: ['GET'])]
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
+    #[Route('/story-related', name: 'api_entries_story_related_link', methods: ['POST'])]
     public function forLink(
         #[CurrentUser] User $user,
-        #[MapQueryString(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)]
-        RelatedLinkParameters $link,
-        #[MapQueryString(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)]
-        EntryPageParameters $page = new EntryPageParameters(),
+        #[MapRequestPayload] RelatedLinkRequest $request,
     ): JsonResponse {
         $userId = $user->requireId();
-        $listPage = $page->toListPage();
-        $result = $this->related->listForLink($user, $link->url, $listPage);
+        $listPage = $request->toListPage();
+        $result = $this->related->listForLink($user, $request->url, $listPage);
         $rows = $this->enricher->enrichContent($result->rows, $userId);
 
         return new JsonResponse($this->relatedPage->from($result->withRows($rows), $listPage->limit));
