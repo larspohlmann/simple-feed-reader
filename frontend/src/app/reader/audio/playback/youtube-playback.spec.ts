@@ -15,6 +15,7 @@ import {
 import { YouTubePlayback } from './youtube-playback';
 
 const READY = { event: 'onReady', info: {} };
+const HEAR_BLOCKED_START = playerCommand('addEventListener', ['onAutoplayBlocked']);
 
 type Fixture = PlaybackFixture<YouTubePlayback>;
 
@@ -83,6 +84,7 @@ describe('YouTubePlayback', () => {
       delivery(frame, { event: 'initialDelivery', info: { currentTime: 0 } });
 
       expect(messagesOf(posted).slice(2)).toEqual([
+        HEAR_BLOCKED_START,
         playerCommand('setPlaybackRate', [1]),
         playerCommand('playVideo', []),
       ]);
@@ -96,6 +98,7 @@ describe('YouTubePlayback', () => {
       delivery(frame, READY);
 
       expect(messagesOf(posted).slice(2)).toEqual([
+        HEAR_BLOCKED_START,
         playerCommand('setPlaybackRate', [1]),
         playerCommand('playVideo', []),
       ]);
@@ -109,6 +112,7 @@ describe('YouTubePlayback', () => {
 
       expect(messagesOf(posted)).toEqual([
         LISTENING,
+        HEAR_BLOCKED_START,
         playerCommand('setPlaybackRate', [1]),
         playerCommand('playVideo', []),
       ]);
@@ -123,6 +127,7 @@ describe('YouTubePlayback', () => {
       delivery(frame, READY);
 
       expect(messagesOf(posted).slice(2)).toEqual([
+        HEAR_BLOCKED_START,
         playerCommand('setPlaybackRate', [1]),
         playerCommand('seekTo', [256, true]),
         playerCommand('playVideo', []),
@@ -137,6 +142,7 @@ describe('YouTubePlayback', () => {
       await playback.play();
 
       expect(messagesOf(posted).slice(1)).toEqual([
+        HEAR_BLOCKED_START,
         playerCommand('setPlaybackRate', [1]),
         playerCommand('playVideo', []),
       ]);
@@ -151,6 +157,42 @@ describe('YouTubePlayback', () => {
       delivery(frame, 42);
 
       expect(messagesOf(posted)).toEqual([LISTENING, LISTENING]);
+      playback.dispose();
+    });
+  });
+
+  describe('a start the browser blocks (#3019)', () => {
+    const BLOCKED = { event: 'onAutoplayBlocked', info: null };
+
+    it('reports a pause, and the next play starts the player', async () => {
+      const { playback, frame, posted, events } = readyPlayback();
+      await playback.play();
+
+      delivery(frame, BLOCKED);
+      expect(events).toEqual(['play', 'pause']);
+
+      await playback.play();
+      expect(events).toEqual(['play', 'pause', 'play']);
+      expect(messagesOf(posted).slice(-2)).toEqual([
+        playerCommand('playVideo', []),
+        playerCommand('playVideo', []),
+      ]);
+      playback.dispose();
+    });
+
+    it('keeps the restored position for the next play', async () => {
+      const { playback, frame, posted } = readyPlayback();
+      playback.currentTime = 256;
+      await playback.play();
+
+      delivery(frame, { event: 'infoDelivery', info: { currentTime: 0, playerState: -1 } });
+      delivery(frame, BLOCKED);
+      await playback.play();
+
+      expect(messagesOf(posted).slice(-2)).toEqual([
+        playerCommand('seekTo', [256, true]),
+        playerCommand('playVideo', []),
+      ]);
       playback.dispose();
     });
   });
@@ -269,10 +311,13 @@ describe('YouTubePlayback', () => {
       expect(messagesOf(posted)).toEqual([LISTENING]);
 
       delivery(frame, READY);
-      expect(messagesOf(posted).slice(1)).toEqual([playerCommand('setPlaybackRate', [1.5])]);
+      expect(messagesOf(posted).slice(1)).toEqual([
+        HEAR_BLOCKED_START,
+        playerCommand('setPlaybackRate', [1.5]),
+      ]);
 
       playback.playbackRate = 2;
-      expect(messagesOf(posted).slice(2)).toEqual([playerCommand('setPlaybackRate', [2])]);
+      expect(messagesOf(posted).slice(3)).toEqual([playerCommand('setPlaybackRate', [2])]);
       playback.dispose();
     });
   });

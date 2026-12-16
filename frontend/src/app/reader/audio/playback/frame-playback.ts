@@ -185,6 +185,7 @@ export abstract class FramePlayback implements PlaybackElement {
 
   protected reportPlaying(): void {
     this.started = true;
+    this.startAt = null;
     if (!this.paused) return;
     this.paused = false;
     this.emit('play');
@@ -224,9 +225,7 @@ export abstract class FramePlayback implements PlaybackElement {
   }
 
   private startFromHeldPosition(): void {
-    const seconds = this.startAt;
-    this.startAt = null;
-    this.start(seconds);
+    this.start(this.startAt);
   }
 
   private resetState(): void {
