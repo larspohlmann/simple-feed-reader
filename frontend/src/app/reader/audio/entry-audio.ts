@@ -2,6 +2,8 @@ import { computed, untracked } from '@angular/core';
 import { AudioPlayerService } from '../audio-player.service';
 import { firstAudioAttachment, toAudioTrack } from './audio-attachment';
 import { chaptersOnly } from './audio-track';
+import type { EmbedMedia } from './embed-media';
+import { embedTrackOrigin, toEmbedTrack } from './embed-track';
 import { ChapterDto, EntryDto } from '../models';
 import { formatDuration } from '../format';
 import { ListenLauncher } from './listen-launcher';
@@ -9,9 +11,11 @@ import { ListenLauncher } from './listen-launcher';
 export interface EntryAudioSource {
   readonly entry: () => EntryDto | null | undefined;
   readonly chapters?: () => ChapterDto[];
+  /** What an entry without an enclosure plays; left out where the page's own player offers Listen. */
+  readonly embed?: () => EmbedMedia | null;
 }
 
-/** An entry's audio enclosure as the player sees it, with the controls the
+/** An entry's audio enclosure, or else its source's embed, as the player sees it, with the controls the
  *  article view and the list rows share (#1436). */
 export class EntryAudio {
   readonly attachment = computed(() =>
@@ -20,10 +24,11 @@ export class EntryAudio {
 
   readonly track = computed(() => {
     const entry = this.source.entry();
+    if (!entry) return null;
     const attachment = this.attachment();
-    return entry && attachment
-      ? toAudioTrack(entry, attachment, this.source.chapters?.() ?? [])
-      : null;
+    if (attachment) return toAudioTrack(entry, attachment, this.source.chapters?.() ?? []);
+    const embed = this.source.embed?.();
+    return embed ? toEmbedTrack(embedTrackOrigin(entry), embed) : null;
   });
 
   /** The feed-declared length as `m:ss`, or null when the feed declares none. */

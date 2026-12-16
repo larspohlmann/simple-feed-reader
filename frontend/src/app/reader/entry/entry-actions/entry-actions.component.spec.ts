@@ -496,6 +496,31 @@ describe('EntryActionsComponent', () => {
     });
   });
 
+  describe('on a YouTube video (#3015)', () => {
+    const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+    it('plays it and queues it without opening the card', () => {
+      const fixture = mount(anEntry({ url: VIDEO }));
+      const [play, queue] = buttons(fixture);
+
+      play.click();
+      queue.click();
+
+      expect(play.getAttribute('aria-label')).toBe('Play');
+      expect(player.played.map((track) => track.url)).toEqual([VIDEO]);
+      expect(player.queue()).toEqual([VIDEO]);
+      expect(fixture.componentInstance.cardOpened).toBe(false);
+    });
+
+    it('offers neither on a Short', () => {
+      const fixture = mount(anEntry({ url: 'https://www.youtube.com/shorts/dQw4w9WgXcQ' }));
+
+      const labels = buttons(fixture).map((button) => button.getAttribute('aria-label'));
+      expect(labels).not.toContain('Play');
+      expect(labels).not.toContain('Add to playlist');
+    });
+  });
+
   describe('on an audio entry (#1436)', () => {
     const labels = (fixture: ReturnType<typeof mount>) =>
       buttons(fixture).map((button) => button.getAttribute('aria-label'));

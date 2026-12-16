@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { StubAudioPlayer } from '../../../testing/stub-audio-player';
 import { ChapterDto, EntryDto } from '../models';
 import { StubListenLauncher } from '../../../testing/stub-listen-launcher';
+import { embedMediaOfUrl } from './embed-media';
+import { embedTrackOrigin, toEmbedTrack } from './embed-track';
 import { EntryAudio } from './entry-audio';
 import type { ListenLauncher } from './listen-launcher';
 
@@ -42,6 +44,36 @@ describe('EntryAudio', () => {
     expect(audio.queued()).toBe(false);
     expect(player.played).toEqual([]);
     expect(player.queue()).toEqual([]);
+  });
+
+  it('turns the embed its source names into a track when there is no enclosure', () => {
+    const player = new StubAudioPlayer();
+    const video = entry({ attachments: [] });
+    const embed = embedMediaOfUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    const audio = new EntryAudio(
+      { entry: () => video, embed: () => embed },
+      player.asService(),
+      new StubListenLauncher(player).asService(),
+    );
+
+    audio.play();
+
+    expect(player.played).toEqual([toEmbedTrack(embedTrackOrigin(video), embed!)]);
+    expect(audio.duration()).toBeNull();
+  });
+
+  it('prefers the enclosure to the embed', () => {
+    const player = new StubAudioPlayer();
+    const audio = new EntryAudio(
+      {
+        entry: () => entry(),
+        embed: () => embedMediaOfUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+      },
+      player.asService(),
+      new StubListenLauncher(player).asService(),
+    );
+
+    expect(audio.track()?.url).toBe(EPISODE);
   });
 
   it('formats the declared duration, and has none when the feed declares none (#1449)', () => {
