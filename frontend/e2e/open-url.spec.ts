@@ -1,0 +1,95 @@
+import { test, expect, Page } from '@playwright/test';
+import { A_READER_TOKEN } from '../src/testing/entry-testing';
+import type { OpenedUrl } from '../src/app/reader/reader-api';
+import { STUB_TOKEN, stubAccountApi, stubAuthToken } from './support/auth';
+import { stubOneFeedApi } from './support/reader';
+
+const PAGE_URL = 'https://news.test/story?id=7&x=a%20b#part';
+const OPEN_ADDRESS = `/?open=${encodeURIComponent(PAGE_URL)}`;
+
+const OPENED: OpenedUrl = { entryId: null, link: { url: PAGE_URL, readerToken: A_READER_TOKEN } };
+
+const OPENED_PAGE = {
+  status: 'ok',
+  url: PAGE_URL,
+  title: 'The opened story',
+  byline: null,
+  siteName: 'news.test',
+  contentHtml: '<p>Opened page body</p>',
+  excerpt: null,
+  paywalled: false,
+  originalHero: null,
+  extractedAt: '2026-08-01T12:50:34+00:00',
+};
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+/** Answers with the URLs the reader asked to open, in order. */
+async function stubOpenedPage(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await stubOneFeedApi(page, 'Fixture feed');
+  await page.route('**/api/reader/open', (route) => {
+    asked.push((route.request().postDataJSON() as { url: string }).url);
+    return route.fulfill({ json: OPENED });
+  });
+  await page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: OPENED_PAGE }));
+  return asked;
+}
+
+async function expectOpenedPage(page: Page): Promise<void> {
+  await expect(page.locator('app-link-reader')).toContainText('Opened page body');
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('link'))
+    .toBe(`${A_READER_TOKEN}~${PAGE_URL}`);
+  expect(new URL(page.url()).searchParams.has('open')).toBe(false);
+}
+
+test('an address opens the page it names, and closing it shows the list', async ({ page }) => {
+  await stubAuthToken(page);
+  const asked = await stubOpenedPage(page);
+  await page.goto(OPEN_ADDRESS);
+
+  await expectOpenedPage(page);
+
+  const linkReader = page.locator('app-link-reader');
+  await linkReader
+    .locator('.bar')
+    .getByRole('button', { name: 'Back to list', exact: true })
+    .click();
+  await expect(linkReader).toHaveCount(0);
+  await expect(page.locator('app-entry-list')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  expect(asked).toEqual([PAGE_URL]);
+});
+
+test('the browser back button never opens the page a second time', async ({ page }) => {
+  await stubAuthToken(page);
+  const asked = await stubOpenedPage(page);
+  await page.goto('/?view=kept');
+  await expect(page.locator('app-entry-list')).toBeVisible();
+  await page.goto(OPEN_ADDRESS);
+  await expectOpenedPage(page);
+
+  await page.goBack();
+
+  await expect(page).toHaveURL(/\/\?view=kept$/);
+  await expect(page.locator('app-entry-list')).toBeVisible();
+  await expect(page.locator('app-link-reader')).toHaveCount(0);
+  expect(asked).toEqual([PAGE_URL]);
+});
+
+test('signed out, the login leads to the page the address names', async ({ page }) => {
+  await stubAccountApi(page);
+  const asked = await stubOpenedPage(page);
+  await page.route('**/api/auth/login', (route) => route.fulfill({ json: { token: STUB_TOKEN } }));
+  await page.goto(OPEN_ADDRESS);
+  await expect(page).toHaveURL(/\/login$/);
+  expect(asked).toEqual([]);
+
+  await page.locator('input[type=email]').fill('reader@example.com');
+  await page.locator('input[type=password]').fill('stubbed-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+  await expectOpenedPage(page);
+  expect(asked).toEqual([PAGE_URL]);
+});

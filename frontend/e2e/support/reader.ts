@@ -76,6 +76,15 @@ export async function stubOneFeedReader(
   savedSearches: SavedSearchWire[] = [],
 ): Promise<void> {
   await stubAuthToken(page);
+  await stubOneFeedApi(page, feedTitle, savedSearches);
+}
+
+/** The shell's boot reads alone; the caller stubs the account first. */
+export async function stubOneFeedApi(
+  page: Page,
+  feedTitle: string,
+  savedSearches: SavedSearchWire[] = [],
+): Promise<void> {
   const json = (body: unknown) => (route: { fulfill: (response: { json: unknown }) => unknown }) =>
     route.fulfill({ json: body });
 

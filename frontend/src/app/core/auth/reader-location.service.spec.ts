@@ -87,6 +87,15 @@ describe('ReaderLocationService', () => {
     expect(service.consumeSignInReturnUrl()).toBe('/');
   });
 
+  it('returns to the page an address asked to open', () => {
+    const url = '/?open=https%3A%2F%2Fexample.com%2Fa%3Fid%3D7%26x%3Da%2520b%23part';
+    const service = build();
+
+    service.rememberAttemptedReaderUrl(url);
+
+    expect(service.consumeSignInReturnUrl()).toBe(url);
+  });
+
   it('clears only the pending sign-in destination', () => {
     const service = build();
     service.rememberAttemptedReaderUrl('/?tag=17');

@@ -3,7 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../core/api';
 import { transientGatewayRetryInterceptor } from '../core/http/retry-transient-gateway-errors';
-import { ReaderApi } from './reader-api';
+import { OpenedUrl, ReaderApi } from './reader-api';
 import { leadOf } from './state/list-item';
 import { ListPage } from './state/list-page';
 import { PAGE_SIZE } from './list/paging';
@@ -669,6 +669,18 @@ describe('ReaderApi', () => {
     } satisfies ReaderContent);
 
     expect(received?.status).toBe('failed');
+  });
+
+  it('POSTs the URL to open', () => {
+    let received: OpenedUrl | undefined;
+    api.openUrl('https://news.test/a?b=1#part').subscribe((opened) => (received = opened));
+
+    const testRequest = ctrl.expectOne('https://api.test/api/reader/open');
+    expect(testRequest.request.method).toBe('POST');
+    expect(testRequest.request.body).toEqual({ url: 'https://news.test/a?b=1#part' });
+    testRequest.flush({ entryId: 12, link: null });
+
+    expect(received).toEqual({ entryId: 12, link: null });
   });
 
   it('GETs reader content for a signed url', () => {

@@ -14,6 +14,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { provideLinkNavigation } from './link-reader-navigation.service';
+import { UrlOpener } from './url-opener.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ArticleLayers } from './article-layers.service';
 import { ListHeading } from './list-heading.service';
@@ -138,6 +139,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     ReaderTabTitle,
     RelatedTrail,
     ArticleLayers,
+    UrlOpener,
     { provide: EntryActionHandler, useExisting: EntryStateActions },
   ],
 })
@@ -176,6 +178,9 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly onboarding = inject(ReaderOnboarding);
   /** Injected for its effect: holding it opens the passkey offer when due. */
   private readonly passkeyOffer = inject(PasskeyFirstBootOffer);
+
+  /** Injected for its effect: holding it opens the page an `?open=` address names. */
+  private readonly urlOpener = inject(UrlOpener);
 
   readonly listOrder = inject(ListOrderService);
   protected readonly listPreferences = inject(ListPreferences);

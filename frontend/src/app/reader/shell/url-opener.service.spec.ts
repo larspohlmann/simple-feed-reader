@@ -1,0 +1,256 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Location } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject } from 'rxjs';
+import { A_READER_TOKEN } from '../../../testing/entry-testing';
+import { TokenStore } from '../../core/auth/token.store';
+import { Problem } from '../../core/problem';
+import { ToastService } from '../../shared/toast/toast.service';
+import { OpenedUrl, ReaderApi } from '../reader-api';
+import { UrlOpener } from './url-opener.service';
+
+@Component({ template: '', providers: [UrlOpener] })
+class ReaderStubComponent {
+  readonly opener = inject(UrlOpener);
+}
+
+@Component({ template: '' })
+class OtherPageStubComponent {}
+
+const PAGE_URL = 'https://example.com/a?id=7&x=a%20b#part';
+const OTHER_URL = 'https://example.com/other';
+const ENTRY_ANSWER: OpenedUrl = { entryId: 12, link: null };
+const LINK_ANSWER: OpenedUrl = {
+  entryId: null,
+  link: { url: PAGE_URL, readerToken: A_READER_TOKEN },
+};
+const LINK_PARAM = `${A_READER_TOKEN}~${PAGE_URL}`;
+const REFUSED: Problem = {
+  type: 'validation_error',
+  title: 'Validation failed',
+  status: 422,
+  errors: { url: ['This URL is not valid.'] },
+};
+
+const openAddress = (url: string): string => `/?open=${encodeURIComponent(url)}`;
+
+describe('UrlOpener', () => {
+  let answers: Subject<OpenedUrl>[];
+  let openUrl: jest.Mock;
+  let showProblem: jest.Mock;
+  let navigate: jest.SpyInstance;
+  let harness: RouterTestingHarness;
+
+  const readParams = (): Record<string, string> =>
+    TestBed.inject(Router).parseUrl(TestBed.inject(Location).path()).queryParams;
+
+  const visit = (url: string): Promise<unknown> => harness.navigateByUrl(url);
+
+  const mergeParams = async (queryParams: Record<string, string | null>): Promise<void> => {
+    await TestBed.inject(Router).navigate([], { queryParams, queryParamsHandling: 'merge' });
+    await harness.fixture.whenStable();
+    navigate.mockClear();
+  };
+
+  const answer = async (index: number, opened: OpenedUrl): Promise<void> => {
+    answers[index].next(opened);
+    answers[index].complete();
+    await harness.fixture.whenStable();
+  };
+
+  const refuse = async (index: number, status = 422): Promise<void> => {
+    answers[index].error(new HttpErrorResponse({ status, error: { ...REFUSED, status } }));
+    await harness.fixture.whenStable();
+  };
+
+  const goBack = async (): Promise<void> => {
+    TestBed.inject(Location).back();
+    await harness.fixture.whenStable();
+  };
+
+  beforeEach(async () => {
+    localStorage.setItem('sfr.jwt', 'signed.in.token');
+    answers = [];
+    openUrl = jest.fn(() => {
+      const pending = new Subject<OpenedUrl>();
+      answers.push(pending);
+      return pending;
+    });
+    showProblem = jest.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: '', component: ReaderStubComponent },
+          { path: 'settings', component: OtherPageStubComponent },
+        ]),
+        { provide: ReaderApi, useValue: { openUrl } },
+        { provide: ToastService, useValue: { showProblem } },
+      ],
+    });
+    TestBed.inject(Router).initialNavigation();
+    navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => localStorage.clear());
+
+  describe('open()', () => {
+    const openFromList = async (): Promise<{ completed: jest.Mock; failed: jest.Mock }> => {
+      const reader = await harness.navigateByUrl('/?tag=3', ReaderStubComponent);
+      const outcome = { completed: jest.fn(), failed: jest.fn() };
+      reader.opener
+        .open(PAGE_URL)
+        .subscribe({ complete: outcome.completed, error: outcome.failed });
+      return outcome;
+    };
+
+    it('opens an own entry over the list and completes', async () => {
+      const { completed } = await openFromList();
+      await answer(0, ENTRY_ANSWER);
+
+      expect(openUrl).toHaveBeenCalledWith(PAGE_URL);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { entry: '12', link: null, open: null },
+          queryParamsHandling: 'merge',
+        }),
+      );
+      expect(readParams()).toEqual({ tag: '3', entry: '12' });
+      expect(completed).toHaveBeenCalled();
+    });
+
+    it('opens any other page in the link reader', async () => {
+      await openFromList();
+      await answer(0, LINK_ANSWER);
+
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { link: LINK_PARAM, entry: null, open: null } }),
+      );
+      expect(readParams()).toEqual({ tag: '3', link: LINK_PARAM });
+    });
+
+    it('lets back return to the list', async () => {
+      await openFromList();
+      await answer(0, LINK_ANSWER);
+      await goBack();
+
+      expect(readParams()).toEqual({ tag: '3' });
+    });
+
+    it('hands a refusal to the caller and shows nothing itself', async () => {
+      const { failed } = await openFromList();
+      await refuse(0);
+
+      expect(failed).toHaveBeenCalledWith(expect.objectContaining(REFUSED));
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the ?open= address', () => {
+    it('asks for exactly the named URL, once, and replaces the address', async () => {
+      await visit('/?tag=3');
+      await visit(`${openAddress(PAGE_URL)}&tag=5`);
+      await answer(0, LINK_ANSWER);
+
+      expect(openUrl.mock.calls).toEqual([[PAGE_URL]]);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+      expect(readParams()).toEqual({ tag: '5', link: LINK_PARAM });
+
+      await goBack();
+
+      expect(readParams()).toEqual({ tag: '3' });
+      expect(openUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes the place of an article the same address names', async () => {
+      await visit(`${openAddress(PAGE_URL)}&entry=5`);
+      await answer(0, LINK_ANSWER);
+
+      expect(readParams()).toEqual({ link: LINK_PARAM });
+    });
+
+    it('shows why an address was refused and leaves the list', async () => {
+      await visit(`${openAddress(PAGE_URL)}&tag=5`);
+      await refuse(0);
+
+      expect(showProblem).toHaveBeenCalledWith(expect.objectContaining(REFUSED));
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { open: null }, replaceUrl: true }),
+      );
+      expect(readParams()).toEqual({ tag: '5' });
+      expect(openUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves an ended session to the login redirect', async () => {
+      await visit(openAddress(PAGE_URL));
+      TestBed.inject(TokenStore).clear();
+      await refuse(0, 401);
+
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['entry', '42-chosen'],
+      ['link', `${A_READER_TOKEN}~${OTHER_URL}`],
+    ])('keeps the %s opened while the answer was pending', async (param, value) => {
+      await visit(openAddress(PAGE_URL));
+      await mergeParams({ [param]: value });
+      await answer(0, ENTRY_ANSWER);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { open: null }, replaceUrl: true }),
+      );
+      expect(readParams()).toEqual({ [param]: value });
+    });
+
+    it('drops a late refusal once the reader opened an article', async () => {
+      await visit(openAddress(PAGE_URL));
+      await mergeParams({ entry: '42-chosen' });
+      await refuse(0);
+
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(readParams()).toEqual({ entry: '42-chosen' });
+    });
+
+    it('opens only the second of two addresses', async () => {
+      await visit(openAddress(OTHER_URL));
+      await visit(openAddress(PAGE_URL));
+      await answer(0, ENTRY_ANSWER);
+      expect(navigate).not.toHaveBeenCalled();
+
+      await answer(1, LINK_ANSWER);
+
+      expect(openUrl.mock.calls).toEqual([[OTHER_URL], [PAGE_URL]]);
+      expect(readParams()).toEqual({ link: LINK_PARAM });
+    });
+
+    it.each(['/?tag=3', '/settings'])('drops the answer after a move to %s', async (url) => {
+      await visit(openAddress(PAGE_URL));
+      await visit(url);
+      await answer(0, ENTRY_ANSWER);
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe(url);
+    });
+
+    it('clears an empty address without asking', async () => {
+      await visit('/?open=&tag=5');
+      await harness.fixture.whenStable();
+
+      expect(openUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+      expect(readParams()).toEqual({ tag: '5' });
+    });
+  });
+});

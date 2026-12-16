@@ -49,6 +49,12 @@ export interface SubscribeRequest {
   title?: string;
 }
 
+/** The user's own entry for a URL, else the URL signed for the link reader; exactly one is set. */
+export interface OpenedUrl {
+  readonly entryId: number | null;
+  readonly link: { readonly url: string; readonly readerToken: string } | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReaderApi {
   private readonly http = inject(HttpClient);
@@ -190,6 +196,10 @@ export class ReaderApi {
     return this.http.get<ReaderContent>(`${this.base}/api/reader`, {
       params: { url: target.url, token: target.token },
     });
+  }
+
+  openUrl(url: string): Observable<OpenedUrl> {
+    return this.http.post<OpenedUrl>(`${this.base}/api/reader/open`, { url });
   }
 
   comments(entryId: number, refresh = false): Observable<CommentsResponse> {
