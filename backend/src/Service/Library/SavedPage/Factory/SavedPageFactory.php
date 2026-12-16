@@ -23,6 +23,8 @@ use App\Service\Outbound\Image\Model\DeclaredImageModel;
 final readonly class SavedPageFactory
 {
     private const int AUTHOR_MAX = 255;
+    /** Feeds use plain addresses as guids, and the saved feed holds articles rescued from them. */
+    private const string GUID_PREFIX = 'page:';
 
     public function __construct(
         private UrlNormalizer $urlNormalizer,
@@ -39,7 +41,7 @@ final readonly class SavedPageFactory
         $title = trim((string) $page->title);
         $entry = new Entry(
             $savedFeed,
-            $url,
+            self::GUID_PREFIX . $url,
             $url,
             $title === '' ? $page->siteName ?? $url : $title,
             $now,

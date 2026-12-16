@@ -17,6 +17,7 @@ use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Service\Foundation\Url\UrlNormalizer;
+use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\ReaderEndpointFixtures;
@@ -96,6 +97,20 @@ final class SavePageControllerTest extends ApiTestCase
         self::assertSame([$entry->requireId()], $this->listedIds($reader, 'kept'));
         self::assertSame(1, $this->entityManager()->getRepository(Entry::class)->count([]));
         self::assertSame(1, $this->entityManager()->getRepository(Feed::class)->count([]));
+    }
+
+    public function testARescuedArticleNamedByTheAddressDoesNotBlockSaving(): void
+    {
+        $reader = $this->factory()->create('save-guid-clash@example.com');
+        $savedFeeds = self::getContainer()->get(SavedFeeds::class);
+        self::assertInstanceOf(SavedFeeds::class, $savedFeeds);
+        $feed = $savedFeeds->ensureSubscription($reader, null)->getFeed();
+        $now = new \DateTimeImmutable('2026-12-01 10:00:00');
+        $rescued = new Entry($feed, self::URL, 'https://example.com/pretty', 'Rescued', $now, $now);
+        $this->entityManager()->persist($rescued);
+        $this->entityManager()->flush();
+
+        self::assertSame([$this->savePage($reader, 'kept')], $this->listedIds($reader, 'kept'));
     }
 
     public function testAnotherReadersLinkIsNotFoundAndStoresNothing(): void

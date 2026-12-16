@@ -64,6 +64,11 @@ export class EntryRowCache {
     });
   }
 
+  /** For an article kept by another request than a state change, so its offline copy is fetched. */
+  announceKept(entryId: number): void {
+    this.keptChangeEvents.next({ entryId, isKept: true });
+  }
+
   /** The items with their entries written over the cached ones, each change still on the wire laid back over them,
    *  so a reload of any list keeps every list's optimistic state. An entry keeps the per-user state it last had, or
    *  starts neutral and unloaded (#2779). Hold their `ids` at once. */

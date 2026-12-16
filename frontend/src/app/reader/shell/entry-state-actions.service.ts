@@ -215,12 +215,10 @@ export class EntryStateActions implements EntryActionHandler {
 
   /** The article is gone with its last mark, yet stays readable as the page it was saved from. */
   private leaveDeleted(entry: EntryDto): void {
-    if (this.routeState.openEntryId() !== entry.id) {
-      this.leaveGonePost(entry.id);
-      return;
+    if (this.routeState.openEntryId() === entry.id) {
+      this.pageSwap.showPageOf(entry, () => this.closeEntry());
     }
     this.list().markLeaving(entry.id);
-    this.pageSwap.showPageOf(entry, () => this.closeEntry());
     this.subscriptions.reloadCountsQuietly();
   }
 

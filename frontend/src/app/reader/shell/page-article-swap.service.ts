@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
-import { Observable, Subscription, finalize, switchMap } from 'rxjs';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { Observable, Subscription, filter, finalize, map, switchMap, tap } from 'rxjs';
+import { TokenStore } from '../../core/auth/token.store';
 import { parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
 import { entryPageKey, linkPageKey } from '../article/reading/article-page-key';
@@ -10,6 +11,7 @@ import { EntryDto } from '../models';
 import { SignedUrl, linkParam } from '../query/link-param';
 import { PageMark, ReaderApi } from '../reader-api';
 import { ListScrollMemory } from '../scroll/list-scroll-memory';
+import { EntryRowCache } from '../state/entry-row-cache';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { ReaderRouteState } from './reader-route-state.service';
 
@@ -23,22 +25,30 @@ export class PageArticleSwap {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly labels = inject(LabelsStore);
   private readonly toast = inject(ToastService);
+  private readonly rows = inject(EntryRowCache);
+  private readonly signedIn = inject(TokenStore).isAuthenticated;
 
   private readonly savingMark = signal<PageMark | null>(null);
   readonly saving = this.savingMark.asReadonly();
+  private readerLeft = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.readerLeft = true));
+  }
 
   /** Silent when the ask fails: the link page stays. */
   showArticleOf(target: SignedUrl): Subscription {
-    return this.api.openUrl(target.url).subscribe({
-      next: ({ entryId }) => {
-        if (entryId === null || this.isOpen(entryId)) return;
-        this.routeState.holdEntry(entryId).subscribe({
-          next: () => this.replaceLink(target, entryId),
-          error: () => undefined,
-        });
-      },
-      error: () => undefined,
-    });
+    return this.api
+      .openUrl(target.url)
+      .pipe(
+        map(({ entryId }) => entryId),
+        filter((entryId): entryId is number => entryId !== null && !this.isOpen(entryId)),
+        switchMap((entryId) => this.routeState.holdEntry(entryId)),
+      )
+      .subscribe({
+        next: (entryId) => this.replaceLink(target, entryId),
+        error: () => undefined,
+      });
   }
 
   save(target: SignedUrl, mark: PageMark): void {
@@ -51,19 +61,22 @@ export class PageArticleSwap {
           this.carryPosition(linkPageKey(target.url), entryPageKey(entryId));
           this.replaceLink(target, entryId);
         },
-        error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
+        error: (error: HttpErrorResponse) => {
+          if (this.signedIn()) this.toast.showProblem(parseProblem(error));
+        },
       });
   }
 
-  /** `otherwise` runs for a post, which has no page to show, and when the page cannot be opened. */
+  /** `otherwise` runs for a post, which has no page to show, under another page, and when the page cannot be opened. */
   showPageOf(entry: EntryDto, otherwise: () => void): void {
-    if (entry.url === null || entry.canonicalItemId !== null || entry.titleDerived) {
+    const isPost = entry.canonicalItemId !== null || entry.titleDerived;
+    if (entry.url === null || isPost || !this.isOnTop(entry)) {
       otherwise();
       return;
     }
     this.api.openUrl(entry.url).subscribe({
       next: ({ link }) => {
-        if (this.routeState.openEntryId() !== entry.id) return;
+        if (!this.isOnTop(entry)) return;
         if (link === null) {
           otherwise();
           return;
@@ -78,11 +91,14 @@ export class PageArticleSwap {
 
   private savePage(target: SignedUrl, mark: PageMark): Observable<number> {
     return this.api.savePage(target, mark).pipe(
-      switchMap(({ entryId }) => {
+      filter(() => this.signedIn()),
+      tap(({ entryId }) => {
         this.subscriptions.reloadQuietly();
         this.labels.reload();
-        return this.routeState.holdEntry(entryId);
+        if (mark === 'kept') this.rows.announceKept(entryId);
       }),
+      filter(() => !this.readerLeft),
+      switchMap(({ entryId }) => this.routeState.holdEntry(entryId)),
     );
   }
 
@@ -90,9 +106,21 @@ export class PageArticleSwap {
     return collectEntryIds(this.trail.chain()).includes(entryId);
   }
 
-  /** Not once the user has left the page. */
+  private isOnTop(entry: EntryDto): boolean {
+    return (
+      this.isInReader() &&
+      this.routeState.openEntryId() === entry.id &&
+      this.trail.chain().at(-1)?.link === null
+    );
+  }
+
+  /** The trail of a reader the user has left still names its last page. */
+  private isInReader(): boolean {
+    return !this.readerLeft && this.signedIn();
+  }
+
   private replaceLink(target: SignedUrl, entryId: number): void {
-    if (this.trail.chain().at(-1)?.link !== linkParam(target)) return;
+    if (!this.isInReader() || this.trail.chain().at(-1)?.link !== linkParam(target)) return;
     if (this.isOpen(entryId)) this.trail.closeLinkAt(this.trail.depth());
     else this.trail.replaceTop({ entry: String(entryId), link: null });
   }

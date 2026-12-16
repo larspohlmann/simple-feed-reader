@@ -62,8 +62,8 @@ final readonly class SavedPages
         );
         $this->entityManager->persist($entry);
         $this->entityManager->persist($this->savedPageFactory->createOrigin($entry, $url, $page));
-        $this->entityManager->flush();
         $this->savedSummaries->moveToEntry($user, $url, $entry);
+        $this->entityManager->flush();
         $this->readerWrites->recordReaderWide($user->requireId());
         $this->indexer->index([$entry]);
 

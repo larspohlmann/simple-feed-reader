@@ -4,34 +4,22 @@
   [trailing]="trailingParts"
   (back)="back.emit()"
 >
-  <button
-    pageBarFlags
-    appListAction
-    class="mobile-icon-only"
-    type="button"
-    [attr.aria-label]="'reader.keep' | transloco"
-    [appFlagToggle]="false"
-    [appFlagToggleBusy]="!canSave()"
-    [appFlagTogglePending]="swap.saving() === 'kept'"
-    (click)="swap.save(target(), 'kept')"
-  >
-    <app-icon name="bookmark" size="sm" />
-    <span class="txt">{{ 'reader.keep' | transloco }}</span>
-  </button>
-  <button
-    pageBarFlags
-    appListAction
-    class="mobile-icon-only"
-    type="button"
-    [attr.aria-label]="'reader.favorite' | transloco"
-    [appFlagToggle]="false"
-    [appFlagToggleBusy]="!canSave()"
-    [appFlagTogglePending]="swap.saving() === 'favorite'"
-    (click)="swap.save(target(), 'favorite')"
-  >
-    <app-icon name="star" size="sm" />
-    <span class="txt">{{ 'reader.favorite' | transloco }}</span>
-  </button>
+  @for (button of markButtons; track button.mark) {
+    <button
+      pageBarFlags
+      appListAction
+      class="mobile-icon-only"
+      type="button"
+      [attr.aria-label]="button.labelKey | transloco"
+      [appFlagToggle]="false"
+      [appFlagToggleBusy]="!canSave()"
+      [appFlagTogglePending]="swap.saving() === button.mark"
+      (click)="swap.save(target(), button.mark)"
+    >
+      <app-icon [name]="button.icon" size="sm" />
+      <span class="txt">{{ button.labelKey | transloco }}</span>
+    </button>
+  }
   <span pageByline>{{ source.nameplate() }}</span>
   <app-related-articles-link pageMetaTail />
   @if (summary.linkShown()) {
@@ -40,30 +28,19 @@
   <ng-template appArticlePageSlot="footer">
     <app-related-articles />
   </ng-template>
-  <button
-    pageCorner
-    class="corner-flag"
-    type="button"
-    [attr.aria-label]="'reader.keep' | transloco"
-    [attr.title]="'reader.keep' | transloco"
-    [appFlagToggle]="false"
-    [appFlagToggleBusy]="!canSave()"
-    [appFlagTogglePending]="swap.saving() === 'kept'"
-    (click)="swap.save(target(), 'kept')"
-  >
-    <app-icon name="bookmark" size="dense" />
-  </button>
-  <button
-    pageCorner
-    class="corner-flag"
-    type="button"
-    [attr.aria-label]="'reader.favorite' | transloco"
-    [attr.title]="'reader.favorite' | transloco"
-    [appFlagToggle]="false"
-    [appFlagToggleBusy]="!canSave()"
-    [appFlagTogglePending]="swap.saving() === 'favorite'"
-    (click)="swap.save(target(), 'favorite')"
-  >
-    <app-icon name="star" size="dense" />
-  </button>
+  @for (button of markButtons; track button.mark) {
+    <button
+      pageCorner
+      class="corner-flag"
+      type="button"
+      [attr.aria-label]="button.labelKey | transloco"
+      [attr.title]="button.labelKey | transloco"
+      [appFlagToggle]="false"
+      [appFlagToggleBusy]="!canSave()"
+      [appFlagTogglePending]="swap.saving() === button.mark"
+      (click)="swap.save(target(), button.mark)"
+    >
+      <app-icon [name]="button.icon" size="dense" />
+    </button>
+  }
 </app-article-page>

@@ -442,6 +442,10 @@ describe('LinkReaderComponent', () => {
       const fixture = mount();
       expect(showArticleOf).toHaveBeenLastCalledWith(FIRST_LINK);
 
+      fixture.componentRef.setInput('target', { ...FIRST_LINK });
+      fixture.detectChanges();
+      expect(showArticleOf).toHaveBeenCalledTimes(1);
+
       fixture.componentRef.setInput('target', SECOND_LINK);
       fixture.detectChanges();
       expect(showArticleOf).toHaveBeenLastCalledWith(SECOND_LINK);

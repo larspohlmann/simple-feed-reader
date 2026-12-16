@@ -40,15 +40,10 @@ final readonly class SavedSummaries
         return $target === null ? null : $this->summaries->findForTarget($user, $target);
     }
 
-    /** For an article just created from the link's page, so it has no summary of its own yet. */
+    /** For an article being created from the link's page, so it has no summary yet; the caller flushes both. */
     public function moveToEntry(User $user, string $url, Entry $entry): void
     {
-        $summary = $this->findForLinkUrl($user, $url);
-        if ($summary === null) {
-            return;
-        }
-        $summary->moveToEntry($entry);
-        $this->entityManager->flush();
+        $this->findForLinkUrl($user, $url)?->moveToEntry($entry);
     }
 
     /** @throws SummaryLinkNotFoundException when the user never opened the URL and no link card has it */
