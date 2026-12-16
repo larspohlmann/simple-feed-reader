@@ -1,6 +1,6 @@
 # Open any URL in the reader (#2999)
 
-Status: waiting for Lars's approval. Placement (approach B) picked by Lars 2026-12-16.
+Status: approved by Lars 2026-12-16. Placement (approach B) picked by Lars 2026-12-16.
 
 ## Intent
 
