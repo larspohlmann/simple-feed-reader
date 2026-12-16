@@ -28,7 +28,7 @@ final readonly class OpenUrlController
     #[Route('/reader/open', name: 'api_reader_open', methods: ['POST'])]
     public function open(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] OpenUrlRequest $request,
+        #[MapRequestPayload(acceptFormat: 'json')] OpenUrlRequest $request,
     ): JsonResponse {
         return new JsonResponse($this->openedUrl->from(
             $user,

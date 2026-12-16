@@ -42,7 +42,7 @@ final readonly class SignedUrlReaderController
     #[Route('/reader', name: 'api_reader', methods: ['POST'])]
     public function reader(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] ReadSignedUrlRequest $request,
+        #[MapRequestPayload(acceptFormat: 'json')] ReadSignedUrlRequest $request,
     ): JsonResponse {
         $this->signature->verify($user, $request->url, $request->token);
         $this->rateLimitGuard->enforceForUser(

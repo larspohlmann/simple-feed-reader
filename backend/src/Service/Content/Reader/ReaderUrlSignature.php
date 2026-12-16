@@ -12,26 +12,27 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /** Proves the server handed a URL to the client: a link card to anyone, an address a user entered to that user alone. */
 final readonly class ReaderUrlSignature
 {
-    private const string KEY_PURPOSE = 'reader-url';
-    /** Never part of UTF-8, so no URL a client can send as JSON equals the message of a user's token. */
-    private const string USER_SEPARATOR = "\xFF";
+    private const string CARD_KEY_PURPOSE = 'reader-url';
+    private const string USER_KEY_PURPOSE = 'reader-url-user';
 
-    private string $key;
+    private string $cardKey;
+    private string $userKey;
 
     public function __construct(#[Autowire('%kernel.secret%')] string $secret)
     {
-        $this->key = hash_hkdf('sha256', $secret, 0, self::KEY_PURPOSE);
+        $this->cardKey = hash_hkdf('sha256', $secret, 0, self::CARD_KEY_PURPOSE);
+        $this->userKey = hash_hkdf('sha256', $secret, 0, self::USER_KEY_PURPOSE);
     }
 
     /** Link cards sit in list pages that users share, so their token names no user. */
     public function computeCardToken(string $url): string
     {
-        return $this->sign($url);
+        return self::sign($url, $this->cardKey);
     }
 
     public function computeUserToken(User $user, string $url): string
     {
-        return $this->sign($user->requireId() . self::USER_SEPARATOR . $url);
+        return self::sign($user->requireId() . ' ' . $url, $this->userKey);
     }
 
     /** @throws ReaderUrlTokenMismatchException when the token is neither the URL's card token nor this user's own */
@@ -45,8 +46,8 @@ final readonly class ReaderUrlSignature
         }
     }
 
-    private function sign(string $message): string
+    private static function sign(string $message, string $key): string
     {
-        return Base64UrlSafe::encodeUnpadded(hash_hmac('sha256', $message, $this->key, true));
+        return Base64UrlSafe::encodeUnpadded(hash_hmac('sha256', $message, $key, true));
     }
 }

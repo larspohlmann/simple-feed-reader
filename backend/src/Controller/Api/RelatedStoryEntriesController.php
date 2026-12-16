@@ -49,7 +49,7 @@ final readonly class RelatedStoryEntriesController
     #[Route('/story-related', name: 'api_entries_story_related_link', methods: ['POST'])]
     public function forLink(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] RelatedLinkRequest $request,
+        #[MapRequestPayload(acceptFormat: 'json')] RelatedLinkRequest $request,
     ): JsonResponse {
         $userId = $user->requireId();
         $listPage = $request->toListPage();

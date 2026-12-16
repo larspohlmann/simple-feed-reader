@@ -9,6 +9,7 @@ use App\Service\Content\Reader\Exception\ReaderUrlTokenMismatchException;
 use App\Service\Content\Reader\ReaderUrlSignature;
 use App\Tests\Support\AssignsEntityIds;
 use ParagonIE\ConstantTime\Base64UrlSafe;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ReaderUrlSignatureTest extends TestCase
@@ -36,6 +37,28 @@ final class ReaderUrlSignatureTest extends TestCase
             '/^[A-Za-z0-9_-]{43}$/',
             $this->signature->computeUserToken($this->reader, self::URL),
         );
+    }
+
+    public function testACardsTokenKeepsTheValueOfLinksAlreadyHandedOut(): void
+    {
+        self::assertSame(
+            'C1nu0csnCoeIkdOsDU0ZQpYN2JREZPec3VlCs6NeVpw',
+            $this->signature->computeCardToken(self::URL),
+        );
+    }
+
+    #[TestWith([''])]
+    #[TestWith([' '])]
+    #[TestWith([':'])]
+    #[TestWith(["\n"])]
+    #[TestWith(["\0"])]
+    #[TestWith(["\xFF"])]
+    public function testAUsersTokenIsNoCardTokenOfItsIdAndUrlJoined(string $separator): void
+    {
+        $token = $this->signature->computeUserToken($this->reader, self::URL);
+
+        $this->expectException(ReaderUrlTokenMismatchException::class);
+        $this->signature->verify($this->stranger, $this->reader->requireId() . $separator . self::URL, $token);
     }
 
     public function testACardsTokenVerifiesForEveryUser(): void

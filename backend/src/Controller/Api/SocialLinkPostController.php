@@ -38,7 +38,7 @@ final readonly class SocialLinkPostController
     #[Route('/link-composer', name: 'api_social_link_composer', methods: ['POST'])]
     public function linkComposer(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] LinkComposerRequest $request,
+        #[MapRequestPayload(acceptFormat: 'json')] LinkComposerRequest $request,
     ): JsonResponse {
         $this->rateLimitGuard->enforceForUser($this->socialViewerLimiter, $user);
 

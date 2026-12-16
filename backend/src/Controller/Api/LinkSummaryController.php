@@ -40,7 +40,7 @@ final readonly class LinkSummaryController
     #[Route('/summary', name: 'api_reader_summary', methods: ['POST'])]
     public function summary(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] GenerateLinkSummaryRequest $payload,
+        #[MapRequestPayload(acceptFormat: 'json')] GenerateLinkSummaryRequest $payload,
         Request $request,
     ): EventStreamResponse {
         $this->signature->verify($user, $payload->url, $payload->token);

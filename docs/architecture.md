@@ -189,7 +189,8 @@ the address signed as entered. Open the entry as any list entry, or load the lin
 is a POST so that the address stays out of the web server's access log; there is no GET. `"for": "offline"` counts the
 request against the limit for offline downloads instead of the one for reading; any other value is a `422`. A link card's
 token works for every user. The token of an opened address works only for the user who opened it, here and on
-`POST /api/reader/summary`: anyone else gets the `404` of a token that does not belong to the URL.
+`POST /api/reader/summary`: anyone else gets the `404` of a token that does not belong to the URL. The requests named in
+this section take a JSON body only; any other content type is a `415`.
 
 `POST /api/entries/story-related` with `{"url": …}` lists the subscribed articles of the Trending stories a link page
 belongs to, paged by `limit` and `cursor` in the same body. It is a POST for the same reason. An entry's own list stays

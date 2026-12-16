@@ -18,6 +18,7 @@ use App\Tests\Support\RecommendationRunFixtures;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\SignsReaderUrls;
 use App\Tests\Support\StubChatClient;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -143,6 +144,38 @@ final class OpenedPagePrivacyTest extends ApiTestCase
         $this->assertRefusedAsForged();
         self::assertSame([], $this->chat()->calls());
         self::assertSame([], $this->column('SELECT id FROM article_summary'));
+    }
+
+    /** A form body, unlike JSON, carries bytes that are not UTF-8. */
+    #[TestWith(['/api/reader'])]
+    #[TestWith(['/api/reader/summary'])]
+    public function testAFormBodyCannotPassAUsersTokenOffAsACards(string $path): void
+    {
+        $owner = $this->factory()->create('form-owner@example.com');
+        $token = $this->userTokenFor($owner, self::PRIVATE_URL);
+        $stranger = $this->readerWithAi('form-stranger@example.com');
+        $this->spendReaderBudget($stranger);
+        $joined = $owner->requireId() . "\xFF" . self::PRIVATE_URL;
+
+        $forged = $this->postForm($stranger, $path, $joined, str_repeat('A', 43));
+        $attack = $this->postForm($stranger, $path, $joined, $token);
+
+        self::assertSame($forged, $attack);
+        self::assertSame(Response::HTTP_UNSUPPORTED_MEDIA_TYPE, $attack['status']);
+        self::assertSame([], $this->extractor->calls);
+        self::assertSame([], $this->chat()->calls());
+    }
+
+    #[TestWith(['/api/reader/open'])]
+    #[TestWith(['/api/entries/story-related'])]
+    #[TestWith(['/api/social/link-composer'])]
+    public function testAnAddressIsTakenFromAJsonBodyOnly(string $path): void
+    {
+        $reader = $this->factory()->create('form-only@example.com');
+
+        $this->postForm($reader, $path, self::PRIVATE_URL, 'no token');
+
+        $this->assertRejected($this->client, Response::HTTP_UNSUPPORTED_MEDIA_TYPE);
     }
 
     public function testTheOwnTokenOpensAndSummarisesThePage(): void
@@ -286,6 +319,19 @@ final class OpenedPagePrivacyTest extends ApiTestCase
         self::assertIsString($link['readerToken']);
 
         return $link['readerToken'];
+    }
+
+    /** @return array<string, mixed> the problem it answers */
+    private function postForm(User $reader, string $path, string $url, string $token): array
+    {
+        $this->client->request(
+            'POST',
+            $path,
+            ['url' => $url, 'token' => $token, 'text' => 'Any text'],
+            server: [...$this->bearerFor($reader), 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+        );
+
+        return $this->payload($this->client);
     }
 
     private function assertRefusedAsForged(): void
