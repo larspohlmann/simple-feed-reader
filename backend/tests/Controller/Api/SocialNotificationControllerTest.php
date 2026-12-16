@@ -19,6 +19,7 @@ use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\SocialAccountStatus;
 use App\Enum\SocialNotificationKind;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Social\Lemmy\LemmyNotificationSource;
 use App\Service\Social\Notification\Model\NotificationPageModel;
 use App\Service\Social\Notification\NotificationSource\NotificationSourceInterface;
@@ -32,6 +33,7 @@ use App\Tests\Support\SocialNotificationRows;
 use App\Tests\Support\StubNotificationSource;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Response;
 
 final class SocialNotificationControllerTest extends ApiTestCase
@@ -378,6 +380,10 @@ final class SocialNotificationControllerTest extends ApiTestCase
         $client = self::createClient();
         $user = $this->signIn($client, 'notification-refresh@example.test');
         $account = $this->persisted(SocialAccounts::lemmyOf($user));
+        self::getContainer()->set(
+            NaiveUtcClock::class,
+            new NaiveUtcClock(new MockClock('2026-11-16 12:00:00', 'UTC')),
+        );
         $this->useSource(new StubNotificationSource([
             $account->getIdentity() => new NotificationPageModel(
                 [NotificationRows::fetched('c-refresh', SocialNotificationKind::Reply)],
