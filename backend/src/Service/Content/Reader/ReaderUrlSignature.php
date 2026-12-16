@@ -8,7 +8,7 @@ use App\Service\Content\Reader\Exception\ReaderUrlTokenMismatchException;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-/** Proves the server handed a URL to the client, so the reader extracts no page the server never showed. */
+/** Proves the server handed a URL to the client, whether a link card or an address a signed-in user entered. */
 final readonly class ReaderUrlSignature
 {
     private const string KEY_PURPOSE = 'reader-url';

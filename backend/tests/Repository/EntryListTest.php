@@ -1898,6 +1898,59 @@ final class EntryListTest extends DbTestCase
         $this->repository()->getOneSubscribedForUser($this->user->requireId(), $entry->requireId());
     }
 
+    public function testFindNewestSubscribedIdByUrlHashFindsTheSubscribersEntry(): void
+    {
+        $entry = $this->entryWithUrlHash($this->feed, 'hashed-entry', '2026-07-02T00:00:00Z', 'url-hash-a');
+
+        self::assertSame(
+            $entry->requireId(),
+            $this->repository()->findNewestSubscribedIdByUrlHash($this->user->requireId(), 'url-hash-a'),
+        );
+    }
+
+    public function testFindNewestSubscribedIdByUrlHashIgnoresAFeedTheUserDoesNotSubscribeTo(): void
+    {
+        $feed = new Feed('https://example.com/foreign.xml');
+        $this->entityManager->persist($feed);
+        $this->entryWithUrlHash($feed, 'foreign-hashed', '2026-07-02T00:00:00Z', 'url-hash-b');
+
+        self::assertNull($this->repository()->findNewestSubscribedIdByUrlHash($this->user->requireId(), 'url-hash-b'));
+    }
+
+    public function testFindNewestSubscribedIdByUrlHashPrefersTheLaterEffectiveDate(): void
+    {
+        $otherFeed = $this->subscribedFeed('https://example.com/second.xml');
+        $this->entryWithUrlHash($this->feed, 'older-copy', '2026-07-02T00:00:00Z', 'url-hash-c');
+        $newer = $this->entryWithUrlHash($otherFeed, 'newer-copy', '2026-07-03T00:00:00Z', 'url-hash-c');
+
+        self::assertSame(
+            $newer->requireId(),
+            $this->repository()->findNewestSubscribedIdByUrlHash($this->user->requireId(), 'url-hash-c'),
+        );
+    }
+
+    public function testFindNewestSubscribedIdByUrlHashBreaksATieByTheHigherId(): void
+    {
+        $otherFeed = $this->subscribedFeed('https://example.com/second.xml');
+        $this->entryWithUrlHash($this->feed, 'first-copy', '2026-07-02T00:00:00Z', 'url-hash-d');
+        $last = $this->entryWithUrlHash($otherFeed, 'last-copy', '2026-07-02T00:00:00Z', 'url-hash-d');
+
+        self::assertSame(
+            $last->requireId(),
+            $this->repository()->findNewestSubscribedIdByUrlHash($this->user->requireId(), 'url-hash-d'),
+        );
+    }
+
+    public function testFindNewestSubscribedIdByUrlHashSkipsAThreadChild(): void
+    {
+        $root = $this->entryWithUrlHash($this->feed, 'thread-root', '2026-07-02T00:00:00Z', 'url-hash-root');
+        $reply = $this->entryWithUrlHash($this->feed, 'thread-reply', '2026-07-03T00:00:00Z', 'url-hash-e');
+        $reply->setParent($root);
+        $this->entityManager->flush();
+
+        self::assertNull($this->repository()->findNewestSubscribedIdByUrlHash($this->user->requireId(), 'url-hash-e'));
+    }
+
     public function testAnEmptyFeedGroupIsAnEmptyPageWithoutAnEntryQuery(): void
     {
         $this->entry('untagged-post', '2026-07-02T00:00:00Z');
@@ -1937,6 +1990,35 @@ final class EntryListTest extends DbTestCase
             new \DateTimeImmutable('2026-07-05T00:00:00Z'),
             'shared-article-hash',
         );
+    }
+
+    private function entryWithUrlHash(Feed $feed, string $guid, string $effectiveDate, string $urlHash): Entry
+    {
+        $entry = new Entry(
+            $feed,
+            $guid,
+            'https://example.com/' . $guid,
+            'Title ' . $guid,
+            new \DateTimeImmutable('2026-07-01T00:00:00Z'),
+            new \DateTimeImmutable($effectiveDate),
+            $urlHash,
+        );
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+
+    private function subscribedFeed(string $url): Feed
+    {
+        $feed = new Feed($url);
+        $this->entityManager->persist($feed);
+        $this->entityManager->persist(
+            new Subscription($this->user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
+        );
+        $this->entityManager->flush();
+
+        return $feed;
     }
 
     private function entryOfAnUnsubscribedFeed(string $guid): Entry

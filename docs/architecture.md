@@ -177,6 +177,14 @@ Adding a feed takes two requests, so a client can show what it found before anyt
 A candidate without `preview` or `noPreviewReason` is previewed on demand with `POST /api/feeds/preview`, with its
 `storedFormat` as `format` when it carries one. Decode `format` and `noPreviewReason` leniently: new values are added.
 
+### Opening any web address
+
+`POST /api/reader/open` with `{"url": …}` (a bare host gets `https://`) answers what to open and fetches nothing, so it
+has no limiter of its own. Exactly one of the two fields is set: `{"entryId": 12, "link": null}` when the user
+subscribes to a feed carrying that address (the newest copy), else `{"entryId": null, "link": {"url", "readerToken"}}`,
+the address signed as entered. Open the entry as any list entry, or pass the link's `url` and `readerToken` to
+`GET /api/reader`, which keeps the per-user limit. A refused address is a `422` problem with `errors.url`.
+
 ## 7. Where database access lives
 
 Every query lives in `backend/src/Repository/`: DQL, the ORM and DBAL query builders, native SQL and DBAL statements
