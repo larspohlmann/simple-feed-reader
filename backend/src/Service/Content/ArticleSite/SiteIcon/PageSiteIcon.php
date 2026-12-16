@@ -20,7 +20,7 @@ final readonly class PageSiteIcon implements SiteIconInterface
         return 'https://' . $host . '/favicon.ico';
     }
 
-    public function rememberIcon(string $pageUrl, string $icon): void
+    public function rememberIcon(string $pageUrl, ?string $icon): void
     {
     }
 

@@ -34,17 +34,11 @@ final readonly class EntryArticleReader
         }
 
         $result = $this->extractor->extract($url, $this->hints($entry));
-        $this->rememberIcon($result);
+        if ($result->preview !== null) {
+            $this->siteIcon->rememberIcon($result->preview->url, $result->preview->iconUrl);
+        }
 
         return $this->coverageGate->verify($result, $entry->getText()->getContentHtml());
-    }
-
-    private function rememberIcon(ExtractionResultModel $result): void
-    {
-        $preview = $result->preview;
-        if ($preview?->iconUrl !== null) {
-            $this->siteIcon->rememberIcon($preview->url, $preview->iconUrl);
-        }
     }
 
     private function pageUrl(Entry $entry): ?string

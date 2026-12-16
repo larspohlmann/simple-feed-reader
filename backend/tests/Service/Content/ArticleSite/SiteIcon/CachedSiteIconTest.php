@@ -37,6 +37,14 @@ final class CachedSiteIconTest extends TestCase
         self::assertSame('https://site.example/new.png', $this->siteIcon->findKnownIcon('https://site.example/c'));
     }
 
+    public function testAPageWithoutAnIconLeavesTheStoredOne(): void
+    {
+        $this->siteIcon->rememberIcon('https://site.example/a', 'https://site.example/icon.png');
+        $this->siteIcon->rememberIcon('https://site.example/b', null);
+
+        self::assertSame('https://site.example/icon.png', $this->siteIcon->findKnownIcon('https://site.example/c'));
+    }
+
     public function testAnIconOfAUrlWithoutAHostIsNotStored(): void
     {
         $this->siteIcon->rememberIcon('/relative/path', 'https://site.example/icon.png');

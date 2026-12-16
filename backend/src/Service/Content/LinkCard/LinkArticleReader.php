@@ -54,7 +54,7 @@ final readonly class LinkArticleReader
         $link = $this->linkWriter->findByExactUrl($url);
         if ($link !== null) {
             $this->refresh($link, $result->preview);
-            $this->rememberIcon($result->preview);
+            $this->siteIcon->rememberIcon($result->preview->url, $result->preview->iconUrl);
         }
         if ($link === null || $this->openedPages->hasPage($user, $url)) {
             $this->openedPages->recordOpening($user, $url, $result->preview);
@@ -85,13 +85,6 @@ final readonly class LinkArticleReader
                 . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...)))),
             excerpt: $description,
         );
-    }
-
-    private function rememberIcon(PagePreviewModel $preview): void
-    {
-        if ($preview->iconUrl !== null) {
-            $this->siteIcon->rememberIcon($preview->url, $preview->iconUrl);
-        }
     }
 
     private function refresh(SharedLink $link, PagePreviewModel $preview): void

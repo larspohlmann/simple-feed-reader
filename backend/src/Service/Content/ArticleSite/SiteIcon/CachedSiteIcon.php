@@ -24,10 +24,10 @@ final readonly class CachedSiteIcon implements SiteIconInterface
         return $declaredIcon ?? $this->findKnownIcon($pageUrl) ?? $this->inner->resolveIcon($pageUrl, null);
     }
 
-    public function rememberIcon(string $pageUrl, string $icon): void
+    public function rememberIcon(string $pageUrl, ?string $icon): void
     {
         $key = $this->buildKey($pageUrl);
-        if (null !== $key && $this->readStored($key) !== $icon) {
+        if (null !== $icon && null !== $key && $this->readStored($key) !== $icon) {
             $this->pool->save($this->pool->getItem($key)->set($icon));
         }
     }
