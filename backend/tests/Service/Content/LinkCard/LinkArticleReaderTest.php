@@ -22,6 +22,7 @@ use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\LinkCard\Model\NewSharedLinkModel;
 use App\Service\Content\LinkCard\PlayerArticles;
 use App\Service\Content\OpenedPage\OpenedPages as OpenedPagesService;
+use App\Service\Content\Reader\Media\EmbedProvider\SoundCloudEmbedProvider;
 use App\Service\Content\Reader\Media\EmbedProvider\YouTubeEmbedProvider;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Media\MediaMarkup;
@@ -58,7 +59,7 @@ final class LinkArticleReaderTest extends DbTestCase
 
     private FakeArticleExtractor $extractor;
     private MockClock $clock;
-    private CountingSource $videoDetails;
+    private CountingSource $providerDetails;
     private User $user;
 
     protected function setUp(): void
@@ -67,7 +68,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->extractor = new FakeArticleExtractor();
         $this->clock = new MockClock(self::OPENED_AT, 'UTC');
         $this->user = $this->user('link-reader@example.com');
-        $this->videoDetails = CountingSource::failingWith(403);
+        $this->providerDetails = CountingSource::failingWith(403);
     }
 
     public function testAnOkExtractionRefreshesTheRow(): void
@@ -307,7 +308,9 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertSame('YouTube', $result->siteName);
         self::assertSame(self::PLAYER_LINK . '<p>Said &lt;first&gt; &amp; more</p>', $result->contentHtml);
         self::assertSame('Said <first> & more', $result->excerpt);
-        self::assertNull($result->preview);
+        self::assertSame('https://i.ytimg.com/vi/Xic3faS00Qs/hqdefault.jpg', $result->preview?->imageUrl);
+        self::assertSame('A talk', $result->preview->title);
+        self::assertSame('YouTube', $result->preview->siteName);
     }
 
     public function testAPlayerPageWithoutARowIsTitledByItsProvider(): void
@@ -318,7 +321,8 @@ final class LinkArticleReaderTest extends DbTestCase
 
         self::assertSame('Watch on YouTube', $result->title);
         self::assertSame(self::PLAYER_LINK, $result->contentHtml);
-        self::assertNull($result->siteName);
+        self::assertSame('youtube.com', $result->siteName);
+        self::assertSame('youtube.com', $result->preview?->siteName);
         self::assertSame(0, $this->countRows());
     }
 
@@ -327,7 +331,7 @@ final class LinkArticleReaderTest extends DbTestCase
         $this->storePlayerRow();
         $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
         $publishedAt = new \DateTimeImmutable('2025-09-23 08:30:09');
-        $this->videoDetails = new CountingSource(new EmbedDescriptionModel(
+        $this->providerDetails = new CountingSource(new EmbedDescriptionModel(
             'Tikka Masala',
             344,
             "For 4 & more\n\nhttps://example.com/recipe",
@@ -346,11 +350,25 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertStringContainsString('href="https://example.com/recipe"', (string) $result->contentHtml);
     }
 
+    public function testATrackShowsWhatItsProviderTellsWithItsArtwork(): void
+    {
+        $player = 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F42';
+        $this->extractor->willReturn(ExtractionResultModel::failed($player, ExtractionFailure::PlayerPage));
+        $artwork = 'https://i1.sndcdn.com/artworks-42.jpg';
+        $this->providerDetails = new CountingSource(new EmbedDescriptionModel('A mix', null, 'Two hours', $artwork));
+
+        $result = $this->reader()->extract($this->user, $player);
+
+        self::assertSame('A mix', $result->title);
+        self::assertSame('Two hours', $result->excerpt);
+        self::assertSame($artwork, $result->preview?->imageUrl);
+    }
+
     public function testAVideoYouTubeTellsLittleAboutKeepsTheCardsText(): void
     {
         $this->storePlayerRow();
         $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
-        $this->videoDetails = CountingSource::describing(' ');
+        $this->providerDetails = CountingSource::describing(' ');
 
         $result = $this->reader()->extract($this->user, self::WATCH);
 
@@ -483,14 +501,15 @@ final class LinkArticleReaderTest extends DbTestCase
             $previewLanguage,
             $this->entityManager,
             new PlayerArticles(
-                new EmbedProviders([new YouTubeEmbedProvider()]),
+                new EmbedProviders([new YouTubeEmbedProvider(), new SoundCloudEmbedProvider()]),
                 new MediaMarkup(),
                 new EntrySanitizer(new TrailingBlankRemover()),
                 PostEnrichers::sharedLinkWriter($this->entityManager),
                 new EmbedDetails(
                     new EmbedDetailsCache(new ArrayAdapter()),
                     new ServiceLocator([
-                        ChapteredEmbed::YouTube->value => fn (): EmbedDetailsSourceInterface => $this->videoDetails,
+                        ChapteredEmbed::YouTube->value => fn (): EmbedDetailsSourceInterface => $this->providerDetails,
+                        ChapteredEmbed::SoundCloud->value => fn (): EmbedDetailsSourceInterface => $this->providerDetails,
                     ]),
                 ),
             ),

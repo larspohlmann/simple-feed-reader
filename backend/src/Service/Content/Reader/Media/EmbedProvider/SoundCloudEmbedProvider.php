@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Content\Reader\Media\EmbedProvider;
 
+use App\Service\Content\Chapter\Model\ChapteredEmbed;
+use App\Service\Content\Chapter\Model\EmbedAddressModel;
 use App\Service\Content\Reader\Media\Model\EmbedFrameModel;
 use App\Service\Content\Reader\Media\Model\EmbedKind;
 use App\Service\Content\Reader\Media\Model\EmbedShape;
@@ -29,7 +31,12 @@ final readonly class SoundCloudEmbedProvider implements EmbedProviderInterface
         }
         $embedUrl = 'https://w.soundcloud.com/player/?url=' . rawurlencode('https://api.soundcloud.com/tracks/' . $id);
 
-        return new EmbedTargetModel($embedUrl, null, self::LABEL);
+        return new EmbedTargetModel(
+            $embedUrl,
+            null,
+            self::LABEL,
+            new EmbedAddressModel(ChapteredEmbed::SoundCloud, $id),
+        );
     }
 
     public function frames(): array
