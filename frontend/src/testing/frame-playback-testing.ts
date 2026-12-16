@@ -10,6 +10,7 @@ export const ALL_PLAYBACK_EVENTS: PlaybackEvent[] = [
   'pause',
   'ended',
   'error',
+  'blocked',
 ];
 
 export interface Posted {

@@ -6,7 +6,8 @@ export type PlaybackEvent =
   | 'play'
   | 'pause'
   | 'ended'
-  | 'error';
+  | 'error'
+  | 'blocked';
 
 /** The slice of HTMLMediaElement the player drives; HTMLAudioElement satisfies it as is. */
 export interface PlaybackElement {

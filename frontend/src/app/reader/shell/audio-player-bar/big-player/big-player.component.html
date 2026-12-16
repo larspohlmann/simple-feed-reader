@@ -107,6 +107,7 @@
         </button>
         <button
           class="ctrl play"
+          [class.needs-press]="player.needsPress()"
           type="button"
           [attr.aria-label]="
             (player.playing() ? 'reader.audioPlayer.pause' : 'reader.audioPlayer.play') | transloco

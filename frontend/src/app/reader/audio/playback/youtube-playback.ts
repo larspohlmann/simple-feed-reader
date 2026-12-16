@@ -55,7 +55,7 @@ export class YouTubePlayback extends FramePlayback {
         this.readState(message['info']);
         return;
       case AUTOPLAY_BLOCKED:
-        this.reportPaused();
+        this.reportBlocked();
         return;
       case 'onError':
         this.reportFailure();

@@ -164,15 +164,15 @@ describe('YouTubePlayback', () => {
   describe('a start the browser blocks (#3019)', () => {
     const BLOCKED = { event: 'onAutoplayBlocked', info: null };
 
-    it('reports a pause, and the next play starts the player', async () => {
+    it('reports a pause and the block, and the next play starts the player', async () => {
       const { playback, frame, posted, events } = readyPlayback();
       await playback.play();
 
       delivery(frame, BLOCKED);
-      expect(events).toEqual(['play', 'pause']);
+      expect(events).toEqual(['play', 'pause', 'blocked']);
 
       await playback.play();
-      expect(events).toEqual(['play', 'pause', 'play']);
+      expect(events).toEqual(['play', 'pause', 'blocked', 'play']);
       expect(messagesOf(posted).slice(-2)).toEqual([
         playerCommand('playVideo', []),
         playerCommand('playVideo', []),

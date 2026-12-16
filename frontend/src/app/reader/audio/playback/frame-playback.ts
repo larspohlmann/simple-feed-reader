@@ -199,6 +199,12 @@ export abstract class FramePlayback implements PlaybackElement {
     this.emit('pause');
   }
 
+  /** The browser refused the start for want of a press. */
+  protected reportBlocked(): void {
+    this.reportPaused();
+    this.emit('blocked');
+  }
+
   protected reportEnded(): void {
     this.reportPaused();
     this.emit('ended');

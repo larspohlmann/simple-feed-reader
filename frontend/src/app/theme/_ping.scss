@@ -1,0 +1,38 @@
+// The app's one "look here" motion (unsaved changes, a player waiting for a press): a ring that spreads and fades.
+@mixin ring($reach: var(--space-2)) {
+  --ping-reach: #{$reach};
+
+  animation: ping 1.6s ease-out infinite;
+}
+
+@mixin keyframes {
+  @keyframes ping {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+
+    100% {
+      box-shadow: 0 0 0 var(--ping-reach) transparent;
+    }
+  }
+}
+
+// On its own layer, so a button keeps the shadow it has. Held still, the ring stays visible.
+@mixin around {
+  position: relative;
+
+  &::after {
+    @include ring;
+
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+  }
+}

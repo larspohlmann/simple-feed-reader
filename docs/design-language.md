@@ -2539,6 +2539,14 @@ restored with the playlist; every surface reads the current one from
 - **Lock screen:** Media Session metadata puts the chapter in the title, the
   track as the artist and the feed as the album.
 
+### A player that waits for a press (#3019)
+
+When the browser refuses to start a track without a press, the play button of the
+mini bar and the big player carries `.needs-press`: a ring that spreads and fades
+until the track plays (`ping.around`, `theme/_ping.scss`), held still under
+`prefers-reduced-motion`. The unsaved-changes dot of the settings save bar uses the
+same ring. YouTube and audio files report the refusal; SoundCloud and Mixcloud do not.
+
 ### Player bar under embeds (#1815)
 
 `app-player-bar` (mounted by `ArticlePlayerBars`, #1888) sits inside a landscape

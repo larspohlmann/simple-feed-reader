@@ -57,6 +57,7 @@ describe('AudioDeck', () => {
       pause: () => heard.push('pause'),
       ended: () => heard.push('ended'),
       error: () => heard.push('error'),
+      blocked: () => heard.push('blocked'),
     });
     return deck;
   }

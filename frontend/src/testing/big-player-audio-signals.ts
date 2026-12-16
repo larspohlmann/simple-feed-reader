@@ -14,6 +14,7 @@ export function bigPlayerAudioSignals() {
     index: signal(-1),
     hasNext: signal(false),
     playing: signal(false),
+    needsPress: signal(false),
     position: signal(0),
     duration: signal(0),
     buffered: signal(0),
