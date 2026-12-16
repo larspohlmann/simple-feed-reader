@@ -202,14 +202,16 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertEquals(1, $this->countRows());
     }
 
-    public function testOpeningTwiceKeepsOneRow(): void
+    public function testOpeningTwiceKeepsOneRowAndRefreshesIt(): void
     {
         $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
-
         $this->reader()->extract(self::URL);
+        $this->extractor->willReturn(self::ok(self::preview('Fresher', null)));
+
         $this->reader()->extract(self::URL . '?utm_source=share');
 
         self::assertEquals(1, $this->countRows());
+        self::assertSame('Fresher', $this->storedRow()->preview()->title);
     }
 
     public function testAFragmentIsNotStoredWithTheOpenedAddress(): void
@@ -242,6 +244,22 @@ final class LinkArticleReaderTest extends DbTestCase
             ->ensureLink(new LinkCardContent(self::URL, 'Feed card', null, null, 'Feed'), null);
 
         self::assertSame(self::URL, $link->preview()->url);
+    }
+
+    public function testAReopenedPageSurvivesTheSweep(): void
+    {
+        $this->storeRow(null);
+        $now = new \DateTimeImmutable('2026-12-16 10:00:00');
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE shared_link SET unreferenced_since = ?',
+            [$now->modify('-2 days')->format('Y-m-d H:i:s')],
+        );
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+
+        $this->reader()->extract(self::URL);
+        $this->sharedLinks()->sweepUnreferenced($now, $now->modify('-1 day'));
+
+        self::assertEquals(1, $this->countRows());
     }
 
     public function testAFailedExtractionStoresNoRow(): void

@@ -47,7 +47,7 @@ final readonly class LinkArticleReader
         if (!$result->ok || $result->preview === null) {
             return $result;
         }
-        $link = $this->linkWriter->existing($url);
+        $link = $this->linkWriter->claimKnownLinks([$url])[$url] ?? null;
         if ($link === null) {
             $this->store($url, $result->preview);
         } else {
