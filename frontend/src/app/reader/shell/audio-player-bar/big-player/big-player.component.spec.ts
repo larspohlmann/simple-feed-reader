@@ -119,6 +119,16 @@ describe('BigPlayerComponent', () => {
     expect(query(fixture, '.position')!.textContent!.trim()).toBe('Track 2 of 2');
   });
 
+  it('draws the eye to play while the browser waits for a press (#3019)', () => {
+    const fixture = render();
+    expect(query(fixture, '.play')!.classList).not.toContain('needs-press');
+
+    player.needsPress.set(true);
+    fixture.detectChanges();
+
+    expect(query(fixture, '.play')!.classList).toContain('needs-press');
+  });
+
   it('keeps the title on one line that scrolls when it overflows', () => {
     const fixture = render();
 

@@ -1,3 +1,4 @@
+import { isRefusal } from './playback-refusal';
 import { AutoplayPlayer } from './autoplay-player';
 import { ListAutoplayCoordinator } from './list-autoplay-coordinator';
 
@@ -25,6 +26,7 @@ export class VideoAutoplayPlayer implements AutoplayPlayer {
     this.hideControls();
     this.setMuted(!withSound);
     this.element.play().catch((error: unknown) => {
+      // Only a refusal earns the muted retry: an HLS source swap aborts the first play too.
       if (withSound && this.wanted && isRefusal(error)) this.start(false);
     });
   }
@@ -81,9 +83,4 @@ export class VideoAutoplayPlayer implements AutoplayPlayer {
     }
     this.coordinator.soundChanged(!this.element.muted);
   }
-}
-
-/** Only a refused autoplay earns the muted retry; an HLS source swap aborts the first play too. */
-function isRefusal(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'NotAllowedError';
 }

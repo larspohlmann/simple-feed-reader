@@ -2,6 +2,8 @@
 @use '../../../../theme/glass-rim';
 @use '../../../../theme/spring';
 @use '../../../../theme/glossy';
+@use '../../../../theme/ping';
+@include ping.keyframes;
 
 :host {
   display: flex;
@@ -273,6 +275,10 @@
   @include glossy.gel;
 
   color: var(--on-accent);
+}
+
+.play.needs-press {
+  @include ping.around;
 }
 
 .chapter-strip {

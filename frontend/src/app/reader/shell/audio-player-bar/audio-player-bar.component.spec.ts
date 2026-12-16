@@ -76,6 +76,19 @@ describe('AudioPlayerBarComponent', () => {
     expect(service.toggle).toHaveBeenCalled();
   });
 
+  it('draws the eye to play while the browser waits for a press (#3019)', () => {
+    const fixture = render();
+    service.current.set(track);
+    fixture.detectChanges();
+    const play: HTMLElement = fixture.debugElement.query(By.css('.play')).nativeElement;
+    expect(play.classList).not.toContain('needs-press');
+
+    service.needsPress.set(true);
+    fixture.detectChanges();
+
+    expect(play.classList).toContain('needs-press');
+  });
+
   it('drives the scrubber from position and duration', () => {
     const fixture = render();
     service.current.set(track);

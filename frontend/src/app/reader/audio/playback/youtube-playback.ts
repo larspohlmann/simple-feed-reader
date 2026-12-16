@@ -14,6 +14,9 @@ const ENDED = 0;
 const PLAYING = 1;
 const PAUSED = 2;
 
+/** WebKit blocks the first start: the player loads after the press that asked for it (#3019). */
+const AUTOPLAY_BLOCKED = 'onAutoplayBlocked';
+
 /** Plays a YouTube video's sound through its iframe API in the hidden frame (#1815). */
 export class YouTubePlayback extends FramePlayback {
   constructor(host: HTMLElement) {
@@ -31,6 +34,11 @@ export class YouTubePlayback extends FramePlayback {
     this.post(LISTENING);
   }
 
+  protected override becameReady(): void {
+    this.command('addEventListener', [AUTOPLAY_BLOCKED]);
+    super.becameReady();
+  }
+
   protected isReadyMessage(data: unknown): boolean {
     return playerMessageOf(data) !== null;
   }
@@ -45,6 +53,9 @@ export class YouTubePlayback extends FramePlayback {
         return;
       case 'onStateChange':
         this.readState(message['info']);
+        return;
+      case AUTOPLAY_BLOCKED:
+        this.reportBlocked();
         return;
       case 'onError':
         this.reportFailure();

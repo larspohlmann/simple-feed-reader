@@ -28,6 +28,7 @@ import { reflectInMediaSession } from './audio/media-session-reflection';
 import { PlaybackRate } from './audio/playback-rate';
 import { RESTART_THRESHOLD_SECONDS, TrackChapters } from './audio/track-chapters';
 import { PlaybackPosition } from './chapters/chapter-player';
+import { isRefusal } from './media/autoplay/playback-refusal';
 
 export type { AudioTrack, AudioTrackEntry, TrackDetails } from './audio/audio-track';
 
@@ -71,6 +72,7 @@ export class AudioPlayerService {
       pause: () => this.onPlaying(false),
       ended: () => this.onEnded(),
       error: () => this.onError(),
+      blocked: () => this._needsPress.set(true),
     },
   );
   private readonly memory = new PlaybackMemory(
@@ -82,6 +84,7 @@ export class AudioPlayerService {
 
   private readonly _playlist = signal<Playlist>(EMPTY_PLAYLIST);
   private readonly _playing = signal(false);
+  private readonly _needsPress = signal(false);
   private readonly _position = signal(0);
   private readonly _duration = signal(0);
   private readonly _buffered = signal(0);
@@ -92,6 +95,7 @@ export class AudioPlayerService {
   readonly hasPrevious = computed(() => this.index() > 0);
   readonly hasNext = computed(() => this.index() < this.tracks().length - 1);
   readonly playing = this._playing.asReadonly();
+  readonly needsPress = this._needsPress.asReadonly();
   readonly position = this._position.asReadonly();
   readonly duration = this._duration.asReadonly();
   /** How far ahead of the playhead the stream is cached, in seconds from the start. */
@@ -221,6 +225,7 @@ export class AudioPlayerService {
     this.deck.release();
     this._playlist.set(EMPTY_PLAYLIST);
     this._playing.set(false);
+    this._needsPress.set(false);
     this._position.set(0);
     this._duration.set(0);
     this._buffered.set(0);
@@ -247,6 +252,7 @@ export class AudioPlayerService {
 
   private load(track: AudioTrack): void {
     this.pendingSeek = null;
+    this._needsPress.set(false);
     this._duration.set(track.durationInSeconds ?? 0);
     this._position.set(0);
     this._buffered.set(0);
@@ -271,8 +277,9 @@ export class AudioPlayerService {
     if (!this.current()) return;
     if (this.sourceIsDead()) return this.playNextOrStop();
     if (this.element.error) this.reloadAtPosition();
-    void this.element.play().catch(() => {
-      /* Autoplay can be blocked until the user gestures; the play control retries. */
+    const element = this.element;
+    void element.play().catch((error: unknown) => {
+      if (element === this.element && isRefusal(error)) this._needsPress.set(true);
     });
   }
 
@@ -296,7 +303,8 @@ export class AudioPlayerService {
 
   private onPlaying(playing: boolean): void {
     this._playing.set(playing);
-    if (!playing) this.memory.save();
+    if (playing) this._needsPress.set(false);
+    else this.memory.save();
   }
 
   /** A dead enclosure (an expired podcast link) never ends, so it is skipped; a dropped

@@ -1,6 +1,8 @@
 @use '../../../theme/breakpoints' as bp;
 @use '../../../theme/glossy';
 @use '../../../theme/media-badge';
+@use '../../../theme/ping';
+@include ping.keyframes;
 
 :host {
   display: block;
@@ -78,6 +80,10 @@
   @include glossy.gel;
 
   color: var(--on-accent);
+}
+
+.play.needs-press {
+  @include ping.around;
 }
 
 .toggle-playlist {

@@ -95,6 +95,62 @@ describe('AudioPlayerService', () => {
     expect(audio.play).toHaveBeenCalled();
   });
 
+  describe('a start the browser refuses without a press (#3019)', () => {
+    const VIDEO = track({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+
+    function blockedVideo(): AudioPlayerService {
+      const service = make();
+      service.play(VIDEO);
+      frames[0].fire('pause');
+      frames[0].fire('blocked');
+      return service;
+    }
+
+    it('asks for a press until the track plays', () => {
+      const service = blockedVideo();
+
+      expect(service.playing()).toBe(false);
+      expect(service.needsPress()).toBe(true);
+
+      service.toggle();
+
+      expect(service.needsPress()).toBe(false);
+    });
+
+    it('asks no more once another track is loaded or the player closes', () => {
+      const switched = blockedVideo();
+      switched.play(track());
+      expect(switched.needsPress()).toBe(false);
+
+      const closed = blockedVideo();
+      closed.stop();
+      expect(closed.needsPress()).toBe(false);
+    });
+
+    it('asks for none after a pause of the listener', () => {
+      const service = make();
+      service.play(VIDEO);
+
+      service.toggle();
+
+      expect(service.needsPress()).toBe(false);
+    });
+
+    it.each([
+      ['NotAllowedError', true],
+      ['AbortError', false],
+    ])('reads a refused audio file: %s asks for a press: %s', async (name, expected) => {
+      const service = make();
+      audio.play.mockReturnValue(Promise.reject(new DOMException('', name)));
+
+      service.play(track());
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(service.needsPress()).toBe(expected);
+    });
+  });
+
   it('starts a restored track at a chapter once its metadata tells its length', () => {
     localStorage.setItem(
       'sfr.audio',
