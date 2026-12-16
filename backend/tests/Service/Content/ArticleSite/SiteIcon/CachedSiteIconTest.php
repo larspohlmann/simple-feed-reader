@@ -21,50 +21,55 @@ final class CachedSiteIconTest extends TestCase
         $this->siteIcon = new CachedSiteIcon(new PageSiteIcon(), $this->pool);
     }
 
-    public function testResolvedIconIsKnownForTheSameHost(): void
+    public function testARememberedIconIsKnownForTheSameHost(): void
     {
-        $resolved = $this->siteIcon->resolveIcon('https://site.example/a', 'https://site.example/icon.png');
+        $this->siteIcon->rememberIcon('https://site.example/a', 'https://site.example/icon.png');
 
-        self::assertSame('https://site.example/icon.png', $resolved);
         self::assertSame('https://site.example/icon.png', $this->siteIcon->findKnownIcon('https://WWW.site.example/b'));
-    }
-
-    public function testOtherHostIsUnknown(): void
-    {
-        $this->siteIcon->resolveIcon('https://site.example/a', 'https://site.example/icon.png');
-
         self::assertNull($this->siteIcon->findKnownIcon('https://other.example/a'));
     }
 
-    public function testLaterResolveReplacesTheStoredIcon(): void
+    public function testALaterIconReplacesTheStoredOne(): void
     {
-        $this->siteIcon->resolveIcon('https://site.example/a', 'https://site.example/old.png');
-        $this->siteIcon->resolveIcon('https://site.example/b', 'https://site.example/new.png');
+        $this->siteIcon->rememberIcon('https://site.example/a', 'https://site.example/old.png');
+        $this->siteIcon->rememberIcon('https://site.example/b', 'https://site.example/new.png');
 
         self::assertSame('https://site.example/new.png', $this->siteIcon->findKnownIcon('https://site.example/c'));
     }
 
-    public function testNullResultIsNotStored(): void
+    public function testAnIconOfAUrlWithoutAHostIsNotStored(): void
     {
-        self::assertNull($this->siteIcon->resolveIcon('/relative/path', null));
+        $this->siteIcon->rememberIcon('/relative/path', 'https://site.example/icon.png');
+
         self::assertSame([], $this->pool->getValues());
     }
 
-    public function testFallbackDoesNotReplaceAStoredIcon(): void
+    public function testResolvingStoresNothing(): void
     {
-        $this->siteIcon->resolveIcon('https://site.example/a', 'https://site.example/fav.png');
-
-        $resolved = $this->siteIcon->resolveIcon('https://site.example/b', null);
-
-        self::assertSame('https://site.example/fav.png', $resolved);
-        self::assertSame('https://site.example/fav.png', $this->siteIcon->findKnownIcon('https://site.example/c'));
+        self::assertSame(
+            'https://site.example/icon.png',
+            $this->siteIcon->resolveIcon('https://site.example/a', 'https://site.example/icon.png'),
+        );
+        self::assertSame(
+            'https://site.example/favicon.ico',
+            $this->siteIcon->resolveIcon('https://site.example/a', null),
+        );
+        self::assertNull($this->siteIcon->resolveIcon('/relative/path', null));
+        self::assertNull($this->siteIcon->findKnownIcon('https://site.example/a'));
     }
 
-    public function testFallbackIsStoredWhenNothingIsKnown(): void
+    public function testADeclaredIconWinsOverTheKnownOneAndTheKnownOneOverTheDefault(): void
     {
-        $this->siteIcon->resolveIcon('https://site.example/a', null);
+        $this->siteIcon->rememberIcon('https://site.example/a', 'https://site.example/known.png');
 
-        self::assertSame('https://site.example/favicon.ico', $this->siteIcon->findKnownIcon('https://site.example/b'));
+        self::assertSame(
+            'https://site.example/declared.png',
+            $this->siteIcon->resolveIcon('https://site.example/b', 'https://site.example/declared.png'),
+        );
+        self::assertSame(
+            'https://site.example/known.png',
+            $this->siteIcon->resolveIcon('https://site.example/b', null),
+        );
     }
 
     public function testHostlessUrlDefersToTheInner(): void

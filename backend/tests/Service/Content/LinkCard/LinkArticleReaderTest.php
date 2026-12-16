@@ -12,6 +12,7 @@ use App\Entity\User;
 use App\Enum\FeedLanguage;
 use App\Enum\LanguageSource;
 use App\Repository\SharedLinkRepository;
+use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
 use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\LinkCard\Model\NewSharedLinkModel;
 use App\Service\Content\OpenedPage\OpenedPages as OpenedPagesService;
@@ -429,6 +430,7 @@ final class LinkArticleReaderTest extends DbTestCase
                 $previewLanguage,
                 new NaiveUtcClock($this->clock),
             ),
+            new PageSiteIcon(),
             $previewLanguage,
             $this->entityManager,
             new EmbedProviders([new YouTubeEmbedProvider()]),

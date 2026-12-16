@@ -6,6 +6,7 @@ namespace App\Service\Content\LinkCard;
 
 use App\Entity\SharedLink;
 use App\Entity\User;
+use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\LinkCard\Support\StorableLinkCard;
 use App\Service\Content\OpenedPage\OpenedPages;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
@@ -32,6 +33,7 @@ final readonly class LinkArticleReader
         private ArticleExtractorInterface $extractor,
         private SharedLinkWriter $linkWriter,
         private OpenedPages $openedPages,
+        private SiteIconInterface $siteIcon,
         private PreviewLanguage $previewLanguage,
         private EntityManagerInterface $entityManager,
         private EmbedProviders $embeds,
@@ -52,6 +54,7 @@ final readonly class LinkArticleReader
         $link = $this->linkWriter->findByExactUrl($url);
         if ($link !== null) {
             $this->refresh($link, $result->preview);
+            $this->rememberIcon($result->preview);
         }
         if ($link === null || $this->openedPages->hasPage($user, $url)) {
             $this->openedPages->recordOpening($user, $url, $result->preview);
@@ -82,6 +85,13 @@ final readonly class LinkArticleReader
                 . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...)))),
             excerpt: $description,
         );
+    }
+
+    private function rememberIcon(PagePreviewModel $preview): void
+    {
+        if ($preview->iconUrl !== null) {
+            $this->siteIcon->rememberIcon($preview->url, $preview->iconUrl);
+        }
     }
 
     private function refresh(SharedLink $link, PagePreviewModel $preview): void
