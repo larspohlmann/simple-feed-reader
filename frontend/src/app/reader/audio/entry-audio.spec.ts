@@ -1,7 +1,12 @@
 import { signal } from '@angular/core';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { StubAudioPlayer } from '../../../testing/stub-audio-player';
+import { VIDEO_MEDIA, WATCH_URL } from '../../../testing/embed-media-testing';
 import { ChapterDto, EntryDto } from '../models';
+import { noEmbedDetails } from '../../../testing/embed-details-testing';
 import { StubListenLauncher } from '../../../testing/stub-listen-launcher';
+import type { TrackDetails } from './audio-track';
+import { embedTrackOrigin, toEmbedTrack } from './embed-track';
 import { EntryAudio } from './entry-audio';
 import type { ListenLauncher } from './listen-launcher';
 
@@ -42,6 +47,99 @@ describe('EntryAudio', () => {
     expect(audio.queued()).toBe(false);
     expect(player.played).toEqual([]);
     expect(player.queue()).toEqual([]);
+  });
+
+  it('turns the embed its source names into a track when there is no enclosure', () => {
+    const player = new StubAudioPlayer();
+    const video = entry({ attachments: [] });
+    const audio = new EntryAudio(
+      { entry: () => video, embed: { media: () => VIDEO_MEDIA, details: noEmbedDetails } },
+      player.asService(),
+      new StubListenLauncher(player).asService(),
+    );
+
+    audio.play();
+
+    expect(player.played).toEqual([toEmbedTrack(embedTrackOrigin(video), VIDEO_MEDIA)]);
+    expect(audio.duration()).toBeNull();
+  });
+
+  it('prefers the enclosure to the embed', () => {
+    const player = new StubAudioPlayer();
+    const audio = new EntryAudio(
+      {
+        entry: () => entry(),
+        embed: { media: () => VIDEO_MEDIA, details: noEmbedDetails },
+      },
+      player.asService(),
+      new StubListenLauncher(player).asService(),
+    );
+
+    expect(audio.track()?.url).toBe(EPISODE);
+  });
+
+  describe('the details of an embed (#3016)', () => {
+    const DETAILS: TrackDetails = {
+      title: 'The video',
+      durationSeconds: 344,
+      chapters: [],
+      artworkUrl: null,
+    };
+
+    function setUpVideo(detailsOf: () => Observable<TrackDetails>) {
+      const player = new StubAudioPlayer();
+      const asked = jest.fn(detailsOf);
+      const audio = new EntryAudio(
+        {
+          entry: () => entry({ attachments: [] }),
+          embed: { media: () => VIDEO_MEDIA, details: { detailsOf: asked } },
+        },
+        player.asService(),
+        new StubListenLauncher(player).asService(),
+      );
+      return { player, audio, asked };
+    }
+
+    it('go to its track once it plays', () => {
+      const { player, audio, asked } = setUpVideo(() => of(DETAILS));
+      expect(asked).not.toHaveBeenCalled();
+
+      audio.play();
+
+      expect(asked).toHaveBeenCalledWith(VIDEO_MEDIA);
+      expect(player.described).toEqual([{ url: WATCH_URL, details: DETAILS }]);
+    });
+
+    it('go to its track once it is queued, and are not asked for when it leaves', () => {
+      const { player, audio, asked } = setUpVideo(() => of(DETAILS));
+
+      audio.toggleQueued();
+      audio.toggleQueued();
+
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(player.described).toEqual([{ url: WATCH_URL, details: DETAILS }]);
+    });
+
+    it('may fail without a trace', () => {
+      const { player, audio } = setUpVideo(() => throwError(() => new Error('offline')));
+
+      audio.play();
+
+      expect(player.described).toEqual([]);
+    });
+
+    it('show the length of the track in the playlist', () => {
+      const { player, audio } = setUpVideo(() => EMPTY);
+      const track = audio.track()!;
+      player.tracks.set([track]);
+      expect(audio.duration()).toBeNull();
+
+      player.tracks.set([{ ...track, durationInSeconds: 344 }]);
+      expect(audio.duration()).toBe('5:44');
+
+      player.tracks.set([]);
+      expect(audio.duration()).toBeNull();
+    });
   });
 
   it('formats the declared duration, and has none when the feed declares none (#1449)', () => {
@@ -161,7 +259,10 @@ describe('EntryAudio', () => {
 
     audio.play();
 
-    expect(listen).toHaveBeenCalledWith(expect.objectContaining({ url: EPISODE }));
+    expect(listen).toHaveBeenCalledWith(
+      expect.objectContaining({ url: EPISODE }),
+      expect.any(Function),
+    );
     expect(player.played).toEqual([]);
   });
 });

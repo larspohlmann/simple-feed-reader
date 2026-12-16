@@ -1,35 +1,55 @@
 import { computed, untracked } from '@angular/core';
+import { EMPTY, catchError } from 'rxjs';
 import { AudioPlayerService } from '../audio-player.service';
 import { firstAudioAttachment, toAudioTrack } from './audio-attachment';
 import { chaptersOnly } from './audio-track';
+import type { EmbedMedia } from './embed-media';
+import { embedTrackOrigin, toEmbedTrack } from './embed-track';
+import type { EmbedDetailsApi } from '../embed-details-api';
 import { ChapterDto, EntryDto } from '../models';
 import { formatDuration } from '../format';
 import { ListenLauncher } from './listen-launcher';
 
+export interface EntryEmbed {
+  readonly media: () => EmbedMedia | null;
+  readonly details: Pick<EmbedDetailsApi, 'detailsOf'>;
+}
+
 export interface EntryAudioSource {
   readonly entry: () => EntryDto | null | undefined;
   readonly chapters?: () => ChapterDto[];
+  /** Played when the entry has no audio enclosure. */
+  readonly embed?: EntryEmbed;
 }
 
-/** An entry's audio enclosure as the player sees it, with the controls the
- *  article view and the list rows share (#1436). */
+/** An entry's audio enclosure, else its embed, with the controls the article view and the list rows share (#1436). */
 export class EntryAudio {
   readonly attachment = computed(() =>
     firstAudioAttachment(this.source.entry()?.attachments ?? []),
   );
 
+  private readonly embed = computed(() =>
+    this.attachment() ? null : (this.source.embed?.media() ?? null),
+  );
+
   readonly track = computed(() => {
     const entry = this.source.entry();
+    if (!entry) return null;
     const attachment = this.attachment();
-    return entry && attachment
-      ? toAudioTrack(entry, attachment, this.source.chapters?.() ?? [])
-      : null;
+    if (attachment) return toAudioTrack(entry, attachment, this.source.chapters?.() ?? []);
+    const embed = this.embed();
+    return embed ? toEmbedTrack(embedTrackOrigin(entry), embed) : null;
   });
 
-  /** The feed-declared length as `m:ss`, or null when the feed declares none. */
+  /** The feed-declared length as `m:ss`, else the one the playlist knows, else null. */
   readonly duration = computed(() => {
-    const seconds = this.attachment()?.durationInSeconds;
+    const seconds = this.attachment()?.durationInSeconds ?? this.queuedTrack()?.durationInSeconds;
     return seconds ? formatDuration(seconds) : null;
+  });
+
+  private readonly queuedTrack = computed(() => {
+    const url = this.track()?.url;
+    return this.player.tracks().find((track) => track.url === url);
   });
 
   readonly queued = computed(() => {
@@ -50,7 +70,8 @@ export class EntryAudio {
 
   play(): void {
     const track = this.track();
-    if (track) this.launcher.listen(track);
+    const embed = this.embed();
+    if (track) this.launcher.listen(track, () => this.describe(embed));
   }
 
   togglePlaying(): void {
@@ -68,6 +89,16 @@ export class EntryAudio {
 
   toggleQueued(): void {
     const track = this.track();
-    if (track) this.player.toggleQueued(track);
+    if (!track) return;
+    this.player.toggleQueued(track);
+    if (this.player.isQueued(track.url)) this.describe(this.embed());
+  }
+
+  private describe(embed: EmbedMedia | null): void {
+    if (!embed) return;
+    this.source.embed?.details
+      .detailsOf(embed)
+      .pipe(catchError(() => EMPTY))
+      .subscribe((details) => this.player.describe(embed.url, details));
   }
 }
