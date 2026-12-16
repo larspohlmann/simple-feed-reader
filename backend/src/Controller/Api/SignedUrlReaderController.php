@@ -44,7 +44,7 @@ final readonly class SignedUrlReaderController
         #[CurrentUser] User $user,
         #[MapRequestPayload] ReadSignedUrlRequest $request,
     ): JsonResponse {
-        $this->signature->verify($request->url, $request->token);
+        $this->signature->verify($user, $request->url, $request->token);
         $this->rateLimitGuard->enforceForUser(
             $request->for === null ? $this->readerLimiter : $this->offlineReaderLimiter,
             $user,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Entity\User;
 use App\Service\Content\Reader\ReaderUrlSignature;
 
 final readonly class OpenedUrlJson
@@ -13,12 +14,15 @@ final readonly class OpenedUrlJson
     }
 
     /** @return array{entryId: ?int, link: ?array{url: string, readerToken: string}} */
-    public function from(string $url, ?int $entryId): array
+    public function from(User $user, string $url, ?int $entryId): array
     {
         if ($entryId !== null) {
             return ['entryId' => $entryId, 'link' => null];
         }
 
-        return ['entryId' => null, 'link' => ['url' => $url, 'readerToken' => $this->signature->computeToken($url)]];
+        return [
+            'entryId' => null,
+            'link' => ['url' => $url, 'readerToken' => $this->signature->computeUserToken($user, $url)],
+        ];
     }
 }

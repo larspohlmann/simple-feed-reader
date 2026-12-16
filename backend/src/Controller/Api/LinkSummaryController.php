@@ -43,7 +43,7 @@ final readonly class LinkSummaryController
         #[MapRequestPayload] GenerateLinkSummaryRequest $payload,
         Request $request,
     ): EventStreamResponse {
-        $this->signature->verify($payload->url, $payload->token);
+        $this->signature->verify($user, $payload->url, $payload->token);
         $target = $this->savedSummaries->requireLinkTarget($user, $payload->url);
         $this->rateLimitGuard->enforceForUser($this->summaryLimiter, $user);
         $write = $this->writer->begin(SummaryRequestModel::forTarget($user, $target, $payload->text));

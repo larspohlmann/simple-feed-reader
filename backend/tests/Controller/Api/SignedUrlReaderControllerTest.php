@@ -204,7 +204,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
 
         $this->postToReader($client, $headers, [
             'url' => 'https://elsewhere.example/page',
-            'token' => $this->readerTokenFor(self::URL),
+            'token' => $this->cardTokenFor(self::URL),
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
@@ -321,6 +321,6 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
     /** @return array{url: string, token: string} */
     private function signedBody(): array
     {
-        return ['url' => self::URL, 'token' => $this->readerTokenFor(self::URL)];
+        return ['url' => self::URL, 'token' => $this->cardTokenFor(self::URL)];
     }
 }

@@ -85,7 +85,7 @@ final class SharedSiteIconTest extends ApiTestCase
         $this->postToReader(
             $this->client,
             $this->bearerFor($reader),
-            ['url' => $url, 'token' => $this->readerTokenFor($url)],
+            ['url' => $url, 'token' => $this->cardTokenFor($url)],
         );
         $this->assertReadWithItsIcon();
     }

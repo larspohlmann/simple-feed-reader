@@ -50,6 +50,11 @@ installed app.
 - **An opened page belongs to one user.** A token can sit anywhere in an address, so an opened page never creates a
   `shared_link` row. It gets a row in `opened_page`: user, address, URL hash, title, language, time last opened, unique
   by user and hash. Opening it again updates the row. Nobody else's request ever reads it.
+- **An opened page's link works for its user alone** (Lars, 2026-12-16). The token of `POST /api/reader/open` is bound
+  to the user who opened the page. Another signed-in user sending the same URL and token to `POST /api/reader` or
+  `POST /api/reader/summary` gets the `404` of a wrong token; nothing is fetched and no row is written. A link card's
+  token stays valid for every user, because cards and their cached list pages are shared. A check accepts the URL's card
+  token or the caller's own.
 - **Link cards.** A `shared_link` row is refreshed only when its address is exactly the opened one. Any other spelling
   (other tracking parameters, a fragment) is an opened page.
 - **AI summary.** It hangs on the user's `opened_page` row, or on the link card when the opened address is exactly the

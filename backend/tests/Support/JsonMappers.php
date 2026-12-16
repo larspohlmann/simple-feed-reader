@@ -24,7 +24,7 @@ final class JsonMappers
 
     public static function readerToken(string $url): string
     {
-        return (new ReaderUrlSignature(self::SECRET))->computeToken($url);
+        return (new ReaderUrlSignature(self::SECRET))->computeCardToken($url);
     }
 
     public static function linkCardJson(): LinkCardJson

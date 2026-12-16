@@ -68,7 +68,7 @@ final class OpenUrlControllerTest extends ApiTestCase
     public function testAnUnknownPageIsSignedForTheReader(): void
     {
         $client = self::createClient();
-        $headers = $this->bearerFor($this->factory()->create('open-url-unknown@example.com'));
+        [$headers, $user] = $this->bearerAndUser('open-url-unknown@example.com');
         $url = 'https://example.com/page?utm_source=share#part';
         $this->installFake()->willReturn(ExtractionResultModel::ok(
             url: $url,
@@ -83,7 +83,7 @@ final class OpenUrlControllerTest extends ApiTestCase
 
         $link = $this->linkOf($client);
         self::assertSame($url, $link['url']);
-        self::assertSame($this->readerTokenFor($url), $link['readerToken']);
+        self::assertSame($this->userTokenFor($user, $url), $link['readerToken']);
 
         $this->postToReader($client, $headers, ['url' => $link['url'], 'token' => $link['readerToken']]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);

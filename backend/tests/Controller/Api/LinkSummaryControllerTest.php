@@ -50,7 +50,7 @@ final class LinkSummaryControllerTest extends ApiTestCase
     {
         $url = 'https://example.com/never-shared';
 
-        $this->requestSummary($url, $this->readerTokenFor($url));
+        $this->requestSummary($url, $this->cardTokenFor($url));
 
         $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
         self::assertSame('summary_link_not_found', $this->payload($this->client)['type']);
@@ -72,12 +72,12 @@ final class LinkSummaryControllerTest extends ApiTestCase
         $this->postToReader(
             $this->client,
             $this->bearerFor($this->user),
-            ['url' => $url, 'token' => $this->readerTokenFor($url)],
+            ['url' => $url, 'token' => $this->cardTokenFor($url)],
         );
         self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
         $this->chat()->queueContent('A summary.');
 
-        $this->requestSummary($url, $this->readerTokenFor($url));
+        $this->requestSummary($url, $this->cardTokenFor($url));
 
         $done = ServerSentEvents::parseLast((string) $this->client->getInternalResponse()->getContent());
         self::assertSame('done', $done['event']);
@@ -89,7 +89,7 @@ final class LinkSummaryControllerTest extends ApiTestCase
         $this->seedLink();
         $this->chat()->queueContent('A link summary.');
 
-        $this->requestSummary(self::URL, $this->readerTokenFor(self::URL));
+        $this->requestSummary(self::URL, $this->cardTokenFor(self::URL));
 
         self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
         $done = ServerSentEvents::parseLast((string) $this->client->getInternalResponse()->getContent());
@@ -108,7 +108,7 @@ final class LinkSummaryControllerTest extends ApiTestCase
         $this->postToReader(
             $this->client,
             $this->bearerFor($this->user),
-            ['url' => self::URL, 'token' => $this->readerTokenFor(self::URL)],
+            ['url' => self::URL, 'token' => $this->cardTokenFor(self::URL)],
         );
         $summary = $this->payload($this->client)['aiSummary'];
         self::assertIsArray($summary);

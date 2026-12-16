@@ -323,7 +323,7 @@ final class EntryCommentsControllerTest extends ApiTestCase
         $card = $annsComment['linkCard'] ?? null;
         self::assertIsArray($card);
         self::assertSame('https://example.org/review', $card['url']);
-        self::assertSame($this->readerTokenFor('https://example.org/review'), $card['readerToken']);
+        self::assertSame($this->cardTokenFor('https://example.org/review'), $card['readerToken']);
         self::assertSame([self::PUBLIC_CONTEXT], $this->http->requestLines());
     }
 

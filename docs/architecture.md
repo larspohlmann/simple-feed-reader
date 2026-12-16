@@ -187,8 +187,9 @@ the address signed as entered. Open the entry as any list entry, or load the lin
 
 `POST /api/reader` with `{"url": …, "token": <readerToken>}` reads the page behind an opened address or a link card. It
 is a POST so that the address stays out of the web server's access log; there is no GET. `"for": "offline"` counts the
-request against the limit for offline downloads instead of the one for reading; any other value is a `422`. A token that
-does not belong to the URL is a `404`.
+request against the limit for offline downloads instead of the one for reading; any other value is a `422`. A link card's
+token works for every user. The token of an opened address works only for the user who opened it, here and on
+`POST /api/reader/summary`: anyone else gets the `404` of a token that does not belong to the URL.
 
 An address can carry a private token anywhere, so reading a page writes `opened_page`, a row of that user alone, and
 never creates a `shared_link`. Only a link card with exactly that address is refreshed. The AI summary hangs on the

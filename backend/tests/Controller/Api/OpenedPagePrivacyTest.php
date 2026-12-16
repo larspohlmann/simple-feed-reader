@@ -109,9 +109,82 @@ final class OpenedPagePrivacyTest extends ApiTestCase
         $this->openPage($this->factory()->create('opened-owner@example.com'), self::PRIVATE_URL, 'Title');
         $stranger = $this->readerWithAi('opened-stranger@example.com');
 
-        $this->requestSummary($stranger, self::PRIVATE_URL);
+        $this->requestSummary($stranger, self::PRIVATE_URL, $this->userTokenFor($stranger, self::PRIVATE_URL));
 
         $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
+    }
+
+    public function testAnotherReadersTokenOpensNothing(): void
+    {
+        $token = $this->askToOpen($this->factory()->create('token-owner@example.com'), self::PRIVATE_URL);
+        $stranger = $this->factory()->create('token-stranger@example.com');
+        $this->extractor->willReturn($this->okResult(self::PRIVATE_URL, 'Title'));
+
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($stranger),
+            ['url' => self::PRIVATE_URL, 'token' => $token],
+        );
+
+        $this->assertRefusedAsForged();
+        self::assertSame([], $this->extractor->calls);
+        self::assertSame([], $this->column('SELECT url FROM opened_page'));
+        self::assertSame([], $this->column('SELECT url FROM shared_link'));
+    }
+
+    public function testAnotherReadersTokenSummarisesNothing(): void
+    {
+        $token = $this->askToOpen($this->factory()->create('summary-owner@example.com'), self::PRIVATE_URL);
+        $stranger = $this->readerWithAi('summary-stranger@example.com');
+        $this->openPage($stranger, self::PRIVATE_URL, 'Title');
+
+        $this->requestSummary($stranger, self::PRIVATE_URL, $token);
+
+        $this->assertRefusedAsForged();
+        self::assertSame([], $this->chat()->calls());
+        self::assertSame([], $this->column('SELECT id FROM article_summary'));
+    }
+
+    public function testTheOwnTokenOpensAndSummarisesThePage(): void
+    {
+        $reader = $this->readerWithAi('token-own@example.com');
+        $token = $this->askToOpen($reader, self::PRIVATE_URL);
+        $this->extractor->willReturn($this->okResult(self::PRIVATE_URL, 'Title'));
+        $this->chat()->queueContent('Of the page.');
+
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($reader),
+            ['url' => self::PRIVATE_URL, 'token' => $token],
+        );
+        self::assertResponseIsSuccessful();
+        $this->requestSummary($reader, self::PRIVATE_URL, $token);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Of the page.'], $this->column('SELECT text FROM article_summary'));
+    }
+
+    public function testACardsTokenWorksForEveryReader(): void
+    {
+        $this->storeCard(self::CARD_URL);
+        $token = $this->cardTokenFor(self::CARD_URL);
+        $this->extractor->willReturn($this->okResult(self::CARD_URL, 'Title'));
+
+        foreach (['card-first@example.com', 'card-second@example.com'] as $email) {
+            $reader = $this->readerWithAi($email);
+            $this->chat()->queueContent('Of the card.');
+
+            $this->postToReader(
+                $this->client,
+                $this->bearerFor($reader),
+                ['url' => self::CARD_URL, 'token' => $token],
+            );
+            self::assertResponseIsSuccessful();
+            $this->requestSummary($reader, self::CARD_URL, $token);
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertCount(2, $this->column('SELECT id FROM article_summary'));
     }
 
     public function testACardThatAppearsLaterLeavesTheReadersSummaryInPlace(): void
@@ -182,7 +255,13 @@ final class OpenedPagePrivacyTest extends ApiTestCase
 
     private function openPage(User $reader, string $url, string $title): void
     {
-        $this->read($reader, $url, ExtractionResultModel::ok(
+        $this->read($reader, $url, $this->okResult($url, $title));
+        self::assertResponseIsSuccessful();
+    }
+
+    private function okResult(string $url, string $title): ExtractionResultModel
+    {
+        return ExtractionResultModel::ok(
             url: $url,
             title: $title,
             byline: null,
@@ -190,8 +269,32 @@ final class OpenedPagePrivacyTest extends ApiTestCase
             contentHtml: '<p>Body</p>',
             excerpt: null,
             preview: new PagePreviewModel($url, $title, 'A private description', null, 'Example', null),
-        ));
-        self::assertResponseIsSuccessful();
+        );
+    }
+
+    /** The token the server answers for an address the reader enters. */
+    private function askToOpen(User $reader, string $url): string
+    {
+        $this->client->request(
+            'POST',
+            '/api/reader/open',
+            server: $this->jsonBearerFor($reader),
+            content: json_encode(['url' => $url], \JSON_THROW_ON_ERROR),
+        );
+        $link = $this->payload($this->client)['link'];
+        self::assertIsArray($link);
+        self::assertIsString($link['readerToken']);
+
+        return $link['readerToken'];
+    }
+
+    private function assertRefusedAsForged(): void
+    {
+        $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
+        self::assertSame(
+            ['type' => 'not_found', 'title' => 'Not Found', 'status' => Response::HTTP_NOT_FOUND],
+            $this->payload($this->client),
+        );
     }
 
     private function read(User $reader, string $url, ExtractionResultModel $result): void
@@ -200,22 +303,28 @@ final class OpenedPagePrivacyTest extends ApiTestCase
         $this->postToReader(
             $this->client,
             $this->bearerFor($reader),
-            ['url' => $url, 'token' => $this->readerTokenFor($url)],
+            ['url' => $url, 'token' => $this->userTokenFor($reader, $url)],
         );
     }
 
     private function summarise(User $reader, string $url, string $summary): void
     {
-        $chat = self::getContainer()->get(StubChatClient::class);
-        self::assertInstanceOf(StubChatClient::class, $chat);
-        $chat->queueContent($summary);
+        $this->chat()->queueContent($summary);
 
-        $this->requestSummary($reader, $url);
+        $this->requestSummary($reader, $url, $this->userTokenFor($reader, $url));
 
         self::assertResponseIsSuccessful();
     }
 
-    private function requestSummary(User $reader, string $url): void
+    private function chat(): StubChatClient
+    {
+        $chat = self::getContainer()->get(StubChatClient::class);
+        self::assertInstanceOf(StubChatClient::class, $chat);
+
+        return $chat;
+    }
+
+    private function requestSummary(User $reader, string $url, string $token): void
     {
         $this->client->request(
             'POST',
@@ -224,7 +333,7 @@ final class OpenedPagePrivacyTest extends ApiTestCase
             content: json_encode(
                 [
                     'url' => $url,
-                    'token' => $this->readerTokenFor($url),
+                    'token' => $token,
                     'text' => implode(' ', array_fill(0, 200, 'word')),
                 ],
                 \JSON_THROW_ON_ERROR,

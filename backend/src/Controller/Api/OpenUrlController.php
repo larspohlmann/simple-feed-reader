@@ -31,6 +31,7 @@ final readonly class OpenUrlController
         #[MapRequestPayload] OpenUrlRequest $request,
     ): JsonResponse {
         return new JsonResponse($this->openedUrl->from(
+            $user,
             $request->url,
             $this->subscribedEntries->findEntryId($user, $request->url),
         ));

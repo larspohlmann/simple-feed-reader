@@ -90,6 +90,23 @@ test('the browser back button never opens the page a second time', async ({ page
   expect(asked).toEqual([PAGE_URL]);
 });
 
+test("another user's link shows that the page could not be read", async ({ page }) => {
+  await stubAuthToken(page);
+  await stubOneFeedApi(page, 'Fixture feed');
+  await page.route('**/api/reader', (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'application/problem+json',
+      json: { type: 'not_found', title: 'Not Found', status: 404 },
+    }),
+  );
+  await page.goto(`/?link=${encodeURIComponent(`${A_READER_TOKEN}~${PAGE_URL}`)}`);
+
+  await expect(page.locator('app-link-reader .reader-fallback')).toContainText(
+    'This page could not be read here.',
+  );
+});
+
 test('signed out, the login leads to the page the address names', async ({ page }) => {
   await stubAccountApi(page);
   const asked = await stubOpenedPage(page);
