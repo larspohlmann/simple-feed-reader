@@ -1,0 +1,83 @@
+# Open any URL in the reader (#2999)
+
+Status: waiting for Lars's approval. Placement (approach B) picked by Lars 2026-12-16.
+
+## Intent
+
+A signed-in user reads any web page in the reader, not only feed articles and link cards. The bookmarklet (#3001) and
+phone sharing (#3002) build on the address this adds. It has to work for every user: desktop, mobile browser and
+installed app.
+
+## Approaches
+
+- (Picked) **B, an own sidebar button with a small dialog.** Add-feed and dropping a link stay as they are. Cost: one
+  more icon, which narrows the desktop search field by one button.
+- A, one dialog for feeds and pages behind the "+": one place for a URL, but a busier add-feed dialog.
+- C, in the search field: no new button, but hardly discoverable.
+
+## Behaviour
+
+- **Button.** In the sidebar tools directly after "Add feed", on desktop and in the phone's drawer. Label "Open a web
+  page". Inert while offline, like its neighbours.
+- **Dialog.** Title "Open a web page", one address field with focus, buttons "Cancel", "Paste and open", "Open".
+  A bare host gets `https://`. An invalid address shows its error at the field and the dialog stays open.
+- **Paste and open.** Reads the clipboard and opens the address in one tap. Hidden where the browser has no clipboard
+  read (plain http included). A refused permission or a clipboard holding no web address shows a message at the field.
+- **Result.** The article opens over the current list; back returns to that list.
+  - The URL is an article of a feed the user subscribes to: that article opens, with all its actions. With copies in
+    several feeds, the newest one.
+  - Otherwise the link reader opens the page. A page that cannot be extracted shows its existing failure state.
+- **Address.** `/?open=<encoded url>` does the same without the dialog. It survives the login redirect, and is replaced
+  in the history, so back never opens the page a second time. A refused address shows the problem as a toast and leaves
+  the list.
+
+## Design
+
+**Backend**
+
+- `POST /api/reader/open` with `{url}`, answering `{entryId, link}`: exactly one is set, `link` being
+  `{url, readerToken}`. POST keeps the address out of the access log of this request. A refused URL is a 422 problem.
+- Same URL rules as add-feed (`EnteredUrl`, `Assert\Url` with http/https and a TLD), up to `LinkCardContent::URL_MAX`.
+- The entry is found by `UrlNormalizer::hash()` on `entry.url_hash` (indexed) among root entries of the user's
+  subscriptions.
+- The URL is signed as entered. Stripping tracking parameters first can name another page (see `PostedUrlCheck`).
+- It fetches nothing, so it has no rate limit of its own. The page load stays on `GET /api/reader`, with its per-user
+  limit (60 in 5 minutes) and `UrlGuard`.
+- `ReaderUrlSignature` now also vouches for URLs a signed-in user entered; its docblock says so.
+- **AI summary.** It needs a `shared_link` row. `LinkArticleReader` creates one when a page was extracted and none
+  exists. Without a link card the existing sweep deletes the row, and the summary with it, after a day or more. Keeping
+  a page for good is #3000. A video page stores no row, and its text is normally too short to be offered a summary.
+- No migration.
+
+**Frontend**
+
+- `OpenUrlDialogComponent` in the reader; the button emits from the sidebar as "Add feed" does.
+- One shell service turns a URL into navigation, for the dialog and for `?open=`. It sets `entry` or `link` and clears
+  the other and `open` in the same navigation.
+- Texts in en, de, fr and es.
+
+## Not included
+
+- Pages behind a login or paywall; the server has no browser session.
+- Favorite and Keep on such a page (#3000), the bookmarklet (#3001), sharing from a phone (#3002).
+- Following redirects to find a matching feed article: a short link opens as a page.
+
+## Native client
+
+Checklist of `docs/architecture.md` §6: bearer token, stateless, JSON both ways, no browser-only input, no redirect.
+The answer names an entry id or a signed URL, both of which a native client can already open.
+
+## Testing
+
+- Functional: own entry found, also with tracking parameters; another user's entry not found; newest of several copies;
+  unknown URL signed and accepted by `GET /api/reader`; bare host; refused scheme and missing TLD; signed out.
+- Unit: the link row is created once on success, never on a failure.
+- Frontend: dialog, clipboard states, `?open=` including history and failure, login return.
+- A look at the real page, desktop and phone, before the PR.
+
+## Framework check
+
+**Installed:** using Symfony's `#[MapRequestPayload]` with the Validator's `Url` constraint, Angular Router and CDK
+Dialog. Symfony's `UriSigner` does not fit because the reader already has its own signature, carried by every link
+card. CDK Clipboard does not fit because it only writes; reading uses the browser's `navigator.clipboard.readText()`.
+**Not installed:** nothing applies; no new mechanism is being designed.
