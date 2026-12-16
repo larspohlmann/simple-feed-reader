@@ -14,15 +14,15 @@
         cdkFocusInitial
       />
     </app-field>
+    @if (canPaste) {
+      <app-button block [disabled]="busy()" (click)="pasteAndOpen()">
+        {{ 'dialog.openUrl.pasteAndOpen' | transloco }}
+      </app-button>
+    }
 
     <app-button footer (click)="ref.close()">
       {{ 'dialog.cancel' | transloco }}
     </app-button>
-    @if (canPaste) {
-      <app-button footer [disabled]="busy()" (click)="pasteAndOpen()">
-        {{ 'dialog.openUrl.pasteAndOpen' | transloco }}
-      </app-button>
-    }
     <app-button footer type="submit" variant="primary" [disabled]="form.invalid || busy()">
       {{ 'dialog.openUrl.open' | transloco }}
     </app-button>

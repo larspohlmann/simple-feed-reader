@@ -1918,7 +1918,7 @@
     "allCaughtUp": "Estás al día.",
     "nothingHere": "Aún no hay nada aquí.",
     "search": "Buscar",
-    "searchPlaceholder": "Buscar artículos",
+    "searchPlaceholder": "Buscar",
     "searchResultsPrefix": "Resultados de",
     "searchResults": "“{{term}}”",
     "searchResultsCount": "“{{term}}” — {{count}}",

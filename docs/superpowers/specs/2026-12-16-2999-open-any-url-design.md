@@ -18,9 +18,11 @@ installed app.
 ## Behaviour
 
 - **Button.** In the sidebar tools directly after "Add feed", on desktop and in the phone's drawer. Label "Open a web
-  page". Inert while offline, like its neighbours.
-- **Dialog.** Title "Open a web page", one address field with focus, buttons "Cancel", "Paste and open", "Open".
-  A bare host gets `https://`. An invalid address shows its error at the field and the dialog stays open.
+  page". Inert while offline, like its neighbours. The button narrows the desktop search field, so its hint is
+  shortened from "Search articles" to "Search".
+- **Dialog.** Title "Open a web page", one address field with focus, "Paste and open" at full width below it, and
+  "Cancel" and "Open" in the footer. Enter in the field opens the typed address. A bare host gets `https://`. An
+  invalid address shows its error at the field and the dialog stays open.
 - **Paste and open.** Reads the clipboard and opens the address in one tap. Hidden where the browser has no clipboard
   read (plain http included). A refused permission or a clipboard holding no web address shows a message at the field.
 - **Result.** The article opens over the current list; back returns to that list.

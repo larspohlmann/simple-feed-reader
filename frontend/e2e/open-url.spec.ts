@@ -2,7 +2,13 @@ import { test, expect, Locator, Page } from '@playwright/test';
 import { A_READER_TOKEN } from '../src/testing/entry-testing';
 import type { OpenedUrl } from '../src/app/reader/reader-api';
 import { nextFrames } from './support/animations';
-import { STUB_TOKEN, stubAccountApi, stubAccountProfile, stubAuthToken } from './support/auth';
+import {
+  STUB_TOKEN,
+  presetLocalStorage,
+  stubAccountApi,
+  stubAccountProfile,
+  stubAuthToken,
+} from './support/auth';
 import { stubOneFeedApi, subscriptionsJson } from './support/reader';
 
 const PAGE_URL = 'https://news.test/story?id=7&x=a%20b#part';
@@ -45,15 +51,9 @@ async function expectOpenedPage(page: Page): Promise<void> {
   expect(new URL(page.url()).searchParams.has('open')).toBe(false);
 }
 
-async function expectFooterInsidePanel(dialog: Locator): Promise<void> {
-  const buttons = dialog.locator('footer button');
-  await expect(buttons).toHaveText(['Cancel', 'Paste and open', 'Open']);
-  const panelBox = (await dialog.boundingBox())!;
-  for (const button of await buttons.all()) {
-    const buttonBox = (await button.boundingBox())!;
-    expect(buttonBox.x).toBeGreaterThanOrEqual(panelBox.x);
-    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
-  }
+async function boxOf(locator: Locator) {
+  const { x, y, width, height } = (await locator.boundingBox())!;
+  return { left: x, right: x + width, top: y, bottom: y + height };
 }
 
 test('an address opens the page it names, and closing it shows the list', async ({ page }) => {
@@ -155,6 +155,24 @@ test('the sidebar button asks for an address and opens its page', async ({ page 
   await expect(page.locator('app-entry-list')).toBeVisible();
 });
 
+test('Enter in the field opens the typed address, not the copied one', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.readText = () => Promise.resolve('https://copied.test/');
+  });
+  await stubAuthToken(page);
+  const asked = await stubOpenedPage(page);
+  await page.goto('/');
+  await page.locator('.search-card').getByRole('button', { name: 'Open a web page' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Open a web page' });
+  await expect(dialog.getByRole('button', { name: 'Paste and open' })).toBeVisible();
+
+  await dialog.getByRole('textbox', { name: 'Web address' }).fill(PAGE_URL);
+  await page.keyboard.press('Enter');
+
+  await expectOpenedPage(page);
+  expect(asked).toEqual([PAGE_URL]);
+});
+
 test('a refused address leaves the focus in the field that names it', async ({ page }) => {
   await stubAuthToken(page);
   await stubOneFeedApi(page, 'Fixture feed');
@@ -195,7 +213,6 @@ test.describe('on a phone', () => {
     await drawer.getByRole('button', { name: 'Open a web page' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Open a web page' });
-    await expectFooterInsidePanel(dialog);
     await dialog.getByRole('textbox', { name: 'Web address' }).fill(PAGE_URL);
     await dialog.getByRole('button', { name: 'Open', exact: true }).click();
 
@@ -203,5 +220,37 @@ test.describe('on a phone', () => {
     await expect(dialog).toHaveCount(0);
     await expect(drawer).not.toHaveClass(/\bopen\b/);
     expect(asked).toEqual([PAGE_URL]);
+  });
+
+  test('the German dialog keeps paste on its own row and the footer on one', async ({ page }) => {
+    await stubAuthToken(page);
+    await presetLocalStorage(page, { 'sfr.lang': 'de' });
+    await stubOneFeedApi(page, 'Fixture feed');
+    await page.goto('/');
+    await page.locator('app-reader-header button').first().click();
+    await page
+      .locator('aside.sidebar')
+      .getByRole('button', { name: 'Webseite öffnen', exact: true })
+      .click();
+
+    const dialog = page.getByRole('dialog', { name: 'Webseite öffnen' });
+    const footerButtons = dialog.locator('footer button');
+    await expect(footerButtons).toHaveText(['Abbrechen', 'Öffnen']);
+    const panel = await boxOf(dialog);
+    const field = await boxOf(dialog.getByRole('textbox', { name: 'Webadresse' }));
+    const paste = await boxOf(dialog.getByRole('button', { name: 'Einfügen und öffnen' }));
+    const cancel = await boxOf(footerButtons.first());
+    const open = await boxOf(footerButtons.last());
+
+    expect(paste.left).toBeCloseTo(field.left, 1);
+    expect(paste.right).toBeCloseTo(field.right, 1);
+    expect(paste.top).toBeGreaterThanOrEqual(field.bottom);
+    expect(cancel.top).toBeGreaterThanOrEqual(paste.bottom);
+    expect(open.top).toBeCloseTo(cancel.top, 1);
+    for (const box of [field, paste, cancel, open]) {
+      expect(box.left).toBeGreaterThanOrEqual(panel.left);
+      expect(box.right).toBeLessThanOrEqual(panel.right);
+      expect(box.bottom).toBeLessThanOrEqual(panel.bottom);
+    }
   });
 });

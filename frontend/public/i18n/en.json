@@ -1918,7 +1918,7 @@
     "allCaughtUp": "You're all caught up.",
     "nothingHere": "Nothing here yet.",
     "search": "Search",
-    "searchPlaceholder": "Search articles",
+    "searchPlaceholder": "Search",
     "searchResultsPrefix": "Results for",
     "searchResults": "\"{{term}}\"",
     "searchResultsCount": "\"{{term}}\" — {{count}}",

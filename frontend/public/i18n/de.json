@@ -1918,7 +1918,7 @@
     "allCaughtUp": "Alles gelesen.",
     "nothingHere": "Noch nichts vorhanden.",
     "search": "Suchen",
-    "searchPlaceholder": "Artikel suchen",
+    "searchPlaceholder": "Suchen",
     "searchResultsPrefix": "Ergebnisse für",
     "searchResults": "„{{term}}“",
     "searchResultsCount": "„{{term}}“ — {{count}}",

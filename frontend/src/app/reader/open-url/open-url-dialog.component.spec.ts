@@ -53,9 +53,10 @@ describe('OpenUrlDialogComponent', () => {
       closed,
       panel,
       field: panel.querySelector('input')!,
-      buttons: () => [...panel.querySelectorAll<HTMLButtonElement>('footer button')],
+      buttonLabels: (area: '.body' | 'footer') =>
+        [...panel.querySelectorAll(`${area} button`)].map((button) => button.textContent?.trim()),
       button: (label: string) =>
-        [...panel.querySelectorAll<HTMLButtonElement>('footer button')].find(
+        [...panel.querySelectorAll<HTMLButtonElement>('button')].find(
           (button) => button.textContent?.trim() === label,
         )!,
       error: () => panel.querySelector('[role="alert"]')?.textContent ?? null,
@@ -80,15 +81,13 @@ describe('OpenUrlDialogComponent', () => {
   }
 
   it('asks for a web address, with the field taking the focus', async () => {
-    const { panel, field, buttons } = await mount();
+    const { panel, field, buttonLabels } = await mount();
 
     expect(panel.querySelector('h2')?.textContent).toBe('Open a web page');
     expect(panel.querySelector('label')?.textContent?.trim()).toBe('Web address');
-    expect(buttons().map((button) => button.textContent?.trim())).toEqual([
-      'Cancel',
-      'Paste and open',
-      'Open',
-    ]);
+    expect(buttonLabels('.body')).toEqual(['Paste and open']);
+    expect(panel.querySelector('app-field + app-button.block')).not.toBeNull();
+    expect(buttonLabels('footer')).toEqual(['Cancel', 'Open']);
     expect(field.hasAttribute('cdkFocusInitial')).toBe(true);
   });
 
@@ -111,6 +110,16 @@ describe('OpenUrlDialogComponent', () => {
 
     opening.complete();
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits the typed address on Enter, which presses the first submit button', async () => {
+    const { panel, field } = await mount();
+    await type(field, 'news.test/story');
+
+    await click(panel.querySelector<HTMLButtonElement>('form button[type="submit"]')!);
+
+    expect(open.mock.calls).toEqual([['news.test/story']]);
+    expect(readText).not.toHaveBeenCalled();
   });
 
   it('shows a refused address at the field and stays usable', async () => {
@@ -281,9 +290,10 @@ describe('OpenUrlDialogComponent', () => {
   describe('paste and open', () => {
     it.each([undefined, {}])('is absent without a readable clipboard (%j)', async (clipboard) => {
       stubClipboard(clipboard);
-      const { buttons } = await mount();
+      const { panel, buttonLabels } = await mount();
 
-      expect(buttons().map((button) => button.textContent?.trim())).toEqual(['Cancel', 'Open']);
+      expect(panel.querySelector('.body')!.children).toHaveLength(1);
+      expect(buttonLabels('footer')).toEqual(['Cancel', 'Open']);
     });
 
     it('reads the clipboard only on the tap', async () => {
