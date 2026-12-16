@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -10,6 +10,7 @@ import { Problem, fieldProblemMessage } from '../../core/problem';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { FieldComponent } from '../../shared/field/field.component';
 import { OverlayPanelComponent } from '../../shared/overlay-panel/overlay-panel.component';
+import { LayoutService } from '../layout.service';
 
 export interface OpenUrlDialogData {
   /** Passed in because a CDK dialog cannot inject what the reader shell provides. Errors with a `Problem`. */
@@ -33,6 +34,8 @@ export class OpenUrlDialogComponent {
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly data = inject<OpenUrlDialogData>(DIALOG_DATA);
   private readonly i18n = inject(TranslocoService);
+  private readonly screen = inject(LayoutService);
+  private readonly addressField = viewChild.required<ElementRef<HTMLInputElement>>('addressField');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     url: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -88,5 +91,12 @@ export class OpenUrlDialogComponent {
   private fail(message: string): void {
     this.busy.set(false);
     this.error.set(message);
+    this.returnFocus();
+  }
+
+  /** The pressed button lost the focus when it was disabled. On touch, focus would open the keyboard. */
+  private returnFocus(): void {
+    if (this.screen.isCoarse()) return;
+    this.addressField().nativeElement.focus();
   }
 }

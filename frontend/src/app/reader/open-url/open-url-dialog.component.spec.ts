@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
-import { EMPTY, Observable, Subject } from 'rxjs';
+import { EMPTY, Observable, Subject, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { Problem } from '../../core/problem';
+import { LayoutService } from '../layout.service';
 import { OpenUrlDialogComponent, OpenUrlDialogData } from './open-url-dialog.component';
 
 const REFUSED: Problem = {
@@ -17,12 +19,17 @@ const CLIPBOARD_NO_URL = 'The clipboard holds no web address.';
 describe('OpenUrlDialogComponent', () => {
   let open: jest.Mock<Observable<void>, [string]>;
   let readText: jest.Mock<Promise<string>, []>;
+  const isCoarse = signal(false);
 
   beforeEach(() => {
     open = jest.fn<Observable<void>, [string]>(() => EMPTY);
     readText = jest.fn(() => Promise.resolve('https://copied.test/page'));
     stubClipboard({ readText });
-    TestBed.configureTestingModule({ imports: [provideTranslocoTesting()] });
+    isCoarse.set(false);
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [{ provide: LayoutService, useValue: { isCoarse } }],
+    });
   });
 
   afterEach(() => {
@@ -161,6 +168,75 @@ describe('OpenUrlDialogComponent', () => {
     await settle();
 
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('holds the address still while it opens, and frees it after a refusal', async () => {
+    const opening = new Subject<void>();
+    open.mockReturnValue(opening);
+    const { field, button } = await mount();
+    await type(field, 'nonsense');
+    expect(field.readOnly).toBe(false);
+
+    await click(button('Open'));
+    expect(field.readOnly).toBe(true);
+    expect(field.disabled).toBe(false);
+
+    opening.error(REFUSED);
+    await settle();
+    expect(field.readOnly).toBe(false);
+  });
+
+  it('holds the address still while the clipboard is read', async () => {
+    readText.mockReturnValue(new Promise(() => undefined));
+    const { field, button } = await mount();
+
+    await click(button('Paste and open'));
+
+    expect(field.readOnly).toBe(true);
+  });
+
+  describe('the focus after a failure', () => {
+    const failures: Record<string, { label: string; arrange: () => void }> = {
+      'a refused address': {
+        label: 'Open',
+        arrange: () => open.mockReturnValue(throwError(() => REFUSED)),
+      },
+      'a refused clipboard': {
+        label: 'Paste and open',
+        arrange: () => readText.mockRejectedValue(new DOMException('denied', 'NotAllowedError')),
+      },
+      'a clipboard without an address': {
+        label: 'Paste and open',
+        arrange: () => readText.mockResolvedValue('two words'),
+      },
+    };
+
+    async function failWith({ label, arrange }: (typeof failures)[string]) {
+      arrange();
+      const { field, button, error } = await mount();
+      await type(field, 'nonsense');
+      button(label).focus();
+      await click(button(label));
+      expect(error()).not.toBeNull();
+      return field;
+    }
+
+    it.each(Object.entries(failures))('returns to the field after %s', async (_, failure) => {
+      const field = await failWith(failure);
+
+      expect(document.activeElement).toBe(field);
+    });
+
+    it.each(Object.entries(failures))(
+      'stays out of the field on a touch screen after %s, so no keyboard opens',
+      async (_, failure) => {
+        isCoarse.set(true);
+
+        const field = await failWith(failure);
+
+        expect(document.activeElement).not.toBe(field);
+      },
+    );
   });
 
   describe('closed while a request runs', () => {

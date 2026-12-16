@@ -3,12 +3,14 @@
     <app-field [label]="'dialog.openUrl.urlLabel' | transloco" [error]="error()">
       <!-- Not type="url": it refuses a bare host, which the server completes. -->
       <input
+        #addressField
         formControlName="url"
         type="text"
         inputmode="url"
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
+        [readonly]="busy()"
         cdkFocusInitial
       />
     </app-field>

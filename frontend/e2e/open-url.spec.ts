@@ -155,6 +155,33 @@ test('the sidebar button asks for an address and opens its page', async ({ page 
   await expect(page.locator('app-entry-list')).toBeVisible();
 });
 
+test('a refused address leaves the focus in the field that names it', async ({ page }) => {
+  await stubAuthToken(page);
+  await stubOneFeedApi(page, 'Fixture feed');
+  await page.route('**/api/reader/open', (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: 'application/problem+json',
+      json: {
+        type: 'validation_error',
+        title: 'Validation failed',
+        status: 422,
+        errors: { url: ['This is not a web address.'] },
+      },
+    }),
+  );
+  await page.goto('/');
+  await page.locator('.search-card').getByRole('button', { name: 'Open a web page' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Open a web page' });
+  const address = dialog.getByRole('textbox', { name: 'Web address' });
+  await address.fill('nonsense');
+  await dialog.getByRole('button', { name: 'Open', exact: true }).click();
+
+  await expect(dialog.getByRole('alert')).toHaveText('This is not a web address.');
+  await expect(address).toBeFocused();
+  await expect(address).toBeEditable();
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
