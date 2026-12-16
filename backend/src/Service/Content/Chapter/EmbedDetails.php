@@ -17,7 +17,7 @@ use App\Service\Foundation\Text\Support\LinkedPlainText;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 
-/** An embed's title, length, artwork and description chapters, kept per embed so every reader of every post shares one fetch (#1824). */
+/** What a provider tells about an embed, with its description's chapters, kept per embed so every reader of every post shares one fetch (#1824). */
 final readonly class EmbedDetails
 {
     public function __construct(
@@ -48,6 +48,9 @@ final readonly class EmbedDetails
             $described->durationSeconds,
             ChapterSequence::before(self::parseChapters($described->description), $described->durationSeconds),
             $described->artworkUrl,
+            $described->description,
+            $described->channel,
+            $described->publishedAt,
         );
     }
 

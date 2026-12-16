@@ -13,6 +13,10 @@ use App\Enum\FeedLanguage;
 use App\Enum\LanguageSource;
 use App\Repository\SharedLinkRepository;
 use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
+use App\Service\Content\Chapter\EmbedDetails;
+use App\Service\Content\Chapter\EmbedDetailsCache;
+use App\Service\Content\Chapter\EmbedDetailsSource\EmbedDetailsSourceInterface;
+use App\Service\Content\Chapter\Model\ChapteredEmbed;
 use App\Service\Content\Chapter\Model\EmbedDescriptionModel;
 use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\LinkCard\Model\NewSharedLinkModel;
@@ -37,7 +41,9 @@ use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\OpenedPages;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\SeedsUsers;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class LinkArticleReaderTest extends DbTestCase
 {
@@ -481,7 +487,12 @@ final class LinkArticleReaderTest extends DbTestCase
                 new MediaMarkup(),
                 new EntrySanitizer(new TrailingBlankRemover()),
                 PostEnrichers::sharedLinkWriter($this->entityManager),
-                $this->videoDetails,
+                new EmbedDetails(
+                    new EmbedDetailsCache(new ArrayAdapter()),
+                    new ServiceLocator([
+                        ChapteredEmbed::YouTube->value => fn (): EmbedDetailsSourceInterface => $this->videoDetails,
+                    ]),
+                ),
             ),
         );
     }
