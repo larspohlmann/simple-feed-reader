@@ -20,6 +20,7 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\StaticDnsResolver;
 use App\Tests\Support\TaggedItemOf;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -81,6 +82,29 @@ final class YouTubePlayerDetailsSourceTest extends TestCase
         $http = new MockHttpClient(new MockResponse('{"videoDetails":{"shortDescription":"0:00 Intro\n1:00 Main"}}'));
 
         self::assertSame("0:00 Intro\n1:00 Main", $this->source($http)->fetchDescription($this->embed())->description);
+    }
+
+    public function testReadsTheChannelAndWhenTheVideoWasPublished(): void
+    {
+        $described = $this->detailsAnswering(
+            '{"videoDetails":{"author":"Spice Eats"},"microformat":{"playerMicroformatRenderer":'
+            . '{"publishDate":"2025-09-23T01:30:09-07:00"}}}',
+        );
+
+        self::assertSame('Spice Eats', $described->channel);
+        self::assertSame('2025-09-23T08:30:09+00:00', $described->publishedAt?->format(DATE_ATOM));
+    }
+
+    #[TestWith(['{"videoDetails":{}}'])]
+    #[TestWith(['{"videoDetails":{"author":""},"microformat":{"playerMicroformatRenderer":{"publishDate":"soon?"}}}'])]
+    #[TestWith(['{"videoDetails":{"author":7},"microformat":{"playerMicroformatRenderer":{"publishDate":""}}}'])]
+    #[TestWith(['{"videoDetails":{},"microformat":"none"}'])]
+    public function testAnAnswerWithoutChannelAndDateGivesNeither(string $body): void
+    {
+        $described = $this->detailsAnswering($body);
+
+        self::assertNull($described->channel);
+        self::assertNull($described->publishedAt);
     }
 
     #[DataProvider('answersWithoutADescription')]

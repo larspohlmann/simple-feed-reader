@@ -12,6 +12,8 @@ final readonly class EmbedDescriptionModel
         public ?int $durationSeconds,
         public string $description,
         public ?string $artworkUrl,
+        public ?string $channel = null,
+        public ?\DateTimeImmutable $publishedAt = null,
     ) {
     }
 }

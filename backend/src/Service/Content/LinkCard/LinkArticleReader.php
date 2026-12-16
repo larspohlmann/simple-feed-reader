@@ -10,14 +10,9 @@ use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\LinkCard\Support\StorableLinkCard;
 use App\Service\Content\OpenedPage\OpenedPages;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
-use App\Service\Content\Reader\Media\EmbedProviders;
-use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
-use App\Service\Foundation\Sanitize\EntrySanitizer;
-use App\Service\Foundation\Text\Support\HtmlEscape;
-use App\Service\Foundation\Text\Support\ParagraphedText;
 use App\Service\Ingestion\Language\PreviewLanguage;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -25,7 +20,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * Opens the page of a signed URL and stores what it read. A shared link is refreshed only when its address is exactly
  * the opened one; any other address may be private to the user, so it goes to their own opened page. Only an ok
  * extraction writes, so a consent wall or a bot challenge, which fail, never replace a good preview.
- * A video page opens as its provider's player, with the stored card's text, and stores nothing.
+ * A video page opens as its provider's player and stores nothing.
  */
 final readonly class LinkArticleReader
 {
@@ -36,9 +31,7 @@ final readonly class LinkArticleReader
         private SiteIconInterface $siteIcon,
         private PreviewLanguage $previewLanguage,
         private EntityManagerInterface $entityManager,
-        private EmbedProviders $embeds,
-        private MediaMarkup $markup,
-        private EntrySanitizer $sanitizer,
+        private PlayerArticles $playerArticles,
     ) {
     }
 
@@ -46,7 +39,7 @@ final readonly class LinkArticleReader
     {
         $result = $this->extractor->extract($url);
         if ($result->reason === ExtractionFailure::PlayerPage) {
-            return $this->buildPlayerArticle($url, $result);
+            return $this->playerArticles->findArticle($url) ?? $result;
         }
         if (!$result->ok || $result->preview === null) {
             return $result;
@@ -61,30 +54,6 @@ final readonly class LinkArticleReader
         }
 
         return $result;
-    }
-
-    private function buildPlayerArticle(string $url, ExtractionResultModel $failed): ExtractionResultModel
-    {
-        $target = $this->embeds->resolve($url);
-        if ($target === null) {
-            return $failed;
-        }
-        $card = $this->linkWriter->existing($url)?->preview();
-        $title = trim($card->title ?? '');
-        $description = trim($card->description ?? '');
-        if ($description === '') {
-            $description = null;
-        }
-
-        return ExtractionResultModel::ok(
-            url: $url,
-            title: $title !== '' ? $title : $target->label,
-            byline: null,
-            siteName: $card?->siteName,
-            contentHtml: (string) $this->sanitizer->sanitize($this->markup->embedLinkHtml($target)
-                . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...)))),
-            excerpt: $description,
-        );
     }
 
     private function refresh(SharedLink $link, PagePreviewModel $preview): void

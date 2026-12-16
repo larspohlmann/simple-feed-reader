@@ -14,7 +14,7 @@ use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
-/** Reads a video's title, length and description from YouTube's player endpoint, which needs no key. */
+/** Reads a video's title, length, description, channel and date from YouTube's player endpoint, which needs no key. */
 #[AsTaggedItem(index: ChapteredEmbed::YouTube->value)]
 final readonly class YouTubePlayerDetailsSource implements EmbedDetailsSourceInterface
 {
@@ -27,29 +27,35 @@ final readonly class YouTubePlayerDetailsSource implements EmbedDetailsSourceInt
 
     public function fetchDescription(EmbedAddressModel $embed): EmbedDescriptionModel
     {
-        $video = $this->fetchVideo($embed);
+        $player = $this->fetchPlayer($embed);
+        $video = self::readVideoDetails($player) ?? [];
         $title = $video['title'] ?? null;
         $description = $video['shortDescription'] ?? null;
+        $channel = $video['author'] ?? null;
 
         return new EmbedDescriptionModel(
             \is_string($title) && $title !== '' ? $title : null,
             self::parseSeconds($video['lengthSeconds'] ?? null),
             \is_string($description) ? $description : '',
             null,
+            \is_string($channel) && $channel !== '' ? $channel : null,
+            self::parsePublishedAt($player),
         );
     }
 
     /** @return array<mixed> */
-    private function fetchVideo(EmbedAddressModel $embed): array
+    private function fetchPlayer(EmbedAddressModel $embed): array
     {
         $request = self::buildPlayerRequest($embed);
-        $video = self::readVideoDetails($this->request->fetchAnswer($request, $embed))
-            ?? self::readVideoDetails($this->askedDirectly($request, $embed));
-        if ($video === null) {
+        $player = $this->request->fetchAnswer($request, $embed);
+        if (self::readVideoDetails($player) === null) {
+            $player = $this->askedDirectly($request, $embed);
+        }
+        if (self::readVideoDetails($player) === null) {
             throw EmbedDescriptionUnreachableException::withoutTheVideo($embed);
         }
 
-        return $video;
+        return $player;
     }
 
     /** @return array<mixed> */
@@ -85,6 +91,19 @@ final readonly class YouTubePlayerDetailsSource implements EmbedDetailsSourceInt
         $video = $player['videoDetails'] ?? null;
 
         return \is_array($video) ? $video : null;
+    }
+
+    /** @param array<mixed> $player */
+    private static function parsePublishedAt(array $player): ?\DateTimeImmutable
+    {
+        $microformat = $player['microformat'] ?? null;
+        $page = \is_array($microformat) ? $microformat['playerMicroformatRenderer'] ?? null : null;
+        $published = \is_array($page) ? $page['publishDate'] ?? null : null;
+        $publishedAt = \is_string($published)
+            ? \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $published)
+            : false;
+
+        return $publishedAt === false ? null : $publishedAt->setTimezone(new \DateTimeZone('UTC'));
     }
 
     private static function parseSeconds(mixed $lengthSeconds): ?int

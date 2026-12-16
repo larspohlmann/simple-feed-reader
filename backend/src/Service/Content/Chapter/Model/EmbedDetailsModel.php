@@ -9,16 +9,33 @@ use App\Entity\EntryMedia;
 
 final readonly class EmbedDetailsModel
 {
+    private const array CACHE_KEYS = [
+        'title',
+        'durationSeconds',
+        'chapters',
+        'artworkUrl',
+        'description',
+        'channel',
+        'publishedAt',
+    ];
+
     /** @param list<EntryChapter> $chapters */
     public function __construct(
         public ?string $title,
         public ?int $durationSeconds,
         public array $chapters,
         public ?string $artworkUrl,
+        public string $description = '',
+        public ?string $channel = null,
+        public ?\DateTimeImmutable $publishedAt = null,
     ) {
     }
 
-    /** @return array{title: string|null, durationSeconds: int|null, chapters: list<array{startSeconds: int, title: string}>, artworkUrl: string|null} */
+    /**
+     * @return array{title: string|null, durationSeconds: int|null,
+     *   chapters: list<array{startSeconds: int, title: string}>, artworkUrl: string|null,
+     *   description: string, channel: string|null, publishedAt: int|null}
+     */
     public function toCacheEntry(): array
     {
         return [
@@ -26,35 +43,53 @@ final readonly class EmbedDetailsModel
             'durationSeconds' => $this->durationSeconds,
             'chapters' => EntryMedia::toJsonList($this->chapters),
             'artworkUrl' => $this->artworkUrl,
+            'description' => $this->description,
+            'channel' => $this->channel,
+            'publishedAt' => $this->publishedAt?->getTimestamp(),
         ];
     }
 
     public static function fromCacheEntryOrNull(mixed $stored): ?self
     {
-        if (!\is_array($stored) || !self::hasEveryKey($stored)) {
+        if (!\is_array($stored) || !self::hasEveryKey($stored) || !self::holdsValidValues($stored)) {
             return null;
         }
-        $title = $stored['title'];
-        $durationSeconds = $stored['durationSeconds'];
         $chapters = self::chaptersFrom($stored['chapters']);
-        $artworkUrl = $stored['artworkUrl'];
-        if (!self::isOptionalText($title) || !self::isOptionalText($artworkUrl)) {
-            return null;
-        }
-        if (!self::isDuration($durationSeconds) || $chapters === null) {
+        if ($chapters === null) {
             return null;
         }
 
-        return new self($title, $durationSeconds, $chapters, $artworkUrl);
+        return new self(
+            $stored['title'],
+            $stored['durationSeconds'],
+            $chapters,
+            $stored['artworkUrl'],
+            $stored['description'],
+            $stored['channel'],
+            $stored['publishedAt'] === null ? null : new \DateTimeImmutable('@' . $stored['publishedAt']),
+        );
     }
 
     /** @param array<mixed> $stored */
     private static function hasEveryKey(array $stored): bool
     {
-        return \array_key_exists('title', $stored)
-            && \array_key_exists('durationSeconds', $stored)
-            && \array_key_exists('chapters', $stored)
-            && \array_key_exists('artworkUrl', $stored);
+        return array_diff(self::CACHE_KEYS, array_keys($stored)) === [];
+    }
+
+    /**
+     * @param array<mixed> $stored
+     *
+     * @phpstan-assert-if-true array{title: string|null, durationSeconds: int|null, chapters: mixed,
+     *   artworkUrl: string|null, description: string, channel: string|null, publishedAt: int|null} $stored
+     */
+    private static function holdsValidValues(array $stored): bool
+    {
+        return self::isOptionalText($stored['title'])
+            && self::isDuration($stored['durationSeconds'])
+            && self::isOptionalText($stored['artworkUrl'])
+            && \is_string($stored['description'])
+            && self::isOptionalText($stored['channel'])
+            && ($stored['publishedAt'] === null || \is_int($stored['publishedAt']));
     }
 
     /** @phpstan-assert-if-true string|null $text */

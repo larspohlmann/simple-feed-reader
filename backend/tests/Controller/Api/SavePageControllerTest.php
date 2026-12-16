@@ -86,6 +86,18 @@ final class SavePageControllerTest extends ApiTestCase
         self::assertSame('Bare site', $origin?->title);
     }
 
+    public function testAKeptVideoKeepsItsDateAndIsListedAsNew(): void
+    {
+        $reader = $this->factory()->create('save-video@example.com');
+        $publishedAt = new \DateTimeImmutable('2025-09-23 08:30:09', new \DateTimeZone('UTC'));
+        $this->extractor->willReturn(self::buildPage()->withPublishedAt($publishedAt));
+
+        $entry = $this->requireEntry($this->savePage($reader, 'kept'));
+
+        self::assertSame('2025-09-23 08:30:09', $entry->getPublishedAt()?->format('Y-m-d H:i:s'));
+        self::assertGreaterThan($publishedAt, $entry->getEffectiveDate());
+    }
+
     public function testAPageWithoutAnyNameIsNamedByItsAddress(): void
     {
         $reader = $this->factory()->create('save-nameless@example.com');

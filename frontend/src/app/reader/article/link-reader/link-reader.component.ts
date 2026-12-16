@@ -20,6 +20,7 @@ import { noAutoplayRegion, provideArticlePage } from '../article-page/provide-ar
 import { LinkArticleSource } from './link-article-source.service';
 import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { LinkCardDto } from '../../link-card/link-card';
+import { relativeTime } from '../../format';
 import { SignedUrl, sameSignedUrl } from '../../query/link-param';
 import { OpenLinkTitle } from '../../shell/open-link-title';
 import { ArticleSummaryActions } from '../summary/article-summary-actions';
@@ -29,6 +30,7 @@ import { RelatedArticles } from '../related-articles/related-articles';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
 import { PageArticleSwap } from '../../shell/page-article-swap.service';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
@@ -76,6 +78,11 @@ export class LinkReaderComponent implements OnChanges {
   protected readonly savingMark = computed(() => {
     const save = this.swap.saving();
     return save?.url === this.target().url ? save.mark : null;
+  });
+  private readonly language = inject(LanguageService);
+  protected readonly published = computed(() => {
+    const publishedAt = this.source.publishedAt();
+    return publishedAt === null ? null : relativeTime(publishedAt, this.language.lang());
   });
   private readonly offline = injectOffline();
   private readonly shownLink = computed(() => this.target(), { equal: sameSignedUrl });

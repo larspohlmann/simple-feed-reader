@@ -21,7 +21,12 @@
       <span class="txt">{{ button.labelKey | transloco }}</span>
     </button>
   }
-  <span pageByline>{{ source.nameplate() }}</span>
+  <ng-container pageByline>
+    {{ source.nameplate() }}
+    @if (published(); as when) {
+      · {{ when }}
+    }
+  </ng-container>
   <app-related-articles-link pageMetaTail />
   @if (summary.linkShown()) {
     <div pageHead class="summary-row"><app-summary-link /></div>

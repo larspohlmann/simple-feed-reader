@@ -36,6 +36,7 @@ export class LinkArticleSource implements ArticlePageSource {
   readonly titleHidden = signal(false).asReadonly();
   readonly nameplate = computed(() => this.card()?.siteName ?? this.article()?.siteName ?? '');
   readonly favicon = signal<ArticlePageFavicon | null>(null).asReadonly();
+  readonly publishedAt = computed(() => this.article()?.publishedAt ?? null);
   readonly url = computed(
     () => this.card()?.url ?? this.article()?.url ?? this.load.failure()?.url ?? null,
   );

@@ -63,7 +63,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         self::assertSame(
             [
                 'status', 'url', 'title', 'byline', 'siteName', 'siteIconUrl', 'contentHtml', 'excerpt', 'paywalled',
-                'originalHero', 'extractedAt', 'aiSummary',
+                'originalHero', 'publishedAt', 'extractedAt', 'aiSummary',
             ],
             array_keys($this->payload($client)),
         );

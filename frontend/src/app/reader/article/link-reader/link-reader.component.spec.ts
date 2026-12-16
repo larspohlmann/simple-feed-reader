@@ -59,6 +59,15 @@ const linkedPageFailure = aReaderFailure({
   detail: 'HTTP 503',
 });
 
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString();
+}
+
+function metaOf(fixture: ComponentFixture<unknown>): string {
+  const meta = (fixture.nativeElement as HTMLElement).querySelector('.meta');
+  return meta?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+}
+
 /** Link readers in page layers, as the shell stacks them. */
 @Component({
   imports: [LinkReaderComponent, PageLayerDirective],
@@ -347,6 +356,22 @@ describe('LinkReaderComponent', () => {
       restack(fixture, THIRD_LINK);
       expect(tabTitle()).toBe('The extracted story');
     });
+  });
+
+  it('names the channel and the age of an opened video', () => {
+    const fixture = mount(null);
+
+    reply(fixture, { ...linkedPage, siteName: 'Spice Eats', publishedAt: daysAgo(400) });
+
+    expect(metaOf(fixture)).toMatch(/^Spice Eats · 400 days ago/);
+  });
+
+  it('shows no age for a page without a date', () => {
+    const fixture = mount(null);
+
+    reply(fixture, linkedPage);
+
+    expect(metaOf(fixture)).toMatch(/^News · Open original/);
   });
 
   it('reloads the open link from the toolbar', () => {

@@ -73,6 +73,20 @@ final class EmbedDetailsTest extends TestCase
         self::assertCount(3, $details->chapters);
     }
 
+    public function testWhatTheProviderTellsAboutTheEmbedTravelsWithTheChapters(): void
+    {
+        $publishedAt = new \DateTimeImmutable('2025-09-23T08:30:09Z');
+        $source = new CountingSource(
+            new EmbedDescriptionModel('A mix', null, self::TRACKLIST, null, 'A channel', $publishedAt),
+        );
+
+        $details = $this->details($source, CountingSource::describing(''))->fetchDetails($this->youTube());
+
+        self::assertSame(self::TRACKLIST, $details->description);
+        self::assertSame('A channel', $details->channel);
+        self::assertSame($publishedAt, $details->publishedAt);
+    }
+
     public function testAChapterStartingAtOrPastTheEndIsDropped(): void
     {
         $source = new CountingSource(new EmbedDescriptionModel(null, 465, self::TRACKLIST, null));

@@ -13,7 +13,15 @@ final class EmbedDetailsModelTest extends TestCase
 {
     public function testTheCacheEntryNamesEveryField(): void
     {
-        $details = new EmbedDetailsModel('A mix', 4964, [new EntryChapter(0, 'Intro')], 'https://art.test/a.jpg');
+        $details = new EmbedDetailsModel(
+            'A mix',
+            4964,
+            [new EntryChapter(0, 'Intro')],
+            'https://art.test/a.jpg',
+            '0:00 Intro',
+            'A channel',
+            new \DateTimeImmutable('2025-09-23T08:30:09Z'),
+        );
 
         self::assertSame(
             [
@@ -21,6 +29,9 @@ final class EmbedDetailsModelTest extends TestCase
                 'durationSeconds' => 4964,
                 'chapters' => [['startSeconds' => 0, 'title' => 'Intro']],
                 'artworkUrl' => 'https://art.test/a.jpg',
+                'description' => '0:00 Intro',
+                'channel' => 'A channel',
+                'publishedAt' => 1758616209,
             ],
             $details->toCacheEntry(),
         );
@@ -36,7 +47,10 @@ final class EmbedDetailsModelTest extends TestCase
     public static function roundTrips(): iterable
     {
         $chapters = [new EntryChapter(0, 'A'), new EntryChapter(9, 'B')];
-        yield 'everything' => [new EmbedDetailsModel('A mix', 4964, $chapters, 'https://art.test/a.jpg')];
+        $publishedAt = new \DateTimeImmutable('2025-09-23T08:30:09Z');
+        yield 'everything' => [
+            new EmbedDetailsModel('A mix', 4964, $chapters, 'https://art.test/a.jpg', 'About', 'Ch', $publishedAt),
+        ];
         yield 'nothing known' => [new EmbedDetailsModel(null, null, [], null)];
         yield 'a title only' => [new EmbedDetailsModel('A track', null, [], null)];
         yield 'artwork only' => [new EmbedDetailsModel(null, null, [], 'https://art.test/a.jpg')];
@@ -52,7 +66,21 @@ final class EmbedDetailsModelTest extends TestCase
     public static function malformedEntries(): iterable
     {
         $chapters = [['startSeconds' => 0, 'title' => 'Intro']];
-        $valid = ['title' => 'x', 'durationSeconds' => 1, 'chapters' => $chapters, 'artworkUrl' => null];
+        $valid = [
+            'title' => 'x',
+            'durationSeconds' => 1,
+            'chapters' => $chapters,
+            'artworkUrl' => null,
+            'description' => '',
+            'channel' => null,
+            'publishedAt' => null,
+        ];
+        yield 'no description key, as cached before #3010' => [array_diff_key($valid, ['description' => true])];
+        yield 'no channel key' => [array_diff_key($valid, ['channel' => true])];
+        yield 'no date key' => [array_diff_key($valid, ['publishedAt' => true])];
+        yield 'no description' => [['description' => null] + $valid];
+        yield 'a channel not a string' => [['channel' => 5] + $valid];
+        yield 'a date not a timestamp' => [['publishedAt' => '2025-09-23'] + $valid];
         yield 'not an array' => ['garbage'];
         yield 'a bare chapter list' => [$chapters];
         yield 'no chapters key' => [array_diff_key($valid, ['chapters' => true])];

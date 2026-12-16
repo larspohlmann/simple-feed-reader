@@ -49,6 +49,7 @@ final readonly class SavedPageFactory
             $this->urlNormalizer->hash($url),
         );
         $entry->setAuthor(new EntryAuthor(self::cut($page->byline, self::AUTHOR_MAX)));
+        $entry->setPublishedAt($page->publishedAt);
         $entry->recordText($this->buildText($page));
         $imageUrl = $page->preview?->imageUrl;
         $this->imageWriter->writeOrMarkNone($entry, $imageUrl === null ? null : new DeclaredImageModel($imageUrl));
