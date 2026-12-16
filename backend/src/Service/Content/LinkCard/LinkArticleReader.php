@@ -19,8 +19,9 @@ use App\Service\Ingestion\Language\PreviewLanguage;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Opens a shared link's article and refreshes its stored row from the page just read. Only an ok extraction
- * refreshes, so a consent wall or a bot challenge, which fail, never replace a good preview; no row is created.
+ * Opens a shared link's article and stores its row from the page just read: refreshed when there is one, created under
+ * the opened address when a page was opened without a link card. Only an ok extraction writes, so a consent wall or a
+ * bot challenge, which fail, never replace a good preview.
  * A video page opens as its provider's player, with the stored card's text, and leaves its row alone.
  */
 final readonly class LinkArticleReader
@@ -46,7 +47,9 @@ final readonly class LinkArticleReader
             return $result;
         }
         $link = $this->linkWriter->existing($url);
-        if ($link !== null) {
+        if ($link === null) {
+            $this->store($url, $result->preview);
+        } else {
             $this->refresh($link, $result->preview);
         }
 
@@ -75,6 +78,15 @@ final readonly class LinkArticleReader
                 . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...)))),
             excerpt: $description,
         );
+    }
+
+    private function store(string $url, PagePreviewModel $preview): void
+    {
+        $card = StorableLinkCard::fromCard($preview->card()->withUrl($url));
+        if ($card === null) {
+            return;
+        }
+        $this->linkWriter->ensureLink($card, $preview->language);
     }
 
     private function refresh(SharedLink $link, PagePreviewModel $preview): void

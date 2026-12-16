@@ -163,13 +163,79 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertSame('First', $this->storedRow()->preview()->title);
     }
 
-    public function testAUrlWithoutARowCreatesNone(): void
+    public function testAnOkExtractionStoresARowForAnUnknownPage(): void
     {
         $this->extractor->willReturn(self::ok(self::preview('Fresh', FeedLanguage::French)));
 
         $result = $this->reader()->extract(self::URL);
 
         self::assertTrue($result->ok);
+        self::assertEquals(1, $this->countRows());
+        $row = $this->storedRow();
+        self::assertEquals(
+            new LinkCardContent(self::URL, 'Fresh', 'Now said', 'https://example.com/i.jpg', 'Example'),
+            $row->preview(),
+        );
+        self::assertSame(FeedLanguage::French, $row->getLanguage());
+        self::assertSame(LanguageSource::Stated, $row->getLanguageSource());
+    }
+
+    public function testTheNewRowIsFoundUnderTheOpenedAddress(): void
+    {
+        $preview = new PagePreviewModel('https://landing.example/b', 'Fresh', null, null, 'Landing', null);
+        $this->extractor->willReturn(self::ok($preview));
+
+        $this->reader()->extract(self::URL);
+
+        self::assertSame(self::URL, $this->storedRow()->preview()->url);
+        self::assertSame('Landing', $this->storedRow()->preview()->siteName);
+        self::assertEquals(1, $this->countRows());
+    }
+
+    public function testATrackedAddressStoresTheRowWithoutTracking(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+
+        $this->reader()->extract(self::URL . '?utm_source=share');
+
+        self::assertSame(self::URL, $this->storedRow()->preview()->url);
+        self::assertEquals(1, $this->countRows());
+    }
+
+    public function testOpeningTwiceKeepsOneRow(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+
+        $this->reader()->extract(self::URL);
+        $this->reader()->extract(self::URL . '?utm_source=share');
+
+        self::assertEquals(1, $this->countRows());
+    }
+
+    public function testAFailedExtractionStoresNoRow(): void
+    {
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::URL, ExtractionFailure::Fetch, 'HTTP 403'));
+
+        $this->reader()->extract(self::URL);
+
+        self::assertEquals(0, $this->countRows());
+    }
+
+    public function testAPlayerPageStoresNoRow(): void
+    {
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
+
+        $this->reader()->extract(self::WATCH);
+
+        self::assertEquals(0, $this->countRows());
+    }
+
+    public function testAPreviewWithoutATitleStoresNoRow(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('  ', FeedLanguage::French)));
+
+        $this->reader()->extract(self::URL);
+
         self::assertEquals(0, $this->countRows());
     }
 

@@ -7,6 +7,7 @@ namespace App\Tests\Controller\Api;
 use App\Entity\LinkCardContent;
 use App\Entity\User;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
+use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ReaderEndpointFixtures;
 use App\Tests\Support\RecommendationRunFixtures;
@@ -53,6 +54,31 @@ final class LinkSummaryControllerTest extends ApiTestCase
 
         $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
         self::assertSame('summary_link_not_found', $this->payload($this->client)['type']);
+    }
+
+    public function testAPageOpenedWithoutALinkCardCanBeSummarised(): void
+    {
+        $url = 'https://example.com/opened-by-hand';
+        $this->installFake()->willReturn(ExtractionResultModel::ok(
+            url: $url,
+            title: 'Extracted',
+            byline: null,
+            siteName: 'Example',
+            contentHtml: '<p>Body</p>',
+            excerpt: null,
+            preview: new PagePreviewModel($url, 'Opened', null, null, 'Example', null),
+        ));
+        $this->client->request(
+            'GET',
+            '/api/reader?' . http_build_query(['url' => $url, 'token' => $this->readerTokenFor($url)]),
+            server: $this->bearerFor($this->user),
+        );
+        self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
+        $this->chat()->queueContent('A summary.');
+
+        $this->requestSummary($url, $this->readerTokenFor($url));
+
+        self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
     }
 
     public function testStreamsTheSummaryAndTheReaderThenCarriesIt(): void
