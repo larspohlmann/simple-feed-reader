@@ -30,7 +30,7 @@ export abstract class FramePlayback implements PlaybackElement {
   private paused = true;
   private failed = false;
   private startAt: number | null = null;
-  private startedFrom: number | null = null;
+  private placeSentToStart: number | null = null;
 
   private readonly onMessage = (event: MessageEvent): void => {
     if (!this.frame || event.origin !== this.origin) return;
@@ -199,7 +199,6 @@ export abstract class FramePlayback implements PlaybackElement {
     this.emit('pause');
   }
 
-  /** The browser refused the start for want of a press. */
   protected reportBlocked(): void {
     this.reportPaused();
     this.emit('blocked');
@@ -233,15 +232,14 @@ export abstract class FramePlayback implements PlaybackElement {
   }
 
   private startFromHeldPosition(): void {
-    this.startedFrom = this.startAt;
+    this.placeSentToStart = this.startAt;
     this.start(this.startAt);
   }
 
-  /** A place set after the start was asked for: no provider seeks reliably before it plays. */
   private seekToLatePlace(): void {
     const place = this.startAt;
     this.startAt = null;
-    if (place && place !== this.startedFrom) this.seekTo(place);
+    if (place && place !== this.placeSentToStart) this.seekTo(place);
   }
 
   private resetState(): void {
@@ -254,7 +252,7 @@ export abstract class FramePlayback implements PlaybackElement {
     this.paused = true;
     this.failed = false;
     this.startAt = null;
-    this.startedFrom = null;
+    this.placeSentToStart = null;
   }
 
   private hasLength(): boolean {

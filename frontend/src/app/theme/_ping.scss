@@ -1,7 +1,4 @@
-// The app's one "look here" motion (unsaved changes, a player waiting for a press): a ring that spreads and fades.
-@mixin ring($reach: var(--space-2)) {
-  --ping-reach: #{$reach};
-
+@mixin ring {
   animation: ping 1.6s ease-out infinite;
 }
 
@@ -12,7 +9,7 @@
     }
 
     100% {
-      box-shadow: 0 0 0 var(--ping-reach) transparent;
+      box-shadow: 0 0 0 var(--space-2) transparent;
     }
   }
 }

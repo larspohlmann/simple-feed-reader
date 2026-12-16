@@ -28,6 +28,7 @@ import { reflectInMediaSession } from './audio/media-session-reflection';
 import { PlaybackRate } from './audio/playback-rate';
 import { RESTART_THRESHOLD_SECONDS, TrackChapters } from './audio/track-chapters';
 import { PlaybackPosition } from './chapters/chapter-player';
+import { isRefusal } from './media/autoplay/playback-refusal';
 
 export type { AudioTrack, AudioTrackEntry, TrackDetails } from './audio/audio-track';
 
@@ -46,10 +47,6 @@ export const FRAME_PLAYBACK_FACTORY = new InjectionToken<FramePlaybackFactory>(
 /** Jump size for the skip controls and the OS seek keys (#915). */
 export const SKIP_SECONDS = 15;
 export { RESTART_THRESHOLD_SECONDS };
-
-function isRefusedWithoutPress(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'NotAllowedError';
-}
 
 /**
  * The reader's single audio player. It owns its playback elements in code, never
@@ -98,7 +95,6 @@ export class AudioPlayerService {
   readonly hasPrevious = computed(() => this.index() > 0);
   readonly hasNext = computed(() => this.index() < this.tracks().length - 1);
   readonly playing = this._playing.asReadonly();
-  /** The browser refused to start the current track without a press. */
   readonly needsPress = this._needsPress.asReadonly();
   readonly position = this._position.asReadonly();
   readonly duration = this._duration.asReadonly();
@@ -283,7 +279,7 @@ export class AudioPlayerService {
     if (this.element.error) this.reloadAtPosition();
     const element = this.element;
     void element.play().catch((error: unknown) => {
-      if (element === this.element && isRefusedWithoutPress(error)) this._needsPress.set(true);
+      if (element === this.element && isRefusal(error)) this._needsPress.set(true);
     });
   }
 
