@@ -197,10 +197,10 @@ final class OpenedPagePrivacyTest extends ApiTestCase
     private function read(User $reader, string $url, ExtractionResultModel $result): void
     {
         $this->extractor->willReturn($result);
-        $this->client->request(
-            'GET',
-            '/api/reader?' . http_build_query(['url' => $url, 'token' => $this->readerTokenFor($url)]),
-            server: $this->bearerFor($reader),
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($reader),
+            ['url' => $url, 'token' => $this->readerTokenFor($url)],
         );
     }
 

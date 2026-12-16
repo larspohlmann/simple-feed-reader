@@ -39,7 +39,7 @@ async function stubOpenedPage(page: Page): Promise<string[]> {
     asked.push((route.request().postDataJSON() as { url: string }).url);
     return route.fulfill({ json: OPENED });
   });
-  await page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: OPENED_PAGE }));
+  await page.route('**/api/reader', (route) => route.fulfill({ json: OPENED_PAGE }));
   return asked;
 }
 

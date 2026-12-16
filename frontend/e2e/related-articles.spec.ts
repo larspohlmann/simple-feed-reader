@@ -134,7 +134,7 @@ async function stubArticles(page: Page, stories: StubbedStories = {}): Promise<v
 }
 
 function stubLinkedPage(page: Page): Promise<unknown> {
-  return page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: LINKED_PAGE }));
+  return page.route('**/api/reader', (route) => route.fulfill({ json: LINKED_PAGE }));
 }
 
 interface ReaderOptions extends StubbedStories {

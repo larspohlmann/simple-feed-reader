@@ -85,11 +85,7 @@ final class OpenUrlControllerTest extends ApiTestCase
         self::assertSame($url, $link['url']);
         self::assertSame($this->readerTokenFor($url), $link['readerToken']);
 
-        $client->request(
-            'GET',
-            '/api/reader?' . http_build_query(['url' => $link['url'], 'token' => $link['readerToken']]),
-            server: $headers,
-        );
+        $this->postToReader($client, $headers, ['url' => $link['url'], 'token' => $link['readerToken']]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
     }
 

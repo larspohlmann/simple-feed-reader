@@ -683,19 +683,19 @@ describe('ReaderApi', () => {
     expect(received).toEqual({ entryId: 12, link: null });
   });
 
-  it('GETs reader content for a signed url', () => {
+  it('POSTs a signed url for its reader content, none of it in the address', () => {
     let received: ReaderContent | undefined;
     api
       .signedReaderContent({ url: 'https://news.test/a?b=1', token: A_READER_TOKEN })
       .subscribe((content) => (received = content));
 
-    const testRequest = ctrl.expectOne(
-      (request) =>
-        request.url === 'https://api.test/api/reader' &&
-        request.params.get('url') === 'https://news.test/a?b=1' &&
-        request.params.get('token') === A_READER_TOKEN,
-    );
-    expect(testRequest.request.method).toBe('GET');
+    const testRequest = ctrl.expectOne((request) => request.url === 'https://api.test/api/reader');
+    expect(testRequest.request.urlWithParams).toBe('https://api.test/api/reader');
+    expect(testRequest.request.method).toBe('POST');
+    expect(testRequest.request.body).toEqual({
+      url: 'https://news.test/a?b=1',
+      token: A_READER_TOKEN,
+    });
     testRequest.flush({
       status: 'failed',
       url: null,

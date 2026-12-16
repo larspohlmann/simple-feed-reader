@@ -82,10 +82,10 @@ final class SharedSiteIconTest extends ApiTestCase
 
     private function openAddress(User $reader, string $url): void
     {
-        $this->client->request(
-            'GET',
-            '/api/reader?' . http_build_query(['url' => $url, 'token' => $this->readerTokenFor($url)]),
-            server: $this->bearerFor($reader),
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($reader),
+            ['url' => $url, 'token' => $this->readerTokenFor($url)],
         );
         $this->assertReadWithItsIcon();
     }

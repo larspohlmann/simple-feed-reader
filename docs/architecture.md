@@ -182,8 +182,13 @@ A candidate without `preview` or `noPreviewReason` is previewed on demand with `
 `POST /api/reader/open` with `{"url": …}` (a bare host gets `https://`) answers what to open and fetches nothing, so it
 has no limiter of its own. Exactly one of the two fields is set: `{"entryId": 12, "link": null}` when the user
 subscribes to a feed carrying that address (the newest copy), else `{"entryId": null, "link": {"url", "readerToken"}}`,
-the address signed as entered. Open the entry as any list entry, or pass the link's `url` and `readerToken` to
-`GET /api/reader`, which keeps the per-user limit. A refused address is a `422` problem with `errors.url`.
+the address signed as entered. Open the entry as any list entry, or load the link as below. A refused address is a
+`422` problem with `errors.url`.
+
+`POST /api/reader` with `{"url": …, "token": <readerToken>}` reads the page behind an opened address or a link card. It
+is a POST so that the address stays out of the web server's access log; there is no GET. `"for": "offline"` counts the
+request against the limit for offline downloads instead of the one for reading; any other value is a `422`. A token that
+does not belong to the URL is a `404`.
 
 An address can carry a private token anywhere, so reading a page writes `opened_page`, a row of that user alone, and
 never creates a `shared_link`. Only a link card with exactly that address is refreshed. The AI summary hangs on the

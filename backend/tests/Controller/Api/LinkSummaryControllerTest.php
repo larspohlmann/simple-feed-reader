@@ -69,10 +69,10 @@ final class LinkSummaryControllerTest extends ApiTestCase
             excerpt: null,
             preview: new PagePreviewModel($url, 'Opened', null, null, 'Example', null),
         ));
-        $this->client->request(
-            'GET',
-            '/api/reader?' . http_build_query(['url' => $url, 'token' => $this->readerTokenFor($url)]),
-            server: $this->bearerFor($this->user),
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($this->user),
+            ['url' => $url, 'token' => $this->readerTokenFor($url)],
         );
         self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
         $this->chat()->queueContent('A summary.');
@@ -105,10 +105,10 @@ final class LinkSummaryControllerTest extends ApiTestCase
             contentHtml: '<p>Body</p>',
             excerpt: null,
         ));
-        $this->client->request(
-            'GET',
-            '/api/reader?' . http_build_query(['url' => self::URL, 'token' => $this->readerTokenFor(self::URL)]),
-            server: $this->bearerFor($this->user),
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($this->user),
+            ['url' => self::URL, 'token' => $this->readerTokenFor(self::URL)],
         );
         $summary = $this->payload($this->client)['aiSummary'];
         self::assertIsArray($summary);

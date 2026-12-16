@@ -193,8 +193,9 @@ export class ReaderApi {
   }
 
   signedReaderContent(target: SignedUrl): Observable<ReaderContent> {
-    return this.http.get<ReaderContent>(`${this.base}/api/reader`, {
-      params: { url: target.url, token: target.token },
+    return this.http.post<ReaderContent>(`${this.base}/api/reader`, {
+      url: target.url,
+      token: target.token,
     });
   }
 
