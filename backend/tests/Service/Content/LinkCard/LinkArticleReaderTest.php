@@ -212,6 +212,38 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertEquals(1, $this->countRows());
     }
 
+    public function testAFragmentIsNotStoredWithTheOpenedAddress(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+
+        $this->reader()->extract(self::URL . '#private-fragment');
+
+        self::assertSame(self::URL, $this->storedRow()->preview()->url);
+    }
+
+    public function testTheSameAddressWithAFragmentFindsTheRow(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+        $this->reader()->extract(self::URL);
+        $this->extractor->willReturn(self::ok(self::preview('Fresher', null)));
+
+        $this->reader()->extract(self::URL . '#section');
+
+        self::assertEquals(1, $this->countRows());
+        self::assertSame('Fresher', $this->storedRow()->preview()->title);
+    }
+
+    public function testALaterWriterOfThePlainAddressGetsThePlainAddress(): void
+    {
+        $this->extractor->willReturn(self::ok(self::preview('Fresh', null)));
+        $this->reader()->extract(self::URL . '#private-fragment');
+
+        $link = PostEnrichers::sharedLinkWriter($this->entityManager)
+            ->ensureLink(new LinkCardContent(self::URL, 'Feed card', null, null, 'Feed'), null);
+
+        self::assertSame(self::URL, $link->preview()->url);
+    }
+
     public function testAFailedExtractionStoresNoRow(): void
     {
         $this->extractor->willReturn(ExtractionResultModel::failed(self::URL, ExtractionFailure::Fetch, 'HTTP 403'));

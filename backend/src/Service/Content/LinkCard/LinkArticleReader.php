@@ -15,6 +15,7 @@ use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Text\Support\HtmlEscape;
 use App\Service\Foundation\Text\Support\ParagraphedText;
+use App\Service\Foundation\Url\Support\FragmentFreeUrl;
 use App\Service\Ingestion\Language\PreviewLanguage;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -82,7 +83,7 @@ final readonly class LinkArticleReader
 
     private function store(string $url, PagePreviewModel $preview): void
     {
-        $card = StorableLinkCard::fromCard($preview->card()->withUrl($url));
+        $card = StorableLinkCard::fromCard($preview->card()->withUrl(FragmentFreeUrl::stripFragment($url)));
         if ($card === null) {
             return;
         }
