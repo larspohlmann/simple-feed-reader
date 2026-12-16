@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Content\Reader\Media\EmbedProvider;
 
+use App\Service\Content\Chapter\Model\ChapteredEmbed;
+use App\Service\Content\Chapter\Model\EmbedAddressModel;
 use App\Service\Content\Reader\Media\Model\EmbedFrameModel;
 use App\Service\Content\Reader\Media\Model\EmbedKind;
 use App\Service\Content\Reader\Media\Model\EmbedShape;
@@ -27,7 +29,12 @@ final readonly class YouTubeEmbedProvider implements EmbedProviderInterface
             return null;
         }
 
-        return new EmbedTargetModel($video->playerUrl(), $video->posterUrl(), self::LABEL);
+        return new EmbedTargetModel(
+            $video->playerUrl(),
+            $video->posterUrl(),
+            self::LABEL,
+            new EmbedAddressModel(ChapteredEmbed::YouTube, $video->id),
+        );
     }
 
     public function frames(): array

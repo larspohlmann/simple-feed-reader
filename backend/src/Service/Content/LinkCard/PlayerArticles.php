@@ -6,17 +6,17 @@ namespace App\Service\Content\LinkCard;
 
 use App\Service\Content\Chapter\EmbedDetails;
 use App\Service\Content\Chapter\Exception\EmbedDescriptionUnreachableException;
-use App\Service\Content\Chapter\Model\ChapteredEmbed;
-use App\Service\Content\Chapter\Model\EmbedAddressModel;
 use App\Service\Content\Chapter\Model\EmbedDetailsModel;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Media\MediaMarkup;
+use App\Service\Content\Reader\Media\Model\EmbedTargetModel;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
+use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Text\Support\LinkedPlainText;
-use App\Service\Foundation\Url\Support\YouTubeUrl;
+use App\Service\Outbound\Fetch\Support\HostKey;
 
-/** A player page as an article: the provider's player, with what YouTube or else the stored card tells about it. */
+/** A player page as an article: the provider's player, with what the provider or else the stored card tells about it. */
 final readonly class PlayerArticles
 {
     public function __construct(
@@ -35,29 +35,38 @@ final readonly class PlayerArticles
         if ($target === null) {
             return null;
         }
-        $video = $this->findVideo($url);
+        $details = $this->findDetails($target);
         $card = $this->linkWriter->existing($url)?->preview();
-        $description = self::pickText($video?->description, $card?->description);
+        $description = self::pickText($details?->description, $card?->description);
+        $title = self::pickText($details?->title, $card?->title) ?? $target->label;
+        $siteName = self::pickText($details?->channel, $card?->siteName) ?? HostKey::forUrl($url);
         $contentHtml = $this->markup->embedLinkHtml($target) . LinkedPlainText::asHtml($description ?? '');
 
         return ExtractionResultModel::ok(
             url: $url,
-            title: self::pickText($video?->title, $card?->title) ?? $target->label,
+            title: $title,
             byline: null,
-            siteName: self::pickText($video?->channel, $card?->siteName),
+            siteName: $siteName,
             contentHtml: (string) $this->sanitizer->sanitize($contentHtml),
             excerpt: $description,
-        )->withPublishedAt($video?->publishedAt);
+            preview: new PagePreviewModel(
+                url: $url,
+                title: $title,
+                description: $description,
+                imageUrl: $target->posterUrl ?? $details?->artworkUrl,
+                siteName: $siteName,
+                language: null,
+            ),
+        )->withPublishedAt($details?->publishedAt);
     }
 
-    private function findVideo(string $url): ?EmbedDetailsModel
+    private function findDetails(EmbedTargetModel $target): ?EmbedDetailsModel
     {
-        $video = YouTubeUrl::video($url);
-        if ($video === null) {
+        if ($target->details === null) {
             return null;
         }
         try {
-            return $this->embedDetails->fetchDetails(new EmbedAddressModel(ChapteredEmbed::YouTube, $video->id));
+            return $this->embedDetails->fetchDetails($target->details);
         } catch (EmbedDescriptionUnreachableException) {
             return null;
         }
