@@ -234,6 +234,13 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }
 
+    public function testALinksArticlesRequireAuthentication(): void
+    {
+        $this->postLink(['url' => self::LINK]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
     private function signInAsOwner(string $email): User
     {
         $reader = $this->signIn($this->client, $email);

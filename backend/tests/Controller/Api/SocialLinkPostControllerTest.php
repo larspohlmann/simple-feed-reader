@@ -283,6 +283,22 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         self::assertSame($chosen->requireId(), $this->payload($client)['accountId']);
     }
 
+    public function testTheLinkComposerRefusesAnAccountIdThatIsNoNumber(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, 'link-composer-account-id@example.test');
+        $this->mastodonAccountOf($user);
+
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'mastodon', ...self::ARTICLE, 'accountId' => 'abc'],
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([], $this->http->requests);
+    }
+
     /** @param array<string, string> $network */
     #[DataProvider('missingNetworks')]
     public function testTheLinkComposerAndALinkPostNeedAKnownNetwork(array $network): void
