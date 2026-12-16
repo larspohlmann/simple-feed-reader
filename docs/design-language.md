@@ -2531,6 +2531,9 @@ restored with the playlist; every surface reads the current one from
   chapter list under the extras, toggled by the strip's title and its own
   heading. It opens by itself only for the only queued track; a longer queue
   starts with it closed (#1821).
+  On a phone the closed chapter and playlist cards fit the first screen (#3022):
+  `--closed-cards` reserves their height and the artwork gives up the room, down
+  to its minimum.
 - **Queue:** a chaptered row shows its count after the duration and a chevron
   that expands `<app-audio-chapters class="nested">` inside the same draggable
   row; every row, the playing one too, starts closed, so the chapters never
