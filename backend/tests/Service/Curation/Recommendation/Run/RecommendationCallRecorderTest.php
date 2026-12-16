@@ -29,6 +29,7 @@ use App\Service\Curation\Recommendation\Run\Model\CallProgressModel;
 use App\Service\Curation\Recommendation\Run\Model\CallSlotModel;
 use App\Service\Curation\Recommendation\Run\RecommendationCallRecorder;
 use App\Tests\DbTestCase;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -303,7 +304,9 @@ final class RecommendationCallRecorderTest extends DbTestCase
 
     public function testSummaryRunCallsLogAndBillTheSummaryRun(): void
     {
-        $summaryRun = new SummaryRun($this->user, null, new \DateTimeImmutable('2026-12-12T09:00:00Z'));
+        $createdAt = new \DateTimeImmutable('2026-12-12T09:00:00Z');
+        $target = OpenedPages::storeTarget($this->entityManager, $this->user, $createdAt);
+        $summaryRun = new SummaryRun($this->user, $target, $createdAt);
         $this->entityManager->persist($summaryRun);
         $this->entityManager->flush();
         $call = $this->recorder->beginForSummaryRun($summaryRun, $this->request([]));

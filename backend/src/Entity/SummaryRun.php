@@ -48,12 +48,12 @@ final class SummaryRun
     private ProviderUsage $providerUsage;
 
     /** @noinspection AutowireWrongClass Built with new, never autowired */
-    public function __construct(User $user, ?SummaryTarget $target, \DateTimeImmutable $createdAt)
+    public function __construct(User $user, SummaryTarget $target, \DateTimeImmutable $createdAt)
     {
         $this->user = $user;
-        $this->entry = $target?->entry();
-        $this->sharedLink = $target?->sharedLink();
-        $this->openedPage = $target?->openedPage();
+        $this->entry = $target->entry();
+        $this->sharedLink = $target->sharedLink();
+        $this->openedPage = $target->openedPage();
         $this->createdAt = $createdAt;
         $this->providerUsage = new ProviderUsage();
     }

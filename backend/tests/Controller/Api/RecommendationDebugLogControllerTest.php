@@ -17,6 +17,7 @@ use App\Enum\RecommendationEngineKind;
 use App\Enum\RunStatus;
 use App\Enum\StoryAiTask;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\RecommendationRunFixtures;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -565,7 +566,8 @@ final class RecommendationDebugLogControllerTest extends ApiTestCase
 
     private function persistSummaryRunAt(User $user, \DateTimeImmutable $createdAt): SummaryRun
     {
-        $summaryRun = new SummaryRun($user, null, $createdAt);
+        $target = OpenedPages::storeTarget($this->entityManager(), $user, $createdAt);
+        $summaryRun = new SummaryRun($user, $target, $createdAt);
         $this->entityManager()->persist($summaryRun);
 
         return $summaryRun;
