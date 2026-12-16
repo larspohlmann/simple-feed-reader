@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
+import { jwtWith } from '../../../testing/jwt-testing';
 import { ReaderLocationService } from '../../core/auth/reader-location.service';
 import { TokenStore } from '../../core/auth/token.store';
 import { OAuthCallbackComponent } from './oauth-callback.component';
@@ -78,6 +79,21 @@ describe('OAuthCallbackComponent', () => {
     // Proves the account's locale, not the cached one, drives the UI after login.
     expect(document.documentElement.lang).toBe('de');
     expect(localStorage.getItem('sfr.lang')).toBe('de');
+  });
+
+  it("does not return to another account's page after OAuth sign-in", () => {
+    const { controller, navigateByUrl } = setup({ code: 'one-time' });
+    const tokens = TestBed.inject(TokenStore);
+    tokens.set(jwtWith({ userId: 1 }));
+    TestBed.inject(ReaderLocationService).rememberAttemptedReaderUrl('/?tag=17&entry=42-example');
+    tokens.clear();
+
+    controller.expectOne(EXCHANGE).flush({ token: jwtWith({ userId: 2 }) });
+    controller
+      .expectOne('https://api.test/api/me')
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/');
   });
 
   it('restores the pending reader destination when OAuth loadMe fails', () => {

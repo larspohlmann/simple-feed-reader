@@ -55,6 +55,8 @@ installed app.
   `POST /api/reader/summary` gets the `404` of a wrong token; nothing is fetched and no row is written. A link card's
   token stays valid for every user, because cards and their cached list pages are shared. A check accepts the URL's card
   token or the caller's own. The two kinds are signed with separate keys, so neither can be passed off as the other.
+- **Returning after a sign-in.** When a session ends, the address to return to is kept with its account, and another
+  account signing in next does not get it. An address opened signed out goes to whoever signs in.
 - **Link cards.** A `shared_link` row is refreshed only when its address is exactly the opened one. Any other spelling
   (other tracking parameters, a fragment) is an opened page.
 - **AI summary.** It hangs on the user's `opened_page` row, or on the link card when the opened address is exactly the

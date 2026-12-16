@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subject } from 'rxjs';
+import { jwtWith } from '../../../testing/jwt-testing';
+import { TokenStore } from './token.store';
 import { ReaderLocationService } from './reader-location.service';
 
 describe('ReaderLocationService', () => {
@@ -9,6 +11,7 @@ describe('ReaderLocationService', () => {
   const build = (): ReaderLocationService => TestBed.inject(ReaderLocationService);
 
   beforeEach(() => {
+    localStorage.clear();
     sessionStorage.clear();
     events = new Subject<unknown>();
     TestBed.configureTestingModule({
@@ -31,9 +34,16 @@ describe('ReaderLocationService', () => {
     expect(restored.consumeSignInReturnUrl()).toBe('/?tag=17&entry=42-example#comments');
   });
 
+  it('discards an address stored before it named its account', () => {
+    sessionStorage.setItem('sfr.reader-location.sign-in-return', '/?tag=17');
+
+    expect(build().consumeSignInReturnUrl()).toBe('/');
+  });
+
   it('discards invalid stored URLs after a reload', () => {
-    sessionStorage.setItem('sfr.reader-location.current', 'https://example.test');
-    sessionStorage.setItem('sfr.reader-location.sign-in-return', '/settings/organise');
+    const stored = (url: string): string => JSON.stringify({ url, userId: null });
+    sessionStorage.setItem('sfr.reader-location.current', stored('https://example.test'));
+    sessionStorage.setItem('sfr.reader-location.sign-in-return', stored('/settings/organise'));
 
     const service = build();
 
@@ -96,6 +106,84 @@ describe('ReaderLocationService', () => {
     expect(service.consumeSignInReturnUrl()).toBe(url);
   });
 
+  describe('between accounts (#2999)', () => {
+    const PAGE = '/?link=token~https://private.test/page';
+
+    const signIn = (userId: number): void => TestBed.inject(TokenStore).set(jwtWith({ userId }));
+    const signOut = (): void => TestBed.inject(TokenStore).clear();
+
+    function readAs(userId: number, url: string): ReaderLocationService {
+      const service = build();
+      signIn(userId);
+      events.next(new NavigationEnd(1, url, url));
+      return service;
+    }
+
+    it('returns the account whose session expired to its page', () => {
+      const service = readAs(1, PAGE);
+      signOut();
+      service.rememberSavedReaderUrlForSignIn();
+
+      signIn(1);
+
+      expect(service.consumeSignInReturnUrl()).toBe(PAGE);
+    });
+
+    it('drops the page when another account signs in, for good', () => {
+      const service = readAs(1, PAGE);
+      signOut();
+      service.rememberSavedReaderUrlForSignIn();
+
+      signIn(2);
+      expect(service.consumeSignInReturnUrl()).toBe('/');
+      expect(service.savedReaderUrl()).toBe('/');
+
+      signIn(1);
+      expect(service.consumeSignInReturnUrl()).toBe('/');
+    });
+
+    it('remembers the owner through a reload, as an OAuth sign-in causes', () => {
+      readAs(1, PAGE).rememberSavedReaderUrlForSignIn();
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [{ provide: Router, useValue: { events } }],
+      });
+      const restored = build();
+      signIn(2);
+
+      expect(restored.consumeSignInReturnUrl()).toBe('/');
+    });
+
+    it('keeps the owner when the browser goes back to the page signed out', () => {
+      const service = readAs(1, PAGE);
+      signOut();
+      service.rememberAttemptedReaderUrl(PAGE);
+
+      signIn(2);
+
+      expect(service.consumeSignInReturnUrl()).toBe('/');
+    });
+
+    it('hands an address opened signed out to whoever signs in', () => {
+      const service = readAs(1, PAGE);
+      signOut();
+      service.rememberAttemptedReaderUrl('/?open=https%3A%2F%2Fexample.com');
+
+      signIn(2);
+
+      expect(service.consumeSignInReturnUrl()).toBe('/?open=https%3A%2F%2Fexample.com');
+    });
+
+    it('never makes a page of the account before the destination of an expired session', () => {
+      const service = readAs(1, PAGE);
+      signIn(2);
+      service.rememberSavedReaderUrlForSignIn();
+
+      expect(service.consumeSignInReturnUrl()).toBe('/');
+    });
+  });
+
   it('clears only the pending sign-in destination', () => {
     const service = build();
     service.rememberAttemptedReaderUrl('/?tag=17');
@@ -114,6 +202,7 @@ describe('ReaderLocationService', () => {
   });
 
   it('survives unavailable session storage', () => {
+    TestBed.inject(TokenStore);
     const getItem = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage blocked');
     });
