@@ -1,11 +1,8 @@
+import { removeClipboardStub, stubClipboard } from '../../testing/clipboard-testing';
 import { canReadClipboard, readClipboardText } from './clipboard-text';
 
 describe('clipboard text', () => {
-  function stubClipboard(clipboard: Partial<Clipboard> | undefined): void {
-    Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
-  }
-
-  afterEach(() => stubClipboard(undefined));
+  afterEach(removeClipboardStub);
 
   it('can be read where the browser offers it', async () => {
     stubClipboard({ readText: () => Promise.resolve('copied') });

@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
 import { EMPTY, Observable, Subject, throwError } from 'rxjs';
+import { removeClipboardStub, stubClipboard } from '../../../testing/clipboard-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { Problem } from '../../core/problem';
 import { LayoutService } from '../layout.service';
@@ -34,12 +35,8 @@ describe('OpenUrlDialogComponent', () => {
 
   afterEach(() => {
     TestBed.inject(Dialog).closeAll();
-    stubClipboard(undefined);
+    removeClipboardStub();
   });
-
-  function stubClipboard(clipboard: Partial<Clipboard> | undefined): void {
-    Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
-  }
 
   async function mount() {
     const closed = jest.fn();
@@ -47,9 +44,11 @@ describe('OpenUrlDialogComponent', () => {
       data: { open },
     });
     ref.closed.subscribe(closed);
+    const closing = jest.spyOn(ref, 'close');
     await settle();
     const panel = document.querySelector<HTMLElement>('app-open-url-dialog')!;
     return {
+      closing,
       closed,
       panel,
       field: panel.querySelector('input')!,
@@ -122,7 +121,7 @@ describe('OpenUrlDialogComponent', () => {
     expect(readText).not.toHaveBeenCalled();
   });
 
-  it('shows a refused address at the field and stays usable', async () => {
+  it('shows a refused address at the field until the next typing, and stays usable', async () => {
     const opening = new Subject<void>();
     open.mockReturnValueOnce(opening);
     const { field, button, error, closed } = await mount();
@@ -134,32 +133,26 @@ describe('OpenUrlDialogComponent', () => {
 
     expect(error()).toBe('This is not a web address.');
     expect(closed).not.toHaveBeenCalled();
+    expect(field.readOnly).toBe(false);
+    expect(button('Open').disabled).toBe(false);
+
+    await type(field, 'nonsense.test');
+    expect(error()).toBeNull();
 
     await click(button('Open'));
     expect(open).toHaveBeenCalledTimes(2);
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('clears the error on typing', async () => {
-    const opening = new Subject<void>();
-    open.mockReturnValue(opening);
-    const { field, button, error } = await mount();
-    await type(field, 'nonsense');
-    await click(button('Open'));
-    opening.error(REFUSED);
-    await settle();
-
-    await type(field, 'nonsense.test');
-
-    expect(error()).toBeNull();
-  });
-
-  it('runs one request at a time', async () => {
+  it('runs one request at a time and holds the address still meanwhile', async () => {
     open.mockReturnValue(new Subject<void>());
     const { panel, field, button } = await mount();
     await type(field, 'news.test');
+    expect(field.readOnly).toBe(false);
     await click(button('Open'));
 
+    expect(field.readOnly).toBe(true);
+    expect(field.disabled).toBe(false);
     expect(button('Open').disabled).toBe(true);
     expect(button('Paste and open').disabled).toBe(true);
     panel.querySelector('form')!.dispatchEvent(new Event('submit'));
@@ -177,31 +170,6 @@ describe('OpenUrlDialogComponent', () => {
     await settle();
 
     expect(open).not.toHaveBeenCalled();
-  });
-
-  it('holds the address still while it opens, and frees it after a refusal', async () => {
-    const opening = new Subject<void>();
-    open.mockReturnValue(opening);
-    const { field, button } = await mount();
-    await type(field, 'nonsense');
-    expect(field.readOnly).toBe(false);
-
-    await click(button('Open'));
-    expect(field.readOnly).toBe(true);
-    expect(field.disabled).toBe(false);
-
-    opening.error(REFUSED);
-    await settle();
-    expect(field.readOnly).toBe(false);
-  });
-
-  it('holds the address still while the clipboard is read', async () => {
-    readText.mockReturnValue(new Promise(() => undefined));
-    const { field, button } = await mount();
-
-    await click(button('Paste and open'));
-
-    expect(field.readOnly).toBe(true);
   });
 
   describe('the focus after a failure', () => {
@@ -261,7 +229,7 @@ describe('OpenUrlDialogComponent', () => {
     it.each(Object.entries(closings))('by %s, it drops the answer', async (_, close) => {
       const opening = new Subject<void>();
       open.mockReturnValue(opening);
-      const { field, button, closed } = await mount();
+      const { field, button, closing, closed } = await mount();
       await type(field, 'news.test');
       await click(button('Open'));
       expect(opening.observed).toBe(true);
@@ -270,6 +238,7 @@ describe('OpenUrlDialogComponent', () => {
       await settle();
 
       expect(opening.observed).toBe(false);
+      expect(closing).toHaveBeenCalledTimes(1);
       expect(closed).toHaveBeenCalledTimes(1);
     });
 
@@ -296,22 +265,16 @@ describe('OpenUrlDialogComponent', () => {
       expect(buttonLabels('footer')).toEqual(['Cancel', 'Open']);
     });
 
-    it('reads the clipboard only on the tap', async () => {
-      const { button } = await mount();
-      expect(readText).not.toHaveBeenCalled();
-
-      await click(button('Paste and open'));
-
-      expect(readText).toHaveBeenCalledTimes(1);
-    });
-
-    it('puts the copied address in the field and opens it', async () => {
+    it('reads the clipboard only on the tap, puts the address in the field and opens it', async () => {
       readText.mockResolvedValue(' https://copied.test/page\n');
       const opening = new Subject<void>();
       open.mockReturnValue(opening);
       const { field, button, closed } = await mount();
 
+      expect(readText).not.toHaveBeenCalled();
+
       await click(button('Paste and open'));
+      expect(readText).toHaveBeenCalledTimes(1);
       expect(field.value).toBe('https://copied.test/page');
       expect(open.mock.calls).toEqual([['https://copied.test/page']]);
 
@@ -319,7 +282,7 @@ describe('OpenUrlDialogComponent', () => {
       expect(closed).toHaveBeenCalledTimes(1);
     });
 
-    it('is disabled, with Open, while the clipboard is read', async () => {
+    it('holds the buttons and the address still while the clipboard is read', async () => {
       readText.mockReturnValue(new Promise(() => undefined));
       const { field, button } = await mount();
       await type(field, 'news.test');
@@ -328,6 +291,7 @@ describe('OpenUrlDialogComponent', () => {
 
       expect(button('Paste and open').disabled).toBe(true);
       expect(button('Open').disabled).toBe(true);
+      expect(field.readOnly).toBe(true);
     });
 
     it('says so when the read is refused, and stays usable', async () => {

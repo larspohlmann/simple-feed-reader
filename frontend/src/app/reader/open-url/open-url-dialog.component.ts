@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Observable, Subscription, from } from 'rxjs';
+import { Observable, from, tap } from 'rxjs';
 import { canReadClipboard, readClipboardText } from '../../core/clipboard-text';
 import { Problem, fieldProblemMessage } from '../../core/problem';
 import { ButtonComponent } from '../../shared/button/button.component';
@@ -35,6 +35,7 @@ export class OpenUrlDialogComponent {
   private readonly data = inject<OpenUrlDialogData>(DIALOG_DATA);
   private readonly i18n = inject(TranslocoService);
   private readonly screen = inject(LayoutService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly addressField = viewChild.required<ElementRef<HTMLInputElement>>('addressField');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -43,27 +44,28 @@ export class OpenUrlDialogComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly canPaste = canReadClipboard();
-  private running = Subscription.EMPTY;
 
   constructor() {
     this.form.controls.url.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.error.set(null));
-    inject(DestroyRef).onDestroy(() => this.running.unsubscribe());
   }
 
   protected openEntered(): void {
     if (this.form.invalid || this.busy()) return;
+    this.start();
     this.open(this.form.getRawValue().url.trim());
   }
 
   protected pasteAndOpen(): void {
     if (this.busy()) return;
     this.start();
-    this.running = from(readClipboardText()).subscribe({
-      next: (text) => this.openPasted(text.trim()),
-      error: () => this.fail(this.i18n.translate('dialog.openUrl.clipboardRefused')),
-    });
+    from(readClipboardText())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (text) => this.openPasted(text.trim()),
+        error: () => this.fail(this.i18n.translate('dialog.openUrl.clipboardRefused')),
+      });
   }
 
   private openPasted(text: string): void {
@@ -76,11 +78,16 @@ export class OpenUrlDialogComponent {
   }
 
   private open(url: string): void {
-    this.start();
-    this.running = this.data.open(url).subscribe({
-      complete: () => this.ref.close(),
-      error: (problem: Problem) => this.fail(fieldProblemMessage(problem, 'url')),
-    });
+    this.data
+      .open(url)
+      .pipe(
+        // Ahead of takeUntilDestroyed, whose own completion would close the dialog a second time.
+        tap({ complete: () => this.ref.close() }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        error: (problem: Problem) => this.fail(fieldProblemMessage(problem, 'url')),
+      });
   }
 
   private start(): void {

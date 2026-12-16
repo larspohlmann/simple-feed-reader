@@ -130,7 +130,7 @@ describe('UrlOpener', () => {
       expect(completed).toHaveBeenCalled();
     });
 
-    it('opens any other page in the link reader', async () => {
+    it('opens any other page in the link reader, with back returning to the list', async () => {
       await openFromList();
       await answer(0, LINK_ANSWER);
 
@@ -139,11 +139,7 @@ describe('UrlOpener', () => {
         expect.objectContaining({ queryParams: { link: LINK_PARAM, entry: null, open: null } }),
       );
       expect(readParams()).toEqual({ tag: '3', link: LINK_PARAM });
-    });
 
-    it('lets back return to the list', async () => {
-      await openFromList();
-      await answer(0, LINK_ANSWER);
       await goBack();
 
       expect(readParams()).toEqual({ tag: '3' });
