@@ -11,6 +11,7 @@ import { EntryActionHandler } from './entry-action-handler';
 import { AudioPlayerService } from '../../audio-player.service';
 import { StubAudioPlayer } from '../../../../testing/stub-audio-player';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
+import { VIDEO_ID, WATCH_URL } from '../../../../testing/embed-media-testing';
 import { anEntry } from '../../../../testing/entry-testing';
 import { OpensEntryDirective } from '../../list/opens-entry.directive';
 import { LabelMenu } from '../../labels/label-menu.service';
@@ -497,23 +498,21 @@ describe('EntryActionsComponent', () => {
   });
 
   describe('on a YouTube video (#3015)', () => {
-    const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
-
     it('plays it and queues it without opening the card', () => {
-      const fixture = mount(anEntry({ url: VIDEO }));
+      const fixture = mount(anEntry({ url: WATCH_URL }));
       const [play, queue] = buttons(fixture);
 
       play.click();
       queue.click();
 
       expect(play.getAttribute('aria-label')).toBe('Play');
-      expect(player.played.map((track) => track.url)).toEqual([VIDEO]);
-      expect(player.queue()).toEqual([VIDEO]);
+      expect(player.played.map((track) => track.url)).toEqual([WATCH_URL]);
+      expect(player.queue()).toEqual([WATCH_URL]);
       expect(fixture.componentInstance.cardOpened).toBe(false);
     });
 
     it('offers neither on a Short', () => {
-      const fixture = mount(anEntry({ url: 'https://www.youtube.com/shorts/dQw4w9WgXcQ' }));
+      const fixture = mount(anEntry({ url: `https://www.youtube.com/shorts/${VIDEO_ID}` }));
 
       const labels = buttons(fixture).map((button) => button.getAttribute('aria-label'));
       expect(labels).not.toContain('Play');

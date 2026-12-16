@@ -11,12 +11,11 @@ import { ListenLauncher } from './listen-launcher';
 export interface EntryAudioSource {
   readonly entry: () => EntryDto | null | undefined;
   readonly chapters?: () => ChapterDto[];
-  /** What an entry without an enclosure plays; left out where the page's own player offers Listen. */
+  /** Played when the entry has no audio enclosure. */
   readonly embed?: () => EmbedMedia | null;
 }
 
-/** An entry's audio enclosure, or else its source's embed, as the player sees it, with the controls the
- *  article view and the list rows share (#1436). */
+/** An entry's audio enclosure, else its embed, with the controls the article view and the list rows share (#1436). */
 export class EntryAudio {
   readonly attachment = computed(() =>
     firstAudioAttachment(this.source.entry()?.attachments ?? []),
