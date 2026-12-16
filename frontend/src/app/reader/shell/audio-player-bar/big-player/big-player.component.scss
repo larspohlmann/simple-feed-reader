@@ -77,11 +77,20 @@
   box-shadow: 0 14px 34px rgb(0 0 0 / 35%);
 }
 
-/* At least one screen tall, the artwork taking what the rest leaves: a short screen shrinks it, a taller block never spills over the cards below. */
+/* The artwork takes what the rest of the screen leaves, the closed cards below included (#3022); a block too tall for that grows, it never spills over them. */
 @media (width < bp.$bp-sm) {
+  :host {
+    --card-row-size: calc(var(--tap-target) + var(--space-1));
+    --closed-cards: calc(var(--card-row-size) + var(--space-4));
+  }
+
+  :host:has(.chapter-card) {
+    --closed-cards: calc(2 * var(--card-row-size) + 2 * var(--tap-target) + 2 * var(--space-4));
+  }
+
   .now-playing {
     grid-template-rows: auto minmax(calc(4 * var(--space-7)), 1fr) auto auto;
-    min-block-size: 100%;
+    min-block-size: calc(100% - var(--closed-cards));
   }
 
   .art-box {

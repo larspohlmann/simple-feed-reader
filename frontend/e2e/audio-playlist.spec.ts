@@ -144,6 +144,60 @@ test('on a phone the big player shows the playlist inside its sheet (#1442)', as
   await expect(page.locator('app-reader-view')).toBeVisible();
 });
 
+for (const { name, chapters } of [
+  { name: 'playlist card', chapters: [] },
+  {
+    name: 'chapter and playlist cards',
+    chapters: [
+      { startSeconds: 0, title: 'Intro' },
+      { startSeconds: 30, title: 'Main' },
+    ],
+  },
+]) {
+  test(`on a phone the closed ${name} fit the big player's first screen (#3022)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await presetLocalStorage(page, {
+      'sfr.layout': 'list',
+      'sfr.audio': JSON.stringify({
+        tracks: EPISODES.slice(0, 2).map(({ id, title }) => ({
+          url: `https://fixtures.invalid/episode-${id}.mp3`,
+          title,
+          entry: {
+            id,
+            title,
+            excerpt: 'An excerpt long enough to be cut off at the end of its single line.',
+            feedTitle: 'Fixture feed',
+            publishedAt: '2026-01-01T00:00:00+00:00',
+          },
+          faviconUrl: null,
+          imageUrl: null,
+          durationInSeconds: 60,
+          chapters,
+        })),
+        index: 0,
+        position: 0,
+      }),
+    });
+    await stubEpisodes(page);
+    await page.goto('/?subscription=1');
+    await page.getByRole('button', { name: 'Open player', exact: true }).click();
+    const player = page.getByRole('dialog');
+    const playlist = player.getByRole('button', { name: 'Playlist 2', exact: true });
+    const artwork = player.locator('.art');
+
+    await expect(playlist).toBeInViewport({ ratio: 1 });
+    await expect(player.locator('.chapter-card')).toHaveCount(chapters.length ? 1 : 0);
+    const closed = await artwork.boundingBox();
+    expect(closed!.width).toBeGreaterThan(180);
+
+    await playlist.click();
+    await expect(player.locator('.row')).toHaveCount(2);
+    expect((await artwork.boundingBox())!.width).toBe(closed!.width);
+  });
+}
+
 test('on a wide screen the big player opens its playlist in place and keeps it open (#1829)', async ({
   page,
 }) => {
