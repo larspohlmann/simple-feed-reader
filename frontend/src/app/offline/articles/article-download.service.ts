@@ -175,8 +175,10 @@ export class ArticleDownload {
 
   private fetchOfflineLinkContent(card: LinkCardDto): Promise<ReaderContent> {
     return firstValueFrom(
-      this.http.get<ReaderContent>(`${this.base}/api/reader`, {
-        params: { url: card.url, token: card.readerToken, for: 'offline' },
+      this.http.post<ReaderContent>(`${this.base}/api/reader`, {
+        url: card.url,
+        token: card.readerToken,
+        for: 'offline',
       }),
     );
   }

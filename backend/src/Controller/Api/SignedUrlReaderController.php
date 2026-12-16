@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
+use App\Dto\Reader\ReadSignedUrlRequest;
 use App\Entity\User;
 use App\Http\ArticleSummaryJson;
 use App\Http\ReaderJson;
@@ -11,11 +13,11 @@ use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\Reader\ReaderUrlSignature;
 use App\Service\Curation\Summary\SavedSummaries;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -36,27 +38,21 @@ final readonly class SignedUrlReaderController
     ) {
     }
 
-    #[Route('/reader', name: 'api_reader', methods: ['GET'])]
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
+    #[Route('/reader', name: 'api_reader', methods: ['POST'])]
     public function reader(
-        #[MapQueryParameter] string $url,
-        #[MapQueryParameter] string $token,
         #[CurrentUser] User $user,
-        #[MapQueryParameter(
-            filter: \FILTER_VALIDATE_REGEXP,
-            options: ['regexp' => '/^offline$/'],
-            validationFailedStatusCode: Response::HTTP_BAD_REQUEST,
-        )]
-        ?string $for = null,
+        #[MapRequestPayload(acceptFormat: 'json')] ReadSignedUrlRequest $request,
     ): JsonResponse {
-        $this->signature->verify($url, $token);
+        $this->signature->verify($user, $request->url, $request->token);
         $this->rateLimitGuard->enforceForUser(
-            $for === null ? $this->readerLimiter : $this->offlineReaderLimiter,
+            $request->for === null ? $this->readerLimiter : $this->offlineReaderLimiter,
             $user,
         );
 
         return new JsonResponse([
-            ...ReaderJson::one($this->linkArticles->extract($url), null, $this->clock->now()),
-            'aiSummary' => ArticleSummaryJson::saved($this->savedSummaries->findForLinkUrl($user, $url)),
+            ...ReaderJson::one($this->linkArticles->extract($user, $request->url), null, $this->clock->now()),
+            'aiSummary' => ArticleSummaryJson::saved($this->savedSummaries->findForLinkUrl($user, $request->url)),
         ]);
     }
 }

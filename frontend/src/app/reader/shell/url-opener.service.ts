@@ -1,0 +1,110 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { ActivatedRoute, NavigationBehaviorOptions, Params, Router } from '@angular/router';
+import { EMPTY, Observable, Subscription, catchError, filter, map, tap, throwError } from 'rxjs';
+import { TokenStore } from '../../core/auth/token.store';
+import { Problem, parseProblem } from '../../core/problem';
+import { ToastService } from '../../shared/toast/toast.service';
+import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-dialog.component';
+import { injectQueryParameters } from '../query/inject-query-parameters';
+import { linkParam } from '../query/link-param';
+import { OpenedUrl, ReaderApi } from '../reader-api';
+
+/** Opens any web address in the reader, from a caller, its own dialog or the route's `?open=`. */
+@Injectable()
+export class UrlOpener {
+  private readonly api = inject(ReaderApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
+  private readonly dialog = inject(Dialog);
+  private readonly signedIn = inject(TokenStore).isAuthenticated;
+
+  private readonly queryParameters = injectQueryParameters();
+  private readonly requestedUrl = computed(() => this.queryParameters().get('open'));
+  private readonly openArticles = computed(() =>
+    [this.queryParameters().get('entry'), this.queryParameters().get('link')].filter(
+      (param) => param !== null,
+    ),
+  );
+
+  constructor() {
+    effect((onCleanup) => {
+      const url = this.requestedUrl();
+      if (url === null) return;
+      const opening = untracked(() => this.openRequested(url));
+      onCleanup(() => opening.unsubscribe());
+    });
+  }
+
+  askForUrl(): void {
+    this.dialog.open<void, OpenUrlDialogData>(OpenUrlDialogComponent, {
+      panelClass: 'app-dialog',
+      data: { open: (url) => this.open(url) },
+    });
+  }
+
+  /** Errors with a `Problem`; completes without opening anything once the user is signed out. */
+  open(url: string): Observable<void> {
+    return this.fetchOpenedUrl(url).pipe(
+      tap((opened) => this.navigate(paramsOpening(opened))),
+      map(() => undefined),
+    );
+  }
+
+  private openRequested(url: string): Subscription {
+    if (url === '') {
+      this.replaceAddress({ open: null });
+      return Subscription.EMPTY;
+    }
+    const articlesBefore = this.openArticles();
+    return this.fetchOpenedUrl(url).subscribe({
+      next: (opened) =>
+        this.replaceAddress(
+          this.hasNewArticle(articlesBefore) ? { open: null } : paramsOpening(opened),
+        ),
+      error: (problem: Problem) => this.refuseRequested(problem, articlesBefore),
+    });
+  }
+
+  private refuseRequested(problem: Problem, articlesBefore: readonly string[]): void {
+    if (!this.hasNewArticle(articlesBefore)) this.toast.showProblem(problem);
+    this.replaceAddress({ open: null });
+  }
+
+  private hasNewArticle(articlesBefore: readonly string[]): boolean {
+    return this.openArticles().some((param) => !articlesBefore.includes(param));
+  }
+
+  /** Silent once signed out: a navigation would supersede the one to the login. */
+  private fetchOpenedUrl(url: string): Observable<OpenedUrl> {
+    return this.api.openUrl(url).pipe(
+      filter(() => this.signedIn()),
+      catchError((error: HttpErrorResponse) =>
+        this.signedIn() ? throwError(() => parseProblem(error)) : EMPTY,
+      ),
+    );
+  }
+
+  private replaceAddress(queryParams: Params): void {
+    this.navigate(queryParams, { replaceUrl: true });
+  }
+
+  private navigate(queryParams: Params, history: NavigationBehaviorOptions = {}): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+      ...history,
+    });
+  }
+}
+
+function paramsOpening({ entryId, link }: OpenedUrl): Params {
+  return {
+    entry: entryId === null ? null : String(entryId),
+    link: link === null ? null : linkParam({ url: link.url, token: link.readerToken }),
+    open: null,
+  };
+}

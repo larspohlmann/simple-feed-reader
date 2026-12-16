@@ -409,5 +409,15 @@
     >
       <app-icon name="add" size="md" />
     </button>
+    <button
+      class="tool"
+      type="button"
+      [attr.aria-label]="'reader.openUrl' | transloco"
+      [attr.title]="'reader.openUrl' | transloco"
+      [attr.inert]="offlineInert()"
+      (click)="openUrl.emit()"
+    >
+      <app-icon name="open_in_browser" size="md" />
+    </button>
   </ng-template>
 </nav>

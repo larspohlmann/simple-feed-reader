@@ -157,5 +157,8 @@ when@test:
                     adapter: cache.adapter.array
                 social.bluesky_post_keys.cache:
                     adapter: cache.adapter.array
+                # An icon a previous run remembered would hide that this run stored none.
+                site_icon.cache:
+                    adapter: cache.adapter.array
                 planner_statistics.cache:
                     adapter: cache.adapter.array

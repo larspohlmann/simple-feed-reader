@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Entity\Headline;
+use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
 use App\Service\Content\Reader\EntryArticleReader;
 use App\Service\Content\Reader\ExtractionCoverageGate;
 use App\Service\Content\Reader\Model\ExtractionFailure;
@@ -25,7 +26,7 @@ final class EntryArticleReaderTest extends TestCase
     protected function setUp(): void
     {
         $this->extractor = new FakeArticleExtractor();
-        $this->reader = new EntryArticleReader($this->extractor, new ExtractionCoverageGate());
+        $this->reader = new EntryArticleReader($this->extractor, new ExtractionCoverageGate(), new PageSiteIcon());
     }
 
     public function testAPostAnswersFeedBodyIsPostWithoutFetching(): void

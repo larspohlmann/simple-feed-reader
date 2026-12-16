@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
+use App\Dto\Social\LinkComposerRequest;
 use App\Dto\Social\LinkPostDraftRequest;
-use App\Dto\Social\LinkTargetQuery;
 use App\Entity\User;
 use App\Http\ComposerContextJson;
 use App\Http\PublishedPostJson;
@@ -16,8 +16,6 @@ use App\Service\Social\Publishing\LinkSharing;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
-use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
@@ -36,15 +34,15 @@ final readonly class SocialLinkPostController
     ) {
     }
 
-    #[Route('/link-composer', name: 'api_social_link_composer', methods: ['GET'])]
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
+    #[Route('/link-composer', name: 'api_social_link_composer', methods: ['POST'])]
     public function linkComposer(
         #[CurrentUser] User $user,
-        #[MapQueryString(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] LinkTargetQuery $query,
-        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?int $accountId = null,
+        #[MapRequestPayload(acceptFormat: 'json')] LinkComposerRequest $request,
     ): JsonResponse {
         $this->rateLimitGuard->enforceForUser($this->socialViewerLimiter, $user);
 
-        $context = $this->links->prepareContext($user, $query->toLinkTarget($accountId));
+        $context = $this->links->prepareContext($user, $request->toLinkTarget());
 
         return new JsonResponse(ComposerContextJson::from($context));
     }

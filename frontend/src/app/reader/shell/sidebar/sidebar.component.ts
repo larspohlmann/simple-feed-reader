@@ -1,7 +1,6 @@
 import {
   Component,
   ElementRef,
-  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -62,6 +61,7 @@ import { isSubscriptionDrag } from '../../drag-payload';
 import { RefreshService } from '../../state/refresh.service';
 import { LayoutService } from '../../layout.service';
 import { SidebarVisibilityService } from '../sidebar-visibility.service';
+import { focusCollapseButtonOnReturn } from '../show-sidebar-focus';
 import { ManageActions } from '../../feeds/manage/manage-actions.service';
 import { TagActions } from '../../feeds/manage/tag-actions.service';
 import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
@@ -183,6 +183,7 @@ export class SidebarComponent {
 
   readonly refresh = output<void>();
   readonly addFeed = output<void>();
+  readonly openUrl = output<void>();
   readonly closeDrawer = output<void>();
   /** The settled search term from the field, or '' when it is cleared. */
   // Semantic "settled search term" output, not a DOM element's search event.
@@ -204,25 +205,10 @@ export class SidebarComponent {
   readonly organising = model(false);
 
   private readonly collapseButton = viewChild<ElementRef<HTMLButtonElement>>('collapseButton');
-  /** Skips the mount run so a page load does not pull focus onto the collapse
-   *  button before the user has asked for anything. */
-  private returningFromHidden = false;
-
-  /** When the sidebar comes back from hidden, focus its collapse button so a
-   *  keyboard user who clicked "Show sidebar" is not dropped to `<body>`. Its
-   *  counterpart, the shell's "Show sidebar" button, focuses itself the same
-   *  way when the sidebar hides. `afterRenderEffect` because the button must be
-   *  in the DOM already — a plain effect fires while the column is still hidden. */
-  private readonly focusOnReturn = afterRenderEffect(() => {
-    const hidden = this.visibility.hidden();
-    if (hidden) {
-      this.returningFromHidden = true;
-      return;
-    }
-    if (!this.returningFromHidden) return;
-    this.returningFromHidden = false;
-    this.collapseButton()?.nativeElement.focus({ preventScroll: true });
-  });
+  private readonly focusOnReturn = focusCollapseButtonOnReturn(
+    this.visibility.hidden,
+    this.collapseButton,
+  );
 
   /** A convertible losing its coarse pointer (docked keyboard, DevTools
    *  emulation off) must not strand Organise mode — its exit switch only

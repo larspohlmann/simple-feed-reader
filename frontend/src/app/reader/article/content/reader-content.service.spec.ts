@@ -1,11 +1,14 @@
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NEVER, TimeoutError, firstValueFrom, of } from 'rxjs';
+import { NEVER, Subject, TimeoutError, firstValueFrom, of } from 'rxjs';
 import { ReaderContentService } from './reader-content.service';
 import { ReaderCacheService } from './reader-cache.service';
 import { ReaderApi } from '../../reader-api';
+import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { A_READER_TOKEN } from '../../../../testing/entry-testing';
 import { aReaderArticle, aReaderFailure } from '../../../../testing/reader-content-testing';
 import { ReaderOutputVersion } from '../../../core/http/reader-output-version';
+import { ReaderContent } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 
 const ARTICLE = aReaderArticle({ url: 'https://x/1' });
@@ -20,8 +23,10 @@ describe('ReaderContentService', () => {
   let updateArticle: jest.Mock;
   let findLinkArticle: jest.Mock;
   let updateLinkArticle: jest.Mock;
+  let userId: WritableSignal<number | null>;
 
   beforeEach(() => {
+    userId = signal<number | null>(1);
     apiGet = jest.fn();
     signedApiGet = jest.fn();
     cacheGet = jest.fn();
@@ -34,6 +39,7 @@ describe('ReaderContentService', () => {
     TestBed.configureTestingModule({
       providers: [
         ReaderContentService,
+        provideAccountIdentity(userId),
         {
           provide: ReaderApi,
           useValue: { readerContent: apiGet, signedReaderContent: signedApiGet },
@@ -168,6 +174,45 @@ describe('ReaderContentService', () => {
     expect(cachePut).toHaveBeenCalledWith(1, ARTICLE);
   });
 
+  describe('when the account changes during a load (#2999)', () => {
+    const LINK = { url: 'https://x/story', token: A_READER_TOKEN };
+    let answer: Subject<ReaderContent>;
+
+    beforeEach(() => {
+      answer = new Subject<ReaderContent>();
+      apiGet.mockReturnValue(answer);
+      signedApiGet.mockReturnValue(answer);
+      cacheGet.mockResolvedValue(null);
+    });
+
+    async function answerToAnotherAccount(loaded: Promise<ReaderContent>): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(answer.observed).toBe(true);
+      userId.set(2);
+      answer.next(ARTICLE);
+      answer.complete();
+      await loaded;
+    }
+
+    it.each([1, LINK])('caches nothing for the new account: %o', async (target) => {
+      const service = TestBed.inject(ReaderContentService);
+
+      await answerToAnotherAccount(firstValueFrom(service.load(target)));
+
+      expect(cachePut).not.toHaveBeenCalled();
+    });
+
+    it.each([1, LINK])('replaces no stored copy on a reload: %o', async (target) => {
+      const service = TestBed.inject(ReaderContentService);
+
+      await answerToAnotherAccount(firstValueFrom(service.reload(target)));
+
+      expect(cachePut).not.toHaveBeenCalled();
+      expect(updateArticle).not.toHaveBeenCalled();
+      expect(updateLinkArticle).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not cache a failure', async () => {
     cacheGet.mockResolvedValue(null);
     apiGet.mockReturnValue(of(aReaderFailure()));
@@ -225,6 +270,17 @@ describe('ReaderContentService', () => {
       expect(cacheGet).toHaveBeenCalledWith('url:https://x/link');
       expect(cachePut).toHaveBeenCalledWith('url:https://x/link', { ...ARTICLE, aiSummary: SAVED });
       expect(keepLinkSummary).toHaveBeenCalledWith('https://x/link', SAVED);
+    });
+
+    it('keeps nothing for an account that signs in meanwhile', async () => {
+      cacheGet.mockResolvedValue(ARTICLE);
+
+      const keeping = TestBed.inject(ReaderContentService).keepSummary(LINK, SAVED);
+      userId.set(2);
+      await keeping;
+
+      expect(cachePut).not.toHaveBeenCalled();
+      expect(keepLinkSummary).not.toHaveBeenCalled();
     });
 
     it('answers it at once, before the cache has been written', () => {

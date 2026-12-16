@@ -37,16 +37,9 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $client = self::createClient();
         $headers = $this->bearerFor($this->factory()->create('card-reader-ok@example.com'));
         $fake = $this->installFake();
-        $fake->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        ));
+        $fake->willReturn(self::okResult(self::URL));
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertResponseIsSuccessful();
         $body = $this->payload($client);
@@ -60,17 +53,12 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
     {
         $client = self::createClient();
         $headers = $this->bearerFor($this->factory()->create('card-reader-shape@example.com'));
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-            preview: new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
+        $this->installFake()->willReturn(self::okResult(
+            self::URL,
+            new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
         ));
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertSame(
             [
@@ -89,9 +77,9 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $link = SharedLinks::of($this->entityManager(), new LinkCardContent(self::URL, 'T', null, null, 'example.com'));
         $this->saveLinkSummary($other, $link, 'Not yours.');
         $this->saveLinkSummary($user, $link, 'Yours.');
-        $this->installFake()->willReturn(self::okResult());
+        $this->installFake()->willReturn(self::okResult(self::URL));
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertSame(
             ['text' => 'Yours.', 'source' => null, 'model' => 'model-x', 'createdAt' => '2026-12-12T10:00:00+00:00'],
@@ -106,23 +94,11 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $other = $this->factory()->create('card-reader-nosummary-other@example.com');
         $link = SharedLinks::of($this->entityManager(), new LinkCardContent(self::URL, 'T', null, null, 'example.com'));
         $this->saveLinkSummary($other, $link, 'Not yours.');
-        $this->installFake()->willReturn(self::okResult());
+        $this->installFake()->willReturn(self::okResult(self::URL));
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertNull($this->payload($client)['aiSummary']);
-    }
-
-    private static function okResult(): ExtractionResultModel
-    {
-        return ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        );
     }
 
     private function saveLinkSummary(User $user, SharedLink $link, string $text): void
@@ -144,17 +120,12 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         $link = SharedLinks::of($entityManager, new LinkCardContent(self::URL, 'First', null, null, 'example.com'));
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-            preview: new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
+        $this->installFake()->willReturn(self::okResult(
+            self::URL,
+            new PagePreviewModel(self::URL, 'Declared', null, null, 'Example', FeedLanguage::French),
         ));
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertResponseIsSuccessful();
         self::assertSame(
@@ -174,7 +145,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
             ExtractionResultModel::failed(self::URL, ExtractionFailure::Fetch, 'HTTP 403 Forbidden'),
         );
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         $body = $this->payload($client);
         self::assertSame('failed', $body['status']);
@@ -189,7 +160,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $fake = $this->installFake();
         $this->spendReaderBudget($user);
 
-        $client->request('GET', self::readerPath(self::URL, str_repeat('A', 43)), server: $headers);
+        $this->postToReader($client, $headers, ['url' => self::URL, 'token' => str_repeat('A', 43)]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         self::assertResponseHeaderSame('content-type', 'application/problem+json');
@@ -202,25 +173,24 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $headers = $this->bearerFor($this->factory()->create('card-reader-swapped@example.com'));
         $fake = $this->installFake();
 
-        $client->request(
-            'GET',
-            self::readerPath('https://elsewhere.example/page', $this->readerTokenFor(self::URL)),
-            server: $headers,
-        );
+        $this->postToReader($client, $headers, [
+            'url' => 'https://elsewhere.example/page',
+            'token' => $this->cardTokenFor(self::URL),
+        ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         self::assertSame([], $fake->calls);
     }
 
-    public function testAMissingTokenIsNotFound(): void
+    public function testAMissingTokenIsUnprocessable(): void
     {
         $client = self::createClient();
         $headers = $this->bearerFor($this->factory()->create('card-reader-tokenless@example.com'));
         $fake = $this->installFake();
 
-        $client->request('GET', '/api/reader?' . http_build_query(['url' => self::URL]), server: $headers);
+        $this->postToReader($client, $headers, ['url' => self::URL]);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([], $fake->calls);
     }
 
@@ -232,7 +202,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $fake = $this->installFake();
         $this->spendReaderBudget($user);
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
         self::assertSame([], $fake->calls);
@@ -243,17 +213,10 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $client = self::createClient();
         $user = $this->factory()->create('card-reader-offline@example.com');
         $headers = $this->bearerFor($user);
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        ));
+        $this->installFake()->willReturn(self::okResult(self::URL));
         $this->spendReaderBudget($user);
 
-        $client->request('GET', $this->signedPath('offline'), server: $headers);
+        $this->postToReader($client, $headers, [...$this->signedBody(), 'for' => 'offline']);
 
         self::assertResponseIsSuccessful();
     }
@@ -266,7 +229,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $fake = $this->installFake();
         $this->spendOfflineReaderBudget($user);
 
-        $client->request('GET', $this->signedPath('offline'), server: $headers);
+        $this->postToReader($client, $headers, [...$this->signedBody(), 'for' => 'offline']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
         self::assertSame([], $fake->calls);
@@ -281,20 +244,20 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $this->spendOfflineReaderBudget($user);
         $this->spendReaderBudget($user);
 
-        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+        $this->postToReader($client, $headers, $this->signedBody());
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
     }
 
-    public function testUnknownForIsABadRequest(): void
+    public function testAnUnknownForIsUnprocessable(): void
     {
         $client = self::createClient();
         $headers = $this->bearerFor($this->factory()->create('card-reader-purpose@example.com'));
         $fake = $this->installFake();
 
-        $client->request('GET', $this->signedPath('other'), server: $headers);
+        $this->postToReader($client, $headers, [...$this->signedBody(), 'for' => 'other']);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([], $fake->calls);
     }
 
@@ -302,21 +265,26 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
     {
         $client = self::createClient();
 
-        $client->request('GET', self::readerPath(self::URL, str_repeat('A', 43)));
+        $this->postToReader($client, [], ['url' => self::URL, 'token' => str_repeat('A', 43)]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }
 
-    private function signedPath(string $for): string
+    public function testAnAddressInTheRequestUrlIsRefused(): void
     {
-        return self::readerPath(self::URL, $this->readerTokenFor(self::URL), $for);
+        $client = self::createClient();
+        $headers = $this->bearerFor($this->factory()->create('card-reader-get@example.com'));
+        $fake = $this->installFake();
+
+        $client->request('GET', '/api/reader?' . http_build_query($this->signedBody()), server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
+        self::assertSame([], $fake->calls);
     }
 
-    private static function readerPath(string $url, string $token, ?string $for = null): string
+    /** @return array{url: string, token: string} */
+    private function signedBody(): array
     {
-        return '/api/reader?' . http_build_query(array_filter(
-            ['url' => $url, 'token' => $token, 'for' => $for],
-            static fn (?string $value): bool => $value !== null,
-        ));
+        return ['url' => self::URL, 'token' => $this->cardTokenFor(self::URL)];
     }
 }

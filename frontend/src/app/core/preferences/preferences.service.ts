@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
-import { userIdClaim } from '../auth/account-identity';
 import { CurrentUser } from '../auth/auth.service';
 import { TokenStore } from '../auth/token.store';
+import { userIdClaim } from '../auth/user-id-claim';
 import { PREFERENCES_WRITER, writeTracked } from './preferences-writer';
 import { readDeviceValue, userDeviceKey, writeDeviceValue } from './user-device-storage';
 

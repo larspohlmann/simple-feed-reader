@@ -177,6 +177,38 @@ Adding a feed takes two requests, so a client can show what it found before anyt
 A candidate without `preview` or `noPreviewReason` is previewed on demand with `POST /api/feeds/preview`, with its
 `storedFormat` as `format` when it carries one. Decode `format` and `noPreviewReason` leniently: new values are added.
 
+### Opening any web address
+
+`POST /api/reader/open` with `{"url": …}` (a bare host gets `https://`) answers what to open and fetches nothing, so it
+has no limiter of its own. Exactly one of the two fields is set: `{"entryId": 12, "link": null}` when the user
+subscribes to a feed carrying that address (the newest copy), else `{"entryId": null, "link": {"url", "readerToken"}}`,
+the address signed as entered. Open the entry as any list entry, or load the link as below. A refused address is a
+`422` problem with `errors.url`.
+
+`POST /api/reader` with `{"url": …, "token": <readerToken>}` reads the page behind an opened address or a link card. It
+is a POST so that the address stays out of the web server's access log; there is no GET. `"for": "offline"` counts the
+request against the limit for offline downloads instead of the one for reading; any other value is a `422`. A link card's
+token works for every user. The token of an opened address works only for the user who opened it, here and on
+`POST /api/reader/summary`: anyone else gets the `404` of a token that does not belong to the URL. The requests named in
+this section take a JSON body only; any other content type is a `415`.
+
+`POST /api/entries/story-related` with `{"url": …}` lists the subscribed articles of the Trending stories a link page
+belongs to, paged by `limit` and `cursor` in the same body. It is a POST for the same reason. An entry's own list stays
+at `GET /api/entries/{id}/story-related`. Likewise `POST /api/social/link-composer` takes the `network`, `url`, `title`,
+`quote` and `accountId` of a link to share in its body, and answers what the composer starts from.
+
+An address can carry a private token anywhere, so reading a page writes `opened_page`, a row of that user alone, and
+never creates a `shared_link`. Only a link card with exactly that address is refreshed. The AI summary hangs on the
+user's row, or on the link card when they have none. Row and summary go 30 days after the server last loaded the page; a
+reopen out of the browser's cache does not count. The user's own AI call log keeps its copy of the title, text and
+summary until newer runs push it out.
+
+Image requests can still carry part of a page's address: a relative image resolves under it, and one the browser cannot
+load goes through `GET /api/image-proxy?url=…`.
+
+The same holds for every store users share: the extractor writes none. The site icon cache is keyed by host and shown
+to every user, so only a feed entry's article and a card opened by its exact address may call `rememberIcon()`.
+
 ## 7. Where database access lives
 
 Every query lives in `backend/src/Repository/`: DQL, the ORM and DBAL query builders, native SQL and DBAL statements
@@ -257,7 +289,7 @@ may run either way (`Ingest → Reader` and `LinkCard → Ingest` both cross `In
 | `Outbound` | Fetch, Proxy, Image, Mail |
 | `Sourcing` (finding feeds) | Discovery, Preview, Catalog, FeedDirectory |
 | `Ingestion` (feed to entries) | Feed, Parser, Category, Language, Scraper, Ingest, Refresh, Retention |
-| `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, LinkResolution, Comments, Transcript, Chapter |
+| `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, LinkResolution, OpenedPage, Comments, Transcript, Chapter |
 | `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Label, Mute, Reading, SavedPosts, SavedListExport, Search, Opml, EntryList |
 | `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, AuthorHandle, Thread, Bluesky, Mastodon, Lemmy |
 | `Curation` | Recommendation, Ai, StoryAi, Trending, YourStream |

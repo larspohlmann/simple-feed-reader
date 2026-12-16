@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { removeClipboardStub, stubClipboard } from '../../../testing/clipboard-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { DebugLogDetail, DebugLogEntry } from '../settings.models';
 import { DebugLogEntryComponent } from './debug-log-entry.component';
@@ -144,16 +145,11 @@ describe('DebugLogEntryComponent', () => {
   });
 
   describe('copy', () => {
-    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-
-    afterEach(() => {
-      if (original) Object.defineProperty(navigator, 'clipboard', original);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    });
+    afterEach(removeClipboardStub);
 
     it('copies a body to the clipboard', () => {
       const writeText = jest.fn().mockResolvedValue(undefined);
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      stubClipboard({ writeText });
       const fixture = mount(SETTLED, true, DETAIL);
 
       (element(fixture).querySelector('.debug-entry__section button') as HTMLElement).click();

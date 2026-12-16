@@ -8,8 +8,7 @@ import { ComposerContextDto, PostDraftDto, PublishedPostDto } from './composer-d
 const RESPONSE_PATHS: Record<ResponseKind, string> = { reply: 'replies', quote: 'quotes' };
 
 interface ComposerRoute {
-  contextPath: string;
-  contextParams: Record<string, string>;
+  fetchContext: (account: { accountId?: number }) => Observable<ComposerContextDto>;
   sendPath: string;
   sendParams: Record<string, string>;
   sendBody: (draft: PostDraftDto) => object;
@@ -22,13 +21,7 @@ export class ComposerApi {
   private readonly base = inject(API_BASE_URL);
 
   context(request: ComposeRequest, accountId?: number): Observable<ComposerContextDto> {
-    const route = this.route(request);
-    return this.http.get<ComposerContextDto>(route.contextPath, {
-      params: {
-        ...route.contextParams,
-        ...(accountId === undefined ? {} : { accountId }),
-      },
-    });
+    return this.route(request).fetchContext(accountId === undefined ? {} : { accountId });
   }
 
   send(request: ComposeRequest, draft: PostDraftDto): Observable<PublishedPostDto> {
@@ -41,16 +34,16 @@ export class ComposerApi {
   private route(request: ComposeRequest): ComposerRoute {
     switch (request.kind) {
       case 'link': {
-        const quote: Record<string, string> =
-          request.quote === null ? {} : { quote: request.quote };
+        const quote = request.quote === null ? {} : { quote: request.quote };
         return {
-          contextPath: `${this.base}/api/social/link-composer`,
-          contextParams: {
-            network: request.network,
-            url: request.url,
-            title: request.title,
-            ...quote,
-          },
+          fetchContext: (account) =>
+            this.http.post<ComposerContextDto>(`${this.base}/api/social/link-composer`, {
+              network: request.network,
+              url: request.url,
+              title: request.title,
+              ...quote,
+              ...account,
+            }),
           sendPath: `${this.base}/api/social/links`,
           sendParams: {},
           sendBody: (draft) => ({ ...draft, network: request.network, url: request.url }),
@@ -58,8 +51,10 @@ export class ComposerApi {
       }
       case 'post':
         return {
-          contextPath: `${this.base}/api/social/post-composer`,
-          contextParams: { network: request.network },
+          fetchContext: (account) =>
+            this.http.get<ComposerContextDto>(`${this.base}/api/social/post-composer`, {
+              params: { network: request.network, ...account },
+            }),
           sendPath: `${this.base}/api/social/posts`,
           sendParams: {},
           sendBody: (draft) => ({ ...draft, network: request.network }),
@@ -69,8 +64,10 @@ export class ComposerApi {
         const address = addressParam(request.address);
         const entryPath = `${this.base}/api/entries/${request.entryId}/social`;
         return {
-          contextPath: `${entryPath}/composer`,
-          contextParams: { kind: request.kind, ...address },
+          fetchContext: (account) =>
+            this.http.get<ComposerContextDto>(`${entryPath}/composer`, {
+              params: { kind: request.kind, ...address, ...account },
+            }),
           sendPath: `${entryPath}/${RESPONSE_PATHS[request.kind]}`,
           sendParams: address,
           sendBody: (draft) => draft,

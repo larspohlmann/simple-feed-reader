@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Service\Content\LinkCard;
 
 use App\Entity\SharedLink;
+use App\Entity\User;
+use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\LinkCard\Support\StorableLinkCard;
+use App\Service\Content\OpenedPage\OpenedPages;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Media\MediaMarkup;
@@ -19,15 +22,18 @@ use App\Service\Ingestion\Language\PreviewLanguage;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Opens a shared link's article and refreshes its stored row from the page just read. Only an ok extraction
- * refreshes, so a consent wall or a bot challenge, which fail, never replace a good preview; no row is created.
- * A video page opens as its provider's player, with the stored card's text, and leaves its row alone.
+ * Opens the page of a signed URL and stores what it read. A shared link is refreshed only when its address is exactly
+ * the opened one; any other address may be private to the user, so it goes to their own opened page. Only an ok
+ * extraction writes, so a consent wall or a bot challenge, which fail, never replace a good preview.
+ * A video page opens as its provider's player, with the stored card's text, and stores nothing.
  */
 final readonly class LinkArticleReader
 {
     public function __construct(
         private ArticleExtractorInterface $extractor,
         private SharedLinkWriter $linkWriter,
+        private OpenedPages $openedPages,
+        private SiteIconInterface $siteIcon,
         private PreviewLanguage $previewLanguage,
         private EntityManagerInterface $entityManager,
         private EmbedProviders $embeds,
@@ -36,7 +42,7 @@ final readonly class LinkArticleReader
     ) {
     }
 
-    public function extract(string $url): ExtractionResultModel
+    public function extract(User $user, string $url): ExtractionResultModel
     {
         $result = $this->extractor->extract($url);
         if ($result->reason === ExtractionFailure::PlayerPage) {
@@ -45,9 +51,13 @@ final readonly class LinkArticleReader
         if (!$result->ok || $result->preview === null) {
             return $result;
         }
-        $link = $this->linkWriter->existing($url);
+        $link = $this->linkWriter->findByExactUrl($url);
         if ($link !== null) {
             $this->refresh($link, $result->preview);
+            $this->siteIcon->rememberIcon($result->preview->url, $result->preview->iconUrl);
+        }
+        if ($link === null || $this->openedPages->hasPage($user, $url)) {
+            $this->openedPages->recordOpening($user, $url, $result->preview);
         }
 
         return $result;

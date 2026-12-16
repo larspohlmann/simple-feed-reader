@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
-use App\Dto\Social\LinkTargetQuery;
+use App\Dto\Social\LinkComposerRequest;
 use App\Entity\LinkCardContent;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
 use App\Tests\Support\ApiTestCase;
@@ -25,15 +25,14 @@ final class SocialLinkPostControllerTest extends ApiTestCase
     private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
     private const string OWN_ACCOUNT = 'GET https://mastodon.example/api/v1/accounts/verify_credentials';
     private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
-    private const string LINK_COMPOSER = '/api/social/link-composer?url=https%3A%2F%2Fexample.com%2Farticle&network=';
+    private const string LINK_COMPOSER = '/api/social/link-composer';
+    private const array ARTICLE = ['url' => 'https://example.com/article', 'title' => 'The article'];
     private const string STATUS_SEARCH = 'GET https://mastodon.example/api/v2/search?q='
         . 'https%3A%2F%2Fmastodon.social%2F%40Gargron%2F110&resolve=true&type=statuses&limit=1';
     private const string LINKS = '/api/social/links';
     private const string ARTICLE_URL = 'https://example.com/article?id=7';
     private const string LINK_POST = 'https://mastodon.example/users/alice/statuses/202';
     private const string LINK_POST_URL = 'https://mastodon.example/@alice/202';
-    private const string STATUS_COMPOSER = '/api/social/link-composer?network=mastodon'
-        . '&url=https%3A%2F%2Fmastodon.social%2F%40Gargron%2F110';
     private const array ARTICLE_HOST_CARD = ['kind' => 'link', 'card' => [
         'url' => 'https://example.com/article',
         'title' => 'example.com',
@@ -65,7 +64,7 @@ final class SocialLinkPostControllerTest extends ApiTestCase
     {
         $client = static::createClient();
 
-        $client->request('GET', self::LINK_COMPOSER . 'mastodon');
+        $client->request('POST', self::LINK_COMPOSER);
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
 
         $client->request('POST', self::LINKS);
@@ -81,7 +80,7 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $user = $this->signIn($client, 'link-composer-mastodon@example.test');
         $account = $this->mastodonAccountOf($user);
 
-        $client->request('GET', self::LINK_COMPOSER . 'mastodon&title=The+article');
+        $this->send($client, self::LINK_COMPOSER, ['network' => 'mastodon', ...self::ARTICLE]);
 
         self::assertResponseIsSuccessful();
         self::assertSame([
@@ -109,7 +108,7 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $user = $this->signIn($client, 'link-composer-lemmy@example.test');
         $this->lemmyAccountOf($user);
 
-        $client->request('GET', self::LINK_COMPOSER . 'lemmy&title=The+article');
+        $this->send($client, self::LINK_COMPOSER, ['network' => 'lemmy', ...self::ARTICLE]);
 
         self::assertResponseIsSuccessful();
         $payload = $this->payload($client);
@@ -131,7 +130,7 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $this->entityManager()->persist($account);
         $this->entityManager()->flush();
 
-        $client->request('GET', self::LINK_COMPOSER . 'bluesky&title=The+article');
+        $this->send($client, self::LINK_COMPOSER, ['network' => 'bluesky', ...self::ARTICLE]);
 
         self::assertResponseIsSuccessful();
         self::assertSame([
@@ -157,9 +156,10 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $user = $this->signIn($client, 'link-composer-quote-mastodon@example.test');
         $this->mastodonAccountOf($user);
 
-        $client->request(
-            'GET',
-            self::LINK_COMPOSER . 'mastodon&title=The+article&quote=' . rawurlencode('A line worth sharing'),
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'mastodon', ...self::ARTICLE, 'quote' => 'A line worth sharing'],
         );
 
         self::assertResponseIsSuccessful();
@@ -174,9 +174,10 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $this->entityManager()->persist(SocialAccounts::blueskyOf($user));
         $this->entityManager()->flush();
 
-        $client->request(
-            'GET',
-            self::LINK_COMPOSER . 'bluesky&title=The+article&quote=' . rawurlencode('A line worth sharing'),
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'bluesky', ...self::ARTICLE, 'quote' => 'A line worth sharing'],
         );
 
         self::assertResponseIsSuccessful();
@@ -191,7 +192,7 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $this->entityManager()->flush();
         $quote = trim(str_repeat('word ', 80));
 
-        $client->request('GET', self::LINK_COMPOSER . 'bluesky&title=The+article&quote=' . rawurlencode($quote));
+        $this->send($client, self::LINK_COMPOSER, ['network' => 'bluesky', ...self::ARTICLE, 'quote' => $quote]);
 
         self::assertResponseIsSuccessful();
         self::assertSame('“' . $quote . '”', $this->payload($client)['text']);
@@ -208,8 +209,11 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $this->mastodonAccountOf($user);
         $page = 'https://example.com/article#:~:text=A%20line%20worth%20sharing';
 
-        $client->request('GET', '/api/social/link-composer?network=mastodon&url=' . rawurlencode($page)
-            . '&quote=' . rawurlencode('A line worth sharing'));
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'mastodon', 'url' => $page, 'quote' => 'A line worth sharing'],
+        );
 
         self::assertResponseIsSuccessful();
         self::assertSame('“A line worth sharing”', $this->payload($client)['text']);
@@ -222,10 +226,11 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $this->entityManager()->persist(SocialAccounts::blueskyOf($user));
         $this->entityManager()->flush();
 
-        $client->request(
-            'GET',
-            self::LINK_COMPOSER . 'bluesky&quote=' . str_repeat('a', LinkTargetQuery::QUOTE_MAX + 1),
-        );
+        $this->send($client, self::LINK_COMPOSER, [
+            'network' => 'bluesky',
+            ...self::ARTICLE,
+            'quote' => str_repeat('a', LinkComposerRequest::QUOTE_MAX + 1),
+        ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
@@ -237,10 +242,26 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $this->entityManager()->persist(SocialAccounts::blueskyOf($user));
         $this->entityManager()->flush();
 
-        $client->request('GET', self::LINK_COMPOSER . 'bluesky&title=' . rawurlencode(str_repeat('ä', 1000)));
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'bluesky', ...self::ARTICLE, 'title' => str_repeat('ä', 1000)],
+        );
 
         self::assertResponseIsSuccessful();
         self::assertSame(str_repeat('ä', LinkCardContent::TITLE_MAX), $this->payload($client)['text']);
+    }
+
+    public function testALinkInTheRequestUrlOfTheLinkComposerIsRefused(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, 'link-composer-get@example.test');
+        $this->entityManager()->persist(SocialAccounts::blueskyOf($user));
+        $this->entityManager()->flush();
+
+        $client->request('GET', self::LINK_COMPOSER, ['network' => 'bluesky', ...self::ARTICLE, 'quote' => 'A line']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
     }
 
     public function testTheLinkComposerWritesAsTheAccountTheReaderChose(): void
@@ -252,21 +273,41 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $this->entityManager()->persist($chosen);
         $this->entityManager()->flush();
 
-        $client->request('GET', self::LINK_COMPOSER . 'bluesky&accountId=' . $chosen->requireId());
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'bluesky', ...self::ARTICLE, 'accountId' => $chosen->requireId()],
+        );
 
         self::assertResponseIsSuccessful();
         self::assertSame($chosen->requireId(), $this->payload($client)['accountId']);
     }
 
-    /** @param array<string, string> $network */
-    #[DataProvider('missingNetworks')]
-    public function testTheLinkComposerAndALinkPostNeedAKnownNetwork(string $query, array $network): void
+    public function testTheLinkComposerRefusesAnAccountIdThatIsNoNumber(): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, []);
-        $user = $this->signIn($client, sprintf('link-network-%s@example.test', md5($query)));
+        $user = $this->signIn($client, 'link-composer-account-id@example.test');
         $this->mastodonAccountOf($user);
 
-        $client->request('GET', '/api/social/link-composer?url=' . rawurlencode(self::ARTICLE_URL) . $query);
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'mastodon', ...self::ARTICLE, 'accountId' => 'abc'],
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([], $this->http->requests);
+    }
+
+    /** @param array<string, string> $network */
+    #[DataProvider('missingNetworks')]
+    public function testTheLinkComposerAndALinkPostNeedAKnownNetwork(array $network): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, sprintf('link-network-%s@example.test', $network['network'] ?? 'none'));
+        $this->mastodonAccountOf($user);
+
+        $this->send($client, self::LINK_COMPOSER, ['url' => self::ARTICLE_URL] + $network);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $this->send($client, self::LINKS, ['url' => self::ARTICLE_URL, 'text' => 'Hi'] + $network);
@@ -274,11 +315,11 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         self::assertSame([], $this->http->requests);
     }
 
-    /** @return iterable<string, array{string, array<string, string>}> */
+    /** @return iterable<string, array{array<string, string>}> */
     public static function missingNetworks(): iterable
     {
-        yield 'no network' => ['', []];
-        yield 'unknown network' => ['&network=friendica', ['network' => 'friendica']];
+        yield 'no network' => [[]];
+        yield 'unknown network' => [['network' => 'friendica']];
     }
 
     public function testPostsTheLinkNamedInTheBody(): void
@@ -516,22 +557,23 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         self::assertSame([], $this->http->requests);
     }
 
-    /** @return iterable<string, array{string}> */
-    public static function invalidComposerQueries(): iterable
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function unsharableUrls(): iterable
     {
-        yield 'no url' => [''];
-        yield 'no url at all' => ['&url=not+a+link'];
-        yield 'a host without tld' => ['&url=https%3A%2F%2Fintranet%2Fpage'];
+        yield 'no url' => [[]];
+        yield 'no url at all' => [['url' => 'not a link']];
+        yield 'a host without tld' => [['url' => 'https://intranet/page']];
     }
 
-    #[DataProvider('invalidComposerQueries')]
-    public function testTheLinkComposerNeedsASharableUrl(string $query): void
+    /** @param array<string, string> $url */
+    #[DataProvider('unsharableUrls')]
+    public function testTheLinkComposerNeedsASharableUrl(array $url): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, []);
-        $user = $this->signIn($client, sprintf('link-composer-url-%s@example.test', md5($query)));
+        $user = $this->signIn($client, sprintf('link-composer-url-%s@example.test', md5($url['url'] ?? '')));
         $this->mastodonAccountOf($user);
 
-        $client->request('GET', '/api/social/link-composer?network=mastodon' . $query);
+        $this->send($client, self::LINK_COMPOSER, ['network' => 'mastodon'] + $url);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([], $this->http->requests);
@@ -551,7 +593,11 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $user = $this->signIn($client, 'link-composer-quote@example.test');
         $this->mastodonAccountOf($user);
 
-        $client->request('GET', self::STATUS_COMPOSER);
+        $this->send(
+            $client,
+            self::LINK_COMPOSER,
+            ['network' => 'mastodon', 'url' => self::MASTODON_POST_URL],
+        );
 
         self::assertResponseIsSuccessful();
         self::assertSame(500, $this->payload($client)['maxCharacters']);
@@ -640,7 +686,7 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $user = $this->signIn($client, 'link-cross-network@example.test');
         $this->mastodonAccountOf($user);
 
-        $client->request('GET', '/api/social/link-composer?network=mastodon&url=' . rawurlencode($blueskyPost));
+        $this->send($client, self::LINK_COMPOSER, ['network' => 'mastodon', 'url' => $blueskyPost]);
         $subject = $this->payload($client)['subject'];
         self::assertIsArray($subject);
         self::assertSame('link', $subject['kind']);
@@ -673,10 +719,10 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         $client = $this->clientRouting(self::ROUTED_HOSTS, []);
         $this->signIn($client, 'link-viewer-budget@example.test');
         for ($attempt = 0; $attempt < self::VIEWER_BUDGET; ++$attempt) {
-            $client->request('GET', self::LINK_COMPOSER . 'mastodon');
+            $this->send($client, self::LINK_COMPOSER, ['network' => 'mastodon', ...self::ARTICLE]);
         }
 
-        $client->request('GET', self::LINK_COMPOSER . 'mastodon');
+        $this->send($client, self::LINK_COMPOSER, ['network' => 'mastodon', ...self::ARTICLE]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Content\Reader;
 
 use App\Entity\Entry;
+use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
 use App\Service\Content\Reader\Model\EntryHintsModel;
 use App\Service\Content\Reader\Model\ExtractionFailure;
@@ -16,6 +17,7 @@ final readonly class EntryArticleReader
     public function __construct(
         private ArticleExtractorInterface $extractor,
         private ExtractionCoverageGate $coverageGate,
+        private SiteIconInterface $siteIcon,
     ) {
     }
 
@@ -31,10 +33,12 @@ final readonly class EntryArticleReader
             return ExtractionResultModel::failed(null, $this->missingPageReason($entry));
         }
 
-        return $this->coverageGate->verify(
-            $this->extractor->extract($url, $this->hints($entry)),
-            $entry->getText()->getContentHtml(),
-        );
+        $result = $this->extractor->extract($url, $this->hints($entry));
+        if ($result->preview !== null) {
+            $this->siteIcon->rememberIcon($result->preview->url, $result->preview->iconUrl);
+        }
+
+        return $this->coverageGate->verify($result, $entry->getText()->getContentHtml());
     }
 
     private function pageUrl(Entry $entry): ?string

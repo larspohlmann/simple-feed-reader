@@ -11,6 +11,7 @@ use App\Entity\KnownSocialCollection;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
+use App\Entity\OpenedPage;
 use App\Entity\PrivateFeedSyncChange;
 use App\Entity\ProfileRun;
 use App\Entity\RecommendationItem;
@@ -93,6 +94,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(SavedSearchNetworkInclusion::class, $user);
         $this->deleteByUser(NetworkExclusion::class, $user);
         $this->deleteByUser(ArticleSummary::class, $user);
+        $this->deleteByUser(OpenedPage::class, $user);
     }
 
     /** Leaves each account's sync stamp: only a kind not yet synced takes a baseline, which adds nothing back. */

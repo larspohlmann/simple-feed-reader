@@ -25,7 +25,7 @@ export interface ReaderArticle {
    *  picture is restored into contentHtml during extraction (#681). */
   originalHero: HeroImageDto | null;
   extractedAt: string;
-  /** Only the link reader's `GET /api/reader` carries it. */
+  /** Only the link reader's `POST /api/reader` carries it. */
   aiSummary?: SavedSummary | null;
 }
 
@@ -40,7 +40,7 @@ export interface ReaderFailure {
    *  status or transport message; a reason with no such cause is null. */
   detail: string | null;
   originalHero: HeroImageDto | null;
-  /** Only the link reader's `GET /api/reader` carries it. */
+  /** Only the link reader's `POST /api/reader` carries it. */
   aiSummary?: SavedSummary | null;
 }
 

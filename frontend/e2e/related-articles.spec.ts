@@ -77,7 +77,11 @@ const LONG_BODY = Array.from(
 
 /** A story-related answer cut to the request's `limit`, as the API cuts it: 1 for a collapsed section's count. */
 function fulfilRelated(route: Route, entries: EntryDto[], memberCount: number): Promise<void> {
-  const limit = Number(new URL(route.request().url()).searchParams.get('limit'));
+  const request = route.request();
+  const limit =
+    request.method() === 'POST'
+      ? (request.postDataJSON() as { limit: number }).limit
+      : Number(new URL(request.url()).searchParams.get('limit'));
   return route.fulfill({
     json: {
       entries: entries.slice(0, limit),
@@ -134,7 +138,7 @@ async function stubArticles(page: Page, stories: StubbedStories = {}): Promise<v
 }
 
 function stubLinkedPage(page: Page): Promise<unknown> {
-  return page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: LINKED_PAGE }));
+  return page.route('**/api/reader', (route) => route.fulfill({ json: LINKED_PAGE }));
 }
 
 interface ReaderOptions extends StubbedStories {
@@ -165,9 +169,8 @@ async function openLinkReader(page: Page): Promise<Locator> {
     },
   );
   await stubLinkedPage(page);
-  await page.route(
-    (url) => url.pathname === '/api/entries/story-related' && url.searchParams.has('url'),
-    (route) => fulfilRelated(route, [ARTICLE_C, ARTICLE_B], 2),
+  await page.route('**/api/entries/story-related', (route) =>
+    fulfilRelated(route, [ARTICLE_C, ARTICLE_B], 2),
   );
   await page.reload();
   await page.locator('app-link-card button.open-in-reader').first().click();

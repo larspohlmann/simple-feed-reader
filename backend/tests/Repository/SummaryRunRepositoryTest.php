@@ -8,6 +8,7 @@ use App\Entity\SummaryRun;
 use App\Entity\User;
 use App\Repository\SummaryRunRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\SeedsUsers;
 
 final class SummaryRunRepositoryTest extends DbTestCase
@@ -40,7 +41,9 @@ final class SummaryRunRepositoryTest extends DbTestCase
 
     private function summaryRun(User $owner): SummaryRun
     {
-        $summaryRun = new SummaryRun($owner, null, null, new \DateTimeImmutable('2026-10-03 09:00:00'));
+        $createdAt = new \DateTimeImmutable('2026-10-03 09:00:00');
+        $target = OpenedPages::storeTarget($this->entityManager, $owner, $createdAt);
+        $summaryRun = new SummaryRun($owner, $target, $createdAt);
         $this->entityManager->persist($summaryRun);
         $this->entityManager->flush();
 

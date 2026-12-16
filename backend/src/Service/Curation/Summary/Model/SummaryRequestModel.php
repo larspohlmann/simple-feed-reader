@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Curation\Summary\Model;
 
 use App\Entity\Entry;
-use App\Entity\SharedLink;
 use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\FeedLanguage;
@@ -25,23 +24,11 @@ final readonly class SummaryRequestModel
 
     public static function forEntry(User $user, Entry $entry, SummarySource $source, string $sourceText): self
     {
-        return new self(
-            $user,
-            SummaryTarget::forEntry($entry, $source),
-            $entry->getTitle(),
-            $sourceText,
-            $entry->getText()->getLanguage(),
-        );
+        return self::forTarget($user, SummaryTarget::forEntry($entry, $source), $sourceText);
     }
 
-    public static function forLink(User $user, SharedLink $link, string $sourceText): self
+    public static function forTarget(User $user, SummaryTarget $target, string $sourceText): self
     {
-        return new self(
-            $user,
-            SummaryTarget::forLink($link),
-            $link->preview()->title,
-            $sourceText,
-            $link->getLanguage(),
-        );
+        return new self($user, $target, $target->title(), $sourceText, $target->language());
     }
 }

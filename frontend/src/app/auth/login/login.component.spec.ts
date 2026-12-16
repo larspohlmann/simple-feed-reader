@@ -5,10 +5,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router, provideRouter } from '@angular/router';
 import { API_BASE_URL } from '../../core/api';
 import { PasskeyService } from '../../core/auth/passkey.service';
+import { jwtWith } from '../../../testing/jwt-testing';
+import { TokenStore } from '../../core/auth/token.store';
 import { ReaderLocationService } from '../../core/auth/reader-location.service';
 import { LoginComponent } from './login.component';
 import { SetupService } from '../../core/setup/setup.service';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+
+/** The page of account 1, left behind as its session expired. */
+function leavePageOfAccountOne(): void {
+  const tokens = TestBed.inject(TokenStore);
+  tokens.set(jwtWith({ userId: 1 }));
+  TestBed.inject(ReaderLocationService).rememberAttemptedReaderUrl('/?tag=17&entry=42-example');
+  tokens.clear();
+}
 
 describe('LoginComponent', () => {
   let ctrl: HttpTestingController;
@@ -64,6 +74,19 @@ describe('LoginComponent', () => {
     // Proves the account's locale, not the cached one, drives the UI after login.
     expect(document.documentElement.lang).toBe('de');
     expect(localStorage.getItem('sfr.lang')).toBe('de');
+  });
+
+  it("does not return to another account's page after password sign-in", () => {
+    leavePageOfAccountOne();
+    const fixture = create();
+    fixture.componentInstance.form.setValue({ email: 'b@b.c', password: 'password12345' });
+    fixture.componentInstance.submit();
+    ctrl.expectOne('https://api.test/api/auth/login').flush({ token: jwtWith({ userId: 2 }) });
+    ctrl
+      .expectOne('https://api.test/api/me')
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/');
   });
 
   it('falls back to the reader root after loadMe fails following password sign-in', () => {
@@ -384,6 +407,21 @@ describe('LoginComponent — passkey login', () => {
 
     ctrl.expectOne('https://api.test/api/auth/login').flush({ token: 'jwt' });
     flushSuccessfulLogin();
+    expect(navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it("does not return to another account's page after passkey sign-in", async () => {
+    stubPasskeySupport(true);
+    leavePageOfAccountOne();
+    passkeyService.signInConditionally.mockImplementation(async () => {
+      TestBed.inject(TokenStore).set(jwtWith({ userId: 2 }));
+    });
+
+    create();
+    await flushMicrotasks();
+
+    flushSuccessfulLogin();
+
     expect(navigateByUrl).toHaveBeenCalledWith('/');
   });
 

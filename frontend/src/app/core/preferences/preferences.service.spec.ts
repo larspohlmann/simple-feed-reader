@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 import { PREFERENCES_WRITER, PreferencesWriter, ReadingPreferences } from './preferences-writer';
 import { PreferencesService } from './preferences.service';
 import { SHARING_EVERYTHING } from './sharing';
+import { jwtWith } from '../../../testing/jwt-testing';
 
 class FakeWriter implements PreferencesWriter {
   written: Partial<ReadingPreferences>[] = [];
@@ -13,12 +14,6 @@ class FakeWriter implements PreferencesWriter {
     this.written.push(change);
     return of(this.result);
   }
-}
-
-function jwtWith(claims: object): string {
-  const encode = (part: object): string =>
-    btoa(JSON.stringify(part)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${encode({ alg: 'RS256' })}.${encode(claims)}.signature`;
 }
 
 function account(preferences: Partial<UserPreferences> = {}): CurrentUser {

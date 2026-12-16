@@ -214,7 +214,7 @@ final class EntryControllerTest extends ApiTestCase
                 'description' => 'About it',
                 'imageUrl' => 'https://a.test/i.jpg',
                 'siteName' => 'A',
-                'readerToken' => $this->readerTokenFor('https://a.test/1'),
+                'readerToken' => $this->cardTokenFor('https://a.test/1'),
             ],
             [
                 'url' => 'https://b.test/2',
@@ -222,7 +222,7 @@ final class EntryControllerTest extends ApiTestCase
                 'description' => null,
                 'imageUrl' => null,
                 'siteName' => 'B',
-                'readerToken' => $this->readerTokenFor('https://b.test/2'),
+                'readerToken' => $this->cardTokenFor('https://b.test/2'),
             ],
         ];
     }

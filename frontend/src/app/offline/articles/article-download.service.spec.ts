@@ -1,5 +1,5 @@
 import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -46,6 +46,10 @@ interface RunOptions {
   onLink?: (url: string) => void;
 }
 
+function linkOf({ request }: TestRequest): string | null {
+  return request.url === '/api/reader' ? (request.body as { url: string }).url : null;
+}
+
 describe('ArticleDownload', () => {
   useFreshIndexedDatabase();
 
@@ -55,6 +59,7 @@ describe('ArticleDownload', () => {
   let wanted: Set<number>;
   let interrupted: boolean;
   let requested: string[];
+  let linkRequests: HttpRequest<unknown>[];
   let pass: DownloadPass;
 
   beforeEach(() => {
@@ -62,6 +67,7 @@ describe('ArticleDownload', () => {
     wanted = new Set([1, 2, 3]);
     interrupted = false;
     requested = [];
+    linkRequests = [];
     pass = {
       isStillWanted: (entryId) => wanted.has(entryId),
       isInterrupted: () => interrupted,
@@ -89,14 +95,14 @@ describe('ArticleDownload', () => {
   }
 
   function answer(request: TestRequest, options: RunOptions): void {
-    const { url, params } = request.request;
-    if (options.refusing?.includes(params.get('url') ?? url)) {
+    const { url } = request.request;
+    if (options.refusing?.includes(linkOf(request) ?? url)) {
       request.flush(null, { status: 502, statusText: 'Bad Gateway' });
       return;
     }
     const failing = options.failing ?? [];
     if (url === '/api/reader') {
-      const target = params.get('url') ?? '';
+      const target = linkOf(request) ?? '';
       if (failing.includes(target)) {
         request.flush({ status: 'failed', url: null, reason: 'fetch', detail: null });
         return;
@@ -126,7 +132,8 @@ describe('ArticleDownload', () => {
       for (const request of http.match(() => true)) {
         requested.push(request.request.urlWithParams);
         if (request.request.url === '/api/reader') {
-          options.onLink?.(request.request.params.get('url') ?? '');
+          linkRequests.push(request.request);
+          options.onLink?.(linkOf(request) ?? '');
         }
         answer(request, options);
       }
@@ -135,18 +142,18 @@ describe('ArticleDownload', () => {
     await done;
   }
 
-  function linkFetches(): string[] {
-    return requested.filter((line) => line.startsWith('/api/reader'));
-  }
-
   it("stores the article behind a kept post's link card", async () => {
     await run([linking(1, STORY)]);
 
-    expect(linkFetches()).toHaveLength(1);
-    const sent = new URLSearchParams(linkFetches()[0].split('?')[1]);
-    expect(sent.get('url')).toBe(STORY);
-    expect(sent.get('token')).toBe(aLinkCard().readerToken);
-    expect(sent.get('for')).toBe('offline');
+    expect(linkRequests).toHaveLength(1);
+    const [sent] = linkRequests;
+    expect(sent.method).toBe('POST');
+    expect(sent.urlWithParams).toBe('/api/reader');
+    expect(sent.body).toEqual({
+      url: STORY,
+      token: aLinkCard().readerToken,
+      for: 'offline',
+    });
     expect(await library.findLinkArticle(STORY)).toEqual(
       expect.objectContaining({ url: STORY, readerVersion: 'v1', entryIds: [1] }),
     );
@@ -172,7 +179,7 @@ describe('ArticleDownload', () => {
   it('fetches a url linked by two entries once and owns it for both', async () => {
     await run([linking(1, STORY), linking(2, STORY)]);
 
-    expect(linkFetches()).toHaveLength(1);
+    expect(linkRequests).toHaveLength(1);
     expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([1, 2]);
   });
 
@@ -181,7 +188,7 @@ describe('ArticleDownload', () => {
 
     await run([linking(1, STORY)]);
 
-    expect(linkFetches()).toEqual([]);
+    expect(linkRequests).toEqual([]);
     expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([9, 1]);
   });
 
@@ -204,7 +211,7 @@ describe('ArticleDownload', () => {
 
     await run([linking(1, STORY)], { failing: [STORY] });
 
-    expect(linkFetches()).toHaveLength(1);
+    expect(linkRequests).toHaveLength(1);
     expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([9, 1]);
   });
 
@@ -213,7 +220,7 @@ describe('ArticleDownload', () => {
 
     await run([linking(1, STORY)]);
 
-    expect(linkFetches()).toHaveLength(1);
+    expect(linkRequests).toHaveLength(1);
     const stored = await library.findLinkArticle(STORY);
     expect(stored?.readerVersion).toBe('v1');
     expect(stored?.content.contentHtml).toBe(`<p>${STORY}</p>`);
@@ -230,7 +237,7 @@ describe('ArticleDownload', () => {
   it('stores nothing once every owner was unkept during the fetch', async () => {
     await run([linking(1, STORY)], { onLink: () => wanted.delete(1) });
 
-    expect(linkFetches()).toHaveLength(1);
+    expect(linkRequests).toHaveLength(1);
     expect(await library.findLinkArticle(STORY)).toBeNull();
   });
 
@@ -240,12 +247,12 @@ describe('ArticleDownload', () => {
     it('waits an hour before fetching the link article again', async () => {
       await run([linking(1, STORY)], { refusing: [STORY] });
       await run([linking(1, STORY)]);
-      expect(linkFetches()).toHaveLength(1);
+      expect(linkRequests).toHaveLength(1);
 
       shiftNow(FIRST_WAIT_MS);
       await run([linking(1, STORY)]);
 
-      expect(linkFetches()).toHaveLength(2);
+      expect(linkRequests).toHaveLength(2);
       expect(await library.findLinkArticle(STORY)).not.toBeNull();
     });
 
@@ -269,13 +276,13 @@ describe('ArticleDownload', () => {
     await run([linking(1, STORY)], { failing: [STORY] });
     await run([linking(1, STORY)]);
 
-    expect(linkFetches()).toHaveLength(1);
+    expect(linkRequests).toHaveLength(1);
     expect(await library.findLinkArticle(STORY)).toBeNull();
 
     TestBed.inject(ReaderOutputVersion).current.set('v2');
     await run([linking(1, STORY)]);
 
-    expect(linkFetches()).toHaveLength(2);
+    expect(linkRequests).toHaveLength(2);
     expect((await library.findLinkArticle(STORY))?.readerVersion).toBe('v2');
   });
 
@@ -284,7 +291,7 @@ describe('ArticleDownload', () => {
 
     await run([linking(1, ...links)], { onLink: () => (interrupted = true) });
 
-    expect(linkFetches()).toHaveLength(ARTICLE_WORKERS);
+    expect(linkRequests).toHaveLength(ARTICLE_WORKERS);
   });
 
   describe('with many entries', () => {

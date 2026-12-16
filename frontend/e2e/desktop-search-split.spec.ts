@@ -122,7 +122,7 @@ test.describe('desktop search split view', () => {
     );
 
     await page.getByRole('button', { name: 'List layout' }).click();
-    await page.getByPlaceholder('Search articles').fill(SEARCH_TERM);
+    await page.getByRole('search').getByRole('textbox').fill(SEARCH_TERM);
     await expect(page.getByText(SEARCH_ENTRY.title, { exact: true })).toBeVisible();
 
     const main = page.locator('main.main');

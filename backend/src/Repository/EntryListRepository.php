@@ -384,6 +384,26 @@ final class EntryListRepository extends ServiceEntityRepository
         return $entry ?? throw new RecordNotFoundException('No such entry.');
     }
 
+    /** The user's newest root entry carrying this URL hash across their subscriptions; the higher id breaks a tie. */
+    public function findNewestSubscribedIdByUrlHash(int $userId, string $urlHash): ?int
+    {
+        /** @var list<int|string> $ids */
+        $ids = $this->createQueryBuilder('e')
+            ->select('e.id')
+            ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
+            ->andWhere('e.location.urlHash = :urlHash')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
+            ->orderBy('e.dates.effectiveDate', 'DESC')
+            ->addOrderBy('e.id', 'DESC')
+            ->setMaxResults(1)
+            ->setParameter('urlHash', $urlHash)
+            ->setParameter('user', $userId)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return $ids === [] ? null : (int) $ids[0];
+    }
+
     /**
      * The list's scope, or null when its feed group holds none of the caller's subscriptions. The group becomes a
      * constant id list so MySQL drives the page from `subscription`; the tag predicate forces a walk of every entry

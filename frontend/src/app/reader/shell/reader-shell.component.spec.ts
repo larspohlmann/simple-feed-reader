@@ -3582,6 +3582,56 @@ describe('ReaderShellComponent', () => {
     expect(jump).toHaveBeenCalledTimes(1);
   });
 
+  describe('opening a web page from the sidebar (#2999)', () => {
+    const openRequest = { method: 'POST', url: 'https://api.test/api/reader/open' };
+    const button = (label: string): HTMLButtonElement =>
+      [...document.querySelectorAll<HTMLButtonElement>('app-open-url-dialog footer button')].find(
+        (candidate) => candidate.textContent?.trim() === label,
+      )!;
+
+    afterEach(() => TestBed.inject(Dialog).closeAll());
+
+    /** Asks for the page through the dialog the sidebar button opens. */
+    function submitAddress(): jest.SpyInstance {
+      const fixture = boot();
+      const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.tool[aria-label="Open a web page"]')!
+        .click();
+      TestBed.tick();
+      const field = document.querySelector<HTMLInputElement>('app-open-url-dialog input')!;
+      field.value = 'news.test/story';
+      field.dispatchEvent(new Event('input'));
+      TestBed.tick();
+      button('Open').click();
+      return navigate;
+    }
+
+    it('opens the page and closes the dialog', () => {
+      const navigate = submitAddress();
+      const request = ctrl.expectOne(openRequest);
+      expect(request.request.body).toEqual({ url: 'news.test/story' });
+
+      request.flush({ entryId: 12, link: null });
+
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { entry: '12', link: null, open: null } }),
+      );
+      expect(document.querySelector('app-open-url-dialog')).toBeNull();
+    });
+
+    it('drops the request when the dialog is closed first', () => {
+      const navigate = submitAddress();
+      const request = ctrl.expectOne(openRequest);
+
+      button('Cancel').click();
+
+      expect(request.cancelled).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('onboarding redirect and first sweep', () => {
     it('waits for the current user subscriptions before offering the catalog', async () => {
       catalogOffers(true);

@@ -546,6 +546,16 @@ describe('SidebarComponent', () => {
     expect(addFeed).toHaveBeenCalledTimes(1);
   });
 
+  it('emits openUrl once from its button', () => {
+    const fixture = mount();
+    const openUrl = jest.fn();
+    fixture.componentInstance.openUrl.subscribe(openUrl);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.tool[aria-label="Open a web page"]')!
+      .click();
+    expect(openUrl).toHaveBeenCalledTimes(1);
+  });
+
   it('disables Refresh while refreshing and shows no progress bar of its own', () => {
     const fixture = mount();
     TestBed.inject(RefreshService).running.set(true);
@@ -1583,23 +1593,23 @@ describe('SidebarComponent', () => {
   });
 
   describe('sidebar head', () => {
-    it('puts the search field, refresh, add feed and hide sidebar into one card on a wide layout', () => {
+    it('puts the search field, refresh, add feed, open a web page and hide sidebar into one card on a wide layout', () => {
       const element = mount({ narrow: false }).nativeElement as HTMLElement;
       const card = element.querySelector('.search-card')!;
       expect(card.querySelector('app-search-field.inset')).not.toBeNull();
       expect(
         [...card.querySelectorAll('.tool')].map((tool) => tool.getAttribute('aria-label')),
-      ).toEqual(['Refresh', 'Add feed', 'Hide sidebar']);
+      ).toEqual(['Refresh', 'Add feed', 'Open a web page', 'Hide sidebar']);
       expect(element.querySelector('.drawer-head')).toBeNull();
     });
 
-    it('titles the drawer Feeds and offers refresh, add feed and close on a narrow layout', () => {
+    it('titles the drawer Feeds and offers refresh, add feed, open a web page and close on a narrow layout', () => {
       const element = mount({ narrow: true }).nativeElement as HTMLElement;
       const head = element.querySelector('.drawer-head')!;
       expect(head.querySelector('.drawer-title')!.textContent?.trim()).toBe('Feeds');
       expect(
         [...head.querySelectorAll('.tool')].map((tool) => tool.getAttribute('aria-label')),
-      ).toEqual(['Refresh', 'Add feed', 'Close sidebar']);
+      ).toEqual(['Refresh', 'Add feed', 'Open a web page', 'Close sidebar']);
       expect(element.querySelector('.search-card')).toBeNull();
     });
 
@@ -3232,6 +3242,7 @@ describe('sidebar offline (#2830)', () => {
     expect(inert(element.querySelector('.search-card app-search-field'))).toBe(true);
     expect(inert(element.querySelector('.search-card [aria-label="Refresh"]'))).toBe(true);
     expect(inert(element.querySelector('.search-card [aria-label="Add feed"]'))).toBe(true);
+    expect(inert(element.querySelector('.search-card [aria-label="Open a web page"]'))).toBe(true);
     expect(inert(element.querySelector('.search-card .collapse'))).toBe(false);
   });
 
@@ -3268,6 +3279,7 @@ describe('sidebar offline (#2830)', () => {
   it('makes the drawer tools inert on a narrow layout, not its close button', () => {
     const element = mount({ offline: true, narrow: true }).nativeElement as HTMLElement;
     expect(inert(element.querySelector('.drawer-head [aria-label="Refresh"]'))).toBe(true);
+    expect(inert(element.querySelector('.drawer-head [aria-label="Open a web page"]'))).toBe(true);
     expect(inert(element.querySelector('.drawer-head .close-drawer'))).toBe(false);
   });
 

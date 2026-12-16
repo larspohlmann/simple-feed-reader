@@ -19,6 +19,7 @@ import {
 } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { onTabVisibilityChange } from '../core/tab-visibility';
+import { namesArticle } from '../reader/query/names-article';
 import { ConnectivityService } from './connectivity.service';
 
 export const UPDATE_CHECK_INTERVAL_MS = 5 * 60_000;
@@ -99,7 +100,7 @@ export class AppUpdates {
   }
 
   private isArticleOpen(url: string): boolean {
-    return this.router.parseUrl(url).queryParamMap.has('entry');
+    return namesArticle(this.router.parseUrl(url).queryParamMap);
   }
 
   /** False when activation failed: the update then waits for the next quiet moment. */

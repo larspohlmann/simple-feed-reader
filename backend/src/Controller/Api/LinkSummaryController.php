@@ -40,13 +40,13 @@ final readonly class LinkSummaryController
     #[Route('/summary', name: 'api_reader_summary', methods: ['POST'])]
     public function summary(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] GenerateLinkSummaryRequest $payload,
+        #[MapRequestPayload(acceptFormat: 'json')] GenerateLinkSummaryRequest $payload,
         Request $request,
     ): EventStreamResponse {
-        $this->signature->verify($payload->url, $payload->token);
-        $link = $this->savedSummaries->requireLink($payload->url);
+        $this->signature->verify($user, $payload->url, $payload->token);
+        $target = $this->savedSummaries->requireLinkTarget($user, $payload->url);
         $this->rateLimitGuard->enforceForUser($this->summaryLimiter, $user);
-        $write = $this->writer->begin(SummaryRequestModel::forLink($user, $link, $payload->text));
+        $write = $this->writer->begin(SummaryRequestModel::forTarget($user, $target, $payload->text));
 
         return $this->eventStream->respond($request->getPathInfo(), $write);
     }

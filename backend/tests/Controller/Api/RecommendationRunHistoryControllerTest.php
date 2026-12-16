@@ -14,6 +14,7 @@ use App\Enum\RecommendationEngineKind;
 use App\Enum\StoryAiTask;
 use App\Repository\RecommendationRunHistoryRepository;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\RecommendationRunFixtures;
 
 /** A second account's runs must never leak into the month summaries, the newest month's runs or the total. */
@@ -536,7 +537,8 @@ final class RecommendationRunHistoryControllerTest extends ApiTestCase
 
     private function persistSummaryRunAt(User $user, \DateTimeImmutable $createdAt): SummaryRun
     {
-        $run = new SummaryRun($user, null, null, $createdAt);
+        $target = OpenedPages::storeTarget($this->entityManager(), $user, $createdAt);
+        $run = new SummaryRun($user, $target, $createdAt);
         $this->entityManager()->persist($run);
         $this->entityManager()->flush();
 

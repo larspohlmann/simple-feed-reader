@@ -1,0 +1,30 @@
+<form [formGroup]="form" (ngSubmit)="openEntered()" cdkTrapFocus>
+  <app-overlay-panel [heading]="'dialog.openUrl.title' | transloco">
+    <app-field [label]="'dialog.openUrl.urlLabel' | transloco" [error]="error()">
+      <!-- Not type="url": it refuses a bare host, which the server completes. -->
+      <input
+        #addressField
+        formControlName="url"
+        type="text"
+        inputmode="url"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [readonly]="busy()"
+        cdkFocusInitial
+      />
+    </app-field>
+    @if (canPaste) {
+      <app-button block [disabled]="busy()" (click)="pasteAndOpen()">
+        {{ 'dialog.openUrl.pasteAndOpen' | transloco }}
+      </app-button>
+    }
+
+    <app-button footer (click)="ref.close()">
+      {{ 'dialog.cancel' | transloco }}
+    </app-button>
+    <app-button footer type="submit" variant="primary" [disabled]="form.invalid || busy()">
+      {{ 'dialog.openUrl.open' | transloco }}
+    </app-button>
+  </app-overlay-panel>
+</form>

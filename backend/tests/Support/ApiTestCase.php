@@ -96,6 +96,20 @@ abstract class ApiTestCase extends WebTestCase
         return $user;
     }
 
+    /**
+     * @param array<string, mixed>  $body
+     * @param array<string, string> $headers
+     */
+    protected function postJsonBody(KernelBrowser $client, string $path, array $body, array $headers = []): void
+    {
+        $client->request(
+            'POST',
+            $path,
+            server: [...$headers, 'CONTENT_TYPE' => 'application/json'],
+            content: json_encode($body, \JSON_THROW_ON_ERROR),
+        );
+    }
+
     /** Every deliberate API failure answers problem+json — the contract this pins beside the status. */
     protected function assertRejected(KernelBrowser $client, int $status): void
     {

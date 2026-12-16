@@ -9,11 +9,12 @@ use App\Repository\ArticleSummaryRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
-/** One summary per reader and article, or per reader and link-reader link: exactly one of the two references is set. */
+/** One summary per reader and article, link card or opened page: exactly one of the three references is set. */
 #[ORM\Entity(repositoryClass: ArticleSummaryRepository::class)]
 #[ORM\Table(name: 'article_summary')]
 #[ORM\UniqueConstraint(name: 'uniq_article_summary_user_entry', columns: ['user_id', 'entry_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_article_summary_user_link', columns: ['user_id', 'shared_link_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_article_summary_user_page', columns: ['user_id', 'opened_page_id'])]
 final class ArticleSummary
 {
     use PersistedId;
@@ -35,6 +36,10 @@ final class ArticleSummary
     #[ORM\JoinColumn(name: 'shared_link_id', nullable: true, onDelete: 'CASCADE')]
     private ?SharedLink $sharedLink;
 
+    #[ORM\ManyToOne(targetEntity: OpenedPage::class)]
+    #[ORM\JoinColumn(name: 'opened_page_id', nullable: true, onDelete: 'CASCADE')]
+    private ?OpenedPage $openedPage;
+
     #[ORM\Column(type: Types::TEXT)]
     private string $text;
 
@@ -49,18 +54,17 @@ final class ArticleSummary
 
     private function __construct(
         User $user,
-        ?Entry $entry,
-        ?SharedLink $sharedLink,
+        SummaryTarget $target,
         string $text,
-        ?SummarySource $source,
         ?string $model,
         \DateTimeImmutable $createdAt,
     ) {
         $this->user = $user;
-        $this->entry = $entry;
-        $this->sharedLink = $sharedLink;
+        $this->entry = $target->entry();
+        $this->sharedLink = $target->sharedLink();
+        $this->openedPage = $target->openedPage();
         $this->text = $text;
-        $this->source = $source;
+        $this->source = $target->source;
         $this->model = $model;
         $this->createdAt = $createdAt;
     }
@@ -72,7 +76,7 @@ final class ArticleSummary
         ?string $model,
         \DateTimeImmutable $createdAt,
     ): self {
-        return new self($user, $target->entry(), $target->sharedLink(), $text, $target->source, $model, $createdAt);
+        return new self($user, $target, $text, $model, $createdAt);
     }
 
     public function rewrite(string $text, ?SummarySource $source, ?string $model, \DateTimeImmutable $at): void

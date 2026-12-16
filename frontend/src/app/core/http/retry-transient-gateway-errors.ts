@@ -11,7 +11,7 @@ const RETRY_DELAYS_MS = [2000, 5000, 10000];
 
 const RETRIES_TRANSIENT_GATEWAY_ERRORS = new HttpContextToken<boolean>(() => false);
 
-/** Opts a read into the gateway retry: a busy backend right after a restart answers it seconds later (#1419). */
+/** Opts a read, by POST too, into the gateway retry: a busy backend right after a restart answers it seconds later (#1419). */
 export function retryingTransientGatewayErrors(): HttpContext {
   return new HttpContext().set(RETRIES_TRANSIENT_GATEWAY_ERRORS, true);
 }

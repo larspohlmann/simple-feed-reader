@@ -6,14 +6,14 @@ namespace App\Service\Curation\Summary;
 
 use App\Entity\ArticleSummary;
 use App\Entity\Entry;
-use App\Entity\SharedLink;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Repository\ArticleSummaryRepository;
-use App\Repository\SharedLinkRepository;
+use App\Repository\OpenedPageRepository;
+use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Curation\Summary\Exception\SummaryLinkNotFoundException;
 use App\Service\Curation\Summary\Model\SummaryRequestModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
-use App\Service\Foundation\Url\UrlNormalizer;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Saved summaries are read whether or not summaries are enabled: switching them off only hides the button. */
@@ -21,8 +21,8 @@ final readonly class SavedSummaries
 {
     public function __construct(
         private ArticleSummaryRepository $summaries,
-        private SharedLinkRepository $sharedLinks,
-        private UrlNormalizer $urlNormalizer,
+        private OpenedPageRepository $openedPages,
+        private SharedLinkWriter $linkWriter,
         private EntityManagerInterface $entityManager,
         private NaiveUtcClock $clock,
     ) {
@@ -35,15 +35,16 @@ final readonly class SavedSummaries
 
     public function findForLinkUrl(User $user, string $url): ?ArticleSummary
     {
-        $link = $this->findLink($url);
+        $target = $this->findLinkTarget($user, $url);
 
-        return $link === null ? null : $this->summaries->findForLink($user, $link);
+        return $target === null ? null : $this->summaries->findForTarget($user, $target);
     }
 
-    /** @throws SummaryLinkNotFoundException when no link card was ever stored for the URL */
-    public function requireLink(string $url): SharedLink
+    /** @throws SummaryLinkNotFoundException when the user never opened the URL and no link card has it */
+    public function requireLinkTarget(User $user, string $url): SummaryTarget
     {
-        return $this->findLink($url) ?? throw new SummaryLinkNotFoundException('No link card is stored for this URL.');
+        return $this->findLinkTarget($user, $url)
+            ?? throw new SummaryLinkNotFoundException('No opened page or link card is stored for this URL.');
     }
 
     /** Saves a freshly written summary, replacing the one the reader had for that article. */
@@ -62,10 +63,15 @@ final readonly class SavedSummaries
         return $summary;
     }
 
-    private function findLink(string $url): ?SharedLink
+    /** The user's own page comes first, so a card that appears later never hides the summary they have. */
+    private function findLinkTarget(User $user, string $url): ?SummaryTarget
     {
-        $urlHash = $this->urlNormalizer->hash($url);
+        $page = $this->openedPages->findForUser($user, $url);
+        if ($page !== null) {
+            return SummaryTarget::forOpenedPage($page);
+        }
+        $link = $this->linkWriter->findByExactUrl($url);
 
-        return $urlHash === null ? null : ($this->sharedLinks->byUrlHashes([$urlHash])[$urlHash] ?? null);
+        return $link === null ? null : SummaryTarget::forLink($link);
     }
 }

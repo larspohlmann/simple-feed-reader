@@ -15,6 +15,9 @@ export const STUB_PROFILE = {
   catalog: { hasEntries: false },
 };
 
+/** Carries a `userId` claim: without one, the reader holds its first list load for `/api/me`. */
+export const STUB_TOKEN = 'eyJhbGciOiJub25lIn0.eyJ1c2VySWQiOjF9.stub-signature';
+
 /**
  * Put a token where the route guard looks, without a round trip.
  *
@@ -25,6 +28,12 @@ export const STUB_PROFILE = {
  * keep doing so; this is for the ones testing what happens once you are in.
  */
 export async function stubAuthToken(page: Page): Promise<void> {
+  await stubAccountApi(page);
+  await page.addInitScript((token) => localStorage.setItem('sfr.jwt', token), STUB_TOKEN);
+}
+
+/** The account reads alone, for a spec that starts signed out. */
+export async function stubAccountApi(page: Page): Promise<void> {
   // Registered first, so it answers only what no other route does: the real backend 401s the stub
   // token, and the interceptor then signs the spec out mid-test, but only where CI is slow (#2016).
   await page.route('**/api/**', (route) => route.fulfill({ status: 404 }));
@@ -42,10 +51,6 @@ export async function stubAuthToken(page: Page): Promise<void> {
   );
   await page.route('**/api/trending/excluded-networks', (route) =>
     route.fulfill({ json: { excludedNetworks: [] } }),
-  );
-  // Carries a `userId` claim: without one, the reader holds its first list load for `/api/me`.
-  await page.addInitScript(() =>
-    localStorage.setItem('sfr.jwt', 'eyJhbGciOiJub25lIn0.eyJ1c2VySWQiOjF9.stub-signature'),
   );
 }
 

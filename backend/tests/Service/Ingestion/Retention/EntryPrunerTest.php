@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Ingestion\Retention;
 
+use App\Entity\ArticleSummary;
 use App\Entity\CanonicalItem;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
@@ -19,6 +20,7 @@ use App\Entity\RecommendationRun;
 use App\Entity\RetentionWindows;
 use App\Entity\SharedLink;
 use App\Entity\SocialLike;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\RecommendationEngineKind;
@@ -34,7 +36,9 @@ use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\PostEnrichers;
+use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\ThreadChains;
@@ -42,6 +46,8 @@ use Symfony\Component\Clock\MockClock;
 
 final class EntryPrunerTest extends DbTestCase
 {
+    use SeedsUsers;
+
     /** EntryPruner's private floor: a feed filled to it puts any older entry seeded afterwards past it. */
     private const int FLOOR = 20;
 
@@ -63,6 +69,7 @@ final class EntryPrunerTest extends DbTestCase
             $this->clock,
             $this->indexer(),
             PostEnrichers::sharedLinks($this->entityManager),
+            OpenedPages::repository($this->entityManager),
             CanonicalItems::readRepository($this->entityManager),
         );
     }
@@ -80,6 +87,7 @@ final class EntryPrunerTest extends DbTestCase
             $this->clock,
             $this->indexer(),
             PostEnrichers::sharedLinks($this->entityManager),
+            OpenedPages::repository($this->entityManager),
             CanonicalItems::readRepository($this->entityManager),
             $cap,
         );
@@ -329,6 +337,7 @@ final class EntryPrunerTest extends DbTestCase
             $this->clock,
             EntryIndexers::with($failingWriter),
             PostEnrichers::sharedLinks($this->entityManager),
+            OpenedPages::repository($this->entityManager),
             CanonicalItems::readRepository($this->entityManager),
         );
 
@@ -586,6 +595,39 @@ final class EntryPrunerTest extends DbTestCase
         $this->pruner->prune();
 
         self::assertSame(['https://fresh.example/a'], $this->linkUrls());
+    }
+
+    public function testAnOpenedPageAndItsSummaryGoThirtyDaysAfterItWasLastOpened(): void
+    {
+        $reader = $this->user('opened-pages@example.com');
+        foreach ([29, 31] as $days) {
+            $page = OpenedPages::store(
+                $this->entityManager,
+                $reader,
+                sprintf('https://example.com/opened-%d-days-ago', $days),
+                $this->daysAgo($days),
+            );
+            $this->entityManager->persist(ArticleSummary::forTarget(
+                $reader,
+                SummaryTarget::forOpenedPage($page),
+                sprintf('Of the page opened %d days ago.', $days),
+                null,
+                $this->clock->now(),
+            ));
+        }
+        $this->entityManager->flush();
+
+        self::assertSame(0, $this->pruner->prune());
+
+        $connection = $this->entityManager->getConnection();
+        self::assertSame(
+            ['https://example.com/opened-29-days-ago'],
+            $connection->fetchFirstColumn('SELECT url FROM opened_page'),
+        );
+        self::assertSame(
+            ['Of the page opened 29 days ago.'],
+            $connection->fetchFirstColumn('SELECT text FROM article_summary'),
+        );
     }
 
     private function linkCreated(string $url, int $daysAgo): SharedLink

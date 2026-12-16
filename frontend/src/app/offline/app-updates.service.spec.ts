@@ -11,6 +11,12 @@ import {
 } from './app-updates.service';
 import { ConnectivityService } from './connectivity.service';
 
+const ARTICLE_ADDRESSES = [
+  '/?view=kept&entry=12',
+  '/?view=kept&link=token~https:%2F%2Fnews.test%2Fstory',
+  '/?open=https:%2F%2Fnews.test%2Fstory',
+];
+
 describe('AppUpdates', () => {
   let versionUpdates: Subject<VersionEvent>;
   let unrecoverable: Subject<UnrecoverableStateEvent>;
@@ -81,11 +87,11 @@ describe('AppUpdates', () => {
     expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
-  it('a version ready while an article is open does not reload', async () => {
+  it.each(ARTICLE_ADDRESSES)('a version ready does not reload on the way to %s', async (url) => {
     startWith(true);
-    await router.navigateByUrl('/?view=kept&entry=12');
+    await router.navigateByUrl('/?view=kept&entry=11');
     versionUpdates.next(versionReady);
-    await router.navigateByUrl('/?view=kept&entry=13');
+    await router.navigateByUrl(url);
     await Promise.resolve();
 
     expect(activateUpdate).not.toHaveBeenCalled();
@@ -103,9 +109,9 @@ describe('AppUpdates', () => {
     expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
-  it('the tab returning from hidden while an article is open does not reload', async () => {
+  it.each(ARTICLE_ADDRESSES)('the tab returning from hidden on %s does not reload', async (url) => {
     startWith(true);
-    await router.navigateByUrl('/?view=kept&entry=12');
+    await router.navigateByUrl(url);
     versionUpdates.next(versionReady);
     resume();
     await Promise.resolve();

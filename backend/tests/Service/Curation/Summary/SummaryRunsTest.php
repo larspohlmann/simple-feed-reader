@@ -21,6 +21,7 @@ use App\Service\Curation\Recommendation\Run\Support\RunLogRetention;
 use App\Service\Curation\Summary\SummaryRuns;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
+use App\Tests\Support\OpenedPages;
 use App\Tests\Support\RecommendationRunFixtures;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
@@ -143,9 +144,36 @@ final class SummaryRunsTest extends DbTestCase
         );
     }
 
+    public function testDeletingTheSummarisedPageKeepsTheRunWithoutIt(): void
+    {
+        $page = OpenedPages::store(
+            $this->entityManager,
+            $this->owner,
+            'https://example.com/opened-run',
+            new \DateTimeImmutable(self::CREATED_AT),
+        );
+        $run = $this->open(SummaryTarget::forOpenedPage($page));
+        self::assertSame($page, $run->getOpenedPage());
+
+        $this->entityManager->getConnection()
+            ->executeStatement('DELETE FROM opened_page WHERE id = ?', [$page->requireId()]);
+
+        self::assertSame(
+            [['id' => $run->requireId(), 'opened_page_id' => null]],
+            $this->entityManager->getConnection()->fetchAllAssociative(
+                'SELECT id, opened_page_id FROM summary_run WHERE user_id = ?',
+                [$this->owner->requireId()],
+            ),
+        );
+    }
+
     private function runWithOneLogRow(User $owner, Entry $entry): int
     {
-        $run = new SummaryRun($owner, $entry, null, new \DateTimeImmutable(self::CREATED_AT));
+        $run = new SummaryRun(
+            $owner,
+            SummaryTarget::forEntry($entry, SummarySource::Reader),
+            new \DateTimeImmutable(self::CREATED_AT),
+        );
         $this->entityManager->persist($run);
         $this->entityManager->flush();
         $this->persistLogRow($run);

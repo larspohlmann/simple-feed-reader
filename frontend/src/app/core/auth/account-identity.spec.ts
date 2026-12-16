@@ -1,14 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AccountIdentity, userIdClaim } from './account-identity';
+import { jwtWith } from '../../../testing/jwt-testing';
+import { AccountIdentity } from './account-identity';
 import { AuthService } from './auth.service';
 import { TokenStore } from './token.store';
-
-function jwtWith(claims: object): string {
-  const encode = (part: object): string =>
-    btoa(JSON.stringify(part)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${encode({ alg: 'RS256' })}.${encode(claims)}.signature`;
-}
+import { userIdClaim } from './user-id-claim';
 
 describe('userIdClaim', () => {
   it('reads the userId claim', () => {

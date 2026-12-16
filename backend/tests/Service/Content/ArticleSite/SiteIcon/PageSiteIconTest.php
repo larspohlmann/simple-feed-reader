@@ -30,6 +30,9 @@ final class PageSiteIconTest extends TestCase
 
     public function testKnowsNoStoredIcon(): void
     {
-        self::assertNull((new PageSiteIcon())->findKnownIcon('https://site.example/a'));
+        $siteIcon = new PageSiteIcon();
+        $siteIcon->rememberIcon('https://site.example/a', 'https://site.example/icon.png');
+
+        self::assertNull($siteIcon->findKnownIcon('https://site.example/a'));
     }
 }

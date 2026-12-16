@@ -30,7 +30,7 @@ final readonly class SummaryRuns
     /** Opens the run and keeps call logs only for the newest RunLogRetention::RUNS summary runs. */
     public function open(User $user, SummaryTarget $target, AiProviderSettings $connection): SummaryRun
     {
-        $run = new SummaryRun($user, $target->entry(), $target->sharedLink(), $this->clock->now());
+        $run = new SummaryRun($user, $target, $this->clock->now());
         $run->stampProvider(ProviderHost::parseHost($connection), $connection->getModel());
         $this->entityManager->persist($run);
         $this->entityManager->flush();

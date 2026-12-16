@@ -94,7 +94,7 @@ async function openReader(page: Page, layout: ReadingLayout): Promise<void> {
     route.fulfill({ json: readerFailedJson('unextractable') }),
   );
   await page.route('**/api/entries/*/state', (route) => route.fulfill({ json: {} }));
-  await page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: LINKED_PAGE }));
+  await page.route('**/api/reader', (route) => route.fulfill({ json: LINKED_PAGE }));
   await page.goto('/');
   await expect(page.locator('app-entry-row').first()).toBeVisible();
 }

@@ -17,6 +17,7 @@ import { CatalogStore } from '../../reader/feeds/catalog/catalog.store';
 import { AiAvailabilityService } from '../ai-availability.service';
 import { AuthService, CurrentUser } from './auth.service';
 import { ReaderLocationService } from './reader-location.service';
+import { jwtWith } from '../../../testing/jwt-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 
 describe('authInterceptor', () => {
@@ -73,17 +74,21 @@ describe('authInterceptor', () => {
     expect(navigate).toHaveBeenCalledWith(['/login']);
   });
 
-  it('makes the saved reader URL the pending sign-in destination on 401', () => {
+  it.each([
+    ['the same account', 1, '/?tag=17&entry=42-example#comments'],
+    ['another account', 2, '/'],
+  ])('after a 401, %s signs in at its own destination', (_, signsInNext, destination) => {
     const location = TestBed.inject(ReaderLocationService);
+    tokens.set(jwtWith({ userId: 1 }));
     events.next(new NavigationEnd(1, '/?tag=17', '/?tag=17&entry=42-example#comments'));
-    tokens.set('jwt-abc');
 
     http.get('https://api.test/api/me').subscribe({ error: () => undefined });
     ctrl
       .expectOne('https://api.test/api/me')
       .flush(null, { status: 401, statusText: 'Unauthorized' });
 
-    expect(location.consumeSignInReturnUrl()).toBe('/?tag=17&entry=42-example#comments');
+    tokens.set(jwtWith({ userId: signsInNext }));
+    expect(location.consumeSignInReturnUrl()).toBe(destination);
   });
 
   it('does not restore the prior account destination after logout then failed password sign-in', () => {

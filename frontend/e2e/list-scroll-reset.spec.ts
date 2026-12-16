@@ -300,7 +300,7 @@ test.describe('list scroll position around a search', () => {
     await scrollListTo(page, RESTS_AT);
 
     await page.getByRole('button', { name: 'Search' }).click();
-    await page.getByPlaceholder('Search articles').fill(SEARCH_TERM);
+    await page.getByRole('search').getByRole('textbox').fill(SEARCH_TERM);
     await showsRowsOf(page, SEARCH_RESULTS);
     // The results are their own list: they start at the top, and scrolling them
     // must not be mistaken for scrolling the list underneath.

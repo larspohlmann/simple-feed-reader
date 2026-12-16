@@ -6,7 +6,7 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\LinkCardContent;
 use App\Entity\User;
-use App\Service\Content\Reader\Model\ExtractionResultModel;
+use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ReaderEndpointFixtures;
 use App\Tests\Support\RecommendationRunFixtures;
@@ -49,10 +49,33 @@ final class LinkSummaryControllerTest extends ApiTestCase
     {
         $url = 'https://example.com/never-shared';
 
-        $this->requestSummary($url, $this->readerTokenFor($url));
+        $this->requestSummary($url, $this->cardTokenFor($url));
 
         $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
         self::assertSame('summary_link_not_found', $this->payload($this->client)['type']);
+    }
+
+    public function testAPageOpenedWithoutALinkCardCanBeSummarised(): void
+    {
+        $this->client->disableReboot();
+        $url = 'https://example.com/opened-by-hand';
+        $this->installFake()->willReturn(self::okResult(
+            $url,
+            new PagePreviewModel($url, 'Opened', null, null, 'Example', null),
+        ));
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($this->user),
+            ['url' => $url, 'token' => $this->cardTokenFor($url)],
+        );
+        self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
+        $this->chat()->queueContent('A summary.');
+
+        $this->requestSummary($url, $this->cardTokenFor($url));
+
+        $done = ServerSentEvents::parseLast((string) $this->client->getInternalResponse()->getContent());
+        self::assertSame('done', $done['event']);
+        self::assertSame('A summary.', $done['data']['text']);
     }
 
     public function testStreamsTheSummaryAndTheReaderThenCarriesIt(): void
@@ -60,7 +83,7 @@ final class LinkSummaryControllerTest extends ApiTestCase
         $this->seedLink();
         $this->chat()->queueContent('A link summary.');
 
-        $this->requestSummary(self::URL, $this->readerTokenFor(self::URL));
+        $this->requestSummary(self::URL, $this->cardTokenFor(self::URL));
 
         self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
         $done = ServerSentEvents::parseLast((string) $this->client->getInternalResponse()->getContent());
@@ -68,18 +91,11 @@ final class LinkSummaryControllerTest extends ApiTestCase
         self::assertSame('A link summary.', $done['data']['text']);
         self::assertNull($done['data']['source']);
 
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: self::URL,
-            title: 'Extracted',
-            byline: null,
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: null,
-        ));
-        $this->client->request(
-            'GET',
-            '/api/reader?' . http_build_query(['url' => self::URL, 'token' => $this->readerTokenFor(self::URL)]),
-            server: $this->bearerFor($this->user),
+        $this->installFake()->willReturn(self::okResult(self::URL));
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($this->user),
+            ['url' => self::URL, 'token' => $this->cardTokenFor(self::URL)],
         );
         $summary = $this->payload($this->client)['aiSummary'];
         self::assertIsArray($summary);

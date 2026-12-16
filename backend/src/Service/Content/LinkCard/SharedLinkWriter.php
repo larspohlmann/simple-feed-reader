@@ -102,6 +102,13 @@ final readonly class SharedLinkWriter
         return $urlHash === null ? null : ($this->sharedLinks->byUrlHashes([$urlHash])[$urlHash] ?? null);
     }
 
+    public function findByExactUrl(string $url): ?SharedLink
+    {
+        $urlHash = $this->urlNormalizer->hash($url);
+
+        return $urlHash === null ? null : $this->sharedLinks->findByExactUrl($url, $urlHash);
+    }
+
     private function newLink(string $urlHash, LinkCardContent $card, ?FeedLanguage $statedLanguage): NewSharedLinkModel
     {
         return new NewSharedLinkModel(

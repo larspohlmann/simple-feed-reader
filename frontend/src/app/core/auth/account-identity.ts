@@ -1,6 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { AuthService } from './auth.service';
 import { TokenStore } from './token.store';
+import { userIdClaim } from './user-id-claim';
 
 /** The signed-in account's id: from the token's claim at once, or from `/api/me`
  *  for a token issued before the claim existed (#1143). */
@@ -15,18 +16,4 @@ export class AccountIdentity {
 
   /** Whether `userId` is final: known, or unknowable because the account failed to load. */
   readonly settled = computed(() => this.userId() !== null || this.auth.accountLoadFailed());
-}
-
-export function userIdClaim(token: string | null): number | null {
-  const payload = token?.split('.')[1];
-  if (!payload) return null;
-  try {
-    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as {
-      userId?: unknown;
-    } | null;
-    const userId = claims?.userId;
-    return typeof userId === 'number' && Number.isInteger(userId) ? userId : null;
-  } catch {
-    return null;
-  }
 }
