@@ -1,6 +1,7 @@
 # Open any URL in the reader (#2999)
 
-Status: approved by Lars 2026-12-16. Placement (approach B) picked by Lars 2026-12-16.
+Status: approved by Lars 2026-12-16. Placement (approach B) picked by Lars 2026-12-16. Storage per user and the page load
+by POST approved by Lars 2026-12-16, replacing the shared row of the first version.
 
 ## Intent
 
@@ -43,13 +44,22 @@ installed app.
 - The entry is found by `UrlNormalizer::hash()` on `entry.url_hash` (indexed) among root entries of the user's
   subscriptions.
 - The URL is signed as entered. Stripping tracking parameters first can name another page (see `PostedUrlCheck`).
-- It fetches nothing, so it has no rate limit of its own. The page load stays on `GET /api/reader`, with its per-user
+- It fetches nothing, so it has no rate limit of its own. The page load is `POST /api/reader`, with its per-user
   limit (60 in 5 minutes) and `UrlGuard`.
 - `ReaderUrlSignature` now also vouches for URLs a signed-in user entered; its docblock says so.
-- **AI summary.** It needs a `shared_link` row. `LinkArticleReader` creates one when a page was extracted and none
-  exists. Without a link card the existing sweep deletes the row, and the summary with it, after a day or more. Keeping
-  a page for good is #3000. A video page stores no row, and its text is normally too short to be offered a summary.
-- No migration.
+- **An opened page belongs to one user.** A token can sit anywhere in an address, so an opened page never creates a
+  `shared_link` row. It gets a row in `opened_page`: user, address, URL hash, title, language, time last opened, unique
+  by user and hash. Opening it again updates the row. Nobody else's request ever reads it.
+- **Link cards.** A `shared_link` row is refreshed only when its address is exactly the opened one. Any other spelling
+  (other tracking parameters, a fragment) is an opened page.
+- **AI summary.** It hangs on the user's `opened_page` row, or on the link card when the opened address is exactly the
+  card's and the user has no row for it. A video page stores no row, as before.
+- **Cleanup.** The row and its summary go 30 days after the page was last opened, or with the account. Keeping a page
+  for good is #3000.
+- **Page load by POST.** `POST /api/reader` with `{url, token, for}` replaces `GET /api/reader?url=…`, so the address
+  stays out of the web server's access log. The offline download of link cards moves with it. A browser request for
+  `/?open=…` or a reload of `/?link=…` still names the address to the web server; #3001 decides about that.
+- One migration, for MySQL and SQLite.
 
 **Frontend**
 
@@ -72,8 +82,10 @@ The answer names an entry id or a signed URL, both of which a native client can 
 ## Testing
 
 - Functional: own entry found, also with tracking parameters; another user's entry not found; newest of several copies;
-  unknown URL signed and accepted by `GET /api/reader`; bare host; refused scheme and missing TLD; signed out.
-- Unit: the link row is created once on success, never on a failure.
+  unknown URL signed and accepted by `POST /api/reader`; bare host; refused scheme and missing TLD; signed out.
+- The page row is created once on success, never on a failure, and no `shared_link` row with it. Two users opening one
+  address get two rows and two summaries. A card under another spelling of the address stays untouched. The sweep keeps a
+  page opened 29 days ago and deletes one opened 31 days ago, with its summary.
 - Frontend: dialog, clipboard states, `?open=` including history and failure, login return.
 - A look at the real page, desktop and phone, before the PR.
 
