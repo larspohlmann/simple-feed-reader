@@ -9,7 +9,7 @@ import { entryPageKey, linkPageKey } from '../article/reading/article-page-key';
 import { RelatedTrail, TrailStop } from '../article/related-articles/related-trail';
 import { LabelsStore } from '../labels/labels.store';
 import { SignedUrl, linkParam } from '../query/link-param';
-import { OpenedUrl, ReaderApi } from '../reader-api';
+import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
 import { ListScrollMemory } from '../scroll/list-scroll-memory';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { SubscriptionsStore } from '../state/subscriptions.store';
@@ -58,7 +58,7 @@ describe('PageArticleSwap', () => {
     TestBed.configureTestingModule({
       providers: [
         PageArticleSwap,
-        { provide: ReaderApi, useValue: { openUrl: () => opened, savePage } },
+        { provide: OpenedPageApi, useValue: { openUrl: () => opened, savePage } },
         {
           provide: RelatedTrail,
           useValue: { chain, depth: () => chain().length - 1, replaceTop, closeLinkAt },

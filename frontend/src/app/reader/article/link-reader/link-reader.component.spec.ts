@@ -36,7 +36,8 @@ import {
 } from '../selection-share/article-selection.service';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
-import { PageMark, ReaderApi } from '../../reader-api';
+import { PageMark } from '../../opened-page-api';
+import { ReaderApi } from '../../reader-api';
 import { PageArticleSwap } from '../../shell/page-article-swap.service';
 import { RelatedArticlesApi } from '../related-articles/related-articles-api';
 import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';

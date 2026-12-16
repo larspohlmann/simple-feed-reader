@@ -9,12 +9,12 @@ import { ToastService } from '../../shared/toast/toast.service';
 import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-dialog.component';
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { linkParam } from '../query/link-param';
-import { OpenedUrl, ReaderApi } from '../reader-api';
+import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
 
 /** Opens any web address in the reader, from a caller, its own dialog or the route's `?open=`. */
 @Injectable()
 export class UrlOpener {
-  private readonly api = inject(ReaderApi);
+  private readonly api = inject(OpenedPageApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);

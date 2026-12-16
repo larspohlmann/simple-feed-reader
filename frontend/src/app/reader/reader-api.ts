@@ -49,15 +49,6 @@ export interface SubscribeRequest {
   title?: string;
 }
 
-/** The user's own entry for a URL, else the URL signed for the link reader; exactly one is set. */
-export interface OpenedUrl {
-  readonly entryId: number | null;
-  readonly link: { readonly url: string; readonly readerToken: string } | null;
-}
-
-/** The mark a link page is saved with. */
-export type PageMark = 'favorite' | 'kept';
-
 @Injectable({ providedIn: 'root' })
 export class ReaderApi {
   private readonly http = inject(HttpClient);
@@ -200,19 +191,6 @@ export class ReaderApi {
       url: target.url,
       token: target.token,
     });
-  }
-
-  /** Answers with the user's article of the page, saved now unless they had one. */
-  savePage(target: SignedUrl, mark: PageMark): Observable<{ entryId: number }> {
-    return this.http.post<{ entryId: number }>(`${this.base}/api/reader/save`, {
-      url: target.url,
-      token: target.token,
-      mark,
-    });
-  }
-
-  openUrl(url: string): Observable<OpenedUrl> {
-    return this.http.post<OpenedUrl>(`${this.base}/api/reader/open`, { url });
   }
 
   comments(entryId: number, refresh = false): Observable<CommentsResponse> {

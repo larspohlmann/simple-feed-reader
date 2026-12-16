@@ -3,7 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../core/api';
 import { transientGatewayRetryInterceptor } from '../core/http/retry-transient-gateway-errors';
-import { OpenedUrl, ReaderApi } from './reader-api';
+import { ReaderApi } from './reader-api';
 import { leadOf } from './state/list-item';
 import { ListPage } from './state/list-page';
 import { PAGE_SIZE } from './list/paging';
@@ -669,36 +669,6 @@ describe('ReaderApi', () => {
     } satisfies ReaderContent);
 
     expect(received?.status).toBe('failed');
-  });
-
-  it('POSTs the URL to open', () => {
-    let received: OpenedUrl | undefined;
-    api.openUrl('https://news.test/a?b=1#part').subscribe((opened) => (received = opened));
-
-    const testRequest = ctrl.expectOne('https://api.test/api/reader/open');
-    expect(testRequest.request.method).toBe('POST');
-    expect(testRequest.request.body).toEqual({ url: 'https://news.test/a?b=1#part' });
-    testRequest.flush({ entryId: 12, link: null });
-
-    expect(received).toEqual({ entryId: 12, link: null });
-  });
-
-  it('POSTs a signed url to save with its mark', () => {
-    let received: { entryId: number } | undefined;
-    api
-      .savePage({ url: 'https://news.test/a', token: 'signed' }, 'kept')
-      .subscribe((saved) => (received = saved));
-
-    const testRequest = ctrl.expectOne('https://api.test/api/reader/save');
-    expect(testRequest.request.method).toBe('POST');
-    expect(testRequest.request.body).toEqual({
-      url: 'https://news.test/a',
-      token: 'signed',
-      mark: 'kept',
-    });
-    testRequest.flush({ entryId: 12 });
-
-    expect(received).toEqual({ entryId: 12 });
   });
 
   it('POSTs a signed url for its reader content, none of it in the address', () => {

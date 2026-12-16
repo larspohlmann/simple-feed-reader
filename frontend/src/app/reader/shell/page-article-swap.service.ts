@@ -9,7 +9,7 @@ import { RelatedTrail, collectEntryIds } from '../article/related-articles/relat
 import { LabelsStore } from '../labels/labels.store';
 import { EntryDto } from '../models';
 import { SignedUrl, linkParam } from '../query/link-param';
-import { PageMark, ReaderApi } from '../reader-api';
+import { PageMark, OpenedPageApi } from '../opened-page-api';
 import { ListScrollMemory } from '../scroll/list-scroll-memory';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { SubscriptionsStore } from '../state/subscriptions.store';
@@ -18,7 +18,7 @@ import { ReaderRouteState } from './reader-route-state.service';
 /** Puts the user's article of an address in place of its link page, and the page back once the article is gone. */
 @Injectable()
 export class PageArticleSwap {
-  private readonly api = inject(ReaderApi);
+  private readonly api = inject(OpenedPageApi);
   private readonly trail = inject(RelatedTrail);
   private readonly routeState = inject(ReaderRouteState);
   private readonly scrollMemory = inject(ListScrollMemory);

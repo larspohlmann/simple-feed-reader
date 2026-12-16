@@ -6,12 +6,15 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\ArticleSummary;
 use App\Entity\Entry;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\Subscription;
 use App\Entity\SummaryTarget;
 use App\Entity\User;
+use App\Entity\UserChange;
 use App\Enum\FeedLanguage;
+use App\Enum\UserChangeKind;
 use App\Repository\OpenedPageRepository;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
@@ -52,6 +55,7 @@ final class SavePageControllerTest extends ApiTestCase
 
         $entry = $this->requireEntry($entryId);
         self::assertSame(self::URL, $entry->getUrl());
+        self::assertSame('page:' . self::URL, $entry->getGuid());
         self::assertSame('A page', $entry->getTitle());
         self::assertSame('Jana Steger', $entry->getAuthor()->getName());
         self::assertSame('<p>The whole text</p>', $entry->getText()->getContentHtml());
@@ -63,6 +67,41 @@ final class SavePageControllerTest extends ApiTestCase
         self::assertSame('https://example.com/icon.png', $origin->faviconUrl);
         self::assertSame([$entryId], $this->listedIds($reader, 'kept'));
         self::assertSame([], $this->listedIds($reader, 'favorites'));
+        self::assertTrue($this->requireState($entryId)->isViewed());
+    }
+
+    public function testAPageWithoutTitleAndPreviewIsNamedByItsSite(): void
+    {
+        $reader = $this->factory()->create('save-bare@example.com');
+        $this->extractor->willReturn(self::buildBarePage('Bare site'));
+
+        $entryId = $this->savePage($reader, 'kept');
+
+        $entry = $this->requireEntry($entryId);
+        self::assertSame('Bare site', $entry->getTitle());
+        self::assertSame(str_repeat('ü', 255), $entry->getAuthor()->getName());
+        self::assertNull($entry->getImageUrl());
+        self::assertNull($entry->getText()->getLanguage());
+        $origin = $this->entityManager()->find(SavedEntryOrigin::class, $entryId)?->origin();
+        self::assertSame('Bare site', $origin?->title);
+    }
+
+    public function testAPageWithoutAnyNameIsNamedByItsAddress(): void
+    {
+        $reader = $this->factory()->create('save-nameless@example.com');
+        $this->extractor->willReturn(self::buildBarePage(null));
+
+        self::assertSame(self::URL, $this->requireEntry($this->savePage($reader, 'kept'))->getTitle());
+    }
+
+    public function testASavedPageTellsTheReadersOtherTabs(): void
+    {
+        $reader = $this->factory()->create('save-tabs@example.com');
+
+        $this->savePage($reader, 'kept');
+
+        $changes = $this->entityManager()->getRepository(UserChange::class);
+        self::assertGreaterThan(0, $changes->count(['kind' => UserChangeKind::ReaderWide]));
     }
 
     public function testAFavouritePageIsOnlyAFavourite(): void
@@ -73,6 +112,7 @@ final class SavePageControllerTest extends ApiTestCase
 
         self::assertSame([$entryId], $this->listedIds($reader, 'favorites'));
         self::assertSame([], $this->listedIds($reader, 'kept'));
+        self::assertTrue($this->requireState($entryId)->isViewed());
     }
 
     public function testTheSecondMarkGoesToTheSameArticle(): void
@@ -236,6 +276,18 @@ final class SavePageControllerTest extends ApiTestCase
         );
     }
 
+    private static function buildBarePage(?string $siteName): ExtractionResultModel
+    {
+        return ExtractionResultModel::ok(
+            url: self::URL,
+            title: ' ',
+            byline: str_repeat('ü', 300),
+            siteName: $siteName,
+            contentHtml: '<p>The whole text</p>',
+            excerpt: null,
+        );
+    }
+
     private function savePage(User $reader, string $mark): int
     {
         $this->requestSave($reader, $this->userTokenFor($reader, self::URL), $mark);
@@ -272,6 +324,12 @@ final class SavePageControllerTest extends ApiTestCase
         $this->entityManager()->clear();
 
         return $this->entityManager()->find(Entry::class, $entryId) ?? self::fail('The article is not stored.');
+    }
+
+    private function requireState(int $entryId): EntryState
+    {
+        return $this->entityManager()->getRepository(EntryState::class)->findOneBy(['entry' => $entryId])
+            ?? self::fail('The article has no state.');
     }
 
     private function subscribedEntry(User $reader): Entry
