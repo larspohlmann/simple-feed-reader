@@ -1,19 +1,14 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
-import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
+import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { IllustratedStep, IllustratedStepsComponent } from './illustrated-steps.component';
 
 const PHONE_SCREEN = { width: 360, height: 808 } as const;
 
 @Component({
   selector: 'app-android-share-instructions',
-  imports: [
-    SettingsStackComponent,
-    SettingsGroupComponent,
-    IllustratedStepsComponent,
-    TranslocoPipe,
-  ],
+  imports: [SettingsGroupComponent, DisclosureComponent, IllustratedStepsComponent, TranslocoPipe],
   templateUrl: './android-share-instructions.component.html',
   styleUrl: './android-share-instructions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1338,9 +1338,8 @@
         }
       },
       "shortcut": {
-        "yoursTitle": "Dein Kurzbefehl",
-        "yoursIntro": "Lege diesen Kurzbefehl mit den Schritten unten an. Teilst du damit eine Seite, fragt der Reader, ob du sie lesen oder ihre Feeds finden willst.",
-        "stepsTitle": "Einen Kurzbefehl anlegen",
+        "title": "Mit einem Kurzbefehl teilen",
+        "intro": "Lege diesen Kurzbefehl mit den Schritten unten an. Teilst du damit eine Seite, fragt der Reader, ob du sie lesen oder ihre Feeds finden willst.",
         "step": {
           "rename": "Tippe in der App Kurzbefehle auf +. Tippe auf den Pfeil neben „Neuer Kurzbefehl“ und wähle „Umbenennen“.",
           "name": "Gib den Namen des Kurzbefehls von oben ein und tippe auf ✓.",

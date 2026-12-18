@@ -1,18 +1,15 @@
-<app-settings-stack>
-  <app-settings-group
-    icon="share"
-    [title]="'settings.sendToReader.android.title' | transloco"
-    [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
-  >
-    @if (marksExperimental()) {
-      <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
-        'settings.experimental' | transloco
-      }}</span>
-    }
+<app-settings-group
+  icon="share"
+  [title]="'settings.sendToReader.android.title' | transloco"
+  [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
+>
+  @if (marksExperimental()) {
+    <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
+      'settings.experimental' | transloco
+    }}</span>
+  }
+  <app-disclosure appearance="drill-in" [label]="'settings.sendToReader.showSteps' | transloco">
     <app-illustrated-steps [steps]="steps" />
-  </app-settings-group>
-
-  <app-settings-group headless>
     <dl class="explanation">
       <dt>{{ 'settings.sendToReader.android.firefoxTerm' | transloco }}</dt>
       <dd>
@@ -22,5 +19,5 @@
         }}
       </dd>
     </dl>
-  </app-settings-group>
-</app-settings-stack>
+  </app-disclosure>
+</app-settings-group>

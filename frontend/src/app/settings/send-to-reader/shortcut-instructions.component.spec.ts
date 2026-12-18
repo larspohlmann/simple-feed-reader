@@ -51,8 +51,17 @@ describe('ShortcutInstructionsComponent', () => {
     return Array.from(element.querySelectorAll<HTMLButtonElement>('.copy button'));
   }
 
-  it('lists one shortcut above its tutorial', () => {
-    expect(titles()).toEqual(['Your shortcut', 'Make a shortcut']);
+  it('keeps everything for iPhone collapsed behind “Show the steps”', () => {
+    expect(titles()).toEqual(['Share with a shortcut']);
+    const details = element.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent?.trim()).toBe('Show the steps');
+    for (const selector of ['.intro', 'input.code', 'ol.tutorial', 'dl.explanation']) {
+      expect(details.querySelector(selector)).not.toBeNull();
+    }
+  });
+
+  it('names its one shortcut beside the address', () => {
     const rows = Array.from(element.querySelectorAll('app-settings-row'));
     expect(rows.map((row) => row.querySelector('.row-label')?.textContent?.trim())).toEqual([
       'Send to Feed Reader',

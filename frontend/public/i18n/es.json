@@ -1338,9 +1338,8 @@
         }
       },
       "shortcut": {
-        "yoursTitle": "Tu atajo",
-        "yoursIntro": "Crea este atajo con los pasos de abajo. Cuando compartas una página con él, el lector te pregunta si quieres leerla o buscar sus feeds.",
-        "stepsTitle": "Crear un atajo",
+        "title": "Compartir con un atajo",
+        "intro": "Crea este atajo con los pasos de abajo. Cuando compartas una página con él, el lector te pregunta si quieres leerla o buscar sus feeds.",
         "step": {
           "rename": "En la app Atajos, toca +. Toca la flecha junto a «Nuevo atajo» y elige «Renombrar».",
           "name": "Escribe el nombre del atajo de arriba y toca ✓.",

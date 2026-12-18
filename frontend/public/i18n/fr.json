@@ -1338,9 +1338,8 @@
         }
       },
       "shortcut": {
-        "yoursTitle": "Votre raccourci",
-        "yoursIntro": "Créez ce raccourci avec les étapes ci-dessous. Quand vous partagez une page avec lui, le lecteur vous demande s'il faut la lire ou en trouver les flux.",
-        "stepsTitle": "Créer un raccourci",
+        "title": "Partager avec un raccourci",
+        "intro": "Créez ce raccourci avec les étapes ci-dessous. Quand vous partagez une page avec lui, le lecteur vous demande s'il faut la lire ou en trouver les flux.",
         "step": {
           "rename": "Dans l'app Raccourcis, touchez +. Touchez la flèche à côté de « Nouveau raccourci » et choisissez « Renommer ».",
           "name": "Saisissez le nom du raccourci indiqué plus haut et touchez ✓.",

@@ -33,10 +33,7 @@ describe('SendToReaderSectionComponent', () => {
         (line) => line.textContent ?? '',
       );
     expect(caption('app-android-share-instructions')).toEqual(['On Android']);
-    expect(caption('app-shortcut-instructions')).toEqual([
-      'On iPhone and iPad',
-      'On iPhone and iPad',
-    ]);
+    expect(caption('app-shortcut-instructions')).toEqual(['On iPhone and iPad']);
     expect(caption('app-bookmarklet-instructions')).toEqual([]);
   });
 

@@ -57,13 +57,6 @@ describe('IllustratedStepsComponent', () => {
     return Array.from(element.querySelectorAll<HTMLButtonElement>('button.tutorial-shot'));
   }
 
-  it('keeps the steps collapsed behind “Show the steps” until opened', () => {
-    const details = element.querySelector('details') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(details.querySelector('summary')?.textContent?.trim()).toBe('Show the steps');
-    expect(details.querySelector('ol.tutorial')).not.toBeNull();
-  });
-
   it('numbers each step and sets its screenshot beside it at its own size', () => {
     const items = Array.from(element.querySelectorAll('ol.tutorial > li'));
     expect(items).toHaveLength(2);

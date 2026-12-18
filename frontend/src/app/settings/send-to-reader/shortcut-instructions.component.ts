@@ -5,7 +5,7 @@ import { ButtonComponent } from '../../shared/button/button.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
-import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
+import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { IllustratedStep, IllustratedStepsComponent } from './illustrated-steps.component';
 import { buildShareAddress } from './bookmarklet-code';
@@ -13,8 +13,8 @@ import { buildShareAddress } from './bookmarklet-code';
 @Component({
   selector: 'app-shortcut-instructions',
   imports: [
-    SettingsStackComponent,
     SettingsGroupComponent,
+    DisclosureComponent,
     SettingsRowComponent,
     ButtonComponent,
     IconComponent,
