@@ -1,8 +1,14 @@
 <app-settings-stack>
-  <app-settings-group icon="share" [title]="'settings.sendToReader.android.title' | transloco">
-    <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
-      'settings.experimental' | transloco
-    }}</span>
+  <app-settings-group
+    icon="share"
+    [title]="'settings.sendToReader.android.title' | transloco"
+    [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
+  >
+    @if (marksExperimental()) {
+      <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
+        'settings.experimental' | transloco
+      }}</span>
+    }
     <ol class="steps">
       <li>{{ 'settings.sendToReader.android.install' | transloco }}</li>
       <li>{{ 'settings.sendToReader.android.share' | transloco }}</li>

@@ -1,6 +1,16 @@
 @switch (device) {
   @case ('desktop') {
-    <app-bookmarklet-instructions />
+    <app-settings-stack>
+      <app-bookmarklet-instructions />
+      <app-android-share-instructions
+        deviceKey="settings.sendToReader.onAndroid"
+        [marksExperimental]="false"
+      />
+      <app-shortcut-instructions
+        deviceKey="settings.sendToReader.onAppleMobile"
+        [marksExperimental]="false"
+      />
+    </app-settings-stack>
   }
   @case ('android') {
     <app-android-share-instructions />

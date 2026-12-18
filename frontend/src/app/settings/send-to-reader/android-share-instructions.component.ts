@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
@@ -10,4 +10,7 @@ import { SettingsStackComponent } from '../../shared/settings/stack/settings-sta
   styleUrl: './android-share-instructions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AndroidShareInstructionsComponent {}
+export class AndroidShareInstructionsComponent {
+  readonly deviceKey = input('');
+  readonly marksExperimental = input(true);
+}

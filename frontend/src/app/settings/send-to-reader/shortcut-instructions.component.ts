@@ -1,9 +1,10 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ButtonComponent } from '../../shared/button/button.component';
-import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { IconComponent } from '../../shared/icon/icon.component';
+import { ImageLightbox } from '../../shared/lightbox/image-lightbox.service';
+import { LightboxSlide } from '../../shared/lightbox/lightbox-slide';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
@@ -17,7 +18,6 @@ import { SEND_TARGETS } from './send-targets';
     SettingsGroupComponent,
     SettingsRowComponent,
     ButtonComponent,
-    DisclosureComponent,
     IconComponent,
     TranslocoPipe,
   ],
@@ -26,36 +26,35 @@ import { SEND_TARGETS } from './send-targets';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShortcutInstructionsComponent {
+  readonly deviceKey = input('');
+  readonly marksExperimental = input(true);
+
   private readonly copyConfirmation = inject(CopyConfirmation);
+  private readonly lightbox = inject(ImageLightbox);
+  private readonly transloco = inject(TranslocoService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly baseUri = inject(DOCUMENT).baseURI;
   protected readonly steps = [
-    'settings.sendToReader.shortcut.name',
-    'settings.sendToReader.shortcut.encode',
-    'settings.sendToReader.shortcut.details',
-    'settings.sendToReader.shortcut.input',
-    'settings.sendToReader.shortcut.encodeInput',
-    'settings.sendToReader.shortcut.text',
-    'settings.sendToReader.shortcut.open',
-    'settings.sendToReader.shortcut.use',
-  ] as const;
-  protected readonly screenshots = [
-    { id: 'rename', step: 1 },
-    { id: 'details', step: 3 },
-    { id: 'input', step: 4 },
-    { id: 'variable', step: 5 },
-    { id: 'text', step: 6 },
-    { id: 'complete', step: 7 },
-    { id: 'share-sheet', step: 8 },
-  ].map((shot) => ({
-    ...shot,
-    src: `send-to-reader/shortcut-${shot.id}.webp`,
-    altKey: `settings.sendToReader.shortcut.screenshot.${shot.id}`,
+    'rename',
+    'name',
+    'encode',
+    'details',
+    'input',
+    'variable',
+    'text',
+    'open',
+    'share',
+    'pick',
+  ].map((id) => ({
+    id,
+    textKey: `settings.sendToReader.shortcut.step.${id}`,
+    altKey: `settings.sendToReader.shortcut.screenshot.${id}`,
+    src: `send-to-reader/shortcut-${id}.webp`,
+    largeSrc: `send-to-reader/shortcut-${id}-large.webp`,
   }));
-  private readonly icons = { open: 'article', subscribe: 'rss_feed' } as const;
   protected readonly shortcuts = SEND_TARGETS.map((target) => ({
     ...target,
-    icon: this.icons[target.id],
     address: target.buildAddress(this.baseUri),
   }));
 
@@ -64,5 +63,20 @@ export class ShortcutInstructionsComponent {
       copied: 'settings.sendToReader.copied',
       failed: 'settings.sendToReader.copyFailed',
     });
+  }
+
+  protected enlarge(index: number): void {
+    const origins = this.host.nativeElement.querySelectorAll<HTMLElement>('.tutorial-shot');
+    const slides: LightboxSlide[] = this.steps.map((step, position) => ({
+      src: new URL(step.largeSrc, this.baseUri).href,
+      srcset: null,
+      width: 720,
+      height: 1566,
+      sizeKnown: true,
+      alt: this.transloco.translate(step.altKey),
+      caption: `${position + 1}. ${this.transloco.translate(step.textKey)}`,
+      origin: origins.item(position),
+    }));
+    void this.lightbox.open({ slides, index });
   }
 }

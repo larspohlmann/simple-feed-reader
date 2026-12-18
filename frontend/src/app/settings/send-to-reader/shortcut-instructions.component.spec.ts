@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { ImageLightbox } from '../../shared/lightbox/image-lightbox.service';
+import { LightboxGallery } from '../../shared/lightbox/lightbox-slide';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
 import { ShortcutInstructionsComponent } from './shortcut-instructions.component';
 
@@ -11,16 +13,19 @@ describe('ShortcutInstructionsComponent', () => {
   const subscribeAddress = 'https://example.org/reader/?subscribe=';
   let copy: jest.Mock;
   let show: jest.Mock;
+  let open: jest.Mock;
   let element: HTMLElement;
 
   beforeEach(() => {
     copy = jest.fn().mockReturnValue(true);
     show = jest.fn();
+    open = jest.fn().mockResolvedValue(null);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
         { provide: Clipboard, useValue: { copy } },
         { provide: ToastService, useValue: { show } },
+        { provide: ImageLightbox, useValue: { open } },
       ],
     });
     Object.defineProperty(document, 'baseURI', {
@@ -40,8 +45,8 @@ describe('ShortcutInstructionsComponent', () => {
     return Array.from(element.querySelectorAll('.g-title')).map((title) => title.textContent ?? '');
   }
 
-  function stepLists(): HTMLOListElement[] {
-    return Array.from(element.querySelectorAll<HTMLOListElement>('ol.steps'));
+  function steps(): HTMLLIElement[] {
+    return Array.from(element.querySelectorAll<HTMLLIElement>('ol.tutorial > li'));
   }
 
   function fields(): HTMLInputElement[] {
@@ -52,57 +57,64 @@ describe('ShortcutInstructionsComponent', () => {
     return Array.from(element.querySelectorAll<HTMLButtonElement>('.copy button'));
   }
 
-  it('offers one shortcut to read the page and one to find its feeds', () => {
-    expect(titles()).toEqual(['Read the page', "Find the page's feeds"]);
-  });
-
-  it('walks through each shortcut in eight steps named after it', () => {
-    const lists = stepLists();
-    expect(lists.map((list) => list.querySelectorAll('li').length)).toEqual([8, 8]);
-    const first = Array.from(lists[0].querySelectorAll('li')).map((step) => step.textContent ?? '');
-    expect(first[0]).toContain('Tap the arrow next to “New Shortcut”');
-    expect(first[0]).toContain('name it “Open in Feed Reader”');
-    expect(lists[1].querySelector('li')?.textContent).toContain('“Subscribe in Feed Reader”');
-    expect(first[1]).toContain('“URL Encode”');
-    expect(first[2]).toContain('Tap ⓘ in the bar at the bottom');
-    expect(first[3]).toContain('Turn on only “URLs”');
-    expect(first[4]).toContain('“Shortcut Input”');
-    expect(first[5]).toContain('“URL Encoded Text”');
-    expect(first[6]).toContain('“Open URLs”');
-    expect(first[7]).toContain('“View More”');
-    expect(first[7]).toContain('pick “Open in Feed Reader”');
-  });
-
-  it('keeps the screenshots behind a closed disclosure below the shortcuts', () => {
-    const details = element.querySelector<HTMLDetailsElement>('.screenshots details');
-    expect(details?.open).toBe(false);
-    expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Show screenshots');
-    expect(details?.querySelector('.screenshots-note')?.textContent).toContain(
-      'the shortcut that reads the page, with an example address',
-    );
-  });
-
-  it('labels each screenshot with its step and describes it', () => {
-    const shots = Array.from(element.querySelectorAll('.screenshot'));
-    expect(shots.map((shot) => shot.querySelector('figcaption')?.textContent?.trim())).toEqual([
-      'Step 1',
-      'Step 3',
-      'Step 4',
-      'Step 5',
-      'Step 6',
-      'Step 7',
-      'Step 8',
+  it('lists both shortcuts above one tutorial', () => {
+    expect(titles()).toEqual(['Your shortcuts', 'Make a shortcut']);
+    const rows = Array.from(element.querySelectorAll('app-settings-row'));
+    expect(rows.map((row) => row.querySelector('.row-label')?.textContent?.trim())).toEqual([
+      'Open in Feed Reader',
+      'Subscribe in Feed Reader',
     ]);
-    const images = shots.map((shot) => shot.querySelector('img') as HTMLImageElement);
-    expect(images[0].getAttribute('src')).toBe('send-to-reader/shortcut-rename.webp');
-    expect(images[6].getAttribute('src')).toBe('send-to-reader/shortcut-share-sheet.webp');
+    expect(rows.map((row) => row.querySelector('.row-desc')?.textContent?.trim())).toEqual([
+      'Read the page',
+      "Find the page's feeds",
+    ]);
+  });
+
+  it('walks through the tutorial once, in ten short steps', () => {
+    const texts = steps().map((step) => step.querySelector('.tutorial-text')?.textContent ?? '');
+    expect(texts).toHaveLength(10);
+    expect(element.querySelectorAll('ol.tutorial')).toHaveLength(1);
+    expect(texts[0]).toContain('Tap the arrow next to “New Shortcut”');
+    expect(texts[1]).toContain('name from above');
+    expect(texts[2]).toContain('“URL Encode”');
+    expect(texts[3]).toContain('Tap ⓘ in the bar at the bottom');
+    expect(texts[4]).toContain('Turn on only “URLs”');
+    expect(texts[5]).toContain('“Shortcut Input”');
+    expect(texts[6]).toContain('“URL Encoded Text”');
+    expect(texts[7]).toContain('Make the second one the same way');
+    expect(texts[9]).toContain('“View More”');
+  });
+
+  it('shows each step beside its own screenshot', () => {
     const publicFolder = join(__dirname, '../../../../public');
-    for (const image of images) {
+    for (const step of steps()) {
+      const button = step.querySelector('button.tutorial-shot') as HTMLButtonElement;
+      const image = button.querySelector('img') as HTMLImageElement;
       expect(existsSync(join(publicFolder, image.getAttribute('src') ?? ''))).toBe(true);
-      expect(image.alt).not.toBe('');
-      expect(image.alt).not.toContain('settings.');
+      expect(button.getAttribute('aria-label')).toMatch(/^Enlarge screenshot: \S/);
       expect(image.getAttribute('loading')).toBe('lazy');
     }
+    expect(steps()[0].querySelector('img')?.getAttribute('src')).toBe(
+      'send-to-reader/shortcut-rename.webp',
+    );
+    expect(element.querySelector('details')).toBeNull();
+  });
+
+  it('enlarges a screenshot in the lightbox, with every step as the gallery', () => {
+    steps()[3].querySelector<HTMLButtonElement>('button.tutorial-shot')?.click();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    const gallery = open.mock.calls[0][0] as LightboxGallery;
+    expect(gallery.index).toBe(3);
+    expect(gallery.slides).toHaveLength(10);
+    const slide = gallery.slides[3];
+    expect(slide.src).toBe('https://example.org/reader/send-to-reader/shortcut-details-large.webp');
+    expect(
+      existsSync(join(__dirname, '../../../../public/send-to-reader/shortcut-details-large.webp')),
+    ).toBe(true);
+    expect(slide.caption).toMatch(/^4\. Tap ⓘ in the bar at the bottom/);
+    expect(slide.alt).toBe('Details with “Show in Share Sheet” turned on');
+    expect(slide.origin).toBe(steps()[3].querySelector('.tutorial-shot'));
   });
 
   it("shows this install's address for each shortcut in a read-only field", () => {

@@ -1,18 +1,19 @@
 <app-settings-stack>
-  @for (shortcut of shortcuts; track shortcut.id) {
-    <app-settings-group [icon]="shortcut.icon" [title]="shortcut.groupKey | transloco">
-      @if ($first) {
-        <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
-          'settings.experimental' | transloco
-        }}</span>
-      }
-      <ol class="steps">
-        @for (step of steps; track step) {
-          <li>{{ step | transloco: { name: (shortcut.nameKey | transloco) } }}</li>
-        }
-      </ol>
+  <app-settings-group
+    icon="bolt"
+    [title]="'settings.sendToReader.shortcut.yoursTitle' | transloco"
+    [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
+  >
+    @if (marksExperimental()) {
+      <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
+        'settings.experimental' | transloco
+      }}</span>
+    }
+    <p class="intro">{{ 'settings.sendToReader.shortcut.yoursIntro' | transloco }}</p>
+    @for (shortcut of shortcuts; track shortcut.id) {
       <app-settings-row
-        [title]="'settings.sendToReader.shortcut.addressRow' | transloco"
+        [title]="shortcut.nameKey | transloco"
+        [description]="shortcut.groupKey | transloco"
         [labelFor]="'shortcut-' + shortcut.id + '-address'"
         [stackable]="true"
       >
@@ -33,39 +34,32 @@
           </app-button>
         </div>
       </app-settings-row>
-    </app-settings-group>
-  }
+    }
+  </app-settings-group>
 
-  <app-settings-group headless>
-    <app-disclosure
-      class="screenshots"
-      [label]="'settings.sendToReader.shortcut.showScreenshots' | transloco"
-    >
-      <p class="screenshots-note">
-        {{ 'settings.sendToReader.shortcut.screenshotsNote' | transloco }}
-      </p>
-      <div class="screenshot-strip">
-        @for (shot of screenshots; track shot.id) {
-          <figure class="screenshot">
-            <span class="frame">
-              <img
-                [src]="shot.src"
-                [alt]="shot.altKey | transloco"
-                width="360"
-                height="783"
-                loading="lazy"
-                decoding="async"
-              />
-            </span>
-            <figcaption>
-              {{
-                'settings.sendToReader.shortcut.screenshotStep' | transloco: { number: shot.step }
-              }}
-            </figcaption>
-          </figure>
-        }
-      </div>
-    </app-disclosure>
+  <app-settings-group
+    icon="checklist"
+    [title]="'settings.sendToReader.shortcut.stepsTitle' | transloco"
+    [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
+  >
+    <ol class="tutorial">
+      @for (step of steps; track step.id; let index = $index) {
+        <li class="tutorial-step">
+          <p class="tutorial-text">{{ step.textKey | transloco }}</p>
+          <button
+            type="button"
+            class="tutorial-shot"
+            [attr.aria-label]="
+              'settings.sendToReader.shortcut.enlarge'
+                | transloco: { description: (step.altKey | transloco) }
+            "
+            (click)="enlarge(index)"
+          >
+            <img [src]="step.src" alt="" width="360" height="783" loading="lazy" decoding="async" />
+          </button>
+        </li>
+      }
+    </ol>
   </app-settings-group>
 
   <app-settings-group headless>
