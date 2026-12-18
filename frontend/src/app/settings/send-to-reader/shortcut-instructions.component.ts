@@ -1,13 +1,12 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
+import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { SEND_TARGETS } from './send-targets';
 
 @Component({
@@ -25,9 +24,7 @@ import { SEND_TARGETS } from './send-targets';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShortcutInstructionsComponent {
-  private readonly clipboard = inject(Clipboard);
-  private readonly toast = inject(ToastService);
-  private readonly i18n = inject(TranslocoService);
+  private readonly copyConfirmation = inject(CopyConfirmation);
 
   private readonly baseUri = inject(DOCUMENT).baseURI;
   protected readonly steps = [
@@ -45,9 +42,9 @@ export class ShortcutInstructionsComponent {
   }));
 
   protected copy(address: string): void {
-    const key = this.clipboard.copy(address)
-      ? 'settings.sendToReader.copied'
-      : 'settings.sendToReader.copyFailed';
-    this.toast.show({ message: this.i18n.translate(key), durationMs: CONFIRMATION_DURATION_MS });
+    this.copyConfirmation.copy(address, {
+      copied: 'settings.sendToReader.copied',
+      failed: 'settings.sendToReader.copyFailed',
+    });
   }
 }

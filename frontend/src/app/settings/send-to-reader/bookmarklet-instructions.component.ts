@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -7,6 +6,7 @@ import { IconComponent } from '../../shared/icon/icon.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
+import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
 import { buildBookmarkletCode } from './bookmarklet-code';
 import { BookmarkletHrefDirective } from './bookmarklet-href.directive';
@@ -28,7 +28,7 @@ import { SEND_TARGETS } from './send-targets';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BookmarkletInstructionsComponent {
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyConfirmation = inject(CopyConfirmation);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(TranslocoService);
 
@@ -41,10 +41,10 @@ export class BookmarkletInstructionsComponent {
   }));
 
   protected copy(code: string): void {
-    const key = this.clipboard.copy(code)
-      ? 'settings.bookmarklet.copied'
-      : 'settings.bookmarklet.copyFailed';
-    this.toast.show({ message: this.i18n.translate(key), durationMs: CONFIRMATION_DURATION_MS });
+    this.copyConfirmation.copy(code, {
+      copied: 'settings.bookmarklet.copied',
+      failed: 'settings.bookmarklet.copyFailed',
+    });
   }
 
   protected explainDrag(event: MouseEvent): void {
