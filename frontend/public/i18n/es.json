@@ -1393,6 +1393,13 @@
       "clipboardRefused": "No se pudo leer el portapapeles. Pega la dirección en el campo.",
       "clipboardNoUrl": "El portapapeles no contiene ninguna dirección web."
     },
+    "share": {
+      "title": "Página compartida",
+      "read": "Leer la página",
+      "subscribe": "Buscar sus feeds",
+      "cancel": "Cancelar",
+      "noAddress": "No hay ninguna dirección web en lo compartido."
+    },
     "tagForm": {
       "newTitle": "Nueva etiqueta",
       "editTitle": "Editar etiqueta",

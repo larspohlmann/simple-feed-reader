@@ -1393,6 +1393,13 @@
       "clipboardRefused": "Impossible de lire le presse-papiers. Collez l'adresse dans le champ.",
       "clipboardNoUrl": "Le presse-papiers ne contient pas d'adresse web."
     },
+    "share": {
+      "title": "Page partagée",
+      "read": "Lire la page",
+      "subscribe": "Trouver ses flux",
+      "cancel": "Annuler",
+      "noAddress": "Aucune adresse web dans le contenu partagé."
+    },
     "tagForm": {
       "newTitle": "Nouvelle étiquette",
       "editTitle": "Modifier l'étiquette",

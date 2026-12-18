@@ -1393,6 +1393,13 @@
       "clipboardRefused": "The clipboard could not be read. Paste the address into the field.",
       "clipboardNoUrl": "The clipboard holds no web address."
     },
+    "share": {
+      "title": "Shared page",
+      "read": "Read the page",
+      "subscribe": "Find its feeds",
+      "cancel": "Cancel",
+      "noAddress": "No web address in what was shared"
+    },
     "tagForm": {
       "newTitle": "New tag",
       "editTitle": "Edit tag",

@@ -1393,6 +1393,13 @@
       "clipboardRefused": "Die Zwischenablage konnte nicht gelesen werden. Füge die Adresse in das Feld ein.",
       "clipboardNoUrl": "Die Zwischenablage enthält keine Webadresse."
     },
+    "share": {
+      "title": "Geteilte Seite",
+      "read": "Seite lesen",
+      "subscribe": "Feeds finden",
+      "cancel": "Abbrechen",
+      "noAddress": "Das Geteilte enthält keine Webadresse."
+    },
     "tagForm": {
       "newTitle": "Neuer Tag",
       "editTitle": "Tag bearbeiten",

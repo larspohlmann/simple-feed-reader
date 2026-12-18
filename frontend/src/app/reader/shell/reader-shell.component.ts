@@ -16,6 +16,7 @@ import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler'
 import { provideLinkNavigation } from './link-reader-navigation.service';
 import { UrlOpener } from './url-opener.service';
 import { SubscribeRequest } from './subscribe-request.service';
+import { ShareRequest } from '../share/share-request.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ArticleLayers } from './article-layers.service';
 import { ListHeading } from './list-heading.service';
@@ -144,6 +145,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     ArticleLayers,
     UrlOpener,
     SubscribeRequest,
+    ShareRequest,
     { provide: EntryActionHandler, useExisting: EntryStateActions },
   ],
 })
@@ -188,6 +190,9 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Injected for its effect: holding it opens feed discovery for a `?subscribe=` address. */
   private readonly subscribeRequest = inject(SubscribeRequest);
+
+  /** Injected for its effect: holding it asks what to do with a page shared from Android. */
+  private readonly shareRequest = inject(ShareRequest);
 
   readonly listOrder = inject(ListOrderService);
   protected readonly listPreferences = inject(ListPreferences);
