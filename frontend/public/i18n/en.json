@@ -1308,6 +1308,11 @@
     },
     "sendToReader": {
       "title": "Send to reader",
+      "openGroup": "Read the page",
+      "subscribeGroup": "Find the page's feeds",
+      "linkName": "Open in Feed Reader",
+      "subscribeLinkName": "Subscribe in Feed Reader",
+      "copy": "Copy",
       "copied": "Address copied",
       "copyFailed": "Couldn't copy the address",
       "android": {
@@ -1336,14 +1341,9 @@
     "bookmarklet": {
       "intro": "Bookmarks that take the page you are on to the reader in a new tab: one opens it to read, one finds its feeds to subscribe. They pass on only the page's address.",
       "dragRow": "Drag to your bookmarks bar",
-      "linkName": "Open in Feed Reader",
-      "openGroup": "Read the page",
-      "subscribeGroup": "Find the page's feeds",
-      "subscribeLinkName": "Subscribe in Feed Reader",
       "dragHint": "Drag this link to your bookmarks bar",
       "codeRow": "Or copy the code",
       "codeLabel": "Code for {{name}}",
-      "copy": "Copy",
       "copied": "Bookmarklet copied",
       "copyFailed": "Couldn't copy the bookmarklet",
       "desktopTerm": "Desktop browsers",

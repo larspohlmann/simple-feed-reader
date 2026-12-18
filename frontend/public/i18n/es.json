@@ -1308,6 +1308,11 @@
     },
     "sendToReader": {
       "title": "Enviar al lector",
+      "openGroup": "Leer la página",
+      "subscribeGroup": "Encontrar los feeds de la página",
+      "linkName": "Abrir en Feed Reader",
+      "subscribeLinkName": "Suscribirse en Feed Reader",
+      "copy": "Copiar",
       "copied": "Dirección copiada",
       "copyFailed": "No se pudo copiar la dirección",
       "android": {
@@ -1336,14 +1341,9 @@
     "bookmarklet": {
       "intro": "Marcadores que llevan la página en la que estás al lector en una pestaña nueva: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",
       "dragRow": "Arrastra a tu barra de marcadores",
-      "linkName": "Abrir en Feed Reader",
-      "openGroup": "Leer la página",
-      "subscribeGroup": "Encontrar los feeds de la página",
-      "subscribeLinkName": "Suscribirse en Feed Reader",
       "dragHint": "Arrastra este enlace a tu barra de marcadores",
       "codeRow": "O copia el código",
       "codeLabel": "Código de {{name}}",
-      "copy": "Copiar",
       "copied": "Bookmarklet copiado",
       "copyFailed": "No se pudo copiar el bookmarklet",
       "desktopTerm": "Navegadores de escritorio",

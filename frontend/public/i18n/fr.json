@@ -1308,6 +1308,11 @@
     },
     "sendToReader": {
       "title": "Envoyer au lecteur",
+      "openGroup": "Lire la page",
+      "subscribeGroup": "Trouver les flux de la page",
+      "linkName": "Ouvrir dans Feed Reader",
+      "subscribeLinkName": "S'abonner dans Feed Reader",
+      "copy": "Copier",
       "copied": "Adresse copiée",
       "copyFailed": "Impossible de copier l'adresse",
       "android": {
@@ -1336,14 +1341,9 @@
     "bookmarklet": {
       "intro": "Des favoris qui envoient la page que vous consultez vers le lecteur dans un nouvel onglet : l'un l'ouvre pour la lire, l'autre en trouve les flux pour vous abonner. Ils ne transmettent que l'adresse de la page.",
       "dragRow": "Faites glisser vers votre barre de favoris",
-      "linkName": "Ouvrir dans Feed Reader",
-      "openGroup": "Lire la page",
-      "subscribeGroup": "Trouver les flux de la page",
-      "subscribeLinkName": "S'abonner dans Feed Reader",
       "dragHint": "Faites glisser ce lien vers votre barre de favoris",
       "codeRow": "Ou copiez le code",
       "codeLabel": "Code de {{name}}",
-      "copy": "Copier",
       "copied": "Bookmarklet copié",
       "copyFailed": "Impossible de copier le bookmarklet",
       "desktopTerm": "Navigateurs de bureau",

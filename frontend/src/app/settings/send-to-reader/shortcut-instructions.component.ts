@@ -8,7 +8,7 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
-import { buildOpenAddress, buildSubscribeAddress } from './bookmarklet-code';
+import { SEND_TARGETS } from './send-targets';
 
 @Component({
   selector: 'app-shortcut-instructions',
@@ -37,22 +37,12 @@ export class ShortcutInstructionsComponent {
     'settings.sendToReader.shortcut.text',
     'settings.sendToReader.shortcut.open',
   ] as const;
-  protected readonly shortcuts = [
-    {
-      id: 'open',
-      icon: 'article',
-      groupKey: 'settings.bookmarklet.openGroup',
-      nameKey: 'settings.bookmarklet.linkName',
-      address: buildOpenAddress(this.baseUri),
-    },
-    {
-      id: 'subscribe',
-      icon: 'rss_feed',
-      groupKey: 'settings.bookmarklet.subscribeGroup',
-      nameKey: 'settings.bookmarklet.subscribeLinkName',
-      address: buildSubscribeAddress(this.baseUri),
-    },
-  ] as const;
+  private readonly icons = { open: 'article', subscribe: 'rss_feed' } as const;
+  protected readonly shortcuts = SEND_TARGETS.map((target) => ({
+    ...target,
+    icon: this.icons[target.id],
+    address: target.buildAddress(this.baseUri),
+  }));
 
   protected copy(address: string): void {
     const key = this.clipboard.copy(address)

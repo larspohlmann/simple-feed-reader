@@ -1308,6 +1308,11 @@
     },
     "sendToReader": {
       "title": "An den Reader senden",
+      "openGroup": "Die Seite lesen",
+      "subscribeGroup": "Die Feeds der Seite finden",
+      "linkName": "In Feed Reader öffnen",
+      "subscribeLinkName": "In Feed Reader abonnieren",
+      "copy": "Kopieren",
       "copied": "Adresse kopiert",
       "copyFailed": "Die Adresse konnte nicht kopiert werden",
       "android": {
@@ -1336,14 +1341,9 @@
     "bookmarklet": {
       "intro": "Lesezeichen, die die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringen: eines öffnet sie zum Lesen, eines sucht ihre Feeds zum Abonnieren. Sie geben nur die Adresse der Seite weiter.",
       "dragRow": "In die Lesezeichenleiste ziehen",
-      "linkName": "In Feed Reader öffnen",
-      "openGroup": "Die Seite lesen",
-      "subscribeGroup": "Die Feeds der Seite finden",
-      "subscribeLinkName": "In Feed Reader abonnieren",
       "dragHint": "Zieh diesen Link in deine Lesezeichenleiste",
       "codeRow": "Oder den Code kopieren",
       "codeLabel": "Code für {{name}}",
-      "copy": "Kopieren",
       "copied": "Bookmarklet kopiert",
       "copyFailed": "Das Bookmarklet konnte nicht kopiert werden",
       "desktopTerm": "Desktop-Browser",
