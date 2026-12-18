@@ -45,4 +45,10 @@ describe('video display', () => {
     showPlaybackVideo(false);
     expect(hiddenPlaybackHost().classList.contains('shown')).toBe(false);
   });
+
+  it('creates no host when hiding without one', () => {
+    showPlaybackVideo(false);
+
+    expect(document.body.querySelector('.hidden-playback')).toBeNull();
+  });
 });

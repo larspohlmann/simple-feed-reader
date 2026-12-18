@@ -1,5 +1,5 @@
 import { InjectionToken } from '@angular/core';
-import { hiddenPlaybackHost } from './hidden-frame';
+import { findHiddenPlaybackHost, hiddenPlaybackHost } from './hidden-frame';
 
 export function canShowPlaybackVideo(): boolean {
   if (typeof CSS === 'undefined') return false;
@@ -7,7 +7,8 @@ export function canShowPlaybackVideo(): boolean {
 }
 
 export function showPlaybackVideo(shown: boolean): void {
-  hiddenPlaybackHost().classList.toggle('shown', shown);
+  const host = shown ? hiddenPlaybackHost() : findHiddenPlaybackHost();
+  host?.classList.toggle('shown', shown);
 }
 
 export const PLAYBACK_VIDEO_SUPPORTED = new InjectionToken<boolean>('PLAYBACK_VIDEO_SUPPORTED', {
