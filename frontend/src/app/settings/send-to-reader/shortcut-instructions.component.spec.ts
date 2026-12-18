@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -38,8 +40,8 @@ describe('ShortcutInstructionsComponent', () => {
     return Array.from(element.querySelectorAll('.g-title')).map((title) => title.textContent ?? '');
   }
 
-  function stepLists(): HTMLOListElement[] {
-    return Array.from(element.querySelectorAll<HTMLOListElement>('ol.steps'));
+  function steps(): HTMLLIElement[] {
+    return Array.from(element.querySelectorAll<HTMLLIElement>('ol.tutorial > li'));
   }
 
   function fields(): HTMLInputElement[] {
@@ -50,19 +52,44 @@ describe('ShortcutInstructionsComponent', () => {
     return Array.from(element.querySelectorAll<HTMLButtonElement>('.copy button'));
   }
 
-  it('offers one shortcut to read the page and one to find its feeds', () => {
-    expect(titles()).toEqual(['Read the page', "Find the page's feeds"]);
+  it('lists both shortcuts above one tutorial', () => {
+    expect(titles()).toEqual(['Your shortcuts', 'Make a shortcut']);
+    const rows = Array.from(element.querySelectorAll('app-settings-row'));
+    expect(rows.map((row) => row.querySelector('.row-label')?.textContent?.trim())).toEqual([
+      'Open in Feed Reader',
+      'Subscribe in Feed Reader',
+    ]);
+    expect(rows.map((row) => row.querySelector('.row-desc')?.textContent?.trim())).toEqual([
+      'Read the page',
+      "Find the page's feeds",
+    ]);
   });
 
-  it('walks through each shortcut in five steps named after it', () => {
-    const lists = stepLists();
-    expect(lists.map((list) => list.querySelectorAll('li').length)).toEqual([5, 5]);
-    expect(lists[0].querySelector('li')?.textContent).toContain('“Open in Feed Reader”');
-    expect(lists[1].querySelector('li')?.textContent).toContain('“Subscribe in Feed Reader”');
-    expect(lists[0].querySelectorAll('li')[1].textContent).toContain('select only “URLs”');
-    expect(lists[0].textContent).not.toContain('Safari web pages');
-    expect(lists[0].textContent).toContain('“URL Encode”');
-    expect(lists[0].textContent).toContain('“Open URLs”');
+  it('walks through the tutorial once, in ten short steps', () => {
+    const texts = steps().map((step) => step.querySelector('.tutorial-text')?.textContent ?? '');
+    expect(texts).toHaveLength(10);
+    expect(element.querySelectorAll('ol.tutorial')).toHaveLength(1);
+    expect(texts[0]).toContain('Tap the arrow next to “New Shortcut”');
+    expect(texts[1]).toContain('name from above');
+    expect(texts[2]).toContain('“URL Encode”');
+    expect(texts[3]).toContain('Tap ⓘ in the bar at the bottom');
+    expect(texts[4]).toContain('Turn on only “URLs”');
+    expect(texts[5]).toContain('“Shortcut Input”');
+    expect(texts[6]).toContain('“URL Encoded Text”');
+    expect(texts[7]).toContain('Make the second one the same way');
+    expect(texts[9]).toContain('“View More”');
+  });
+
+  it('ships every screenshot it shows, small and large', () => {
+    const folder = join(__dirname, '../../../../public');
+    const images = Array.from(element.querySelectorAll('ol.tutorial img'));
+    expect(images).toHaveLength(10);
+    expect(images[0].getAttribute('src')).toBe('send-to-reader/shortcut-rename.webp');
+    for (const image of images) {
+      const path = image.getAttribute('src') ?? '';
+      expect(existsSync(join(folder, path))).toBe(true);
+      expect(existsSync(join(folder, path.replace('.webp', '-large.webp')))).toBe(true);
+    }
   });
 
   it("shows this install's address for each shortcut in a read-only field", () => {

@@ -1312,30 +1312,67 @@
       "subscribeGroup": "Encontrar los feeds de la página",
       "linkName": "Abrir en Feed Reader",
       "subscribeLinkName": "Suscribirse en Feed Reader",
+      "onAndroid": "En Android",
+      "onAppleMobile": "En iPhone y iPad",
       "copy": "Copiar",
       "copied": "Dirección copiada",
       "copyFailed": "No se pudo copiar la dirección",
+      "enlarge": "Ampliar la captura: {{description}}",
+      "showSteps": "Mostrar los pasos",
       "android": {
         "title": "Compartir una página",
-        "install": "Instala la app: en el menú de tu navegador, toca «Añadir a pantalla de inicio» o «Instalar aplicación».",
-        "share": "Abre una página en cualquier app y toca Compartir.",
-        "pick": "Elige «Feed Reader» en la hoja de compartir.",
-        "choose": "Elige «{{read}}» o «{{subscribe}}».",
+        "step": {
+          "install": "Abre el lector en Chrome. Toca ⋮ y luego «Instalar y crear acceso directo».",
+          "install-choice": "Elige «Instalar», no «Crear acceso directo»: solo la app instalada aparece al compartir.",
+          "install-confirm": "Toca «Instalar».",
+          "share": "Para compartir una página, toca ⋮ en Chrome y luego «Compartir…». Otras apps tienen su propio botón Compartir.",
+          "pick": "Elige «Feed Reader». Si no lo ves, desliza la hoja hacia arriba para ver todas las apps.",
+          "choose": "Se abre el lector. Elige «Leer la página» o «Buscar sus feeds»."
+        },
         "firefoxTerm": "Firefox para Android",
-        "firefox": "Firefox no ofrece la app en su hoja de compartir. Copia allí el enlace y usa «{{openUrl}}» en la app."
+        "firefox": "Firefox no ofrece la app en su hoja de compartir. Copia allí el enlace y usa «{{openUrl}}» en la app.",
+        "screenshot": {
+          "install": "El menú ⋮ de Chrome con «Install and create shortcut» abajo",
+          "install-choice": "La hoja que ofrece «Install» y «Create shortcut»",
+          "install-confirm": "El diálogo «Install app» de Simple Feed Reader",
+          "share": "El menú ⋮ de Chrome con «Share…»",
+          "pick": "La hoja de compartir con «Feed Reader» entre las apps",
+          "choose": "El diálogo «Shared page» del lector con «Read the page» y «Find its feeds»"
+        }
       },
       "shortcut": {
-        "create": "En la app Atajos, toca + y llama al atajo «{{name}}».",
-        "shareSheet": "Abre sus detalles (ⓘ) y activa «Mostrar en la hoja de compartir». En el bloque «Recibir … de la hoja de compartir» de arriba, selecciona solo «URL».",
-        "encode": "Añade la acción «Codificar URL» para la entrada del atajo.",
-        "text": "Añade una acción «Texto»: pega la dirección de abajo e inserta justo después la variable «Texto codificado como URL».",
-        "open": "Añade «Abrir URL» con ese texto. Comparte una página y elige «{{name}}».",
-        "addressRow": "Dirección para la acción «Texto»",
+        "yoursTitle": "Tus atajos",
+        "yoursIntro": "Crea dos atajos con los pasos de abajo. Solo cambian el nombre y la dirección.",
+        "stepsTitle": "Crear un atajo",
+        "step": {
+          "rename": "En la app Atajos, toca +. Toca la flecha junto a «Nuevo atajo» y elige «Renombrar».",
+          "name": "Escribe el nombre del atajo de arriba y toca ✓.",
+          "encode": "Busca «Codificar con URL» y tócalo.",
+          "details": "Toca ⓘ en la barra de abajo. Activa «Mostrar al compartir» y toca ✓.",
+          "input": "Arriba, toca «Apps y 18 más» y luego «Borrar». Activa solo «Direcciones URL» y toca ✓.",
+          "variable": "En «Codificar con URL», toca «Texto». Toca «Seleccionar variable» y luego «Entrada de atajo».",
+          "text": "Busca «Texto» y tócalo. Pega la dirección del atajo de arriba y luego toca «Texto codificado con URL» encima del teclado.",
+          "open": "Busca «Abrir direcciones URL» y tócalo. El atajo está listo. Crea el segundo de la misma forma.",
+          "share": "Para usarlo, abre una página en Safari, toca ⋯ y luego «Compartir».",
+          "pick": "Toca «Ver más» y elige tu atajo al final de la lista."
+        },
         "addressLabel": "Dirección para {{name}}",
         "safariLoginTerm": "El inicio de sesión propio de Safari",
         "safariLogin": "El atajo abre la página en Safari, que guarda su propio inicio de sesión aparte de la app de tu pantalla de inicio, así que allí inicias sesión una vez más.",
         "withoutShortcutTerm": "Sin atajo",
-        "withoutShortcut": "Copia el enlace de la página y luego usa «{{openUrl}}» → «{{pasteAndOpen}}» en la app."
+        "withoutShortcut": "Copia el enlace de la página y luego usa «{{openUrl}}» → «{{pasteAndOpen}}» en la app.",
+        "screenshot": {
+          "rename": "El menú junto a «New Shortcut» con «Rename» arriba",
+          "name": "El nombre «Open in Feed Reader» escrito",
+          "encode": "La búsqueda de acciones con «URL Encode»",
+          "details": "Los detalles con «Show in Share Sheet» activado",
+          "input": "La entrada del atajo con solo «URLs» activado",
+          "variable": "«Shortcut Input» ofrecido como variable para «URL Encode»",
+          "text": "La acción Texto con la dirección y «URL Encoded Text» encima del teclado",
+          "open": "El atajo terminado con sus cuatro bloques",
+          "share": "El menú ⋯ de Safari con «Share» arriba",
+          "pick": "La hoja de compartir con «Open in Feed Reader» al final"
+        }
       }
     },
     "bookmarklet": {

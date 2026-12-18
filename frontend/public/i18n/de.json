@@ -1312,30 +1312,67 @@
       "subscribeGroup": "Die Feeds der Seite finden",
       "linkName": "In Feed Reader öffnen",
       "subscribeLinkName": "In Feed Reader abonnieren",
+      "onAndroid": "Unter Android",
+      "onAppleMobile": "Auf iPhone und iPad",
       "copy": "Kopieren",
       "copied": "Adresse kopiert",
       "copyFailed": "Die Adresse konnte nicht kopiert werden",
+      "enlarge": "Screenshot vergrößern: {{description}}",
+      "showSteps": "Schritte anzeigen",
       "android": {
         "title": "Eine Seite teilen",
-        "install": "Installiere die App: Tippe im Menü deines Browsers auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.",
-        "share": "Öffne eine Seite in einer beliebigen App und tippe auf „Teilen“.",
-        "pick": "Wähle im Teilen-Menü „Feed Reader“.",
-        "choose": "Wähle „{{read}}“ oder „{{subscribe}}“.",
+        "step": {
+          "install": "Öffne den Reader in Chrome. Tippe auf ⋮, dann auf „Installieren und Verknüpfung erstellen“.",
+          "install-choice": "Wähle „Installieren“, nicht „Verknüpfung erstellen“: Nur die installierte App erscheint beim Teilen.",
+          "install-confirm": "Tippe auf „Installieren“.",
+          "share": "Zum Teilen einer Seite tippst du in Chrome auf ⋮, dann auf „Teilen…“. Andere Apps haben ihre eigene Teilen-Schaltfläche.",
+          "pick": "Wähle „Feed Reader“. Siehst du ihn nicht, wische das Fenster nach oben, um alle Apps zu sehen.",
+          "choose": "Der Reader öffnet sich. Wähle „Seite lesen“ oder „Feeds finden“."
+        },
         "firefoxTerm": "Firefox für Android",
-        "firefox": "Firefox bietet die App nicht in seinem Teilen-Menü an. Kopiere dort den Link und nutze „{{openUrl}}“ in der App."
+        "firefox": "Firefox bietet die App nicht in seinem Teilen-Menü an. Kopiere dort den Link und nutze „{{openUrl}}“ in der App.",
+        "screenshot": {
+          "install": "Das ⋮-Menü von Chrome mit „Install and create shortcut“ weiter unten",
+          "install-choice": "Das Fenster mit „Install“ und „Create shortcut“",
+          "install-confirm": "Der Dialog „Install app“ für Simple Feed Reader",
+          "share": "Das ⋮-Menü von Chrome mit „Share…“",
+          "pick": "Das Teilen-Fenster mit „Feed Reader“ unter den Apps",
+          "choose": "Der Dialog „Shared page“ des Readers mit „Read the page“ und „Find its feeds“"
+        }
       },
       "shortcut": {
-        "create": "Tippe in der App Kurzbefehle auf + und nenne den Kurzbefehl „{{name}}“.",
-        "shareSheet": "Öffne seine Details (ⓘ) und aktiviere „Im Share-Sheet anzeigen“. Wähle im Block „… aus Share-Sheet empfangen“ oben nur „URLs“ aus.",
-        "encode": "Füge die Aktion „URL codieren“ für die Kurzbefehleingabe hinzu.",
-        "text": "Füge eine Aktion „Text“ hinzu: Setze die Adresse unten ein und direkt dahinter die Variable „URL-codierter Text“.",
-        "open": "Füge „URLs öffnen“ mit diesem Text hinzu. Teile eine Seite und wähle „{{name}}“.",
-        "addressRow": "Adresse für die Aktion „Text“",
+        "yoursTitle": "Deine Kurzbefehle",
+        "yoursIntro": "Lege mit den Schritten unten zwei Kurzbefehle an. Sie unterscheiden sich nur in Name und Adresse.",
+        "stepsTitle": "Einen Kurzbefehl anlegen",
+        "step": {
+          "rename": "Tippe in der App Kurzbefehle auf +. Tippe auf den Pfeil neben „Neuer Kurzbefehl“ und wähle „Umbenennen“.",
+          "name": "Gib den Namen des Kurzbefehls von oben ein und tippe auf ✓.",
+          "encode": "Suche nach „URL codieren“ und tippe darauf.",
+          "details": "Tippe in der Leiste unten auf ⓘ. Aktiviere „Im Share-Sheet anzeigen“ und tippe auf ✓.",
+          "input": "Tippe oben auf „Apps und 18 weitere“, dann auf „Entfernen“. Aktiviere nur „URLs“ und tippe auf ✓.",
+          "variable": "Tippe in „URL codieren“ auf „Text“. Tippe auf „Variable auswählen“, dann auf „Kurzbefehleingabe“.",
+          "text": "Suche nach „Text“ und tippe darauf. Setze die Adresse des Kurzbefehls von oben ein und tippe dann über der Tastatur auf „Text der codierten URL“.",
+          "open": "Suche nach „URLs öffnen“ und tippe darauf. Der Kurzbefehl ist fertig. Lege den zweiten genauso an.",
+          "share": "Zum Benutzen öffnest du eine Seite in Safari und tippst auf ⋯, dann auf „Teilen“.",
+          "pick": "Tippe auf „Mehr anzeigen“ und wähle ganz unten deinen Kurzbefehl."
+        },
         "addressLabel": "Adresse für {{name}}",
         "safariLoginTerm": "Safaris eigene Anmeldung",
         "safariLogin": "Der Kurzbefehl öffnet die Seite in Safari, das seine Anmeldung getrennt von der App auf deinem Home-Bildschirm führt. Dort meldest du dich deshalb noch einmal an.",
         "withoutShortcutTerm": "Ohne Kurzbefehl",
-        "withoutShortcut": "Kopiere den Link der Seite und nutze dann in der App „{{openUrl}}“ → „{{pasteAndOpen}}“."
+        "withoutShortcut": "Kopiere den Link der Seite und nutze dann in der App „{{openUrl}}“ → „{{pasteAndOpen}}“.",
+        "screenshot": {
+          "rename": "Das Menü neben „New Shortcut“ mit „Rename“ oben",
+          "name": "Der eingegebene Name „Open in Feed Reader“",
+          "encode": "Die Aktionssuche mit „URL Encode“",
+          "details": "Details mit aktiviertem „Show in Share Sheet“",
+          "input": "Kurzbefehleingabe, nur „URLs“ aktiviert",
+          "variable": "„Shortcut Input“ als Variable für „URL Encode“",
+          "text": "Die Aktion „Text“ mit der Adresse und „URL Encoded Text“ über der Tastatur",
+          "open": "Der fertige Kurzbefehl mit seinen vier Blöcken",
+          "share": "Das ⋯-Menü von Safari mit „Share“ oben",
+          "pick": "Das Share-Sheet mit „Open in Feed Reader“ ganz unten"
+        }
       }
     },
     "bookmarklet": {
