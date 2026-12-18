@@ -22,7 +22,7 @@ type NavigationTrigger = NavigationStart['navigationTrigger'];
 
 /**
  * What a reader URL says: the list itself, and what's shown over it (same list,
- * or a search). A search names no tag/feed/view (`selectionFromParams`); the URL
+ * a search or a story). A search names no tag/feed/view (`selectionFromParams`); the URL
  * keeps those params beside the term anyway, because clearing a search returns to
  * the list it was started from (#542) — reading them is the only way to tell that
  * return from a click on another list (#579).
@@ -38,8 +38,8 @@ export interface ReaderPlace {
  * Whether the incoming list must start at the top vs. where it was left.
  * A click asking for a list (a tag, "All items") expects its newest entries;
  * back/forward/resume-reload return to a list and the remembered place is the
- * point (#286). A search is both — asked for by typing, returned from by
- * clearing — so it's told apart by the list underneath, not the click (#579).
+ * point (#286). A search or a story over the list is judged by what it shows,
+ * anything else by the list underneath (#579, #3060).
  */
 export function forgetsPosition(
   previous: ReaderPlace | null,
@@ -51,10 +51,11 @@ export function forgetsPosition(
   // navigation is read the same way, so it never costs the user their place.
   if (previous === null) return false;
   if (trigger !== 'imperative') return false;
-  // A search is a list asked for by typing: every term shows its own results, so
-  // a new or changed one starts at their top. Re-asserting the same term does
-  // not — that is an article opening over the results, not a fresh search.
-  if (incoming.shown.kind === 'search') return !sameSelection(previous.shown, incoming.shown);
+  // A search or a story lies over the list: a new term or another story starts at its top (#3060).
+  // The same one again is an article opening or closing over it, not a fresh click.
+  if (!sameSelection(incoming.shown, incoming.list)) {
+    return !sameSelection(previous.shown, incoming.shown);
+  }
   // Everything else is judged on the list underneath, so dropping a search reads
   // as returning to that list, not a fresh click. A click that doesn't change it
   // (mark-all-read, opening/closing an article, a refresh) leaves the user in place.
