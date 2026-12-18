@@ -11,7 +11,7 @@ export interface EntryMediumDto {
   animated?: boolean;
 }
 
-const UNKNOWN_RATIO = 16 / 9;
+export const UNKNOWN_RATIO = 16 / 9;
 
 /** The most media a post shows: what Bluesky and Mastodon attach, and what `app-post-media` lays out. */
 export const MAX_SHARED_MEDIA = 4;

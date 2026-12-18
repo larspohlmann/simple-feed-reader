@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
 import { HeroImageDto, ImageRenditionDto, ReaderContent } from '../../models';
-import { declaredRatio } from '../../entry-medium';
+import { UNKNOWN_RATIO } from '../../entry-medium';
 import { LinkCardDto } from '../../link-card/link-card';
 import { SignedUrl, sameSignedUrl } from '../../query/link-param';
 import { ReaderContentService } from '../content/reader-content.service';
@@ -54,10 +54,7 @@ export class LinkArticleSource implements ArticlePageSource {
     if (!this.load.failed() || this.leadFailed() || image === null) return null;
     return { url: image, width: null, height: null };
   });
-  readonly expectedLeadRatio = computed(() => {
-    const lead = this.lead();
-    return declaredRatio(lead?.width, lead?.height);
-  });
+  readonly expectedLeadRatio = signal<number | null>(UNKNOWN_RATIO).asReadonly();
   readonly leadVersions = signal<readonly ImageRenditionDto[]>([]).asReadonly();
   readonly paywall = computed<ArticlePagePaywall | null>(() => {
     const article = this.article();

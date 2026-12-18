@@ -87,10 +87,41 @@ describe('EntryArticlePage', () => {
       expect(page().expectedLeadRatio()).toBeNull();
     });
 
+    it('expects none for a post, whose picture shows below its text', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
+          titleDerived: true,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBeNull();
+    });
+
+    it('expects none for an entry without a page to read', () => {
+      entry.set(anEntry({ imageUrl: 'https://x.test/lead.jpg', url: null }));
+
+      expect(page().expectedLeadRatio()).toBeNull();
+    });
+
+    it('falls back to a wide picture when the shown ratio is zero', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
+          imageAspectRatio: 0,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(16 / 9);
+    });
+
     it('expects the shown picture’s ratio first', () => {
       entry.set(
         anEntry({
           imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
           imageWidth: 400,
           imageHeight: 300,
           imageAspectRatio: 9 / 16,
@@ -104,6 +135,7 @@ describe('EntryArticlePage', () => {
       entry.set(
         anEntry({
           imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
           imageWidth: 400,
           imageHeight: 200,
           imageAspectRatio: null,
@@ -117,6 +149,7 @@ describe('EntryArticlePage', () => {
       entry.set(
         anEntry({
           imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
           imageWidth: 400,
           imageHeight: 0,
           imageAspectRatio: null,

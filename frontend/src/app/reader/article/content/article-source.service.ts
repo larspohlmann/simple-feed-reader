@@ -82,7 +82,7 @@ export class ArticleSource {
     return this.feedBody()?.status === 'error';
   });
 
-  /** The page shows the feed body, which is still on its way; meanwhile it shows the summary. */
+  /** The page shows the feed body, which is still on its way. */
   readonly awaitingFeedBody = computed(
     () => !this.showsReaderArticle() && this.feedBody()?.status === 'loading',
   );
@@ -155,8 +155,7 @@ export class ArticleSource {
   private readonly shownHtml = computed(() => {
     const article = this.article();
     if (this.showsReaderArticle() && article) return article.contentHtml;
-    // The summary renders at once; the body (once the store fetches it)
-    // replaces it in place, and a failed fetch leaves the summary standing.
+    // A failed body fetch leaves the summary standing.
     return this.feedBodyHtml() ?? escapeHtml(this.entry().summary ?? '');
   });
 

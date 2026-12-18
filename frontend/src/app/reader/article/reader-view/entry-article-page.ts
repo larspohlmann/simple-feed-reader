@@ -43,8 +43,8 @@ export class EntryArticlePage implements ArticlePageSource {
   readonly lead = this.article.hero;
   readonly expectedLeadRatio = computed(() => {
     const entry = this.entry();
-    if (entry.imageUrl === null) return null;
-    return entry.imageAspectRatio ?? declaredRatio(entry.imageWidth, entry.imageHeight);
+    if (entry.imageUrl === null || !entry.url || isPost(entry)) return null;
+    return entry.imageAspectRatio || declaredRatio(entry.imageWidth, entry.imageHeight);
   });
   readonly leadVersions = computed(() => {
     const entry = this.entry();
