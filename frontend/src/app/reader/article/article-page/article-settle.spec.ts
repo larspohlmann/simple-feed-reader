@@ -54,13 +54,12 @@ describe('ArticleSettle', () => {
     expect(settle.settled()).toBe(false);
   });
 
-  it('settles a page without a body once loading ends', async () => {
+  it('settles a page without a body once loading ends', () => {
     expectsBody.set(false);
     TestBed.tick();
     expect(settle.settled()).toBe(false);
 
     finishLoading();
-    await Promise.resolve();
 
     expect(settle.settled()).toBe(true);
   });
@@ -94,6 +93,20 @@ describe('ArticleSettle', () => {
     settle.markDecorated();
     image.dispatchEvent(new Event('error'));
 
+    expect(settle.settled()).toBe(true);
+  });
+
+  it('waits for every pending image on the first screen', () => {
+    const first = anImage({ top: 100, complete: false });
+    const second = anImage({ top: 400, complete: false });
+    host.append(first, second);
+    finishLoading();
+    settle.markDecorated();
+
+    first.dispatchEvent(new Event('load'));
+    expect(settle.settled()).toBe(false);
+
+    second.dispatchEvent(new Event('load'));
     expect(settle.settled()).toBe(true);
   });
 
@@ -157,6 +170,20 @@ describe('ArticleSettle', () => {
     expect(settle.settled()).toBe(false);
 
     jest.advanceTimersByTime(SETTLE_CAP_MS);
+    expect(settle.settled()).toBe(false);
+  });
+
+  it('ignores an image from before the reload', () => {
+    const image = anImage({ top: 100, complete: false });
+    host.appendChild(image);
+    finishLoading();
+    settle.markDecorated();
+
+    loading.set(true);
+    TestBed.tick();
+    finishLoading();
+    image.dispatchEvent(new Event('load'));
+
     expect(settle.settled()).toBe(false);
   });
 
