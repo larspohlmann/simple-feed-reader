@@ -88,6 +88,16 @@ class HostComponent {
 })
 class LayeredHostComponent {}
 
+@Component({
+  imports: [ArticlePageComponent],
+  providers: [
+    StubPageSource,
+    provideArticlePage({ source: StubPageSource, autoplayRegion: noAutoplayRegion }),
+  ],
+  template: `<app-article-page backLabel="Back" [busy]="true" />`,
+})
+class BusyHostComponent {}
+
 describe('ArticlePageComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let source: StubPageSource;
@@ -245,6 +255,80 @@ describe('ArticlePageComponent', () => {
     expect(element.querySelector('.notices-probe')).toBeNull();
     expect(element.querySelector('.after-probe')).toBeNull();
     expect(element.querySelector('.footer-probe')).not.toBeNull();
+    expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('keeps the title, byline and footer out of the faded region, and the rest in it', () => {
+    const element = mount((stub) => stub.loading.set(true));
+
+    const region = element.querySelector('.article-region')!;
+    expect(element.querySelector('h1.title')!.textContent).toContain('The page title');
+    expect(element.querySelector('.byline-probe')).not.toBeNull();
+    expect(region.contains(element.querySelector('h1.title'))).toBe(false);
+    expect(region.contains(element.querySelector('.byline-probe'))).toBe(false);
+    expect(region.querySelector('.head-probe')).not.toBeNull();
+    expect(region.querySelector('app-article-summary')).not.toBeNull();
+    expect(region.querySelector('app-reader-toc')).not.toBeNull();
+    expect(region.contains(element.querySelector('.footer-probe'))).toBe(false);
+  });
+
+  it('shows placeholders and hides the region while loading', () => {
+    const element = mount((stub) => stub.loading.set(true));
+
+    const placeholder = element.querySelector('.article-placeholder')!;
+    expect(placeholder).not.toBeNull();
+    expect(placeholder.getAttribute('aria-hidden')).toBe('true');
+    expect(element.querySelector('.article-stage')!.classList).not.toContain('settled');
+    expect(element.querySelector('.article-region')!.hasAttribute('inert')).toBe(true);
+    expect(element.querySelector('app-loading-overlay')!.classList).not.toContain('shown');
+  });
+
+  it('fades the content in once the body is decorated', async () => {
+    const element = mount();
+
+    // A macrotask flushes the decoration's microtasks long before the settle cap fires.
+    await new Promise((resolve) => setTimeout(resolve));
+    rerender();
+
+    expect(element.querySelector('.article-stage')!.classList).toContain('settled');
+    expect(element.querySelector('.article-region')!.hasAttribute('inert')).toBe(false);
+    expect(element.querySelector('article')!.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('draws a lead block while loading when the lead is known', () => {
+    const element = mount((stub) => {
+      stub.loading.set(true);
+      stub.lead.set({ url: 'https://news.test/l.jpg', width: 400, height: 200 });
+    });
+
+    const lead = element.querySelector<HTMLElement>('.article-placeholder-lead')!;
+    expect(lead).not.toBeNull();
+    expect(lead.style.getPropertyValue('--placeholder-ratio')).toBe('400 / 200');
+  });
+
+  it('falls back to a wide lead block when the lead has no size', () => {
+    const element = mount((stub) => {
+      stub.loading.set(true);
+      stub.lead.set({ url: 'https://news.test/l.jpg', width: null, height: null });
+    });
+
+    const lead = element.querySelector<HTMLElement>('.article-placeholder-lead')!;
+    expect(lead.style.getPropertyValue('--placeholder-ratio')).toBe('16 / 9');
+  });
+
+  it('draws no lead block while loading without a lead', () => {
+    const element = mount((stub) => stub.loading.set(true));
+
+    expect(element.querySelector('.article-placeholder-lead')).toBeNull();
+    expect(element.querySelectorAll('.article-placeholder-line')).toHaveLength(8);
+  });
+
+  it('keeps the overlay for a busy page', () => {
+    const busyFixture = TestBed.createComponent(BusyHostComponent);
+    busyFixture.detectChanges();
+    const element = busyFixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-loading-overlay')!.classList).toContain('shown');
     expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
   });
 

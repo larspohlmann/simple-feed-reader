@@ -45,7 +45,7 @@
     }
     <ng-content select="[pageBarFlags]" />
   </div>
-  <article class="text-scaled" [attr.aria-busy]="source.loading() || busy() ? 'true' : null">
+  <article class="text-scaled" [attr.aria-busy]="!settle.settled() || busy() ? 'true' : null">
     <div class="title-row">
       <h1 class="title" [class.sr-only]="source.titleHidden()" #titleHeading tabindex="-1">
         {{ source.title() }}
@@ -69,86 +69,101 @@
       }
       <ng-content select="[pageMetaTail]" />
     </p>
-    <ng-content select="[pageHead]" />
-    <app-article-summary />
-    <app-reader-toc [entries]="toc()" [(open)]="tocOpen" (jump)="scrollToHeading($event)" />
-    @if (!source.loading()) {
-      @if (source.paywall(); as paywall) {
-        <app-paywall-notice class="paywall-note" [url]="paywall.url" />
-      }
-      @if (source.failure(); as failure) {
-        @if (failure.quiet) {
-          <p class="reader-fallback-quiet">
-            <ng-container
-              [ngTemplateOutlet]="failureLine"
-              [ngTemplateOutletContext]="{ $implicit: failure }"
-            />
-          </p>
-        } @else {
-          <app-warning-box class="reader-fallback">
-            <span class="warning-glyph" aria-hidden="true">⚠</span>
-            <div class="warning-text">
-              <p class="reader-note">
+    <div class="article-stage" [class.settled]="settle.settled()">
+      <div class="article-placeholder" aria-hidden="true">
+        @if (source.lead()) {
+          <div
+            class="article-placeholder-lead"
+            [style.--placeholder-ratio]="placeholderRatio()"
+          ></div>
+        }
+        @for (line of [1, 2, 3, 4, 5, 6, 7, 8]; track line) {
+          <div class="article-placeholder-line"></div>
+        }
+      </div>
+      <div class="article-region" #region [attr.inert]="settle.settled() ? null : ''">
+        <ng-content select="[pageHead]" />
+        <app-article-summary />
+        <app-reader-toc [entries]="toc()" [(open)]="tocOpen" (jump)="scrollToHeading($event)" />
+        @if (!source.loading()) {
+          @if (source.paywall(); as paywall) {
+            <app-paywall-notice class="paywall-note" [url]="paywall.url" />
+          }
+          @if (source.failure(); as failure) {
+            @if (failure.quiet) {
+              <p class="reader-fallback-quiet">
                 <ng-container
                   [ngTemplateOutlet]="failureLine"
                   [ngTemplateOutletContext]="{ $implicit: failure }"
                 />
               </p>
-              @if (failure.detail; as detail) {
-                <details class="reader-error">
-                  <summary>{{ 'reader.showError' | transloco }}</summary>
-                  <pre>{{ detail }}</pre>
-                </details>
-              }
-            </div>
-          </app-warning-box>
+            } @else {
+              <app-warning-box class="reader-fallback">
+                <span class="warning-glyph" aria-hidden="true">⚠</span>
+                <div class="warning-text">
+                  <p class="reader-note">
+                    <ng-container
+                      [ngTemplateOutlet]="failureLine"
+                      [ngTemplateOutletContext]="{ $implicit: failure }"
+                    />
+                  </p>
+                  @if (failure.detail; as detail) {
+                    <details class="reader-error">
+                      <summary>{{ 'reader.showError' | transloco }}</summary>
+                      <pre>{{ detail }}</pre>
+                    </details>
+                  }
+                </div>
+              </app-warning-box>
+            }
+          }
+          <ng-container [ngTemplateOutlet]="notices()" />
+          @if (source.lead(); as image) {
+            <!-- Width/height carry the aspect ratio so the article doesn't jump;
+                 `height: auto` keeps it from overriding the fluid layout. -->
+            <img
+              #leadImage
+              appProxiedImage
+              class="lead-image"
+              [appLightboxPicture]="leadEnlargeable()"
+              (enlarge)="enlargeLead($event)"
+              [src]="image.url"
+              [attr.width]="image.width"
+              [attr.height]="image.height"
+              (imageFailed)="source.dropLead()"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              referrerpolicy="no-referrer"
+            />
+          }
+          @if (source.failure() && !body() && source.openUrl(); as url) {
+            <a
+              class="open-original"
+              appOwnInstanceHref
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ 'reader.openOriginal' | transloco }} <app-icon name="open_in_new" size="sm"
+            /></a>
+          }
+          @if (body(); as body) {
+            @let audio = source.bodyAudio();
+            <app-article-content
+              [html]="body.html"
+              [pageUrl]="body.pageUrl"
+              [network]="body.network"
+              [enclosureUrl]="audio?.enclosureUrl ?? null"
+              [chapters]="audio?.chapters ?? []"
+              [audioTrack]="audio?.track ?? null"
+              [origin]="audio?.origin ?? null"
+              (decorated)="onDecorated($event)"
+            />
+          }
+          <ng-container [ngTemplateOutlet]="afterBody()" />
         }
-      }
-      <ng-container [ngTemplateOutlet]="notices()" />
-      @if (source.lead(); as image) {
-        <!-- Width/height carry the aspect ratio so the article doesn't jump;
-             `height: auto` keeps it from overriding the fluid layout. -->
-        <img
-          #leadImage
-          appProxiedImage
-          class="lead-image"
-          [appLightboxPicture]="leadEnlargeable()"
-          (enlarge)="enlargeLead($event)"
-          [src]="image.url"
-          [attr.width]="image.width"
-          [attr.height]="image.height"
-          (imageFailed)="source.dropLead()"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerpolicy="no-referrer"
-        />
-      }
-      @if (source.failure() && !body() && source.openUrl(); as url) {
-        <a
-          class="open-original"
-          appOwnInstanceHref
-          [href]="url"
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ 'reader.openOriginal' | transloco }} <app-icon name="open_in_new" size="sm"
-        /></a>
-      }
-      @if (body(); as body) {
-        @let audio = source.bodyAudio();
-        <app-article-content
-          [html]="body.html"
-          [pageUrl]="body.pageUrl"
-          [network]="body.network"
-          [enclosureUrl]="audio?.enclosureUrl ?? null"
-          [chapters]="audio?.chapters ?? []"
-          [audioTrack]="audio?.track ?? null"
-          [origin]="audio?.origin ?? null"
-          (decorated)="onDecorated($event)"
-        />
-      }
-      <ng-container [ngTemplateOutlet]="afterBody()" />
-    }
+      </div>
+    </div>
     <ng-container [ngTemplateOutlet]="footer()" />
   </article>
   <ng-template #failureLine let-failure>
@@ -166,12 +181,8 @@
   @if (sharing.available()) {
     <app-selection-share articleDock [url]="source.url()" [title]="source.shareTitle()" />
   }
-  <!-- Laid over the whole pane while an article loads or refetches, in place
-       of a line of text — the same overlay the feed list raises on reload. -->
-  <app-loading-overlay
-    [shown]="source.loading() || busy()"
-    [label]="'common.loading' | transloco"
-  />
+  <!-- Laid over the whole pane while a busy page works; a load shows the placeholders instead. -->
+  <app-loading-overlay [shown]="busy()" [label]="'common.loading' | transloco" />
   @if (shareUrl(); as url) {
     <app-share-button articleCorner appearance="corner" [url]="url" [title]="source.shareTitle()" />
   }
