@@ -5,6 +5,7 @@ import {
   playerInfoOf,
   playerMessageOf,
   PlayerMessage,
+  recordOf,
   YOUTUBE_PLAYER_ORIGIN,
 } from '../../media/youtube-player-protocol';
 import { youTubeVideoId } from '../embed-media';
@@ -19,6 +20,9 @@ const AUTOPLAY_BLOCKED = 'onAutoplayBlocked';
 
 /** Plays a YouTube video's sound through its iframe API in the hidden frame (#1815). */
 export class YouTubePlayback extends FramePlayback {
+  private awaitedVideoId: string | null = null;
+  private pendingVideoId: string | null = null;
+
   constructor(host: HTMLElement) {
     super(host, YOUTUBE_PLAYER_ORIGIN, 'YouTube');
   }
@@ -34,7 +38,16 @@ export class YouTubePlayback extends FramePlayback {
     this.post(LISTENING);
   }
 
+  protected override switchInPlace(url: string): boolean {
+    const videoId = youTubeVideoId(url);
+    this.awaitedVideoId = videoId;
+    this.pendingVideoId = videoId;
+    return videoId !== null;
+  }
+
   protected override becameReady(): void {
+    this.awaitedVideoId = null;
+    this.pendingVideoId = null;
     this.command('addEventListener', [AUTOPLAY_BLOCKED]);
     super.becameReady();
   }
@@ -46,6 +59,11 @@ export class YouTubePlayback extends FramePlayback {
   protected readMessage(data: unknown): void {
     const message = playerMessageOf(data);
     if (message === null) return;
+    if (this.isFromOutgoingVideo(message)) return;
+    if (this.awaitedVideoId !== null && this.namesAwaitedVideo(message)) {
+      this.awaitedVideoId = null;
+      this.applyRate();
+    }
     switch (message['event']) {
       case 'infoDelivery':
       case 'initialDelivery':
@@ -66,7 +84,14 @@ export class YouTubePlayback extends FramePlayback {
   }
 
   protected start(seconds: number | null): void {
-    if (seconds !== null && seconds > 0) this.seekTo(seconds);
+    const startSeconds = seconds !== null && seconds > 0 ? seconds : 0;
+    if (this.pendingVideoId !== null) {
+      this.command('loadVideoById', [{ videoId: this.pendingVideoId, startSeconds }]);
+      this.pendingVideoId = null;
+      this.applyRate();
+      return;
+    }
+    if (startSeconds > 0) this.seekTo(startSeconds);
     this.command('playVideo', []);
   }
 
@@ -80,6 +105,20 @@ export class YouTubePlayback extends FramePlayback {
 
   protected override applyRate(): void {
     this.command('setPlaybackRate', [this.playbackRate]);
+  }
+
+  private isFromOutgoingVideo(message: PlayerMessage): boolean {
+    if (this.awaitedVideoId === null) return false;
+    const event = message['event'];
+    if (event === 'onError' || event === AUTOPLAY_BLOCKED) return false;
+    return !this.namesAwaitedVideo(message);
+  }
+
+  private namesAwaitedVideo(message: PlayerMessage): boolean {
+    const event = message['event'];
+    if (event !== 'infoDelivery' && event !== 'initialDelivery') return false;
+    const videoId = recordOf(playerInfoOf(message)['videoData'])?.['video_id'];
+    return videoId === this.awaitedVideoId;
   }
 
   private readInfo(info: PlayerMessage): void {

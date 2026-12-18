@@ -7,6 +7,7 @@ import { PlaybackSlotFactory } from './playback/playback-slots';
 
 const EPISODE_URL = 'https://x.test/ep.mp3';
 const NEXT_EPISODE_URL = 'https://x.test/next.mp3';
+const OTHER_WATCH_URL = 'https://www.youtube.com/watch?v=9bZkp7q19f0';
 const DURATION = 3600;
 
 interface RecordedSlot extends PlaybackSlot {
@@ -84,25 +85,63 @@ describe('AudioDeck', () => {
   });
 
   describe('a track of another kind', () => {
-    it('holds a youtube slot in place of the playing file slot', () => {
+    it('holds a youtube slot beside the file slots', () => {
       make();
 
       expect(deck.load(WATCH_URL)).toBe(false);
 
-      expect(created[0].disposed).toBe(true);
       expect(kindsOf(created)).toEqual(['file', 'file', 'youtube']);
+      expect(created.some((slot) => slot.disposed)).toBe(false);
       expect(deck.element).toBe(created[2].element);
       expect(created[2].element.src).toBe(WATCH_URL);
       expect(created[2].element.preload).toBe('auto');
     });
 
-    it('leaves the standby slot as it is', () => {
+    it('pauses the file slot it leaves for a frame', () => {
       make();
+      deck.load(EPISODE_URL);
+      created[0].element.paused = false;
 
       deck.load(WATCH_URL);
 
-      expect(created[1].disposed).toBe(false);
-      expect(created[1].kind).toBe('file');
+      expect(created[0].element.paused).toBe(true);
+    });
+
+    it('reuses the youtube slot for the next video', () => {
+      make();
+      deck.load(WATCH_URL);
+
+      deck.load(OTHER_WATCH_URL);
+
+      expect(created).toHaveLength(3);
+      expect(deck.element).toBe(created[2].element);
+      expect(created[2].element.src).toBe(OTHER_WATCH_URL);
+    });
+
+    it('keeps the youtube slot across a file in between', () => {
+      make();
+      deck.load(WATCH_URL);
+      created[2].element.paused = false;
+
+      deck.load(EPISODE_URL);
+      expect(created[2].element.paused).toBe(true);
+      deck.load(OTHER_WATCH_URL);
+
+      expect(created).toHaveLength(3);
+      expect(created.some((slot) => slot.disposed)).toBe(false);
+      expect(deck.element).toBe(created[2].element);
+      expect(created[2].element.src).toBe(OTHER_WATCH_URL);
+    });
+
+    it('holds one slot per frame kind', () => {
+      make();
+      deck.load(WATCH_URL);
+      deck.load(WIDGET_URL);
+
+      deck.load(OTHER_WATCH_URL);
+
+      expect(kindsOf(created)).toEqual(['file', 'file', 'youtube', 'soundcloud']);
+      expect(deck.element).toBe(created[2].element);
     });
 
     it('plays the slot held later at the current rate', () => {
@@ -124,40 +163,57 @@ describe('AudioDeck', () => {
       expect(heard).toEqual(['timeupdate']);
     });
 
-    it('replaces the standby slot when it caches a soundcloud url', () => {
+    it('hears only the current slot', () => {
       make();
+      deck.load(WATCH_URL);
       deck.load(EPISODE_URL);
 
-      cacheNext(WIDGET_URL);
+      created[2].element.fire('timeupdate');
 
-      expect(created[1].disposed).toBe(true);
-      expect(kindsOf(created)).toEqual(['file', 'file', 'soundcloud']);
-      expect(created[2].element.src).toBe(WIDGET_URL);
-      expect(deck.element).toBe(created[0].element);
+      expect(heard).toEqual([]);
     });
 
-    it('keeps a standby slot that already plays the cached kind', () => {
+    it('does not hear the slot it leaves pausing at once', () => {
       make();
+      deck.load(WATCH_URL);
+
       deck.load(EPISODE_URL);
 
-      cacheNext(NEXT_EPISODE_URL);
-
-      expect(created).toHaveLength(2);
-      expect(created[1].element.src).toBe(NEXT_EPISODE_URL);
+      expect(created[2].element.pause).toHaveBeenCalled();
+      expect(heard).toEqual([]);
     });
 
-    it('swaps into the cached frame slot and keeps the outgoing file slot on standby', () => {
+    it('caches nothing for a frame url', () => {
       make();
       deck.load(EPISODE_URL);
+
       cacheNext(WATCH_URL);
 
-      expect(deck.load(WATCH_URL)).toBe(true);
+      expect(created).toHaveLength(2);
+      expect(created[1].element.src).toBe('');
+    });
 
-      expect(deck.element).toBe(created[2].element);
-      expect(created[0].element.paused).toBe(true);
-      expect(created[0].disposed).toBe(false);
+    it('still swaps into a cached file after a frame', () => {
+      make();
+      deck.load(WATCH_URL);
+      cacheNext(EPISODE_URL);
+
       expect(deck.load(EPISODE_URL)).toBe(true);
-      expect(deck.element).toBe(created[0].element);
+
+      expect(deck.element).toBe(created[1].element);
+      expect(created[2].disposed).toBe(false);
+    });
+
+    it('leaves a frame slot alone when the file standby takes over from a file', () => {
+      make();
+      deck.load(WATCH_URL);
+      deck.load(EPISODE_URL);
+      created[2].element.paused = false;
+      cacheNext(NEXT_EPISODE_URL);
+
+      expect(deck.load(NEXT_EPISODE_URL)).toBe(true);
+
+      expect(created[2].element.paused).toBe(false);
     });
   });
 
@@ -196,25 +252,37 @@ describe('AudioDeck', () => {
     it('disposes the standby slot and holds a fresh file slot', () => {
       make();
       deck.load(EPISODE_URL);
-      cacheNext(WATCH_URL);
 
       deck.release();
 
-      expect(created[2].disposed).toBe(true);
+      expect(created[1].disposed).toBe(true);
       expect(created[0].disposed).toBe(false);
-      expect(kindsOf(created)).toEqual(['file', 'file', 'youtube', 'file']);
-      expect(created[3].element.preload).toBe('auto');
+      expect(kindsOf(created)).toEqual(['file', 'file', 'file']);
+      expect(created[2].element.preload).toBe('auto');
     });
 
-    it('lets go of a provider frame left playing', () => {
+    it('pauses a frame left playing and points the deck at a file slot', () => {
       make();
       deck.load(WATCH_URL);
+      created[2].element.paused = false;
 
       deck.release();
 
-      expect(created[2].disposed).toBe(true);
-      expect(kindsOf(created)).toEqual(['file', 'file', 'youtube', 'file', 'file']);
-      expect(deck.element).toBe(created[3].element);
+      expect(created[2].element.paused).toBe(true);
+      expect(created[2].disposed).toBe(false);
+      expect(deck.element).toBe(created[0].element);
+    });
+
+    it('keeps the frame slots and forgets their urls', () => {
+      make();
+      deck.load(WATCH_URL);
+      deck.release();
+
+      expect(deck.load(WATCH_URL)).toBe(false);
+
+      expect(created[2].disposed).toBe(false);
+      expect(deck.element).toBe(created[2].element);
+      expect(kindsOf(created)).toEqual(['file', 'file', 'youtube', 'file']);
     });
 
     it('forgets the released urls, so the same track loads afresh', () => {
@@ -237,8 +305,9 @@ describe('AudioDeck', () => {
     });
   });
 
-  it('sets the rate on both slots, the default rate too', () => {
+  it('sets the rate on every slot, frame slots and the default rate too', () => {
     make();
+    deck.load(WATCH_URL);
 
     deck.setRate(1.25);
 

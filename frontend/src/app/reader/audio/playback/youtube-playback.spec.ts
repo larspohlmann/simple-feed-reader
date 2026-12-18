@@ -356,7 +356,7 @@ describe('YouTubePlayback', () => {
 
   describe('a new source', () => {
     it('builds the fresh player on play and prompts it again for a play before it has spoken', async () => {
-      const { playback, host } = readyPlayback();
+      const { playback, host } = loadedPlayback();
 
       playback.src = 'https://youtu.be/aaaaaaaaaaa';
       await playback.play();
@@ -367,6 +367,186 @@ describe('YouTubePlayback', () => {
 
       expect(frame.getAttribute('src')).toContain('/embed/aaaaaaaaaaa?');
       expect(messagesOf(posted)).toEqual([LISTENING, LISTENING]);
+      playback.dispose();
+    });
+  });
+
+  describe('next video in the same player', () => {
+    const NEXT_URL = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
+    const OUTGOING = {
+      event: 'infoDelivery',
+      info: {
+        playerState: 1,
+        currentTime: 5.4,
+        duration: 19,
+        videoData: { video_id: 'dQw4w9WgXcQ' },
+      },
+    };
+    const INCOMING = {
+      event: 'infoDelivery',
+      info: {
+        playerState: 2,
+        currentTime: 0,
+        duration: 635,
+        videoData: { video_id: 'aqz-KE-bpKQ' },
+      },
+    };
+
+    function switchedPlayback(): Fixture {
+      const fixture = readyPlayback();
+      fixture.playback.src = NEXT_URL;
+      return fixture;
+    }
+
+    it('keeps the frame and posts nothing for the switch itself', () => {
+      const { playback, host, frame, posted } = switchedPlayback();
+
+      expect(frameOf(host)).toBe(frame);
+      expect(messagesOf(posted).slice(-1)).toEqual([playerCommand('setPlaybackRate', [1])]);
+      playback.dispose();
+    });
+
+    it('loads the new video on play', async () => {
+      const { playback, posted } = switchedPlayback();
+
+      await playback.play();
+
+      expect(messagesOf(posted).at(-2)).toEqual(
+        playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 0 }]),
+      );
+      playback.dispose();
+    });
+
+    it('re-applies the rate right after loading the new video', async () => {
+      const { playback, posted } = switchedPlayback();
+      playback.playbackRate = 1.5;
+
+      await playback.play();
+
+      expect(messagesOf(posted).slice(-2)).toEqual([
+        playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 0 }]),
+        playerCommand('setPlaybackRate', [1.5]),
+      ]);
+      playback.dispose();
+    });
+
+    it('re-applies the rate when the delivery names the new video', async () => {
+      const { playback, frame, posted } = switchedPlayback();
+      await playback.play();
+      playback.playbackRate = 1.25;
+      const before = messagesOf(posted).length;
+
+      delivery(frame, INCOMING);
+
+      expect(messagesOf(posted).slice(before)).toEqual([playerCommand('setPlaybackRate', [1.25])]);
+      playback.dispose();
+    });
+
+    it('loads the new video from a held seek, with no separate seek', async () => {
+      const { playback, posted } = switchedPlayback();
+      playback.currentTime = 42;
+
+      await playback.play();
+
+      expect(messagesOf(posted).slice(-2, -1)).toEqual([
+        playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 42 }]),
+      ]);
+      expect(messagesOf(posted)).not.toContainEqual(playerCommand('seekTo', [42, true]));
+      playback.dispose();
+    });
+
+    it('plays rather than loads again on a second play', async () => {
+      const { playback, frame, posted } = switchedPlayback();
+      await playback.play();
+      delivery(frame, INCOMING);
+      delivery(frame, { event: 'onStateChange', info: 1 });
+
+      await playback.play();
+
+      expect(messagesOf(posted).at(-1)).toEqual(playerCommand('playVideo', []));
+      playback.dispose();
+    });
+
+    it("ignores the outgoing video's last reports", () => {
+      const { playback, frame, events } = switchedPlayback();
+
+      delivery(frame, OUTGOING);
+      delivery(frame, { event: 'infoDelivery', info: { currentTime: 5.43 } });
+      delivery(frame, { event: 'onStateChange', info: 1 });
+
+      expect(playback.currentTime).toBe(0);
+      expect(playback.duration).toBeNaN();
+      expect(events).not.toContain('play');
+      expect(events).not.toContain('timeupdate');
+      expect(events).not.toContain('loadedmetadata');
+      playback.dispose();
+    });
+
+    it("does not end the new track on the outgoing video's end", () => {
+      const { playback, frame, events } = switchedPlayback();
+
+      delivery(frame, { event: 'onStateChange', info: 0 });
+
+      expect(events).not.toContain('ended');
+      playback.dispose();
+    });
+
+    it('reads reports again once one names the new video', () => {
+      const { playback, frame } = switchedPlayback();
+      delivery(frame, OUTGOING);
+
+      delivery(frame, INCOMING);
+      delivery(frame, { event: 'infoDelivery', info: { currentTime: 1.5 } });
+
+      expect(playback.duration).toBe(635);
+      expect(playback.currentTime).toBe(1.5);
+      playback.dispose();
+    });
+
+    it('reports an error while waiting for the new video', () => {
+      const { playback, frame, events } = switchedPlayback();
+
+      delivery(frame, { event: 'onError', info: 150 });
+
+      expect(events).toContain('error');
+      expect(playback.error?.code).toBe(4);
+      playback.dispose();
+    });
+
+    it('reports a blocked start after an in-place switch', async () => {
+      const { playback, frame, events } = switchedPlayback();
+      await playback.play();
+
+      delivery(frame, { event: 'onAutoplayBlocked', info: null });
+
+      expect(events.slice(-2)).toEqual(['pause', 'blocked']);
+      playback.dispose();
+    });
+
+    it('builds a fresh frame for a url with no video id and reads it unfiltered', async () => {
+      const { playback, host, frame } = switchedPlayback();
+
+      playback.src = 'https://example.com/none';
+      await playback.play();
+      const fresh = frameOf(host);
+      delivery(fresh, { event: 'infoDelivery', info: { duration: 12 } });
+
+      expect(fresh).not.toBe(frame);
+      expect(playback.duration).toBe(12);
+      playback.dispose();
+    });
+
+    it('reads a fresh frame unfiltered after a switch was still waiting', async () => {
+      const { playback, host } = switchedPlayback();
+
+      playback.src = 'https://example.com/none';
+      playback.load();
+      const fresh = frameOf(host);
+      recordPosts(fresh);
+      fresh.dispatchEvent(new Event('load'));
+      delivery(fresh, { event: 'infoDelivery', info: { duration: 12 } });
+
+      expect(playback.duration).toBe(12);
       playback.dispose();
     });
   });

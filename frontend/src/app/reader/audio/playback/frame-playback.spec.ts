@@ -78,6 +78,13 @@ class TestPlayback extends FramePlayback {
   }
 }
 
+class SwitchingPlayback extends TestPlayback {
+  protected override switchInPlace(url: string): boolean {
+    this.commands.push(`cue:${url}`);
+    return true;
+  }
+}
+
 type Fixture = PlaybackFixture<TestPlayback>;
 
 function delivery(frame: HTMLIFrameElement, data: unknown): void {
@@ -95,6 +102,12 @@ function loadedPlayback(url?: string): Fixture {
 function readyPlayback(url?: string): Fixture {
   return loadedPlayback(url).ready('ready');
 }
+
+function switchingPlayback(): PlaybackFixture<SwitchingPlayback> {
+  return playbackFixture((host) => new SwitchingPlayback(host, ORIGIN, 'A title'), MEDIA_URL);
+}
+
+const OTHER_URL = 'https://media.test/two';
 
 describe('FramePlayback', () => {
   afterEach(() => {
@@ -487,6 +500,101 @@ describe('FramePlayback', () => {
 
       expect(playback.playbackRate).toBe(2);
       expect(playback.commands).toEqual(['rate:1.5', 'rate:2', 'rate:2']);
+      playback.dispose();
+    });
+  });
+
+  describe('switching in place', () => {
+    it('keeps the frame when the provider switches in place', () => {
+      const { playback, host, frame } = switchingPlayback().loaded().ready('ready');
+
+      playback.src = OTHER_URL;
+
+      expect(frameOf(host)).toBe(frame);
+      expect(playback.commands).toContain(`cue:${OTHER_URL}`);
+      expect(playback.src).toBe(OTHER_URL);
+      playback.dispose();
+    });
+
+    it('resets the track state on an in-place switch', () => {
+      const { playback, events } = switchingPlayback().loaded().ready('ready');
+      playback.reportDuration(100);
+      playback.reportTime(30);
+      playback.reportLoaded(0.5);
+      playback.reportPlaying();
+      const before = events.length;
+
+      playback.src = OTHER_URL;
+
+      expect(playback.currentTime).toBe(0);
+      expect(playback.duration).toBeNaN();
+      expect(playback.buffered.length).toBe(0);
+      expect(playback.error).toBeNull();
+      expect(events).toHaveLength(before);
+      playback.dispose();
+    });
+
+    it('resets the track state on an in-place switch to the same source', () => {
+      const { playback } = switchingPlayback().loaded().ready('ready');
+      playback.reportTime(30);
+
+      playback.src = MEDIA_URL;
+
+      expect(playback.commands).toContain(`cue:${MEDIA_URL}`);
+      expect(playback.currentTime).toBe(0);
+      playback.dispose();
+    });
+
+    it('starts the switched source on the next play without a new ready', async () => {
+      const { playback, events } = switchingPlayback().loaded().ready('ready');
+      playback.src = OTHER_URL;
+
+      await playback.play();
+
+      expect(playback.commands.at(-1)).toBe('start:null');
+      expect(events.at(-1)).toBe('play');
+      playback.dispose();
+    });
+
+    it('holds a seek after an in-place switch until the provider plays', async () => {
+      const { playback } = switchingPlayback().loaded().ready('ready');
+      playback.src = OTHER_URL;
+
+      playback.currentTime = 42;
+      await playback.play();
+
+      expect(playback.commands.at(-1)).toBe('start:42');
+      expect(playback.commands).not.toContain('seekTo:42');
+      playback.dispose();
+    });
+
+    it('leaves the rate to the provider on an in-place switch', () => {
+      const { playback } = switchingPlayback().loaded().ready('ready');
+      playback.playbackRate = 1.5;
+
+      playback.src = OTHER_URL;
+
+      const commands = playback.commands;
+      expect(commands.slice(commands.indexOf(`cue:${OTHER_URL}`))).not.toContain('rate:1.5');
+      playback.dispose();
+    });
+
+    it('drops the frame as before when the provider cannot switch', () => {
+      const { playback, host } = readyPlayback();
+
+      playback.src = OTHER_URL;
+
+      expect(host.querySelector('iframe')).toBeNull();
+      playback.dispose();
+    });
+
+    it('drops the frame when not yet ready even if the provider could switch', () => {
+      const { playback, host } = switchingPlayback().loaded();
+
+      playback.src = OTHER_URL;
+
+      expect(host.querySelector('iframe')).toBeNull();
+      expect(playback.commands.some((command) => command.startsWith('cue:'))).toBe(false);
       playback.dispose();
     });
   });

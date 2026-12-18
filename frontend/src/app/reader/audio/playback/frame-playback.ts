@@ -53,6 +53,10 @@ export abstract class FramePlayback implements PlaybackElement {
 
   set src(url: string) {
     this.source = url;
+    if (this.ready && this.switchInPlace(url)) {
+      this.resetTrack();
+      return;
+    }
     this.resetState();
     this.dropFrame();
   }
@@ -153,6 +157,12 @@ export abstract class FramePlayback implements PlaybackElement {
     /* Nothing to send. */
   }
 
+  /** Takes `url` in the frame it has, once ready; false makes the setter build a new frame on the next play. */
+  protected switchInPlace(url: string): boolean {
+    void url;
+    return false;
+  }
+
   protected post(message: object): void {
     if (!this.loaded || !this.frame) return;
     this.frame.contentWindow?.postMessage(JSON.stringify(message), this.origin);
@@ -243,11 +253,15 @@ export abstract class FramePlayback implements PlaybackElement {
   }
 
   private resetState(): void {
+    this.resetTrack();
+    this.loaded = false;
+    this.ready = false;
+  }
+
+  private resetTrack(): void {
     this.time = 0;
     this.length = 0;
     this.loadedFraction = 0;
-    this.loaded = false;
-    this.ready = false;
     this.started = false;
     this.paused = true;
     this.failed = false;
