@@ -113,4 +113,12 @@ describe('BookmarkletInstructionsComponent', () => {
     expect(terms).toHaveLength(3);
     expect(terms[2].textContent).toBe('If nothing opens');
   });
+
+  it('marks the section experimental beside its first title', () => {
+    const badges = element.querySelectorAll('[data-testid="send-to-reader-experimental"]');
+    const firstTitleLine = element.querySelector('.g-title-line');
+    expect(badges).toHaveLength(1);
+    expect(firstTitleLine?.contains(badges[0])).toBe(true);
+    expect(badges[0].textContent?.trim()).toBe('Experimental');
+  });
 });

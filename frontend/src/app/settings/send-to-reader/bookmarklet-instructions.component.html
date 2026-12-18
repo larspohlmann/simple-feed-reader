@@ -3,6 +3,11 @@
 
   @for (bookmarklet of bookmarklets; track bookmarklet.id) {
     <app-settings-group [icon]="bookmarklet.icon" [title]="bookmarklet.groupKey | transloco">
+      @if ($first) {
+        <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
+          'settings.experimental' | transloco
+        }}</span>
+      }
       <app-settings-row [title]="'settings.bookmarklet.dragRow' | transloco" [stackable]="true">
         <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
         <a
