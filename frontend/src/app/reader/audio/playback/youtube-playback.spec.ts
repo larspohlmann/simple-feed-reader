@@ -398,19 +398,43 @@ describe('YouTubePlayback', () => {
       return fixture;
     }
 
-    it('cues the next video in the same frame', () => {
+    it('keeps the frame and posts nothing for the switch itself', () => {
       const { playback, host, frame, posted } = switchedPlayback();
 
       expect(frameOf(host)).toBe(frame);
-      expect(messagesOf(posted).slice(-2)).toEqual([
-        playerCommand('cueVideoById', [{ videoId: 'aqz-KE-bpKQ' }]),
-        playerCommand('setPlaybackRate', [1]),
-      ]);
+      expect(messagesOf(posted).slice(-1)).toEqual([playerCommand('setPlaybackRate', [1])]);
       playback.dispose();
     });
 
-    it('plays the cued video on play', async () => {
+    it('loads the new video on play', async () => {
       const { playback, posted } = switchedPlayback();
+
+      await playback.play();
+
+      expect(messagesOf(posted).at(-1)).toEqual(
+        playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 0 }]),
+      );
+      playback.dispose();
+    });
+
+    it('loads the new video from a held seek, with no separate seek', async () => {
+      const { playback, posted } = switchedPlayback();
+      playback.currentTime = 42;
+
+      await playback.play();
+
+      expect(messagesOf(posted).slice(-1)).toEqual([
+        playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 42 }]),
+      ]);
+      expect(messagesOf(posted)).not.toContainEqual(playerCommand('seekTo', [42, true]));
+      playback.dispose();
+    });
+
+    it('plays rather than loads again on a second play', async () => {
+      const { playback, frame, posted } = switchedPlayback();
+      await playback.play();
+      delivery(frame, INCOMING);
+      delivery(frame, { event: 'onStateChange', info: 1 });
 
       await playback.play();
 

@@ -54,7 +54,7 @@ export abstract class FramePlayback implements PlaybackElement {
   set src(url: string) {
     this.source = url;
     this.resetTrack();
-    if (this.ready && this.cueInPlace(url)) {
+    if (this.ready && this.switchInPlace(url)) {
       this.applyRate();
       return;
     }
@@ -159,7 +159,7 @@ export abstract class FramePlayback implements PlaybackElement {
   }
 
   /** Takes `url` in the frame it has, once ready; false makes the setter build a new frame on the next play. */
-  protected cueInPlace(url: string): boolean {
+  protected switchInPlace(url: string): boolean {
     void url;
     return false;
   }

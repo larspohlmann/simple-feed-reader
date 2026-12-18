@@ -79,7 +79,7 @@ class TestPlayback extends FramePlayback {
 }
 
 class SwitchingPlayback extends TestPlayback {
-  protected override cueInPlace(url: string): boolean {
+  protected override switchInPlace(url: string): boolean {
     this.commands.push(`cue:${url}`);
     return true;
   }

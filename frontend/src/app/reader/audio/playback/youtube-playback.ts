@@ -21,6 +21,7 @@ const AUTOPLAY_BLOCKED = 'onAutoplayBlocked';
 /** Plays a YouTube video's sound through its iframe API in the hidden frame (#1815). */
 export class YouTubePlayback extends FramePlayback {
   private awaitedVideoId: string | null = null;
+  private pendingVideoId: string | null = null;
 
   constructor(host: HTMLElement) {
     super(host, YOUTUBE_PLAYER_ORIGIN, 'YouTube');
@@ -37,17 +38,19 @@ export class YouTubePlayback extends FramePlayback {
     this.post(LISTENING);
   }
 
-  protected override cueInPlace(url: string): boolean {
+  protected override switchInPlace(url: string): boolean {
     this.awaitedVideoId = null;
+    this.pendingVideoId = null;
     const videoId = youTubeVideoId(url);
     if (videoId === null) return false;
     this.awaitedVideoId = videoId;
-    this.command('cueVideoById', [{ videoId }]);
+    this.pendingVideoId = videoId;
     return true;
   }
 
   protected override becameReady(): void {
     this.awaitedVideoId = null;
+    this.pendingVideoId = null;
     this.command('addEventListener', [AUTOPLAY_BLOCKED]);
     super.becameReady();
   }
@@ -81,6 +84,12 @@ export class YouTubePlayback extends FramePlayback {
   }
 
   protected start(seconds: number | null): void {
+    if (this.pendingVideoId !== null) {
+      const startSeconds = seconds !== null && seconds > 0 ? seconds : 0;
+      this.command('loadVideoById', [{ videoId: this.pendingVideoId, startSeconds }]);
+      this.pendingVideoId = null;
+      return;
+    }
     if (seconds !== null && seconds > 0) this.seekTo(seconds);
     this.command('playVideo', []);
   }
