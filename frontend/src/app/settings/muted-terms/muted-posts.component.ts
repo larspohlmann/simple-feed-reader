@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription, map } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -21,7 +21,7 @@ import { ProxiedImageDirective } from '../../shared/proxied-image/proxied-image.
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { MutedTermLabel } from './muted-term';
+import { MutedTermLabel, kindFromParam, kindQueryParams } from './muted-term';
 import { MutedPostDto, MutedTermsApi } from './muted-terms-api';
 
 /** A network post names its author and the feed it came through, so its copies in other feeds tell apart. */
@@ -60,15 +60,20 @@ export class MutedPostsComponent {
   private readonly language = inject(LanguageService);
   private readonly i18n = inject(TranslocoService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly subscriptions = inject(SubscriptionRows);
 
   /** The one term the page narrows to; null lists every term's. */
   protected readonly term = toSignal(
-    inject(ActivatedRoute).paramMap.pipe(map((params) => termIdFrom(params.get('termId')))),
+    this.route.paramMap.pipe(map((params) => termIdFrom(params.get('termId')))),
     { requireSync: true },
   );
   private readonly posts = signal<MutedPostDto[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
+  private readonly openedFromKind = toSignal(
+    this.route.queryParamMap.pipe(map((params) => kindFromParam(params.get('kind')))),
+    { requireSync: true },
+  );
   /** The narrowing term's name as the API gave it; null until it lands. */
   protected readonly termLabel = signal<MutedTermLabel | null>(null);
   protected readonly loading = signal(true);
@@ -83,6 +88,9 @@ export class MutedPostsComponent {
     if (label === null) return { key: 'common.loading', params: {} };
     return { key: `settings.mutedTerms.reason.${label.kind}`, params: { term: label.term } };
   });
+  protected readonly backParams = computed<Params>(() =>
+    kindQueryParams(this.termLabel()?.kind ?? this.openedFromKind()),
+  );
   /** Posts whose picture failed through the proxy too; their row drops the thumbnail. */
   private readonly brokenImages = signal<ReadonlySet<number>>(new Set());
   protected readonly rows = computed(() =>
@@ -104,12 +112,10 @@ export class MutedPostsComponent {
 
   constructor() {
     inject(SubscriptionsStore).loadIfStale();
-    inject(ActivatedRoute)
-      .paramMap.pipe(takeUntilDestroyed())
-      .subscribe((params) => {
-        if (params.has('termId') && this.term() === null) this.returnToSection();
-        else this.fetchFirstPage();
-      });
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      if (params.has('termId') && this.term() === null) this.returnToSection();
+      else this.fetchFirstPage();
+    });
   }
 
   protected loadMore(): void {

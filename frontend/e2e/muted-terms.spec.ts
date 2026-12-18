@@ -88,6 +88,48 @@ test("a term's hidden count opens what it hides as a Settings page, and Back ret
   await expect(page).toHaveURL(/\/settings\/muted-terms$/);
 });
 
+test("an account term's Back returns to the Account tab", async ({ page }) => {
+  const wordsTerm = { id: 4, kind: 'words', term: 'crypto', mutedCount: 2, backfilling: false };
+  const accountTerm = { id: 6, kind: 'account', term: 'alice', mutedCount: 1, backfilling: false };
+  await stubEntryStates(page, [MUTED_ENTRY, ...LIST_ENTRIES]);
+  await page.route(
+    (url) => url.pathname === '/api/me/muted-terms',
+    (route) => route.fulfill({ json: { terms: [wordsTerm, accountTerm] } }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/entries',
+    (route) =>
+      route.fulfill({
+        json: {
+          entries: [MUTED_ENTRY],
+          nextCursor: null,
+          mutedTerm: { kind: 'account', term: 'alice' },
+        },
+      }),
+  );
+  const signedIn = await signInAsAdmin(page);
+  test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
+
+  await page.goto('/settings/muted-terms');
+  await page.getByRole('link', { name: /^Account/ }).click();
+
+  await expect(page).toHaveURL(/\/settings\/muted-terms\?kind=account$/);
+  const rows = page.getByTestId('muted-term-row');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('alice');
+
+  await rows.getByRole('link', { name: '1 hidden', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/muted-terms\/hidden\/6$/);
+
+  await page.getByTestId('muted-posts-back').click();
+  await expect(page).toHaveURL(/\/settings\/muted-terms\?kind=account$/);
+  await expect(page.getByRole('link', { name: /^Account/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(rows).toHaveCount(1);
+});
+
 test('"Show all muted posts" lists every term\'s posts, each with its reason', async ({ page }) => {
   const mutedTerms = await stubEntries(page);
   await stubTerms(page);
