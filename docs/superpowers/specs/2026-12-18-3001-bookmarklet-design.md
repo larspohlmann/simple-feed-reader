@@ -15,8 +15,11 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
 - **Address: `/?open=` as it is.** #2999 left open whether the bookmarklet should keep the page's address out of the web
   server's access log (a fragment instead of a query). Log exposure was accepted as an edge in #2999; the bookmarklet
   uses the existing address and adds no second one.
-- **Same tab.** `location.href = …`: no popup blocker, works the same from the bookmarks bar, the Chrome address bar and
-  Safari's bookmark list. Back from the reader returns to the page, as `?open=` replaces itself.
+- **New tab, both bookmarklets (Lars, 2026-12-18; first ruled same tab).** `window.open(address, '_blank',
+  'noopener')`: the page stays open. `noopener` keeps the page from holding a handle to the reader tab, which its
+  script could later send to a lookalike login. The price: a blocked new tab cannot be detected, so there is no same-tab
+  fallback; the help text says to allow pop-ups for the page. A bookmarklet click counts as a user action, so desktop
+  blockers let it through.
 - **Second bookmarklet: `/?subscribe=<encoded url>`.** It opens the add-feed dialog with the page's address and
   starts discovery at once. Same pattern as `?open=`: it survives the login redirect (any `/?…` reader address does) and
   replaces itself in the history, so back or a reload never opens the dialog again. An empty value is just removed.
@@ -52,7 +55,7 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
 ## Design
 
 - **`buildBookmarkletCode(openAddress)`** (pure function, `settings/bookmarklet/`): returns
-  `javascript:void(location.href=<JSON string of openAddress>+encodeURIComponent(location.href))` with every `%` in the
+  `javascript:void(window.open(<JSON string of address>+encodeURIComponent(location.href),"_blank","noopener"))` with every `%` in the
   result written as `%25`, because a browser percent-decodes a `javascript:` URL before running it. `JSON.stringify`
   escapes quotes and backslashes; a subpath with percent-escapes survives the decode.
 - **`?subscribe=` in the reader.** A shell-scoped service reads the parameter, removes it with `replaceUrl`, and calls
@@ -65,7 +68,7 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
   two hosts gets the one they made the bookmarklet from.
 - **The narrow sanitizer bypass.** Angular rewrites a bound `javascript:` href to `unsafe:javascript:`. A directive
   `[appBookmarkletHref]` sets the attribute through `Renderer2.setAttribute` and accepts only a value that starts with
-  `javascript:void(location.href=`, throwing otherwise, so it cannot become a general bypass. `DomSanitizer` is banned by
+  `javascript:void(window.open(`, throwing otherwise, so it cannot become a general bypass. `DomSanitizer` is banned by
   the lint rule from #2711, and this keeps that ban untouched.
 - No new endpoint, so §6 of the native-client checklist does not apply. The one backend change is in `FeedDiscovery`.
 
@@ -77,7 +80,7 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
 ## Testing
 
 - Unit: the code for a root install and a subpath, a subpath with a percent-escape and a quote; the code run through
-  `decodeURIComponent` and `new Function` sets `location.href` to the expected address (against a stub `location`).
+  `decodeURIComponent` and `new Function` calls `window.open` with the expected address, `_blank` and `noopener` (against stubs).
 - `?subscribe=`: opens the dialog with the address and discovery started, removes the parameter with history
   replaced, ignores an empty value; the dialog without `startDiscovery` does not discover on open.
 - Discovery: an article page without feed links whose home page advertises one lists the home page's feed; with the
