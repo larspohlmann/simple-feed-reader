@@ -1,0 +1,26 @@
+<app-disclosure appearance="drill-in" [label]="'settings.sendToReader.showSteps' | transloco">
+  <ol class="tutorial">
+    @for (step of steps(); track step.image; let index = $index) {
+      <li class="tutorial-step">
+        <p class="tutorial-text">{{ step.textKey | transloco }}</p>
+        <button
+          type="button"
+          class="tutorial-shot"
+          [attr.aria-label]="
+            'settings.sendToReader.enlarge' | transloco: { description: (step.altKey | transloco) }
+          "
+          (click)="enlarge(index)"
+        >
+          <img
+            [src]="'send-to-reader/' + step.image + '.webp'"
+            alt=""
+            [width]="step.width"
+            [height]="step.height"
+            loading="lazy"
+            decoding="async"
+          />
+        </button>
+      </li>
+    }
+  </ol>
+</app-disclosure>

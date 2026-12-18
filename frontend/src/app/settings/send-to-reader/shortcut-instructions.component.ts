@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { IconComponent } from '../../shared/icon/icon.component';
@@ -7,6 +7,7 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
+import { IllustratedStep, IllustratedStepsComponent } from './illustrated-steps.component';
 import { SEND_TARGETS } from './send-targets';
 
 @Component({
@@ -17,6 +18,7 @@ import { SEND_TARGETS } from './send-targets';
     SettingsRowComponent,
     ButtonComponent,
     IconComponent,
+    IllustratedStepsComponent,
     TranslocoPipe,
   ],
   templateUrl: './shortcut-instructions.component.html',
@@ -24,20 +26,32 @@ import { SEND_TARGETS } from './send-targets';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShortcutInstructionsComponent {
+  readonly deviceKey = input('');
+  readonly marksExperimental = input(true);
+
   private readonly copyConfirmation = inject(CopyConfirmation);
 
   private readonly baseUri = inject(DOCUMENT).baseURI;
-  protected readonly steps = [
-    'settings.sendToReader.shortcut.create',
-    'settings.sendToReader.shortcut.shareSheet',
-    'settings.sendToReader.shortcut.encode',
-    'settings.sendToReader.shortcut.text',
-    'settings.sendToReader.shortcut.open',
-  ] as const;
-  private readonly icons = { open: 'article', subscribe: 'rss_feed' } as const;
+  protected readonly steps: readonly IllustratedStep[] = [
+    'rename',
+    'name',
+    'encode',
+    'details',
+    'input',
+    'variable',
+    'text',
+    'open',
+    'share',
+    'pick',
+  ].map((id) => ({
+    textKey: `settings.sendToReader.shortcut.step.${id}`,
+    altKey: `settings.sendToReader.shortcut.screenshot.${id}`,
+    image: `shortcut-${id}`,
+    width: 360,
+    height: 783,
+  }));
   protected readonly shortcuts = SEND_TARGETS.map((target) => ({
     ...target,
-    icon: this.icons[target.id],
     address: target.buildAddress(this.baseUri),
   }));
 

@@ -1312,30 +1312,67 @@
       "subscribeGroup": "Trouver les flux de la page",
       "linkName": "Ouvrir dans Feed Reader",
       "subscribeLinkName": "S'abonner dans Feed Reader",
+      "onAndroid": "Sur Android",
+      "onAppleMobile": "Sur iPhone et iPad",
       "copy": "Copier",
       "copied": "Adresse copiée",
       "copyFailed": "Impossible de copier l'adresse",
+      "enlarge": "Agrandir la capture d'écran : {{description}}",
+      "showSteps": "Afficher les étapes",
       "android": {
         "title": "Partager une page",
-        "install": "Installez l'application : dans le menu de votre navigateur, touchez « Ajouter à l'écran d'accueil » ou « Installer l'application ».",
-        "share": "Ouvrez une page dans n'importe quelle application et touchez Partager.",
-        "pick": "Choisissez « Feed Reader » dans la feuille de partage.",
-        "choose": "Choisissez « {{read}} » ou « {{subscribe}} ».",
+        "step": {
+          "install": "Ouvrez le lecteur dans Chrome. Touchez ⋮, puis « Installer et créer un raccourci ».",
+          "install-choice": "Choisissez « Installer », pas « Créer un raccourci » : seule l'app installée apparaît quand vous partagez.",
+          "install-confirm": "Touchez « Installer ».",
+          "share": "Pour partager une page, touchez ⋮ dans Chrome, puis « Partager… ». Les autres apps ont leur propre bouton Partager.",
+          "pick": "Choisissez « Feed Reader ». S'il n'apparaît pas, faites glisser la feuille vers le haut pour voir toutes les apps.",
+          "choose": "Le lecteur s’ouvre. Choisissez « Lire la page » ou « Trouver ses flux »."
+        },
         "firefoxTerm": "Firefox pour Android",
-        "firefox": "Firefox ne propose pas l'application dans sa feuille de partage. Copiez-y le lien et utilisez « {{openUrl}} » dans l'application."
+        "firefox": "Firefox ne propose pas l'application dans sa feuille de partage. Copiez-y le lien et utilisez « {{openUrl}} » dans l'application.",
+        "screenshot": {
+          "install": "Le menu ⋮ de Chrome avec « Install and create shortcut » vers le bas",
+          "install-choice": "La feuille qui propose « Install » et « Create shortcut »",
+          "install-confirm": "La boîte de dialogue « Install app » pour Simple Feed Reader",
+          "share": "Le menu ⋮ de Chrome avec « Share… »",
+          "pick": "La feuille de partage avec « Feed Reader » parmi les apps",
+          "choose": "La boîte de dialogue « Shared page » du lecteur avec « Read the page » et « Find its feeds »"
+        }
       },
       "shortcut": {
-        "create": "Dans l'app Raccourcis, touchez + et nommez le raccourci « {{name}} ».",
-        "shareSheet": "Ouvrez ses détails (ⓘ) et activez « Afficher dans la feuille de partage ». Dans le bloc « Recevoir … depuis la feuille de partage » en haut, ne sélectionnez que « URL ».",
-        "encode": "Ajoutez l'action « Encoder l'URL » pour l'entrée du raccourci.",
-        "text": "Ajoutez une action « Texte » : collez l'adresse ci-dessous, puis insérez juste après la variable « Texte encodé en URL ».",
-        "open": "Ajoutez « Ouvrir les URL » avec ce texte. Partagez une page et choisissez « {{name}} ».",
-        "addressRow": "Adresse pour l'action « Texte »",
+        "yoursTitle": "Vos raccourcis",
+        "yoursIntro": "Créez deux raccourcis avec les étapes ci-dessous. Ils ne diffèrent que par leur nom et leur adresse.",
+        "stepsTitle": "Créer un raccourci",
+        "step": {
+          "rename": "Dans l'app Raccourcis, touchez +. Touchez la flèche à côté de « Nouveau raccourci » et choisissez « Renommer ».",
+          "name": "Saisissez le nom du raccourci indiqué plus haut et touchez ✓.",
+          "encode": "Recherchez « Encodage d’URL » et touchez-le.",
+          "details": "Touchez ⓘ dans la barre du bas. Activez « Dans la feuille de partage » et touchez ✓.",
+          "input": "En haut, touchez « Apps et 18 de plus », puis « Effacer ». N'activez que « URL » et touchez ✓.",
+          "variable": "Dans « Encodage d’URL », touchez « Texte ». Touchez « Sélectionner une variable », puis « Entrée de raccourci ».",
+          "text": "Recherchez « Texte » et touchez-le. Collez l'adresse du raccourci indiquée plus haut, puis touchez « Texte d’URL encodée » au-dessus du clavier.",
+          "open": "Recherchez « Ouvrir les URL » et touchez-le. Le raccourci est prêt. Créez le second de la même façon.",
+          "share": "Pour l’utiliser, ouvrez une page dans Safari, touchez ⋯, puis « Partager ».",
+          "pick": "Touchez « En voir plus » et choisissez votre raccourci tout en bas de la liste."
+        },
         "addressLabel": "Adresse pour {{name}}",
         "safariLoginTerm": "La connexion propre à Safari",
         "safariLogin": "Le raccourci ouvre la page dans Safari, qui garde sa propre connexion, distincte de l'app sur votre écran d'accueil : vous vous y connectez donc une fois de plus.",
         "withoutShortcutTerm": "Sans raccourci",
-        "withoutShortcut": "Copiez le lien de la page, puis utilisez « {{openUrl}} » → « {{pasteAndOpen}} » dans l'application."
+        "withoutShortcut": "Copiez le lien de la page, puis utilisez « {{openUrl}} » → « {{pasteAndOpen}} » dans l'application.",
+        "screenshot": {
+          "rename": "Le menu à côté de « New Shortcut » avec « Rename » en haut",
+          "name": "Le nom « Open in Feed Reader » saisi",
+          "encode": "La recherche d’actions qui affiche « URL Encode »",
+          "details": "Les détails avec « Show in Share Sheet » activé",
+          "input": "L'entrée du raccourci avec seulement « URLs » activé",
+          "variable": "« Shortcut Input » proposé comme variable pour « URL Encode »",
+          "text": "L'action Texte avec l'adresse et « URL Encoded Text » au-dessus du clavier",
+          "open": "Le raccourci terminé avec ses quatre blocs",
+          "share": "Le menu ⋯ de Safari avec « Share » en haut",
+          "pick": "La feuille de partage avec « Open in Feed Reader » tout en bas"
+        }
       }
     },
     "bookmarklet": {

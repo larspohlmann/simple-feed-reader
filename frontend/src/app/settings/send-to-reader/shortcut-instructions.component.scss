@@ -1,4 +1,12 @@
 @use './code-field';
 @use './explanation';
-@use './steps';
 @use './experimental-badge';
+
+.intro {
+  max-width: 65ch;
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x) 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}

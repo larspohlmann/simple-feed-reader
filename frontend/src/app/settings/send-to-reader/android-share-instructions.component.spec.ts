@@ -1,29 +1,51 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { TranslocoService } from '@jsverse/transloco';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { AndroidShareInstructionsComponent } from './android-share-instructions.component';
 
 describe('AndroidShareInstructionsComponent', () => {
   let element: HTMLElement;
+  let translate: (key: string) => string;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [provideTranslocoTesting()] });
     const fixture = TestBed.createComponent(AndroidShareInstructionsComponent);
     fixture.detectChanges();
     element = fixture.nativeElement as HTMLElement;
+    const transloco = TestBed.inject(TranslocoService);
+    translate = (key) => transloco.translate(key);
   });
 
   function steps(): string[] {
-    return Array.from(element.querySelectorAll('ol.steps li')).map(
+    return Array.from(element.querySelectorAll('ol.tutorial .tutorial-text')).map(
       (step) => step.textContent ?? '',
     );
   }
 
-  it('walks from installing the app to choosing in the share dialog', () => {
-    expect(steps()).toHaveLength(4);
-    expect(steps()[0]).toContain('“Install app”');
-    expect(steps()[2]).toContain('“Feed Reader”');
-    expect(steps()[3]).toContain('“Read the page”');
-    expect(steps()[3]).toContain('“Find its feeds”');
+  it('walks from installing the app to choosing in the share dialog, one screenshot a step', () => {
+    expect(steps()).toHaveLength(6);
+    expect(steps()[0]).toContain('“Install and create shortcut”');
+    expect(steps()[1]).toContain('Choose “Install”, not “Create shortcut”');
+    expect(steps()[3]).toContain('“Share…”');
+    expect(steps()[4]).toContain('“Feed Reader”');
+    expect(element.querySelectorAll('ol.tutorial img')).toHaveLength(6);
+  });
+
+  it('quotes the share dialog’s own buttons in the last step', () => {
+    const last = steps()[5];
+    expect(last).toContain(`“${translate('dialog.share.read')}”`);
+    expect(last).toContain(`“${translate('dialog.share.subscribe')}”`);
+  });
+
+  it('ships every screenshot it shows, small and large', () => {
+    const folder = join(__dirname, '../../../../public');
+    for (const image of Array.from(element.querySelectorAll('ol.tutorial img'))) {
+      const path = image.getAttribute('src') ?? '';
+      expect(existsSync(join(folder, path))).toBe(true);
+      expect(existsSync(join(folder, path.replace('.webp', '-large.webp')))).toBe(true);
+    }
   });
 
   it('points Firefox for Android to opening a web page', () => {
