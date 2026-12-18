@@ -31,6 +31,11 @@ final class FeedDiscoveryTest extends KernelTestCase
     private const string HOME_PAGE_ADVERTISING_ATOM = '<!doctype html><html lang="en"><head><title>A blog</title>'
         . '<link rel="alternate" type="application/atom+xml" href="/atom.xml"></head><body>Hi</body></html>';
 
+    private const string HOME_PAGE_ADVERTISING_ATOM_AND_RSS = '<!doctype html><html lang="en">'
+        . '<head><title>A blog</title>'
+        . '<link rel="alternate" type="application/atom+xml" href="/atom.xml">'
+        . '<link rel="alternate" type="application/rss+xml" href="/rss.xml"></head><body>Hi</body></html>';
+
     public function testDirectFeedUrlReturnsCanonicalFinalUrl(): void
     {
         $xml = file_get_contents(__DIR__ . '/../../../../Fixtures/feeds/rss2-basic.xml');
@@ -485,19 +490,23 @@ final class FeedDiscoveryTest extends KernelTestCase
         self::assertSame(['https://blog.example/atom.xml'], array_column($result->candidates, 'url'));
     }
 
-    public function testTheArticlesScrapedCandidateFollowsTheHomePagesFeed(): void
+    public function testTheArticlesScrapedCandidateFollowsTheHomePagesFeeds(): void
     {
         $fetcher = $this->fetcherReturning(
             self::ARTICLE_URL,
             self::ARTICLE_URL,
             $this->scrapedFixture('heise-2026-07-23.html'),
         );
-        $fetcher->willReturnBody(self::HOME_URL, self::HOME_PAGE_ADVERTISING_ATOM);
+        $fetcher->willReturnBody(self::HOME_URL, self::HOME_PAGE_ADVERTISING_ATOM_AND_RSS);
 
         $result = $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
 
         self::assertSame(
-            ['https://blog.example/atom.xml' => 'atom', self::ARTICLE_URL => 'scraped'],
+            [
+                'https://blog.example/atom.xml' => 'atom',
+                'https://blog.example/rss.xml' => 'rss',
+                self::ARTICLE_URL => 'scraped',
+            ],
             array_column($result->candidates, 'format', 'url'),
         );
     }
