@@ -14,6 +14,7 @@ import { provideTranslocoTesting } from '../../../testing/transloco-testing';
     [counts]="counts()"
     [links]="links()"
     [compact]="compact()"
+    [variant]="variant()"
     ariaLabelKey="lang.label"
     labelPrefix="lang."
     (pick)="picked = $event"
@@ -26,6 +27,7 @@ class HostComponent {
   readonly counts = signal<Partial<Record<'en' | 'de', number>>>({});
   readonly links = signal<Readonly<Record<'en' | 'de', Params>> | null>(null);
   readonly compact = signal(false);
+  readonly variant = signal<'segments' | 'tabs'>('segments');
   picked: string | null = null;
 }
 
@@ -52,6 +54,16 @@ describe('SegmentedChoiceComponent', () => {
     fixture.componentInstance.compact.set(true);
     fixture.detectChanges();
     expect(group.classList.contains('compact')).toBe(true);
+  });
+
+  it('draws the tabs look only when asked', () => {
+    const fixture = create();
+    const group = fixture.nativeElement.querySelector('.seg');
+    expect(group.classList.contains('tabs')).toBe(false);
+
+    fixture.componentInstance.variant.set('tabs');
+    fixture.detectChanges();
+    expect(group.classList.contains('tabs')).toBe(true);
   });
 
   it('renders one translated button per option', () => {

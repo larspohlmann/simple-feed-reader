@@ -1350,6 +1350,7 @@ clicked option; the consumer owns the selection and passes it back as
 | `counts` | `Partial<Record<T, number>>` | `{}` — a number shown after an option's label, such as how many items a tab holds |
 | `links` | `Readonly<Record<T, Params>> \| null` | `null` — link mode: each option is a link merging these query params into the URL |
 | `compact` | `boolean` | `false` — tighter padding, no wrap; for many short options (offline cache size) |
+| `variant` | `'segments' \| 'tabs'` | `'segments'` — `tabs` draws underline tabs that span the host, for a page whose sections the options switch (muted terms, #3034) |
 
 ```html
 <app-segmented-choice
@@ -1374,6 +1375,10 @@ takes no focus and a keyboard user would otherwise never hear the reason.
 The selected option takes the accent treatment of the pill toggles: `--accent-soft`
 fill, `--accent` text, semibold, so it reads in light and dark alike. `aria-pressed`
 stays the semantic state; the `on` class only draws it.
+
+The tabs look takes no rim or fill: a hairline runs under the options, and the selected one
+takes an `--accent` underline and `--accent` text. Its options size to their labels and share
+the width below `bp-md`, so four fit a phone.
 
 On a coarse pointer the control keeps its compact look; only each option's hit area grows
 to `--tap-target` (an invisible `::after`, as the corner buttons do, #1912). A drawn 44px
