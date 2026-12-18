@@ -25,10 +25,10 @@ final class FeedDiscoveryTest extends KernelTestCase
 
     private const string HOME_URL = 'https://blog.example/';
 
-    private const string FEEDLESS_PAGE = '<!doctype html><html><head><title>A post</title></head>'
+    private const string FEEDLESS_PAGE = '<!doctype html><html lang="en"><head><title>A post</title></head>'
         . '<body>Hi</body></html>';
 
-    private const string HOME_PAGE_ADVERTISING_ATOM = '<!doctype html><html><head><title>A blog</title>'
+    private const string HOME_PAGE_ADVERTISING_ATOM = '<!doctype html><html lang="en"><head><title>A blog</title>'
         . '<link rel="alternate" type="application/atom+xml" href="/atom.xml"></head><body>Hi</body></html>';
 
     public function testDirectFeedUrlReturnsCanonicalFinalUrl(): void
