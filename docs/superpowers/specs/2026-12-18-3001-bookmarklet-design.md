@@ -21,6 +21,13 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
   starts discovery at once. Same pattern as `?open=`: it survives the login redirect (any `/?…` reader address does) and
   replaces itself in the history, so back or a reload never opens the dialog again. An empty value is just removed.
   The dialog opened by a dropped link keeps today's behaviour (prefilled, no automatic discovery).
+- **Discovery climbs to the site (Lars, 2026-12-18: "the feed discovery URL lands at the correct depth" = website
+  level).** The bookmarklet sends the page's address; discovery itself handles the depth, for every caller (a typed
+  article URL in add-feed has the same gap). When the entered page advertises and offers no feed and its path is not
+  `/`, discovery fetches the site's home page (`<origin>/`) and takes the feeds it advertises or offers, before the
+  conventional-path probe and the scrape. They are listed first; with the scrape fallback on, the entered page's own
+  scraped candidate follows them, so a section page someone means to scrape keeps that choice. A home page that fails
+  to load changes nothing (today's path continues); a 429 from it ends discovery as a 429 from the page does.
 - **Only the page's address travels.** The code holds the install's absolute address and reads `location.href`; no
   token, no title, no page content. Signed out, the login comes first and the page opens after it (#2999).
 
@@ -60,7 +67,7 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
   `[appBookmarkletHref]` sets the attribute through `Renderer2.setAttribute` and accepts only a value that starts with
   `javascript:void(location.href=`, throwing otherwise, so it cannot become a general bypass. `DomSanitizer` is banned by
   the lint rule from #2711, and this keeps that ban untouched.
-- Frontend only. No backend endpoint, so §6 of the native-client checklist does not apply.
+- No new endpoint, so §6 of the native-client checklist does not apply. The one backend change is in `FeedDiscovery`.
 
 ## Not included
 
@@ -73,6 +80,10 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
   `decodeURIComponent` and `new Function` sets `location.href` to the expected address (against a stub `location`).
 - `?subscribe=`: opens the dialog with the address and discovery started, removes the parameter with history
   replaced, ignores an empty value; the dialog without `startDiscovery` does not discover on open.
+- Discovery: an article page without feed links whose home page advertises one lists the home page's feed; with the
+  scrape fallback on, the article's scraped candidate follows it; a page at `/` fetches no second page; a failing home
+  page leaves today's result; a 429 from the home page throws as for the page; a page that advertises its own feed never
+  fetches the home page.
 - Component: each link's `href` is the code (not `unsafe:`), a click is prevented and shows the toast, Copy copies the
   code and confirms; the directive refuses another `javascript:` value.
 - Live: desktop, run the code on an external page and on a site with a strict Content-Security-Policy, signed in and
