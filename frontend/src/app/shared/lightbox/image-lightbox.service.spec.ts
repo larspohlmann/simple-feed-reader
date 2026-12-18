@@ -1,7 +1,7 @@
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import en from '../../../../public/i18n/en.json';
-import { FakePhotoSwipe } from '../../../testing/fake-photoswipe';
+import { FakePhotoSwipe, restoreDomMatrix, stubDomMatrix } from '../../../testing/fake-photoswipe';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { ImageLightbox } from './image-lightbox.service';
 import { LightboxGallery, LightboxSlide } from './lightbox-slide';
@@ -105,11 +105,17 @@ describe('ImageLightbox', () => {
     beforeEach(() => {
       document.documentElement.style.setProperty('--spring', 'linear(0, 1.06, 1)');
       document.documentElement.style.setProperty('--spring-duration', '0.53s');
+      document.documentElement.style.setProperty('--spring-panel', 'linear(0, 1.027, 1)');
+      document.documentElement.style.setProperty('--spring-panel-duration', '0.32s');
+      stubDomMatrix();
     });
 
     afterEach(() => {
       document.documentElement.style.removeProperty('--spring');
       document.documentElement.style.removeProperty('--spring-duration');
+      document.documentElement.style.removeProperty('--spring-panel');
+      document.documentElement.style.removeProperty('--spring-panel-duration');
+      restoreDomMatrix();
     });
 
     it('opens on PhotoSwipe’s own fade: a spring cannot show in opacity', async () => {
@@ -133,14 +139,6 @@ describe('ImageLightbox', () => {
     });
 
     it('slides between pictures on the panel spring: the strip crosses the screen (#3032)', async () => {
-      const root = document.documentElement.style;
-      root.setProperty('--spring-panel', 'linear(0, 1.027, 1)');
-      root.setProperty('--spring-panel-duration', '0.32s');
-      Object.assign(globalThis, {
-        DOMMatrixReadOnly: class {
-          readonly m41 = 0;
-        },
-      });
       await lightbox.open(galleryOf([slide(), slide()]));
       const photoSwipe = FakePhotoSwipe.latest();
 
@@ -149,9 +147,6 @@ describe('ImageLightbox', () => {
       expect(photoSwipe.animations.startTransition).toHaveBeenCalledWith(
         expect.objectContaining({ easing: 'linear(0, 1.027, 1)', duration: 320 }),
       );
-      root.removeProperty('--spring-panel');
-      root.removeProperty('--spring-panel-duration');
-      Reflect.deleteProperty(globalThis, 'DOMMatrixReadOnly');
     });
 
     it('closes on PhotoSwipe’s own curve, as exits do', async () => {

@@ -13,14 +13,19 @@ export function slideOnSpring(photoSwipe: PhotoSwipe, readMotion: () => SpringMo
   const jumpTo = photoSwipe.goTo.bind(photoSwipe);
   photoSwipe.goTo = (index: number) => {
     const { container, mainScroll } = photoSwipe;
-    const shownX = container === undefined ? mainScroll.x : renderedX(container);
+    if (container === undefined) {
+      jumpTo(index);
+      return;
+    }
+    const computed = getComputedStyle(container);
+    const shownX = new DOMMatrixReadOnly(computed.transform).m41;
     jumpTo(index);
-    if (container === undefined || shownX === mainScroll.x) {
+    if (shownX === mainScroll.x) {
       return;
     }
     container.style.transform = translateX(shownX);
     // Unflushed, the jump back counts as a transition whose late cancel event ends the slide.
-    container.getBoundingClientRect();
+    void computed.transitionProperty;
     const { easing, duration } = readMotion();
     photoSwipe.animations.startTransition({
       target: container,
@@ -32,11 +37,6 @@ export function slideOnSpring(photoSwipe: PhotoSwipe, readMotion: () => SpringMo
       onComplete: () => mainScroll.moveTo(mainScroll.x),
     });
   };
-}
-
-function renderedX(container: HTMLElement): number {
-  const transform = getComputedStyle(container).transform;
-  return transform === '' || transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
 }
 
 function translateX(x: number): string {
