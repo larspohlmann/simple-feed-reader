@@ -1186,8 +1186,9 @@ describe('AudioPlayerService', () => {
       dead.fail(SRC_NOT_SUPPORTED);
 
       expect(service.current()).toBe(episode);
-      expect(dead.dispose).toHaveBeenCalled();
-      const taken = audios[audios.length - 1];
+      expect(dead.dispose).not.toHaveBeenCalled();
+      expect(dead.pause).toHaveBeenCalled();
+      const taken = audios[0];
       expect(taken.src).toBe(episode.url);
       expect(taken.play).toHaveBeenCalled();
       expect(service.playing()).toBe(true);
