@@ -51,10 +51,11 @@ export function forgetsPosition(
   // navigation is read the same way, so it never costs the user their place.
   if (previous === null) return false;
   if (trigger !== 'imperative') return false;
-  // A search is a list asked for by typing: every term shows its own results, so
-  // a new or changed one starts at their top. Re-asserting the same term does
-  // not — that is an article opening over the results, not a fresh search.
-  if (incoming.shown.kind === 'search') return !sameSelection(previous.shown, incoming.shown);
+  // A search or a story lies over the list: a new term or another story starts at its top (#3060).
+  // The same one again is an article opening or closing over it, not a fresh click.
+  if (!sameSelection(incoming.shown, incoming.list)) {
+    return !sameSelection(previous.shown, incoming.shown);
+  }
   // Everything else is judged on the list underneath, so dropping a search reads
   // as returning to that list, not a fresh click. A click that doesn't change it
   // (mark-all-read, opening/closing an article, a refresh) leaves the user in place.

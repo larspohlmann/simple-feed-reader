@@ -66,6 +66,29 @@ describe('forgetsPosition', () => {
       expect(forgetsPosition(searching(TAG), searching(TAG), 'imperative')).toBe(false);
     });
   });
+
+  describe('a story layered over a list (#3060)', () => {
+    const story = (id: number): ReaderPlace => ({
+      list: TAG,
+      shown: { kind: 'trending-story', id, unread: false },
+    });
+
+    it('forgets the position when a click opens a story over the list', () => {
+      expect(forgetsPosition(at(TAG), story(42), 'imperative')).toBe(true);
+    });
+
+    it('forgets the position when a click opens another story', () => {
+      expect(forgetsPosition(story(42), story(43), 'imperative')).toBe(true);
+    });
+
+    it('keeps the position when an article opens or closes over the story', () => {
+      expect(forgetsPosition(story(42), story(42), 'imperative')).toBe(false);
+    });
+
+    it('keeps the position when back returns to a story', () => {
+      expect(forgetsPosition(at(TAG), story(42), 'popstate')).toBe(false);
+    });
+  });
 });
 
 describe('ListScrollReset', () => {
@@ -264,6 +287,7 @@ describe('ListScrollReset', () => {
       navigate('/?view=trending&window=day');
       navigate('/trending/stories/42?view=trending&window=day');
       TestBed.tick();
+      memory.forget.mockClear();
 
       TestBed.inject(ListOrderService).set(
         { kind: 'trending-story', id: 42, unread: false },
@@ -287,7 +311,18 @@ describe('ListScrollReset', () => {
       navigate('/trending/stories/42?view=trending&window=day');
       navigate('/?view=trending&window=day');
 
-      expect(memory.forget).not.toHaveBeenCalled();
+      expect(memory.forget).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'trending' }));
+    });
+
+    it('forgets the place of a story the sidebar opens, so it starts at the top (#3060)', () => {
+      navigate('/?tag=5');
+      navigate('/trending/stories/42?tag=5');
+
+      expect(memory.forget).toHaveBeenCalledWith({
+        kind: 'trending-story',
+        id: 42,
+        unread: false,
+      });
     });
   });
 
