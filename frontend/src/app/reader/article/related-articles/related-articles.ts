@@ -43,6 +43,7 @@ export class RelatedArticles {
   private target: RelatedTarget | null = null;
   private revealPending = false;
   private readonly firstPage = signal<'unasked' | 'loading' | 'settled'>('unasked');
+  private readonly countingState = signal(false);
   private readonly cursor = signal<string | null>(null);
   private readonly heldItems = signal<HeldItem<EntryDto>[]>([]);
   private readonly memberCountState = signal(0);
@@ -58,6 +59,8 @@ export class RelatedArticles {
   readonly hasMore = computed(() => this.cursor() !== null);
   readonly shown = computed(() => this.memberCountState() > 0);
   readonly loadingFirstPage = computed(() => this.firstPage() === 'loading');
+  /** The count or the first page is still out, so whether the section shows is not known yet. */
+  readonly answerPending = computed(() => this.countingState() || this.loadingFirstPage());
   readonly revealed: Observable<void> = this.revealRequests.asObservable();
 
   constructor() {
@@ -116,8 +119,14 @@ export class RelatedArticles {
     this.expandedState.set(false);
     this.firstPage.set('unasked');
     this.revealPending = false;
+    this.countingState.set(false);
     if (target !== null && this.trail.takeReturn()) this.reveal();
-    else this.requests.next({ target, cursor: null, countOnly: true });
+    else this.requestCount(target);
+  }
+
+  private requestCount(target: RelatedTarget | null): void {
+    this.countingState.set(target !== null);
+    this.requests.next({ target, cursor: null, countOnly: true });
   }
 
   private requestFirstPage(): void {
@@ -144,8 +153,12 @@ export class RelatedArticles {
       tap((page) => {
         this.memberCountState.set(page.memberCount);
         this.storyState.set(page.story);
+        this.countingState.set(false);
       }),
-      catchError(() => EMPTY),
+      catchError(() => {
+        this.countingState.set(false);
+        return EMPTY;
+      }),
     );
   }
 

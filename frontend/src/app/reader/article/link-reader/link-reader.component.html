@@ -2,6 +2,7 @@
   [fullscreen]="fullscreen()"
   [backLabel]="backLabelKeys[returnsTo()] | transloco"
   [trailing]="trailingParts"
+  [partsPending]="related.answerPending()"
   [busy]="savingMark() !== null"
   (back)="back.emit()"
 >

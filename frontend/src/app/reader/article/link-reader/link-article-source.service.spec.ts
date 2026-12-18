@@ -115,6 +115,12 @@ describe('LinkArticleSource', () => {
     expect(source.failure()?.lostConnection).toBe(true);
   });
 
+  it('expects a wide lead while it cannot know the page’s', () => {
+    source.show(LINK, aLinkCard({ imageUrl: 'https://news.test/l.jpg' }));
+
+    expect(source.expectedLeadRatio()).toBe(16 / 9);
+  });
+
   it('drops its pending load when it is destroyed', () => {
     source.show(LINK, null);
     expect(replies.observed).toBe(true);

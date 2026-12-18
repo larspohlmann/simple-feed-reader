@@ -31,6 +31,7 @@ export class StubArticlePageSource implements ArticlePageSource {
   readonly body = signal<ArticlePageBody | null>(null);
   readonly bodyAudio = signal<ArticlePageBodyAudio | null>(null);
   readonly lead = signal<HeroImageDto | null>(null);
+  readonly expectedLeadRatio = signal<number | null>(null);
   readonly leadVersions = signal<readonly ImageRenditionDto[]>([]);
   readonly paywall = signal<ArticlePagePaywall | null>(null);
   readonly loading = signal(false);

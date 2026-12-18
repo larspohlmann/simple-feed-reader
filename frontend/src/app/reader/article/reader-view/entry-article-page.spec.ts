@@ -15,11 +15,11 @@ describe('EntryArticlePage', () => {
   const entry = signal<EntryDto>(anEntry());
   const hero = signal<HeroImageDto | null>(null);
 
-  function page(): EntryArticlePage {
+  function page(source: object = {}): EntryArticlePage {
     TestBed.configureTestingModule({
       providers: [
         EntryArticlePage,
-        { provide: ArticleSource, useValue: { entry, hero, chapters: signal([]) } },
+        { provide: ArticleSource, useValue: { entry, hero, chapters: signal([]), ...source } },
         { provide: ReaderModeService, useValue: { mode: signal('reader') } },
         { provide: OwnInstanceLinks, useValue: {} },
         { provide: AudioPlayerService, useValue: {} },
@@ -41,6 +41,107 @@ describe('EntryArticlePage', () => {
     hero.set({ url: 'https://x.test/other.jpg', width: null, height: null });
 
     expect(page().leadVersions()).toEqual([]);
+  });
+
+  describe('loading', () => {
+    function pageWhile(parts: { loading: boolean; awaitingFeedBody: boolean }): EntryArticlePage {
+      return page({
+        loading: signal(parts.loading),
+        awaitingFeedBody: signal(parts.awaitingFeedBody),
+      });
+    }
+
+    it('is while the feed body it shows still loads', () => {
+      expect(pageWhile({ loading: false, awaitingFeedBody: true }).loading()).toBe(true);
+    });
+
+    it('is while the reader article loads', () => {
+      expect(pageWhile({ loading: true, awaitingFeedBody: false }).loading()).toBe(true);
+    });
+
+    it('is not once both are there', () => {
+      expect(pageWhile({ loading: false, awaitingFeedBody: false }).loading()).toBe(false);
+    });
+  });
+
+  describe('the lead it expects before the article loads', () => {
+    it('expects none when the entry has no image', () => {
+      entry.set(anEntry({ imageUrl: null }));
+
+      expect(page().expectedLeadRatio()).toBeNull();
+    });
+
+    it('expects none for a post, whose picture shows below its text', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
+          titleDerived: true,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBeNull();
+    });
+
+    it('expects none for an entry without a page to read', () => {
+      entry.set(anEntry({ imageUrl: 'https://x.test/lead.jpg', url: null }));
+
+      expect(page().expectedLeadRatio()).toBeNull();
+    });
+
+    it('falls back to a wide picture when the shown ratio is zero', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
+          imageAspectRatio: 0,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(16 / 9);
+    });
+
+    it('expects the shown picture’s ratio first', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
+          imageWidth: 400,
+          imageHeight: 300,
+          imageAspectRatio: 9 / 16,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(9 / 16);
+    });
+
+    it('expects the declared size’s ratio', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
+          imageWidth: 400,
+          imageHeight: 200,
+          imageAspectRatio: null,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(2);
+    });
+
+    it('expects a wide picture when the size is unknown', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          url: 'https://x.test/a',
+          imageWidth: 400,
+          imageHeight: 0,
+          imageAspectRatio: null,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(16 / 9);
+    });
   });
 
   it('writes a summary for the entry from the text the page shows', () => {

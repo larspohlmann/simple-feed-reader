@@ -126,6 +126,52 @@ describe('RelatedArticles', () => {
     expect(related.story()).toBeNull();
   });
 
+  describe('whether its answer is pending', () => {
+    it('is while the count is out', () => {
+      const count = new Subject<RelatedArticlesPage>();
+      countAnswer.mockReturnValue(count);
+
+      related.show(ENTRY_7);
+      expect(related.answerPending()).toBe(true);
+
+      count.next(aPage([], null, 0));
+      expect(related.answerPending()).toBe(false);
+    });
+
+    it('is not once the count fails', () => {
+      countAnswer.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+      related.show(ENTRY_7);
+
+      expect(related.answerPending()).toBe(false);
+    });
+
+    it('is while the first page of a revealed section is out', () => {
+      takeReturn.mockReturnValue(true);
+      pages.push(NEVER);
+
+      related.show(ENTRY_7);
+
+      expect(related.answerPending()).toBe(true);
+    });
+
+    it('is not for a null target', () => {
+      related.show(null);
+
+      expect(related.answerPending()).toBe(false);
+    });
+
+    it('is not for the next target once its count is answered', () => {
+      const first = new Subject<RelatedArticlesPage>();
+      countAnswer.mockReturnValueOnce(first);
+      related.show(ENTRY_7);
+
+      related.show(ENTRY_8);
+
+      expect(related.answerPending()).toBe(false);
+    });
+  });
+
   it('only counts while collapsed', () => {
     related.show(ENTRY_7);
 
