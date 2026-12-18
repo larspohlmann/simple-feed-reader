@@ -7,6 +7,7 @@ export const ALL_PLAYBACK_EVENTS: PlaybackEvent[] = [
   'loadedmetadata',
   'durationchange',
   'play',
+  'playing',
   'pause',
   'ended',
   'error',

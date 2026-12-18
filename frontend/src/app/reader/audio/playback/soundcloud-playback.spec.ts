@@ -43,6 +43,13 @@ describe('SoundCloudPlayback', () => {
   });
 
   describe('frame', () => {
+    it('does not mark its frame as one that shows video', () => {
+      const { playback, frame } = playbackWithSource();
+
+      expect(frame.hasAttribute('data-video')).toBe(false);
+      playback.dispose();
+    });
+
     it('loads the widget url with autoplay, artwork and the visual player off', () => {
       const { playback, frame } = playbackWithSource();
 
@@ -170,7 +177,7 @@ describe('SoundCloudPlayback', () => {
       fromWidget(frame, 'play');
       fromWidget(frame, 'play');
 
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['playing', 'play', 'playing']);
       playback.dispose();
     });
   });
@@ -187,11 +194,11 @@ describe('SoundCloudPlayback', () => {
         widgetMessage('play'),
         widgetMessage('pause'),
       ]);
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['play', 'playing']);
 
       fromWidget(frame, 'pause');
 
-      expect(events).toEqual(['play', 'pause']);
+      expect(events).toEqual(['play', 'playing', 'pause']);
       playback.dispose();
     });
   });
@@ -255,7 +262,7 @@ describe('SoundCloudPlayback', () => {
 
       fromWidget(frame, 'finish');
 
-      expect(events).toEqual(['play', 'pause', 'ended']);
+      expect(events).toEqual(['playing', 'play', 'pause', 'ended']);
       playback.dispose();
     });
 

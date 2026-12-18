@@ -1234,6 +1234,77 @@ describe('AudioPlayerService', () => {
       expect(service.playing()).toBe(true);
     });
 
+    describe('started', () => {
+      const otherVideo = track({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+
+      it('is set once the media reports playing', () => {
+        const service = make();
+
+        service.play(video);
+
+        expect(service.started()).toBe(false);
+        frame().fire('playing');
+        expect(service.started()).toBe(true);
+      });
+
+      it('resets on every load, an in-place switch included', () => {
+        const service = make();
+        service.play(video);
+        service.enqueue(otherVideo);
+        frame().fire('playing');
+
+        service.next();
+
+        expect(service.started()).toBe(false);
+        frame().fire('playing');
+        expect(service.started()).toBe(true);
+      });
+
+      it('clears when the track ends', () => {
+        const service = make();
+        service.play(video);
+        frame().fire('playing');
+
+        frame().fire('ended');
+
+        expect(service.started()).toBe(false);
+      });
+
+      it('stays while paused', () => {
+        const service = make();
+        service.play(video);
+        frame().fire('playing');
+
+        frame().fire('pause');
+
+        expect(service.started()).toBe(true);
+      });
+
+      it('clears on stop', () => {
+        const service = make();
+        service.play(video);
+        frame().fire('playing');
+
+        service.stop();
+
+        expect(service.started()).toBe(false);
+      });
+
+      it('stays false when a cached file takes over without playing', () => {
+        const service = make();
+        service.play(video);
+        service.enqueue(episode);
+        frame().fire('playing');
+        videoKnowsItsLength();
+        videoCachedToItsEnd();
+
+        frame().fire('ended');
+
+        expect(service.current()).toBe(episode);
+        expect(service.started()).toBe(false);
+      });
+    });
+
     it('stops: pauses the frame, drops the standby and leaves the player empty', () => {
       const service = make();
       service.play(video);

@@ -163,6 +163,8 @@ export abstract class FramePlayback implements PlaybackElement {
     return false;
   }
 
+  protected readonly showsVideo: boolean = false;
+
   protected post(message: object): void {
     if (!this.loaded || !this.frame) return;
     this.frame.contentWindow?.postMessage(JSON.stringify(message), this.origin);
@@ -198,6 +200,7 @@ export abstract class FramePlayback implements PlaybackElement {
   protected reportPlaying(): void {
     this.started = true;
     this.seekToLatePlace();
+    this.emit('playing');
     if (!this.paused) return;
     this.paused = false;
     this.emit('play');
@@ -232,6 +235,7 @@ export abstract class FramePlayback implements PlaybackElement {
       this.loaded = true;
       this.promptProvider();
     });
+    if (this.showsVideo) frame.setAttribute('data-video', '');
     this.frame = frame;
     this.host.appendChild(frame);
   }

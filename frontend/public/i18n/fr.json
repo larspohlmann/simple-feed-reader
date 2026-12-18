@@ -1722,6 +1722,8 @@
       "action": "La regarder sur la page d'origine"
     },
     "audioPlayer": {
+      "showVideo": "Afficher la vidéo",
+      "hideVideo": "Masquer la vidéo",
       "listen": "Écouter",
       "listenEmbed": "Lire le son dans le lecteur audio de l'application",
       "label": "Lecteur audio",

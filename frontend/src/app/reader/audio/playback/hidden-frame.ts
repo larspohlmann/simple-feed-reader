@@ -2,9 +2,13 @@ import { embedFrame } from '../../media/media-embeds';
 
 const HOST_CLASS = 'hidden-playback';
 
+export function findHiddenPlaybackHost(): HTMLElement | null {
+  return document.body.querySelector<HTMLElement>(`:scope > .${HOST_CLASS}`);
+}
+
 /** The one container for provider frames the player drives, created on first use. */
 export function hiddenPlaybackHost(): HTMLElement {
-  const existing = document.body.querySelector<HTMLElement>(`:scope > .${HOST_CLASS}`);
+  const existing = findHiddenPlaybackHost();
   if (existing) return existing;
   const host = document.createElement('div');
   host.className = HOST_CLASS;

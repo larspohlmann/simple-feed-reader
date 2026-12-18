@@ -41,6 +41,15 @@ describe('YouTubePlayback', () => {
   });
 
   describe('frame', () => {
+    it('marks its frame as one that shows video', () => {
+      const host = document.createElement('div');
+      const youTube = new YouTubePlayback(host);
+      youTube.src = WATCH_URL;
+      void youTube.play();
+      expect(host.querySelector('iframe')!.hasAttribute('data-video')).toBe(true);
+      youTube.dispose();
+    });
+
     it('loads the privacy-enhanced embed of a watch url with the iframe API on', () => {
       const { playback, frame } = playbackWithSource(WATCH_URL);
 
@@ -269,6 +278,7 @@ describe('YouTubePlayback', () => {
         'durationchange',
         'progress',
         'timeupdate',
+        'playing',
         'play',
       ]);
       playback.dispose();
@@ -293,11 +303,11 @@ describe('YouTubePlayback', () => {
       delivery(frame, { event: 'onStateChange', info: 1 });
 
       delivery(frame, { event: 'onStateChange', info: 2 });
-      expect(events).toEqual(['play', 'pause']);
+      expect(events).toEqual(['playing', 'play', 'pause']);
 
       delivery(frame, { event: 'onStateChange', info: 1 });
       delivery(frame, { event: 'onStateChange', info: 0 });
-      expect(events).toEqual(['play', 'pause', 'play', 'pause', 'ended']);
+      expect(events).toEqual(['playing', 'play', 'pause', 'playing', 'play', 'pause', 'ended']);
       playback.dispose();
     });
 

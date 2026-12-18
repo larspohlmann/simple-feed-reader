@@ -25,7 +25,39 @@
       </button>
     </div>
 
-    <div class="art-box"><app-audio-artwork class="art" [track]="track" /></div>
+    <div class="art-box">
+      @if (videoShown()) {
+        <div class="art video-frame">
+          <div
+            class="video-slot"
+            appPlaybackVideoSlot
+            [ready]="player.started()"
+            aria-hidden="true"
+          >
+            <app-audio-artwork class="poster" [track]="track" />
+          </div>
+          <button #videoToggle type="button" class="video-toggle hide-video" (click)="hideVideo()">
+            <app-icon name="hide_image" size="sm" />
+            {{ 'reader.audioPlayer.hideVideo' | transloco }}
+          </button>
+        </div>
+      } @else {
+        <div class="art">
+          <app-audio-artwork class="artwork" [track]="track" />
+          @if (videoOffered()) {
+            <button
+              #videoToggle
+              type="button"
+              class="video-toggle show-video"
+              (click)="showVideo()"
+            >
+              <app-icon name="smart_display" size="sm" />
+              {{ 'reader.audioPlayer.showVideo' | transloco }}
+            </button>
+          }
+        </div>
+      }
+    </div>
 
     <div class="details">
       @let entry = track.entry;

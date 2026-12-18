@@ -114,6 +114,27 @@ describe('FramePlayback', () => {
     document.body.innerHTML = '';
   });
 
+  describe('playing event', () => {
+    it('emits playing only when the provider reports it', () => {
+      const host = document.createElement('div');
+      const playback = new TestPlayback(host, ORIGIN, 'A title');
+      const heard: string[] = [];
+      playback.addEventListener('play', () => heard.push('play'));
+      playback.addEventListener('playing', () => heard.push('playing'));
+      playback.src = MEDIA_URL;
+
+      void playback.play();
+      expect(heard).toEqual(['play']);
+
+      playback.reportPlaying();
+      expect(heard).toEqual(['play', 'playing']);
+
+      playback.reportPlaying();
+      expect(heard).toEqual(['play', 'playing', 'playing']);
+      playback.dispose();
+    });
+  });
+
   describe('frame', () => {
     it('builds the provider frame on the first play, not on the source', () => {
       const host = document.createElement('div');
@@ -271,7 +292,7 @@ describe('FramePlayback', () => {
       await playback.play();
       playback.reportPlaying();
 
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['play', 'playing']);
       playback.dispose();
     });
 
@@ -281,7 +302,7 @@ describe('FramePlayback', () => {
       playback.reportPlaying();
       playback.reportPlaying();
 
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['playing', 'play', 'playing']);
       playback.dispose();
     });
   });
@@ -294,12 +315,12 @@ describe('FramePlayback', () => {
 
       playback.pause();
       expect(playback.commands).toEqual(['rate:1', 'start:null', 'stop']);
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['play', 'playing']);
 
       playback.reportPaused();
       playback.reportPaused();
 
-      expect(events).toEqual(['play', 'pause']);
+      expect(events).toEqual(['play', 'playing', 'pause']);
       playback.dispose();
     });
 
@@ -463,7 +484,7 @@ describe('FramePlayback', () => {
 
       playback.reportEnded();
 
-      expect(events).toEqual(['play', 'pause', 'ended']);
+      expect(events).toEqual(['playing', 'play', 'pause', 'ended']);
       playback.dispose();
     });
 
