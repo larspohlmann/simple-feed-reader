@@ -1398,7 +1398,7 @@
       "read": "Read the page",
       "subscribe": "Find its feeds",
       "cancel": "Cancel",
-      "noAddress": "No web address in what was shared"
+      "noAddress": "No web address in what was shared."
     },
     "tagForm": {
       "newTitle": "New tag",
