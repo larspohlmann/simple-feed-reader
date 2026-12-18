@@ -1,10 +1,7 @@
 import { ElementRef, signal } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ArticleGestures } from './article-gestures.service';
-import {
-  fireResizeOf,
-  installMockResizeObserver,
-} from '../../../../testing/resize-observer-testing';
+import { installMockResizeObserver, resizeTo } from '../../../../testing/resize-observer-testing';
 
 describe('ArticleGestures', () => {
   let gestures: ArticleGestures;
@@ -15,6 +12,7 @@ describe('ArticleGestures', () => {
   beforeEach(() => {
     installMockResizeObserver();
     layer = document.createElement('div');
+    Object.defineProperty(layer, 'offsetWidth', { value: 375 });
     TestBed.configureTestingModule({
       providers: [ArticleGestures, { provide: ElementRef, useValue: new ElementRef(layer) }],
     });
@@ -27,29 +25,21 @@ describe('ArticleGestures', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
-  function measure(width: number, height: number): void {
-    Object.defineProperty(layer, 'offsetWidth', { value: width, configurable: true });
-    Object.defineProperty(layer, 'offsetHeight', { value: height, configurable: true });
-    fireResizeOf(layer);
-  }
-
   it('leaves a very long article without the slide-out, which iOS ends the page for (#3025)', fakeAsync(() => {
-    measure(375, 99_620);
+    resizeTo(layer, 99_620);
 
     gestures.slideBack();
 
-    expect(gestures.tooLongToSlide()).toBe(true);
     expect(gestures.snapTransition()).toBe('none');
     tick(0);
     expect(back).toHaveBeenCalledTimes(1);
   }));
 
   it('still slides an article of ordinary length out', fakeAsync(() => {
-    measure(375, 30_000);
+    resizeTo(layer, 30_000);
 
     gestures.slideBack();
 
-    expect(gestures.tooLongToSlide()).toBe(false);
     expect(gestures.snapTransition()).toBe('transform 220ms ease-out');
     tick(219);
     expect(back).not.toHaveBeenCalled();

@@ -91,10 +91,9 @@ export class ArticleGestures {
   private readonly moving = computed(
     () => this.dragX() !== 0 || this.dragY() !== 0 || this.pull() !== 0,
   );
+  private readonly slides = computed(() => !this.reduceMotion && !this.tooLongToSlide());
   readonly snapTransition = computed(() =>
-    !this.reduceMotion && !this.tooLongToSlide() && this.snapping()
-      ? `transform ${LEAVE_ANIM_MS}ms ease-out`
-      : 'none',
+    this.slides() && this.snapping() ? `transform ${LEAVE_ANIM_MS}ms ease-out` : 'none',
   );
   readonly pulling = computed(() => this.pull() > 0);
   readonly pullArmed = computed(() => overscrollTriggersBack(this.pull()));
@@ -263,9 +262,6 @@ export class ArticleGestures {
   /** Commit to returning to the list once the leave animation has played. */
   private leave(): void {
     this.leavingState.set(true);
-    this.leaveTimer = window.setTimeout(
-      () => this.host.back(),
-      this.reduceMotion || this.tooLongToSlide() ? 0 : LEAVE_ANIM_MS,
-    );
+    this.leaveTimer = window.setTimeout(() => this.host.back(), this.slides() ? LEAVE_ANIM_MS : 0);
   }
 }
