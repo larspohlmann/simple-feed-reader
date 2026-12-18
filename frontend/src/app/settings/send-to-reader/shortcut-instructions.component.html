@@ -1,51 +1,38 @@
-<app-settings-stack>
-  <app-settings-group
-    icon="bolt"
-    [title]="'settings.sendToReader.shortcut.yoursTitle' | transloco"
-    [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
-  >
-    @if (marksExperimental()) {
-      <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
-        'settings.experimental' | transloco
-      }}</span>
-    }
-    <p class="intro">{{ 'settings.sendToReader.shortcut.yoursIntro' | transloco }}</p>
-    @for (shortcut of shortcuts; track shortcut.id) {
-      <app-settings-row
-        [title]="shortcut.nameKey | transloco"
-        [description]="shortcut.groupKey | transloco"
-        [labelFor]="'shortcut-' + shortcut.id + '-address'"
-        [stackable]="true"
-      >
-        <div class="code-field">
-          <input
-            class="code"
-            readonly
-            [id]="'shortcut-' + shortcut.id + '-address'"
-            [value]="shortcut.address"
-            [attr.aria-label]="
-              'settings.sendToReader.shortcut.addressLabel'
-                | transloco: { name: (shortcut.nameKey | transloco) }
-            "
-          />
-          <app-button class="copy" (click)="copy(shortcut.address)">
-            <app-icon name="content_copy" size="sm" />
-            {{ 'settings.sendToReader.copy' | transloco }}
-          </app-button>
-        </div>
-      </app-settings-row>
-    }
-  </app-settings-group>
-
-  <app-settings-group
-    icon="checklist"
-    [title]="'settings.sendToReader.shortcut.stepsTitle' | transloco"
-    [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
-  >
+<app-settings-group
+  icon="bolt"
+  [title]="'settings.sendToReader.shortcut.title' | transloco"
+  [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
+>
+  @if (marksExperimental()) {
+    <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
+      'settings.experimental' | transloco
+    }}</span>
+  }
+  <app-disclosure appearance="drill-in" [label]="'settings.sendToReader.showSteps' | transloco">
+    <p class="intro">{{ 'settings.sendToReader.shortcut.intro' | transloco }}</p>
+    <app-settings-row
+      [title]="'settings.sendToReader.linkName' | transloco"
+      labelFor="shortcut-address"
+      [stackable]="true"
+    >
+      <div class="code-field">
+        <input
+          id="shortcut-address"
+          class="code"
+          readonly
+          [value]="address"
+          [attr.aria-label]="
+            'settings.sendToReader.shortcut.addressLabel'
+              | transloco: { name: ('settings.sendToReader.linkName' | transloco) }
+          "
+        />
+        <app-button class="copy" (click)="copy()">
+          <app-icon name="content_copy" size="sm" />
+          {{ 'settings.sendToReader.copy' | transloco }}
+        </app-button>
+      </div>
+    </app-settings-row>
     <app-illustrated-steps [steps]="steps" />
-  </app-settings-group>
-
-  <app-settings-group headless>
     <dl class="explanation">
       <dt>{{ 'settings.sendToReader.shortcut.safariLoginTerm' | transloco }}</dt>
       <dd>{{ 'settings.sendToReader.shortcut.safariLogin' | transloco }}</dd>
@@ -61,5 +48,5 @@
         }}
       </dd>
     </dl>
-  </app-settings-group>
-</app-settings-stack>
+  </app-disclosure>
+</app-settings-group>

@@ -24,6 +24,15 @@ describe('AndroidShareInstructionsComponent', () => {
     );
   }
 
+  it('keeps everything for Android collapsed behind “Show the steps”', () => {
+    const details = element.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent?.trim()).toBe('Show the steps');
+    expect(details.querySelector('ol.tutorial')).not.toBeNull();
+    expect(details.querySelector('dl.explanation')).not.toBeNull();
+    expect(element.querySelectorAll('app-settings-group')).toHaveLength(1);
+  });
+
   it('walks from installing the app to choosing in the share dialog, one screenshot a step', () => {
     expect(steps()).toHaveLength(6);
     expect(steps()[0]).toContain('“Install and create shortcut”');

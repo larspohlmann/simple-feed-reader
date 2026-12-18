@@ -187,7 +187,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Holding it also opens the page an `?open=` address names. */
   protected readonly urlOpener = inject(UrlOpener);
 
-  /** Injected for their effects: they act on a `?subscribe=` address and on a page shared from Android. */
+  /** Injected for their effects: they act on a `?subscribe=` address and on a shared page. */
   private readonly subscribeRequest = inject(SubscribeRequest);
   private readonly shareRequest = inject(ShareRequest);
 

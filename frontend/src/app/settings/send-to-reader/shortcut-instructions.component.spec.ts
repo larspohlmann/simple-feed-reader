@@ -7,8 +7,7 @@ import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast
 import { ShortcutInstructionsComponent } from './shortcut-instructions.component';
 
 describe('ShortcutInstructionsComponent', () => {
-  const openAddress = 'https://example.org/reader/?open=';
-  const subscribeAddress = 'https://example.org/reader/?subscribe=';
+  const address = 'https://example.org/reader/?share_url=';
   let copy: jest.Mock;
   let show: jest.Mock;
   let element: HTMLElement;
@@ -36,10 +35,6 @@ describe('ShortcutInstructionsComponent', () => {
     Reflect.deleteProperty(document, 'baseURI');
   });
 
-  function titles(): string[] {
-    return Array.from(element.querySelectorAll('.g-title')).map((title) => title.textContent ?? '');
-  }
-
   function steps(): HTMLLIElement[] {
     return Array.from(element.querySelectorAll<HTMLLIElement>('ol.tutorial > li'));
   }
@@ -52,16 +47,20 @@ describe('ShortcutInstructionsComponent', () => {
     return Array.from(element.querySelectorAll<HTMLButtonElement>('.copy button'));
   }
 
-  it('lists both shortcuts above one tutorial', () => {
-    expect(titles()).toEqual(['Your shortcuts', 'Make a shortcut']);
+  it('keeps everything for iPhone collapsed behind “Show the steps”', () => {
+    expect(element.querySelector('.g-title')?.textContent).toBe('Share with a shortcut');
+    const details = element.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent?.trim()).toBe('Show the steps');
+    for (const selector of ['.intro', 'input.code', 'ol.tutorial', 'dl.explanation']) {
+      expect(details.querySelector(selector)).not.toBeNull();
+    }
+  });
+
+  it('names its one shortcut beside the address', () => {
     const rows = Array.from(element.querySelectorAll('app-settings-row'));
     expect(rows.map((row) => row.querySelector('.row-label')?.textContent?.trim())).toEqual([
-      'Open in Feed Reader',
-      'Subscribe in Feed Reader',
-    ]);
-    expect(rows.map((row) => row.querySelector('.row-desc')?.textContent?.trim())).toEqual([
-      'Read the page',
-      "Find the page's feeds",
+      'Send to Feed Reader',
     ]);
   });
 
@@ -76,7 +75,8 @@ describe('ShortcutInstructionsComponent', () => {
     expect(texts[4]).toContain('Turn on only “URLs”');
     expect(texts[5]).toContain('“Shortcut Input”');
     expect(texts[6]).toContain('“URL Encoded Text”');
-    expect(texts[7]).toContain('Make the second one the same way');
+    expect(texts[7]).toContain('The shortcut is done.');
+    expect(texts[7]).not.toContain('second');
     expect(texts[9]).toContain('“View More”');
   });
 
@@ -92,22 +92,17 @@ describe('ShortcutInstructionsComponent', () => {
     }
   });
 
-  it("shows this install's address for each shortcut in a read-only field", () => {
-    expect(fields().map((field) => field.value)).toEqual([openAddress, subscribeAddress]);
-    for (const field of fields()) {
-      expect(field.readOnly).toBe(true);
-    }
-    expect(fields().map((field) => field.getAttribute('aria-label'))).toEqual([
-      'Address for Open in Feed Reader',
-      'Address for Subscribe in Feed Reader',
-    ]);
+  it("shows this install's address, which asks the reader what to do, in a read-only field", () => {
+    expect(fields()).toHaveLength(1);
+    expect(fields()[0].value).toBe(address);
+    expect(fields()[0].readOnly).toBe(true);
+    expect(fields()[0].getAttribute('aria-label')).toBe('Address for Send to Feed Reader');
   });
 
-  it('copies each address and confirms', () => {
+  it('copies the address and confirms', () => {
     copyButtons()[0].click();
-    copyButtons()[1].click();
 
-    expect(copy.mock.calls).toEqual([[openAddress], [subscribeAddress]]);
+    expect(copy.mock.calls).toEqual([[address]]);
     expect(show).toHaveBeenLastCalledWith({
       message: 'Address copied',
       durationMs: CONFIRMATION_DURATION_MS,

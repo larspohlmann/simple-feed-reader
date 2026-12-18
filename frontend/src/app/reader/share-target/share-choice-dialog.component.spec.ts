@@ -37,7 +37,7 @@ describe('ShareChoiceDialogComponent', () => {
   it('shows the shared address under its heading', async () => {
     const { panel } = await mount();
 
-    expect(panel.querySelector('h2')?.textContent?.trim()).toBe('Shared page');
+    expect(panel.querySelector('h2')?.textContent?.trim()).toBe('Send to reader');
     expect(panel.querySelector('.address')?.textContent?.trim()).toBe(PAGE_URL);
     expect(panel.querySelector('.address')?.getAttribute('title')).toBe(PAGE_URL);
   });

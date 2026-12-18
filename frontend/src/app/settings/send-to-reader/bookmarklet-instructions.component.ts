@@ -8,9 +8,9 @@ import { SettingsRowComponent } from '../../shared/settings/settings-row/setting
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
+import { buildShareAddress } from '../../reader/share-target/share-address';
 import { buildBookmarkletCode } from './bookmarklet-code';
 import { BookmarkletHrefDirective } from './bookmarklet-href.directive';
-import { SEND_TARGETS } from './send-targets';
 
 @Component({
   selector: 'app-bookmarklet-instructions',
@@ -32,16 +32,10 @@ export class BookmarkletInstructionsComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(TranslocoService);
 
-  private readonly baseUri = inject(DOCUMENT).baseURI;
-  private readonly icons = { open: 'bookmark_add', subscribe: 'rss_feed' } as const;
-  protected readonly bookmarklets = SEND_TARGETS.map((target) => ({
-    ...target,
-    icon: this.icons[target.id],
-    code: buildBookmarkletCode(target.buildAddress(this.baseUri)),
-  }));
+  protected readonly code = buildBookmarkletCode(buildShareAddress(inject(DOCUMENT).baseURI));
 
-  protected copy(code: string): void {
-    this.copyConfirmation.copy(code, {
+  protected copy(): void {
+    this.copyConfirmation.copy(this.code, {
       copied: 'settings.bookmarklet.copied',
       failed: 'settings.bookmarklet.copyFailed',
     });
