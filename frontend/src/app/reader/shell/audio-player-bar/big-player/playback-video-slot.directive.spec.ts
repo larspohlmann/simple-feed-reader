@@ -24,9 +24,10 @@ class OtherRef {
   readonly closed = new Subject<void>();
 }
 
-function mount(before: unknown[] = []) {
+function mount(before: unknown[] = [], alreadyOpen = false) {
   const own = {};
   const openDialogs: unknown[] = [...before];
+  if (alreadyOpen) openDialogs.push(own);
   const afterOpened = new Subject<unknown>();
   TestBed.configureTestingModule({
     providers: [
@@ -125,6 +126,14 @@ describe('PlaybackVideoSlotDirective', () => {
     expect(shown()).toBe(false);
 
     open();
+
+    expect(shown()).toBe(true);
+  });
+
+  it('shows when its dialog is already on top at creation, as after Show video', () => {
+    const { fixture, slot, shown } = mount([], true);
+    MockIntersectionObserver.report(slot, 1);
+    fixture.detectChanges();
 
     expect(shown()).toBe(true);
   });
