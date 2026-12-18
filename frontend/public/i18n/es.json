@@ -311,10 +311,10 @@
         "hidden": "Ocultos",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "byNameAscending": "Ordenar por nombre, de A a Z",
-        "byNameDescending": "Ordenar por nombre, de Z a A",
-        "byHiddenDescending": "Ordenar por publicaciones ocultas, de más a menos",
-        "byHiddenAscending": "Ordenar por publicaciones ocultas, de menos a más"
+        "nameAscendingSpoken": "de A a Z",
+        "nameDescendingSpoken": "de Z a A",
+        "hiddenDescendingSpoken": "de más a menos",
+        "hiddenAscendingSpoken": "de menos a más"
       },
       "emptyKind": {
         "words": "Aún no hay palabras silenciadas.",

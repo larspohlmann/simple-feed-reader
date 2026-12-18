@@ -152,7 +152,7 @@ describe('MutedTermsSectionComponent', () => {
     );
     fixture.detectChanges();
     expect(rows()).toHaveLength(1);
-    expect(activeTab()).toContain('1');
+    expect(activeTab()?.replace(/\s+/g, ' ')).toBe('Account 1');
   });
 
   it.each([
@@ -206,6 +206,24 @@ describe('MutedTermsSectionComponent', () => {
 
     expect(link?.textContent?.trim()).toBe('3 hidden');
     expect(link?.getAttribute('href')).toBe('/settings/muted-terms/hidden/4');
+  });
+
+  it("carries the tab on a term's hidden-count link", async () => {
+    await mount([aTerm({ id: 4, kind: 'account', mutedCount: 3 })], '/?kind=account');
+
+    expect(rows()[0].querySelector('[data-testid="muted-term-hidden"]')?.getAttribute('href')).toBe(
+      '/settings/muted-terms/hidden/4?kind=account',
+    );
+  });
+
+  it('groups the sort chips under their label', async () => {
+    await mount([aTerm({ id: 1 }), aTerm({ id: 2, term: 'ai' })]);
+    const bar = root().querySelector('[data-testid="muted-terms-sort"]')!;
+
+    expect(bar.getAttribute('role')).toBe('group');
+    expect(root().querySelector(`#${bar.getAttribute('aria-labelledby')}`)?.textContent).toContain(
+      'Sort',
+    );
   });
 
   it('links no count while the term still matches, nor one at zero', async () => {
@@ -281,8 +299,16 @@ describe('MutedTermsSectionComponent', () => {
       root().querySelector<HTMLElement>('[data-testid="muted-terms-sort"]');
     const chip = (key: 'name' | 'hidden'): HTMLButtonElement =>
       root().querySelector<HTMLButtonElement>(`[data-testid="muted-terms-sort-${key}"]`)!;
-    const chipText = (key: 'name' | 'hidden'): string =>
-      chip(key).textContent!.replace(/\s+/g, ' ').trim();
+    const chipText = (key: 'name' | 'hidden'): string => {
+      const clone = chip(key).cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+      return clone.textContent!.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim();
+    };
+    const chipVisibleText = (key: 'name' | 'hidden'): string => {
+      const clone = chip(key).cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('.sr-only').forEach((spoken) => spoken.remove());
+      return clone.textContent!.replace(/\s+/g, ' ').trim();
+    };
     const titles = (): string[] =>
       rows().map((row) => row.querySelector('.row-title')?.textContent?.trim() ?? '');
     const counts = (): string[] =>
@@ -303,7 +329,8 @@ describe('MutedTermsSectionComponent', () => {
       expect(titles()).toEqual(['Ai', 'bitcoin', 'crypto']);
       expect(chip('name').getAttribute('aria-pressed')).toBe('true');
       expect(chip('hidden').getAttribute('aria-pressed')).toBe('false');
-      expect(chipText('name')).toBe('Name A–Z');
+      expect(chipVisibleText('name')).toBe('Name A–Z');
+      expect(chipText('name')).toBe('Name, A to Z');
       expect(chipText('hidden')).toBe('Hidden');
     });
 
@@ -316,24 +343,24 @@ describe('MutedTermsSectionComponent', () => {
 
       pick('hidden');
       expect(counts()).toEqual(['9 hidden', '5 hidden', '3 hidden']);
-      expect(chipText('hidden')).toBe('Hidden ↓');
-      expect(chip('hidden').getAttribute('aria-label')).toBe('Sort by hidden posts, most first');
+      expect(chipVisibleText('hidden')).toBe('Hidden ↓');
+      expect(chipText('hidden')).toBe('Hidden, most first');
       expect(chip('hidden').getAttribute('aria-pressed')).toBe('true');
       expect(chipText('name')).toBe('Name');
 
       pick('hidden');
       expect(counts()).toEqual(['3 hidden', '5 hidden', '9 hidden']);
-      expect(chipText('hidden')).toBe('Hidden ↑');
-      expect(chip('hidden').getAttribute('aria-label')).toBe('Sort by hidden posts, fewest first');
+      expect(chipVisibleText('hidden')).toBe('Hidden ↑');
+      expect(chipText('hidden')).toBe('Hidden, fewest first');
     });
 
     it('names the order it stands for in its label', async () => {
       await mount([aTerm({ id: 1, term: 'a' }), aTerm({ id: 2, term: 'b' })]);
 
-      expect(chip('name').getAttribute('aria-label')).toBe('Sort by name, A to Z');
+      expect(chipText('name')).toBe('Name, A to Z');
       pick('name');
-      expect(chipText('name')).toBe('Name Z–A');
-      expect(chip('name').getAttribute('aria-label')).toBe('Sort by name, Z to A');
+      expect(chipVisibleText('name')).toBe('Name Z–A');
+      expect(chipText('name')).toBe('Name, Z to A');
       expect(titles()).toEqual(['b', 'a']);
     });
 

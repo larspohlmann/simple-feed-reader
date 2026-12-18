@@ -5,8 +5,8 @@ import {
   DestroyRef,
   OnInit,
   computed,
-  effect,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -76,7 +76,10 @@ export class MutedTermsSectionComponent implements OnInit {
   protected readonly terms = signal<MutedTermDto[]>([]);
   protected readonly loaded = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly addError = signal<string | null>(null);
+  protected readonly addError = linkedSignal<MutedTermKind, string | null>({
+    source: this.kind,
+    computation: () => null,
+  });
   protected readonly adding = signal(false);
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private poll: Subscription | null = null;
@@ -94,17 +97,16 @@ export class MutedTermsSectionComponent implements OnInit {
     ),
   );
   protected readonly kindCounts = computed(() => {
-    const counts: Record<MutedTermKind, number> = { words: 0, account: 0, title: 0, category: 0 };
+    const counts = Object.fromEntries(MUTED_TERM_KINDS.map((kind) => [kind, 0])) as Record<
+      MutedTermKind,
+      number
+    >;
     for (const term of this.terms()) counts[term.kind]++;
     return counts;
   });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelPoll());
-    effect(() => {
-      this.kind();
-      this.addError.set(null);
-    });
   }
 
   ngOnInit(): void {

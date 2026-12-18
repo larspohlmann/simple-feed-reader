@@ -311,10 +311,10 @@
         "hidden": "Ausgeblendet",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "byNameAscending": "Nach Name sortieren, A bis Z",
-        "byNameDescending": "Nach Name sortieren, Z bis A",
-        "byHiddenDescending": "Nach ausgeblendeten Beiträgen sortieren, meiste zuerst",
-        "byHiddenAscending": "Nach ausgeblendeten Beiträgen sortieren, wenigste zuerst"
+        "nameAscendingSpoken": "A bis Z",
+        "nameDescendingSpoken": "Z bis A",
+        "hiddenDescendingSpoken": "meiste zuerst",
+        "hiddenAscendingSpoken": "wenigste zuerst"
       },
       "emptyKind": {
         "words": "Noch keine stummgeschalteten Wörter.",

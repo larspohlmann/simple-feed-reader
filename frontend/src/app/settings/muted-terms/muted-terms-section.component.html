@@ -48,26 +48,31 @@
     </form>
 
     @if (visibleTerms().length >= 2) {
-      <div class="sort-bar" data-testid="muted-terms-sort">
-        <span class="sort-label">{{ 'settings.mutedTerms.sort.label' | transloco }}</span>
+      <div
+        class="sort-bar"
+        role="group"
+        aria-labelledby="muted-terms-sort-label"
+        data-testid="muted-terms-sort"
+      >
+        <span class="sort-label" id="muted-terms-sort-label">{{
+          'settings.mutedTerms.sort.label' | transloco
+        }}</span>
         <button
           type="button"
           class="sort-chip"
           data-testid="muted-terms-sort-name"
           [attr.aria-pressed]="order().by === 'name'"
-          [attr.aria-label]="
-            'settings.mutedTerms.sort.' +
-              (order().by === 'name' && order().descending ? 'byNameDescending' : 'byNameAscending')
-              | transloco
-          "
           (click)="pickSort('name')"
         >
           {{ 'settings.mutedTerms.sort.name' | transloco }}
           @if (order().by === 'name') {
-            {{
-              'settings.mutedTerms.sort.' +
-                (order().descending ? 'nameDescending' : 'nameAscending') | transloco
-            }}
+            @let direction = order().descending ? 'nameDescending' : 'nameAscending';
+            <span aria-hidden="true">{{
+              'settings.mutedTerms.sort.' + direction | transloco
+            }}</span>
+            <span class="sr-only"
+              >, {{ 'settings.mutedTerms.sort.' + direction + 'Spoken' | transloco }}</span
+            >
           }
         </button>
         <button
@@ -75,17 +80,15 @@
           class="sort-chip"
           data-testid="muted-terms-sort-hidden"
           [attr.aria-pressed]="order().by === 'hidden'"
-          [attr.aria-label]="
-            'settings.mutedTerms.sort.' +
-              (order().by === 'hidden' && !order().descending
-                ? 'byHiddenAscending'
-                : 'byHiddenDescending') | transloco
-          "
           (click)="pickSort('hidden')"
         >
           {{ 'settings.mutedTerms.sort.hidden' | transloco }}
           @if (order().by === 'hidden') {
-            {{ order().descending ? '↓' : '↑' }}
+            @let direction = order().descending ? 'hiddenDescending' : 'hiddenAscending';
+            <span aria-hidden="true">{{ order().descending ? '↓' : '↑' }}</span>
+            <span class="sr-only"
+              >, {{ 'settings.mutedTerms.sort.' + direction + 'Spoken' | transloco }}</span
+            >
           }
         </button>
       </div>
@@ -112,6 +115,7 @@
               class="quiet-link"
               data-testid="muted-term-hidden"
               [routerLink]="['/settings/muted-terms/hidden', term.id]"
+              [queryParams]="kindLinks[kind()]"
               >{{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}</a
             >
           } @else {

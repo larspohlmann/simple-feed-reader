@@ -311,10 +311,10 @@
         "hidden": "Masqués",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "byNameAscending": "Trier par nom, de A à Z",
-        "byNameDescending": "Trier par nom, de Z à A",
-        "byHiddenDescending": "Trier par publications masquées, du plus grand nombre au plus petit",
-        "byHiddenAscending": "Trier par publications masquées, du plus petit nombre au plus grand"
+        "nameAscendingSpoken": "de A à Z",
+        "nameDescendingSpoken": "de Z à A",
+        "hiddenDescendingSpoken": "du plus grand nombre au plus petit",
+        "hiddenAscendingSpoken": "du plus petit nombre au plus grand"
       },
       "emptyKind": {
         "words": "Aucun mot masqué pour l'instant.",

@@ -311,10 +311,10 @@
         "hidden": "Hidden",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "byNameAscending": "Sort by name, A to Z",
-        "byNameDescending": "Sort by name, Z to A",
-        "byHiddenDescending": "Sort by hidden posts, most first",
-        "byHiddenAscending": "Sort by hidden posts, fewest first"
+        "nameAscendingSpoken": "A to Z",
+        "nameDescendingSpoken": "Z to A",
+        "hiddenDescendingSpoken": "most first",
+        "hiddenAscendingSpoken": "fewest first"
       },
       "emptyKind": {
         "words": "No muted words yet.",

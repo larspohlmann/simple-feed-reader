@@ -72,6 +72,7 @@
 
 .seg.tabs {
   inline-size: 100%;
+  padding-inline: var(--segmented-tabs-inset, 0);
   border-radius: 0;
   border-bottom: 1px solid var(--border);
 
@@ -101,6 +102,8 @@
   }
 
   @media (width <= bp.$bp-md) {
+    padding-inline: 0;
+
     .option {
       flex: 1 1 0;
       padding-inline: var(--space-1);
