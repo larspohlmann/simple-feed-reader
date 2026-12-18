@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Service\Curation\Recommendation\Profile;
 
 use App\Service\Foundation\Sanitize\EntrySanitizer;
-use League\CommonMark\ConverterInterface;
+use App\Service\Foundation\Text\MarkdownHtml;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class ProfileHtmlRenderer
 {
     public function __construct(
-        #[Autowire(service: 'app.profile_markdown_converter')]
-        private ConverterInterface $converter,
+        #[Autowire(service: 'app.line_break_markdown_html')]
+        private MarkdownHtml $markdown,
         private EntrySanitizer $sanitizer,
     ) {
     }
@@ -23,6 +23,6 @@ final readonly class ProfileHtmlRenderer
             return null;
         }
 
-        return $this->sanitizer->sanitize($this->converter->convert($profileText)->getContent());
+        return $this->sanitizer->sanitize($this->markdown->toHtml($profileText));
     }
 }

@@ -63,8 +63,8 @@ describe('ProfileSettingsService', () => {
       .expectOne(`${ENDPOINT}/runs/current`)
       .flush(profileRun({ status: 'completed', id: 9, outcome: 'generated' }));
 
-    http.expectOne(ENDPOINT).flush(profileState({ profileText: 'Fresh profile.' }));
-    expect(service.state()?.profileText).toBe('Fresh profile.');
+    http.expectOne(ENDPOINT).flush(profileState({ profileHtml: '<p>Fresh profile.</p>' }));
+    expect(service.state()?.profileHtml).toBe('<p>Fresh profile.</p>');
     jest.advanceTimersByTime(4000);
     http.expectNone(`${ENDPOINT}/runs/current`);
   });

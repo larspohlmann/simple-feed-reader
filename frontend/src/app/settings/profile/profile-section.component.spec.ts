@@ -117,7 +117,6 @@ describe('ProfileSectionComponent', () => {
   it('renders the profile as the HTML the server built from its Markdown', () => {
     const fixture = mount(
       profileState({
-        profileText: '## Interests\n\n- **Maps**',
         profileHtml: '<h2>Interests</h2><ul><li><strong>Maps</strong></li></ul>',
       }),
     );
@@ -130,7 +129,7 @@ describe('ProfileSectionComponent', () => {
 
   it('says there is no profile yet', () => {
     const fixture = mount(
-      profileState({ profileText: null, profileHtml: null, generatedAt: null, generatedBy: null }),
+      profileState({ profileHtml: null, generatedAt: null, generatedBy: null }),
     );
 
     expect(byTestId(fixture, 'profile-empty')).not.toBeNull();
@@ -319,7 +318,7 @@ describe('ProfileSectionComponent', () => {
       http
         .expectOne(`${ENDPOINT}/runs/current`)
         .flush(profileRun({ status: 'completed', id: 4, outcome: 'generated' }));
-      http.expectOne(ENDPOINT).flush(profileState({ profileText: 'Fresh profile.' }));
+      http.expectOne(ENDPOINT).flush(profileState({ profileHtml: '<p>Fresh profile.</p>' }));
       fixture.detectChanges();
 
       expect((byTestId(fixture, 'profile-kept-cap') as HTMLInputElement).value).toBe('12');
