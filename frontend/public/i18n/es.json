@@ -1318,6 +1318,7 @@
       "copied": "Dirección copiada",
       "copyFailed": "No se pudo copiar la dirección",
       "enlarge": "Ampliar la captura: {{description}}",
+      "showSteps": "Mostrar los pasos",
       "android": {
         "title": "Compartir una página",
         "step": {

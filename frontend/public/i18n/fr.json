@@ -1318,6 +1318,7 @@
       "copied": "Adresse copiée",
       "copyFailed": "Impossible de copier l'adresse",
       "enlarge": "Agrandir la capture d'écran : {{description}}",
+      "showSteps": "Afficher les étapes",
       "android": {
         "title": "Partager une page",
         "step": {

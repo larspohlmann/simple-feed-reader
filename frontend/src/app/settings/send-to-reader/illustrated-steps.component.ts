@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ImageLightbox } from '../../shared/lightbox/image-lightbox.service';
+import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { LightboxSlide } from '../../shared/lightbox/lightbox-slide';
 
 /** A step beside its screenshot: `send-to-reader/<image>.webp`, and `<image>-large.webp` at twice its size. */
@@ -15,7 +16,7 @@ export interface IllustratedStep {
 
 @Component({
   selector: 'app-illustrated-steps',
-  imports: [TranslocoPipe],
+  imports: [DisclosureComponent, TranslocoPipe],
   templateUrl: './illustrated-steps.component.html',
   styleUrl: './illustrated-steps.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
