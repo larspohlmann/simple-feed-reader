@@ -5,8 +5,11 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { injectReplaceQueryParameters } from '../query/inject-replace-query-parameters';
-import { ShareChoiceDialogComponent, ShareChoiceDialogData } from './share-choice-dialog.component';
-import { SharedFields, findSharedUrl } from './shared-url';
+import {
+  ShareChoiceDialogComponent,
+  ShareChoiceDialogData,
+} from '../share-target/share-choice-dialog.component';
+import { SharedFields, findSharedUrl } from '../share-target/shared-url';
 
 export type ShareChoice = 'open' | 'subscribe';
 

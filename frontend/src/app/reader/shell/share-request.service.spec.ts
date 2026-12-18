@@ -8,7 +8,7 @@ import { Subject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { AuthService, CurrentUser } from '../../core/auth/auth.service';
 import { ToastService } from '../../shared/toast/toast.service';
-import { ShareChoiceDialogComponent } from './share-choice-dialog.component';
+import { ShareChoiceDialogComponent } from '../share-target/share-choice-dialog.component';
 import { ShareChoice, ShareRequest } from './share-request.service';
 
 @Component({ template: '', providers: [ShareRequest] })

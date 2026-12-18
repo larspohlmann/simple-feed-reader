@@ -16,7 +16,7 @@ import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler'
 import { provideLinkNavigation } from './link-reader-navigation.service';
 import { UrlOpener } from './url-opener.service';
 import { SubscribeRequest } from './subscribe-request.service';
-import { ShareRequest } from '../share-target/share-request.service';
+import { ShareRequest } from './share-request.service';
 import { provideAddressRequests } from './address-requests';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ArticleLayers } from './article-layers.service';

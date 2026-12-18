@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { ShareChoiceDialogComponent, ShareChoiceDialogData } from './share-choice-dialog.component';
-import { ShareChoice } from './share-request.service';
+import { ShareChoice } from '../shell/share-request.service';
 
 const PAGE_URL = 'https://a.example/p';
 
