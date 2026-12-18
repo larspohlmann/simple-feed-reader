@@ -2,3 +2,47 @@
 @use './explanation';
 @use './steps';
 @use './experimental-badge';
+
+.screenshots {
+  display: block;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+}
+
+.screenshots-note {
+  margin: var(--space-3) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.screenshot-strip {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-bottom: var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+
+.screenshot {
+  flex: none;
+  width: 10rem;
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.screenshot figcaption {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  text-align: center;
+}

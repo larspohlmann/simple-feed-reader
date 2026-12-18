@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -54,15 +56,53 @@ describe('ShortcutInstructionsComponent', () => {
     expect(titles()).toEqual(['Read the page', "Find the page's feeds"]);
   });
 
-  it('walks through each shortcut in five steps named after it', () => {
+  it('walks through each shortcut in eight steps named after it', () => {
     const lists = stepLists();
-    expect(lists.map((list) => list.querySelectorAll('li').length)).toEqual([5, 5]);
-    expect(lists[0].querySelector('li')?.textContent).toContain('“Open in Feed Reader”');
+    expect(lists.map((list) => list.querySelectorAll('li').length)).toEqual([8, 8]);
+    const first = Array.from(lists[0].querySelectorAll('li')).map((step) => step.textContent ?? '');
+    expect(first[0]).toContain('Tap the arrow next to “New Shortcut”');
+    expect(first[0]).toContain('name it “Open in Feed Reader”');
     expect(lists[1].querySelector('li')?.textContent).toContain('“Subscribe in Feed Reader”');
-    expect(lists[0].querySelectorAll('li')[1].textContent).toContain('select only “URLs”');
-    expect(lists[0].textContent).not.toContain('Safari web pages');
-    expect(lists[0].textContent).toContain('“URL Encode”');
-    expect(lists[0].textContent).toContain('“Open URLs”');
+    expect(first[1]).toContain('“URL Encode”');
+    expect(first[2]).toContain('Tap ⓘ in the bar at the bottom');
+    expect(first[3]).toContain('Turn on only “URLs”');
+    expect(first[4]).toContain('“Shortcut Input”');
+    expect(first[5]).toContain('“URL Encoded Text”');
+    expect(first[6]).toContain('“Open URLs”');
+    expect(first[7]).toContain('“View More”');
+    expect(first[7]).toContain('pick “Open in Feed Reader”');
+  });
+
+  it('keeps the screenshots behind a closed disclosure below the shortcuts', () => {
+    const details = element.querySelector<HTMLDetailsElement>('.screenshots details');
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Show screenshots');
+    expect(details?.querySelector('.screenshots-note')?.textContent).toContain(
+      'the shortcut that reads the page, with an example address',
+    );
+  });
+
+  it('labels each screenshot with its step and describes it', () => {
+    const shots = Array.from(element.querySelectorAll('.screenshot'));
+    expect(shots.map((shot) => shot.querySelector('figcaption')?.textContent?.trim())).toEqual([
+      'Step 1',
+      'Step 3',
+      'Step 4',
+      'Step 5',
+      'Step 6',
+      'Step 7',
+      'Step 8',
+    ]);
+    const images = shots.map((shot) => shot.querySelector('img') as HTMLImageElement);
+    expect(images[0].getAttribute('src')).toBe('send-to-reader/shortcut-rename.webp');
+    expect(images[6].getAttribute('src')).toBe('send-to-reader/shortcut-share-sheet.webp');
+    const publicFolder = join(__dirname, '../../../../public');
+    for (const image of images) {
+      expect(existsSync(join(publicFolder, image.getAttribute('src') ?? ''))).toBe(true);
+      expect(image.alt).not.toBe('');
+      expect(image.alt).not.toContain('settings.');
+      expect(image.getAttribute('loading')).toBe('lazy');
+    }
   });
 
   it("shows this install's address for each shortcut in a read-only field", () => {

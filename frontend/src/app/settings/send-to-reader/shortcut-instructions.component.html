@@ -37,6 +37,34 @@
   }
 
   <app-settings-group headless>
+    <app-disclosure
+      class="screenshots"
+      [label]="'settings.sendToReader.shortcut.showScreenshots' | transloco"
+    >
+      <p class="screenshots-note">
+        {{ 'settings.sendToReader.shortcut.screenshotsNote' | transloco }}
+      </p>
+      <div class="screenshot-strip">
+        @for (shot of screenshots; track shot.id) {
+          <figure class="screenshot">
+            <img
+              [src]="shot.src"
+              [alt]="shot.altKey | transloco"
+              width="360"
+              height="783"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption>
+              {{ 'settings.sendToReader.shortcut.screenshotStep' | transloco: { number: shot.step } }}
+            </figcaption>
+          </figure>
+        }
+      </div>
+    </app-disclosure>
+  </app-settings-group>
+
+  <app-settings-group headless>
     <dl class="explanation">
       <dt>{{ 'settings.sendToReader.shortcut.safariLoginTerm' | transloco }}</dt>
       <dd>{{ 'settings.sendToReader.shortcut.safariLogin' | transloco }}</dd>

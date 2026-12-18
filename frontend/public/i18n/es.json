@@ -1325,17 +1325,32 @@
         "firefox": "Firefox no ofrece la app en su hoja de compartir. Copia allí el enlace y usa «{{openUrl}}» en la app."
       },
       "shortcut": {
-        "create": "En la app Atajos, toca + y llama al atajo «{{name}}».",
-        "shareSheet": "Abre sus detalles (ⓘ) y activa «Mostrar en la hoja de compartir». En el bloque «Recibir … de la hoja de compartir» de arriba, selecciona solo «URL».",
-        "encode": "Añade la acción «Codificar URL» para la entrada del atajo.",
-        "text": "Añade una acción «Texto»: pega la dirección de abajo e inserta justo después la variable «Texto codificado como URL».",
-        "open": "Añade «Abrir URL» con ese texto. Comparte una página y elige «{{name}}».",
+        "name": "En la app Atajos, toca +. Toca la flecha junto a «Nuevo atajo», elige «Renombrar» y llámalo «{{name}}».",
+        "encode": "Busca la acción «Codificar con URL» y tócala.",
+        "details": "Toca ⓘ en la barra de abajo, activa «Mostrar al compartir» y toca ✓.",
+        "input": "En el nuevo bloque de arriba, toca «Apps y 18 más» y luego «Borrar». Activa solo «Direcciones URL» y toca ✓.",
+        "encodeInput": "En «Codificar con URL», toca «Texto», luego «Seleccionar variable» y «Entrada de atajo».",
+        "text": "Añade una acción «Texto»: pega la dirección de abajo y luego toca «Texto codificado con URL» encima del teclado.",
+        "open": "Añade «Abrir direcciones URL». La acción toma el texto por sí sola.",
+        "use": "Para usarlo, toca ⋯ en Safari, luego «Compartir» y «Ver más», y elige «{{name}}» al final de la lista.",
         "addressRow": "Dirección para la acción «Texto»",
         "addressLabel": "Dirección para {{name}}",
         "safariLoginTerm": "El inicio de sesión propio de Safari",
         "safariLogin": "El atajo abre la página en Safari, que guarda su propio inicio de sesión aparte de la app de tu pantalla de inicio, así que allí inicias sesión una vez más.",
         "withoutShortcutTerm": "Sin atajo",
-        "withoutShortcut": "Copia el enlace de la página y luego usa «{{openUrl}}» → «{{pasteAndOpen}}» en la app."
+        "withoutShortcut": "Copia el enlace de la página y luego usa «{{openUrl}}» → «{{pasteAndOpen}}» en la app.",
+        "showScreenshots": "Mostrar capturas de pantalla",
+        "screenshotsNote": "Las capturas muestran el atajo que lee la página, con una dirección de ejemplo, en un iPhone en inglés.",
+        "screenshotStep": "Paso {{number}}",
+        "screenshot": {
+          "rename": "El nuevo atajo con el nombre «Open in Feed Reader»",
+          "details": "Los detalles con «Show in Share Sheet» activado",
+          "input": "La entrada del atajo con solo «URLs» activado",
+          "variable": "«Shortcut Input» ofrecido como variable para «URL Encode»",
+          "text": "La acción Texto con la dirección seguida de «URL Encoded Text»",
+          "complete": "El atajo terminado con sus cuatro bloques",
+          "share-sheet": "La hoja de compartir de Safari con «Open in Feed Reader» al final"
+        }
       }
     },
     "bookmarklet": {

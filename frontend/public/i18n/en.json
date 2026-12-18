@@ -1325,17 +1325,32 @@
         "firefox": "Firefox does not offer the app in its share sheet. Copy the link there and use “{{openUrl}}” in the app."
       },
       "shortcut": {
-        "create": "In the Shortcuts app, tap + and name the shortcut “{{name}}”.",
-        "shareSheet": "Open its details (ⓘ) and turn on “Show in Share Sheet”. In the “Receive … from Share Sheet” block at the top, select only “URLs”.",
-        "encode": "Add the action “URL Encode” for the Shortcut Input.",
-        "text": "Add a “Text” action: paste the address below, then insert the “URL Encoded Text” variable right after it.",
-        "open": "Add “Open URLs” with that Text. Share a page and pick “{{name}}”.",
+        "name": "In the Shortcuts app, tap +. Tap the arrow next to “New Shortcut”, choose “Rename” and name it “{{name}}”.",
+        "encode": "Search for the action “URL Encode” and tap it.",
+        "details": "Tap ⓘ in the bar at the bottom, turn on “Show in Share Sheet” and tap ✓.",
+        "input": "In the new block at the top, tap “Apps and 18 more”, then “Clear”. Turn on only “URLs” and tap ✓.",
+        "encodeInput": "In “URL Encode”, tap “Text”, then “Select Variable” and “Shortcut Input”.",
+        "text": "Add a “Text” action: paste the address below, then tap “URL Encoded Text” above the keyboard.",
+        "open": "Add “Open URLs”. It takes the Text by itself.",
+        "use": "To use it, tap ⋯ in Safari, then “Share” and “View More”, and pick “{{name}}” at the bottom.",
         "addressRow": "Address for the Text action",
         "addressLabel": "Address for {{name}}",
         "safariLoginTerm": "Safari's own login",
         "safariLogin": "The shortcut opens the page in Safari, which keeps its own login apart from the app on your Home Screen, so you sign in once more there.",
         "withoutShortcutTerm": "Without a shortcut",
-        "withoutShortcut": "Copy the page's link, then use “{{openUrl}}” → “{{pasteAndOpen}}” in the app."
+        "withoutShortcut": "Copy the page's link, then use “{{openUrl}}” → “{{pasteAndOpen}}” in the app.",
+        "showScreenshots": "Show screenshots",
+        "screenshotsNote": "The screenshots show the shortcut that reads the page, with an example address.",
+        "screenshotStep": "Step {{number}}",
+        "screenshot": {
+          "rename": "The new shortcut being named “Open in Feed Reader”",
+          "details": "Details with “Show in Share Sheet” turned on",
+          "input": "Shortcut Input with only “URLs” turned on",
+          "variable": "“Shortcut Input” offered as the variable for “URL Encode”",
+          "text": "The Text action with the address followed by “URL Encoded Text”",
+          "complete": "The finished shortcut with its four blocks",
+          "share-sheet": "Safari’s share sheet with “Open in Feed Reader” at the bottom"
+        }
       }
     },
     "bookmarklet": {

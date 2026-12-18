@@ -1325,17 +1325,32 @@
         "firefox": "Firefox bietet die App nicht in seinem Teilen-Menü an. Kopiere dort den Link und nutze „{{openUrl}}“ in der App."
       },
       "shortcut": {
-        "create": "Tippe in der App Kurzbefehle auf + und nenne den Kurzbefehl „{{name}}“.",
-        "shareSheet": "Öffne seine Details (ⓘ) und aktiviere „Im Share-Sheet anzeigen“. Wähle im Block „… aus Share-Sheet empfangen“ oben nur „URLs“ aus.",
-        "encode": "Füge die Aktion „URL codieren“ für die Kurzbefehleingabe hinzu.",
-        "text": "Füge eine Aktion „Text“ hinzu: Setze die Adresse unten ein und direkt dahinter die Variable „URL-codierter Text“.",
-        "open": "Füge „URLs öffnen“ mit diesem Text hinzu. Teile eine Seite und wähle „{{name}}“.",
+        "name": "Tippe in der App Kurzbefehle auf +. Tippe auf den Pfeil neben „Neuer Kurzbefehl“, wähle „Umbenennen“ und nenne ihn „{{name}}“.",
+        "encode": "Suche die Aktion „URL codieren“ und tippe darauf.",
+        "details": "Tippe in der Leiste unten auf ⓘ, aktiviere „Im Share-Sheet anzeigen“ und tippe auf ✓.",
+        "input": "Tippe im neuen Block oben auf „Apps und 18 weitere“, dann auf „Entfernen“. Aktiviere nur „URLs“ und tippe auf ✓.",
+        "encodeInput": "Tippe in „URL codieren“ auf „Text“, dann auf „Variable auswählen“ und „Kurzbefehleingabe“.",
+        "text": "Füge eine Aktion „Text“ hinzu: Setze die Adresse unten ein und tippe dann über der Tastatur auf „Text der codierten URL“.",
+        "open": "Füge „URLs öffnen“ hinzu. Die Aktion übernimmt den Text von selbst.",
+        "use": "Zum Benutzen tippst du in Safari auf ⋯, dann auf „Teilen“ und „Mehr anzeigen“ und wählst ganz unten „{{name}}“.",
         "addressRow": "Adresse für die Aktion „Text“",
         "addressLabel": "Adresse für {{name}}",
         "safariLoginTerm": "Safaris eigene Anmeldung",
         "safariLogin": "Der Kurzbefehl öffnet die Seite in Safari, das seine Anmeldung getrennt von der App auf deinem Home-Bildschirm führt. Dort meldest du dich deshalb noch einmal an.",
         "withoutShortcutTerm": "Ohne Kurzbefehl",
-        "withoutShortcut": "Kopiere den Link der Seite und nutze dann in der App „{{openUrl}}“ → „{{pasteAndOpen}}“."
+        "withoutShortcut": "Kopiere den Link der Seite und nutze dann in der App „{{openUrl}}“ → „{{pasteAndOpen}}“.",
+        "showScreenshots": "Screenshots zeigen",
+        "screenshotsNote": "Die Screenshots zeigen den Kurzbefehl, der die Seite liest, mit einer Beispieladresse auf einem iPhone in Englisch.",
+        "screenshotStep": "Schritt {{number}}",
+        "screenshot": {
+          "rename": "Der neue Kurzbefehl bekommt den Namen „Open in Feed Reader“",
+          "details": "Details mit aktiviertem „Show in Share Sheet“",
+          "input": "Kurzbefehleingabe, nur „URLs“ aktiviert",
+          "variable": "„Shortcut Input“ als Variable für „URL Encode“",
+          "text": "Die Aktion „Text“ mit der Adresse, gefolgt von „URL Encoded Text“",
+          "complete": "Der fertige Kurzbefehl mit seinen vier Blöcken",
+          "share-sheet": "Das Share-Sheet von Safari mit „Open in Feed Reader“ ganz unten"
+        }
       }
     },
     "bookmarklet": {
