@@ -51,6 +51,16 @@ describe('findSharedUrl', () => {
     ).toBeNull();
   });
 
+  it('skips a non-web url field and reads the text', () => {
+    expect(
+      findSharedUrl(fields({ url: 'javascript:alert(1)', text: 'see https://a.example/p' })),
+    ).toBe('https://a.example/p');
+  });
+
+  it('treats a bare scheme as no address', () => {
+    expect(findSharedUrl(fields({ text: 'https://.' }))).toBeNull();
+  });
+
   it('returns null when nothing is shared', () => {
     expect(findSharedUrl(fields({}))).toBeNull();
   });

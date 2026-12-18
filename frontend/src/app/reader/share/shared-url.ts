@@ -5,26 +5,31 @@ export interface SharedFields {
 }
 
 const ADDRESS = /https?:\/\/[^\s<>"]+/i;
+const SCHEME_ONLY = /^https?:\/\/$/i;
 const TRAILING_PUNCTUATION = /[.,;:!?'"\]}]+$/;
 
 function countOf(value: string, character: string): number {
   return value.split(character).length - 1;
 }
 
+function trimOnce(address: string): string {
+  const stripped = address.replace(TRAILING_PUNCTUATION, '');
+  if (stripped !== address) {
+    return stripped;
+  }
+  const hasExtraClosingParenthesis =
+    address.endsWith(')') && countOf(address, ')') > countOf(address, '(');
+  return hasExtraClosingParenthesis ? address.slice(0, -1) : address;
+}
+
 function trimAddress(match: string): string {
   let address = match;
-  for (;;) {
-    const stripped = address.replace(TRAILING_PUNCTUATION, '');
-    if (stripped !== address) {
-      address = stripped;
-      continue;
-    }
-    if (address.endsWith(')') && countOf(address, ')') > countOf(address, '(')) {
-      address = address.slice(0, -1);
-      continue;
-    }
-    return address;
-  }
+  let previous: string;
+  do {
+    previous = address;
+    address = trimOnce(address);
+  } while (address !== previous);
+  return address;
 }
 
 function findAddress(field: string | null): string | null {
@@ -32,7 +37,8 @@ function findAddress(field: string | null): string | null {
   if (match === null) {
     return null;
   }
-  return trimAddress(match[0]) || null;
+  const address = trimAddress(match[0]);
+  return SCHEME_ONLY.test(address) ? null : address;
 }
 
 export function findSharedUrl(fields: SharedFields): string | null {
