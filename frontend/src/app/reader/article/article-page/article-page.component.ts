@@ -118,6 +118,8 @@ export class ArticlePageComponent {
   readonly trailing = input<readonly TrailingPart[]>([]);
   /** Lays the loading overlay over the page without taking its body away. */
   readonly busy = input(false);
+  /** Holds the placeholders while the view's own parts below the byline still load. */
+  readonly partsPending = input(false);
 
   readonly openOriginal = output<void>();
   readonly back = output<void>();
@@ -168,6 +170,7 @@ export class ArticlePageComponent {
     loading: this.source.loading,
     expectsBody: computed(() => this.body() !== null),
     region: computed(() => this.region()?.nativeElement),
+    partsPending: this.partsPending,
   });
   protected readonly placeholderShape = PLACEHOLDER_SHAPE;
 

@@ -57,7 +57,11 @@ class StubPageSource extends StubArticlePageSource {
     provideArticlePage({ source: StubPageSource, autoplayRegion: noAutoplayRegion }),
   ],
   template: `
-    <app-article-page backLabel="Back" (openOriginal)="opened = opened + 1">
+    <app-article-page
+      backLabel="Back"
+      [partsPending]="partsPending()"
+      (openOriginal)="opened = opened + 1"
+    >
       <button pageBarLead class="lead-probe" type="button">Lead</button>
       <button pageBarFlags class="flags-probe" type="button">Flags</button>
       <span pageByline class="byline-probe">The byline</span>
@@ -72,6 +76,7 @@ class StubPageSource extends StubArticlePageSource {
 })
 class HostComponent {
   opened = 0;
+  readonly partsPending = signal(false);
 }
 
 @Component({
@@ -306,6 +311,21 @@ describe('ArticlePageComponent', () => {
     expect(element.querySelector('.article-stage')!.classList).toContain('settled');
     expect(element.querySelector('.article-region')!.hasAttribute('inert')).toBe(false);
     expect(element.querySelector('article')!.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('holds the placeholders while the view’s other parts are pending', async () => {
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.partsPending.set(true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    await new Promise((resolve) => setTimeout(resolve));
+    rerender();
+    expect(element.querySelector('.article-stage')!.classList).not.toContain('settled');
+
+    fixture.componentInstance.partsPending.set(false);
+    rerender();
+    expect(element.querySelector('.article-stage')!.classList).toContain('settled');
   });
 
   it('draws a lead block at the ratio the source expects', () => {

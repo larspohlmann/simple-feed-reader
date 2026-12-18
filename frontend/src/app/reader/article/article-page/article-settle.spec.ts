@@ -15,6 +15,7 @@ describe('ArticleSettle', () => {
   const loading = signal(true);
   const expectsBody = signal(true);
   const region = signal<HTMLElement | undefined>(undefined);
+  const partsPending = signal(false);
   let host: HTMLDivElement;
   let settle: ArticleSettle;
 
@@ -26,8 +27,9 @@ describe('ArticleSettle', () => {
     loading.set(true);
     expectsBody.set(true);
     region.set(host);
+    partsPending.set(false);
     settle = TestBed.runInInjectionContext(
-      () => new ArticleSettle({ loading, expectsBody, region }),
+      () => new ArticleSettle({ loading, expectsBody, region, partsPending }),
     );
     TestBed.tick();
   });
@@ -137,6 +139,38 @@ describe('ArticleSettle', () => {
     host.appendChild(anImage({ top: 100, complete: false }));
 
     settle.markDecorated();
+
+    expect(settle.settled()).toBe(true);
+  });
+
+  it('holds a ready page while the view’s other parts are pending', () => {
+    partsPending.set(true);
+    finishLoading();
+    settle.markDecorated();
+    expect(settle.settled()).toBe(false);
+
+    partsPending.set(false);
+    TestBed.tick();
+
+    expect(settle.settled()).toBe(true);
+  });
+
+  it('does not settle when the parts arrive before the page is ready', () => {
+    partsPending.set(true);
+    finishLoading();
+
+    partsPending.set(false);
+    TestBed.tick();
+
+    expect(settle.settled()).toBe(false);
+  });
+
+  it('settles at the cap while the view’s other parts are still pending', () => {
+    partsPending.set(true);
+    finishLoading();
+    settle.markDecorated();
+
+    jest.advanceTimersByTime(SETTLE_CAP_MS);
 
     expect(settle.settled()).toBe(true);
   });

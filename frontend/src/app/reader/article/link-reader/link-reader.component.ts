@@ -93,7 +93,7 @@ export class LinkReaderComponent implements OnChanges {
   protected readonly backLabelKeys = ARTICLE_BACK_LABEL_KEYS;
 
   private readonly covered = injectCovered();
-  private readonly related = inject(RelatedArticles);
+  protected readonly related = inject(RelatedArticles);
   private readonly openLinkTitle = inject(OpenLinkTitle);
   private readonly relatedRow = viewChild(RelatedArticlesComponent);
   private readonly relatedSection = computed(() => this.relatedRow()?.section());

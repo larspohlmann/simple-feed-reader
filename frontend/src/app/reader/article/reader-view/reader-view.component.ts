@@ -179,7 +179,7 @@ export class ReaderViewComponent implements OnChanges {
   private readonly entryPage = inject(EntryArticlePage);
   protected readonly audio = this.entryPage.audio;
   private readonly autoplay = inject(ListAutoplayCoordinator);
-  private readonly related = inject(RelatedArticles);
+  protected readonly related = inject(RelatedArticles);
 
   readonly mode = this.readerMode.mode;
   private readonly openId = computed(() => this.entry().id);

@@ -6,6 +6,7 @@ export interface ArticleSettleParts {
   readonly loading: Signal<boolean>;
   readonly expectsBody: Signal<boolean>;
   readonly region: Signal<HTMLElement | undefined>;
+  readonly partsPending: Signal<boolean>;
 }
 
 export class ArticleSettle {
@@ -13,6 +14,7 @@ export class ArticleSettle {
   readonly settled = this.settledState.asReadonly();
   private generation = 0;
   private awaitingDecoration = false;
+  private firstScreenReady = false;
   private capTimer: ReturnType<typeof setTimeout> | undefined;
   private imageWait: AbortController | undefined;
 
@@ -21,6 +23,12 @@ export class ArticleSettle {
     effect(() => {
       const loading = this.parts.loading();
       untracked(() => (loading ? this.startGeneration() : this.finishLoading()));
+    });
+    effect(() => {
+      const pending = this.parts.partsPending();
+      untracked(() => {
+        if (!pending && this.firstScreenReady) this.settle(this.generation);
+      });
     });
   }
 
@@ -39,6 +47,7 @@ export class ArticleSettle {
   private supersede(): void {
     this.generation++;
     this.awaitingDecoration = false;
+    this.firstScreenReady = false;
     clearTimeout(this.capTimer);
     this.imageWait?.abort();
   }
@@ -55,12 +64,12 @@ export class ArticleSettle {
 
   private waitForFirstScreenImages(generation: number): void {
     const pending = this.firstScreenImages();
-    if (pending.length === 0) return this.settle(generation);
+    if (pending.length === 0) return this.markFirstScreenReady(generation);
     const wait = new AbortController();
     this.imageWait = wait;
     let remaining = pending.length;
     const onSettled = (): void => {
-      if (--remaining === 0) this.settle(generation);
+      if (--remaining === 0) this.markFirstScreenReady(generation);
     };
     for (const image of pending) {
       image.addEventListener('load', onSettled, { once: true, signal: wait.signal });
@@ -73,6 +82,12 @@ export class ArticleSettle {
     return Array.from(images).filter(
       (image) => !image.complete && image.getBoundingClientRect().top < window.innerHeight,
     );
+  }
+
+  private markFirstScreenReady(generation: number): void {
+    if (generation !== this.generation) return;
+    this.firstScreenReady = true;
+    if (!untracked(this.parts.partsPending)) this.settle(generation);
   }
 
   private settle(generation: number): void {
