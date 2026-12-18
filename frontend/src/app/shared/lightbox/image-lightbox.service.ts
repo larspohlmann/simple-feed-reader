@@ -5,6 +5,7 @@ import type { PhotoSwipeOptions, SlideData } from 'photoswipe';
 import { registerCaptionElement } from './lightbox-caption';
 import { registerPositionElement, SlidePlace } from './lightbox-position';
 import { LightboxGallery, LightboxSession, LightboxSlide } from './lightbox-slide';
+import { slideOnSpring, SpringMotion } from './lightbox-slide-motion';
 import { PHOTOSWIPE_LOADER, PhotoSwipeLoadFailedError } from './photoswipe-loader';
 import { isHttpUrl } from '../url-host';
 
@@ -55,6 +56,7 @@ export class ImageLightbox {
     this.correctPlaceholderSizes(lightbox);
     photoSwipe.on('destroy', () => this.release(lightbox));
     this.springZooms(photoSwipe);
+    slideOnSpring(photoSwipe, () => spring('spring-panel'));
     const closed = new Promise<void>((resolve) => photoSwipe.on('destroy', () => resolve()));
     photoSwipe.init();
     return { close: () => this.closeIfCurrent(photoSwipe), closed };
@@ -99,13 +101,16 @@ export class ImageLightbox {
       arrowNextSVG: symbol('chevron_right'),
       closeSVG: symbol('close'),
       zoomSVG: symbol('zoom_in'),
-      zoomAnimationDuration: spring().duration,
+      zoomAnimationDuration: spring('spring').duration,
     };
   }
 
   /** One easing serves opening, zooming and closing; only the zoom between them springs. */
   private springZooms(photoSwipe: PhotoSwipe): void {
-    photoSwipe.on('openingAnimationEnd', () => (photoSwipe.options.easing = spring().easing));
+    photoSwipe.on(
+      'openingAnimationEnd',
+      () => (photoSwipe.options.easing = spring('spring').easing),
+    );
     photoSwipe.on('close', () => (photoSwipe.options.easing = PHOTOSWIPE_EASING));
   }
 
@@ -216,10 +221,10 @@ function symbol(name: string): string {
 /** PhotoSwipe's default, kept for closing: exits don't spring (#2934). */
 const PHOTOSWIPE_EASING = 'cubic-bezier(.4,0,.22,1)';
 
-function spring(): { easing: string; duration: number } {
+function spring(token: 'spring' | 'spring-panel'): SpringMotion {
   const root = getComputedStyle(document.documentElement);
   return {
-    easing: root.getPropertyValue('--spring').trim(),
-    duration: parseFloat(root.getPropertyValue('--spring-duration')) * 1000,
+    easing: root.getPropertyValue(`--${token}`).trim(),
+    duration: parseFloat(root.getPropertyValue(`--${token}-duration`)) * 1000,
   };
 }
