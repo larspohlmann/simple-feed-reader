@@ -53,9 +53,8 @@ export abstract class FramePlayback implements PlaybackElement {
 
   set src(url: string) {
     this.source = url;
-    this.resetTrack();
     if (this.ready && this.switchInPlace(url)) {
-      this.applyRate();
+      this.resetTrack();
       return;
     }
     this.resetState();

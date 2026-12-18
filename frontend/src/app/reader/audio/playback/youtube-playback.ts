@@ -39,13 +39,10 @@ export class YouTubePlayback extends FramePlayback {
   }
 
   protected override switchInPlace(url: string): boolean {
-    this.awaitedVideoId = null;
-    this.pendingVideoId = null;
     const videoId = youTubeVideoId(url);
-    if (videoId === null) return false;
     this.awaitedVideoId = videoId;
     this.pendingVideoId = videoId;
-    return true;
+    return videoId !== null;
   }
 
   protected override becameReady(): void {
@@ -63,7 +60,7 @@ export class YouTubePlayback extends FramePlayback {
     const message = playerMessageOf(data);
     if (message === null) return;
     if (this.isFromOutgoingVideo(message)) return;
-    if (this.namesAwaitedVideo(message)) {
+    if (this.awaitedVideoId !== null && this.namesAwaitedVideo(message)) {
       this.awaitedVideoId = null;
       this.applyRate();
     }
@@ -87,14 +84,14 @@ export class YouTubePlayback extends FramePlayback {
   }
 
   protected start(seconds: number | null): void {
+    const startSeconds = seconds !== null && seconds > 0 ? seconds : 0;
     if (this.pendingVideoId !== null) {
-      const startSeconds = seconds !== null && seconds > 0 ? seconds : 0;
       this.command('loadVideoById', [{ videoId: this.pendingVideoId, startSeconds }]);
       this.pendingVideoId = null;
       this.applyRate();
       return;
     }
-    if (seconds !== null && seconds > 0) this.seekTo(seconds);
+    if (startSeconds > 0) this.seekTo(startSeconds);
     this.command('playVideo', []);
   }
 

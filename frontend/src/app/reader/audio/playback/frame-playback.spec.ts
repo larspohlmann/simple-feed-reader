@@ -568,14 +568,14 @@ describe('FramePlayback', () => {
       playback.dispose();
     });
 
-    it('re-applies the rate after an in-place switch', () => {
+    it('leaves the rate to the provider on an in-place switch', () => {
       const { playback } = switchingPlayback().loaded().ready('ready');
       playback.playbackRate = 1.5;
 
       playback.src = OTHER_URL;
 
       const commands = playback.commands;
-      expect(commands.slice(commands.indexOf(`cue:${OTHER_URL}`))).toContain('rate:1.5');
+      expect(commands.slice(commands.indexOf(`cue:${OTHER_URL}`))).not.toContain('rate:1.5');
       playback.dispose();
     });
 
