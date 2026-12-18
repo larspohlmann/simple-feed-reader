@@ -1307,7 +1307,31 @@
       "addFailed": "No se pudo añadir la llave de acceso."
     },
     "sendToReader": {
-      "title": "Enviar al lector"
+      "title": "Enviar al lector",
+      "copied": "Dirección copiada",
+      "copyFailed": "No se pudo copiar la dirección",
+      "android": {
+        "title": "Compartir una página",
+        "install": "Instala la app: en el menú de tu navegador, toca «Añadir a pantalla de inicio» o «Instalar aplicación».",
+        "share": "Abre una página en cualquier app y toca Compartir.",
+        "pick": "Elige «Feed Reader» en la hoja de compartir.",
+        "choose": "Elige «{{read}}» o «{{subscribe}}».",
+        "firefoxTerm": "Firefox para Android",
+        "firefox": "Firefox no ofrece la app en su hoja de compartir. Copia allí el enlace y usa «{{openUrl}}» en la app."
+      },
+      "shortcut": {
+        "create": "En la app Atajos, toca + y llama al atajo «{{name}}».",
+        "shareSheet": "Abre sus detalles (ⓘ), activa «Mostrar en la hoja de compartir» y configúralo para recibir URL y páginas web de Safari.",
+        "encode": "Añade la acción «Codificar URL» para la entrada del atajo.",
+        "text": "Añade una acción «Texto»: pega la dirección de abajo e inserta justo después la variable «Texto codificado como URL».",
+        "open": "Añade «Abrir URL» con ese texto. Comparte una página y elige «{{name}}».",
+        "addressRow": "Dirección para la acción «Texto»",
+        "addressLabel": "Dirección para {{name}}",
+        "safariLoginTerm": "El inicio de sesión propio de Safari",
+        "safariLogin": "El atajo abre la página en Safari, que guarda su propio inicio de sesión aparte de la app de tu pantalla de inicio, así que allí inicias sesión una vez más.",
+        "withoutShortcutTerm": "Sin atajo",
+        "withoutShortcut": "Copia el enlace de la página y luego usa «{{openUrl}}» → «{{pasteAndOpen}}» en la app."
+      }
     },
     "bookmarklet": {
       "intro": "Marcadores que llevan la página en la que estás al lector en una pestaña nueva: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",

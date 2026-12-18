@@ -1,10 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { SEND_DEVICE } from './send-device';
+import { AndroidShareInstructionsComponent } from './android-share-instructions.component';
 import { BookmarkletInstructionsComponent } from './bookmarklet-instructions.component';
+import { ShortcutInstructionsComponent } from './shortcut-instructions.component';
 
 @Component({
   selector: 'app-send-to-reader-section',
-  imports: [BookmarkletInstructionsComponent],
+  imports: [
+    BookmarkletInstructionsComponent,
+    AndroidShareInstructionsComponent,
+    ShortcutInstructionsComponent,
+  ],
   templateUrl: './send-to-reader-section.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

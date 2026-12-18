@@ -1,0 +1,51 @@
+<app-settings-stack>
+  @for (shortcut of shortcuts; track shortcut.id) {
+    <app-settings-group [icon]="shortcut.icon" [title]="shortcut.groupKey | transloco">
+      <ol class="steps">
+        @for (step of steps; track step) {
+          <li>{{ step | transloco: { name: (shortcut.nameKey | transloco) } }}</li>
+        }
+      </ol>
+      <app-settings-row
+        [title]="'settings.sendToReader.shortcut.addressRow' | transloco"
+        [labelFor]="'shortcut-' + shortcut.id + '-address'"
+        [stackable]="true"
+      >
+        <div class="code-field">
+          <input
+            class="code"
+            readonly
+            [id]="'shortcut-' + shortcut.id + '-address'"
+            [value]="shortcut.address"
+            [attr.aria-label]="
+              'settings.sendToReader.shortcut.addressLabel'
+                | transloco: { name: (shortcut.nameKey | transloco) }
+            "
+          />
+          <app-button class="copy" (click)="copy(shortcut.address)">
+            <app-icon name="content_copy" size="sm" />
+            {{ 'settings.bookmarklet.copy' | transloco }}
+          </app-button>
+        </div>
+      </app-settings-row>
+    </app-settings-group>
+  }
+
+  <app-settings-group headless>
+    <dl class="explanation">
+      <dt>{{ 'settings.sendToReader.shortcut.safariLoginTerm' | transloco }}</dt>
+      <dd>{{ 'settings.sendToReader.shortcut.safariLogin' | transloco }}</dd>
+      <dt>{{ 'settings.sendToReader.shortcut.withoutShortcutTerm' | transloco }}</dt>
+      <dd>
+        {{
+          'settings.sendToReader.shortcut.withoutShortcut'
+            | transloco
+              : {
+                  openUrl: ('dialog.openUrl.title' | transloco),
+                  pasteAndOpen: ('dialog.openUrl.pasteAndOpen' | transloco),
+                }
+        }}
+      </dd>
+    </dl>
+  </app-settings-group>
+</app-settings-stack>

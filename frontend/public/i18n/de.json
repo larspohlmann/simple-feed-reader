@@ -1307,7 +1307,31 @@
       "addFailed": "Der Passkey konnte nicht hinzugefügt werden."
     },
     "sendToReader": {
-      "title": "An den Reader senden"
+      "title": "An den Reader senden",
+      "copied": "Adresse kopiert",
+      "copyFailed": "Die Adresse konnte nicht kopiert werden",
+      "android": {
+        "title": "Eine Seite teilen",
+        "install": "Installiere die App: Tippe im Menü deines Browsers auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.",
+        "share": "Öffne eine Seite in einer beliebigen App und tippe auf „Teilen“.",
+        "pick": "Wähle im Teilen-Menü „Feed Reader“.",
+        "choose": "Wähle „{{read}}“ oder „{{subscribe}}“.",
+        "firefoxTerm": "Firefox für Android",
+        "firefox": "Firefox bietet die App nicht in seinem Teilen-Menü an. Kopiere dort den Link und nutze „{{openUrl}}“ in der App."
+      },
+      "shortcut": {
+        "create": "Tippe in der App Kurzbefehle auf + und nenne den Kurzbefehl „{{name}}“.",
+        "shareSheet": "Öffne seine Details (ⓘ), aktiviere „Im Share-Sheet anzeigen“ und lass ihn URLs und Safari-Webseiten empfangen.",
+        "encode": "Füge die Aktion „URL codieren“ für die Kurzbefehleingabe hinzu.",
+        "text": "Füge eine Aktion „Text“ hinzu: Setze die Adresse unten ein und direkt dahinter die Variable „URL-codierter Text“.",
+        "open": "Füge „URLs öffnen“ mit diesem Text hinzu. Teile eine Seite und wähle „{{name}}“.",
+        "addressRow": "Adresse für die Aktion „Text“",
+        "addressLabel": "Adresse für {{name}}",
+        "safariLoginTerm": "Safaris eigene Anmeldung",
+        "safariLogin": "Der Kurzbefehl öffnet die Seite in Safari, das seine Anmeldung getrennt von der App auf deinem Home-Bildschirm führt. Dort meldest du dich deshalb noch einmal an.",
+        "withoutShortcutTerm": "Ohne Kurzbefehl",
+        "withoutShortcut": "Kopiere den Link der Seite und nutze dann in der App „{{openUrl}}“ → „{{pasteAndOpen}}“."
+      }
     },
     "bookmarklet": {
       "intro": "Lesezeichen, die die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringen: eines öffnet sie zum Lesen, eines sucht ihre Feeds zum Abonnieren. Sie geben nur die Adresse der Seite weiter.",

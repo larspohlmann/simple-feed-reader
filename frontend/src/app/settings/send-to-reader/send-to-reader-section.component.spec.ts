@@ -18,7 +18,17 @@ describe('SendToReaderSectionComponent', () => {
     expect(render('desktop').querySelector('app-bookmarklet-instructions')).not.toBeNull();
   });
 
-  it('keeps the bookmarklet instructions off a phone', () => {
-    expect(render('android').querySelector('app-bookmarklet-instructions')).toBeNull();
+  it('explains the share sheet on android', () => {
+    const element = render('android');
+    expect(element.querySelector('app-android-share-instructions')).not.toBeNull();
+    expect(element.querySelector('app-bookmarklet-instructions')).toBeNull();
+    expect(element.querySelector('app-shortcut-instructions')).toBeNull();
+  });
+
+  it('explains the shortcuts on an iphone or ipad', () => {
+    const element = render('apple-mobile');
+    expect(element.querySelector('app-shortcut-instructions')).not.toBeNull();
+    expect(element.querySelector('app-bookmarklet-instructions')).toBeNull();
+    expect(element.querySelector('app-android-share-instructions')).toBeNull();
   });
 });
