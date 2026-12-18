@@ -305,7 +305,25 @@
       "remove": "Retirer",
       "hiddenCount": "Masqués : {{count}}",
       "matching": "Recherche en cours",
-      "empty": "Aucun terme masqué pour l'instant.",
+      "sort": {
+        "label": "Trier",
+        "name": "Nom",
+        "hidden": "Masqués",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "nameAscendingSpoken": ", de A à Z",
+        "nameDescendingSpoken": ", de Z à A",
+        "hiddenDescendingSpoken": ", du plus grand nombre au plus petit",
+        "hiddenAscendingSpoken": ", du plus petit nombre au plus grand",
+        "hiddenAscending": "↑",
+        "hiddenDescending": "↓"
+      },
+      "emptyKind": {
+        "words": "Aucun mot masqué pour l'instant.",
+        "account": "Aucun compte masqué pour l'instant.",
+        "title": "Aucun titre masqué pour l'instant.",
+        "category": "Aucune catégorie masquée pour l'instant."
+      },
       "showAll": "Voir toutes les publications masquées",
       "hiddenTitle": "Publications masquées",
       "hiddenEmpty": "Plus rien n'est masqué.",

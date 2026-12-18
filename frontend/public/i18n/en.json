@@ -305,7 +305,25 @@
       "remove": "Remove",
       "hiddenCount": "{{count}} hidden",
       "matching": "Matching",
-      "empty": "No muted terms yet.",
+      "sort": {
+        "label": "Sort",
+        "name": "Name",
+        "hidden": "Hidden",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "nameAscendingSpoken": ", A to Z",
+        "nameDescendingSpoken": ", Z to A",
+        "hiddenDescendingSpoken": ", most first",
+        "hiddenAscendingSpoken": ", fewest first",
+        "hiddenAscending": "↑",
+        "hiddenDescending": "↓"
+      },
+      "emptyKind": {
+        "words": "No muted words yet.",
+        "account": "No muted accounts yet.",
+        "title": "No muted titles yet.",
+        "category": "No muted categories yet."
+      },
       "showAll": "Show all muted posts",
       "hiddenTitle": "Muted posts",
       "hiddenEmpty": "Nothing is muted any more.",
