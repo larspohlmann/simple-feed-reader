@@ -118,8 +118,9 @@ moments after an in-place switch while the old video's last frame is still up â€
 the poster. Once shown, pausing keeps the video's paused frame visible.
 
 **Partial clipping.** An `IntersectionObserver` on the slot, rooted at the big player's scroll
-container (the component host on both layouts), with threshold 1: while the slot is not fully
-visible, the host leaves the shown state, and the poster in the slot shows through. It reacts to
+container (the component host on both layouts), with threshold 0.99: while less than 99% of the
+slot is visible, the host leaves the shown state, and the poster in the slot shows through. Not 1:
+WebKit's fractional rects report a fully visible slot at 0.9986 (live check). It reacts to
 visibility changes only, not every frame.
 
 **Dialogs above the big player.** The host's z-index puts it over every CDK pane, so while any
