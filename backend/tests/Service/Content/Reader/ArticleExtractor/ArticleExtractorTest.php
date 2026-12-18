@@ -119,7 +119,7 @@ final class ArticleExtractorTest extends TestCase
                 $slideshowScanner ?? new SlideshowScanner([]),
                 new TeaserPlayerScanner($this->urlKind(), new PageFurniture(), new PlayerPoster()),
                 self::paywallSignals(),
-                new PublicationDate(new MockClock('2026-12-18 12:00:00', 'UTC')),
+                self::publicationDate(),
             ),
             $this->bodyCleaner(),
             new EntrySanitizer(new TrailingBlankRemover()),
@@ -131,6 +131,11 @@ final class ArticleExtractorTest extends TestCase
             new ArticleContentGate(),
             new PageSiteIcon(),
         );
+    }
+
+    private static function publicationDate(): PublicationDate
+    {
+        return new PublicationDate(new MockClock('2026-12-18 12:00:00', 'UTC'));
     }
 
     private static function paywallSignals(): PaywallSignals
@@ -593,7 +598,7 @@ final class ArticleExtractorTest extends TestCase
                 new SlideshowScanner([]),
                 new TeaserPlayerScanner($this->urlKind(), new PageFurniture(), new PlayerPoster()),
                 self::paywallSignals(),
-                new PublicationDate(new MockClock('2026-12-18 12:00:00', 'UTC')),
+                self::publicationDate(),
             ),
             $this->bodyCleaner(),
             new EntrySanitizer(new TrailingBlankRemover()),

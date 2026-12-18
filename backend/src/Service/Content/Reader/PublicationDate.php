@@ -13,7 +13,7 @@ final readonly class PublicationDate
     private const string EARLIEST = '1990-01-01T00:00:00Z';
     private const string LEAD = 'PT14H';
     private const string ISO_8601 = '/^(\d{4})-(\d{2})-(\d{2})'
-        . '(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?)?$/';
+        . '(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/';
     private const array ARTICLE_TYPES = [
         'Article', 'AdvertiserContentArticle', 'NewsArticle', 'AnalysisNewsArticle', 'AskPublicNewsArticle',
         'BackgroundNewsArticle', 'OpinionNewsArticle', 'ReportageNewsArticle', 'ReviewNewsArticle', 'Report',
@@ -33,7 +33,7 @@ final readonly class PublicationDate
 
     private function findInJsonLd(\Dom\HTMLDocument $rawDocument, string $pageUrl): ?\DateTimeImmutable
     {
-        $dated = [];
+        $distinctDates = [];
         foreach ($this->collectArticleNodes($rawDocument) as $node) {
             $publishedAt = $this->parsePlausible($node['datePublished'] ?? null);
             if ($publishedAt === null) {
@@ -42,10 +42,10 @@ final readonly class PublicationDate
             if ($this->isNamingPage($node, $pageUrl)) {
                 return $publishedAt;
             }
-            $dated[$publishedAt->format('U.u')] = $publishedAt;
+            $distinctDates[$publishedAt->format('U.u')] = $publishedAt;
         }
 
-        return \count($dated) === 1 ? reset($dated) : null;
+        return \count($distinctDates) === 1 ? reset($distinctDates) : null;
     }
 
     /** @return iterable<array<mixed>> */
@@ -53,7 +53,7 @@ final readonly class PublicationDate
     {
         foreach (JsonLd::findScripts($rawDocument) as $script) {
             foreach ($this->collectNodes(JsonLd::decode($script)) as $node) {
-                if ($this->isArticle($node)) {
+                if (JsonLd::hasType($node, ...self::ARTICLE_TYPES)) {
                     yield $node;
                 }
             }
@@ -67,29 +67,30 @@ final readonly class PublicationDate
      */
     private function collectNodes(array $block): iterable
     {
-        if (!array_is_list($block)) {
-            yield $block;
-            $graph = $block['@graph'] ?? null;
-            $block = \is_array($graph) && array_is_list($graph) ? $graph : [];
+        if (array_is_list($block)) {
+            yield from $this->collectMaps($block);
+
+            return;
         }
-        foreach ($block as $node) {
+        yield $block;
+        $graph = $block['@graph'] ?? null;
+        if (\is_array($graph) && array_is_list($graph)) {
+            yield from $this->collectMaps($graph);
+        }
+    }
+
+    /**
+     * @param list<mixed> $nodes
+     *
+     * @return iterable<array<mixed>>
+     */
+    private function collectMaps(array $nodes): iterable
+    {
+        foreach ($nodes as $node) {
             if (\is_array($node) && !array_is_list($node)) {
                 yield $node;
             }
         }
-    }
-
-    /** @param array<mixed> $node */
-    private function isArticle(array $node): bool
-    {
-        $type = $node['@type'] ?? [];
-        foreach (\is_array($type) ? $type : [$type] as $name) {
-            if (\is_string($name) && \in_array($name, self::ARTICLE_TYPES, true)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /** @param array<mixed> $node */
@@ -131,19 +132,18 @@ final readonly class PublicationDate
 
     private function parseIso8601(string $value): ?\DateTimeImmutable
     {
-        if (preg_match(self::ISO_8601, trim($value), $parts) !== 1) {
+        $trimmed = trim($value);
+        if (preg_match(self::ISO_8601, $trimmed, $parts) !== 1) {
             return null;
         }
         [, $year, $month, $day] = $parts;
-        $hasValidCalendarDate = checkdate((int) $month, (int) $day, (int) $year);
-        $hasValidClock = (int) ($parts[4] ?? 0) <= 23 && (int) ($parts[5] ?? 0) <= 59 && (int) ($parts[6] ?? 0) <= 59;
-        if (!$hasValidCalendarDate || !$hasValidClock) {
+        if (!checkdate((int) $month, (int) $day, (int) $year)) {
             return null;
         }
 
         $utc = new \DateTimeZone('UTC');
         try {
-            return (new \DateTimeImmutable(trim($value), $utc))->setTimezone($utc);
+            return (new \DateTimeImmutable($trimmed, $utc))->setTimezone($utc);
         } catch (\DateMalformedStringException) {
             return null;
         }

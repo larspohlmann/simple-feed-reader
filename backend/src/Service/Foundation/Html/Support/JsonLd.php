@@ -45,6 +45,18 @@ final class JsonLd
         }
     }
 
+    /** @param array<mixed> $node */
+    public static function hasType(array $node, string ...$types): bool
+    {
+        $declared = $node['@type'] ?? null;
+        $declared = \is_string($declared) ? [$declared] : $declared;
+        if (!\is_array($declared)) {
+            return false;
+        }
+
+        return array_intersect($types, array_filter($declared, \is_string(...))) !== [];
+    }
+
     private function __construct()
     {
     }
