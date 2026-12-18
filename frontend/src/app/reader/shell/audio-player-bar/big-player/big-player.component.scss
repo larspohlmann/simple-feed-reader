@@ -115,7 +115,7 @@
   box-shadow: none;
 }
 
-/* Out to the card's padding edges; the negative margins keep the centring free of overflow. Never taller than the art box. */
+/* The negative margins keep the centring free of overflow. */
 .cinema .video-slot {
   justify-self: center;
   inline-size: min(100% + 2 * var(--inline-padding), var(--art-size) * 16 / 9);
@@ -162,14 +162,24 @@
   align-self: start;
 }
 
-.band-pill {
+.video-pill {
   background: transparent;
   color: var(--text-primary);
 }
 
-/* The band is already surface-2, the hover the other controls use. */
+/* Below the French row's width (about 271px) the Wider pill drops its text; the aria-label keeps the name. */
+.video-frame:not(.cinema) {
+  container: video-frame / inline-size;
+}
+
+@container video-frame (width < 17rem) {
+  .cinema-label {
+    display: none;
+  }
+}
+
 @media (hover: hover) {
-  .band-pill:hover {
+  .video-pill:hover {
     background: var(--surface-1);
   }
 }

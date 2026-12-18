@@ -768,7 +768,6 @@ describe('BigPlayerComponent', () => {
 
         const toggle = query(fixture, '.cinema-toggle')!;
         expect(toggle.textContent).toContain('Wider');
-        expect(toggle.getAttribute('aria-pressed')).toBe('false');
         expect(cinema(fixture)).toBe(false);
       });
 
@@ -782,14 +781,27 @@ describe('BigPlayerComponent', () => {
 
         expect(cinema(fixture)).toBe(true);
         expect(query(fixture, '.cinema-toggle')!.textContent).toContain('Narrower');
-        expect(query(fixture, '.cinema-toggle')!.getAttribute('aria-pressed')).toBe('true');
         expect(document.activeElement).toBe(query(fixture, '.cinema-toggle'));
 
         click(fixture, '.cinema-toggle');
 
         expect(cinema(fixture)).toBe(false);
         expect(query(fixture, '.cinema-toggle')!.textContent).toContain('Wider');
-        expect(query(fixture, '.cinema-toggle')!.getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('names the toggle by its visible label in both states', () => {
+        const fixture = render(video);
+        click(fixture, '.show-video');
+        const toggle = () => query(fixture, '.cinema-toggle')!;
+        const label = () => query(fixture, '.cinema-label')!.textContent!.trim();
+
+        expect(toggle().getAttribute('aria-label')).toBe('Wider');
+        expect(label()).toBe('Wider');
+
+        click(fixture, '.cinema-toggle');
+
+        expect(toggle().getAttribute('aria-label')).toBe('Narrower');
+        expect(label()).toBe('Narrower');
       });
 
       it('drops cinema mode on Hide video', () => {

@@ -36,11 +36,14 @@
           >
             <app-audio-artwork class="poster" [track]="track" />
           </div>
+          @let cinemaLabel =
+            (cinemaMode() ? 'reader.audioPlayer.narrowVideo' : 'reader.audioPlayer.widenVideo')
+              | transloco;
           <div class="video-actions">
             <button
               #videoToggle
               type="button"
-              class="video-toggle band-pill hide-video"
+              class="video-toggle video-pill hide-video"
               (click)="hideVideo()"
             >
               <app-icon name="hide_image" size="sm" />
@@ -48,15 +51,12 @@
             </button>
             <button
               type="button"
-              class="video-toggle band-pill cinema-toggle"
-              [attr.aria-pressed]="cinemaMode()"
+              class="video-toggle video-pill cinema-toggle"
+              [attr.aria-label]="cinemaLabel"
               (click)="toggleCinemaMode()"
             >
               <app-icon [name]="cinemaMode() ? 'fullscreen_exit' : 'fit_screen'" size="sm" />
-              {{
-                (cinemaMode() ? 'reader.audioPlayer.narrowVideo' : 'reader.audioPlayer.widenVideo')
-                  | transloco
-              }}
+              <span class="cinema-label">{{ cinemaLabel }}</span>
             </button>
           </div>
         </div>
