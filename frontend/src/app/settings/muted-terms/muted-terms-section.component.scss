@@ -1,4 +1,5 @@
 @use '../../theme/settings-badge';
+@use '../../theme/tap-target';
 
 .badge {
   line-height: var(--lh-normal);
@@ -7,7 +8,7 @@
 }
 
 app-segmented-choice {
-  --segmented-tabs-inset: calc(var(--panel-inset-x) - var(--space-3));
+  --segmented-tabs-start: var(--panel-inset-x);
 }
 
 .add-form {
@@ -106,18 +107,12 @@ app-segmented-choice {
   color: var(--text-secondary);
   font: inherit;
   cursor: pointer;
+
+  @include tap-target.coarse-hit-area;
 }
 
 .sort-chip[aria-pressed='true'] {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
-}
-
-@media (pointer: coarse) {
-  .sort-chip::after {
-    content: '';
-    position: absolute;
-    inset: calc(50% - var(--tap-target) / 2) 0;
-  }
 }

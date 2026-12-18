@@ -311,10 +311,12 @@
         "hidden": "Hidden",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "nameAscendingSpoken": "A to Z",
-        "nameDescendingSpoken": "Z to A",
-        "hiddenDescendingSpoken": "most first",
-        "hiddenAscendingSpoken": "fewest first"
+        "nameAscendingSpoken": ", A to Z",
+        "nameDescendingSpoken": ", Z to A",
+        "hiddenDescendingSpoken": ", most first",
+        "hiddenAscendingSpoken": ", fewest first",
+        "hiddenAscending": "↑",
+        "hiddenDescending": "↓"
       },
       "emptyKind": {
         "words": "No muted words yet.",

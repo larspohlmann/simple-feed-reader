@@ -85,6 +85,7 @@ export class MutedTermsSectionComponent implements OnInit {
   private poll: Subscription | null = null;
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
+  protected readonly sortKeys: readonly MutedTermsSortKey[] = ['name', 'hidden'];
   protected readonly order = signal<MutedTermsOrder>(DEFAULT_ORDER);
   private readonly collator = computed(
     () => new Intl.Collator(this.language.lang(), { sensitivity: 'base', numeric: true }),

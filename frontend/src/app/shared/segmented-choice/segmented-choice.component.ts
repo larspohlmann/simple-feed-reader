@@ -18,6 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   templateUrl: './segmented-choice.component.html',
   styleUrl: './segmented-choice.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.tabs]': "variant() === 'tabs'" },
 })
 export class SegmentedChoiceComponent<T extends string> {
   readonly options = input.required<readonly T[]>();

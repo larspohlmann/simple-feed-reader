@@ -50,13 +50,19 @@ describe('MutedTermsSectionComponent', () => {
     fixture.detectChanges();
   }
 
+  const urlFor = (kind: string): string => (kind === 'words' ? '/' : `/?kind=${kind}`);
+
   async function openTab(kind: string): Promise<void> {
-    await harness.navigateByUrl(kind === 'words' ? '/' : `/?kind=${kind}`);
+    await harness.navigateByUrl(urlFor(kind));
     fixture.detectChanges();
   }
 
+  const labelOf = (tab: Element | null): string | undefined =>
+    tab?.textContent?.replace(/\s+/g, ' ').trim();
   const activeTab = (): string | undefined =>
-    root().querySelector('app-segmented-choice a[aria-current="true"]')?.textContent?.trim();
+    labelOf(root().querySelector('app-segmented-choice a[aria-current="true"]'));
+  const tabLabels = (): (string | undefined)[] =>
+    [...root().querySelectorAll('app-segmented-choice a')].map(labelOf);
 
   const root = (): HTMLElement => fixture.nativeElement;
   const input = (): HTMLInputElement =>
@@ -115,9 +121,7 @@ describe('MutedTermsSectionComponent', () => {
       aTerm({ id: 2, term: 'ai' }),
       aTerm({ id: 3, kind: 'account', term: 'a@b.c' }),
     ]);
-    const tabs = [...root().querySelectorAll('app-segmented-choice a')].map((tab) =>
-      tab.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+    const tabs = tabLabels();
 
     expect(tabs).toEqual(['Words 2', 'Account 1', 'Title 0', 'Category 0']);
   });
@@ -152,7 +156,7 @@ describe('MutedTermsSectionComponent', () => {
     );
     fixture.detectChanges();
     expect(rows()).toHaveLength(1);
-    expect(activeTab()?.replace(/\s+/g, ' ')).toBe('Account 1');
+    expect(activeTab()).toBe('Account 1');
   });
 
   it.each([
@@ -161,10 +165,7 @@ describe('MutedTermsSectionComponent', () => {
     ['title', 'No muted titles yet.'],
     ['category', 'No muted categories yet.'],
   ])('says so when the %s tab is empty', async (kind, line) => {
-    await mount(
-      [aTerm({ kind: kind === 'words' ? 'account' : 'words' })],
-      kind === 'words' ? '/' : `/?kind=${kind}`,
-    );
+    await mount([aTerm({ kind: kind === 'words' ? 'account' : 'words' })], urlFor(kind));
     expect(root().querySelector('[data-testid="muted-terms-empty"]')?.textContent?.trim()).toBe(
       line,
     );
@@ -175,9 +176,7 @@ describe('MutedTermsSectionComponent', () => {
     root().querySelector<HTMLElement>('[data-testid="muted-term-remove"]')!.click();
     http.expectOne(`${URL}/7`).flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
-    const tabs = [...root().querySelectorAll('app-segmented-choice a')].map((tab) =>
-      tab.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+    const tabs = tabLabels();
 
     expect(root().querySelector('[data-testid="muted-terms-empty"]')?.textContent?.trim()).toBe(
       'No muted words yet.',
@@ -299,16 +298,14 @@ describe('MutedTermsSectionComponent', () => {
       root().querySelector<HTMLElement>('[data-testid="muted-terms-sort"]');
     const chip = (key: 'name' | 'hidden'): HTMLButtonElement =>
       root().querySelector<HTMLButtonElement>(`[data-testid="muted-terms-sort-${key}"]`)!;
-    const chipText = (key: 'name' | 'hidden'): string => {
+    const chipTextWithout = (key: 'name' | 'hidden', selector: string): string => {
       const clone = chip(key).cloneNode(true) as HTMLElement;
-      clone.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+      clone.querySelectorAll(selector).forEach((part) => part.remove());
       return clone.textContent!.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim();
     };
-    const chipVisibleText = (key: 'name' | 'hidden'): string => {
-      const clone = chip(key).cloneNode(true) as HTMLElement;
-      clone.querySelectorAll('.sr-only').forEach((spoken) => spoken.remove());
-      return clone.textContent!.replace(/\s+/g, ' ').trim();
-    };
+    const chipText = (key: 'name' | 'hidden'): string =>
+      chipTextWithout(key, '[aria-hidden="true"]');
+    const chipVisibleText = (key: 'name' | 'hidden'): string => chipTextWithout(key, '.sr-only');
     const titles = (): string[] =>
       rows().map((row) => row.querySelector('.row-title')?.textContent?.trim() ?? '');
     const counts = (): string[] =>

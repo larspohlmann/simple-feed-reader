@@ -1378,7 +1378,7 @@ stays the semantic state; the `on` class only draws it.
 
 The tabs look takes no rim or fill: a hairline runs under the options, and the selected one
 takes an `--accent` underline and `--accent` text. Its options size to their labels and share
-the width below `bp-md`, so four fit a phone. `--segmented-tabs-inset` indents the first label on wide screens (the hairline stays full width), so a page aligns it with its own content inset.
+the width below `bp-md`, so four fit a phone. `--segmented-tabs-start` sets where the first label's text begins on wide screens (the hairline stays full width), so a page aligns it with its own content inset: muted terms passes `var(--panel-inset-x)`.
 
 On a coarse pointer the control keeps its compact look; only each option's hit area grows
 to `--tap-target` (an invisible `::after`, as the corner buttons do, #1912). A drawn 44px

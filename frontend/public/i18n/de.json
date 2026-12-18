@@ -311,10 +311,12 @@
         "hidden": "Ausgeblendet",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "nameAscendingSpoken": "A bis Z",
-        "nameDescendingSpoken": "Z bis A",
-        "hiddenDescendingSpoken": "meiste zuerst",
-        "hiddenAscendingSpoken": "wenigste zuerst"
+        "nameAscendingSpoken": ", A bis Z",
+        "nameDescendingSpoken": ", Z bis A",
+        "hiddenDescendingSpoken": ", meiste zuerst",
+        "hiddenAscendingSpoken": ", wenigste zuerst",
+        "hiddenAscending": "↑",
+        "hiddenDescending": "↓"
       },
       "emptyKind": {
         "words": "Noch keine stummgeschalteten Wörter.",

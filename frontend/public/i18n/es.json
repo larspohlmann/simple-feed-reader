@@ -311,10 +311,12 @@
         "hidden": "Ocultos",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "nameAscendingSpoken": "de A a Z",
-        "nameDescendingSpoken": "de Z a A",
-        "hiddenDescendingSpoken": "de más a menos",
-        "hiddenAscendingSpoken": "de menos a más"
+        "nameAscendingSpoken": ", de A a Z",
+        "nameDescendingSpoken": ", de Z a A",
+        "hiddenDescendingSpoken": ", de más a menos",
+        "hiddenAscendingSpoken": ", de menos a más",
+        "hiddenAscending": "↑",
+        "hiddenDescending": "↓"
       },
       "emptyKind": {
         "words": "Aún no hay palabras silenciadas.",

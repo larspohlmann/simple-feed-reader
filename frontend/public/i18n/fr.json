@@ -311,10 +311,12 @@
         "hidden": "Masqués",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
-        "nameAscendingSpoken": "de A à Z",
-        "nameDescendingSpoken": "de Z à A",
-        "hiddenDescendingSpoken": "du plus grand nombre au plus petit",
-        "hiddenAscendingSpoken": "du plus petit nombre au plus grand"
+        "nameAscendingSpoken": ", de A à Z",
+        "nameDescendingSpoken": ", de Z à A",
+        "hiddenDescendingSpoken": ", du plus grand nombre au plus petit",
+        "hiddenAscendingSpoken": ", du plus petit nombre au plus grand",
+        "hiddenAscending": "↑",
+        "hiddenDescending": "↓"
       },
       "emptyKind": {
         "words": "Aucun mot masqué pour l'instant.",

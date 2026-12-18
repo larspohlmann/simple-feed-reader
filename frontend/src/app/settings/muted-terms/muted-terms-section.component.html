@@ -57,40 +57,25 @@
         <span class="sort-label" id="muted-terms-sort-label">{{
           'settings.mutedTerms.sort.label' | transloco
         }}</span>
-        <button
-          type="button"
-          class="sort-chip"
-          data-testid="muted-terms-sort-name"
-          [attr.aria-pressed]="order().by === 'name'"
-          (click)="pickSort('name')"
-        >
-          {{ 'settings.mutedTerms.sort.name' | transloco }}
-          @if (order().by === 'name') {
-            @let direction = order().descending ? 'nameDescending' : 'nameAscending';
-            <span aria-hidden="true">{{
-              'settings.mutedTerms.sort.' + direction | transloco
-            }}</span>
-            <span class="sr-only"
-              >, {{ 'settings.mutedTerms.sort.' + direction + 'Spoken' | transloco }}</span
-            >
-          }
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          data-testid="muted-terms-sort-hidden"
-          [attr.aria-pressed]="order().by === 'hidden'"
-          (click)="pickSort('hidden')"
-        >
-          {{ 'settings.mutedTerms.sort.hidden' | transloco }}
-          @if (order().by === 'hidden') {
-            @let direction = order().descending ? 'hiddenDescending' : 'hiddenAscending';
-            <span aria-hidden="true">{{ order().descending ? '↓' : '↑' }}</span>
-            <span class="sr-only"
-              >, {{ 'settings.mutedTerms.sort.' + direction + 'Spoken' | transloco }}</span
-            >
-          }
-        </button>
+        @for (key of sortKeys; track key) {
+          <button
+            type="button"
+            class="sort-chip"
+            [attr.data-testid]="'muted-terms-sort-' + key"
+            [attr.aria-pressed]="order().by === key"
+            (click)="pickSort(key)"
+          >
+            {{ 'settings.mutedTerms.sort.' + key | transloco }}
+            @if (order().by === key) {
+              @let direction =
+                'settings.mutedTerms.sort.' +
+                key +
+                (order().descending ? 'Descending' : 'Ascending');
+              <span aria-hidden="true">{{ direction | transloco }}</span>
+              <span class="sr-only">{{ direction + 'Spoken' | transloco }}</span>
+            }
+          </button>
+        }
       </div>
     }
 
