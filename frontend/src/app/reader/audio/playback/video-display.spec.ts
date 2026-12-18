@@ -1,5 +1,5 @@
 import { hiddenPlaybackHost } from './hidden-frame';
-import { canShowPlaybackVideo, showPlaybackVideo } from './video-display';
+import { canShowPlaybackVideo, hidePlaybackVideo, showPlaybackVideo } from './video-display';
 
 const ANCHOR_POSITIONING = ['position-anchor', '--a'];
 const ANCHOR_SIZE = ['width', 'anchor-size(width)'];
@@ -39,15 +39,15 @@ describe('video display', () => {
   });
 
   it("toggles the hidden host's shown state", () => {
-    showPlaybackVideo(true);
+    showPlaybackVideo();
     expect(hiddenPlaybackHost().classList.contains('shown')).toBe(true);
 
-    showPlaybackVideo(false);
+    hidePlaybackVideo();
     expect(hiddenPlaybackHost().classList.contains('shown')).toBe(false);
   });
 
   it('creates no host when hiding without one', () => {
-    showPlaybackVideo(false);
+    hidePlaybackVideo();
 
     expect(document.body.querySelector('.hidden-playback')).toBeNull();
   });

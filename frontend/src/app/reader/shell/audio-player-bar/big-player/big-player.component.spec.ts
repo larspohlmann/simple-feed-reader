@@ -705,11 +705,9 @@ describe('BigPlayerComponent', () => {
       document.body.appendChild(fixture.nativeElement);
 
       click(fixture, '.show-video');
-      fixture.detectChanges();
       expect(document.activeElement).toBe(query(fixture, '.hide-video'));
 
       click(fixture, '.hide-video');
-      fixture.detectChanges();
       expect(document.activeElement).toBe(query(fixture, '.show-video'));
     });
 

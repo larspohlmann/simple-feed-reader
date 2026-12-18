@@ -36,12 +36,7 @@
           >
             <app-audio-artwork class="poster" [track]="track" />
           </div>
-          <button
-            #hideVideoButton
-            type="button"
-            class="video-toggle hide-video"
-            (click)="hideVideo()"
-          >
+          <button #videoToggle type="button" class="video-toggle hide-video" (click)="hideVideo()">
             <app-icon name="hide_image" size="sm" />
             {{ 'reader.audioPlayer.hideVideo' | transloco }}
           </button>
@@ -51,7 +46,7 @@
           <app-audio-artwork class="artwork" [track]="track" />
           @if (videoOffered()) {
             <button
-              #showVideoButton
+              #videoToggle
               type="button"
               class="video-toggle show-video"
               (click)="showVideo()"

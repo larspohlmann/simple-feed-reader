@@ -79,13 +79,13 @@
   box-shadow: 0 14px 34px rgb(0 0 0 / 35%);
 }
 
-.artwork {
+.artwork,
+.poster {
   --artwork-size: 100%;
 
   border-radius: 0;
 }
 
-/* The bands above and below the slot share the square equally, so the slot sits centred and Hide video centres in the bottom one. */
 .video-frame {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -101,11 +101,8 @@
 }
 
 .poster {
-  --artwork-size: 100%;
-
   position: absolute;
   inset: 0;
-  border-radius: 0;
 }
 
 .video-toggle {

@@ -163,9 +163,7 @@ export abstract class FramePlayback implements PlaybackElement {
     return false;
   }
 
-  protected showsVideo(): boolean {
-    return false;
-  }
+  protected readonly showsVideo: boolean = false;
 
   protected post(message: object): void {
     if (!this.loaded || !this.frame) return;
@@ -237,7 +235,7 @@ export abstract class FramePlayback implements PlaybackElement {
       this.loaded = true;
       this.promptProvider();
     });
-    if (this.showsVideo()) frame.setAttribute('data-video', '');
+    if (this.showsVideo) frame.setAttribute('data-video', '');
     this.frame = frame;
     this.host.appendChild(frame);
   }

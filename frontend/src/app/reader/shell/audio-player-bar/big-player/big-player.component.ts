@@ -81,8 +81,7 @@ export class BigPlayerComponent {
   private readonly injector = inject(Injector);
   private readonly videoSupported = inject(PLAYBACK_VIDEO_SUPPORTED);
   private readonly playlistButton = viewChild.required<ElementRef<HTMLElement>>('playlistButton');
-  private readonly showVideoButton = viewChild<ElementRef<HTMLElement>>('showVideoButton');
-  private readonly hideVideoButton = viewChild<ElementRef<HTMLElement>>('hideVideoButton');
+  private readonly videoToggle = viewChild<ElementRef<HTMLElement>>('videoToggle');
   private readonly chapterSection = viewChild<ElementRef<HTMLElement>>('chapterSection');
   private readonly excerptText = viewChild<ElementRef<HTMLElement>>('excerptText');
 
@@ -156,16 +155,16 @@ export class BigPlayerComponent {
 
   protected showVideo(): void {
     this.videoShown.set(true);
-    this.focusAfterRender(this.hideVideoButton);
+    this.focusAfterRender();
   }
 
   protected hideVideo(): void {
     this.videoShown.set(false);
-    this.focusAfterRender(this.showVideoButton);
+    this.focusAfterRender();
   }
 
-  private focusAfterRender(target: Signal<ElementRef<HTMLElement> | undefined>): void {
-    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
+  private focusAfterRender(): void {
+    afterNextRender(() => this.videoToggle()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected toggleExcerpt(): void {

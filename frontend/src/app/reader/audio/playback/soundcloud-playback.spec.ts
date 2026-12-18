@@ -43,6 +43,13 @@ describe('SoundCloudPlayback', () => {
   });
 
   describe('frame', () => {
+    it('does not mark its frame as one that shows video', () => {
+      const { playback, frame } = playbackWithSource();
+
+      expect(frame.hasAttribute('data-video')).toBe(false);
+      playback.dispose();
+    });
+
     it('loads the widget url with autoplay, artwork and the visual player off', () => {
       const { playback, frame } = playbackWithSource();
 
