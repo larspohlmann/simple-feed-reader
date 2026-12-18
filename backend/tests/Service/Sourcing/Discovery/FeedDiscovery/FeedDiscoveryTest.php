@@ -558,6 +558,53 @@ final class FeedDiscoveryTest extends KernelTestCase
         self::assertSame(self::ARTICLE_URL . '/.rss', $result->feed->url);
     }
 
+    public function testAnArticleWhoseHomePageRefusesUsSubscribesTheFeedUnderTheSiteRoot(): void
+    {
+        $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);
+        $fetcher->willThrow(self::HOME_URL, new FeedUnreachableException('x: HTTP 403', 403));
+        $fetcher->willReturn(self::HOME_URL . 'feed', FetchResponseModel::fetched(
+            self::HOME_URL . 'feed/',
+            permanentRedirect: false,
+            body: $this->rss2BasicXml(),
+            etag: null,
+            lastModified: null,
+        ));
+
+        $result = $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
+
+        self::assertNotNull($result->feed);
+        self::assertSame(self::HOME_URL . 'feed/', $result->feed->url);
+    }
+
+    public function testAFeedUnderTheArticlesOwnPathBeatsOneUnderTheSiteRoot(): void
+    {
+        $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);
+        foreach ([self::ARTICLE_URL . '/.rss', self::HOME_URL . '.rss'] as $feedUrl) {
+            $fetcher->willReturn($feedUrl, FetchResponseModel::fetched(
+                $feedUrl,
+                permanentRedirect: false,
+                body: $this->rss2BasicXml(),
+                etag: null,
+                lastModified: null,
+            ));
+        }
+
+        $result = $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
+
+        self::assertNotNull($result->feed);
+        self::assertSame(self::ARTICLE_URL . '/.rss', $result->feed->url);
+        self::assertNotContains(self::HOME_URL . '.rss', $fetcher->fetchedUrls);
+    }
+
+    public function testAHomePageIsProbedOnlyOnce(): void
+    {
+        $fetcher = $this->fetcherReturning(self::HOME_URL, self::HOME_URL, self::FEEDLESS_PAGE);
+
+        $this->discovery($fetcher)->discover(self::HOME_URL, ScrapeFallback::Enabled);
+
+        self::assertCount(1, array_keys($fetcher->fetchedUrls, self::HOME_URL . 'feed', true));
+    }
+
     public function testARationingHomePageEndsDiscovery(): void
     {
         $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);

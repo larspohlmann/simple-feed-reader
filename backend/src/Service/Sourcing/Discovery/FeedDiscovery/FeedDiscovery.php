@@ -32,7 +32,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Turns an entered URL into something to subscribe to, most certain source first: the URL as a feed, the feeds the
  * page links, then the feeds it implies, the feeds its site's home page links or implies, a feed under a conventional
- * path, and last a 'scraped' candidate from the page.
+ * path of the page, then of its site root, and last a 'scraped' candidate from the page.
  * A bad address is a scrapeFailureReason, not an exception; only a site that asked us to slow down throws.
  */
 final readonly class FeedDiscovery implements FeedDiscoveryInterface
@@ -195,7 +195,8 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
         string $finalUrl,
         ScrapeFallback $fallback,
     ): FeedDiscoveryResultModel {
-        $homePageFeeds = $this->collectHomePageFeeds(new PageUrls($finalUrl));
+        $pageUrls = new PageUrls($finalUrl);
+        $homePageFeeds = $this->collectHomePageFeeds($pageUrls);
         if ([] !== $homePageFeeds) {
             $scraped = ScrapeFallback::Enabled === $fallback ? $this->parseScrapedCandidate($body, $finalUrl) : null;
 
@@ -205,6 +206,7 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
         }
 
         return $this->probedFeed($finalUrl)
+            ?? $this->probedSiteRootFeed($pageUrls)
             ?? (ScrapeFallback::Enabled === $fallback
                 ? $this->scrapeFallback($body, $finalUrl)
                 : FeedDiscoveryResultModel::candidates([]));
@@ -264,6 +266,17 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
         $probed = $this->wellKnownFeeds->probe($url);
 
         return null === $probed ? null : FeedDiscoveryResultModel::directFeed($probed);
+    }
+
+    /** The feed under the site root's conventional paths: a site may refuse its home page yet serve /feed. */
+    private function probedSiteRootFeed(PageUrls $pageUrls): ?FeedDiscoveryResultModel
+    {
+        $origin = $pageUrls->origin();
+        if (null === $origin || '/' === $pageUrls->path()) {
+            return null;
+        }
+
+        return $this->probedFeed($origin);
     }
 
     /**
