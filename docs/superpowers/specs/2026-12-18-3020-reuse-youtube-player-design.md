@@ -15,6 +15,8 @@ played and load the next video into it.
   `cueVideoById` followed by `playVideo` 1.5 s later.
 - After a cue/load, the player still sends one or two messages from the **old** video (state 1,
   its `currentTime`, its `video_id`), then a message naming the new `video_id`.
+- In the live app, a `playVideo` sent right after `cueVideoById` was dropped (the player stayed
+  cued), so the switch loads on play instead.
 - SoundCloud blocks the same way (`play` then `pause`, playing only on a second press), and
   the app already shows Play again. A `load` message to a started widget did not switch tracks.
   Out of scope here.
@@ -70,10 +72,10 @@ played and load the next video into it.
   paused, failed, held start) and keeps the frame, `loaded` and `ready`.
 
 **`YouTubePlayback`**
-- Switches in place with `cueVideoById` for the new video id; the following `play()` sends
-  `playVideo` (with the held start position, as today).
-- After a switch it ignores every message until one whose `videoData.video_id` is the new id,
-  so the old video's last reports are dropped.
+- At the switch it records the new video id and posts nothing; the next `play()` sends
+  `loadVideoById` with the held start position, then re-applies the rate (a load resets it to 1).
+- Messages are dropped until one names the new `videoData.video_id`, except `onError` and
+  `onAutoplayBlocked`, so the old video's last reports are ignored.
 
 ## Framework check
 

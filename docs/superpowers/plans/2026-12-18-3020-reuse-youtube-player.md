@@ -92,6 +92,8 @@ or, from this worktree, with `./node_modules/.bin/jest --testPathIgnorePatterns 
 
 ### Task 2: `YouTubePlayback` cues the next video in its started player
 
+> Changed after review: the switch posts nothing and `play()` sends `loadVideoById`, then re-applies the rate (a `playVideo` after a cue was dropped live).
+
 **Files:**
 - Modify: `frontend/src/app/reader/audio/playback/youtube-playback.ts`
 - Test: `frontend/src/app/reader/audio/playback/youtube-playback.spec.ts`
