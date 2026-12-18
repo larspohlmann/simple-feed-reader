@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds opening any web page in the reader, with a bookmarklet and phone sharing to send it there.
+
+**Any web page in the reader.** A button next to Add feed opens any address in the reader view, or pastes it from the clipboard. Keep or favorite an opened page and it works like any article: search, labels, export and offline reading.
+
+**Bookmarklet and phone sharing.** One bookmarklet sends the page you are on to the reader and asks whether to read it or find its feeds. On Android the installed app is in the share sheet; on iPhone and iPad a Shortcut does the same, with illustrated steps in Settings → Send to reader.
+
 ## [v1.13.8] - 2026-12-18
 
 ## What's Changed
