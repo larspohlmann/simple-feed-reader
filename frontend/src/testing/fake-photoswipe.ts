@@ -13,6 +13,20 @@ export interface FakeSlide {
   readonly content: { readonly element: HTMLElement | undefined };
 }
 
+export const FAKE_SLIDE_WIDTH = 100;
+
+/** Moves the strip the way PhotoSwipe's MainScroll does: one transform on the container. */
+export class FakeMainScroll {
+  x = 0;
+  readonly moveTo = jest.fn((x: number) => {
+    this.x = x;
+    const container = this.container();
+    if (container !== undefined) container.style.transform = `translate3d(${x}px,0px,0)`;
+  });
+
+  constructor(private readonly container: () => HTMLElement | undefined) {}
+}
+
 /** Records what the lightbox hands PhotoSwipe; `init()` registers and initialises UI elements. */
 export class FakePhotoSwipe {
   static readonly instances: FakePhotoSwipe[] = [];
@@ -28,9 +42,18 @@ export class FakePhotoSwipe {
   });
   readonly close = jest.fn(() => this.angularZoneAt.set('close', NgZone.isInAngularZone()));
   readonly refreshSlideContent = jest.fn();
+  readonly mainScroll = new FakeMainScroll(() => this.container);
+  readonly animations = { startTransition: jest.fn() };
+  /** PhotoSwipe's own goTo: clamps without loop and jumps the strip. */
+  readonly goTo = jest.fn((index: number) => {
+    const clamped = Math.min(Math.max(index, 0), this.getNumItems() - 1);
+    this.currIndex = clamped;
+    this.mainScroll.moveTo(-clamped * FAKE_SLIDE_WIDTH);
+  });
   currIndex: number;
   isDestroying = false;
   element: HTMLElement | undefined = undefined;
+  container: HTMLDivElement | undefined = undefined;
   currSlide: FakeSlide | undefined = undefined;
 
   constructor(readonly options: PhotoSwipeOptions) {
@@ -83,7 +106,10 @@ export class FakePhotoSwipe {
 
   private initialise(): boolean {
     this.element = document.createElement('div');
+    this.container = document.createElement('div');
+    this.element.append(this.container);
     document.body.append(this.element);
+    this.mainScroll.moveTo(-this.currIndex * FAKE_SLIDE_WIDTH);
     this.dispatch('uiRegister');
     for (const data of this.registered) {
       const element = document.createElement('div');

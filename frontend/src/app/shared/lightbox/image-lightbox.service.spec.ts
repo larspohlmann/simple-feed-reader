@@ -132,6 +132,28 @@ describe('ImageLightbox', () => {
       });
     });
 
+    it('slides between pictures on the panel spring: the strip crosses the screen (#3032)', async () => {
+      const root = document.documentElement.style;
+      root.setProperty('--spring-panel', 'linear(0, 1.027, 1)');
+      root.setProperty('--spring-panel-duration', '0.32s');
+      Object.assign(globalThis, {
+        DOMMatrixReadOnly: class {
+          readonly m41 = 0;
+        },
+      });
+      await lightbox.open(galleryOf([slide(), slide()]));
+      const photoSwipe = FakePhotoSwipe.latest();
+
+      photoSwipe.goTo(1);
+
+      expect(photoSwipe.animations.startTransition).toHaveBeenCalledWith(
+        expect.objectContaining({ easing: 'linear(0, 1.027, 1)', duration: 320 }),
+      );
+      root.removeProperty('--spring-panel');
+      root.removeProperty('--spring-panel-duration');
+      Reflect.deleteProperty(globalThis, 'DOMMatrixReadOnly');
+    });
+
     it('closes on PhotoSwipe’s own curve, as exits do', async () => {
       await lightbox.open(galleryOf([slide()]));
       const photoSwipe = FakePhotoSwipe.latest();
