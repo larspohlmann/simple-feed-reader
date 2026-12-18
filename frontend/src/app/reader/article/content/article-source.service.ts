@@ -82,7 +82,6 @@ export class ArticleSource {
     return this.feedBody()?.status === 'error';
   });
 
-  /** The page shows the feed body, which is still on its way. */
   readonly awaitingFeedBody = computed(
     () => !this.showsReaderArticle() && this.feedBody()?.status === 'loading',
   );

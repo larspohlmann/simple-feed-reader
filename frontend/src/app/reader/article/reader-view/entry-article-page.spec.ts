@@ -15,11 +15,11 @@ describe('EntryArticlePage', () => {
   const entry = signal<EntryDto>(anEntry());
   const hero = signal<HeroImageDto | null>(null);
 
-  function page(): EntryArticlePage {
+  function page(source: object = {}): EntryArticlePage {
     TestBed.configureTestingModule({
       providers: [
         EntryArticlePage,
-        { provide: ArticleSource, useValue: { entry, hero, chapters: signal([]) } },
+        { provide: ArticleSource, useValue: { entry, hero, chapters: signal([]), ...source } },
         { provide: ReaderModeService, useValue: { mode: signal('reader') } },
         { provide: OwnInstanceLinks, useValue: {} },
         { provide: AudioPlayerService, useValue: {} },
@@ -45,26 +45,10 @@ describe('EntryArticlePage', () => {
 
   describe('loading', () => {
     function pageWhile(parts: { loading: boolean; awaitingFeedBody: boolean }): EntryArticlePage {
-      TestBed.configureTestingModule({
-        providers: [
-          EntryArticlePage,
-          {
-            provide: ArticleSource,
-            useValue: {
-              entry,
-              hero,
-              chapters: signal([]),
-              loading: signal(parts.loading),
-              awaitingFeedBody: signal(parts.awaitingFeedBody),
-            },
-          },
-          { provide: ReaderModeService, useValue: { mode: signal('original') } },
-          { provide: OwnInstanceLinks, useValue: {} },
-          { provide: AudioPlayerService, useValue: {} },
-          { provide: ListenLauncher, useValue: {} },
-        ],
+      return page({
+        loading: signal(parts.loading),
+        awaitingFeedBody: signal(parts.awaitingFeedBody),
       });
-      return TestBed.inject(EntryArticlePage);
     }
 
     it('is while the feed body it shows still loads', () => {

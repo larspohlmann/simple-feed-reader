@@ -22,7 +22,6 @@ export function withoutPosters(media: EntryMediumDto[]): EntryMediumDto[] {
   return media.filter((medium) => medium.kind === 'video' || !posters.has(medium.url));
 }
 
-/** A picture's declared width / height, or a wide frame when either is missing. */
 export function declaredRatio(width?: number | null, height?: number | null): number {
   return width && height && width > 0 && height > 0 ? width / height : UNKNOWN_RATIO;
 }
