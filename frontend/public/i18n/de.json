@@ -305,6 +305,17 @@
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",
       "matching": "Wird abgeglichen",
+      "sort": {
+        "label": "Sortieren",
+        "name": "Name",
+        "hidden": "Ausgeblendet",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "byNameAscending": "Nach Name sortieren, A bis Z",
+        "byNameDescending": "Nach Name sortieren, Z bis A",
+        "byHiddenDescending": "Nach ausgeblendeten Beiträgen sortieren, meiste zuerst",
+        "byHiddenAscending": "Nach ausgeblendeten Beiträgen sortieren, wenigste zuerst"
+      },
       "emptyKind": {
         "words": "Noch keine stummgeschalteten Wörter.",
         "account": "Noch keine stummgeschalteten Accounts.",

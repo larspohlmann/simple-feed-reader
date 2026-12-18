@@ -13,6 +13,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription, map } from 'rxjs';
+import { LanguageService } from '../../core/i18n/language.service';
 import { parseProblem, problemText } from '../../core/problem';
 import { MUTED_TERM_KINDS, MutedTermKind, kindFromParam, kindQueryParams } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
@@ -27,6 +28,13 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
+import {
+  DEFAULT_ORDER,
+  MutedTermsOrder,
+  MutedTermsSortKey,
+  nextOrder,
+  sortTerms,
+} from './muted-terms-order';
 
 export const BACKFILL_POLL_MS = 5000;
 
@@ -54,6 +62,7 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly i18n = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
 
   protected readonly kindChoices = MUTED_TERM_KINDS;
   protected readonly kindLinks = Object.fromEntries(
@@ -73,8 +82,16 @@ export class MutedTermsSectionComponent implements OnInit {
   private poll: Subscription | null = null;
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
+  protected readonly order = signal<MutedTermsOrder>(DEFAULT_ORDER);
+  private readonly collator = computed(
+    () => new Intl.Collator(this.language.lang(), { sensitivity: 'base', numeric: true }),
+  );
   protected readonly visibleTerms = computed(() =>
-    this.terms().filter((term) => term.kind === this.kind()),
+    sortTerms(
+      this.terms().filter((term) => term.kind === this.kind()),
+      this.order(),
+      this.collator(),
+    ),
   );
   protected readonly kindCounts = computed(() => {
     const counts: Record<MutedTermKind, number> = { words: 0, account: 0, title: 0, category: 0 };
@@ -102,6 +119,10 @@ export class MutedTermsSectionComponent implements OnInit {
         this.loadError.set(this.errorText(error));
       },
     });
+  }
+
+  protected pickSort(by: MutedTermsSortKey): void {
+    this.order.update((current) => nextOrder(current, by));
   }
 
   protected typeText(event: Event): void {

@@ -78,3 +78,33 @@
   color: inherit;
   vertical-align: middle;
 }
+
+.sort-bar {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--panel-inset-x);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+.sort-label {
+  color: var(--text-muted);
+}
+
+.sort-chip {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
