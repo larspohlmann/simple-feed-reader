@@ -6,9 +6,9 @@ function fields(overrides: Partial<SharedFields>): SharedFields {
 
 describe('findSharedUrl', () => {
   it('prefers the url field', () => {
-    expect(
-      findSharedUrl(fields({ url: 'https://a.example/p', text: 'https://b.example' })),
-    ).toBe('https://a.example/p');
+    expect(findSharedUrl(fields({ url: 'https://a.example/p', text: 'https://b.example' }))).toBe(
+      'https://a.example/p',
+    );
   });
 
   it('finds an address inside the text', () => {
