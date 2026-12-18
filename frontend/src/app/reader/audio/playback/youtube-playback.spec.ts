@@ -286,6 +286,7 @@ describe('YouTubePlayback', () => {
         'durationchange',
         'progress',
         'timeupdate',
+        'playing',
         'play',
       ]);
       playback.dispose();
@@ -310,11 +311,11 @@ describe('YouTubePlayback', () => {
       delivery(frame, { event: 'onStateChange', info: 1 });
 
       delivery(frame, { event: 'onStateChange', info: 2 });
-      expect(events).toEqual(['play', 'pause']);
+      expect(events).toEqual(['playing', 'play', 'pause']);
 
       delivery(frame, { event: 'onStateChange', info: 1 });
       delivery(frame, { event: 'onStateChange', info: 0 });
-      expect(events).toEqual(['play', 'pause', 'play', 'pause', 'ended']);
+      expect(events).toEqual(['playing', 'play', 'pause', 'playing', 'play', 'pause', 'ended']);
       playback.dispose();
     });
 

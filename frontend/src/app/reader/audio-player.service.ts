@@ -77,7 +77,7 @@ export class AudioPlayerService {
       loadedmetadata: () => this.onMetadata(),
       durationchange: () => this.onMetadata(),
       play: () => this.onPlaying(true),
-      playing: () => undefined,
+      playing: () => this._started.set(true),
       pause: () => this.onPlaying(false),
       ended: () => this.onEnded(),
       error: () => this.onError(),
@@ -93,6 +93,7 @@ export class AudioPlayerService {
 
   private readonly _playlist = signal<Playlist>(EMPTY_PLAYLIST);
   private readonly _playing = signal(false);
+  private readonly _started = signal(false);
   private readonly _needsPress = signal(false);
   private readonly _position = signal(0);
   private readonly _duration = signal(0);
@@ -104,6 +105,8 @@ export class AudioPlayerService {
   readonly hasPrevious = computed(() => this.index() > 0);
   readonly hasNext = computed(() => this.index() < this.tracks().length - 1);
   readonly playing = this._playing.asReadonly();
+  /** The current track's media has really played since it loaded and has not ended. */
+  readonly started = this._started.asReadonly();
   readonly needsPress = this._needsPress.asReadonly();
   readonly position = this._position.asReadonly();
   readonly duration = this._duration.asReadonly();
@@ -234,6 +237,7 @@ export class AudioPlayerService {
     this.deck.release();
     this._playlist.set(EMPTY_PLAYLIST);
     this._playing.set(false);
+    this._started.set(false);
     this._needsPress.set(false);
     this._position.set(0);
     this._duration.set(0);
@@ -261,6 +265,7 @@ export class AudioPlayerService {
 
   private load(track: AudioTrack): void {
     this.pendingSeek = null;
+    this._started.set(false);
     this._needsPress.set(false);
     this._duration.set(track.durationInSeconds ?? 0);
     this._position.set(0);
@@ -328,6 +333,7 @@ export class AudioPlayerService {
   }
 
   private onEnded(): void {
+    this._started.set(false);
     this._position.set(this._duration());
     this.memory.forgetPlace();
     this.playNextOrStop();

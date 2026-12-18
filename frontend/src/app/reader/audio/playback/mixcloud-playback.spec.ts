@@ -135,7 +135,7 @@ describe('MixcloudPlayback', () => {
       widgetEvent(frame, 'play');
       widgetEvent(frame, 'play');
 
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['playing', 'play', 'playing']);
       playback.dispose();
     });
   });
@@ -148,7 +148,7 @@ describe('MixcloudPlayback', () => {
       widgetEvent(frame, 'pause');
       widgetEvent(frame, 'play');
 
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['play', 'playing', 'playing']);
       playback.dispose();
     });
 
@@ -159,7 +159,14 @@ describe('MixcloudPlayback', () => {
 
       widgetEvent(frame, 'pause');
 
-      expect(events).toEqual(['play', 'loadedmetadata', 'durationchange', 'timeupdate', 'pause']);
+      expect(events).toEqual([
+        'play',
+        'playing',
+        'loadedmetadata',
+        'durationchange',
+        'timeupdate',
+        'pause',
+      ]);
       playback.dispose();
     });
 
@@ -247,7 +254,7 @@ describe('MixcloudPlayback', () => {
 
       widgetEvent(frame, 'ended');
 
-      expect(events).toEqual(['play', 'pause', 'ended']);
+      expect(events).toEqual(['playing', 'play', 'pause', 'ended']);
       playback.dispose();
     });
 

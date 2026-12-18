@@ -292,7 +292,7 @@ describe('FramePlayback', () => {
       await playback.play();
       playback.reportPlaying();
 
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['play', 'playing']);
       playback.dispose();
     });
 
@@ -302,7 +302,7 @@ describe('FramePlayback', () => {
       playback.reportPlaying();
       playback.reportPlaying();
 
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['playing', 'play', 'playing']);
       playback.dispose();
     });
   });
@@ -315,12 +315,12 @@ describe('FramePlayback', () => {
 
       playback.pause();
       expect(playback.commands).toEqual(['rate:1', 'start:null', 'stop']);
-      expect(events).toEqual(['play']);
+      expect(events).toEqual(['play', 'playing']);
 
       playback.reportPaused();
       playback.reportPaused();
 
-      expect(events).toEqual(['play', 'pause']);
+      expect(events).toEqual(['play', 'playing', 'pause']);
       playback.dispose();
     });
 
@@ -484,7 +484,7 @@ describe('FramePlayback', () => {
 
       playback.reportEnded();
 
-      expect(events).toEqual(['play', 'pause', 'ended']);
+      expect(events).toEqual(['playing', 'play', 'pause', 'ended']);
       playback.dispose();
     });
 
