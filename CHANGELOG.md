@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.14.0] - 2026-12-18
+
 ### Highlights
 
 This release adds opening any web page in the reader, with a bookmarklet and phone sharing to send it there.
@@ -17,6 +19,39 @@ This release adds opening any web page in the reader, with a bookmarklet and pho
 **Any web page in the reader.** A button next to Add feed opens any address in the reader view, or pastes it from the clipboard. Keep or favorite an opened page and it works like any article: search, labels, export and offline reading.
 
 **Bookmarklet and phone sharing.** One bookmarklet sends the page you are on to the reader and asks whether to read it or find its feeds. On Android the installed app is in the share sheet; on iPhone and iPad a Shortcut does the same, with illustrated steps in Settings → Send to reader.
+
+## What's Changed
+* feat(#2999): open any web page in the reader by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3003
+* feat(#3000): keep or favourite any page open in the reader by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3004
+* feat(#3007): show the loading overlay as soon as an opened page is being saved by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3009
+* fix(#3010): show an opened YouTube video's title, channel, date and description by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3012
+* fix(#3013): give a kept video its picture in the lists by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3014
+* feat(#3015): play and queue YouTube videos from the list, with their length by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3017
+* fix(#3019): give the play button back when Safari blocks a YouTube start by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3021
+* fix(#3022): keep the big player's playlist on a phone's first screen by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3023
+* fix(#3025): leave a very long article without the slide-out by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3027
+* fix(#3028): a refresh that fetched entries no longer leaves the reloaded list on the cached page by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3030
+* fix(#3026): count only unread members as new in a followed story by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3031
+* feat(#3032): slide the lightbox between pictures on next/prev, settling on the panel spring by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3033
+* fix(#3018): keep iOS text autosizing off so the mini player title keeps its size by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3036
+* Article view: placeholders until the first screen is settled, then fade in by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3037
+* Muted terms: kind tabs that filter the saved terms, sortable by name and hidden count by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3039
+* Reuse the YouTube player so a playlist carries on to the next video in Safari by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3040
+* feat(#3001): bookmarklets to open a page or its feeds in the reader by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3041
+* Big player: show the YouTube video instead of the artwork (#3024) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3044
+* test(#3008): fix the rotted Playwright e2e specs by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3042
+* feat(#3011): show the publication date of an ordinary web page by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3043
+* Big player: cinema mode for the YouTube video (#3045) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3046
+* feat(#3002): share a web page to the reader from a phone by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3047
+* fix(#3049): probe the site root's feed paths for a feedless deeper page by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3051
+* iPhone Shortcut tutorial: steps that match iOS 26, with screenshots by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3050
+* One bookmarklet and one iPhone shortcut that ask what to do with the page by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3053
+* Shortcut tutorial: clearer variable step and a one-minute video by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3055
+* docs(#3056): homepage cards for reading any page and for muted terms by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3057
+* docs(#3058): highlights for v1.14.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3059
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.8...v1.14.0
 
 ## [v1.13.8] - 2026-12-18
 
