@@ -47,16 +47,20 @@
       <div class="screenshot-strip">
         @for (shot of screenshots; track shot.id) {
           <figure class="screenshot">
-            <img
-              [src]="shot.src"
-              [alt]="shot.altKey | transloco"
-              width="360"
-              height="783"
-              loading="lazy"
-              decoding="async"
-            />
+            <span class="frame">
+              <img
+                [src]="shot.src"
+                [alt]="shot.altKey | transloco"
+                width="360"
+                height="783"
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
             <figcaption>
-              {{ 'settings.sendToReader.shortcut.screenshotStep' | transloco: { number: shot.step } }}
+              {{
+                'settings.sendToReader.shortcut.screenshotStep' | transloco: { number: shot.step }
+              }}
             </figcaption>
           </figure>
         }

@@ -2,6 +2,7 @@
 @use './explanation';
 @use './steps';
 @use './experimental-badge';
+@use '../../theme/glass-rim';
 
 .screenshots {
   display: block;
@@ -32,12 +33,18 @@
   scroll-snap-align: start;
 }
 
+.screenshot .frame {
+  display: block;
+  border-radius: var(--radius-lg);
+
+  @include glass-rim.ring;
+}
+
 .screenshot img {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: inherit;
 }
 
 .screenshot figcaption {
