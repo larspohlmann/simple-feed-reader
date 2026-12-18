@@ -1308,10 +1308,7 @@
     },
     "sendToReader": {
       "title": "Send to reader",
-      "openGroup": "Read the page",
-      "subscribeGroup": "Find the page's feeds",
-      "linkName": "Open in Feed Reader",
-      "subscribeLinkName": "Subscribe in Feed Reader",
+      "linkName": "Send to Feed Reader",
       "onAndroid": "On Android",
       "onAppleMobile": "On iPhone and iPad",
       "copy": "Copy",
@@ -1341,8 +1338,8 @@
         }
       },
       "shortcut": {
-        "yoursTitle": "Your shortcuts",
-        "yoursIntro": "Make two shortcuts with the steps below. They differ only in name and address.",
+        "yoursTitle": "Your shortcut",
+        "yoursIntro": "Make this shortcut with the steps below. When you share a page with it, the reader asks whether to read the page or find its feeds.",
         "stepsTitle": "Make a shortcut",
         "step": {
           "rename": "In the Shortcuts app, tap +. Tap the arrow next to “New Shortcut” and choose “Rename”.",
@@ -1352,7 +1349,7 @@
           "input": "At the top, tap “Apps and 18 more”, then “Clear”. Turn on only “URLs” and tap ✓.",
           "variable": "In “URL Encode”, tap “Text”. Tap “Select Variable”, then “Shortcut Input”.",
           "text": "Search for “Text” and tap it. Paste the shortcut’s address from above, then tap “URL Encoded Text” above the keyboard.",
-          "open": "Search for “Open URLs” and tap it. The shortcut is done. Make the second one the same way.",
+          "open": "Search for “Open URLs” and tap it. The shortcut is done.",
           "share": "To use it, open a page in Safari, tap ⋯, then “Share”.",
           "pick": "Tap “View More” and pick your shortcut at the bottom of the list."
         },
@@ -1363,7 +1360,7 @@
         "withoutShortcut": "Copy the page's link, then use “{{openUrl}}” → “{{pasteAndOpen}}” in the app.",
         "screenshot": {
           "rename": "The menu next to “New Shortcut” with “Rename” at the top",
-          "name": "The name “Open in Feed Reader” typed in",
+          "name": "The name “Send to Feed Reader” typed in",
           "encode": "The action search showing “URL Encode”",
           "details": "Details with “Show in Share Sheet” turned on",
           "input": "Shortcut Input with only “URLs” turned on",
@@ -1371,14 +1368,13 @@
           "text": "The Text action with the address and “URL Encoded Text” above the keyboard",
           "open": "The finished shortcut with its four blocks",
           "share": "Safari’s ⋯ menu with “Share” at the top",
-          "pick": "The share sheet with “Open in Feed Reader” at the bottom"
+          "pick": "The share sheet with “Send to Feed Reader” at the bottom"
         }
       }
     },
     "bookmarklet": {
       "intro": "A bookmark that takes the page you are on to the reader in a new tab, where you choose to read it or to find its feeds and subscribe. It passes on only the page's address.",
       "title": "Bookmarklet",
-      "linkName": "Send to Feed Reader",
       "dragRow": "Drag to your bookmarks bar",
       "dragHint": "Drag this link to your bookmarks bar",
       "codeRow": "Or copy the code",

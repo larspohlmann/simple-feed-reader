@@ -1308,10 +1308,7 @@
     },
     "sendToReader": {
       "title": "Enviar al lector",
-      "openGroup": "Leer la página",
-      "subscribeGroup": "Encontrar los feeds de la página",
-      "linkName": "Abrir en Feed Reader",
-      "subscribeLinkName": "Suscribirse en Feed Reader",
+      "linkName": "Enviar a Feed Reader",
       "onAndroid": "En Android",
       "onAppleMobile": "En iPhone y iPad",
       "copy": "Copiar",
@@ -1341,8 +1338,8 @@
         }
       },
       "shortcut": {
-        "yoursTitle": "Tus atajos",
-        "yoursIntro": "Crea dos atajos con los pasos de abajo. Solo cambian el nombre y la dirección.",
+        "yoursTitle": "Tu atajo",
+        "yoursIntro": "Crea este atajo con los pasos de abajo. Cuando compartas una página con él, el lector te pregunta si quieres leerla o buscar sus feeds.",
         "stepsTitle": "Crear un atajo",
         "step": {
           "rename": "En la app Atajos, toca +. Toca la flecha junto a «Nuevo atajo» y elige «Renombrar».",
@@ -1352,7 +1349,7 @@
           "input": "Arriba, toca «Apps y 18 más» y luego «Borrar». Activa solo «Direcciones URL» y toca ✓.",
           "variable": "En «Codificar con URL», toca «Texto». Toca «Seleccionar variable» y luego «Entrada de atajo».",
           "text": "Busca «Texto» y tócalo. Pega la dirección del atajo de arriba y luego toca «Texto codificado con URL» encima del teclado.",
-          "open": "Busca «Abrir direcciones URL» y tócalo. El atajo está listo. Crea el segundo de la misma forma.",
+          "open": "Busca «Abrir direcciones URL» y tócalo. El atajo está listo.",
           "share": "Para usarlo, abre una página en Safari, toca ⋯ y luego «Compartir».",
           "pick": "Toca «Ver más» y elige tu atajo al final de la lista."
         },
@@ -1363,7 +1360,7 @@
         "withoutShortcut": "Copia el enlace de la página y luego usa «{{openUrl}}» → «{{pasteAndOpen}}» en la app.",
         "screenshot": {
           "rename": "El menú junto a «New Shortcut» con «Rename» arriba",
-          "name": "El nombre «Open in Feed Reader» escrito",
+          "name": "El nombre «Send to Feed Reader» escrito",
           "encode": "La búsqueda de acciones con «URL Encode»",
           "details": "Los detalles con «Show in Share Sheet» activado",
           "input": "La entrada del atajo con solo «URLs» activado",
@@ -1371,14 +1368,13 @@
           "text": "La acción Texto con la dirección y «URL Encoded Text» encima del teclado",
           "open": "El atajo terminado con sus cuatro bloques",
           "share": "El menú ⋯ de Safari con «Share» arriba",
-          "pick": "La hoja de compartir con «Open in Feed Reader» al final"
+          "pick": "La hoja de compartir con «Send to Feed Reader» al final"
         }
       }
     },
     "bookmarklet": {
       "intro": "Un marcador que lleva la página en la que estás al lector en una pestaña nueva, donde eliges leerla o buscar sus feeds para suscribirte. Solo transmite la dirección de la página.",
       "title": "Bookmarklet",
-      "linkName": "Enviar a Feed Reader",
       "dragRow": "Arrastra a tu barra de marcadores",
       "dragHint": "Arrastra este enlace a tu barra de marcadores",
       "codeRow": "O copia el código",

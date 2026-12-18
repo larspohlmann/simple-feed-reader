@@ -1308,10 +1308,7 @@
     },
     "sendToReader": {
       "title": "An den Reader senden",
-      "openGroup": "Die Seite lesen",
-      "subscribeGroup": "Die Feeds der Seite finden",
-      "linkName": "In Feed Reader öffnen",
-      "subscribeLinkName": "In Feed Reader abonnieren",
+      "linkName": "An Feed Reader senden",
       "onAndroid": "Unter Android",
       "onAppleMobile": "Auf iPhone und iPad",
       "copy": "Kopieren",
@@ -1341,8 +1338,8 @@
         }
       },
       "shortcut": {
-        "yoursTitle": "Deine Kurzbefehle",
-        "yoursIntro": "Lege mit den Schritten unten zwei Kurzbefehle an. Sie unterscheiden sich nur in Name und Adresse.",
+        "yoursTitle": "Dein Kurzbefehl",
+        "yoursIntro": "Lege diesen Kurzbefehl mit den Schritten unten an. Teilst du damit eine Seite, fragt der Reader, ob du sie lesen oder ihre Feeds finden willst.",
         "stepsTitle": "Einen Kurzbefehl anlegen",
         "step": {
           "rename": "Tippe in der App Kurzbefehle auf +. Tippe auf den Pfeil neben „Neuer Kurzbefehl“ und wähle „Umbenennen“.",
@@ -1352,7 +1349,7 @@
           "input": "Tippe oben auf „Apps und 18 weitere“, dann auf „Entfernen“. Aktiviere nur „URLs“ und tippe auf ✓.",
           "variable": "Tippe in „URL codieren“ auf „Text“. Tippe auf „Variable auswählen“, dann auf „Kurzbefehleingabe“.",
           "text": "Suche nach „Text“ und tippe darauf. Setze die Adresse des Kurzbefehls von oben ein und tippe dann über der Tastatur auf „Text der codierten URL“.",
-          "open": "Suche nach „URLs öffnen“ und tippe darauf. Der Kurzbefehl ist fertig. Lege den zweiten genauso an.",
+          "open": "Suche nach „URLs öffnen“ und tippe darauf. Der Kurzbefehl ist fertig.",
           "share": "Zum Benutzen öffnest du eine Seite in Safari und tippst auf ⋯, dann auf „Teilen“.",
           "pick": "Tippe auf „Mehr anzeigen“ und wähle ganz unten deinen Kurzbefehl."
         },
@@ -1363,7 +1360,7 @@
         "withoutShortcut": "Kopiere den Link der Seite und nutze dann in der App „{{openUrl}}“ → „{{pasteAndOpen}}“.",
         "screenshot": {
           "rename": "Das Menü neben „New Shortcut“ mit „Rename“ oben",
-          "name": "Der eingegebene Name „Open in Feed Reader“",
+          "name": "Der eingegebene Name „Send to Feed Reader“",
           "encode": "Die Aktionssuche mit „URL Encode“",
           "details": "Details mit aktiviertem „Show in Share Sheet“",
           "input": "Kurzbefehleingabe, nur „URLs“ aktiviert",
@@ -1371,14 +1368,13 @@
           "text": "Die Aktion „Text“ mit der Adresse und „URL Encoded Text“ über der Tastatur",
           "open": "Der fertige Kurzbefehl mit seinen vier Blöcken",
           "share": "Das ⋯-Menü von Safari mit „Share“ oben",
-          "pick": "Das Share-Sheet mit „Open in Feed Reader“ ganz unten"
+          "pick": "Das Share-Sheet mit „Send to Feed Reader“ ganz unten"
         }
       }
     },
     "bookmarklet": {
       "intro": "Ein Lesezeichen, das die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringt. Dort wählst du, ob du sie liest oder ihre Feeds suchst und abonnierst. Es gibt nur die Adresse der Seite weiter.",
       "title": "Bookmarklet",
-      "linkName": "An Feed Reader senden",
       "dragRow": "In die Lesezeichenleiste ziehen",
       "dragHint": "Zieh diesen Link in deine Lesezeichenleiste",
       "codeRow": "Oder den Code kopieren",

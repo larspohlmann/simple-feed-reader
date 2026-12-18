@@ -13,7 +13,7 @@
         [appBookmarkletHref]="code"
         (click)="explainDrag($event)"
       >
-        {{ 'settings.bookmarklet.linkName' | transloco }}
+        {{ 'settings.sendToReader.linkName' | transloco }}
       </a>
     </app-settings-row>
     <app-settings-row
@@ -29,7 +29,7 @@
           [value]="code"
           [attr.aria-label]="
             'settings.bookmarklet.codeLabel'
-              | transloco: { name: ('settings.bookmarklet.linkName' | transloco) }
+              | transloco: { name: ('settings.sendToReader.linkName' | transloco) }
           "
         />
         <app-button class="copy" (click)="copy()">

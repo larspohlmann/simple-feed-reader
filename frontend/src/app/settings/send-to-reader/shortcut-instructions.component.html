@@ -10,31 +10,28 @@
       }}</span>
     }
     <p class="intro">{{ 'settings.sendToReader.shortcut.yoursIntro' | transloco }}</p>
-    @for (shortcut of shortcuts; track shortcut.id) {
-      <app-settings-row
-        [title]="shortcut.nameKey | transloco"
-        [description]="shortcut.groupKey | transloco"
-        [labelFor]="'shortcut-' + shortcut.id + '-address'"
-        [stackable]="true"
-      >
-        <div class="code-field">
-          <input
-            class="code"
-            readonly
-            [id]="'shortcut-' + shortcut.id + '-address'"
-            [value]="shortcut.address"
-            [attr.aria-label]="
-              'settings.sendToReader.shortcut.addressLabel'
-                | transloco: { name: (shortcut.nameKey | transloco) }
-            "
-          />
-          <app-button class="copy" (click)="copy(shortcut.address)">
-            <app-icon name="content_copy" size="sm" />
-            {{ 'settings.sendToReader.copy' | transloco }}
-          </app-button>
-        </div>
-      </app-settings-row>
-    }
+    <app-settings-row
+      [title]="'settings.sendToReader.linkName' | transloco"
+      labelFor="shortcut-address"
+      [stackable]="true"
+    >
+      <div class="code-field">
+        <input
+          id="shortcut-address"
+          class="code"
+          readonly
+          [value]="address"
+          [attr.aria-label]="
+            'settings.sendToReader.shortcut.addressLabel'
+              | transloco: { name: ('settings.sendToReader.linkName' | transloco) }
+          "
+        />
+        <app-button class="copy" (click)="copy()">
+          <app-icon name="content_copy" size="sm" />
+          {{ 'settings.sendToReader.copy' | transloco }}
+        </app-button>
+      </div>
+    </app-settings-row>
   </app-settings-group>
 
   <app-settings-group

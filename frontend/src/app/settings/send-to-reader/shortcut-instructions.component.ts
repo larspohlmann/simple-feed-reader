@@ -8,7 +8,7 @@ import { SettingsRowComponent } from '../../shared/settings/settings-row/setting
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { IllustratedStep, IllustratedStepsComponent } from './illustrated-steps.component';
-import { SEND_TARGETS } from './send-targets';
+import { buildShareAddress } from './bookmarklet-code';
 
 @Component({
   selector: 'app-shortcut-instructions',
@@ -31,7 +31,6 @@ export class ShortcutInstructionsComponent {
 
   private readonly copyConfirmation = inject(CopyConfirmation);
 
-  private readonly baseUri = inject(DOCUMENT).baseURI;
   protected readonly steps: readonly IllustratedStep[] = [
     'rename',
     'name',
@@ -50,13 +49,10 @@ export class ShortcutInstructionsComponent {
     width: 360,
     height: 783,
   }));
-  protected readonly shortcuts = SEND_TARGETS.map((target) => ({
-    ...target,
-    address: target.buildAddress(this.baseUri),
-  }));
+  protected readonly address = buildShareAddress(inject(DOCUMENT).baseURI);
 
-  protected copy(address: string): void {
-    this.copyConfirmation.copy(address, {
+  protected copy(): void {
+    this.copyConfirmation.copy(this.address, {
       copied: 'settings.sendToReader.copied',
       failed: 'settings.sendToReader.copyFailed',
     });
