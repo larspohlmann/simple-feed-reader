@@ -18,13 +18,16 @@ use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryListQuery;
 use App\Repository\TrendingStoryRepository;
+use App\Service\Curation\Trending\Model\FollowedStoryModel;
 use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
+use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use App\Service\Curation\Trending\Model\WindowRowModel;
 use App\Service\Curation\Trending\TrendingStories;
+use App\Service\Curation\Trending\TrendingStoryFollowing;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
 
@@ -88,7 +91,7 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         self::assertSame($expected, $unread);
         self::assertSame(
             [$query->storyId => $expected],
-            $this->entries()->findUnreadMemberIdsByStory($query->userId, [$query->storyId]),
+            $this->unreadMemberIdsByStory($query->userId, [$query->storyId]),
         );
     }
 
@@ -291,9 +294,12 @@ final class ContinuationTrendingReadsTest extends DbTestCase
     /** @return list<int> */
     private function followedNewCounts(): array
     {
+        $following = self::getContainer()->get(TrendingStoryFollowing::class);
+        self::assertInstanceOf(TrendingStoryFollowing::class, $following);
+
         return array_map(
-            static fn (FollowedStoryRowModel $row): int => $row->newCount,
-            $this->follows()->followedBy($this->reader->requireId()),
+            static fn (FollowedStoryModel $story): int => \count($story->newEntryIds),
+            $following->followedBy($this->reader->requireId()),
         );
     }
 
@@ -348,5 +354,21 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         sort($ids);
 
         return $ids;
+    }
+
+    /**
+     * @param list<int> $storyIds
+     *
+     * @return array<int, list<int>>
+     */
+    private function unreadMemberIdsByStory(int $userId, array $storyIds): array
+    {
+        return array_map(
+            static fn (array $members): array => array_map(
+                static fn (UnreadMemberModel $member): int => $member->entryId,
+                $members,
+            ),
+            $this->entries()->findUnreadMembersByStory($userId, $storyIds),
+        );
     }
 }

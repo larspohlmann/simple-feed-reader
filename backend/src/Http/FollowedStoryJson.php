@@ -24,8 +24,8 @@ final class FollowedStoryJson
         return [
             'id' => $story->row->storyId,
             'headline' => $story->row->headline,
-            'newCount' => $story->row->newCount,
             'unreadEntryIds' => $story->unreadEntryIds,
+            'newEntryIds' => $story->newEntryIds,
             'quiet' => $story->quiet,
             'lastJoinedAt' => $story->row->lastJoinedAt->format(\DateTimeInterface::ATOM),
         ];

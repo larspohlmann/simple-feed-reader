@@ -86,7 +86,9 @@ describe('TrendingApi (#2017)', () => {
   });
 
   it("reads the reader's followed stories (#2128)", () => {
-    const followed = { stories: [aFollowedStoryWire({ id: 3, newCount: 2, unreadEntryIds: [8] })] };
+    const followed = {
+      stories: [aFollowedStoryWire({ id: 3, unreadEntryIds: [8], newEntryIds: [8] })],
+    };
     let answer: FollowedStoriesResponseDto | undefined;
     api.followed().subscribe((stories) => (answer = stories));
     const request = ctrl.expectOne('https://api.test/api/trending/followed');

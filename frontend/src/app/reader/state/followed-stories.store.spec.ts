@@ -9,8 +9,15 @@ import { FollowedStoriesStore } from './followed-stories.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
 
 describe('FollowedStoriesStore (#2128)', () => {
-  const story = (id: number, newCount = 0): FollowedStoryWire =>
-    aFollowedStoryWire({ id, headline: `Story ${id}`, newCount });
+  const story = (id: number, newCount = 0): FollowedStoryWire => {
+    const newEntryIds = Array.from({ length: newCount }, (_, index) => id * 100 + index);
+    return aFollowedStoryWire({
+      id,
+      headline: `Story ${id}`,
+      unreadEntryIds: newEntryIds,
+      newEntryIds,
+    });
+  };
   const rows = [story(3, 2), story(5, 0)];
   const reply = (stories: FollowedStoryWire[]): FollowedStoriesResponseDto => ({
     stories,
@@ -51,6 +58,19 @@ describe('FollowedStoriesStore (#2128)', () => {
     const unread = (unreadEntryIds: number[]): FollowedStoryWire => ({
       ...story(3),
       unreadEntryIds,
+    });
+
+    it('falls in the new count too when a new entry is read (#3026)', () => {
+      const store = setup({
+        followed: answering([{ ...unread([10, 11, 12]), newEntryIds: [11, 12] }]),
+      });
+      store.load();
+
+      store.markEntryRead(10);
+      expect([store.byId(3)?.unreadCount, store.byId(3)?.newCount]).toEqual([2, 2]);
+
+      store.markEntryRead(11);
+      expect([store.byId(3)?.unreadCount, store.byId(3)?.newCount]).toEqual([1, 1]);
     });
 
     it('falls in every story holding the entry as soon as it is read, and returns when the save fails', () => {

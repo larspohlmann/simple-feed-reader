@@ -123,8 +123,8 @@ export function aFollowedStoryWire(overrides: Partial<FollowedStoryWire> = {}): 
   return {
     id: 1,
     headline: 'A followed story',
-    newCount: 0,
     unreadEntryIds: [],
+    newEntryIds: [],
     quiet: false,
     lastJoinedAt: '2026-11-16T10:00:00+00:00',
     ...overrides,
@@ -133,8 +133,13 @@ export function aFollowedStoryWire(overrides: Partial<FollowedStoryWire> = {}): 
 
 /** A followed story as the store hands it to the sidebar, with nothing new or unread. */
 export function aFollowedStory(overrides: Partial<FollowedStoryDto> = {}): FollowedStoryDto {
-  const { unreadEntryIds, ...story } = aFollowedStoryWire();
-  return { ...story, unreadCount: unreadEntryIds.length, ...overrides };
+  const { unreadEntryIds, newEntryIds, ...story } = aFollowedStoryWire();
+  return {
+    ...story,
+    unreadCount: unreadEntryIds.length,
+    newCount: newEntryIds.length,
+    ...overrides,
+  };
 }
 
 export function aQuotedPost(overrides: Partial<QuotedPostDto> = {}): QuotedPostDto {

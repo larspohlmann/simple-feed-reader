@@ -19,14 +19,15 @@ use App\Enum\TrendingWindow;
 use App\Enum\VoteScore;
 use App\Repository\EntryListRow;
 use App\Repository\TrendingStoryEntryListRepository;
-use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryListQuery;
 use App\Repository\TrendingStoryRepository;
-use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
+use App\Service\Curation\Trending\Model\FollowedStoryModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
+use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use App\Service\Curation\Trending\TrendingStories;
+use App\Service\Curation\Trending\TrendingStoryFollowing;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\LikedPostFixtures;
@@ -174,7 +175,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         self::assertSame([2, 2], [$tally->memberCount, $tally->unreadCount]);
         self::assertSame(
             [$story->requireId() => $this->sortedIds([$this->members[0], $this->members[1]])],
-            $this->entries()->findUnreadMemberIdsByStory($this->reader->requireId(), [$story->requireId()]),
+            $this->unreadMemberIdsByStory($this->reader->requireId(), [$story->requireId()]),
         );
     }
 
@@ -256,12 +257,12 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
     /** @return list<int> */
     private function followedNewCounts(): array
     {
-        $follows = self::getContainer()->get(TrendingStoryFollowRepository::class);
-        self::assertInstanceOf(TrendingStoryFollowRepository::class, $follows);
+        $following = self::getContainer()->get(TrendingStoryFollowing::class);
+        self::assertInstanceOf(TrendingStoryFollowing::class, $following);
 
         return array_map(
-            static fn (FollowedStoryRowModel $row): int => $row->newCount,
-            $follows->followedBy($this->reader->requireId()),
+            static fn (FollowedStoryModel $story): int => \count($story->newEntryIds),
+            $following->followedBy($this->reader->requireId()),
         );
     }
 
@@ -391,5 +392,21 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
             new \DateTimeImmutable(self::AT),
         );
         $this->entityManager->flush();
+    }
+
+    /**
+     * @param list<int> $storyIds
+     *
+     * @return array<int, list<int>>
+     */
+    private function unreadMemberIdsByStory(int $userId, array $storyIds): array
+    {
+        return array_map(
+            static fn (array $members): array => array_map(
+                static fn (UnreadMemberModel $member): int => $member->entryId,
+                $members,
+            ),
+            $this->entries()->findUnreadMembersByStory($userId, $storyIds),
+        );
     }
 }

@@ -21,7 +21,6 @@ use App\Repository\TrendingStoryHistoryRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\FollowedStoryModel;
-use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
@@ -718,12 +717,12 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
                 [$dayStoryId, $strike[0]->requireId()],
             ),
         );
-        self::assertSame([[0, self::NOW]], array_map(
-            static fn (FollowedStoryRowModel $row): array => [
-                $row->newCount,
-                $row->lastJoinedAt->format('Y-m-d H:i:s'),
+        self::assertSame([[[], self::NOW]], array_map(
+            static fn (FollowedStoryModel $story): array => [
+                $story->newEntryIds,
+                $story->row->lastJoinedAt->format('Y-m-d H:i:s'),
             ],
-            $this->follows()->followedBy($reader->requireId()),
+            $this->following()->followedBy($reader->requireId()),
         ));
         $this->clock->modify('2031-05-16 13:00:00');
         self::assertSame([true], array_map(

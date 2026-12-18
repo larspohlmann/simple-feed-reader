@@ -51,16 +51,16 @@ final readonly class TrendingStoryFollowing
     {
         $quietSince = $this->clock->now()->modify(\sprintf('-%d hours', self::QUIET_AFTER_HOURS));
         $rows = $this->follows->followedBy($userId);
-        $unreadEntryIds = $this->entries->findUnreadMemberIdsByStory(
+        $unreadMembers = $this->entries->findUnreadMembersByStory(
             $userId,
             array_map(static fn (FollowedStoryRowModel $row): int => $row->storyId, $rows),
         );
 
         return array_map(
-            static fn (FollowedStoryRowModel $row): FollowedStoryModel => new FollowedStoryModel(
+            static fn (FollowedStoryRowModel $row): FollowedStoryModel => FollowedStoryModel::fromUnreadMembers(
                 $row,
                 $row->lastJoinedAt <= $quietSince,
-                $unreadEntryIds[$row->storyId] ?? [],
+                $unreadMembers[$row->storyId] ?? [],
             ),
             $rows,
         );

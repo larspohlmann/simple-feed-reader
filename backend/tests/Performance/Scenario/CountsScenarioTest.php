@@ -48,7 +48,7 @@ final class CountsScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             static fn () => $following->followedBy($userId),
-            new PlanPin('TrendingStoryEntryListRepository::findUnreadMemberIdsByStory', 'entry', 'PRIMARY'),
+            new PlanPin('TrendingStoryEntryListRepository::findUnreadMembersByStory', 'entry', 'PRIMARY'),
         );
     }
 }

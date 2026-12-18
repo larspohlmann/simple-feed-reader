@@ -10,7 +10,7 @@ final readonly class FollowedStoryRowModel
     public function __construct(
         public int $storyId,
         public ?string $headline,
-        public int $newCount,
+        public \DateTimeImmutable $lastOpenedAt,
         public \DateTimeImmutable $lastJoinedAt,
     ) {
     }

@@ -19,9 +19,10 @@ export class FollowedStoriesStore {
   private readonly readSinceLoad = new ReadSinceLoad();
   readonly stories = computed<FollowedStoryDto[]>(
     () =>
-      this.followed().map(({ unreadEntryIds, ...story }) => ({
+      this.followed().map(({ unreadEntryIds, newEntryIds, ...story }) => ({
         ...story,
         unreadCount: this.readSinceLoad.countUnread(unreadEntryIds),
+        newCount: this.readSinceLoad.countUnread(newEntryIds),
       })),
     { equal: sameFollowedStories },
   );
@@ -146,7 +147,7 @@ export class FollowedStoriesStore {
   markOpened(id: number): void {
     this.localChanges++;
     this.followed.update((stories) =>
-      stories.map((story) => (story.id === id ? { ...story, newCount: 0 } : story)),
+      stories.map((story) => (story.id === id ? { ...story, newEntryIds: [] } : story)),
     );
     this.api.opened(id).subscribe({ next: () => this.localChanges++, error: () => undefined });
   }
