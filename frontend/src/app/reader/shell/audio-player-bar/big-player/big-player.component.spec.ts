@@ -10,7 +10,9 @@ import { AudioPlayerService, AudioTrack, SKIP_SECONDS } from '../../../audio-pla
 import { LayoutService } from '../../../layout.service';
 import type { ChapterDto } from '../../../models';
 import { scrubberInput } from '../../../../../testing/scrubber-testing';
+import { PLAYBACK_VIDEO_SUPPORTED } from '../../../audio/playback/video-display';
 import { BigPlayerComponent } from './big-player.component';
+import { PlaybackVideoSlotDirective } from './playback-video-slot.directive';
 
 const first: AudioTrack = {
   url: 'https://x.test/one.mp3',
@@ -35,6 +37,16 @@ const episode: AudioTrack = {
   },
 };
 
+const video: AudioTrack = {
+  url: 'https://www.youtube.com/watch?v=abc123def45',
+  title: 'A video',
+  faviconUrl: null,
+  imageUrl: null,
+  durationInSeconds: 420,
+};
+
+const nextVideo: AudioTrack = { ...video, url: 'https://www.youtube.com/watch?v=zyx987wvu65' };
+
 const sameTitle: AudioTrack = { ...episode, entry: { ...episode.entry!, title: 'Episode 2' } };
 
 function stub() {
@@ -54,7 +66,7 @@ let ref: { close: jest.Mock };
 let layout: { isPhone: WritableSignal<boolean> };
 let playlistShown: WritableSignal<boolean>;
 
-function render(current: AudioTrack | null = episode, phone = false) {
+function render(current: AudioTrack | null = episode, phone = false, videoSupported = true) {
   player = stub();
   ref = { close: jest.fn() };
   layout = { isPhone: signal(phone) };
@@ -72,6 +84,7 @@ function render(current: AudioTrack | null = episode, phone = false) {
       { provide: DialogRef, useValue: ref },
       { provide: DIALOG_DATA, useValue: { playlistShown } },
       { provide: LayoutService, useValue: layout },
+      { provide: PLAYBACK_VIDEO_SUPPORTED, useValue: videoSupported },
     ],
   });
   const fixture = TestBed.createComponent(BigPlayerComponent);
@@ -643,6 +656,93 @@ describe('BigPlayerComponent', () => {
     fixture.detectChanges();
 
     expect(ref.close).toHaveBeenCalled();
+  });
+
+  describe('the video', () => {
+    function click(fixture: ReturnType<typeof render>, selector: string) {
+      query(fixture, selector)!.click();
+      fixture.detectChanges();
+    }
+
+    it('offers Show video for a YouTube track', () => {
+      const fixture = render(video);
+
+      expect(query(fixture, '.show-video')!.textContent).toContain('Show video');
+      expect(query(fixture, '.video-slot')).toBeNull();
+    });
+
+    it('offers nothing for a file track or an unsupporting browser', () => {
+      const file = render(episode);
+      expect(query(file, '.show-video')).toBeNull();
+      expect(query(file, '.video-slot')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const unsupported = render(video, false, false);
+      expect(query(unsupported, '.show-video')).toBeNull();
+      expect(query(unsupported, '.video-slot')).toBeNull();
+    });
+
+    it('swaps the artwork for the video slot on Show video, and back on Hide video', () => {
+      const fixture = render(video);
+
+      click(fixture, '.show-video');
+
+      expect(query(fixture, '.video-slot app-audio-artwork')).not.toBeNull();
+      expect(query(fixture, '.video-slot')!.getAttribute('aria-hidden')).toBe('true');
+      expect(query(fixture, '.hide-video')!.textContent).toContain('Hide video');
+      expect(query(fixture, '.show-video')).toBeNull();
+
+      click(fixture, '.hide-video');
+
+      expect(query(fixture, '.video-slot')).toBeNull();
+      expect(query(fixture, '.hide-video')).toBeNull();
+      expect(query(fixture, '.art app-audio-artwork')).not.toBeNull();
+      expect(query(fixture, '.show-video')).not.toBeNull();
+    });
+
+    it('passes started to the slot as ready', () => {
+      const fixture = render(video);
+      click(fixture, '.show-video');
+      const slot = () =>
+        fixture.debugElement
+          .query(By.directive(PlaybackVideoSlotDirective))
+          .injector.get(PlaybackVideoSlotDirective);
+      expect(slot().ready()).toBe(false);
+
+      player.started.set(true);
+      fixture.detectChanges();
+
+      expect(slot().ready()).toBe(true);
+    });
+
+    it('starts on the artwork on every opening', () => {
+      const shown = render(video);
+      click(shown, '.show-video');
+      expect(query(shown, '.video-slot')).not.toBeNull();
+
+      TestBed.resetTestingModule();
+      const reopened = render(video);
+
+      expect(query(reopened, '.video-slot')).toBeNull();
+    });
+
+    it('drops the video on a switch to a non-YouTube track, keeps it on the next YouTube track', () => {
+      const fixture = render(video);
+      click(fixture, '.show-video');
+
+      player.current.set(nextVideo);
+      fixture.detectChanges();
+      expect(query(fixture, '.video-slot')).not.toBeNull();
+
+      player.current.set(episode);
+      fixture.detectChanges();
+      expect(query(fixture, '.video-slot')).toBeNull();
+
+      player.current.set(video);
+      fixture.detectChanges();
+      expect(query(fixture, '.video-slot')).toBeNull();
+      expect(query(fixture, '.show-video')).not.toBeNull();
+    });
   });
 
   describe('swipe down', () => {

@@ -24,12 +24,15 @@ import { AudioPlayerService, AudioTrackEntry, SKIP_SECONDS } from '../../../audi
 import { formatDuration, relativeTime } from '../../../format';
 import { LayoutService } from '../../../layout.service';
 import { prefersReducedMotion } from '../../../../core/reduced-motion';
+import { playbackKindOf } from '../../../audio/playback/playback-kind';
+import { PLAYBACK_VIDEO_SUPPORTED } from '../../../audio/playback/video-display';
 import { entryParam } from '../../../query/slug';
 import { entryChangeParams } from '../../../query/link-param';
 import { AudioArtworkComponent } from '../audio-artwork/audio-artwork.component';
 import { AudioChaptersComponent } from '../audio-chapters/audio-chapters.component';
 import { AudioPlaylistComponent } from '../audio-playlist/audio-playlist.component';
 import { ScrubberComponent } from '../scrubber/scrubber.component';
+import { PlaybackVideoSlotDirective } from './playback-video-slot.directive';
 
 export const BIG_PLAYER_TITLE_ID = 'big-player-title';
 
@@ -54,6 +57,7 @@ const SWIPE_DISMISS_DISTANCE = 60;
     AudioArtworkComponent,
     AudioChaptersComponent,
     AudioPlaylistComponent,
+    PlaybackVideoSlotDirective,
     ScrubberComponent,
     TranslocoPipe,
   ],
@@ -75,6 +79,7 @@ export class BigPlayerComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly data = inject<BigPlayerData>(DIALOG_DATA);
   private readonly injector = inject(Injector);
+  private readonly videoSupported = inject(PLAYBACK_VIDEO_SUPPORTED);
   private readonly playlistButton = viewChild.required<ElementRef<HTMLElement>>('playlistButton');
   private readonly chapterSection = viewChild<ElementRef<HTMLElement>>('chapterSection');
   private readonly excerptText = viewChild<ElementRef<HTMLElement>>('excerptText');
@@ -92,6 +97,14 @@ export class BigPlayerComponent {
     computation: () => false,
   });
   protected readonly excerptClipped = signal(false);
+  protected readonly videoOffered = computed(() => {
+    const track = this.player.current();
+    return this.videoSupported && !!track && playbackKindOf(track.url) === 'youtube';
+  });
+  protected readonly videoShown = linkedSignal({
+    source: this.videoOffered,
+    computation: () => false,
+  });
 
   protected readonly remaining = computed(() =>
     formatDuration(Math.max(0, this.player.duration() - this.player.position())),
@@ -137,6 +150,14 @@ export class BigPlayerComponent {
 
   protected minimise(): void {
     this.ref.close();
+  }
+
+  protected showVideo(): void {
+    this.videoShown.set(true);
+  }
+
+  protected hideVideo(): void {
+    this.videoShown.set(false);
   }
 
   protected toggleExcerpt(): void {

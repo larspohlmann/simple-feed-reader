@@ -1722,6 +1722,8 @@
       "action": "Watch it on the original page"
     },
     "audioPlayer": {
+      "showVideo": "Show video",
+      "hideVideo": "Hide video",
       "listen": "Listen",
       "listenEmbed": "Play the sound in the reader's audio player",
       "label": "Audio player",

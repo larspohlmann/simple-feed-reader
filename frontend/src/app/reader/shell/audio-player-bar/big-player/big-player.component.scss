@@ -69,12 +69,81 @@
 }
 
 .art {
+  position: relative;
   inline-size: min(100%, 40dvh);
   block-size: auto;
   aspect-ratio: 1;
   flex: none;
+  overflow: hidden;
   border-radius: var(--radius-lg);
   box-shadow: 0 14px 34px rgb(0 0 0 / 35%);
+}
+
+.artwork {
+  --artwork-size: 100%;
+
+  border-radius: 0;
+}
+
+/* The bands above and below the slot share the square equally, so the slot sits centred and Hide video centres in the bottom one. */
+.video-frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  background: var(--surface-2);
+}
+
+.video-slot {
+  position: relative;
+  grid-row: 2;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  anchor-name: --playback-video;
+}
+
+.poster {
+  --artwork-size: 100%;
+
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}
+
+.video-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.show-video {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline: 0;
+  inline-size: max-content;
+  margin-inline: auto;
+  background: var(--media-scrim);
+  color: var(--on-media-scrim);
+}
+
+.hide-video {
+  grid-row: 3;
+  place-self: center;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+/* The band is already surface-2, the hover the other controls use. */
+@media (hover: hover) {
+  .hide-video:hover {
+    background: var(--surface-1);
+  }
 }
 
 /* The artwork takes what the rest of the screen leaves, the closed cards below included (#3022); a block too tall for that grows, it never spills over them. */
