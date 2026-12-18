@@ -173,6 +173,16 @@ describe('AudioDeck', () => {
       expect(heard).toEqual([]);
     });
 
+    it('does not hear the slot it leaves pausing at once', () => {
+      make();
+      deck.load(WATCH_URL);
+
+      deck.load(EPISODE_URL);
+
+      expect(created[2].element.pause).toHaveBeenCalled();
+      expect(heard).toEqual([]);
+    });
+
     it('caches nothing for a frame url', () => {
       make();
       deck.load(EPISODE_URL);

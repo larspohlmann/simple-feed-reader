@@ -411,9 +411,34 @@ describe('YouTubePlayback', () => {
 
       await playback.play();
 
-      expect(messagesOf(posted).at(-1)).toEqual(
+      expect(messagesOf(posted).at(-2)).toEqual(
         playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 0 }]),
       );
+      playback.dispose();
+    });
+
+    it('re-applies the rate right after loading the new video', async () => {
+      const { playback, posted } = switchedPlayback();
+      playback.playbackRate = 1.5;
+
+      await playback.play();
+
+      expect(messagesOf(posted).slice(-2)).toEqual([
+        playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 0 }]),
+        playerCommand('setPlaybackRate', [1.5]),
+      ]);
+      playback.dispose();
+    });
+
+    it('re-applies the rate when the delivery names the new video', async () => {
+      const { playback, frame, posted } = switchedPlayback();
+      await playback.play();
+      playback.playbackRate = 1.25;
+      const before = messagesOf(posted).length;
+
+      delivery(frame, INCOMING);
+
+      expect(messagesOf(posted).slice(before)).toEqual([playerCommand('setPlaybackRate', [1.25])]);
       playback.dispose();
     });
 
@@ -423,7 +448,7 @@ describe('YouTubePlayback', () => {
 
       await playback.play();
 
-      expect(messagesOf(posted).slice(-1)).toEqual([
+      expect(messagesOf(posted).slice(-2, -1)).toEqual([
         playerCommand('loadVideoById', [{ videoId: 'aqz-KE-bpKQ', startSeconds: 42 }]),
       ]);
       expect(messagesOf(posted)).not.toContainEqual(playerCommand('seekTo', [42, true]));

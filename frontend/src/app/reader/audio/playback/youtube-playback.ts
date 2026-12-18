@@ -63,7 +63,10 @@ export class YouTubePlayback extends FramePlayback {
     const message = playerMessageOf(data);
     if (message === null) return;
     if (this.isFromOutgoingVideo(message)) return;
-    if (this.namesAwaitedVideo(message)) this.awaitedVideoId = null;
+    if (this.namesAwaitedVideo(message)) {
+      this.awaitedVideoId = null;
+      this.applyRate();
+    }
     switch (message['event']) {
       case 'infoDelivery':
       case 'initialDelivery':
@@ -88,6 +91,7 @@ export class YouTubePlayback extends FramePlayback {
       const startSeconds = seconds !== null && seconds > 0 ? seconds : 0;
       this.command('loadVideoById', [{ videoId: this.pendingVideoId, startSeconds }]);
       this.pendingVideoId = null;
+      this.applyRate();
       return;
     }
     if (seconds !== null && seconds > 0) this.seekTo(seconds);
