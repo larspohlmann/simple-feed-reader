@@ -21,6 +21,16 @@ final class FeedDiscoveryTest extends KernelTestCase
     use BuildsFeedDiscovery;
     use ScrapedFixtures;
 
+    private const string ARTICLE_URL = 'https://blog.example/2026/12/post';
+
+    private const string HOME_URL = 'https://blog.example/';
+
+    private const string FEEDLESS_PAGE = '<!doctype html><html><head><title>A post</title></head>'
+        . '<body>Hi</body></html>';
+
+    private const string HOME_PAGE_ADVERTISING_ATOM = '<!doctype html><html><head><title>A blog</title>'
+        . '<link rel="alternate" type="application/atom+xml" href="/atom.xml"></head><body>Hi</body></html>';
+
     public function testDirectFeedUrlReturnsCanonicalFinalUrl(): void
     {
         $xml = file_get_contents(__DIR__ . '/../../../../Fixtures/feeds/rss2-basic.xml');
@@ -463,5 +473,78 @@ final class FeedDiscoveryTest extends KernelTestCase
         $result = $this->discovery($fetcher)->discover('https://example.com/gone', ScrapeFallback::Disabled);
 
         self::assertSame(ScrapeFailureReason::Unreachable, $result->scrapeFailureReason);
+    }
+
+    public function testAnArticleWithoutFeedLinksListsTheFeedItsHomePageAdvertises(): void
+    {
+        $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);
+        $fetcher->willReturnBody(self::HOME_URL, self::HOME_PAGE_ADVERTISING_ATOM);
+
+        $result = $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Disabled);
+
+        self::assertSame(['https://blog.example/atom.xml'], array_column($result->candidates, 'url'));
+    }
+
+    public function testTheArticlesScrapedCandidateFollowsTheHomePagesFeed(): void
+    {
+        $fetcher = $this->fetcherReturning(
+            self::ARTICLE_URL,
+            self::ARTICLE_URL,
+            $this->scrapedFixture('heise-2026-07-23.html'),
+        );
+        $fetcher->willReturnBody(self::HOME_URL, self::HOME_PAGE_ADVERTISING_ATOM);
+
+        $result = $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
+
+        self::assertSame(
+            ['https://blog.example/atom.xml' => 'atom', self::ARTICLE_URL => 'scraped'],
+            array_column($result->candidates, 'format', 'url'),
+        );
+    }
+
+    public function testAPageThatAdvertisesItsOwnFeedNeverFetchesTheHomePage(): void
+    {
+        $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::HOME_PAGE_ADVERTISING_ATOM);
+
+        $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
+
+        self::assertNotContains(self::HOME_URL, $fetcher->fetchedUrls);
+    }
+
+    public function testAHomePageIsNotFetchedTwice(): void
+    {
+        $fetcher = $this->fetcherReturning(self::HOME_URL, self::HOME_URL, self::FEEDLESS_PAGE);
+
+        $this->discovery($fetcher)->discover(self::HOME_URL, ScrapeFallback::Enabled);
+
+        self::assertCount(1, array_keys($fetcher->fetchedUrls, self::HOME_URL, true));
+    }
+
+    public function testAFailingHomePageLeavesTodaysResult(): void
+    {
+        $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);
+        $fetcher->willReturn(self::ARTICLE_URL . '/.rss', FetchResponseModel::fetched(
+            self::ARTICLE_URL . '/.rss',
+            permanentRedirect: false,
+            body: $this->rss2BasicXml(),
+            etag: null,
+            lastModified: null,
+        ));
+
+        $result = $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
+
+        self::assertContains(self::HOME_URL, $fetcher->fetchedUrls);
+        self::assertNotNull($result->feed);
+        self::assertSame(self::ARTICLE_URL . '/.rss', $result->feed->url);
+    }
+
+    public function testARationingHomePageEndsDiscovery(): void
+    {
+        $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);
+        $fetcher->willThrow(self::HOME_URL, new FeedThrottledException('x: HTTP 429', 60));
+
+        $this->expectException(SiteThrottledException::class);
+
+        $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
     }
 }
