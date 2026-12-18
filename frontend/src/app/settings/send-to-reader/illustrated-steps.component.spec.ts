@@ -79,7 +79,7 @@ describe('IllustratedStepsComponent', () => {
 
   it('names each screenshot button after what it enlarges', () => {
     expect(shots()[1].getAttribute('aria-label')).toBe(
-      'Enlarge screenshot: The reader’s “Shared page” dialog with “Read the page” and “Find its feeds”',
+      'Enlarge screenshot: The reader’s “Send to reader” dialog with “Read the page” and “Find its feeds”',
     );
   });
 

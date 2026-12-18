@@ -1337,7 +1337,7 @@
           "install-confirm": "La boîte de dialogue « Install app » pour Simple Feed Reader",
           "share": "Le menu ⋮ de Chrome avec « Share… »",
           "pick": "La feuille de partage avec « Feed Reader » parmi les apps",
-          "choose": "La boîte de dialogue « Shared page » du lecteur avec « Read the page » et « Find its feeds »"
+          "choose": "La boîte de dialogue « Send to reader » du lecteur avec « Read the page » et « Find its feeds »"
         }
       },
       "shortcut": {

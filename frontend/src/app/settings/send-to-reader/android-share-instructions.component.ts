@@ -28,7 +28,7 @@ export class AndroidShareInstructionsComponent {
     { id: 'install-confirm', ...PHONE_SCREEN },
     { id: 'share', ...PHONE_SCREEN },
     { id: 'pick', ...PHONE_SCREEN },
-    { id: 'choose', width: 360, height: 234 },
+    { id: 'choose', width: 360, height: 247 },
   ].map(({ id, width, height }) => ({
     textKey: `settings.sendToReader.android.step.${id}`,
     altKey: `settings.sendToReader.android.screenshot.${id}`,
