@@ -111,7 +111,10 @@ test("an account term's Back returns to the Account tab", async ({ page }) => {
   test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
 
   await page.goto('/settings/muted-terms');
-  await page.getByRole('link', { name: /^Account/ }).click();
+  const accountTab = page
+    .getByRole('group', { name: 'Muted terms' })
+    .getByRole('link', { name: /^Account/ });
+  await accountTab.click();
 
   await expect(page).toHaveURL(/\/settings\/muted-terms\?kind=account$/);
   const rows = page.getByTestId('muted-term-row');
@@ -119,14 +122,11 @@ test("an account term's Back returns to the Account tab", async ({ page }) => {
   await expect(rows).toContainText('alice');
 
   await rows.getByRole('link', { name: '1 hidden', exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/muted-terms\/hidden\/6$/);
+  await expect(page).toHaveURL(/\/settings\/muted-terms\/hidden\/6\?kind=account$/);
 
   await page.getByTestId('muted-posts-back').click();
   await expect(page).toHaveURL(/\/settings\/muted-terms\?kind=account$/);
-  await expect(page.getByRole('link', { name: /^Account/ })).toHaveAttribute(
-    'aria-current',
-    'true',
-  );
+  await expect(accountTab).toHaveAttribute('aria-current', 'true');
   await expect(rows).toHaveCount(1);
 });
 
