@@ -102,13 +102,12 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
     public function followedBy(int $userId): array
     {
         /**
-         * @var list<array{story_id: int|string, headline: ?string, new_count: int|string, last_joined_at: string}>
+         * @var list<array{story_id: int|string, headline: ?string, last_opened_at: string, last_joined_at: string}>
          *      $rows
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            'SELECT follow.story_id, story.last_joined_at,'
-            . ' ' . TrendingStoryTitleSql::title() . ' AS headline,'
-            . ' ' . self::newCount() . ' AS new_count'
+            'SELECT follow.story_id, follow.last_opened_at, story.last_joined_at,'
+            . ' ' . TrendingStoryTitleSql::title() . ' AS headline'
             . ' FROM trending_story_follow follow'
             . ' JOIN trending_story story ON story.id = follow.story_id'
             . ' WHERE follow.user_id = ?'
@@ -121,42 +120,10 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
             static fn (array $row): FollowedStoryRowModel => new FollowedStoryRowModel(
                 (int) $row['story_id'],
                 $row['headline'],
-                (int) $row['new_count'],
+                NaiveUtc::parse($row['last_opened_at']),
                 NaiveUtc::parse($row['last_joined_at']),
             ),
             $rows,
-        );
-    }
-
-    /**
-     * The members from subscribed feeds joined after the last visit, counted as Trending counts sources: an article
-     * once, by its address when it has one, and a post by its account, the post's author else its feed.
-     */
-    private static function newCount(): string
-    {
-        $article = 'new_feed.network IS NULL';
-        $post = 'new_feed.network IS NOT NULL';
-
-        return '(SELECT COUNT(DISTINCT CASE WHEN ' . $article . ' THEN new_entry.url_hash END)'
-            . ' + COUNT(CASE WHEN ' . $article . ' AND new_entry.url_hash IS NULL THEN 1 END)'
-            . ' + COUNT(DISTINCT CASE WHEN ' . $post . ' THEN new_entry.author_url END)'
-            . ' + COUNT(DISTINCT CASE WHEN ' . $post . ' AND new_entry.author_url IS NULL THEN new_member.feed_id END)'
-            . ' FROM trending_story_entry new_member'
-            . ' JOIN entry new_entry ON new_entry.id = new_member.entry_id'
-            . ' JOIN feed new_feed ON new_feed.id = new_member.feed_id'
-            . self::subscribedTo('new_member')
-            . ' WHERE new_member.story_id = follow.story_id AND new_member.joined_at > follow.last_opened_at'
-            . ' AND ' . MutedEntrySql::buildNotMuted('new_entry', 'follow.user_id')
-            . ' AND ' . ThreadRootSql::buildRootOnly('new_entry') . ')';
-    }
-
-    /** Inclusion rules apply at build time only; like the story's entries listing, this asks only for a subscription. */
-    private static function subscribedTo(string $memberAlias): string
-    {
-        return \sprintf(
-            ' JOIN subscription %1$s_reader'
-            . ' ON %1$s_reader.feed_id = %1$s.feed_id AND %1$s_reader.user_id = follow.user_id',
-            $memberAlias,
         );
     }
 }

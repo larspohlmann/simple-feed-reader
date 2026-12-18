@@ -19,6 +19,7 @@ use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryListQuery;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
+use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\TrendingFixtures;
@@ -86,7 +87,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
                 $first->requireId() => [$shared->requireId()],
                 $second->requireId() => [$shared->requireId(), $alone->requireId()],
             ],
-            $this->entries->findUnreadMemberIdsByStory(
+            $this->unreadMemberIdsByStory(
                 $reader->requireId(),
                 [$first->requireId(), $second->requireId()],
             ),
@@ -104,7 +105,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$both->requireId() => [$shown->requireId()], $copyOnly->requireId() => [$copy->requireId()]],
-            $this->entries->findUnreadMemberIdsByStory(
+            $this->unreadMemberIdsByStory(
                 $reader->requireId(),
                 [$both->requireId(), $copyOnly->requireId()],
             ),
@@ -135,7 +136,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$story->requireId() => [$leader->requireId()]],
-            $this->entries->findUnreadMemberIdsByStory($reader->requireId(), [$story->requireId()]),
+            $this->unreadMemberIdsByStory($reader->requireId(), [$story->requireId()]),
         );
         self::assertSame(1, $this->entries->countMembersAndUnread($query)->unreadCount);
     }
@@ -144,7 +145,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
     {
         $reader = $this->fixtures->reader('story-entry-list-unread-none@example.com');
 
-        self::assertSame([], $this->entries->findUnreadMemberIdsByStory($reader->requireId(), []));
+        self::assertSame([], $this->unreadMemberIdsByStory($reader->requireId(), []));
     }
 
     public function testJoinedAtByEntryReadsALaterCrossPost(): void
@@ -463,5 +464,21 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         self::assertInstanceOf(Subscription::class, $subscription);
         $subscription->changeInclusions(new InclusionChange(trending: false));
         $this->entityManager->flush();
+    }
+
+    /**
+     * @param list<int> $storyIds
+     *
+     * @return array<int, list<int>>
+     */
+    private function unreadMemberIdsByStory(int $userId, array $storyIds): array
+    {
+        return array_map(
+            static fn (array $members): array => array_map(
+                static fn (UnreadMemberModel $member): int => $member->entryId,
+                $members,
+            ),
+            $this->entries->findUnreadMembersByStory($userId, $storyIds),
+        );
     }
 }

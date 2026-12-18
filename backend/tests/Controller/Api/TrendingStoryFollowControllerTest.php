@@ -52,8 +52,8 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         self::assertSame([[
             'id' => $story->requireId(),
             'headline' => 'Alpha leads',
-            'newCount' => 0,
             'unreadEntryIds' => [$alphaLeads->requireId(), $betaFollows->requireId()],
+            'newEntryIds' => [],
             'quiet' => false,
             'lastJoinedAt' => '2031-05-14T09:00:00+00:00',
         ]], $this->followedStories());
@@ -192,6 +192,27 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         self::assertSame([2], $this->newCounts());
     }
 
+    public function testOnlyUnreadMembersJoinedSinceTheVisitAreNew(): void
+    {
+        $reader = $this->signInAsOwner('follow-new-unread@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $unreadBefore = $this->fixtures->entry($alpha, 'Unread before', '2031-05-14 09:00:00');
+        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $unreadBefore);
+        $this->follow($story);
+        $readElsewhere = $this->fixtures->entry($beta, 'Beta joins', '2031-05-14 11:00:00');
+        $unreadNew = $this->fixtures->entry($gamma, 'Gamma joins', '2031-05-14 11:00:00');
+        $this->fixtures->join($story, '2031-05-14 11:00:00', $readElsewhere, $unreadNew);
+
+        $this->markViewed($readElsewhere);
+
+        $stories = $this->followedStories();
+        self::assertSame(
+            [[$unreadBefore->requireId(), $unreadNew->requireId()]],
+            array_column($stories, 'unreadEntryIds'),
+        );
+        self::assertSame([[$unreadNew->requireId()]], array_column($stories, 'newEntryIds'));
+    }
+
     public function testAnOldArticleGroupedInNowCountsAsNew(): void
     {
         $reader = $this->signInAsOwner('follow-old-article@example.com');
@@ -208,7 +229,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         self::assertSame([1], $this->newCounts());
     }
 
-    public function testNewCountsAnArticleOnceAndAnAccountOnce(): void
+    public function testNewCountsRowsAsTheUnreadListFoldsThem(): void
     {
         $reader = $this->signInAsOwner('follow-once@example.com');
         [$alpha, $beta, , , $ann, $ben] = $this->followedFeeds($reader);
@@ -224,25 +245,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
             $this->post($ben, 'Second post', self::AUTHOR),
         );
 
-        self::assertSame([2], $this->newCounts());
-    }
-
-    public function testAPostNamingNoAccountCountsByItsFeed(): void
-    {
-        $reader = $this->signInAsOwner('follow-no-account@example.com');
-        [$alpha, $beta, , , $ann, $ben] = $this->followedFeeds($reader);
-        $story = $this->storyOf($alpha, $beta);
-        $this->follow($story);
-
-        $this->fixtures->join(
-            $story,
-            '2031-05-14 11:00:00',
-            $this->post($ann, 'First post', null),
-            $this->post($ann, 'Second post', null),
-            $this->post($ben, 'Third post', null),
-        );
-
-        self::assertSame([2], $this->newCounts());
+        self::assertSame([3], $this->newCounts());
     }
 
     public function testAFeedSwitchedOutOfTrendingAfterTheBuildStillCountsAsNew(): void
@@ -392,7 +395,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         $stories = $this->followedStories();
         self::assertSame([$story->requireId()], array_column($stories, 'id'));
         self::assertSame(['Second'], array_column($stories, 'headline'));
-        self::assertSame([0], array_column($stories, 'newCount'));
+        self::assertSame([[]], array_column($stories, 'newEntryIds'));
     }
 
     public function testAFollowedStoryWithNoSubscribedFeedLeftStaysListedWithoutAHeadline(): void
@@ -408,7 +411,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         $stories = $this->followedStories();
         self::assertSame([$story->requireId()], array_column($stories, 'id'));
         self::assertSame([null], array_column($stories, 'headline'));
-        self::assertSame([0], array_column($stories, 'newCount'));
+        self::assertSame([[]], array_column($stories, 'newEntryIds'));
     }
 
     public function testOtherReadersFollowsAreTheirOwn(): void
@@ -546,6 +549,17 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         $this->client->request('PUT', \sprintf('/api/trending/stories/%d/follow', $story->requireId()));
     }
 
+    private function markViewed(Entry $entry): void
+    {
+        $this->client->request(
+            'PATCH',
+            \sprintf('/api/entries/%d/state', $entry->requireId()),
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '{"isViewed":true}',
+        );
+        self::assertResponseIsSuccessful();
+    }
+
     private function unfollow(TrendingStory $story): void
     {
         $this->client->request('DELETE', \sprintf('/api/trending/stories/%d/follow', $story->requireId()));
@@ -578,9 +592,12 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         return array_column($this->followedStories(), 'id');
     }
 
-    /** @return list<mixed> */
+    /** @return list<int> */
     private function newCounts(): array
     {
-        return array_column($this->followedStories(), 'newCount');
+        return array_map(
+            static fn (mixed $newEntryIds): int => \is_array($newEntryIds) ? \count($newEntryIds) : -1,
+            array_column($this->followedStories(), 'newEntryIds'),
+        );
     }
 }

@@ -13,6 +13,7 @@ use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryLifespanModel;
 use App\Service\Curation\Trending\Model\StorySourcesModel;
 use App\Service\Curation\Trending\Model\TrendingStoryTallyModel;
+use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
@@ -117,16 +118,16 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
      *
      * @param list<int> $storyIds
      *
-     * @return array<int, list<int>> ascending entry ids by story; a story with none unread has no key
+     * @return array<int, list<UnreadMemberModel>> by ascending entry id by story; a story with none unread has no key
      */
-    public function findUnreadMemberIdsByStory(int $userId, array $storyIds): array
+    public function findUnreadMembersByStory(int $userId, array $storyIds): array
     {
         if ($storyIds === []) {
             return [];
         }
 
         $qb = $this->projection->unreadEntriesQueryBuilder($userId)
-            ->select('IDENTITY(followed.story) AS storyId', 'e.id AS entryId')
+            ->select('IDENTITY(followed.story) AS storyId', 'e.id AS entryId', 'followed.joinedAt AS joinedAt')
             ->join(TrendingStoryEntry::class, 'followed', 'ON', 'followed.entry = e')
             ->andWhere('followed.story IN (:stories)')
             ->setParameter('stories', $storyIds, ArrayParameterType::INTEGER)
@@ -141,14 +142,14 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             $userId,
         );
 
-        /** @var list<array{storyId: int|string, entryId: int|string}> $rows */
+        /** @var list<array{storyId: int|string, entryId: int|string, joinedAt: \DateTimeImmutable}> $rows */
         $rows = $qb->getQuery()->getArrayResult();
-        $idsByStory = [];
+        $membersByStory = [];
         foreach ($rows as $row) {
-            $idsByStory[(int) $row['storyId']][] = (int) $row['entryId'];
+            $membersByStory[(int) $row['storyId']][] = new UnreadMemberModel((int) $row['entryId'], $row['joinedAt']);
         }
 
-        return $idsByStory;
+        return $membersByStory;
     }
 
     /** The story's sources and shares over all its members, as its page lists them, counted as Trending counts a window's. */

@@ -35,8 +35,12 @@ const LABELS: LabelTalliesResponse = {
   unlabeled: { favoriteCount: 52, keptCount: 33 },
 };
 
+const NEW_ENTRY_IDS = Array.from({ length: 120 }, (_, index) => index + 1);
+
 const FOLLOWED: FollowedStoriesResponseDto = {
-  stories: [aFollowedStoryWire({ id: 9, newCount: 120, unreadEntryIds: [1, 2, 3] })],
+  stories: [
+    aFollowedStoryWire({ id: 9, unreadEntryIds: NEW_ENTRY_IDS, newEntryIds: NEW_ENTRY_IDS }),
+  ],
 };
 
 /** Every view the groups can show, or none of the optional ones. */
