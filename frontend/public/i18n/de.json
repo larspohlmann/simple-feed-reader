@@ -1321,7 +1321,7 @@
       },
       "shortcut": {
         "create": "Tippe in der App Kurzbefehle auf + und nenne den Kurzbefehl „{{name}}“.",
-        "shareSheet": "Öffne seine Details (ⓘ), aktiviere „Im Share-Sheet anzeigen“ und lass ihn URLs und Safari-Webseiten empfangen.",
+        "shareSheet": "Öffne seine Details (ⓘ) und aktiviere „Im Share-Sheet anzeigen“. Wähle im Block „… aus Share-Sheet empfangen“ oben nur „URLs“ aus.",
         "encode": "Füge die Aktion „URL codieren“ für die Kurzbefehleingabe hinzu.",
         "text": "Füge eine Aktion „Text“ hinzu: Setze die Adresse unten ein und direkt dahinter die Variable „URL-codierter Text“.",
         "open": "Füge „URLs öffnen“ mit diesem Text hinzu. Teile eine Seite und wähle „{{name}}“.",

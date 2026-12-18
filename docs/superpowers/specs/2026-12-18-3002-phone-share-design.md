@@ -57,7 +57,7 @@ shared address to one of them.
 
 Instructions for each of the two Shortcuts, in short numbered steps:
 
-1. In Shortcuts, create a new shortcut and turn on "Show in Share Sheet" (accepting URLs and Safari web pages).
+1. In Shortcuts, create a new shortcut and turn on "Show in Share Sheet" (accepting URLs only).
 2. Add "URL Encode" with the Shortcut Input.
 3. Add "Text" with the copied address followed by the encoded result:
    `<install>/?open=` or `<install>/?subscribe=`, with a Copy button for the prefix.

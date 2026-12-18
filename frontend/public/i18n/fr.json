@@ -1321,7 +1321,7 @@
       },
       "shortcut": {
         "create": "Dans l'app Raccourcis, touchez + et nommez le raccourci « {{name}} ».",
-        "shareSheet": "Ouvrez ses détails (ⓘ), activez « Afficher dans la feuille de partage » et réglez-le pour recevoir les URL et les pages web Safari.",
+        "shareSheet": "Ouvrez ses détails (ⓘ) et activez « Afficher dans la feuille de partage ». Dans le bloc « Recevoir … depuis la feuille de partage » en haut, ne sélectionnez que « URL ».",
         "encode": "Ajoutez l'action « Encoder l'URL » pour l'entrée du raccourci.",
         "text": "Ajoutez une action « Texte » : collez l'adresse ci-dessous, puis insérez juste après la variable « Texte encodé en URL ».",
         "open": "Ajoutez « Ouvrir les URL » avec ce texte. Partagez une page et choisissez « {{name}} ».",

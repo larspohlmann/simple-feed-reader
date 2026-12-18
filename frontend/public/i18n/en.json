@@ -1321,7 +1321,7 @@
       },
       "shortcut": {
         "create": "In the Shortcuts app, tap + and name the shortcut “{{name}}”.",
-        "shareSheet": "Open its details (ⓘ), turn on “Show in Share Sheet” and set it to receive URLs and Safari web pages.",
+        "shareSheet": "Open its details (ⓘ) and turn on “Show in Share Sheet”. In the “Receive … from Share Sheet” block at the top, select only “URLs”.",
         "encode": "Add the action “URL Encode” for the Shortcut Input.",
         "text": "Add a “Text” action: paste the address below, then insert the “URL Encoded Text” variable right after it.",
         "open": "Add “Open URLs” with that Text. Share a page and pick “{{name}}”.",

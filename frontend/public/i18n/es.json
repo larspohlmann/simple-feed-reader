@@ -1321,7 +1321,7 @@
       },
       "shortcut": {
         "create": "En la app Atajos, toca + y llama al atajo «{{name}}».",
-        "shareSheet": "Abre sus detalles (ⓘ), activa «Mostrar en la hoja de compartir» y configúralo para recibir URL y páginas web de Safari.",
+        "shareSheet": "Abre sus detalles (ⓘ) y activa «Mostrar en la hoja de compartir». En el bloque «Recibir … de la hoja de compartir» de arriba, selecciona solo «URL».",
         "encode": "Añade la acción «Codificar URL» para la entrada del atajo.",
         "text": "Añade una acción «Texto»: pega la dirección de abajo e inserta justo después la variable «Texto codificado como URL».",
         "open": "Añade «Abrir URL» con ese texto. Comparte una página y elige «{{name}}».",

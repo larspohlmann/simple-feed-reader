@@ -59,6 +59,8 @@ describe('ShortcutInstructionsComponent', () => {
     expect(lists.map((list) => list.querySelectorAll('li').length)).toEqual([5, 5]);
     expect(lists[0].querySelector('li')?.textContent).toContain('“Open in Feed Reader”');
     expect(lists[1].querySelector('li')?.textContent).toContain('“Subscribe in Feed Reader”');
+    expect(lists[0].querySelectorAll('li')[1].textContent).toContain('select only “URLs”');
+    expect(lists[0].textContent).not.toContain('Safari web pages');
     expect(lists[0].textContent).toContain('“URL Encode”');
     expect(lists[0].textContent).toContain('“Open URLs”');
   });
