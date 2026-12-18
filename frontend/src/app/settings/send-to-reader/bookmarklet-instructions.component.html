@@ -7,7 +7,12 @@
     }}</span>
     <app-settings-row [title]="'settings.bookmarklet.dragRow' | transloco" [stackable]="true">
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-      <a class="drag-link" draggable="true" [appBookmarkletHref]="code" (click)="explainDrag($event)">
+      <a
+        class="drag-link"
+        draggable="true"
+        [appBookmarkletHref]="code"
+        (click)="explainDrag($event)"
+      >
         {{ 'settings.bookmarklet.linkName' | transloco }}
       </a>
     </app-settings-row>
