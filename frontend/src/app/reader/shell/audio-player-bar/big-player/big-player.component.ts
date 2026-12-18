@@ -106,6 +106,10 @@ export class BigPlayerComponent {
     source: this.videoOffered,
     computation: () => false,
   });
+  protected readonly cinemaMode = linkedSignal({
+    source: this.videoShown,
+    computation: () => false,
+  });
 
   protected readonly remaining = computed(() =>
     formatDuration(Math.max(0, this.player.duration() - this.player.position())),
@@ -161,6 +165,10 @@ export class BigPlayerComponent {
   protected hideVideo(): void {
     this.videoShown.set(false);
     this.focusAfterRender();
+  }
+
+  protected toggleCinemaMode(): void {
+    this.cinemaMode.update((cinema) => !cinema);
   }
 
   private focusAfterRender(): void {

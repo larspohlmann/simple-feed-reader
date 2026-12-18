@@ -1724,6 +1724,8 @@
     "audioPlayer": {
       "showVideo": "Show video",
       "hideVideo": "Hide video",
+      "widenVideo": "Wider",
+      "narrowVideo": "Narrower",
       "listen": "Listen",
       "listenEmbed": "Play the sound in the reader's audio player",
       "label": "Audio player",
