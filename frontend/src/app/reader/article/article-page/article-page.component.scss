@@ -127,16 +127,12 @@ article {
   min-width: 0;
 }
 
-.article-region {
-  opacity: 0;
-}
-
+.article-region,
 .meta-tail {
   opacity: 0;
 }
 
-.settled .article-region,
-.meta-tail.settled {
+.settled :is(.article-region, .meta-tail) {
   opacity: 1;
   transition: opacity 150ms ease-out;
 }
@@ -148,21 +144,16 @@ article {
 
   font-size: var(--fs-read);
   pointer-events: none;
-  transition: opacity 150ms ease-out;
 }
 
-/* Out of the flow once settled, so only the content sets the cell's height while it fades,
+/* Out of the flow while it fades, so only the content sets the cell's height,
    and clipped to that cell so it cannot paint over what follows a short body. */
-.settled .article-placeholder {
+.article-placeholder-leave {
   position: absolute;
   inset: 0;
   overflow: hidden;
   opacity: 0;
-}
-
-.settled .article-placeholder-lead,
-.settled .article-placeholder-line::before {
-  animation: none;
+  transition: opacity 150ms ease-out;
 }
 
 .article-placeholder-lead {
@@ -203,9 +194,8 @@ article {
 @include loading-pulse.keyframes;
 
 @media (prefers-reduced-motion: reduce) {
-  .article-placeholder,
-  .settled .article-region,
-  .meta-tail.settled {
+  .article-placeholder-leave,
+  .settled :is(.article-region, .meta-tail) {
     transition: none;
   }
 }

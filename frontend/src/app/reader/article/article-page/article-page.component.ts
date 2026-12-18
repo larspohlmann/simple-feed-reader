@@ -173,6 +173,7 @@ export class ArticlePageComponent {
     region: computed(() => this.region()?.nativeElement),
     partsPending: this.partsPending,
   });
+  protected readonly hiddenUntilSettled = computed(() => (this.settle.settled() ? null : ''));
   protected readonly placeholderShape = PLACEHOLDER_SHAPE;
 
   constructor() {

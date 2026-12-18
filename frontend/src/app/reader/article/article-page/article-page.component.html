@@ -45,7 +45,11 @@
     }
     <ng-content select="[pageBarFlags]" />
   </div>
-  <article class="text-scaled" [attr.aria-busy]="!settle.settled() || busy() ? 'true' : null">
+  <article
+    class="text-scaled"
+    [class.settled]="settle.settled()"
+    [attr.aria-busy]="!settle.settled() || busy() ? 'true' : null"
+  >
     <div class="title-row">
       <h1 class="title" [class.sr-only]="source.titleHidden()" #titleHeading tabindex="-1">
         {{ source.title() }}
@@ -67,31 +71,33 @@
           >{{ 'reader.openOriginal' | transloco }} <app-icon name="open_in_new" size="text"
         /></a>
       }
-      <span
-        class="meta-tail"
-        [class.settled]="settle.settled()"
-        [attr.inert]="settle.settled() ? null : ''"
-      >
+      <span class="meta-tail" [attr.inert]="hiddenUntilSettled()">
         <ng-content select="[pageMetaTail]" />
       </span>
     </p>
-    <div class="article-stage" [class.settled]="settle.settled()">
-      <div class="article-placeholder" aria-hidden="true">
-        @if (source.expectedLeadRatio(); as ratio) {
-          <div class="article-placeholder-lead" [style.--placeholder-ratio]="ratio"></div>
-        }
-        @for (block of placeholderShape; track $index) {
-          <div [class]="'article-placeholder-' + block.kind">
-            @for (line of block.lines; track line) {
-              <div
-                class="article-placeholder-line"
-                [style.width]="$last ? block.lastLineWidth : null"
-              ></div>
-            }
-          </div>
-        }
-      </div>
-      <div class="article-region" #region [attr.inert]="settle.settled() ? null : ''">
+    <div class="article-stage">
+      @if (!settle.settled()) {
+        <div
+          class="article-placeholder"
+          aria-hidden="true"
+          animate.leave="article-placeholder-leave"
+        >
+          @if (source.expectedLeadRatio(); as ratio) {
+            <div class="article-placeholder-lead" [style.--placeholder-ratio]="ratio"></div>
+          }
+          @for (block of placeholderShape; track $index) {
+            <div [class]="'article-placeholder-' + block.kind">
+              @for (line of block.lines; track line) {
+                <div
+                  class="article-placeholder-line"
+                  [style.width]="$last ? block.lastLineWidth : null"
+                ></div>
+              }
+            </div>
+          }
+        </div>
+      }
+      <div class="article-region" #region [attr.inert]="hiddenUntilSettled()">
         <ng-content select="[pageHead]" />
         <app-article-summary />
         <app-reader-toc [entries]="toc()" [(open)]="tocOpen" (jump)="scrollToHeading($event)" />

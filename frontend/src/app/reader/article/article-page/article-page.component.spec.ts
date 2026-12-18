@@ -50,12 +50,14 @@ class StubPageSource extends StubArticlePageSource {
   }
 }
 
+const STUB_PAGE_PROVIDERS = [
+  StubPageSource,
+  provideArticlePage({ source: StubPageSource, autoplayRegion: noAutoplayRegion }),
+];
+
 @Component({
   imports: [ArticlePageComponent, ArticlePageSlotDirective],
-  providers: [
-    StubPageSource,
-    provideArticlePage({ source: StubPageSource, autoplayRegion: noAutoplayRegion }),
-  ],
+  providers: STUB_PAGE_PROVIDERS,
   template: `
     <app-article-page
       backLabel="Back"
@@ -95,10 +97,7 @@ class LayeredHostComponent {}
 
 @Component({
   imports: [ArticlePageComponent],
-  providers: [
-    StubPageSource,
-    provideArticlePage({ source: StubPageSource, autoplayRegion: noAutoplayRegion }),
-  ],
+  providers: STUB_PAGE_PROVIDERS,
   template: `<app-article-page backLabel="Back" [busy]="true" />`,
 })
 class BusyHostComponent {}
@@ -296,7 +295,7 @@ describe('ArticlePageComponent', () => {
     const placeholder = element.querySelector('.article-placeholder')!;
     expect(placeholder).not.toBeNull();
     expect(placeholder.getAttribute('aria-hidden')).toBe('true');
-    expect(element.querySelector('.article-stage')!.classList).not.toContain('settled');
+    expect(element.querySelector('article')!.classList).not.toContain('settled');
     expect(element.querySelector('.article-region')!.hasAttribute('inert')).toBe(true);
     expect(element.querySelector('app-loading-overlay')!.classList).not.toContain('shown');
   });
@@ -308,7 +307,8 @@ describe('ArticlePageComponent', () => {
     await new Promise((resolve) => setTimeout(resolve));
     rerender();
 
-    expect(element.querySelector('.article-stage')!.classList).toContain('settled');
+    expect(element.querySelector('article')!.classList).toContain('settled');
+    expect(element.querySelector('.article-placeholder')).toBeNull();
     expect(element.querySelector('.article-region')!.hasAttribute('inert')).toBe(false);
     expect(element.querySelector('article')!.hasAttribute('aria-busy')).toBe(false);
   });
@@ -321,11 +321,11 @@ describe('ArticlePageComponent', () => {
 
     await new Promise((resolve) => setTimeout(resolve));
     rerender();
-    expect(element.querySelector('.article-stage')!.classList).not.toContain('settled');
+    expect(element.querySelector('article')!.classList).not.toContain('settled');
 
     fixture.componentInstance.partsPending.set(false);
     rerender();
-    expect(element.querySelector('.article-stage')!.classList).toContain('settled');
+    expect(element.querySelector('article')!.classList).toContain('settled');
   });
 
   it('draws a lead block at the ratio the source expects', () => {

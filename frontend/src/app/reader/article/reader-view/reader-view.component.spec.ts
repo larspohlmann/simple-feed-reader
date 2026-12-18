@@ -1887,7 +1887,7 @@ describe('ReaderViewComponent', () => {
       (element.querySelector('.bar [aria-label="Reload article"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(reloadMock).toHaveBeenCalledWith(1);
-      expect(element.querySelector('.article-stage.settled')).toBeNull();
+      expect(element.querySelector('article.settled')).toBeNull();
 
       subject.next(aReaderArticle({ contentHtml: '<p>FRESH</p>' }));
       subject.complete();
@@ -1934,7 +1934,7 @@ describe('ReaderViewComponent', () => {
       (element.querySelector('.note-link') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(reloadMock).toHaveBeenCalledWith(1);
-      expect(element.querySelector('.article-stage.settled')).toBeNull();
+      expect(element.querySelector('article.settled')).toBeNull();
 
       subject.next(aReaderArticle({ contentHtml: '<p>FRESH</p>' }));
       subject.complete();
