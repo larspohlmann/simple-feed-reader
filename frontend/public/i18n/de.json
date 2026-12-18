@@ -1305,7 +1305,7 @@
       "phoneTerm": "Auf dem Handy",
       "phone": "Einfacher ist es, den Link zu kopieren und im Reader „Webseite öffnen“ → „Einfügen und öffnen“ zu nutzen.",
       "desktopTerm": "Desktop-Browser",
-      "desktop": "Zieh den Link oben in die Lesezeichenleiste. Ist die Leiste ausgeblendet, blende sie zuerst ein.",
+      "desktop": "Zieh einen der Links oben in die Lesezeichenleiste. Ist die Leiste ausgeblendet, blende sie zuerst ein.",
       "chromeAndroidTerm": "Chrome auf Android",
       "chromeAndroid": "Setz ein Lesezeichen auf eine beliebige Seite, bearbeite es und ersetze seine Adresse durch den kopierten Code. Zum Benutzen gibst du den Namen des Lesezeichens in die Adressleiste ein und tippst auf den Vorschlag.",
       "safariTerm": "Safari auf iPhone und iPad",
@@ -1313,7 +1313,7 @@
       "firefoxAndroidTerm": "Firefox für Android",
       "firefoxAndroid": "Führt Bookmarklets möglicherweise nicht aus. Nutze dort „Webseite öffnen“.",
       "signedOutTerm": "Abgemeldet",
-      "signedOut": "Du meldest dich zuerst an, danach öffnet sich die Seite.",
+      "signedOut": "Du meldest dich zuerst an, danach geht es weiter.",
       "blockedTerm": "Wenn sich nichts öffnet",
       "blocked": "Dein Browser hat den neuen Tab blockiert. Erlaube Pop-ups für die Seite, auf der du gerade bist."
     },

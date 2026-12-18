@@ -1,4 +1,4 @@
-import { ErrorHandler, Component, signal } from '@angular/core';
+import { Component, ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { buildBookmarkletCode } from './bookmarklet-code';
@@ -46,7 +46,6 @@ describe('BookmarkletHrefDirective', () => {
 
   it('refuses any other javascript: value', () => {
     const { fixture, anchor } = render();
-    handleError.mockReset();
     const before = anchor.getAttribute('href');
 
     fixture.componentInstance.code.set('javascript:alert(1)');

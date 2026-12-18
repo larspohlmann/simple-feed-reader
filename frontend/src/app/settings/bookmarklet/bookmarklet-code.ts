@@ -8,7 +8,7 @@ export function buildSubscribeAddress(baseUri: string): string {
   return new URL('?subscribe=', baseUri).href;
 }
 
-export function buildBookmarkletCode(openAddress: string): string {
-  const code = `${BOOKMARKLET_PREFIX}${JSON.stringify(openAddress)}+encodeURIComponent(location.href),"_blank","noopener"))`;
+export function buildBookmarkletCode(readerAddress: string): string {
+  const code = `${BOOKMARKLET_PREFIX}${JSON.stringify(readerAddress)}+encodeURIComponent(location.href),"_blank","noopener"))`;
   return code.replaceAll('%', '%25');
 }

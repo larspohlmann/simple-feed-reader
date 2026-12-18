@@ -1305,7 +1305,7 @@
       "phoneTerm": "En un teléfono",
       "phone": "Es más fácil copiar el enlace y usar «Abrir una página web» → «Pegar y abrir» en el lector.",
       "desktopTerm": "Navegadores de escritorio",
-      "desktop": "Arrastra el enlace de arriba a la barra de marcadores. Si la barra está oculta, muéstrala primero.",
+      "desktop": "Arrastra uno de los enlaces de arriba a la barra de marcadores. Si la barra está oculta, muéstrala primero.",
       "chromeAndroidTerm": "Chrome en Android",
       "chromeAndroid": "Guarda cualquier página como marcador, edítalo y sustituye su dirección por el código copiado. Para usarlo, escribe el nombre del marcador en la barra de direcciones y toca la sugerencia.",
       "safariTerm": "Safari en iPhone y iPad",
@@ -1313,7 +1313,7 @@
       "firefoxAndroidTerm": "Firefox para Android",
       "firefoxAndroid": "Puede que no ejecute bookmarklets. Usa allí «Abrir una página web».",
       "signedOutTerm": "Sin sesión iniciada",
-      "signedOut": "Primero inicias sesión y luego se abre la página.",
+      "signedOut": "Primero inicias sesión y luego continúa.",
       "blockedTerm": "Si no se abre nada",
       "blocked": "Tu navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para la página en la que estás."
     },

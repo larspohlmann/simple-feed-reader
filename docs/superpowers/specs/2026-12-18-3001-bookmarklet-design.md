@@ -37,6 +37,7 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
 ## Behaviour
 
 - **Settings section "Bookmarklet"** (icon `bookmark_add`, general group, after "Import and export").
+- **Two groups**, titled "Read the page" and "Find the page's feeds" (translated), each with its drag link and its code.
 - **Drag link.** A button-styled link labelled "Open in Feed Reader" (translated); its text becomes the bookmark's name.
   A click on it in settings does not run it: it shows a toast "Drag this link to your bookmarks bar".
 - **Second drag link** "Subscribe in Feed Reader" for discovery, in its own group with its own Copy. Distinct names
@@ -45,16 +46,18 @@ Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for 
   as the summary's copy).
 - **Explanations below the controls** (design-language rule for long explanations), one short entry per browser:
   - On a phone, first: "Open a web page" → "Paste and open" in the reader is easier.
-  - Desktop: drag the link to the bookmarks bar.
+  - Desktop: drag a link to the bookmarks bar.
   - Chrome on Android: save any bookmark, replace its address with the copied code, then type the bookmark's name in
     the address bar and tap the suggestion.
   - Safari on iPhone and iPad: save any bookmark, edit it, replace its address with the copied code.
   - Firefox for Android: may not run bookmarklets; use "Open a web page" there.
+  - Signed out: you sign in first, then the page opens.
+  - If nothing opens: the browser blocked the new tab; allow pop-ups for the page you are on.
 - Texts in en, de, fr, es.
 
 ## Design
 
-- **`buildBookmarkletCode(openAddress)`** (pure function, `settings/bookmarklet/`): returns
+- **`buildBookmarkletCode(readerAddress)`** (pure function, `settings/bookmarklet/`): returns
   `javascript:void(window.open(<JSON string of address>+encodeURIComponent(location.href),"_blank","noopener"))` with every `%` in the
   result written as `%25`, because a browser percent-decodes a `javascript:` URL before running it. `JSON.stringify`
   escapes quotes and backslashes; a subpath with percent-escapes survives the decode.

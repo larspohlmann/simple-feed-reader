@@ -1305,7 +1305,7 @@
       "phoneTerm": "Sur un téléphone",
       "phone": "Il est plus simple de copier le lien et d'utiliser « Ouvrir une page web » → « Coller et ouvrir » dans le lecteur.",
       "desktopTerm": "Navigateurs de bureau",
-      "desktop": "Faites glisser le lien ci-dessus vers la barre de favoris. Si la barre est masquée, affichez-la d'abord.",
+      "desktop": "Faites glisser un des liens ci-dessus vers la barre de favoris. Si la barre est masquée, affichez-la d'abord.",
       "chromeAndroidTerm": "Chrome sur Android",
       "chromeAndroid": "Ajoutez n'importe quelle page aux favoris, modifiez le favori et remplacez son adresse par le code copié. Pour l'utiliser, saisissez le nom du favori dans la barre d'adresse et touchez la suggestion.",
       "safariTerm": "Safari sur iPhone et iPad",
@@ -1313,7 +1313,7 @@
       "firefoxAndroidTerm": "Firefox pour Android",
       "firefoxAndroid": "Peut ne pas exécuter les bookmarklets. Utilisez-y « Ouvrir une page web ».",
       "signedOutTerm": "Déconnecté",
-      "signedOut": "Vous vous connectez d'abord, puis la page s'ouvre.",
+      "signedOut": "Vous vous connectez d'abord, puis cela continue.",
       "blockedTerm": "Si rien ne s'ouvre",
       "blocked": "Votre navigateur a bloqué le nouvel onglet. Autorisez les fenêtres pop-up pour la page que vous consultez."
     },

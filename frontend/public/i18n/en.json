@@ -1305,7 +1305,7 @@
       "phoneTerm": "On a phone",
       "phone": "Copying the link and using \"Open a web page\" → \"Paste and open\" in the reader is easier.",
       "desktopTerm": "Desktop browsers",
-      "desktop": "Drag the link above to the bookmarks bar. If the bar is hidden, show it first.",
+      "desktop": "Drag a link above to the bookmarks bar. If the bar is hidden, show it first.",
       "chromeAndroidTerm": "Chrome on Android",
       "chromeAndroid": "Bookmark any page, edit the bookmark and replace its address with the copied code. To use it, type the bookmark's name in the address bar and tap the suggestion.",
       "safariTerm": "Safari on iPhone and iPad",
@@ -1313,7 +1313,7 @@
       "firefoxAndroidTerm": "Firefox for Android",
       "firefoxAndroid": "May not run bookmarklets. Use \"Open a web page\" there.",
       "signedOutTerm": "Signed out",
-      "signedOut": "You sign in first, then the page opens.",
+      "signedOut": "You sign in first, then it continues.",
       "blockedTerm": "If nothing opens",
       "blocked": "Your browser blocked the new tab. Allow pop-ups for the page you are on."
     },
