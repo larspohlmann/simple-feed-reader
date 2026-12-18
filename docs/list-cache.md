@@ -52,7 +52,7 @@ the caller's pages with `#[ListCacheEffect]`; a router test fails until a new ro
 | `ReadState` | the listener, from the request (batch mark-read) | the entries' `isHidden`/`isViewed`; a body it cannot read records `ReaderWide` |
 | `RecordedByService` | the service that writes (`EntryStateUpdater`, `EntryReadMarker`, `MuteExemptionWrites`, likes, votes, shares, labels) | read states, or `ReaderWide` where a write can lift a mute |
 | `ReaderWide` | the listener | one change stored as `unclassified`, and the reader is marked dirty |
-| `Refresh` | the listener | nothing per entry: a slice that completes warms the reader's views, any other slice only marks the reader dirty |
+| `Refresh` | the listener | `ReaderWide` without a rebuild when the slice fetched or pruned anything, so the list the app reloads at once misses instead of serving the old page (#3028); a slice that completes then warms the reader's views, any other slice only marks the reader dirty |
 | `None` | nobody | nothing |
 
 A write with no declaration (`Undeclared`) records `ReaderWide`; so does a GET network sync of likes or votes that changed a
@@ -121,7 +121,8 @@ prunes it.
   write what the pages show, against the tick's own deadline.
 - **After a refresh:** a manual refresh whose last slice completes rebuilds all of that reader's opened views
   (`rebuildUser`) after the response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). Elsewhere,
-  and for slices that leave feeds due, it only marks the reader dirty.
+  and for slices that leave feeds due, it only marks the reader dirty. Until that rebuild lands, a slice that fetched
+  or pruned has already made the reader's pages miss, so a list read in between is filled from the database.
 
 A rebuild fills both orders of each view it rebuilds; a reader whose account is gone is forgotten instead. One
 query per run finds which of its readers still have an account.

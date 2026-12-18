@@ -42,6 +42,11 @@ final readonly class ReaderWrites
         $this->declaredWrites->recordStaleViews();
     }
 
+    public function recordStalePages(int $userId): void
+    {
+        $this->userChanges->recordReaderWide($userId);
+    }
+
     public function deferRebuild(int $userId): void
     {
         $this->marks->markUserDirty($userId);
