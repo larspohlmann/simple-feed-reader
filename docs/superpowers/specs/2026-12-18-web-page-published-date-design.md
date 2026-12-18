@@ -78,5 +78,4 @@ Unit tests for `PublicationDate`: each rule above (top-level, list, `@graph`; ne
 node naming the page wins; disagreeing nodes → meta fallback; agreeing nodes; meta only; zone-less; offset converted to
 UTC; date-only; lenient strings like `yesterday` rejected; pre-1990; beyond +14 h; within +14 h kept; invalid JSON
 skipped). An `ArticleExtractor`/`ArticlePageReader` test that a page stating a date yields `publishedAt` on the result,
-and a page without one yields none. A controller test (`SignedUrlReaderControllerTest`) that `POST /api/reader` answers the date
-for an ordinary page, and one (`SavePageControllerTest`) that keeping it stores the date.
+and a page without one yields none. The controller paths need no new test: both controllers run against a stubbed extractor, and #3010's `SavePageControllerTest::testAKeptVideoKeepsItsDateAndIsListedAsNew`, `ReaderJsonTest` and the response-shape check already cover a result's date reaching the answer and the kept article.
