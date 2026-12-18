@@ -65,6 +65,13 @@ describe('BookmarkletSectionComponent', () => {
     }
   });
 
+  it('names the bookmark with the link name alone', () => {
+    expect(links().map((link) => link.textContent?.trim())).toEqual([
+      'Open in Feed Reader',
+      'Subscribe in Feed Reader',
+    ]);
+  });
+
   it('does not run the bookmarklet on a click in settings', () => {
     const click = new MouseEvent('click', { cancelable: true, bubbles: true });
 

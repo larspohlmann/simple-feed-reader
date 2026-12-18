@@ -10,7 +10,6 @@
   @include glass-rim.filled(var(--surface-1), var(--border-strong), control);
 
   display: inline-flex;
-  gap: var(--space-1);
   align-items: center;
   height: var(--control-h);
   padding: 0 var(--space-4);
