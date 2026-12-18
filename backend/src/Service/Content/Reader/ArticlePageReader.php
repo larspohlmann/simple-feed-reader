@@ -25,6 +25,7 @@ final readonly class ArticlePageReader
         private SlideshowScanner $slideshowScanner,
         private TeaserPlayerScanner $teaserScanner,
         private PaywallSignals $paywall,
+        private PublicationDate $publicationDate,
     ) {
     }
 
@@ -45,6 +46,7 @@ final readonly class ArticlePageReader
             slideshows: $this->slideshowScanner->scan($normalized),
             teasers: $this->teaserScanner->scan($normalized, $page->finalUrl),
             preview: DeclaredPreview::fromDocument($rawPage->document, $page->finalUrl, $page->finalUrl),
+            publishedAt: $this->publicationDate->findPublishedAt($rawPage->document, $page->finalUrl),
         );
     }
 }

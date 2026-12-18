@@ -64,4 +64,14 @@ final class JsonLdTest extends TestCase
 
         self::assertSame([$block, $block['@graph'], $article, $article['video'], $page], $nodes);
     }
+
+    public function testANodeHasATypeItDeclaresAloneOrInAList(): void
+    {
+        self::assertTrue(JsonLd::hasType(['@type' => 'NewsArticle'], 'Article', 'NewsArticle'));
+        self::assertTrue(JsonLd::hasType(['@type' => ['WebPage', 'Article']], 'Article'));
+        self::assertFalse(JsonLd::hasType(['@type' => 'WebPage'], 'Article'));
+        self::assertFalse(JsonLd::hasType(['@type' => [['Article']]], 'Article'));
+        self::assertFalse(JsonLd::hasType(['@type' => 7], 'Article'));
+        self::assertFalse(JsonLd::hasType([], 'Article'));
+    }
 }

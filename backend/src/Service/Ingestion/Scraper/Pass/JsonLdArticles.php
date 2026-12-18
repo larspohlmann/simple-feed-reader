@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Ingestion\Scraper\Pass;
 
+use App\Service\Foundation\Html\Support\JsonLd;
 use App\Service\Ingestion\Parser\Support\DateParser;
 use App\Service\Ingestion\Scraper\Model\ScrapedItemModel;
 use App\Service\Ingestion\Scraper\Support\TextNormalizer;
@@ -48,13 +49,13 @@ final class JsonLdArticles
 
             return;
         }
-        if ($this->hasType($node, 'ItemList')) {
+        if (JsonLd::hasType($node, 'ItemList')) {
             $elements = $node['itemListElement'] ?? null;
             $this->collectListItems(\is_array($elements) ? $elements : []);
 
             return;
         }
-        if ($this->hasType($node, ...self::ARTICLE_TYPES)) {
+        if (JsonLd::hasType($node, ...self::ARTICLE_TYPES)) {
             $this->add($node);
         }
     }
@@ -114,18 +115,6 @@ final class JsonLdArticles
         if ($item !== null) {
             $this->items[] = $item;
         }
-    }
-
-    /** @param array<mixed> $node */
-    private function hasType(array $node, string ...$types): bool
-    {
-        $declared = $node['@type'] ?? null;
-        $declared = \is_string($declared) ? [$declared] : $declared;
-        if (!\is_array($declared)) {
-            return false;
-        }
-
-        return array_intersect($types, array_filter($declared, \is_string(...))) !== [];
     }
 
     /** @param array<mixed> $node */

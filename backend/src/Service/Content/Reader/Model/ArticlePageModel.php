@@ -26,6 +26,7 @@ final readonly class ArticlePageModel
         public array $slideshows,
         public array $teasers,
         public PagePreviewModel $preview,
+        public ?\DateTimeImmutable $publishedAt,
     ) {
     }
 }
