@@ -413,7 +413,7 @@ describe('MutedTermsSectionComponent', () => {
       await openTab('account');
 
       expect(titles()).toEqual(['x@y.z', 'w@y.z']);
-      expect(chipText('name')).toBe('Name Z–A');
+      expect(chipVisibleText('name')).toBe('Name Z–A');
     });
 
     it('shows no sort bar for fewer than two terms', async () => {
