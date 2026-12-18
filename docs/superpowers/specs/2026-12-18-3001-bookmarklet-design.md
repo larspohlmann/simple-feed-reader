@@ -40,8 +40,10 @@ history.
   `javascript:void(location.href=<JSON string of openAddress>+encodeURIComponent(location.href))` with every `%` in the
   result written as `%25`, because a browser percent-decodes a `javascript:` URL before running it. `JSON.stringify`
   escapes quotes and backslashes; a subpath with percent-escapes survives the decode.
-- **The open address** is `new URL('?open=', document.baseURI)`: the base `<base href>` carries the subpath
-  (`/reader/` on Strato).
+- **The open address** is `new URL('?open=', document.baseURI)`, computed in the browser, never from server config:
+  an install reached through Tailscale, a Cloudflare tunnel or a LAN name gets a bookmarklet for the host the settings
+  page was opened on, and `<base href>` carries the subpath (`/reader/` on Strato). A user who reaches the install under
+  two hosts gets the one they made the bookmarklet from.
 - **The narrow sanitizer bypass.** Angular rewrites a bound `javascript:` href to `unsafe:javascript:`. A directive
   `[appBookmarkletHref]` sets the attribute through `Renderer2.setAttribute` and accepts only a value that starts with
   `javascript:void(location.href=`, throwing otherwise, so it cannot become a general bypass. `DomSanitizer` is banned by
