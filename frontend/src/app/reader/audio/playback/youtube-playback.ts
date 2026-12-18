@@ -5,6 +5,7 @@ import {
   playerInfoOf,
   playerMessageOf,
   PlayerMessage,
+  recordOf,
   YOUTUBE_PLAYER_ORIGIN,
 } from '../../media/youtube-player-protocol';
 import { youTubeVideoId } from '../embed-media';
@@ -19,6 +20,8 @@ const AUTOPLAY_BLOCKED = 'onAutoplayBlocked';
 
 /** Plays a YouTube video's sound through its iframe API in the hidden frame (#1815). */
 export class YouTubePlayback extends FramePlayback {
+  private awaitedVideoId: string | null = null;
+
   constructor(host: HTMLElement) {
     super(host, YOUTUBE_PLAYER_ORIGIN, 'YouTube');
   }
@@ -34,7 +37,17 @@ export class YouTubePlayback extends FramePlayback {
     this.post(LISTENING);
   }
 
+  protected override cueInPlace(url: string): boolean {
+    this.awaitedVideoId = null;
+    const videoId = youTubeVideoId(url);
+    if (videoId === null) return false;
+    this.awaitedVideoId = videoId;
+    this.command('cueVideoById', [{ videoId }]);
+    return true;
+  }
+
   protected override becameReady(): void {
+    this.awaitedVideoId = null;
     this.command('addEventListener', [AUTOPLAY_BLOCKED]);
     super.becameReady();
   }
@@ -45,7 +58,7 @@ export class YouTubePlayback extends FramePlayback {
 
   protected readMessage(data: unknown): void {
     const message = playerMessageOf(data);
-    if (message === null) return;
+    if (message === null || this.isOutgoingVideo(message)) return;
     switch (message['event']) {
       case 'infoDelivery':
       case 'initialDelivery':
@@ -80,6 +93,17 @@ export class YouTubePlayback extends FramePlayback {
 
   protected override applyRate(): void {
     this.command('setPlaybackRate', [this.playbackRate]);
+  }
+
+  private isOutgoingVideo(message: PlayerMessage): boolean {
+    if (this.awaitedVideoId === null) return false;
+    const event = message['event'];
+    if (event === 'onError' || event === AUTOPLAY_BLOCKED) return false;
+    const isDelivery = event === 'infoDelivery' || event === 'initialDelivery';
+    const videoId = recordOf(playerInfoOf(message)['videoData'])?.['video_id'];
+    if (!isDelivery || videoId !== this.awaitedVideoId) return true;
+    this.awaitedVideoId = null;
+    return false;
   }
 
   private readInfo(info: PlayerMessage): void {
