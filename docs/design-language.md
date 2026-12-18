@@ -1722,7 +1722,8 @@ title instead of riding a lead.
 
 The RSS mark, animating, as the app's loading indicator. Used for a fetch whose
 result is not a list — a list should show `<app-skeleton>` instead, so the
-layout does not jump when rows arrive.
+layout does not jump when rows arrive. An article page shows pulse placeholders,
+not the spinner (#3029).
 
 | Input | Type | Default |
 |---|---|---|
@@ -1782,14 +1783,17 @@ pulse animation is disabled under `prefers-reduced-motion`.
 
 The pulse is the app's one loading idiom. It lives in `theme/_loading-pulse.scss`, so
 anything else that is still loading pulses the same way. The link-card placeholder
-of a link share still being completed (#1502) is the second user.
+of a link share still being completed (#1502) is the second user, the article page's
+placeholders (#3029) the third.
 
 The pulse fills with a tint of `--text-primary` rather than a surface token, so
 the rows read on the page, on a card and inside an `<app-overlay-panel>` alike
 (#1623). A dialog needs no wrapper around the skeleton.
 
 **Not for:** a non-list fetch — use `<app-spinner>`, which does not pretend to
-know the shape of what is coming.
+know the shape of what is coming. An article load is the exception: its shape (title,
+lead image, text) is known, so `<app-article-page>` draws its own pulse placeholders
+and fades the first screen in once it has settled (#3029).
 
 **Controls whose state loads after the row** (favorite, keep, label, like, vote;
 #2779): dimmed (`opacity: 0.35`, the `.ib:disabled` idiom), `disabled` and

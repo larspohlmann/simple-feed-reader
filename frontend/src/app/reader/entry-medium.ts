@@ -11,7 +11,7 @@ export interface EntryMediumDto {
   animated?: boolean;
 }
 
-const UNKNOWN_RATIO = 16 / 9;
+export const UNKNOWN_RATIO = 16 / 9;
 
 /** The most media a post shows: what Bluesky and Mastodon attach, and what `app-post-media` lays out. */
 export const MAX_SHARED_MEDIA = 4;
@@ -22,8 +22,12 @@ export function withoutPosters(media: EntryMediumDto[]): EntryMediumDto[] {
   return media.filter((medium) => medium.kind === 'video' || !posters.has(medium.url));
 }
 
+export function declaredRatio(width?: number | null, height?: number | null): number {
+  return width && height && width > 0 && height > 0 ? width / height : UNKNOWN_RATIO;
+}
+
 export function mediumRatio(medium: EntryMediumDto): number {
-  return medium.width && medium.height ? medium.width / medium.height : UNKNOWN_RATIO;
+  return declaredRatio(medium.width, medium.height);
 }
 
 export function entryMediumRatio(entry: EntryDto, medium: EntryMediumDto): number {

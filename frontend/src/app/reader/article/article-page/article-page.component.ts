@@ -38,6 +38,7 @@ import { TocEntry, collectToc } from '../reading/reading-toc';
 import { estimateReadingMinutes } from '../decorators/reading-time';
 import { ARTICLE_PAGE_SOURCE, type ArticlePageBody } from './article-page-source';
 import { ArticlePageSlotDirective, ArticlePageSlotName } from './article-page-slot.directive';
+import { ArticleSettle } from './article-settle';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { isHttpUrl } from '../../../shared/url-host';
 import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
@@ -52,6 +53,27 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
     left.html === right.html && left.pageUrl === right.pageUrl && left.network === right.network
   );
 }
+
+interface PlaceholderBlock {
+  readonly kind: 'paragraph' | 'heading';
+  readonly lines: readonly number[];
+  readonly lastLineWidth: string;
+}
+
+function placeholderBlock(
+  kind: PlaceholderBlock['kind'],
+  lineCount: number,
+  lastLineWidth: string,
+): PlaceholderBlock {
+  return { kind, lines: Array.from({ length: lineCount }, (_, index) => index), lastLineWidth };
+}
+
+const PLACEHOLDER_SHAPE: readonly PlaceholderBlock[] = [
+  placeholderBlock('paragraph', 4, '70%'),
+  placeholderBlock('paragraph', 5, '45%'),
+  placeholderBlock('heading', 1, '55%'),
+  placeholderBlock('paragraph', 4, '80%'),
+];
 
 /** Where an article page's back button returns: the article it was opened from, or the list. */
 export type ArticleReturn = 'article' | 'list';
@@ -96,6 +118,8 @@ export class ArticlePageComponent {
   readonly trailing = input<readonly TrailingPart[]>([]);
   /** Lays the loading overlay over the page without taking its body away. */
   readonly busy = input(false);
+  /** Holds the placeholders while the view's own parts below the byline still load. */
+  readonly partsPending = input(false);
 
   readonly openOriginal = output<void>();
   readonly back = output<void>();
@@ -122,6 +146,7 @@ export class ArticlePageComponent {
   private readonly content = computed(() => this.articleContent()?.element);
   private readonly leadImage = viewChild<ElementRef<HTMLImageElement>>('leadImage');
   private readonly titleHeading = viewChild<ElementRef<HTMLElement>>('titleHeading');
+  private readonly region = viewChild<ElementRef<HTMLElement>>('region');
   private readonly layer = viewChild(ArticleLayerComponent);
   private readonly scroller = computed(() => this.layer()?.scroller());
 
@@ -140,6 +165,16 @@ export class ArticlePageComponent {
   protected readonly readingMinutes = computed(() =>
     estimateReadingMinutes(this.body()?.html ?? ''),
   );
+
+  protected readonly settle = new ArticleSettle({
+    key: this.source.key,
+    loading: this.source.loading,
+    expectsBody: computed(() => this.body() !== null),
+    region: computed(() => this.region()?.nativeElement),
+    partsPending: this.partsPending,
+  });
+  protected readonly hiddenUntilSettled = computed(() => (this.settle.settled() ? null : ''));
+  protected readonly placeholderShape = PLACEHOLDER_SHAPE;
 
   constructor() {
     this.restore.connect(this.scroller);
@@ -192,6 +227,7 @@ export class ArticlePageComponent {
     this.scope.refresh();
     // Runs on the original render and again when the reader content swaps in.
     this.restore.reseat();
+    this.settle.markDecorated();
   }
 
   protected onScroll(scrollTop: number): void {

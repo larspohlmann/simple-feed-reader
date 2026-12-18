@@ -1887,12 +1887,11 @@ describe('ReaderViewComponent', () => {
       (element.querySelector('.bar [aria-label="Reload article"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(reloadMock).toHaveBeenCalledWith(1);
-      expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
+      expect(element.querySelector('article.settled')).toBeNull();
 
       subject.next(aReaderArticle({ contentHtml: '<p>FRESH</p>' }));
       subject.complete();
       fixture.detectChanges();
-      expect(element.querySelector('app-loading-overlay.shown')).toBeNull();
       expect(element.querySelector('.content')!.innerHTML).toContain('FRESH');
     });
 
@@ -1935,7 +1934,7 @@ describe('ReaderViewComponent', () => {
       (element.querySelector('.note-link') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(reloadMock).toHaveBeenCalledWith(1);
-      expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
+      expect(element.querySelector('article.settled')).toBeNull();
 
       subject.next(aReaderArticle({ contentHtml: '<p>FRESH</p>' }));
       subject.complete();
@@ -2149,12 +2148,11 @@ describe('ReaderViewComponent', () => {
     expect(element.querySelector('.content')!.innerHTML).toContain('Body');
   });
 
-  it('shows a loading indicator while extraction is pending', () => {
+  it('shows placeholders while extraction is pending', () => {
     loadMock.mockReturnValue(new Subject<ReaderContent>());
     const element = mount(entry()).nativeElement as HTMLElement;
-    expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
+    expect(element.querySelector('.article-placeholder')).not.toBeNull();
     expect(element.querySelector('.content')).toBeNull();
-    // The overlay is decorative, so the article carries the busy state instead.
     expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
   });
 
@@ -2951,19 +2949,19 @@ describe('ReaderViewComponent', () => {
   });
 
   describe('feed body from the store (#1100)', () => {
-    it('shows the summary at once, before the body arrives, with no spinner over it', () => {
+    it('holds the placeholders, not the summary, while the body it shows loads (#3029)', () => {
       fakeBody.setLoading(1);
       const element = mount(entry({ summary: 'The summary text' })).nativeElement as HTMLElement;
 
-      expect(element.querySelector('.content')!.textContent).toContain('The summary text');
+      expect(element.querySelector('.article-placeholder')).not.toBeNull();
+      expect(element.querySelector('.content')).toBeNull();
       expect(element.querySelector('app-loading-overlay.shown')).toBeNull();
     });
 
-    it('replaces the summary with the body once it arrives', () => {
+    it('shows the body once it arrives', () => {
       fakeBody.setLoading(1);
       const fixture = mount(entry({ summary: 'The summary text' }));
       const element = fixture.nativeElement as HTMLElement;
-      expect(element.querySelector('.content')!.textContent).toContain('The summary text');
 
       fakeBody.seed(1, '<p>The full body</p>');
       fixture.detectChanges();
