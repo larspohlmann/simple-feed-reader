@@ -24,9 +24,9 @@ class OtherRef {
   readonly closed = new Subject<void>();
 }
 
-function mount() {
+function mount(before: unknown[] = []) {
   const own = {};
-  const openDialogs: unknown[] = [own];
+  const openDialogs: unknown[] = [...before];
   const afterOpened = new Subject<unknown>();
   TestBed.configureTestingModule({
     providers: [
@@ -39,7 +39,12 @@ function mount() {
   const root: HTMLElement = fixture.nativeElement.querySelector('.scroller');
   const slot: HTMLElement = fixture.nativeElement.querySelector('.slot');
   const shown = () => !!document.body.querySelector('.hidden-playback.shown');
-  return { fixture, root, slot, shown, openDialogs, afterOpened };
+  const open = () => {
+    openDialogs.push(own);
+    afterOpened.next(own);
+    fixture.detectChanges();
+  };
+  return { fixture, root, slot, shown, openDialogs, afterOpened, open };
 }
 
 describe('PlaybackVideoSlotDirective', () => {
@@ -50,7 +55,8 @@ describe('PlaybackVideoSlotDirective', () => {
   });
 
   it('shows the host once ready and fully visible', () => {
-    const { fixture, root, slot, shown } = mount();
+    const { fixture, root, slot, shown, open } = mount();
+    open();
     expect(shown()).toBe(false);
 
     MockIntersectionObserver.report(slot, 1);
@@ -61,7 +67,8 @@ describe('PlaybackVideoSlotDirective', () => {
   });
 
   it('keeps the host hidden until ready', () => {
-    const { fixture, slot, shown } = mount();
+    const { fixture, slot, shown, open } = mount();
+    open();
     fixture.componentInstance.ready.set(false);
     MockIntersectionObserver.report(slot, 1);
     fixture.detectChanges();
@@ -70,7 +77,8 @@ describe('PlaybackVideoSlotDirective', () => {
   });
 
   it('steps back while the slot is partly scrolled out', () => {
-    const { fixture, slot, shown } = mount();
+    const { fixture, slot, shown, open } = mount();
+    open();
     MockIntersectionObserver.report(slot, 0.6);
     fixture.detectChanges();
     expect(shown()).toBe(false);
@@ -81,7 +89,8 @@ describe('PlaybackVideoSlotDirective', () => {
   });
 
   it('steps back while a later dialog is open', () => {
-    const { fixture, slot, shown, openDialogs, afterOpened } = mount();
+    const { fixture, slot, shown, openDialogs, afterOpened, open } = mount();
+    open();
     MockIntersectionObserver.report(slot, 1);
     fixture.detectChanges();
     const later = new OtherRef();
@@ -97,8 +106,29 @@ describe('PlaybackVideoSlotDirective', () => {
     expect(shown()).toBe(true);
   });
 
+  it('waits for its own dialog to be announced before it counts as on top', () => {
+    const { fixture, slot, shown, open } = mount();
+    MockIntersectionObserver.report(slot, 1);
+    fixture.detectChanges();
+    expect(shown()).toBe(false);
+
+    open();
+
+    expect(shown()).toBe(true);
+  });
+
+  it('shows over a player that opened on top of an earlier dialog', () => {
+    const { fixture, slot, shown, open } = mount([new OtherRef()]);
+    open();
+    MockIntersectionObserver.report(slot, 1);
+    fixture.detectChanges();
+
+    expect(shown()).toBe(true);
+  });
+
   it('hides the host when destroyed and lets go of the observer', () => {
-    const { fixture, slot, shown } = mount();
+    const { fixture, slot, shown, open } = mount();
+    open();
     MockIntersectionObserver.report(slot, 1);
     fixture.detectChanges();
     expect(shown()).toBe(true);
