@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { RefreshActions } from './refresh-actions.service';
 
@@ -9,6 +10,7 @@ export class SubscribeRequest {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly refresh = inject(RefreshActions);
+  private readonly auth = inject(AuthService);
 
   private readonly queryParameters = injectQueryParameters();
   private readonly requestedUrl = computed(() => this.queryParameters().get('subscribe'));
@@ -16,7 +18,7 @@ export class SubscribeRequest {
   constructor() {
     effect(() => {
       const url = this.requestedUrl();
-      if (url === null) return;
+      if (url === null || this.auth.user() === null) return;
       untracked(() => this.discover(url));
     });
   }
