@@ -1340,14 +1340,16 @@
       "shortcut": {
         "title": "Compartir con un atajo",
         "intro": "Crea este atajo con los pasos de abajo. Cuando compartas una página con él, el lector te pregunta si quieres leerla o buscar sus feeds.",
+        "video": "Mira todos los pasos en un minuto",
+        "videoLabel": "Vídeo: crear el atajo y compartir una página con él",
         "step": {
           "rename": "En la app Atajos, toca +. Toca la flecha junto a «Nuevo atajo» y elige «Renombrar».",
           "name": "Escribe el nombre del atajo de arriba y toca ✓.",
           "encode": "Busca «Codificar con URL» y tócalo.",
           "details": "Toca ⓘ en la barra de abajo. Activa «Mostrar al compartir» y toca ✓.",
           "input": "Arriba, toca «Apps y 18 más» y luego «Borrar». Activa solo «Direcciones URL» y toca ✓.",
-          "variable": "En «Codificar con URL», toca «Texto». Toca «Seleccionar variable» y luego «Entrada de atajo».",
-          "text": "Busca «Texto» y tócalo. Pega la dirección del atajo de arriba y luego toca «Texto codificado con URL» encima del teclado.",
+          "variable": "En «Codificar con URL», toca «Texto» y luego «Seleccionar variable». Toca la «Entrada de atajo» azul entre los dos bloques y luego ✓ en el teclado.",
+          "text": "Busca «Texto» y tócalo. Aparece un nuevo bloque «Texto» con un campo vacío: tócalo, pega la dirección del atajo de arriba y luego toca «Texto codificado con URL» encima del teclado.",
           "open": "Busca «Abrir direcciones URL» y tócalo. El atajo está listo.",
           "share": "Para usarlo, abre una página en Safari, toca ⋯ y luego «Compartir».",
           "pick": "Toca «Ver más» y elige tu atajo al final de la lista."

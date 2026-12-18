@@ -10,3 +10,24 @@
   font-size: var(--fs-sm);
   line-height: var(--lh-normal);
 }
+
+.tutorial-video {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x) 0;
+}
+
+.tutorial-video video {
+  display: block;
+  width: 14rem;
+  height: auto;
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+
+.tutorial-video figcaption {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}

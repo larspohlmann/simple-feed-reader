@@ -1340,14 +1340,16 @@
       "shortcut": {
         "title": "Mit einem Kurzbefehl teilen",
         "intro": "Lege diesen Kurzbefehl mit den Schritten unten an. Teilst du damit eine Seite, fragt der Reader, ob du sie lesen oder ihre Feeds finden willst.",
+        "video": "Alle Schritte in einer Minute ansehen",
+        "videoLabel": "Video: den Kurzbefehl erstellen und damit eine Seite teilen",
         "step": {
           "rename": "Tippe in der App Kurzbefehle auf +. Tippe auf den Pfeil neben „Neuer Kurzbefehl“ und wähle „Umbenennen“.",
           "name": "Gib den Namen des Kurzbefehls von oben ein und tippe auf ✓.",
           "encode": "Suche nach „URL codieren“ und tippe darauf.",
           "details": "Tippe in der Leiste unten auf ⓘ. Aktiviere „Im Share-Sheet anzeigen“ und tippe auf ✓.",
           "input": "Tippe oben auf „Apps und 18 weitere“, dann auf „Entfernen“. Aktiviere nur „URLs“ und tippe auf ✓.",
-          "variable": "Tippe in „URL codieren“ auf „Text“. Tippe auf „Variable auswählen“, dann auf „Kurzbefehleingabe“.",
-          "text": "Suche nach „Text“ und tippe darauf. Setze die Adresse des Kurzbefehls von oben ein und tippe dann über der Tastatur auf „Text der codierten URL“.",
+          "variable": "Tippe in „URL codieren“ auf „Text“, dann auf „Variable auswählen“. Tippe auf das blaue „Kurzbefehleingabe“ zwischen den beiden Blöcken, dann auf ✓ auf der Tastatur.",
+          "text": "Suche nach „Text“ und tippe darauf. Ein neuer Block „Text“ mit leerem Feld erscheint: Tippe hinein, setze die Adresse des Kurzbefehls von oben ein und tippe dann über der Tastatur auf „Text der codierten URL“.",
           "open": "Suche nach „URLs öffnen“ und tippe darauf. Der Kurzbefehl ist fertig.",
           "share": "Zum Benutzen öffnest du eine Seite in Safari und tippst auf ⋯, dann auf „Teilen“.",
           "pick": "Tippe auf „Mehr anzeigen“ und wähle ganz unten deinen Kurzbefehl."

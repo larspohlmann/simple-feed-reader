@@ -32,6 +32,21 @@
         </app-button>
       </div>
     </app-settings-row>
+    <figure class="tutorial-video">
+      <video
+        controls
+        muted
+        playsinline
+        preload="none"
+        poster="send-to-reader/shortcut-tutorial-poster.webp"
+        width="480"
+        height="1156"
+        [attr.aria-label]="'settings.sendToReader.shortcut.videoLabel' | transloco"
+      >
+        <source src="send-to-reader/shortcut-tutorial.mp4" type="video/mp4" />
+      </video>
+      <figcaption>{{ 'settings.sendToReader.shortcut.video' | transloco }}</figcaption>
+    </figure>
     <app-illustrated-steps [steps]="steps" />
     <dl class="explanation">
       <dt>{{ 'settings.sendToReader.shortcut.safariLoginTerm' | transloco }}</dt>
