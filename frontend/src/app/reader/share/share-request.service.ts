@@ -21,16 +21,23 @@ export class ShareRequest {
   private readonly i18n = inject(TranslocoService);
 
   private readonly queryParameters = injectQueryParameters();
-  private readonly sharedFields = computed<SharedFields>(() => ({
-    url: this.queryParameters().get('share_url'),
-    text: this.queryParameters().get('share_text'),
-    title: this.queryParameters().get('share_title'),
-  }));
+  private readonly signedIn = computed(() => this.auth.user() !== null);
+  private readonly sharedFields = computed<SharedFields>(
+    () => ({
+      url: this.queryParameters().get('share_url'),
+      text: this.queryParameters().get('share_text'),
+      title: this.queryParameters().get('share_title'),
+    }),
+    {
+      equal: (left, right) =>
+        left.url === right.url && left.text === right.text && left.title === right.title,
+    },
+  );
 
   constructor() {
     effect(() => {
       const fields = this.sharedFields();
-      if (isEmpty(fields) || this.auth.user() === null) return;
+      if (isEmpty(fields) || !this.signedIn()) return;
       untracked(() => this.receive(fields));
     });
   }

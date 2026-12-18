@@ -139,4 +139,23 @@ describe('ShareRequest', () => {
     );
     expect(path()).toBe('?tag=3');
   });
+
+  it('opens the dialog once while the share is still in the address', async () => {
+    navigate.mockResolvedValue(true);
+    await visit(SHARED_TEXT);
+
+    user.set({ id: 1 } as CurrentUser);
+    await settle();
+
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the dialog once when an unrelated parameter joins the share', async () => {
+    navigate.mockResolvedValue(true);
+    await visit(SHARED_TEXT);
+
+    await visit(`${SHARED_TEXT}&sort=new`);
+
+    expect(open).toHaveBeenCalledTimes(1);
+  });
 });
