@@ -596,6 +596,15 @@ final class FeedDiscoveryTest extends KernelTestCase
         self::assertNotContains(self::HOME_URL . '.rss', $fetcher->fetchedUrls);
     }
 
+    public function testAHomePageIsProbedOnlyOnce(): void
+    {
+        $fetcher = $this->fetcherReturning(self::HOME_URL, self::HOME_URL, self::FEEDLESS_PAGE);
+
+        $this->discovery($fetcher)->discover(self::HOME_URL, ScrapeFallback::Enabled);
+
+        self::assertCount(1, array_keys($fetcher->fetchedUrls, self::HOME_URL . 'feed', true));
+    }
+
     public function testARationingHomePageEndsDiscovery(): void
     {
         $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);

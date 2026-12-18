@@ -276,7 +276,7 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
             return null;
         }
 
-        return $this->probedFeed($origin . '/');
+        return $this->probedFeed($origin);
     }
 
     /**
