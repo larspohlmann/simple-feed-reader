@@ -1,4 +1,4 @@
-import { APIRequestContext, Page, expect, test } from '@playwright/test';
+import { APIRequestContext, Page, expect as playwrightExpect, test } from '@playwright/test';
 import type { RefreshReport } from '../src/app/reader/models';
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from './support/auth';
 
@@ -25,14 +25,12 @@ const MAILPIT_API = process.env['E2E_MAILPIT_API'] ?? 'http://localhost:8025/api
 /** A password comfortably over the 12-char minimum the register form enforces. */
 const PASSWORD = 'onboarding-e2e-password-123';
 
-/** Playwright's default 5s expect budget is too tight for the real, backend-heavy
- *  steps of this flow — sign-in (a login POST plus a client navigation) under CI
- *  cold-start load, and subscribing a whole picker selection against the
- *  instrumented dev stack. Both took longer than 5s and failed navigation
- *  assertions that had nothing to do with the code under test (#1061). The
- *  assertions still auto-retry, so a wider ceiling only costs time on a real
- *  failure. */
-const NAV_TIMEOUT = 15_000;
+/** Every step here waits on the real backend, whose reader boot alone fans out a dozen calls that
+ *  queue behind the other workers' specs for 15 s and more (#1061, #3008). */
+const BACKEND_TIMEOUT = 30_000;
+const expect = playwrightExpect.configure({ timeout: BACKEND_TIMEOUT });
+
+test.beforeEach(() => test.slow());
 
 /** A fresh catalog's first sweep fetches every picked feed from the internet, heavy work on a shared CI
  *  stack while other specs run (#2815). This spec asserts no feed content, so the sweep is stubbed. */
@@ -146,7 +144,7 @@ async function registerAndVerify(page: Page): Promise<void> {
   // reason that has nothing to do with onboarding.
   const registerResponse = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/auth/register',
-    { timeout: 30_000 },
+    { timeout: BACKEND_TIMEOUT },
   );
   await page.getByRole('button', { name: 'Create account' }).click();
   const response = await registerResponse;
@@ -157,7 +155,7 @@ async function registerAndVerify(page: Page): Promise<void> {
 
   const confirmation = page.locator('p.ok');
   const registerError = page.getByRole('alert');
-  await expect(confirmation.or(registerError)).toBeVisible({ timeout: 20_000 });
+  await expect(confirmation.or(registerError)).toBeVisible();
   test.skip(
     !(await confirmation.isVisible()),
     'registration did not complete (ALTCHA or validation) — cannot reach onboarding',
@@ -176,7 +174,7 @@ async function registerAndVerify(page: Page): Promise<void> {
     const verifyUrl = await fetchVerificationUrl(request, email);
     test.skip(!verifyUrl, 'confirmation email never arrived in Mailpit');
     await page.goto(verifyUrl!);
-    await expect(page.getByText(/Your email is confirmed/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Your email is confirmed/i)).toBeVisible();
   }
 
   // --- Approve, so the account may sign in. Needs the seeded admin, but only
@@ -200,7 +198,7 @@ async function registerAndVerify(page: Page): Promise<void> {
   // (`/`) or, once the catalog resolves, the picker (`/discover`) — either means
   // signed in — so sign-in latency stops being charged to the caller's
   // onboarding-redirect assertion (#1061).
-  await page.waitForURL(/\/(discover)?$/, { timeout: NAV_TIMEOUT });
+  await page.waitForURL(/\/(discover)?$/, { timeout: BACKEND_TIMEOUT });
 }
 
 async function dismissPasskeyOffer(page: Page): Promise<void> {
@@ -218,7 +216,7 @@ test('a new user is sent to the picker and lands in a reader with their tags', a
   await page.route('**/api/refresh**', (route) => route.fulfill({ json: SWEEP_DONE }));
   await registerAndVerify(page);
 
-  await expect(page).toHaveURL(/\/discover$/, { timeout: NAV_TIMEOUT });
+  await expect(page).toHaveURL(/\/discover$/);
 
   const technology = page.getByRole('group', { name: 'Technology' });
   await technology.getByRole('button', { name: 'Select all' }).click();
@@ -228,7 +226,7 @@ test('a new user is sent to the picker and lands in a reader with their tags', a
 
   await page.getByTestId('subscribe').click();
 
-  await expect(page).toHaveURL(/\/$/, { timeout: NAV_TIMEOUT });
+  await expect(page).toHaveURL(/\/$/);
   await dismissPasskeyOffer(page);
   // Scope to the sidebar: once the post-onboarding sweep lands, "Technology" and
   // "Science" also appear as entry tag-pills, and the sidebar link's own name
@@ -241,7 +239,7 @@ test('a new user is sent to the picker and lands in a reader with their tags', a
 
 test('skipping goes to the reader and leaves a way back', async ({ page }) => {
   await registerAndVerify(page);
-  await expect(page).toHaveURL(/\/discover$/, { timeout: NAV_TIMEOUT });
+  await expect(page).toHaveURL(/\/discover$/);
 
   await page.getByRole('button', { name: 'Skip for now' }).click();
 
