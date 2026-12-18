@@ -2,6 +2,7 @@ import {
   DestroyRef,
   ElementRef,
   Injectable,
+  NgZone,
   Signal,
   computed,
   effect,
@@ -18,11 +19,14 @@ import {
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { prefersReducedMotion } from '../../../core/reduced-motion';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { observeResize } from '../../../shared/observe-resize';
 
 /** How far the rubber-banded overscroll pull may travel. */
 const MAX_PULL = 160;
 /** Slide-out/return animation before the list takes over. */
 const LEAVE_ANIM_MS = 220;
+/** Past this area a sliding layer's backing store makes iOS end the page process (#3025). */
+const MAX_SLIDING_AREA_PX = 375 * 40_000;
 
 /** How far the frame travels to leave the screen, rightward or upward. */
 const offscreenRight = (): number => (typeof window !== 'undefined' ? window.innerWidth : 999);
@@ -62,6 +66,8 @@ export class ArticleGestures {
   private readonly snapping = signal(false);
   private readonly leavingState = signal(false);
   readonly leaving = this.leavingState.asReadonly();
+  private readonly tooLongToSlideState = signal(false);
+  readonly tooLongToSlide = this.tooLongToSlideState.asReadonly();
   private touchStartX = 0;
   private touchStartY = 0;
   private touchDx = 0;
@@ -85,14 +91,16 @@ export class ArticleGestures {
   private readonly moving = computed(
     () => this.dragX() !== 0 || this.dragY() !== 0 || this.pull() !== 0,
   );
+  private readonly slides = computed(() => !this.reduceMotion && !this.tooLongToSlide());
   readonly snapTransition = computed(() =>
-    !this.reduceMotion && this.snapping() ? `transform ${LEAVE_ANIM_MS}ms ease-out` : 'none',
+    this.slides() && this.snapping() ? `transform ${LEAVE_ANIM_MS}ms ease-out` : 'none',
   );
   readonly pulling = computed(() => this.pull() > 0);
   readonly pullArmed = computed(() => overscrollTriggersBack(this.pull()));
 
   constructor() {
     this.markPageLayerWhileMoving();
+    this.watchSlidingArea();
     // A swipe may start anywhere on the article layer. touchmove is non-passive so a
     // committed horizontal swipe / at-end pull can preventDefault the scroll.
     const element = this.layer;
@@ -122,6 +130,15 @@ export class ArticleGestures {
         pageLayer.stopMoving();
       }
     });
+  }
+
+  private watchSlidingArea(): void {
+    const stop = observeResize(inject(NgZone), [this.layer], () =>
+      this.tooLongToSlideState.set(
+        this.layer.offsetWidth * this.layer.offsetHeight > MAX_SLIDING_AREA_PX,
+      ),
+    );
+    inject(DestroyRef).onDestroy(stop);
   }
 
   connect(host: ArticleGestureHost): void {
@@ -245,9 +262,6 @@ export class ArticleGestures {
   /** Commit to returning to the list once the leave animation has played. */
   private leave(): void {
     this.leavingState.set(true);
-    this.leaveTimer = window.setTimeout(
-      () => this.host.back(),
-      this.reduceMotion ? 0 : LEAVE_ANIM_MS,
-    );
+    this.leaveTimer = window.setTimeout(() => this.host.back(), this.slides() ? LEAVE_ANIM_MS : 0);
   }
 }

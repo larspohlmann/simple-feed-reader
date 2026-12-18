@@ -177,6 +177,11 @@ app-reader-header.hidden {
   animation: article-leave $layer-slide ease-in forwards;
 }
 
+/* WebKit backs the whole sliding layer, and for a very long article iOS ends the page (#3025). */
+.main:not(.split) > .article-overlay.article-leave:has(.too-long-to-slide) {
+  animation: none;
+}
+
 @keyframes article-enter {
   from {
     transform: translateX(100%);
