@@ -81,9 +81,7 @@ export class ArticleSettle {
 
   private firstScreenImages(): HTMLImageElement[] {
     const images = this.parts.region()?.querySelectorAll('img') ?? [];
-    return Array.from(images).filter(
-      (image) => !image.complete && image.getBoundingClientRect().top < window.innerHeight,
-    );
+    return Array.from(images).filter((image) => !image.complete && isOnScreen(image));
   }
 
   private markFirstScreenReady(generation: number): void {
@@ -99,4 +97,9 @@ export class ArticleSettle {
     this.awaitingDecoration = false;
     this.settledState.set(true);
   }
+}
+
+function isOnScreen(image: HTMLImageElement): boolean {
+  const box = image.getBoundingClientRect();
+  return box.bottom > 0 && box.top < window.innerHeight;
 }

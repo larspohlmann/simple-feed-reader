@@ -4,10 +4,14 @@ import { ArticleSettle, SETTLE_CAP_MS } from './article-settle';
 
 const VIEWPORT_HEIGHT = 800;
 
+const IMAGE_HEIGHT = 200;
+
 function anImage(parts: { top: number; complete: boolean }): HTMLImageElement {
   const image = document.createElement('img');
   Object.defineProperty(image, 'complete', { value: parts.complete });
-  jest.spyOn(image, 'getBoundingClientRect').mockReturnValue({ top: parts.top } as DOMRect);
+  jest
+    .spyOn(image, 'getBoundingClientRect')
+    .mockReturnValue({ top: parts.top, bottom: parts.top + IMAGE_HEIGHT } as DOMRect);
   return image;
 }
 
@@ -95,6 +99,15 @@ describe('ArticleSettle', () => {
 
   it('does not wait for an image below the first screen', () => {
     host.appendChild(anImage({ top: 900, complete: false }));
+    finishLoading();
+
+    settle.markDecorated();
+
+    expect(settle.settled()).toBe(true);
+  });
+
+  it('does not wait for an image above a restored scroll position', () => {
+    host.appendChild(anImage({ top: -IMAGE_HEIGHT - 100, complete: false }));
     finishLoading();
 
     settle.markDecorated();
