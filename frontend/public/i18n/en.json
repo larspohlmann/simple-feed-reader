@@ -305,7 +305,12 @@
       "remove": "Remove",
       "hiddenCount": "{{count}} hidden",
       "matching": "Matching",
-      "empty": "No muted terms yet.",
+      "emptyKind": {
+        "words": "No muted words yet.",
+        "account": "No muted accounts yet.",
+        "title": "No muted titles yet.",
+        "category": "No muted categories yet."
+      },
       "showAll": "Show all muted posts",
       "hiddenTitle": "Muted posts",
       "hiddenEmpty": "Nothing is muted any more.",

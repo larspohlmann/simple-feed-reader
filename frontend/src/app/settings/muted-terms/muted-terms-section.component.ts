@@ -5,14 +5,16 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Subscription } from 'rxjs';
+import { Subscription, map } from 'rxjs';
 import { parseProblem, problemText } from '../../core/problem';
-import { MutedTermKind } from './muted-term';
+import { MUTED_TERM_KINDS, MutedTermKind, kindFromParam, kindQueryParams } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { TrendingUnopenedStore } from '../../reader/trending/trending-unopened.store';
@@ -27,8 +29,6 @@ import { SettingsStackComponent } from '../../shared/settings/stack/settings-sta
 import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 
 export const BACKFILL_POLL_MS = 5000;
-
-const KIND_CHOICES: readonly MutedTermKind[] = ['words', 'account', 'title', 'category'];
 
 @Component({
   selector: 'app-muted-terms-section',
@@ -55,8 +55,14 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly i18n = inject(TranslocoService);
 
-  protected readonly kindChoices = KIND_CHOICES;
-  protected readonly kind = signal<MutedTermKind>('words');
+  protected readonly kindChoices = MUTED_TERM_KINDS;
+  protected readonly kindLinks = Object.fromEntries(
+    MUTED_TERM_KINDS.map((kind) => [kind, kindQueryParams(kind)]),
+  ) as Record<MutedTermKind, Params>;
+  protected readonly kind = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((params) => kindFromParam(params.get('kind')))),
+    { requireSync: true },
+  );
   protected readonly text = signal('');
   protected readonly terms = signal<MutedTermDto[]>([]);
   protected readonly loaded = signal(false);
@@ -67,9 +73,21 @@ export class MutedTermsSectionComponent implements OnInit {
   private poll: Subscription | null = null;
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
+  protected readonly visibleTerms = computed(() =>
+    this.terms().filter((term) => term.kind === this.kind()),
+  );
+  protected readonly kindCounts = computed(() => {
+    const counts: Record<MutedTermKind, number> = { words: 0, account: 0, title: 0, category: 0 };
+    for (const term of this.terms()) counts[term.kind]++;
+    return counts;
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelPoll());
+    effect(() => {
+      this.kind();
+      this.addError.set(null);
+    });
   }
 
   ngOnInit(): void {
@@ -84,11 +102,6 @@ export class MutedTermsSectionComponent implements OnInit {
         this.loadError.set(this.errorText(error));
       },
     });
-  }
-
-  protected pickKind(choice: MutedTermKind): void {
-    this.kind.set(choice);
-    this.addError.set(null);
   }
 
   protected typeText(event: Event): void {

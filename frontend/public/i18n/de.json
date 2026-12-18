@@ -305,7 +305,12 @@
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",
       "matching": "Wird abgeglichen",
-      "empty": "Noch keine stummgeschalteten Begriffe.",
+      "emptyKind": {
+        "words": "Noch keine stummgeschalteten Wörter.",
+        "account": "Noch keine stummgeschalteten Accounts.",
+        "title": "Noch keine stummgeschalteten Titel.",
+        "category": "Noch keine stummgeschalteten Kategorien."
+      },
       "showAll": "Alle stummgeschalteten Beiträge anzeigen",
       "hiddenTitle": "Stummgeschaltete Beiträge",
       "hiddenEmpty": "Es ist nichts mehr stummgeschaltet.",

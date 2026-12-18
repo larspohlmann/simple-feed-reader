@@ -305,7 +305,12 @@
       "remove": "Quitar",
       "hiddenCount": "Ocultos: {{count}}",
       "matching": "Buscando",
-      "empty": "Aún no hay términos silenciados.",
+      "emptyKind": {
+        "words": "Aún no hay palabras silenciadas.",
+        "account": "Aún no hay cuentas silenciadas.",
+        "title": "Aún no hay títulos silenciados.",
+        "category": "Aún no hay categorías silenciadas."
+      },
       "showAll": "Ver todas las publicaciones silenciadas",
       "hiddenTitle": "Publicaciones silenciadas",
       "hiddenEmpty": "Ya no hay nada silenciado.",
