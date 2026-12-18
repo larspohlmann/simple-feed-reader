@@ -79,7 +79,7 @@ final readonly class ArticleExtractor implements ArticleExtractorInterface
             preview: $articlePage->preview->withIconUrl(
                 $this->siteIcon->resolveIcon($page->finalUrl, $articlePage->preview->iconUrl),
             ),
-        );
+        )->withPublishedAt($articlePage->publishedAt);
     }
 
     private function bodyCleaningInput(

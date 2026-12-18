@@ -50,6 +50,7 @@ use App\Service\Content\Reader\Paywall\MembershipCheckout;
 use App\Service\Content\Reader\Paywall\OutsideFurniture;
 use App\Service\Content\Reader\Paywall\PaywallBlocks;
 use App\Service\Content\Reader\Paywall\PaywallSignals;
+use App\Service\Content\Reader\PublicationDate;
 use App\Service\Content\Reader\ReaderBodyCleaner;
 use App\Service\Content\Reader\RelatedTeaserGridRemover;
 use App\Service\Content\Reader\Slideshow\SlideCaptionResolver;
@@ -68,6 +69,7 @@ use App\Tests\Support\FetchWiring;
 use App\Tests\Support\NoEgressProxy;
 use App\Tests\Support\ReadsFixtures;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -117,6 +119,7 @@ final class ArticleExtractorTest extends TestCase
                 $slideshowScanner ?? new SlideshowScanner([]),
                 new TeaserPlayerScanner($this->urlKind(), new PageFurniture(), new PlayerPoster()),
                 self::paywallSignals(),
+                new PublicationDate(new MockClock('2026-12-18 12:00:00', 'UTC')),
             ),
             $this->bodyCleaner(),
             new EntrySanitizer(new TrailingBlankRemover()),
@@ -203,6 +206,30 @@ final class ArticleExtractorTest extends TestCase
         self::assertStringContainsString('https://site.test/img/photo.jpg', (string) $result->contentHtml);
         self::assertStringNotContainsString('About', (string) $result->contentHtml);
         self::assertFalse($result->paywalled);
+    }
+
+    public function testAnOkResultCarriesTheDateThePageStates(): void
+    {
+        $ldJson = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle",'
+            . '"datePublished":"2024-03-05T10:00:00+01:00"}</script>';
+        $html = str_replace('</head>', $ldJson . '</head>', $this->fixture('reader/article.html'));
+        $extractor = $this->extractor([new MockResponse($html, ['http_code' => 200])]);
+
+        $result = $extractor->extract('https://site.test/post');
+
+        self::assertTrue($result->ok);
+        $expected = new \DateTimeImmutable('2024-03-05 09:00:00', new \DateTimeZone('UTC'));
+        self::assertEquals($expected, $result->publishedAt);
+    }
+
+    public function testAPageStatingNoDateCarriesNone(): void
+    {
+        $extractor = $this->extractor([new MockResponse($this->fixture('reader/article.html'), ['http_code' => 200])]);
+
+        $result = $extractor->extract('https://site.test/post');
+
+        self::assertTrue($result->ok);
+        self::assertNull($result->publishedAt);
     }
 
     public function testReturnsTheDeclaredSiteIcon(): void
@@ -566,6 +593,7 @@ final class ArticleExtractorTest extends TestCase
                 new SlideshowScanner([]),
                 new TeaserPlayerScanner($this->urlKind(), new PageFurniture(), new PlayerPoster()),
                 self::paywallSignals(),
+                new PublicationDate(new MockClock('2026-12-18 12:00:00', 'UTC')),
             ),
             $this->bodyCleaner(),
             new EntrySanitizer(new TrailingBlankRemover()),
