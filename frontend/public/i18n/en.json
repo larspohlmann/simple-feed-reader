@@ -1306,8 +1306,10 @@
       "alreadyEnrolled": "This device is already registered as a passkey for this account.",
       "addFailed": "The passkey could not be added."
     },
+    "sendToReader": {
+      "title": "Send to reader"
+    },
     "bookmarklet": {
-      "title": "Bookmarklet",
       "intro": "Bookmarks that take the page you are on to the reader in a new tab: one opens it to read, one finds its feeds to subscribe. They pass on only the page's address.",
       "dragRow": "Drag to your bookmarks bar",
       "linkName": "Open in Feed Reader",
@@ -1320,16 +1322,8 @@
       "copy": "Copy",
       "copied": "Bookmarklet copied",
       "copyFailed": "Couldn't copy the bookmarklet",
-      "phoneTerm": "On a phone",
-      "phone": "Copying the link and using \"Open a web page\" → \"Paste and open\" in the reader is easier.",
       "desktopTerm": "Desktop browsers",
       "desktop": "Drag a link above to the bookmarks bar. If the bar is hidden, show it first.",
-      "chromeAndroidTerm": "Chrome on Android",
-      "chromeAndroid": "Bookmark any page, edit the bookmark and replace its address with the copied code. To use it, type the bookmark's name in the address bar and tap the suggestion.",
-      "safariTerm": "Safari on iPhone and iPad",
-      "safari": "Bookmark any page, edit the bookmark and replace its address with the copied code. To use it, open it from your bookmarks.",
-      "firefoxAndroidTerm": "Firefox for Android",
-      "firefoxAndroid": "May not run bookmarklets. Use \"Open a web page\" there.",
       "signedOutTerm": "Signed out",
       "signedOut": "You sign in first, then it continues.",
       "blockedTerm": "If nothing opens",

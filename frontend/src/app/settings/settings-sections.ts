@@ -46,9 +46,9 @@ export const SETTINGS_SECTIONS = [
   },
   { path: 'import', icon: 'import_export', labelKey: 'settings.opml.title', group: 'general' },
   {
-    path: 'bookmarklet',
-    icon: 'bookmark_add',
-    labelKey: 'settings.bookmarklet.title',
+    path: 'send-to-reader',
+    icon: 'send',
+    labelKey: 'settings.sendToReader.title',
     group: 'general',
   },
   { path: 'email', icon: 'mail', labelKey: 'settings.email.title', group: 'general' },

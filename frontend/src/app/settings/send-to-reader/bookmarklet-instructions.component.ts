@@ -12,7 +12,7 @@ import { buildBookmarkletCode, buildOpenAddress, buildSubscribeAddress } from '.
 import { BookmarkletHrefDirective } from './bookmarklet-href.directive';
 
 @Component({
-  selector: 'app-bookmarklet-section',
+  selector: 'app-bookmarklet-instructions',
   imports: [
     SettingsStackComponent,
     SettingsGroupComponent,
@@ -22,11 +22,11 @@ import { BookmarkletHrefDirective } from './bookmarklet-href.directive';
     BookmarkletHrefDirective,
     TranslocoPipe,
   ],
-  templateUrl: './bookmarklet-section.component.html',
-  styleUrl: './bookmarklet-section.component.scss',
+  templateUrl: './bookmarklet-instructions.component.html',
+  styleUrl: './bookmarklet-instructions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class BookmarkletSectionComponent {
+export class BookmarkletInstructionsComponent {
   private readonly clipboard = inject(Clipboard);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(TranslocoService);

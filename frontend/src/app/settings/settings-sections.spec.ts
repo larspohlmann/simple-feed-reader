@@ -49,11 +49,13 @@ describe('SETTINGS_SECTIONS', () => {
     expect(credits.group).toBe('general');
   });
 
-  it('lists Bookmarklet right after Import', () => {
+  it('lists Send to reader right after Import', () => {
     const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    const bookmarklet = SETTINGS_SECTIONS[paths.indexOf('import') + 1];
-    expect(bookmarklet.path).toBe('bookmarklet');
-    expect(bookmarklet.group).toBe('general');
+    const sendToReader = SETTINGS_SECTIONS[paths.indexOf('import') + 1];
+    expect(sendToReader.path).toBe('send-to-reader');
+    expect(sendToReader.icon).toBe('send');
+    expect(sendToReader.labelKey).toBe('settings.sendToReader.title');
+    expect(sendToReader.group).toBe('general');
   });
 
   it('rejects a path no section owns rather than titling a page with nothing', () => {

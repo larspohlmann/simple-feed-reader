@@ -1306,8 +1306,10 @@
       "alreadyEnrolled": "Este dispositivo ya está registrado como llave de acceso para esta cuenta.",
       "addFailed": "No se pudo añadir la llave de acceso."
     },
+    "sendToReader": {
+      "title": "Enviar al lector"
+    },
     "bookmarklet": {
-      "title": "Bookmarklet",
       "intro": "Marcadores que llevan la página en la que estás al lector en una pestaña nueva: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",
       "dragRow": "Arrastra a tu barra de marcadores",
       "linkName": "Abrir en Feed Reader",
@@ -1320,16 +1322,8 @@
       "copy": "Copiar",
       "copied": "Bookmarklet copiado",
       "copyFailed": "No se pudo copiar el bookmarklet",
-      "phoneTerm": "En un teléfono",
-      "phone": "Es más fácil copiar el enlace y usar «Abrir una página web» → «Pegar y abrir» en el lector.",
       "desktopTerm": "Navegadores de escritorio",
       "desktop": "Arrastra uno de los enlaces de arriba a la barra de marcadores. Si la barra está oculta, muéstrala primero.",
-      "chromeAndroidTerm": "Chrome en Android",
-      "chromeAndroid": "Guarda cualquier página como marcador, edítalo y sustituye su dirección por el código copiado. Para usarlo, escribe el nombre del marcador en la barra de direcciones y toca la sugerencia.",
-      "safariTerm": "Safari en iPhone y iPad",
-      "safari": "Guarda cualquier página como marcador, edítalo y sustituye su dirección por el código copiado. Para usarlo, ábrelo desde tus marcadores.",
-      "firefoxAndroidTerm": "Firefox para Android",
-      "firefoxAndroid": "Puede que no ejecute bookmarklets. Usa allí «Abrir una página web».",
       "signedOutTerm": "Sin sesión iniciada",
       "signedOut": "Primero inicias sesión y luego continúa.",
       "blockedTerm": "Si no se abre nada",
