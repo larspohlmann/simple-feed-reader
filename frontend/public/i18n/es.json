@@ -1290,7 +1290,7 @@
     },
     "bookmarklet": {
       "title": "Bookmarklet",
-      "intro": "Marcadores que llevan la página en la que estás al lector: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",
+      "intro": "Marcadores que llevan la página en la que estás al lector en una pestaña nueva: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",
       "dragRow": "Arrastra a tu barra de marcadores",
       "linkName": "Abrir en Feed Reader",
       "openGroup": "Leer la página",
@@ -1313,7 +1313,9 @@
       "firefoxAndroidTerm": "Firefox para Android",
       "firefoxAndroid": "Puede que no ejecute bookmarklets. Usa allí «Abrir una página web».",
       "signedOutTerm": "Sin sesión iniciada",
-      "signedOut": "Primero inicias sesión y luego se abre la página."
+      "signedOut": "Primero inicias sesión y luego se abre la página.",
+      "blockedTerm": "Si no se abre nada",
+      "blocked": "Tu navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para la página en la que estás."
     },
     "credits": {
       "title": "Créditos",

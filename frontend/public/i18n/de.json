@@ -1290,7 +1290,7 @@
     },
     "bookmarklet": {
       "title": "Bookmarklet",
-      "intro": "Lesezeichen, die die Seite, auf der du gerade bist, in den Reader bringen: eines öffnet sie zum Lesen, eines sucht ihre Feeds zum Abonnieren. Sie geben nur die Adresse der Seite weiter.",
+      "intro": "Lesezeichen, die die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringen: eines öffnet sie zum Lesen, eines sucht ihre Feeds zum Abonnieren. Sie geben nur die Adresse der Seite weiter.",
       "dragRow": "In die Lesezeichenleiste ziehen",
       "linkName": "In Feed Reader öffnen",
       "openGroup": "Die Seite lesen",
@@ -1313,7 +1313,9 @@
       "firefoxAndroidTerm": "Firefox für Android",
       "firefoxAndroid": "Führt Bookmarklets möglicherweise nicht aus. Nutze dort „Webseite öffnen“.",
       "signedOutTerm": "Abgemeldet",
-      "signedOut": "Du meldest dich zuerst an, danach öffnet sich die Seite."
+      "signedOut": "Du meldest dich zuerst an, danach öffnet sich die Seite.",
+      "blockedTerm": "Wenn sich nichts öffnet",
+      "blocked": "Dein Browser hat den neuen Tab blockiert. Erlaube Pop-ups für die Seite, auf der du gerade bist."
     },
     "credits": {
       "title": "Credits",

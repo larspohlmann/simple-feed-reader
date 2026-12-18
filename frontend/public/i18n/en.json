@@ -1290,7 +1290,7 @@
     },
     "bookmarklet": {
       "title": "Bookmarklet",
-      "intro": "Bookmarks that take the page you are on to the reader: one opens it to read, one finds its feeds to subscribe. They pass on only the page's address.",
+      "intro": "Bookmarks that take the page you are on to the reader in a new tab: one opens it to read, one finds its feeds to subscribe. They pass on only the page's address.",
       "dragRow": "Drag to your bookmarks bar",
       "linkName": "Open in Feed Reader",
       "openGroup": "Read the page",
@@ -1313,7 +1313,9 @@
       "firefoxAndroidTerm": "Firefox for Android",
       "firefoxAndroid": "May not run bookmarklets. Use \"Open a web page\" there.",
       "signedOutTerm": "Signed out",
-      "signedOut": "You sign in first, then the page opens."
+      "signedOut": "You sign in first, then the page opens.",
+      "blockedTerm": "If nothing opens",
+      "blocked": "Your browser blocked the new tab. Allow pop-ups for the page you are on."
     },
     "credits": {
       "title": "Credits",

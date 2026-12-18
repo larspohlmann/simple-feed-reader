@@ -5,11 +5,12 @@ import {
   buildSubscribeAddress,
 } from './bookmarklet-code';
 
-function runBookmarklet(code: string, pageUrl: string): string {
+function runBookmarklet(code: string, pageUrl: string): { opened: unknown[][]; href: string } {
   const body = decodeURIComponent(code.slice('javascript:'.length));
   const location = { href: pageUrl };
-  new Function('location', body)(location);
-  return location.href;
+  const open = jest.fn();
+  new Function('location', 'window', body)(location, { open });
+  return { opened: open.mock.calls, href: location.href };
 }
 
 describe('bookmarklet code', () => {
@@ -33,25 +34,34 @@ describe('bookmarklet code', () => {
     );
   });
 
-  it('opens the page through the install', () => {
+  it('opens the page through the install in a new tab, without a handle', () => {
     const code = buildBookmarkletCode('https://example.org/reader/?open=');
-    expect(runBookmarklet(code, 'https://news.example/a?b=1&c=2#top')).toBe(
-      'https://example.org/reader/?open=' +
-        encodeURIComponent('https://news.example/a?b=1&c=2#top'),
-    );
+    expect(runBookmarklet(code, 'https://news.example/a?b=1&c=2#top').opened).toEqual([
+      [
+        'https://example.org/reader/?open=' +
+          encodeURIComponent('https://news.example/a?b=1&c=2#top'),
+        '_blank',
+        'noopener',
+      ],
+    ]);
+  });
+
+  it('leaves the page where it is', () => {
+    const code = buildBookmarkletCode('https://example.org/reader/?open=');
+    expect(runBookmarklet(code, 'https://news.example/a').href).toBe('https://news.example/a');
   });
 
   it('survives the browser percent-decode of a subpath escape', () => {
     const code = buildBookmarkletCode('https://example.org/my%20reader/?open=');
     expect(code).toContain('my%2520reader');
-    expect(runBookmarklet(code, 'https://news.example/ü')).toBe(
+    expect(runBookmarklet(code, 'https://news.example/ü').opened[0][0]).toBe(
       'https://example.org/my%20reader/?open=' + encodeURIComponent('https://news.example/ü'),
     );
   });
 
   it('keeps a quote in the address inside the string literal', () => {
     const code = buildBookmarkletCode('https://example.org/a"b/?open=');
-    expect(runBookmarklet(code, 'https://x.example/')).toBe(
+    expect(runBookmarklet(code, 'https://x.example/').opened[0][0]).toBe(
       'https://example.org/a"b/?open=' + encodeURIComponent('https://x.example/'),
     );
   });

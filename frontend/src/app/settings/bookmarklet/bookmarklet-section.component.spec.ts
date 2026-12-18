@@ -109,6 +109,8 @@ describe('BookmarkletSectionComponent', () => {
   });
 
   it('explains each browser below the controls', () => {
-    expect(element.querySelectorAll('dl dt')).toHaveLength(6);
+    const terms = Array.from(element.querySelectorAll('dl dt'));
+    expect(terms).toHaveLength(7);
+    expect(terms[6].textContent).toBe('If nothing opens');
   });
 });
