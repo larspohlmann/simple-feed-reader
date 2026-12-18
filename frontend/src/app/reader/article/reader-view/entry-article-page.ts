@@ -39,7 +39,7 @@ export class EntryArticlePage implements ArticlePageSource {
     inject(ListenLauncher),
   );
 
-  readonly loading = this.article.loading;
+  readonly loading = computed(() => this.article.loading() || this.article.awaitingFeedBody());
   readonly lead = this.article.hero;
   readonly expectedLeadRatio = computed(() => {
     const entry = this.entry();

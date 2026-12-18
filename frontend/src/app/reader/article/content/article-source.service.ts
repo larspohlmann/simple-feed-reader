@@ -82,6 +82,11 @@ export class ArticleSource {
     return this.feedBody()?.status === 'error';
   });
 
+  /** The page shows the feed body, which is still on its way; meanwhile it shows the summary. */
+  readonly awaitingFeedBody = computed(
+    () => !this.showsReaderArticle() && this.feedBody()?.status === 'loading',
+  );
+
   private readonly feedBodyHtml = computed(() => {
     const body = this.feedBody();
     return body?.status === 'ok' ? body.html : null;

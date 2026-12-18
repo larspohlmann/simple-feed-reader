@@ -167,6 +167,7 @@ export class ArticlePageComponent {
   );
 
   protected readonly settle = new ArticleSettle({
+    key: this.source.key,
     loading: this.source.loading,
     expectsBody: computed(() => this.body() !== null),
     region: computed(() => this.region()?.nativeElement),

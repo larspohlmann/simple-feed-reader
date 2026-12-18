@@ -43,6 +43,43 @@ describe('EntryArticlePage', () => {
     expect(page().leadVersions()).toEqual([]);
   });
 
+  describe('loading', () => {
+    function pageWhile(parts: { loading: boolean; awaitingFeedBody: boolean }): EntryArticlePage {
+      TestBed.configureTestingModule({
+        providers: [
+          EntryArticlePage,
+          {
+            provide: ArticleSource,
+            useValue: {
+              entry,
+              hero,
+              chapters: signal([]),
+              loading: signal(parts.loading),
+              awaitingFeedBody: signal(parts.awaitingFeedBody),
+            },
+          },
+          { provide: ReaderModeService, useValue: { mode: signal('original') } },
+          { provide: OwnInstanceLinks, useValue: {} },
+          { provide: AudioPlayerService, useValue: {} },
+          { provide: ListenLauncher, useValue: {} },
+        ],
+      });
+      return TestBed.inject(EntryArticlePage);
+    }
+
+    it('is while the feed body it shows still loads', () => {
+      expect(pageWhile({ loading: false, awaitingFeedBody: true }).loading()).toBe(true);
+    });
+
+    it('is while the reader article loads', () => {
+      expect(pageWhile({ loading: true, awaitingFeedBody: false }).loading()).toBe(true);
+    });
+
+    it('is not once both are there', () => {
+      expect(pageWhile({ loading: false, awaitingFeedBody: false }).loading()).toBe(false);
+    });
+  });
+
   describe('the lead it expects before the article loads', () => {
     it('expects none when the entry has no image', () => {
       entry.set(anEntry({ imageUrl: null }));

@@ -16,6 +16,7 @@ describe('ArticleSettle', () => {
   const expectsBody = signal(true);
   const region = signal<HTMLElement | undefined>(undefined);
   const partsPending = signal(false);
+  const key = signal('entry:1');
   let host: HTMLDivElement;
   let settle: ArticleSettle;
 
@@ -28,8 +29,9 @@ describe('ArticleSettle', () => {
     expectsBody.set(true);
     region.set(host);
     partsPending.set(false);
+    key.set('entry:1');
     settle = TestBed.runInInjectionContext(
-      () => new ArticleSettle({ loading, expectsBody, region, partsPending }),
+      () => new ArticleSettle({ key, loading, expectsBody, region, partsPending }),
     );
     TestBed.tick();
   });
@@ -119,6 +121,18 @@ describe('ArticleSettle', () => {
     TestBed.tick();
 
     expect(settle.settled()).toBe(false);
+  });
+
+  it('goes back to placeholders when another article shows without a load', () => {
+    finishLoading();
+    settle.markDecorated();
+
+    key.set('entry:2');
+    TestBed.tick();
+    expect(settle.settled()).toBe(false);
+
+    settle.markDecorated();
+    expect(settle.settled()).toBe(true);
   });
 
   it('ignores a decoration from before the reload', () => {

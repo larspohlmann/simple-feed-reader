@@ -3,6 +3,7 @@ import { DestroyRef, Signal, effect, inject, signal, untracked } from '@angular/
 export const SETTLE_CAP_MS = 1500;
 
 export interface ArticleSettleParts {
+  readonly key: Signal<string>;
   readonly loading: Signal<boolean>;
   readonly expectsBody: Signal<boolean>;
   readonly region: Signal<HTMLElement | undefined>;
@@ -21,6 +22,7 @@ export class ArticleSettle {
   constructor(private readonly parts: ArticleSettleParts) {
     inject(DestroyRef).onDestroy(() => this.supersede());
     effect(() => {
+      this.parts.key();
       const loading = this.parts.loading();
       untracked(() => (loading ? this.startGeneration() : this.finishLoading()));
     });

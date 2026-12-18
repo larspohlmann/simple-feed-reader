@@ -2949,19 +2949,19 @@ describe('ReaderViewComponent', () => {
   });
 
   describe('feed body from the store (#1100)', () => {
-    it('shows the summary at once, before the body arrives, with no spinner over it', () => {
+    it('holds the placeholders, not the summary, while the body it shows loads (#3029)', () => {
       fakeBody.setLoading(1);
       const element = mount(entry({ summary: 'The summary text' })).nativeElement as HTMLElement;
 
-      expect(element.querySelector('.content')!.textContent).toContain('The summary text');
+      expect(element.querySelector('.article-placeholder')).not.toBeNull();
+      expect(element.querySelector('.content')).toBeNull();
       expect(element.querySelector('app-loading-overlay.shown')).toBeNull();
     });
 
-    it('replaces the summary with the body once it arrives', () => {
+    it('shows the body once it arrives', () => {
       fakeBody.setLoading(1);
       const fixture = mount(entry({ summary: 'The summary text' }));
       const element = fixture.nativeElement as HTMLElement;
-      expect(element.querySelector('.content')!.textContent).toContain('The summary text');
 
       fakeBody.seed(1, '<p>The full body</p>');
       fixture.detectChanges();

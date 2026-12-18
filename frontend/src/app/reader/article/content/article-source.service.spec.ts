@@ -315,3 +315,71 @@ describe('ArticleSource articleSite', () => {
     expect(failed.articleSite()).toEqual(detailSite);
   });
 });
+
+describe('ArticleSource awaiting the feed body', () => {
+  const body = signal<EntryBodyState>({ status: 'loading' });
+  const OK_BODY: EntryBodyState = {
+    status: 'ok',
+    html: '<p>Body</p>',
+    chapters: [],
+    transcript: null,
+    summary: null,
+    articleSite: null,
+  };
+
+  function sourceShowing(
+    entry: ReturnType<typeof anEntry>,
+    mode: 'reader' | 'original',
+    reader: Observable<ReaderContent> = NEVER,
+  ): ArticleSource {
+    TestBed.configureTestingModule({
+      providers: [
+        provideConnectivityForTest(),
+        ArticleSource,
+        { provide: ReaderContentService, useValue: { load: () => reader } },
+        {
+          provide: ReaderModeService,
+          useValue: {
+            mode: () => mode,
+            reset: jest.fn(),
+            setOriginalOnly: jest.fn(),
+            enableToggle: jest.fn(),
+          },
+        },
+        { provide: EntryBodyService, useValue: { body: () => body } },
+      ],
+    });
+    const source = TestBed.inject(ArticleSource);
+    source.show(entry);
+    return source;
+  }
+
+  beforeEach(() => body.set({ status: 'loading' }));
+
+  it('waits while a post’s body loads, as the page shows it', () => {
+    const source = sourceShowing(anEntry({ id: 1, url: null }), 'original');
+    expect(source.awaitingFeedBody()).toBe(true);
+
+    body.set(OK_BODY);
+
+    expect(source.awaitingFeedBody()).toBe(false);
+  });
+
+  it('stops waiting when the body fails, leaving the summary', () => {
+    const source = sourceShowing(anEntry({ id: 1, url: null }), 'original');
+
+    body.set({ status: 'error' });
+
+    expect(source.awaitingFeedBody()).toBe(false);
+  });
+
+  it('does not wait for a body the reader article stands in for', () => {
+    const source = sourceShowing(
+      anEntry({ id: 1, url: 'https://blog.test/post' }),
+      'reader',
+      of(aReaderArticle()),
+    );
+
+    expect(source.awaitingFeedBody()).toBe(false);
+  });
+});
