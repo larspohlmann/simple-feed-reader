@@ -13,6 +13,11 @@ body {
   height: 100%;
 }
 
+// iOS text autosizing blew a marquee's long unwrapped line up from 13 to 20 px (#3018).
+html {
+  text-size-adjust: 100%;
+}
+
 body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
