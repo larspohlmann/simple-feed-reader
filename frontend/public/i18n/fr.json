@@ -1340,14 +1340,16 @@
       "shortcut": {
         "title": "Partager avec un raccourci",
         "intro": "Créez ce raccourci avec les étapes ci-dessous. Quand vous partagez une page avec lui, le lecteur vous demande s'il faut la lire ou en trouver les flux.",
+        "video": "Voir toutes les étapes en une minute",
+        "videoLabel": "Vidéo : créer le raccourci et partager une page avec",
         "step": {
           "rename": "Dans l'app Raccourcis, touchez +. Touchez la flèche à côté de « Nouveau raccourci » et choisissez « Renommer ».",
           "name": "Saisissez le nom du raccourci indiqué plus haut et touchez ✓.",
           "encode": "Recherchez « Encodage d’URL » et touchez-le.",
           "details": "Touchez ⓘ dans la barre du bas. Activez « Dans la feuille de partage » et touchez ✓.",
           "input": "En haut, touchez « Apps et 18 de plus », puis « Effacer ». N'activez que « URL » et touchez ✓.",
-          "variable": "Dans « Encodage d’URL », touchez « Texte ». Touchez « Sélectionner une variable », puis « Entrée de raccourci ».",
-          "text": "Recherchez « Texte » et touchez-le. Collez l'adresse du raccourci indiquée plus haut, puis touchez « Texte d’URL encodée » au-dessus du clavier.",
+          "variable": "Dans « Encodage d’URL », touchez « Texte », puis « Sélectionner une variable ». Touchez l’« Entrée de raccourci » bleue entre les deux blocs, puis ✓ sur le clavier.",
+          "text": "Recherchez « Texte » et touchez-le. Un nouveau bloc « Texte » apparaît avec un champ vide : touchez-le, collez l’adresse du raccourci indiquée plus haut, puis touchez « Texte d’URL encodée » au-dessus du clavier.",
           "open": "Recherchez « Ouvrir les URL » et touchez-le. Le raccourci est prêt.",
           "share": "Pour l’utiliser, ouvrez une page dans Safari, touchez ⋯, puis « Partager ».",
           "pick": "Touchez « En voir plus » et choisissez votre raccourci tout en bas de la liste."

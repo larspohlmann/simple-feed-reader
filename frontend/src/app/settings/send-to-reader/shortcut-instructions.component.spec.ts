@@ -73,7 +73,8 @@ describe('ShortcutInstructionsComponent', () => {
     expect(texts[2]).toContain('“URL Encode”');
     expect(texts[3]).toContain('Tap ⓘ in the bar at the bottom');
     expect(texts[4]).toContain('Turn on only “URLs”');
-    expect(texts[5]).toContain('“Shortcut Input”');
+    expect(texts[5]).toContain('the blue “Shortcut Input” between the two blocks, then ✓');
+    expect(texts[6]).toContain('A new “Text” block appears with an empty field');
     expect(texts[6]).toContain('“URL Encoded Text”');
     expect(texts[7]).toContain('The shortcut is done.');
     expect(texts[7]).not.toContain('second');
@@ -90,6 +91,23 @@ describe('ShortcutInstructionsComponent', () => {
       expect(existsSync(join(folder, path))).toBe(true);
       expect(existsSync(join(folder, path.replace('.webp', '-large.webp')))).toBe(true);
     }
+  });
+
+  it('offers a one-minute video of the whole flow, loaded only when played', () => {
+    const folder = join(__dirname, '../../../../public');
+    const video = element.querySelector('figure.tutorial-video video') as HTMLVideoElement;
+    expect(video.getAttribute('preload')).toBe('none');
+    expect(video.getAttribute('aria-label')).toBe(
+      'Video: making the shortcut and sharing a page with it',
+    );
+    const poster = video.getAttribute('poster') ?? '';
+    const source = video.querySelector('source')?.getAttribute('src') ?? '';
+    expect(source).toBe('send-to-reader/shortcut-tutorial.mp4');
+    expect(existsSync(join(folder, poster))).toBe(true);
+    expect(existsSync(join(folder, source))).toBe(true);
+    expect(element.querySelector('figure.tutorial-video figcaption')?.textContent).toBe(
+      'Watch the whole flow in one minute',
+    );
   });
 
   it("shows this install's address, which asks the reader what to do, in a read-only field", () => {

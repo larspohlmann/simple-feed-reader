@@ -1340,14 +1340,16 @@
       "shortcut": {
         "title": "Share with a shortcut",
         "intro": "Make this shortcut with the steps below. When you share a page with it, the reader asks whether to read the page or find its feeds.",
+        "video": "Watch the whole flow in one minute",
+        "videoLabel": "Video: making the shortcut and sharing a page with it",
         "step": {
           "rename": "In the Shortcuts app, tap +. Tap the arrow next to “New Shortcut” and choose “Rename”.",
           "name": "Type the shortcut’s name from above and tap ✓.",
           "encode": "Search for “URL Encode” and tap it.",
           "details": "Tap ⓘ in the bar at the bottom. Turn on “Show in Share Sheet” and tap ✓.",
           "input": "At the top, tap “Apps and 18 more”, then “Clear”. Turn on only “URLs” and tap ✓.",
-          "variable": "In “URL Encode”, tap “Text”. Tap “Select Variable”, then “Shortcut Input”.",
-          "text": "Search for “Text” and tap it. Paste the shortcut’s address from above, then tap “URL Encoded Text” above the keyboard.",
+          "variable": "In “URL Encode”, tap “Text”, then “Select Variable”. Tap the blue “Shortcut Input” between the two blocks, then ✓ on the keyboard.",
+          "text": "Search for “Text” and tap it. A new “Text” block appears with an empty field: tap it, paste the shortcut’s address from above, then tap “URL Encoded Text” above the keyboard.",
           "open": "Search for “Open URLs” and tap it. The shortcut is done.",
           "share": "To use it, open a page in Safari, tap ⋯, then “Share”.",
           "pick": "Tap “View More” and pick your shortcut at the bottom of the list."
