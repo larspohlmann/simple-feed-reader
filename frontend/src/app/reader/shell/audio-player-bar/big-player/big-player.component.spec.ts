@@ -700,6 +700,19 @@ describe('BigPlayerComponent', () => {
       expect(query(fixture, '.show-video')).not.toBeNull();
     });
 
+    it('moves focus to Hide video after Show video, and back after Hide video', () => {
+      const fixture = render(video);
+      document.body.appendChild(fixture.nativeElement);
+
+      click(fixture, '.show-video');
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(query(fixture, '.hide-video'));
+
+      click(fixture, '.hide-video');
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(query(fixture, '.show-video'));
+    });
+
     it('passes started to the slot as ready', () => {
       const fixture = render(video);
       click(fixture, '.show-video');
