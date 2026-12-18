@@ -1887,12 +1887,11 @@ describe('ReaderViewComponent', () => {
       (element.querySelector('.bar [aria-label="Reload article"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(reloadMock).toHaveBeenCalledWith(1);
-      expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
+      expect(element.querySelector('.article-stage.settled')).toBeNull();
 
       subject.next(aReaderArticle({ contentHtml: '<p>FRESH</p>' }));
       subject.complete();
       fixture.detectChanges();
-      expect(element.querySelector('app-loading-overlay.shown')).toBeNull();
       expect(element.querySelector('.content')!.innerHTML).toContain('FRESH');
     });
 
@@ -1935,7 +1934,7 @@ describe('ReaderViewComponent', () => {
       (element.querySelector('.note-link') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(reloadMock).toHaveBeenCalledWith(1);
-      expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
+      expect(element.querySelector('.article-stage.settled')).toBeNull();
 
       subject.next(aReaderArticle({ contentHtml: '<p>FRESH</p>' }));
       subject.complete();
@@ -2149,12 +2148,11 @@ describe('ReaderViewComponent', () => {
     expect(element.querySelector('.content')!.innerHTML).toContain('Body');
   });
 
-  it('shows a loading indicator while extraction is pending', () => {
+  it('shows placeholders while extraction is pending', () => {
     loadMock.mockReturnValue(new Subject<ReaderContent>());
     const element = mount(entry()).nativeElement as HTMLElement;
-    expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
+    expect(element.querySelector('.article-placeholder')).not.toBeNull();
     expect(element.querySelector('.content')).toBeNull();
-    // The overlay is decorative, so the article carries the busy state instead.
     expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
   });
 
