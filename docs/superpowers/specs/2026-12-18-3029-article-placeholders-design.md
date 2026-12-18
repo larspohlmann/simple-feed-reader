@@ -29,18 +29,26 @@ down when they load; a spinner card covers the pane meanwhile.
 
 ## Design
 
-- **Shown at once:** page bar, title, byline/meta line.
+- **Shown at once:** page bar, title, byline/meta line. The meta line's tail (related-articles
+  and discussion links) is not: it fades in with the content (Lars, live check).
 - **Behind the placeholders:** `pageHead` slot, summary, TOC, paywall/failure notices,
-  lead image, body, `afterBody`. They render as today (hidden, `opacity: 0`, still laid out,
-  so decoration and image measuring work) and fade in together in ~150 ms when settled.
-- **Placeholders:** the `theme/_loading-pulse.scss` pulse, laid over the hidden content
-  region. A lead-image block (its aspect ratio when known, else 16:9) when `source.lead()`
-  is known while loading, then a few text lines. `aria-hidden`; the `<article>` keeps
+  lead image, body, `afterBody`, and the footer (categories, related articles, comments).
+  They render as today (hidden, `opacity: 0`, `inert`, still laid out, so decoration and
+  image measuring work) and fade in together in ~150 ms when settled.
+- **Placeholders:** the `theme/_loading-pulse.scss` pulse, shaped like a typical article
+  (Lars): a lead-image block, a paragraph of 4 lines (last ~70 %), one of 5 (last ~45 %), a
+  subheading bar (~55 %, with the h2's space above), one of 4 (last ~80 %), in the body's own
+  type metrics. The lead block (Lars): left out when the page knows, without an extra
+  request, that there will be no lead (an entry without an image, a post, an entry without a
+  page); at the image's ratio when known; 16:9 when nothing is known (the link reader).
+  `ArticlePageSource.expectedLeadRatio` carries this. `aria-hidden`; the `<article>` keeps
   `aria-busy` until settled. No pulse under `prefers-reduced-motion`, and no fade either.
-- **Settled** = `source.loading()` false, and (no body, or `decorated` fired for it), and
-  every `img` in the content region whose box intersects the first screen of the scroller
-  has `complete` true or fired `load`/`error`; or 1.5 s after the fetch finished, whichever
-  comes first. A failure with no body settles as soon as loading ends.
+- **Settled** = the source is not loading (an entry's load includes a post's feed body), and
+  (no body, or `decorated` fired for it), and the related articles know whether they show,
+  and every `img` in the content region whose box is on the first screen (`bottom > 0`,
+  `top < innerHeight`) has `complete` true or fired `load`/`error`; or 1.5 s after loading
+  ended, whichever comes first. A failure with no body settles as soon as loading ends. A
+  new page key (an article shown in place) starts over.
 - **Spinner overlay:** gone for loading. It stays for `busy` (the link reader's mark save),
   which covers a page that is already shown.
 - **Refetch** (refresh button, retry, reader-content swap that sets `loading`): back to
