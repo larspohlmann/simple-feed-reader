@@ -114,6 +114,27 @@ describe('FramePlayback', () => {
     document.body.innerHTML = '';
   });
 
+  describe('playing event', () => {
+    it('emits playing only when the provider reports it', () => {
+      const host = document.createElement('div');
+      const playback = new TestPlayback(host, ORIGIN, 'A title');
+      const heard: string[] = [];
+      playback.addEventListener('play', () => heard.push('play'));
+      playback.addEventListener('playing', () => heard.push('playing'));
+      playback.src = MEDIA_URL;
+
+      void playback.play();
+      expect(heard).toEqual(['play']);
+
+      playback.reportPlaying();
+      expect(heard).toEqual(['play', 'playing']);
+
+      playback.reportPlaying();
+      expect(heard).toEqual(['play', 'playing', 'playing']);
+      playback.dispose();
+    });
+  });
+
   describe('frame', () => {
     it('builds the provider frame on the first play, not on the source', () => {
       const host = document.createElement('div');

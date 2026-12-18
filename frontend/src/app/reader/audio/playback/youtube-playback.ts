@@ -38,6 +38,10 @@ export class YouTubePlayback extends FramePlayback {
     this.post(LISTENING);
   }
 
+  protected override showsVideo(): boolean {
+    return true;
+  }
+
   protected override switchInPlace(url: string): boolean {
     const videoId = youTubeVideoId(url);
     this.awaitedVideoId = videoId;

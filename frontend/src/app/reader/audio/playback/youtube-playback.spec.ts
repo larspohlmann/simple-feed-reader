@@ -12,6 +12,7 @@ import {
   playerCommand,
   YOUTUBE_PLAYER_ORIGIN,
 } from '../../media/youtube-player-protocol';
+import { SoundCloudPlayback } from './soundcloud-playback';
 import { YouTubePlayback } from './youtube-playback';
 
 const READY = { event: 'onReady', info: {} };
@@ -41,6 +42,22 @@ describe('YouTubePlayback', () => {
   });
 
   describe('frame', () => {
+    it('marks its frame as one that shows video', () => {
+      const host = document.createElement('div');
+      const youTube = new YouTubePlayback(host);
+      youTube.src = WATCH_URL;
+      void youTube.play();
+      expect(host.querySelector('iframe')!.hasAttribute('data-video')).toBe(true);
+      youTube.dispose();
+
+      const soundHost = document.createElement('div');
+      const soundCloud = new SoundCloudPlayback(soundHost);
+      soundCloud.src = 'https://soundcloud.com/a/b';
+      void soundCloud.play();
+      expect(soundHost.querySelector('iframe')!.hasAttribute('data-video')).toBe(false);
+      soundCloud.dispose();
+    });
+
     it('loads the privacy-enhanced embed of a watch url with the iframe API on', () => {
       const { playback, frame } = playbackWithSource(WATCH_URL);
 

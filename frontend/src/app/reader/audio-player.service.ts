@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { DestroyRef, InjectionToken, Injectable, computed, inject, signal } from '@angular/core';
 import { onIdentityChange } from '../core/auth/session-identity';
 import {
@@ -41,7 +42,14 @@ export const AUDIO_ELEMENT_FACTORY = new InjectionToken<() => HTMLAudioElement>(
 /** Injected so tests supply a stub: a provider frame cannot play in jsdom. */
 export const FRAME_PLAYBACK_FACTORY = new InjectionToken<FramePlaybackFactory>(
   'FRAME_PLAYBACK_FACTORY',
-  { providedIn: 'root', factory: () => providerPlayback },
+  {
+    providedIn: 'root',
+    factory: () => {
+      // The overlay container must precede the hidden host in tree order, or CSS refuses the slot anchor.
+      inject(OverlayContainer).getContainerElement();
+      return providerPlayback;
+    },
+  },
 );
 
 /** Jump size for the skip controls and the OS seek keys (#915). */
@@ -69,6 +77,7 @@ export class AudioPlayerService {
       loadedmetadata: () => this.onMetadata(),
       durationchange: () => this.onMetadata(),
       play: () => this.onPlaying(true),
+      playing: () => undefined,
       pause: () => this.onPlaying(false),
       ended: () => this.onEnded(),
       error: () => this.onError(),

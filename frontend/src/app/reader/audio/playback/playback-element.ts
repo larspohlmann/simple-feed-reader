@@ -4,6 +4,7 @@ export type PlaybackEvent =
   | 'loadedmetadata'
   | 'durationchange'
   | 'play'
+  | 'playing'
   | 'pause'
   | 'ended'
   | 'error'
