@@ -148,6 +148,7 @@ export class ArticlePageComponent {
     expectsBody: computed(() => this.body() !== null),
     region: computed(() => this.region()?.nativeElement),
   });
+  protected readonly placeholderLines = Array.from({ length: 16 }, (_, index) => index);
   protected readonly placeholderRatio = computed(() => {
     const lead = this.source.lead();
     return lead?.width && lead.height ? `${lead.width} / ${lead.height}` : '16 / 9';

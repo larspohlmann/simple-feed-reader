@@ -131,7 +131,12 @@ article {
   opacity: 0;
 }
 
-.settled .article-region {
+.meta-tail {
+  opacity: 0;
+}
+
+.settled .article-region,
+.meta-tail.settled {
   opacity: 1;
   transition: opacity 150ms ease-out;
 }
@@ -144,11 +149,17 @@ article {
   transition: opacity 150ms ease-out;
 }
 
-/* Out of the flow once settled, so only the content sets the cell's height while it fades. */
+/* Out of the flow once settled, so only the content sets the cell's height while it fades,
+   and clipped to that cell so it cannot paint over what follows a short body. */
 .settled .article-placeholder {
   position: absolute;
-  inset-inline: 0;
+  inset: 0;
+  overflow: hidden;
   opacity: 0;
+}
+
+.settled .article-placeholder > * {
+  animation: none;
 }
 
 .article-placeholder-lead {
@@ -175,7 +186,8 @@ article {
 
 @media (prefers-reduced-motion: reduce) {
   .article-placeholder,
-  .settled .article-region {
+  .settled .article-region,
+  .meta-tail.settled {
     transition: none;
   }
 }

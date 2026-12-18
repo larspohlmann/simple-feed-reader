@@ -248,17 +248,17 @@ describe('ArticlePageComponent', () => {
     expect(after.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('holds the gated parts back while loading, but not the footer', () => {
+  it('holds the gated parts back while loading, but renders the footer in the hidden region', () => {
     const element = mount((stub) => stub.loading.set(true));
 
     expect(element.querySelector('.content')).toBeNull();
     expect(element.querySelector('.notices-probe')).toBeNull();
     expect(element.querySelector('.after-probe')).toBeNull();
-    expect(element.querySelector('.footer-probe')).not.toBeNull();
+    expect(element.querySelector('.article-region .footer-probe')).not.toBeNull();
     expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('keeps the title, byline and footer out of the faded region, and the rest in it', () => {
+  it('keeps the title and byline out of the faded region, and the rest in it', () => {
     const element = mount((stub) => stub.loading.set(true));
 
     const region = element.querySelector('.article-region')!;
@@ -269,7 +269,20 @@ describe('ArticlePageComponent', () => {
     expect(region.querySelector('.head-probe')).not.toBeNull();
     expect(region.querySelector('app-article-summary')).not.toBeNull();
     expect(region.querySelector('app-reader-toc')).not.toBeNull();
-    expect(region.contains(element.querySelector('.footer-probe'))).toBe(false);
+    expect(region.querySelector('.footer-probe')).not.toBeNull();
+  });
+
+  it('hides the meta tail until the page settles', async () => {
+    const element = mount();
+
+    const tail = element.querySelector('.meta-tail')!;
+    expect(tail.querySelector('.tail-probe')).not.toBeNull();
+    expect(tail.hasAttribute('inert')).toBe(true);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    rerender();
+
+    expect(tail.hasAttribute('inert')).toBe(false);
   });
 
   it('shows placeholders and hides the region while loading', () => {
@@ -320,7 +333,7 @@ describe('ArticlePageComponent', () => {
     const element = mount((stub) => stub.loading.set(true));
 
     expect(element.querySelector('.article-placeholder-lead')).toBeNull();
-    expect(element.querySelectorAll('.article-placeholder-line')).toHaveLength(8);
+    expect(element.querySelectorAll('.article-placeholder-line')).toHaveLength(16);
   });
 
   it('keeps the overlay for a busy page', () => {
