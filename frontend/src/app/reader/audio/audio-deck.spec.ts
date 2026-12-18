@@ -55,6 +55,7 @@ describe('AudioDeck', () => {
       loadedmetadata: () => heard.push('loadedmetadata'),
       durationchange: () => heard.push('durationchange'),
       play: () => heard.push('play'),
+      playing: () => heard.push('playing'),
       pause: () => heard.push('pause'),
       ended: () => heard.push('ended'),
       error: () => heard.push('error'),
