@@ -19,7 +19,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /**
  * @phpstan-type State array{
- *     profileText: ?string, generatedAt: ?string, intervalHours: ?int, intervalChoices: list<?int>,
+ *     profileText: ?string, profileHtml: ?string, generatedAt: ?string, intervalHours: ?int,
+ *     intervalChoices: list<?int>,
  *     connectionId: ?int, connection: ?array{id: int}, candidates: list<array{id: int}>, keptCap: int, viewedCap: int,
  *     bounds: array{keptCap: array{min: int, max: int}}, debugEnabled: bool
  * }
@@ -52,6 +53,7 @@ final class ProfileControllerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $state = $this->state($client);
         self::assertNull($state['profileText']);
+        self::assertNull($state['profileHtml']);
         self::assertNull($state['generatedAt']);
         self::assertNull($state['intervalHours']);
         self::assertSame([null, 6, 12, 24, 48, 168], $state['intervalChoices']);

@@ -20,6 +20,7 @@ final class ProfileSettingsJson
 
         return [
             'profileText' => $stored->getText(),
+            'profileHtml' => $profile->profileHtml,
             'generatedAt' => $stored->getGeneratedAt()?->format(\DateTimeInterface::ATOM),
             'generatedBy' => null === $stored->getModel()
                 ? null

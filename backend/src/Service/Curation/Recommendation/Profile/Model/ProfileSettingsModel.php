@@ -14,6 +14,7 @@ final readonly class ProfileSettingsModel
     /** @param list<AiProviderSettings> $candidates */
     public function __construct(
         public StoredProfile $storedProfile,
+        public ?string $profileHtml,
         public ProfileSettingsValues $values,
         public ?AiProviderSettings $effectiveConnection,
         public array $candidates,

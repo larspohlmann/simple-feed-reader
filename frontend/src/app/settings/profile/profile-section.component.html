@@ -6,8 +6,8 @@
   >
     <app-disclosure appearance="drill-in" [label]="'settings.profile.details' | transloco">
       <div class="profile">
-        @if (state.profileText; as text) {
-          <p class="profile-text" data-testid="profile-text">{{ text }}</p>
+        @if (state.profileHtml; as html) {
+          <div class="profile-text body" data-testid="profile-text" [appServerHtml]="html"></div>
           @if (generatedAt(); as when) {
             <p class="profile-meta" data-testid="profile-meta">
               {{

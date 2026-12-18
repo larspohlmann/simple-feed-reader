@@ -15,15 +15,18 @@ final readonly class ProfileSettingsProvider
     public function __construct(
         private RecommendationSettingsRepository $recommendationSettings,
         private ProfileConnections $profileConnections,
+        private ProfileHtmlRenderer $profileHtml,
     ) {
     }
 
     public function forUser(User $user): ProfileSettingsModel
     {
         $storedSettings = $this->recommendationSettings->findForUser($user);
+        $storedProfile = $storedSettings?->getStoredProfile() ?? StoredProfile::none();
 
         return new ProfileSettingsModel(
-            $storedSettings?->getStoredProfile() ?? StoredProfile::none(),
+            $storedProfile,
+            $this->profileHtml->buildHtml($storedProfile->getText()),
             $storedSettings?->profileSettings() ?? ProfileSettingsValues::defaults(),
             $this->profileConnections->findUsableConnectionGiven($user, $storedSettings),
             $this->profileConnections->findCandidates($user),

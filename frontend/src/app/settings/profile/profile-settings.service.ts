@@ -18,6 +18,7 @@ export type ProfileCapField = 'keptCap' | 'viewedCap';
 /** Mirrors `ProfileSettingsJson`; `connection` is the one that builds the profile, null when none can. */
 export interface ProfileSettingsState {
   readonly profileText: string | null;
+  readonly profileHtml: string | null;
   readonly generatedAt: string | null;
   readonly generatedBy: { readonly providerHost: string | null; readonly model: string } | null;
   readonly intervalHours: number | null;

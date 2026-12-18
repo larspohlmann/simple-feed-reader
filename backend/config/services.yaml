@@ -354,6 +354,16 @@ services:
               max_nesting_level: 20
               max_delimiters_per_line: 1000
 
+    app.profile_markdown_converter:
+        class: League\CommonMark\CommonMarkConverter
+        arguments:
+            - html_input: escape
+              allow_unsafe_links: false
+              max_nesting_level: 20
+              max_delimiters_per_line: 1000
+              renderer:
+                  soft_break: "<br />\n"
+
     App\Service\Foundation\CanonicalItem\CanonicalKeys:
         arguments:
             $rules: !tagged_iterator app.canonical_key_rule

@@ -4,6 +4,7 @@ import { ProfileRun, ProfileSettingsState } from '../app/settings/profile/profil
 export function profileState(over: Partial<ProfileSettingsState> = {}): ProfileSettingsState {
   return {
     profileText: 'Likes maps and rail history.',
+    profileHtml: '<p>Likes maps and rail history.</p>',
     generatedAt: '2026-10-03T07:15:00+00:00',
     generatedBy: { providerHost: 'llm.example.test', model: 'qwen3-14b' },
     intervalHours: 24,

@@ -14,6 +14,7 @@ import { ButtonComponent } from '../../shared/button/button.component';
 import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { FieldComponent } from '../../shared/field/field.component';
+import { ServerHtmlDirective } from '../../shared/server-html/server-html.directive';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsSaveBarComponent } from '../../shared/settings/save-bar/save-bar.component';
@@ -34,6 +35,7 @@ import { ProfileCapField, ProfileSettingsService } from './profile-settings.serv
     ErrorBannerComponent,
     FieldComponent,
     ProfileDebugLogComponent,
+    ServerHtmlDirective,
     SettingsGroupComponent,
     SettingsRowComponent,
     SettingsSaveBarComponent,
