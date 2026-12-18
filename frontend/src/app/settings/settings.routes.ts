@@ -75,6 +75,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'bookmarklet',
+        title: sectionLabelKey('bookmarklet'),
+        loadComponent: () =>
+          import('./bookmarklet/bookmarklet-section.component').then(
+            (module) => module.BookmarkletSectionComponent,
+          ),
+      },
+      {
         path: 'preferences',
         title: sectionLabelKey('preferences'),
         loadComponent: () =>

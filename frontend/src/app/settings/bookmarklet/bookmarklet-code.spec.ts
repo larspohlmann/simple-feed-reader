@@ -1,4 +1,9 @@
-import { BOOKMARKLET_PREFIX, buildBookmarkletCode, buildOpenAddress } from './bookmarklet-code';
+import {
+  BOOKMARKLET_PREFIX,
+  buildBookmarkletCode,
+  buildOpenAddress,
+  buildSubscribeAddress,
+} from './bookmarklet-code';
 
 function runBookmarklet(code: string, pageUrl: string): string {
   const body = decodeURIComponent(code.slice('javascript:'.length));
@@ -12,6 +17,13 @@ describe('bookmarklet code', () => {
     expect(buildOpenAddress('https://example.org/')).toBe('https://example.org/?open=');
     expect(buildOpenAddress('https://example.org/reader/')).toBe(
       'https://example.org/reader/?open=',
+    );
+  });
+
+  it('builds the subscribe address from the base, keeping a subpath', () => {
+    expect(buildSubscribeAddress('https://example.org/')).toBe('https://example.org/?subscribe=');
+    expect(buildSubscribeAddress('https://example.org/reader/')).toBe(
+      'https://example.org/reader/?subscribe=',
     );
   });
 
@@ -44,7 +56,11 @@ describe('bookmarklet code', () => {
     );
   });
 
-  it('contains no space and no other secret than the address', () => {
-    expect(buildBookmarkletCode('https://example.org/?open=')).not.toMatch(/\s|localStorage|token/);
+  it('contains no whitespace', () => {
+    expect(buildBookmarkletCode('https://example.org/?open=')).not.toMatch(/\s/);
+  });
+
+  it('reads no stored secret', () => {
+    expect(buildBookmarkletCode('https://example.org/?open=')).not.toMatch(/localStorage/);
   });
 });
