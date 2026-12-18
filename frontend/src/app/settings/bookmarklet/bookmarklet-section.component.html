@@ -24,7 +24,10 @@
           class="code"
           readonly
           [value]="openCode"
-          [attr.aria-label]="'settings.bookmarklet.codeLabel' | transloco"
+          [attr.aria-label]="
+            'settings.bookmarklet.codeLabel'
+              | transloco: { name: ('settings.bookmarklet.linkName' | transloco) }
+          "
         />
         <app-button class="copy" (click)="copy(openCode)">
           <app-icon name="content_copy" size="sm" />
@@ -57,7 +60,10 @@
           class="code"
           readonly
           [value]="subscribeCode"
-          [attr.aria-label]="'settings.bookmarklet.codeLabel' | transloco"
+          [attr.aria-label]="
+            'settings.bookmarklet.codeLabel'
+              | transloco: { name: ('settings.bookmarklet.subscribeLinkName' | transloco) }
+          "
         />
         <app-button class="copy" (click)="copy(subscribeCode)">
           <app-icon name="content_copy" size="sm" />

@@ -61,8 +61,11 @@ describe('BookmarkletSectionComponent', () => {
     expect(fields().map((field) => field.value)).toEqual([openCode, subscribeCode]);
     for (const field of fields()) {
       expect(field.readOnly).toBe(true);
-      expect(field.getAttribute('aria-label')).toBe('Bookmarklet code');
     }
+    expect(fields().map((field) => field.getAttribute('aria-label'))).toEqual([
+      'Code for Open in Feed Reader',
+      'Code for Subscribe in Feed Reader',
+    ]);
   });
 
   it('names the bookmark with the link name alone', () => {

@@ -1298,7 +1298,7 @@
       "subscribeLinkName": "Subscribe in Feed Reader",
       "dragHint": "Drag this link to your bookmarks bar",
       "codeRow": "Or copy the code",
-      "codeLabel": "Bookmarklet code",
+      "codeLabel": "Code for {{name}}",
       "copy": "Copy",
       "copied": "Bookmarklet copied",
       "copyFailed": "Couldn't copy the bookmarklet",
