@@ -25,6 +25,15 @@ describe('appConfig', () => {
     expect(TestBed.inject(LOCALE_WRITER)).toBeInstanceOf(HttpLocaleWriter);
   });
 
+  it('creates the overlay container at start, before any hidden playback host', () => {
+    document.querySelector('.cdk-overlay-container')?.remove();
+    TestBed.configureTestingModule({ providers: appConfig.providers });
+
+    TestBed.inject(Router);
+
+    expect(document.body.querySelector(':scope > .cdk-overlay-container')).not.toBeNull();
+  });
+
   it('routes a real navigation error through the reporter, not straight to the boot surface', async () => {
     // Functional on purpose: calling reporter.report() directly wouldn't
     // prove withNavigationErrorHandler is wired to it. resetConfig installs a

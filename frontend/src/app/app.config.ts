@@ -12,6 +12,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideServiceWorker } from '@angular/service-worker';
 import { TranslocoService, provideTransloco } from '@jsverse/transloco';
 import { LocationStrategy } from '@angular/common';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { routes } from './app.routes';
 import { CollapsedBarLocationStrategy } from './core/collapsed-bar-location-strategy';
 import { provideHeldPageDialogs } from './shared/page-hold/page-hold-scroll-strategy';
@@ -109,6 +110,10 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => startNavigationWatchdog()),
     provideAppInitializer(() => startTruncatedTextTitles()),
     provideAppInitializer(() => startConnectivitySettings()),
+    // The overlay container must precede the hidden playback host in tree order, or CSS refuses the slot as its anchor.
+    provideAppInitializer(() => {
+      inject(OverlayContainer).getContainerElement();
+    }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',
