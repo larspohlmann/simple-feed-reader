@@ -9,7 +9,7 @@
 # the root .dockerignore keeps vendor/, var/, node_modules/ and all TLS
 # material out of the context.
 
-FROM php:8.5-fpm-alpine AS dev
+FROM php:8.5.14-fpm-alpine AS dev
 
 # install-php-extensions resolves each extension's build- and runtime-deps on
 # alpine (icu for intl, libzip for zip, phpize toolchain for the xdebug pecl
@@ -26,7 +26,7 @@ COPY docker/php/fpm/pool-dev.conf /usr/local/etc/php-fpm.d/zz-pool.conf
 WORKDIR /app
 
 
-FROM php:8.5-fpm-alpine AS prod
+FROM php:8.5.14-fpm-alpine AS prod
 
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 # su-exec: the entrypoint fixes volume ownership as root, then drops to

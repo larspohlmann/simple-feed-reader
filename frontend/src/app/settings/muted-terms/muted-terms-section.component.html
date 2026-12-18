@@ -7,14 +7,16 @@
     <span groupTitleTip class="badge" data-testid="muted-terms-experimental">{{
       'settings.experimental' | transloco
     }}</span>
+    <app-segmented-choice
+      variant="tabs"
+      [options]="kindChoices"
+      [selected]="kind()"
+      [counts]="kindCounts()"
+      [links]="kindLinks"
+      ariaLabelKey="settings.mutedTerms.title"
+      labelPrefix="settings.mutedTerms.kind."
+    />
     <form class="add-form" data-testid="muted-terms-form" (submit)="$event.preventDefault(); add()">
-      <app-segmented-choice
-        [options]="kindChoices"
-        [selected]="kind()"
-        ariaLabelKey="settings.mutedTerms.title"
-        labelPrefix="settings.mutedTerms.kind."
-        (pick)="pickKind($event)"
-      />
       <div class="add-line">
         <app-field class="add-field" [label]="'settings.mutedTerms.kind.' + kind() | transloco">
           <input
@@ -45,17 +47,49 @@
       }
     </form>
 
+    @if (visibleTerms().length >= 2) {
+      <div
+        class="sort-bar"
+        role="group"
+        aria-labelledby="muted-terms-sort-label"
+        data-testid="muted-terms-sort"
+      >
+        <span class="sort-label" id="muted-terms-sort-label">{{
+          'settings.mutedTerms.sort.label' | transloco
+        }}</span>
+        @for (key of sortKeys; track key) {
+          <button
+            type="button"
+            class="sort-chip"
+            [attr.data-testid]="'muted-terms-sort-' + key"
+            [attr.aria-pressed]="order().by === key"
+            (click)="pickSort(key)"
+          >
+            {{ 'settings.mutedTerms.sort.' + key | transloco }}
+            @if (order().by === key) {
+              @let direction =
+                'settings.mutedTerms.sort.' +
+                key +
+                (order().descending ? 'Descending' : 'Ascending');
+              <span aria-hidden="true">{{ direction | transloco }}</span>
+              <span class="sr-only">{{ direction + 'Spoken' | transloco }}</span>
+            }
+          </button>
+        }
+      </div>
+    }
+
     @if (loadError(); as message) {
       <app-error-banner [message]="message" />
     }
 
-    @if (loaded() && terms().length === 0 && loadError() === null) {
+    @if (loaded() && visibleTerms().length === 0 && loadError() === null) {
       <p class="empty" data-testid="muted-terms-empty">
-        {{ 'settings.mutedTerms.empty' | transloco }}
+        {{ 'settings.mutedTerms.emptyKind.' + kind() | transloco }}
       </p>
     }
 
-    @for (term of terms(); track term.id) {
+    @for (term of visibleTerms(); track term.id) {
       <app-settings-row data-testid="muted-term-row" [title]="term.term">
         <span rowDescription>
           @if (term.backfilling) {
@@ -66,13 +100,13 @@
               class="quiet-link"
               data-testid="muted-term-hidden"
               [routerLink]="['/settings/muted-terms/hidden', term.id]"
+              [queryParams]="kindLinks[kind()]"
               >{{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}</a
             >
           } @else {
             {{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}
           }
         </span>
-        <span class="kind-badge">{{ 'settings.mutedTerms.kind.' + term.kind | transloco }}</span>
         <app-button
           variant="outline"
           size="sm"
@@ -90,6 +124,7 @@
         class="show-all quiet-link"
         data-testid="muted-terms-show-all"
         routerLink="/settings/muted-terms/hidden"
+        [queryParams]="kindLinks[kind()]"
         >{{ 'settings.mutedTerms.showAll' | transloco }}</a
       >
     }

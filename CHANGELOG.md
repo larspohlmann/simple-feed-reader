@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.8] - 2026-12-18
+
+## What's Changed
+* fix(#3035): pin the PHP images to the 8.5.14 security release by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3038
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.7...v1.13.8
+
 ## [v1.13.7] - 2026-12-16
 
 ## What's Changed

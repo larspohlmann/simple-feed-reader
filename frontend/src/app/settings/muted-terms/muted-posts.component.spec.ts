@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { SocialNetworkName } from '../../core/social-network';
@@ -49,7 +49,7 @@ describe('MutedPostsComponent (#2649)', () => {
   let navigate: jest.SpyInstance;
   const loadSubscriptions = jest.fn();
 
-  function mount(termId: string | null = null): void {
+  function mount(termId: string | null = null, kind: string | null = null): void {
     params = new BehaviorSubject(convertToParamMap(termId === null ? {} : { termId }));
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
@@ -58,7 +58,13 @@ describe('MutedPostsComponent (#2649)', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: ActivatedRoute, useValue: { paramMap: params } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: params,
+            queryParamMap: of(convertToParamMap(kind === null ? {} : { kind })),
+          },
+        },
         { provide: SubscriptionsStore, useValue: { loadIfStale: loadSubscriptions } },
       ],
     });
@@ -280,13 +286,51 @@ describe('MutedPostsComponent (#2649)', () => {
     );
   });
 
-  it('steps back to the Muted terms section', () => {
-    mount();
-    flush([]);
+  describe('the back link', () => {
+    const backHref = () =>
+      root().querySelector('[data-testid="muted-posts-back"]')?.getAttribute('href');
 
-    expect(root().querySelector('[data-testid="muted-posts-back"]')?.getAttribute('href')).toBe(
-      '/settings/muted-terms',
-    );
+    it('steps back to the Muted terms section', () => {
+      mount();
+      flush([]);
+
+      expect(backHref()).toBe('/settings/muted-terms');
+    });
+
+    it("steps back to the term's own tab", () => {
+      mount('7');
+      flush([], { mutedTerm: { kind: 'account', term: 'alice' } });
+
+      expect(backHref()).toBe('/settings/muted-terms?kind=account');
+    });
+
+    it('steps back to the tab that opened every muted post', () => {
+      mount(null, 'category');
+      flush([]);
+
+      expect(backHref()).toBe('/settings/muted-terms?kind=category');
+    });
+
+    it('steps back to Words for a words term', () => {
+      mount('7');
+      flush([], { mutedTerm: { kind: 'words', term: 'crypto' } });
+
+      expect(backHref()).toBe('/settings/muted-terms');
+    });
+
+    it("prefers the term's own kind over a tab on the address", () => {
+      mount('7', 'title');
+      flush([], { mutedTerm: { kind: 'account', term: 'alice' } });
+
+      expect(backHref()).toBe('/settings/muted-terms?kind=account');
+    });
+
+    it('steps back to the section while the term loads', () => {
+      mount('7');
+
+      expect(backHref()).toBe('/settings/muted-terms');
+      flush([]);
+    });
   });
 
   it('loads the next page from the cursor and appends it', () => {

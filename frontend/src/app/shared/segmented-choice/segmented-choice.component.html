@@ -1,6 +1,7 @@
 <div
   class="seg"
   [class.compact]="compact()"
+  [class.tabs]="variant() === 'tabs'"
   role="group"
   [attr.aria-label]="ariaLabelKey() | transloco"
   [attr.aria-describedby]="describedBy()"

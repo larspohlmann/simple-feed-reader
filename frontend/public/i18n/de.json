@@ -305,7 +305,25 @@
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",
       "matching": "Wird abgeglichen",
-      "empty": "Noch keine stummgeschalteten Begriffe.",
+      "sort": {
+        "label": "Sortieren",
+        "name": "Name",
+        "hidden": "Ausgeblendet",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "nameAscendingSpoken": ", A bis Z",
+        "nameDescendingSpoken": ", Z bis A",
+        "hiddenDescendingSpoken": ", meiste zuerst",
+        "hiddenAscendingSpoken": ", wenigste zuerst",
+        "hiddenAscending": "↑",
+        "hiddenDescending": "↓"
+      },
+      "emptyKind": {
+        "words": "Noch keine stummgeschalteten Wörter.",
+        "account": "Noch keine stummgeschalteten Accounts.",
+        "title": "Noch keine stummgeschalteten Titel.",
+        "category": "Noch keine stummgeschalteten Kategorien."
+      },
       "showAll": "Alle stummgeschalteten Beiträge anzeigen",
       "hiddenTitle": "Stummgeschaltete Beiträge",
       "hiddenEmpty": "Es ist nichts mehr stummgeschaltet.",
