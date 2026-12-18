@@ -947,6 +947,16 @@ describe('AddFeedDialogComponent', () => {
     expect(suggestions()).toEqual(['Tech']);
   });
 
+  it('starts discovery at once when asked to', () => {
+    dialogData = { url: 'https://blog.example', startDiscovery: true };
+    const fixture = create();
+
+    const discover = ctrl.expectOne('https://api.test/api/feeds/discover');
+    expect(discover.request.body).toEqual({ url: 'https://blog.example' });
+    discover.flush({ candidates: [] });
+    expect(fixture.componentInstance.form.getRawValue().url).toBe('https://blog.example');
+  });
+
   it('fills in a URL it was opened with and waits for Preview, so tags can be picked first', () => {
     dialogData = { url: 'https://dropped.example/' };
     const fixture = create();

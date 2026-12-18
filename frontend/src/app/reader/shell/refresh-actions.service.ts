@@ -127,9 +127,17 @@ export class RefreshActions {
   }
 
   addFeed(url?: string): void {
+    this.openAddFeedDialog(url ? { url } : undefined);
+  }
+
+  discoverFeeds(url: string): void {
+    this.openAddFeedDialog({ url, startDiscovery: true });
+  }
+
+  private openAddFeedDialog(data: AddFeedDialogData | undefined): void {
     const ref = this.dialog.open<SubscriptionDto, AddFeedDialogData>(AddFeedDialogComponent, {
       panelClass: 'app-dialog',
-      data: url ? { url } : undefined,
+      data,
     });
     ref.closed.subscribe((sub) => {
       if (!sub) return;

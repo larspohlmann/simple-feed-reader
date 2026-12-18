@@ -15,6 +15,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { provideLinkNavigation } from './link-reader-navigation.service';
 import { UrlOpener } from './url-opener.service';
+import { SubscribeRequest } from './subscribe-request.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ArticleLayers } from './article-layers.service';
 import { ListHeading } from './list-heading.service';
@@ -142,6 +143,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     PageArticleSwap,
     ArticleLayers,
     UrlOpener,
+    SubscribeRequest,
     { provide: EntryActionHandler, useExisting: EntryStateActions },
   ],
 })
@@ -183,6 +185,9 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Holding it also opens the page an `?open=` address names. */
   protected readonly urlOpener = inject(UrlOpener);
+
+  /** Holding it also opens feed discovery for a `?subscribe=` address. */
+  protected readonly subscribeRequest = inject(SubscribeRequest);
 
   readonly listOrder = inject(ListOrderService);
   protected readonly listPreferences = inject(ListPreferences);
