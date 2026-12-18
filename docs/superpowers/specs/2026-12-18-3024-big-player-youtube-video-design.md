@@ -40,9 +40,12 @@ embedded player, and this moves the big player towards that.
 ## Constraints
 
 - **Browser support (Dec 2026):** CSS anchor positioning ships in Chrome/Edge 125+, Firefox 147+
-  and Safari 27. Safari 26.x has only partial support and no `position-visibility:
-  anchors-visible` (caniuse). The feature is gated on support, so Safari 26 users keep the
-  artwork. The gate is a capability check, not a browser sniff.
+  and Safari 26+ (caniuse rates 26.x partial; its known gap, anchoring inside a transformed
+  element, does not apply once the big player's open animation has finished). Safari 18 and
+  older have none: the gate keeps the artwork there (Lars). `position-visibility:
+  anchors-visible` is not used: Safari 26 lacks it, and the `IntersectionObserver` below already
+  hides the video before the slot is fully clipped. The gate is a capability check, not a
+  browser sniff.
 - **Anchor acceptability:** the hidden host and the CDK overlay container are both
   `position: fixed` children of `body`, so they share a containing block. CSS accepts the slot
   (inside the overlay pane) as the host's anchor only if the overlay container precedes the host
@@ -50,7 +53,7 @@ embedded player, and this moves the big player towards that.
 - **Stacking:** `.cdk-overlay-container` has `z-index: 1000`. CDK 20 does not put overlays in
   the top layer (no popover), so a z-index above it does place the host over the dialog.
 - **Clipping:** a fixed host is not clipped by the scrolling sheet (phone) or card (desktop).
-  `position-visibility: anchors-visible` hides it only once the slot is fully clipped.
+  The `IntersectionObserver` below hides it as soon as the slot is not fully visible.
 - **Shared host:** the one `.hidden-playback` host holds a frame per kind for the deck's life
   (#3020). Today each iframe is `width/height: 100%` in normal flow inside an `overflow: hidden`
   host, so a second frame sits below the first, out of view.
@@ -73,8 +76,8 @@ embedded player, and this moves the big player towards that.
 ## Design
 
 **Support gate.** A pure function reports whether the browser can show the video:
-`CSS.supports('position-anchor', '--a')`, `CSS.supports('position-visibility',
-'anchors-visible')` and `CSS.supports('width', 'anchor-size(width)')` all true. Without it the
+`CSS.supports('position-anchor', '--a')` and `CSS.supports('width', 'anchor-size(width)')`
+both true. Without it the
 big player renders no button and no slot.
 
 **Overlay container first.** At app start the overlay container element is created
@@ -99,7 +102,7 @@ slot is as wide as the square, on every layout.
 slot exists and the video is ready to show (below); it removes it on hide, on close (component
 destroy), on minimise and on a switch to a non-YouTube track. In the shown state:
 - `position-anchor` names the slot's `anchor-name`; inset and size come from `anchor()` /
-  `anchor-size()`; `position-visibility: anchors-visible`.
+  `anchor-size()`.
 - `z-index` above `.cdk-overlay-container`, `opacity: 1`, `pointer-events: none` kept.
 - Only the YouTube frame shows: frames inside the host are stacked (`position: absolute;
   inset: 0`), and in the shown state every frame but the YouTube one stays transparent. The
@@ -142,8 +145,8 @@ transport's Play again still drives the frame.
   observer toggles the shown state.
 - Live: Chrome and Firefox desktop card, phone sheet in portrait (scroll the art box out and
   back, open the playlist, minimise and reopen mid-video, switch YouTube → podcast → YouTube).
-  Safari 27 where available; Safari 26 (iOS simulator) to confirm the button is absent and
-  nothing changes. Check an iOS 27 visible inline frame with `controls=0`/`playsinline=1` still
+  Safari 26.5 (iOS simulator): the same flow on the phone sheet; if it misbehaves, the gate
+  needs a narrower check before the PR. Check a visible inline frame with `controls=0`/`playsinline=1` still
   plays and Play again still works (#3019).
 
 ## Framework check

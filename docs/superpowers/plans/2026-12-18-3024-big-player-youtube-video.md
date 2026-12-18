@@ -14,7 +14,7 @@
 
 - The provider iframe is never moved, re-parented, reloaded or given a new `src` by this feature.
 - No script copies rects per frame; position and size come from CSS anchor positioning only.
-- Support gate: `CSS.supports('position-anchor', '--a')`, `CSS.supports('position-visibility', 'anchors-visible')`, `CSS.supports('width', 'anchor-size(width)')` — all true, else no button and no slot.
+- Support gate: `CSS.supports('position-anchor', '--a')` and `CSS.supports('width', 'anchor-size(width)')` — both true, else no button and no slot. No `position-visibility` anywhere: Safari 26 lacks `anchors-visible` and must be included (Lars).
 - "Shown" lasts this opening only: `false` on every opening, reset on a switch to a non-YouTube track, kept across YouTube → YouTube.
 - The square keeps exactly its current box on both layouts; the card's and sheet's height never change. The slot is 16:9, as wide as the square, vertically centred; the bands are the square's own background (surface colour, same radius and shadow).
 - The video stays while paused; the poster returns when the video ends.
@@ -58,13 +58,13 @@
   - `frame-playback.spec.ts` › `emits playing only when the provider reports it`: `play()` on a stub subclass emits `play` but not `playing`; a later `reportPlaying()` emits `playing`; a second `reportPlaying()` emits `playing` again.
   - `youtube-playback.spec.ts` › `marks its frame as one that shows video`: after `play()`, `host.querySelector('iframe')!.hasAttribute('data-video')` is `true`; for `SoundCloudPlayback` it is `false`.
   - `video-display.spec.ts`:
-    - `needs anchor positioning, anchors-visible and anchor-size`: with `window.CSS = { supports: jest.fn((property, value) => …) }`, true only when all three pairs above return true; each single false → `false`; `CSS` undefined → `false`.
+    - `needs anchor positioning and anchor-size`: with `window.CSS = { supports: jest.fn((property, value) => …) }`, true only when both pairs above return true; either false → `false`; `CSS` undefined → `false`; `CSS.supports` is never asked about `position-visibility`.
     - `toggles the hidden host's shown state`: `showPlaybackVideo(true)` → `hiddenPlaybackHost().classList.contains('shown')`; `false` removes it.
 - [ ] **Step 2: Run, expect FAIL** — `docker compose exec -T frontend npx jest src/app/reader/audio/playback` (missing exports / no `playing`).
 - [ ] **Step 3: Implement** the interfaces above.
 - [ ] **Step 4: Styles in `_hidden-playback.scss`:**
   - Frames stacked: `.hidden-playback iframe { position: absolute; inset: 0; }` (keep `width/height: 100%`, `border: 0`).
-  - `.hidden-playback.shown`: `position-anchor: --playback-video; inset: auto; top: anchor(top); left: anchor(left); width: anchor-size(width); height: anchor-size(height); aspect-ratio: auto; position-visibility: anchors-visible; opacity: 1; z-index: 1001;` with a one-line comment that 1001 is above `.cdk-overlay-container`'s 1000.
+  - `.hidden-playback.shown`: `position-anchor: --playback-video; inset: auto; top: anchor(top); left: anchor(left); width: anchor-size(width); height: anchor-size(height); aspect-ratio: auto; opacity: 1; z-index: 1001;` with a one-line comment that 1001 is above `.cdk-overlay-container`'s 1000.
   - `.hidden-playback.shown iframe:not([data-video]) { opacity: 0; }`
   - `pointer-events: none` stays on the host in both states.
 - [ ] **Step 5: Run, expect PASS** — same command; also `src/app/reader/audio/audio-deck.spec.ts`.
@@ -143,5 +143,5 @@
 
 - [ ] Chrome via the built-in browser on `localhost:4200`, desktop card and phone sheet (portrait): queue a YouTube video, open the big player, Show video before play (poster), play (video appears once it plays), pause (video stays), scroll the card so the slot is half out (poster), open the playlist, minimise and reopen (artwork), YouTube → podcast → YouTube (video gone, then artwork with the button), last track ends (poster). Measure that `.art`'s box is the same size before and after Show video.
 - [ ] Firefox (Playwright firefox) on the card: same flow, short.
-- [ ] iOS 26.5 simulator: no Show video button, big player unchanged.
+- [ ] iOS 26.5 simulator, phone sheet in portrait: the full Chrome flow above, plus Play again (#3019) with the video shown. If Safari 26 misplaces or fails to show the video, stop and report before narrowing the gate.
 - [ ] Screenshots desktop + phone to Lars (SendUserFile) for sign-off before the PR.
