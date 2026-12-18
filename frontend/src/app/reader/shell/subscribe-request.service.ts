@@ -18,6 +18,7 @@ export class SubscribeRequest {
   constructor() {
     effect(() => {
       const url = this.requestedUrl();
+      // The loaded user, not a stored token: an expired token must keep `?subscribe=` for the sign-in return.
       if (url === null || this.auth.user() === null) return;
       untracked(() => this.discover(url));
     });

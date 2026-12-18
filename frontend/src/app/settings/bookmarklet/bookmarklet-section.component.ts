@@ -32,8 +32,22 @@ export class BookmarkletSectionComponent {
   private readonly i18n = inject(TranslocoService);
 
   private readonly baseUri = inject(DOCUMENT).baseURI;
-  protected readonly openCode = buildBookmarkletCode(buildOpenAddress(this.baseUri));
-  protected readonly subscribeCode = buildBookmarkletCode(buildSubscribeAddress(this.baseUri));
+  protected readonly bookmarklets = [
+    {
+      id: 'open',
+      icon: 'bookmark_add',
+      groupKey: 'settings.bookmarklet.openGroup',
+      nameKey: 'settings.bookmarklet.linkName',
+      code: buildBookmarkletCode(buildOpenAddress(this.baseUri)),
+    },
+    {
+      id: 'subscribe',
+      icon: 'rss_feed',
+      groupKey: 'settings.bookmarklet.subscribeGroup',
+      nameKey: 'settings.bookmarklet.subscribeLinkName',
+      code: buildBookmarkletCode(buildSubscribeAddress(this.baseUri)),
+    },
+  ] as const;
 
   protected copy(code: string): void {
     const key = this.clipboard.copy(code)

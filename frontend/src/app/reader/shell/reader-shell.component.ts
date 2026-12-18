@@ -186,8 +186,8 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Holding it also opens the page an `?open=` address names. */
   protected readonly urlOpener = inject(UrlOpener);
 
-  /** Holding it also opens feed discovery for a `?subscribe=` address. */
-  protected readonly subscribeRequest = inject(SubscribeRequest);
+  /** Injected for its effect: holding it opens feed discovery for a `?subscribe=` address. */
+  private readonly subscribeRequest = inject(SubscribeRequest);
 
   readonly listOrder = inject(ListOrderService);
   protected readonly listPreferences = inject(ListPreferences);
