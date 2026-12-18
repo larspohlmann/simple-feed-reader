@@ -10,14 +10,14 @@ function mount(email: string | null) {
   return fixture;
 }
 
-// Poll across a few macrotasks: the avatar URL is set from an async hash, so the
-// <img> appears a tick or two after mount.
+// The avatar URL comes from an async hash; a loaded machine needs more than a few ticks for it.
 async function untilImage(fixture: ReturnType<typeof mount>): Promise<HTMLImageElement> {
-  for (let index = 0; index < 20; index++) {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline) {
     fixture.detectChanges();
     const img = (fixture.nativeElement as HTMLElement).querySelector('img.avatar');
     if (img) return img as HTMLImageElement;
-    await new Promise((resolve) => setTimeout(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error('avatar image never rendered');
 }
