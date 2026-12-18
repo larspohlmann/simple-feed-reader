@@ -7,7 +7,7 @@ import { ReaderLocationService } from '../../core/auth/reader-location.service';
 import { ListOrderService } from '../list/list-order.service';
 import { ListScrollMemory } from './list-scroll-memory';
 import { ListScrollReset, ReaderPlace, forgetsPosition } from './list-scroll-reset';
-import { Selection } from '../query/query';
+import { Selection, trendingStorySelection } from '../query/query';
 import { UnreadFilterService } from '../list/unread-filter.service';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 
@@ -70,7 +70,7 @@ describe('forgetsPosition', () => {
   describe('a story layered over a list (#3060)', () => {
     const story = (id: number): ReaderPlace => ({
       list: TAG,
-      shown: { kind: 'trending-story', id, unread: false },
+      shown: trendingStorySelection(id),
     });
 
     it('forgets the position when a click opens a story over the list', () => {
@@ -289,17 +289,12 @@ describe('ListScrollReset', () => {
       TestBed.tick();
       memory.forget.mockClear();
 
-      TestBed.inject(ListOrderService).set(
-        { kind: 'trending-story', id: 42, unread: false },
-        'oldest',
-      );
+      TestBed.inject(ListOrderService).set(trendingStorySelection(42), 'oldest');
       TestBed.tick();
 
       expect(memory.forget).toHaveBeenCalledTimes(1);
       expect(memory.forget).toHaveBeenCalledWith({
-        kind: 'trending-story',
-        id: 42,
-        unread: false,
+        ...trendingStorySelection(42),
         order: 'oldest',
       });
     });
@@ -318,11 +313,7 @@ describe('ListScrollReset', () => {
       navigate('/?tag=5');
       navigate('/trending/stories/42?tag=5');
 
-      expect(memory.forget).toHaveBeenCalledWith({
-        kind: 'trending-story',
-        id: 42,
-        unread: false,
-      });
+      expect(memory.forget).toHaveBeenCalledWith(trendingStorySelection(42));
     });
   });
 
