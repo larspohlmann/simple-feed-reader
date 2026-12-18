@@ -349,10 +349,23 @@ services:
     app.untrusted_markdown_converter:
         class: League\CommonMark\CommonMarkConverter
         arguments:
-            - html_input: escape
+            - &untrusted_markdown_options
+              html_input: escape
               allow_unsafe_links: false
               max_nesting_level: 20
               max_delimiters_per_line: 1000
+
+    app.line_break_markdown_converter:
+        class: League\CommonMark\CommonMarkConverter
+        arguments:
+            - <<: *untrusted_markdown_options
+              renderer:
+                  soft_break: "<br />\n"
+
+    app.line_break_markdown_html:
+        class: App\Service\Foundation\Text\MarkdownHtml
+        arguments:
+            $converter: '@app.line_break_markdown_converter'
 
     App\Service\Foundation\CanonicalItem\CanonicalKeys:
         arguments:

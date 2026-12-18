@@ -18,11 +18,12 @@ final class ProfileSettingsProviderTest extends DbTestCase
         $fixtures = RecommendationRunFixtures::fromContainer(self::getContainer());
         $owner = $this->user('profile-settings-provider@example.test');
         $fixtures->debugEnabledSettings($owner);
-        $fixtures->storeProfile($owner, 'Likes maps.');
+        $fixtures->storeProfile($owner, 'Likes **maps**.');
 
         $settings = $this->provider()->forUser($owner);
 
-        self::assertSame('Likes maps.', $settings->storedProfile->getText());
+        self::assertSame('Likes **maps**.', $settings->storedProfile->getText());
+        self::assertSame('<p>Likes <strong>maps</strong>.</p>', $settings->profileHtml);
         self::assertTrue($settings->debugEnabled);
     }
 
@@ -31,6 +32,7 @@ final class ProfileSettingsProviderTest extends DbTestCase
         $settings = $this->provider()->forUser($this->user('profile-settings-provider-empty@example.test'));
 
         self::assertNull($settings->storedProfile->getText());
+        self::assertNull($settings->profileHtml);
         self::assertFalse($settings->debugEnabled);
     }
 

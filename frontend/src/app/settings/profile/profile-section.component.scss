@@ -1,3 +1,5 @@
+@use '../../reader/post-body';
+
 :host {
   display: contents;
 }
@@ -33,8 +35,19 @@
 }
 
 .profile-text {
-  margin: 0;
-  white-space: pre-line;
+  align-self: stretch;
+}
+
+@include post-body.sanitized-html;
+
+.profile-text ::ng-deep :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.profile-text ::ng-deep > :first-child {
+  margin-top: 0;
 }
 
 .profile-meta,

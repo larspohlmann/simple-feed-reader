@@ -24,6 +24,7 @@ final class ProfileSettingsJsonTest extends TestCase
                 'llm.example.test',
                 'qwen3-14b',
             ),
+            '<p>Likes <strong>maps</strong>.</p>',
             new ProfileSettingsValues(48, null, 7, 9),
             null,
             [],
@@ -31,6 +32,7 @@ final class ProfileSettingsJsonTest extends TestCase
         ));
 
         self::assertSame('Likes maps.', $json['profileText']);
+        self::assertSame('<p>Likes <strong>maps</strong>.</p>', $json['profileHtml']);
         self::assertSame('2026-10-03T07:15:00+00:00', $json['generatedAt']);
         self::assertSame(['providerHost' => 'llm.example.test', 'model' => 'qwen3-14b'], $json['generatedBy']);
         self::assertSame(48, $json['intervalHours']);
@@ -43,6 +45,7 @@ final class ProfileSettingsJsonTest extends TestCase
     {
         $json = ProfileSettingsJson::state(new ProfileSettingsModel(
             StoredProfile::none(),
+            null,
             ProfileSettingsValues::defaults(),
             null,
             [],
@@ -67,6 +70,7 @@ final class ProfileSettingsJsonTest extends TestCase
 
         $json = ProfileSettingsJson::state(new ProfileSettingsModel(
             StoredProfile::none(),
+            null,
             ProfileSettingsValues::defaults(),
             $connection,
             [$connection],
