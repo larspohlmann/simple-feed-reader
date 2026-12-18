@@ -100,6 +100,15 @@ final class PublicationDateTest extends TestCase
         self::assertEquals($this->utc('2024-03-05 10:00:00'), $this->read($head));
     }
 
+    public function testANodeNamingThePageWithoutAUsableDateDoesNotBlockAgreeingNodes(): void
+    {
+        $head = $this->jsonLd('[{"@type":"Article","url":"https://site.test/news/story","datePublished":"yesterday"},'
+            . '{"@type":"Article","datePublished":"2024-03-05T10:00:00Z"},'
+            . '{"@type":"Article","datePublished":"2024-03-05T10:00:00Z"}]');
+
+        self::assertEquals($this->utc('2024-03-05 10:00:00'), $this->read($head));
+    }
+
     public function testAgreeingNodesGiveTheirDate(): void
     {
         $head = $this->jsonLd('[{"@type":"Article","datePublished":"2024-03-05T10:00:00Z"},'
@@ -155,6 +164,11 @@ final class PublicationDateTest extends TestCase
         self::assertEquals($this->utc('2024-03-05 10:00:00'), $this->read($this->metaTag('2024-03-05T10:00:00')));
     }
 
+    public function testTheLastSecondOfADayIsKept(): void
+    {
+        self::assertEquals($this->utc('2024-03-05 23:59:59'), $this->read($this->metaTag('2024-03-05T23:59:59Z')));
+    }
+
     public function testADateOnlyIsMidnightUtc(): void
     {
         self::assertEquals($this->utc('2024-03-05 00:00:00'), $this->read($this->metaTag('2024-03-05')));
@@ -185,6 +199,7 @@ final class PublicationDateTest extends TestCase
         yield 'rolled over february' => ['2023-02-30'];
         yield 'impossible offset' => ['2024-03-05T10:00:00+99:99'];
         yield 'hour 24' => ['2024-03-05T24:00:00Z'];
+        yield 'second 60' => ['2024-03-05T10:00:60Z'];
         yield 'empty' => [''];
     }
 

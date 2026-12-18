@@ -27,11 +27,11 @@ final readonly class PublicationDate
 
     public function findPublishedAt(\Dom\HTMLDocument $rawDocument, string $pageUrl): ?\DateTimeImmutable
     {
-        return $this->chooseFromJsonLd($rawDocument, $pageUrl)
+        return $this->findInJsonLd($rawDocument, $pageUrl)
             ?? $this->parsePlausible(MetaTags::contentByKey($rawDocument)['article:published_time'] ?? null);
     }
 
-    private function chooseFromJsonLd(\Dom\HTMLDocument $rawDocument, string $pageUrl): ?\DateTimeImmutable
+    private function findInJsonLd(\Dom\HTMLDocument $rawDocument, string $pageUrl): ?\DateTimeImmutable
     {
         $dated = [];
         foreach ($this->collectArticleNodes($rawDocument) as $node) {
@@ -39,7 +39,7 @@ final readonly class PublicationDate
             if ($publishedAt === null) {
                 continue;
             }
-            if ($this->namesPage($node, $pageUrl)) {
+            if ($this->isNamingPage($node, $pageUrl)) {
                 return $publishedAt;
             }
             $dated[$publishedAt->format('U.u')] = $publishedAt;
@@ -93,7 +93,7 @@ final readonly class PublicationDate
     }
 
     /** @param array<mixed> $node */
-    private function namesPage(array $node, string $pageUrl): bool
+    private function isNamingPage(array $node, string $pageUrl): bool
     {
         $mainEntity = $node['mainEntityOfPage'] ?? null;
         $named = [
@@ -114,7 +114,7 @@ final readonly class PublicationDate
 
     private function normalizeUrl(string $url): string
     {
-        return rtrim(strstr($url . '#', '#', true) ?: '', '/');
+        return rtrim(explode('#', $url, 2)[0], '/');
     }
 
     private function parsePlausible(mixed $value): ?\DateTimeImmutable
