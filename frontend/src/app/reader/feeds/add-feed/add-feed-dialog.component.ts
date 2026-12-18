@@ -41,6 +41,7 @@ function inlinePreviews(candidates: FeedCandidate[]): Record<string, PreviewStat
 
 export interface AddFeedDialogData {
   url: string;
+  startDiscovery?: boolean;
 }
 
 @Component({
@@ -91,6 +92,7 @@ export class AddFeedDialogComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.tagsStore.tags().length === 0) this.tagsStore.load();
+    if (this.data?.startDiscovery) this.submit();
   }
 
   toggleTag(id: number): void {

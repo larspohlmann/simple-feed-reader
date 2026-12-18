@@ -1,6 +1,7 @@
 import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PAGE_LEAD_REM } from './page-scroll-owner';
+import { AddFeedDialogComponent } from '../feeds/add-feed/add-feed-dialog.component';
 import { Dialog } from '@angular/cdk/dialog';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -3059,6 +3060,22 @@ describe('ReaderShellComponent', () => {
 
       const queryParams = nav.mock.calls[0][1]?.queryParams as Record<string, unknown>;
       expect(queryParams).not.toHaveProperty('q');
+    });
+
+    it('opens the add-feed dialog with discovery started for a requested address', () => {
+      const open = jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of(undefined) } as never);
+      const fixture = boot();
+
+      fixture.componentInstance.refresh.discoverFeeds('https://blog.example/post');
+
+      expect(open).toHaveBeenCalledWith(
+        AddFeedDialogComponent,
+        expect.objectContaining({
+          data: { url: 'https://blog.example/post', startDiscovery: true },
+        }),
+      );
     });
 
     it('clears q along with the rest when adding a feed selects its subscription (#408)', () => {

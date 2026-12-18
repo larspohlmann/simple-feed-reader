@@ -42,6 +42,13 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('ImportSectionComponent');
   });
 
+  it('loads the Bookmarklet page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'bookmarklet')!;
+    const loaded = await (route.loadComponent as () => Promise<unknown>)();
+
+    expect((loaded as { name: string }).name).toBe('BookmarkletSectionComponent');
+  });
+
   it('loads the Visibility page on its own path', async () => {
     const route = sections.find((candidate) => candidate.path === 'visibility')!;
     const loaded = await (route.loadComponent as () => Promise<unknown>)();

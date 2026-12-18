@@ -14,6 +14,7 @@ use App\Service\Outbound\Fetch\Exception\FetchException;
 use App\Service\Outbound\Fetch\Exception\ResponseTooLargeException;
 use App\Service\Outbound\Fetch\FeedFetcher\FeedFetcherInterface;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
+use App\Service\Outbound\Fetch\Pass\PageUrls;
 use App\Service\Sourcing\Discovery\BotChallengePage;
 use App\Service\Sourcing\Discovery\Exception\SiteThrottledException;
 use App\Service\Sourcing\Discovery\FeedLinkScanner;
@@ -30,8 +31,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Turns an entered URL into something to subscribe to, most certain source first: the URL as a feed, the feeds the
- * page links, then the feeds it implies, a feed under a conventional path, and last a 'scraped' candidate from
- * the page.
+ * page links, then the feeds it implies, the feeds its site's home page links or implies, a feed under a conventional
+ * path, and last a 'scraped' candidate from the page.
  * A bad address is a scrapeFailureReason, not an exception; only a site that asked us to slow down throws.
  */
 final readonly class FeedDiscovery implements FeedDiscoveryInterface
@@ -99,10 +100,7 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
         }
 
         // The page's own advertised feeds lead, and the dialog opens the first one expanded.
-        $candidates = $this->firstPerUrl([
-            ...$this->links->scan($body, $response->finalUrl),
-            ...$this->offered($body, $response->finalUrl),
-        ]);
+        $candidates = $this->collectAdvertisedFeeds($body, $response->finalUrl);
 
         return [] !== $candidates
             ? FeedDiscoveryResultModel::candidates($candidates)
@@ -150,6 +148,15 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
         return null;
     }
 
+    /** @return list<FeedCandidateModel> */
+    private function collectAdvertisedFeeds(string $body, string $pageUrl): array
+    {
+        return $this->firstPerUrl([
+            ...$this->links->scan($body, $pageUrl),
+            ...$this->offered($body, $pageUrl),
+        ]);
+    }
+
     /**
      * @param list<FeedCandidateModel> $candidates
      * @return list<FeedCandidateModel>
@@ -179,19 +186,52 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
     }
 
     /**
-     * The page arrived and points at no feed at all. Before synthesizing one
-     * from its article list, ask for the conventional paths: a real feed the
-     * page merely forgot to advertise beats anything the scraper can build.
+     * The page arrived and points at no feed at all. Before synthesizing one from its article list, ask its site's home
+     * page, then the conventional paths: a real feed the page merely forgot to advertise beats anything the scraper
+     * can build.
      */
     private function feedThePageNeverMentions(
         string $body,
         string $finalUrl,
         ScrapeFallback $fallback,
     ): FeedDiscoveryResultModel {
+        $homePageFeeds = $this->collectHomePageFeeds(new PageUrls($finalUrl));
+        if ([] !== $homePageFeeds) {
+            $scraped = ScrapeFallback::Enabled === $fallback ? $this->parseScrapedCandidate($body, $finalUrl) : null;
+
+            return FeedDiscoveryResultModel::candidates(
+                null === $scraped ? $homePageFeeds : [...$homePageFeeds, $scraped],
+            );
+        }
+
         return $this->probedFeed($finalUrl)
             ?? (ScrapeFallback::Enabled === $fallback
                 ? $this->scrapeFallback($body, $finalUrl)
                 : FeedDiscoveryResultModel::candidates([]));
+    }
+
+    /**
+     * The feeds the home page of a deeper page's site links or implies, or none when the page is that home page or the
+     * home page did not arrive.
+     *
+     * @return list<FeedCandidateModel>
+     */
+    private function collectHomePageFeeds(PageUrls $pageUrls): array
+    {
+        $origin = $pageUrls->origin();
+        if (null === $origin || '/' === $pageUrls->path()) {
+            return [];
+        }
+
+        try {
+            $homePage = $this->fetcher->fetch($origin . '/');
+        } catch (FeedThrottledException $exception) {
+            throw new SiteThrottledException($exception);
+        } catch (FetchException) {
+            return [];
+        }
+
+        return $this->collectAdvertisedFeeds($homePage->modifiedBody(), $homePage->finalUrl);
     }
 
     /**
@@ -232,17 +272,24 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
      */
     private function scrapeFallback(string $body, string $finalUrl): FeedDiscoveryResultModel
     {
+        $scraped = $this->parseScrapedCandidate($body, $finalUrl);
+
+        return null === $scraped
+            ? FeedDiscoveryResultModel::scrapeFailed(ScrapeFailureReason::NotScrapable)
+            : FeedDiscoveryResultModel::candidates([$scraped]);
+    }
+
+    private function parseScrapedCandidate(string $body, string $finalUrl): ?FeedCandidateModel
+    {
         try {
             $parsed = $this->extractor->extract($body, $finalUrl);
         } catch (\Throwable) {
             // Deliberately wider than HtmlExtractionException: an extractor
             // bug on exotic markup must degrade to "not scrapable", not 500
             // the subscribe endpoint.
-            return FeedDiscoveryResultModel::scrapeFailed(ScrapeFailureReason::NotScrapable);
+            return null;
         }
 
-        return FeedDiscoveryResultModel::candidates([
-            new FeedCandidateModel($finalUrl, $parsed->title, SourceFormat::SCRAPED),
-        ]);
+        return new FeedCandidateModel($finalUrl, $parsed->title, SourceFormat::SCRAPED);
     }
 }

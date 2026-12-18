@@ -49,6 +49,13 @@ describe('SETTINGS_SECTIONS', () => {
     expect(credits.group).toBe('general');
   });
 
+  it('lists Bookmarklet right after Import', () => {
+    const paths = SETTINGS_SECTIONS.map((section) => section.path);
+    const bookmarklet = SETTINGS_SECTIONS[paths.indexOf('import') + 1];
+    expect(bookmarklet.path).toBe('bookmarklet');
+    expect(bookmarklet.group).toBe('general');
+  });
+
   it('rejects a path no section owns rather than titling a page with nothing', () => {
     // The parameter type keeps a caller from asking in the first place; the
     // cast is how a spec reaches the guard behind it.

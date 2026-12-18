@@ -1,0 +1,71 @@
+@use '../../theme/breakpoints' as bp;
+@use '../../theme/glass-rim';
+
+.intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.drag-link {
+  @include glass-rim.filled(var(--surface-1), var(--border-strong), control);
+
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  text-decoration: none;
+  cursor: grab;
+}
+
+.drag-link:hover {
+  --rim-base: var(--accent);
+}
+
+@media (width <= bp.$bp-sm) {
+  .drag-link {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+.code-field {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  font-size: var(--fs-sm);
+}
+
+.explanation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 65ch;
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+dt {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+dt:not(:first-child) {
+  margin-top: var(--space-2);
+}
+
+dd {
+  margin: 0 0 0 var(--space-4);
+}
