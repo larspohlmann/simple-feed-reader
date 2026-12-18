@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { placeAt } from '../../../../testing/scroll-testing';
 import { ArticleSettle, SETTLE_CAP_MS } from './article-settle';
 
 const VIEWPORT_HEIGHT = 800;
@@ -9,9 +10,7 @@ const IMAGE_HEIGHT = 200;
 function anImage(parts: { top: number; complete: boolean }): HTMLImageElement {
   const image = document.createElement('img');
   Object.defineProperty(image, 'complete', { value: parts.complete });
-  jest
-    .spyOn(image, 'getBoundingClientRect')
-    .mockReturnValue({ top: parts.top, bottom: parts.top + IMAGE_HEIGHT } as DOMRect);
+  placeAt(image, parts.top, IMAGE_HEIGHT);
   return image;
 }
 
@@ -48,6 +47,11 @@ describe('ArticleSettle', () => {
   function finishLoading(): void {
     loading.set(false);
     TestBed.tick();
+  }
+
+  function finishDecorated(): void {
+    finishLoading();
+    settle.markDecorated();
   }
 
   it('is not settled while loading', () => {
@@ -100,8 +104,7 @@ describe('ArticleSettle', () => {
     const first = anImage({ top: 100, complete: false });
     const second = anImage({ top: 400, complete: false });
     host.append(first, second);
-    finishLoading();
-    settle.markDecorated();
+    finishDecorated();
 
     first.dispatchEvent(new Event('load'));
     expect(settle.settled()).toBe(false);
@@ -139,8 +142,7 @@ describe('ArticleSettle', () => {
   });
 
   it('goes back to placeholders when a reload starts', () => {
-    finishLoading();
-    settle.markDecorated();
+    finishDecorated();
     expect(settle.settled()).toBe(true);
 
     loading.set(true);
@@ -150,8 +152,7 @@ describe('ArticleSettle', () => {
   });
 
   it('goes back to placeholders when another article shows without a load', () => {
-    finishLoading();
-    settle.markDecorated();
+    finishDecorated();
 
     key.set('entry:2');
     TestBed.tick();
@@ -176,8 +177,7 @@ describe('ArticleSettle', () => {
   it('ignores an image from before the reload', () => {
     const image = anImage({ top: 100, complete: false });
     host.appendChild(image);
-    finishLoading();
-    settle.markDecorated();
+    finishDecorated();
 
     loading.set(true);
     TestBed.tick();
@@ -188,8 +188,7 @@ describe('ArticleSettle', () => {
   });
 
   it('stays settled when the body re-decorates without a load', () => {
-    finishLoading();
-    settle.markDecorated();
+    finishDecorated();
     host.appendChild(anImage({ top: 100, complete: false }));
 
     settle.markDecorated();
@@ -199,8 +198,7 @@ describe('ArticleSettle', () => {
 
   it('holds a ready page while the view’s other parts are pending', () => {
     partsPending.set(true);
-    finishLoading();
-    settle.markDecorated();
+    finishDecorated();
     expect(settle.settled()).toBe(false);
 
     partsPending.set(false);
@@ -221,8 +219,7 @@ describe('ArticleSettle', () => {
 
   it('settles at the cap while the view’s other parts are still pending', () => {
     partsPending.set(true);
-    finishLoading();
-    settle.markDecorated();
+    finishDecorated();
 
     jest.advanceTimersByTime(SETTLE_CAP_MS);
 
