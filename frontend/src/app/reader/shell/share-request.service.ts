@@ -13,7 +13,7 @@ import { SharedFields, findSharedUrl } from '../share-target/shared-url';
 
 export type ShareChoice = 'open' | 'subscribe';
 
-/** Asks what to do with a page an Android share sends as `?share_url=`, `?share_text=` or `?share_title=`. */
+/** Asks what to do with a page the bookmarklet or an Android share sends as `?share_url=`, `?share_text=` or `?share_title=`. */
 @Injectable()
 export class ShareRequest {
   private readonly auth = inject(AuthService);

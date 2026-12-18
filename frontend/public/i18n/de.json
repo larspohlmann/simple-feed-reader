@@ -1339,7 +1339,9 @@
       }
     },
     "bookmarklet": {
-      "intro": "Lesezeichen, die die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringen: eines öffnet sie zum Lesen, eines sucht ihre Feeds zum Abonnieren. Sie geben nur die Adresse der Seite weiter.",
+      "intro": "Ein Lesezeichen, das die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringt. Dort wählst du, ob du sie liest oder ihre Feeds suchst und abonnierst. Es gibt nur die Adresse der Seite weiter.",
+      "title": "Bookmarklet",
+      "linkName": "An Feed Reader senden",
       "dragRow": "In die Lesezeichenleiste ziehen",
       "dragHint": "Zieh diesen Link in deine Lesezeichenleiste",
       "codeRow": "Oder den Code kopieren",
@@ -1347,7 +1349,7 @@
       "copied": "Bookmarklet kopiert",
       "copyFailed": "Das Bookmarklet konnte nicht kopiert werden",
       "desktopTerm": "Desktop-Browser",
-      "desktop": "Zieh einen der Links oben in die Lesezeichenleiste. Ist die Leiste ausgeblendet, blende sie zuerst ein.",
+      "desktop": "Zieh den Link oben in die Lesezeichenleiste. Ist die Leiste ausgeblendet, blende sie zuerst ein.",
       "signedOutTerm": "Abgemeldet",
       "signedOut": "Du meldest dich zuerst an, danach geht es weiter.",
       "blockedTerm": "Wenn sich nichts öffnet",
@@ -1412,11 +1414,11 @@
       "clipboardNoUrl": "Die Zwischenablage enthält keine Webadresse."
     },
     "share": {
-      "title": "Geteilte Seite",
+      "title": "An den Reader senden",
       "read": "Seite lesen",
       "subscribe": "Feeds finden",
       "cancel": "Abbrechen",
-      "noAddress": "Das Geteilte enthält keine Webadresse."
+      "noAddress": "Es wurde keine Webadresse gesendet."
     },
     "tagForm": {
       "newTitle": "Neuer Tag",

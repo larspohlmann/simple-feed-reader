@@ -2,6 +2,7 @@ import {
   BOOKMARKLET_PREFIX,
   buildBookmarkletCode,
   buildOpenAddress,
+  buildShareAddress,
   buildSubscribeAddress,
 } from './bookmarklet-code';
 
@@ -25,6 +26,13 @@ describe('bookmarklet code', () => {
     expect(buildSubscribeAddress('https://example.org/')).toBe('https://example.org/?subscribe=');
     expect(buildSubscribeAddress('https://example.org/reader/')).toBe(
       'https://example.org/reader/?subscribe=',
+    );
+  });
+
+  it('builds the share address from the base, keeping a subpath', () => {
+    expect(buildShareAddress('https://example.org/')).toBe('https://example.org/?share_url=');
+    expect(buildShareAddress('https://example.org/reader/')).toBe(
+      'https://example.org/reader/?share_url=',
     );
   });
 

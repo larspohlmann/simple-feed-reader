@@ -1339,7 +1339,9 @@
       }
     },
     "bookmarklet": {
-      "intro": "Des favoris qui envoient la page que vous consultez vers le lecteur dans un nouvel onglet : l'un l'ouvre pour la lire, l'autre en trouve les flux pour vous abonner. Ils ne transmettent que l'adresse de la page.",
+      "intro": "Un favori qui envoie la page que vous consultez vers le lecteur dans un nouvel onglet, où vous choisissez de la lire ou d'en trouver les flux pour vous abonner. Il ne transmet que l'adresse de la page.",
+      "title": "Bookmarklet",
+      "linkName": "Envoyer à Feed Reader",
       "dragRow": "Faites glisser vers votre barre de favoris",
       "dragHint": "Faites glisser ce lien vers votre barre de favoris",
       "codeRow": "Ou copiez le code",
@@ -1347,7 +1349,7 @@
       "copied": "Bookmarklet copié",
       "copyFailed": "Impossible de copier le bookmarklet",
       "desktopTerm": "Navigateurs de bureau",
-      "desktop": "Faites glisser un des liens ci-dessus vers la barre de favoris. Si la barre est masquée, affichez-la d'abord.",
+      "desktop": "Faites glisser le lien ci-dessus vers la barre de favoris. Si la barre est masquée, affichez-la d'abord.",
       "signedOutTerm": "Déconnecté",
       "signedOut": "Vous vous connectez d'abord, puis cela continue.",
       "blockedTerm": "Si rien ne s'ouvre",
@@ -1412,11 +1414,11 @@
       "clipboardNoUrl": "Le presse-papiers ne contient pas d'adresse web."
     },
     "share": {
-      "title": "Page partagée",
+      "title": "Envoyer au lecteur",
       "read": "Lire la page",
       "subscribe": "Trouver ses flux",
       "cancel": "Annuler",
-      "noAddress": "Aucune adresse web dans le contenu partagé."
+      "noAddress": "Aucune adresse web n'a été envoyée."
     },
     "tagForm": {
       "newTitle": "Nouvelle étiquette",

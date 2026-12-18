@@ -1,48 +1,39 @@
 <app-settings-stack>
   <p class="intro">{{ 'settings.bookmarklet.intro' | transloco }}</p>
 
-  @for (bookmarklet of bookmarklets; track bookmarklet.id) {
-    <app-settings-group [icon]="bookmarklet.icon" [title]="bookmarklet.groupKey | transloco">
-      @if ($first) {
-        <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
-          'settings.experimental' | transloco
-        }}</span>
-      }
-      <app-settings-row [title]="'settings.bookmarklet.dragRow' | transloco" [stackable]="true">
-        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-        <a
-          class="drag-link"
-          draggable="true"
-          [appBookmarkletHref]="bookmarklet.code"
-          (click)="explainDrag($event)"
-        >
-          {{ bookmarklet.nameKey | transloco }}
-        </a>
-      </app-settings-row>
-      <app-settings-row
-        [title]="'settings.bookmarklet.codeRow' | transloco"
-        [labelFor]="'bookmarklet-' + bookmarklet.id + '-code'"
-        [stackable]="true"
-      >
-        <div class="code-field">
-          <input
-            class="code"
-            readonly
-            [id]="'bookmarklet-' + bookmarklet.id + '-code'"
-            [value]="bookmarklet.code"
-            [attr.aria-label]="
-              'settings.bookmarklet.codeLabel'
-                | transloco: { name: (bookmarklet.nameKey | transloco) }
-            "
-          />
-          <app-button class="copy" (click)="copy(bookmarklet.code)">
-            <app-icon name="content_copy" size="sm" />
-            {{ 'settings.sendToReader.copy' | transloco }}
-          </app-button>
-        </div>
-      </app-settings-row>
-    </app-settings-group>
-  }
+  <app-settings-group icon="bookmark_add" [title]="'settings.bookmarklet.title' | transloco">
+    <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
+      'settings.experimental' | transloco
+    }}</span>
+    <app-settings-row [title]="'settings.bookmarklet.dragRow' | transloco" [stackable]="true">
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+      <a class="drag-link" draggable="true" [appBookmarkletHref]="code" (click)="explainDrag($event)">
+        {{ 'settings.bookmarklet.linkName' | transloco }}
+      </a>
+    </app-settings-row>
+    <app-settings-row
+      [title]="'settings.bookmarklet.codeRow' | transloco"
+      labelFor="bookmarklet-code"
+      [stackable]="true"
+    >
+      <div class="code-field">
+        <input
+          id="bookmarklet-code"
+          class="code"
+          readonly
+          [value]="code"
+          [attr.aria-label]="
+            'settings.bookmarklet.codeLabel'
+              | transloco: { name: ('settings.bookmarklet.linkName' | transloco) }
+          "
+        />
+        <app-button class="copy" (click)="copy()">
+          <app-icon name="content_copy" size="sm" />
+          {{ 'settings.sendToReader.copy' | transloco }}
+        </app-button>
+      </div>
+    </app-settings-row>
+  </app-settings-group>
 
   <app-settings-group headless>
     <dl class="explanation">

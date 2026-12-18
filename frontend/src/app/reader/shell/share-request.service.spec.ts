@@ -111,7 +111,7 @@ describe('ShareRequest', () => {
     await visit('/?share_title=hello');
 
     expect(open).not.toHaveBeenCalled();
-    expect(show).toHaveBeenCalledWith({ message: 'No web address in what was shared.' });
+    expect(show).toHaveBeenCalledWith({ message: 'No web address was sent.' });
     expect(path()).toBe('');
   });
 

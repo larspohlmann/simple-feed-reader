@@ -1339,7 +1339,9 @@
       }
     },
     "bookmarklet": {
-      "intro": "Marcadores que llevan la página en la que estás al lector en una pestaña nueva: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",
+      "intro": "Un marcador que lleva la página en la que estás al lector en una pestaña nueva, donde eliges leerla o buscar sus feeds para suscribirte. Solo transmite la dirección de la página.",
+      "title": "Bookmarklet",
+      "linkName": "Enviar a Feed Reader",
       "dragRow": "Arrastra a tu barra de marcadores",
       "dragHint": "Arrastra este enlace a tu barra de marcadores",
       "codeRow": "O copia el código",
@@ -1347,7 +1349,7 @@
       "copied": "Bookmarklet copiado",
       "copyFailed": "No se pudo copiar el bookmarklet",
       "desktopTerm": "Navegadores de escritorio",
-      "desktop": "Arrastra uno de los enlaces de arriba a la barra de marcadores. Si la barra está oculta, muéstrala primero.",
+      "desktop": "Arrastra el enlace de arriba a la barra de marcadores. Si la barra está oculta, muéstrala primero.",
       "signedOutTerm": "Sin sesión iniciada",
       "signedOut": "Primero inicias sesión y luego continúa.",
       "blockedTerm": "Si no se abre nada",
@@ -1412,11 +1414,11 @@
       "clipboardNoUrl": "El portapapeles no contiene ninguna dirección web."
     },
     "share": {
-      "title": "Página compartida",
+      "title": "Enviar al lector",
       "read": "Leer la página",
       "subscribe": "Buscar sus feeds",
       "cancel": "Cancelar",
-      "noAddress": "No hay ninguna dirección web en lo compartido."
+      "noAddress": "No se ha enviado ninguna dirección web."
     },
     "tagForm": {
       "newTitle": "Nueva etiqueta",

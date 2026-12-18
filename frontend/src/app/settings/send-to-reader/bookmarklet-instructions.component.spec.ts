@@ -6,8 +6,7 @@ import { buildBookmarkletCode } from './bookmarklet-code';
 import { BookmarkletInstructionsComponent } from './bookmarklet-instructions.component';
 
 describe('BookmarkletInstructionsComponent', () => {
-  const openCode = buildBookmarkletCode('https://example.org/reader/?open=');
-  const subscribeCode = buildBookmarkletCode('https://example.org/reader/?subscribe=');
+  const code = buildBookmarkletCode('https://example.org/reader/?share_url=');
   let copy: jest.Mock;
   let show: jest.Mock;
   let element: HTMLElement;
@@ -47,32 +46,20 @@ describe('BookmarkletInstructionsComponent', () => {
     return Array.from(element.querySelectorAll<HTMLButtonElement>('button.copy, .copy button'));
   }
 
-  it('offers the bookmarklet for this install as the drag link', () => {
-    expect(links()[0].getAttribute('href')).toBe(openCode);
-    expect(links()[0].textContent).toContain('Open in Feed Reader');
-  });
-
-  it('offers the discovery bookmarklet as the second drag link', () => {
-    expect(links()[1].getAttribute('href')).toBe(subscribeCode);
-    expect(links()[1].textContent).toContain('Subscribe in Feed Reader');
-  });
-
-  it('shows each code in its read-only copy field', () => {
-    expect(fields().map((field) => field.value)).toEqual([openCode, subscribeCode]);
-    for (const field of fields()) {
-      expect(field.readOnly).toBe(true);
-    }
-    expect(fields().map((field) => field.getAttribute('aria-label'))).toEqual([
-      'Code for Open in Feed Reader',
-      'Code for Subscribe in Feed Reader',
-    ]);
+  it('offers one bookmarklet that asks the reader what to do with the page', () => {
+    expect(links()).toHaveLength(1);
+    expect(links()[0].getAttribute('href')).toBe(code);
   });
 
   it('names the bookmark with the link name alone', () => {
-    expect(links().map((link) => link.textContent?.trim())).toEqual([
-      'Open in Feed Reader',
-      'Subscribe in Feed Reader',
-    ]);
+    expect(links()[0].textContent?.trim()).toBe('Send to Feed Reader');
+  });
+
+  it('shows the code in its read-only copy field', () => {
+    expect(fields()).toHaveLength(1);
+    expect(fields()[0].value).toBe(code);
+    expect(fields()[0].readOnly).toBe(true);
+    expect(fields()[0].getAttribute('aria-label')).toBe('Code for Send to Feed Reader');
   });
 
   it('does not run the bookmarklet on a click in settings', () => {
@@ -86,11 +73,10 @@ describe('BookmarkletInstructionsComponent', () => {
     );
   });
 
-  it('copies each code and confirms', () => {
+  it('copies the code and confirms', () => {
     copyButtons()[0].click();
-    copyButtons()[1].click();
 
-    expect(copy.mock.calls).toEqual([[openCode], [subscribeCode]]);
+    expect(copy.mock.calls).toEqual([[code]]);
     expect(show).toHaveBeenLastCalledWith({
       message: 'Bookmarklet copied',
       durationMs: CONFIRMATION_DURATION_MS,
@@ -114,7 +100,7 @@ describe('BookmarkletInstructionsComponent', () => {
     expect(terms[2].textContent).toBe('If nothing opens');
   });
 
-  it('marks the section experimental beside its first title', () => {
+  it('marks the section experimental beside its title', () => {
     const badges = element.querySelectorAll('[data-testid="send-to-reader-experimental"]');
     const firstTitleLine = element.querySelector('.g-title-line');
     expect(badges).toHaveLength(1);

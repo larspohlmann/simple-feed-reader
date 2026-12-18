@@ -1339,7 +1339,9 @@
       }
     },
     "bookmarklet": {
-      "intro": "Bookmarks that take the page you are on to the reader in a new tab: one opens it to read, one finds its feeds to subscribe. They pass on only the page's address.",
+      "intro": "A bookmark that takes the page you are on to the reader in a new tab, where you choose to read it or to find its feeds and subscribe. It passes on only the page's address.",
+      "title": "Bookmarklet",
+      "linkName": "Send to Feed Reader",
       "dragRow": "Drag to your bookmarks bar",
       "dragHint": "Drag this link to your bookmarks bar",
       "codeRow": "Or copy the code",
@@ -1347,7 +1349,7 @@
       "copied": "Bookmarklet copied",
       "copyFailed": "Couldn't copy the bookmarklet",
       "desktopTerm": "Desktop browsers",
-      "desktop": "Drag a link above to the bookmarks bar. If the bar is hidden, show it first.",
+      "desktop": "Drag the link above to the bookmarks bar. If the bar is hidden, show it first.",
       "signedOutTerm": "Signed out",
       "signedOut": "You sign in first, then it continues.",
       "blockedTerm": "If nothing opens",
@@ -1412,11 +1414,11 @@
       "clipboardNoUrl": "The clipboard holds no web address."
     },
     "share": {
-      "title": "Shared page",
+      "title": "Send to reader",
       "read": "Read the page",
       "subscribe": "Find its feeds",
       "cancel": "Cancel",
-      "noAddress": "No web address in what was shared."
+      "noAddress": "No web address was sent."
     },
     "tagForm": {
       "newTitle": "New tag",
