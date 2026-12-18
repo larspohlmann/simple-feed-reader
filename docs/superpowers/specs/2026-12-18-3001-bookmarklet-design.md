@@ -8,6 +8,8 @@ From any web page in a desktop browser, one click on a bookmark opens that page 
 `/?open=<encoded url>` from #2999, which already opens a page, survives the login redirect and replaces itself in the
 history.
 
+Lars asked on 2026-12-18 for a second bookmarklet that opens feed discovery for the current page.
+
 ## Rulings
 
 - **Address: `/?open=` as it is.** #2999 left open whether the bookmarklet should keep the page's address out of the web
@@ -15,6 +17,10 @@ history.
   uses the existing address and adds no second one.
 - **Same tab.** `location.href = …`: no popup blocker, works the same from the bookmarks bar, the Chrome address bar and
   Safari's bookmark list. Back from the reader returns to the page, as `?open=` replaces itself.
+- **Second bookmarklet: `/?subscribe=<encoded url>`.** It opens the add-feed dialog with the page's address and
+  starts discovery at once. Same pattern as `?open=`: it survives the login redirect (any `/?…` reader address does) and
+  replaces itself in the history, so back or a reload never opens the dialog again. An empty value is just removed.
+  The dialog opened by a dropped link keeps today's behaviour (prefilled, no automatic discovery).
 - **Only the page's address travels.** The code holds the install's absolute address and reads `location.href`; no
   token, no title, no page content. Signed out, the login comes first and the page opens after it (#2999).
 
@@ -23,7 +29,9 @@ history.
 - **Settings section "Bookmarklet"** (icon `bookmark_add`, general group, after "Import and export").
 - **Drag link.** A button-styled link labelled "Open in Feed Reader" (translated); its text becomes the bookmark's name.
   A click on it in settings does not run it: it shows a toast "Drag this link to your bookmarks bar".
-- **Copy.** The code in a read-only monospace field with a "Copy" button (CDK `Clipboard`, the same confirmation toast
+- **Second drag link** "Subscribe in Feed Reader" for discovery, in its own group with its own Copy. Distinct names
+  matter for Chrome on Android, where a bookmarklet runs by typing its name.
+- **Copy.** Each code in a read-only monospace field with a "Copy" button (CDK `Clipboard`, the same confirmation toast
   as the summary's copy).
 - **Explanations below the controls** (design-language rule for long explanations), one short entry per browser:
   - On a phone, first: "Open a web page" → "Paste and open" in the reader is easier.
@@ -40,6 +48,10 @@ history.
   `javascript:void(location.href=<JSON string of openAddress>+encodeURIComponent(location.href))` with every `%` in the
   result written as `%25`, because a browser percent-decodes a `javascript:` URL before running it. `JSON.stringify`
   escapes quotes and backslashes; a subpath with percent-escapes survives the decode.
+- **`?subscribe=` in the reader.** A shell-scoped service reads the parameter, removes it with `replaceUrl`, and calls
+  `RefreshActions.addFeed(url)` with discovery started; `AddFeedDialogData` gains `startDiscovery?: boolean`, and the
+  dialog submits once on init when it is true. Subscribing then behaves exactly as from the dialog today.
+- **The discovery address** is `new URL('?subscribe=', document.baseURI)`, built like the open address below.
 - **The open address** is `new URL('?open=', document.baseURI)`, computed in the browser, never from server config:
   an install reached through Tailscale, a Cloudflare tunnel or a LAN name gets a bookmarklet for the host the settings
   page was opened on, and `<base href>` carries the subpath (`/reader/` on Strato). A user who reaches the install under
@@ -59,7 +71,9 @@ history.
 
 - Unit: the code for a root install and a subpath, a subpath with a percent-escape and a quote; the code run through
   `decodeURIComponent` and `new Function` sets `location.href` to the expected address (against a stub `location`).
-- Component: the link's `href` is the code (not `unsafe:`), a click is prevented and shows the toast, Copy copies the
+- `?subscribe=`: opens the dialog with the address and discovery started, removes the parameter with history
+  replaced, ignores an empty value; the dialog without `startDiscovery` does not discover on open.
+- Component: each link's `href` is the code (not `unsafe:`), a click is prevented and shows the toast, Copy copies the
   code and confirms; the directive refuses another `javascript:` value.
 - Live: desktop, run the code on an external page and on a site with a strict Content-Security-Policy, signed in and
   signed out; a look at the section on desktop and phone.
