@@ -502,6 +502,17 @@ final class FeedDiscoveryTest extends KernelTestCase
         );
     }
 
+    public function testHomePageFeedsStandAloneWhenTheArticleDoesNotScrape(): void
+    {
+        $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::FEEDLESS_PAGE);
+        $fetcher->willReturnBody(self::HOME_URL, self::HOME_PAGE_ADVERTISING_ATOM);
+
+        $result = $this->discovery($fetcher)->discover(self::ARTICLE_URL, ScrapeFallback::Enabled);
+
+        self::assertSame(['https://blog.example/atom.xml'], array_column($result->candidates, 'url'));
+        self::assertNull($result->scrapeFailureReason);
+    }
+
     public function testAPageThatAdvertisesItsOwnFeedNeverFetchesTheHomePage(): void
     {
         $fetcher = $this->fetcherReturning(self::ARTICLE_URL, self::ARTICLE_URL, self::HOME_PAGE_ADVERTISING_ATOM);

@@ -195,17 +195,19 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
         string $finalUrl,
         ScrapeFallback $fallback,
     ): FeedDiscoveryResultModel {
-        $homePageFeeds = $this->findHomePageFeeds(new PageUrls($finalUrl));
-        if ([] === $homePageFeeds) {
-            return $this->probedFeed($finalUrl)
-                ?? (ScrapeFallback::Enabled === $fallback
-                    ? $this->scrapeFallback($body, $finalUrl)
-                    : FeedDiscoveryResultModel::candidates([]));
+        $homePageFeeds = $this->collectHomePageFeeds(new PageUrls($finalUrl));
+        if ([] !== $homePageFeeds) {
+            $scraped = ScrapeFallback::Enabled === $fallback ? $this->parseScrapedCandidate($body, $finalUrl) : null;
+
+            return FeedDiscoveryResultModel::candidates(
+                null === $scraped ? $homePageFeeds : [...$homePageFeeds, $scraped],
+            );
         }
 
-        $scraped = ScrapeFallback::Enabled === $fallback ? $this->parseScrapedCandidate($body, $finalUrl) : null;
-
-        return FeedDiscoveryResultModel::candidates(null === $scraped ? $homePageFeeds : [...$homePageFeeds, $scraped]);
+        return $this->probedFeed($finalUrl)
+            ?? (ScrapeFallback::Enabled === $fallback
+                ? $this->scrapeFallback($body, $finalUrl)
+                : FeedDiscoveryResultModel::candidates([]));
     }
 
     /**
@@ -214,7 +216,7 @@ final readonly class FeedDiscovery implements FeedDiscoveryInterface
      *
      * @return list<FeedCandidateModel>
      */
-    private function findHomePageFeeds(PageUrls $pageUrls): array
+    private function collectHomePageFeeds(PageUrls $pageUrls): array
     {
         $origin = $pageUrls->origin();
         if (null === $origin || '/' === $pageUrls->path()) {
