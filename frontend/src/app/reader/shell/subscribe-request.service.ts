@@ -1,18 +1,17 @@
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { injectQueryParameters } from '../query/inject-query-parameters';
+import { injectReplaceQueryParameters } from '../query/inject-replace-query-parameters';
 import { RefreshActions } from './refresh-actions.service';
 
 /** Opens feed discovery for the page a `?subscribe=` address names, then drops the parameter. */
 @Injectable()
 export class SubscribeRequest {
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly refresh = inject(RefreshActions);
   private readonly auth = inject(AuthService);
 
   private readonly queryParameters = injectQueryParameters();
+  private readonly replaceAddress = injectReplaceQueryParameters();
   private readonly requestedUrl = computed(() => this.queryParameters().get('subscribe'));
 
   constructor() {
@@ -25,12 +24,7 @@ export class SubscribeRequest {
   }
 
   private discover(url: string): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { subscribe: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    this.replaceAddress({ subscribe: null });
     if (url !== '') this.refresh.discoverFeeds(url);
   }
 }

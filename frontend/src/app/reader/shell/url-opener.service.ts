@@ -1,13 +1,14 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
-import { ActivatedRoute, NavigationBehaviorOptions, Params, Router } from '@angular/router';
+import { ActivatedRoute, Params, Router } from '@angular/router';
 import { EMPTY, Observable, Subscription, catchError, filter, map, tap, throwError } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
 import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-dialog.component';
 import { injectQueryParameters } from '../query/inject-query-parameters';
+import { injectReplaceQueryParameters } from '../query/inject-replace-query-parameters';
 import { linkParam } from '../query/link-param';
 import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
 
@@ -22,6 +23,7 @@ export class UrlOpener {
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
   private readonly queryParameters = injectQueryParameters();
+  private readonly replaceAddress = injectReplaceQueryParameters();
   private readonly requestedUrl = computed(() => this.queryParameters().get('open'));
   private readonly openArticles = computed(() =>
     [this.queryParameters().get('entry'), this.queryParameters().get('link')].filter(
@@ -87,16 +89,11 @@ export class UrlOpener {
     );
   }
 
-  private replaceAddress(queryParams: Params): void {
-    this.navigate(queryParams, { replaceUrl: true });
-  }
-
-  private navigate(queryParams: Params, history: NavigationBehaviorOptions = {}): void {
+  private navigate(queryParams: Params): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams,
       queryParamsHandling: 'merge',
-      ...history,
     });
   }
 }

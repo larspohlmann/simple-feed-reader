@@ -11,13 +11,12 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Clipboard } from '@angular/cdk/clipboard';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { Problem } from '../../../core/problem';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
-import { CONFIRMATION_DURATION_MS, ToastService } from '../../../shared/toast/toast.service';
+import { CopyConfirmation } from '../../../shared/toast/copy-confirmation.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { ArticleSummaryActions } from './article-summary-actions';
 import { SummaryStreams } from './summary-streams';
@@ -56,10 +55,8 @@ export class ArticleSummaryComponent {
   private readonly source = inject(ARTICLE_PAGE_SOURCE);
   private readonly streams = inject(SummaryStreams);
   protected readonly actions = inject(ArticleSummaryActions);
-  private readonly clipboard = inject(Clipboard);
-  private readonly toast = inject(ToastService);
+  private readonly copyConfirmation = inject(CopyConfirmation);
   private readonly announcer = inject(LiveAnnouncer);
-  private readonly i18n = inject(TranslocoService);
   private readonly availability = inject(SummaryAvailabilityService).summaries;
   protected readonly model = computed(() => this.availability().model);
 
@@ -113,8 +110,10 @@ export class ArticleSummaryComponent {
   }
 
   protected copy(text: string): void {
-    const key = this.clipboard.copy(text) ? 'reader.summary.copied' : 'reader.share.copyFailed';
-    this.toast.show({ message: this.i18n.translate(key), durationMs: CONFIRMATION_DURATION_MS });
+    this.copyConfirmation.copy(text, {
+      copied: 'reader.summary.copied',
+      failed: 'reader.share.copyFailed',
+    });
   }
 
   /** The writing card is busy rather than live, so the growing text is not read out again and again. */

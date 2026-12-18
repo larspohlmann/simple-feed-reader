@@ -75,13 +75,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
-        path: 'bookmarklet',
-        title: sectionLabelKey('bookmarklet'),
+        path: 'send-to-reader',
+        title: sectionLabelKey('send-to-reader'),
         loadComponent: () =>
-          import('./bookmarklet/bookmarklet-section.component').then(
-            (module) => module.BookmarkletSectionComponent,
+          import('./send-to-reader/send-to-reader-section.component').then(
+            (module) => module.SendToReaderSectionComponent,
           ),
       },
+      { path: 'bookmarklet', redirectTo: 'send-to-reader', pathMatch: 'full' },
       {
         path: 'preferences',
         title: sectionLabelKey('preferences'),

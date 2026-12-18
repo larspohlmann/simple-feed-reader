@@ -1,0 +1,35 @@
+@use '../../theme/breakpoints' as bp;
+@use '../../theme/glass-rim';
+@use './code-field';
+@use './explanation';
+@use './experimental-badge';
+
+.intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.drag-link {
+  @include glass-rim.filled(var(--surface-1), var(--border-strong), control);
+
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  text-decoration: none;
+  cursor: grab;
+}
+
+.drag-link:hover {
+  --rim-base: var(--accent);
+}
+
+@media (width <= bp.$bp-sm) {
+  .drag-link {
+    justify-content: center;
+    width: 100%;
+  }
+}

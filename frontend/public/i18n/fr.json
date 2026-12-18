@@ -1306,30 +1306,48 @@
       "alreadyEnrolled": "Cet appareil est déjà enregistré comme clé d'accès pour ce compte.",
       "addFailed": "La clé d'accès n'a pas pu être ajoutée."
     },
-    "bookmarklet": {
-      "title": "Bookmarklet",
-      "intro": "Des favoris qui envoient la page que vous consultez vers le lecteur dans un nouvel onglet : l'un l'ouvre pour la lire, l'autre en trouve les flux pour vous abonner. Ils ne transmettent que l'adresse de la page.",
-      "dragRow": "Faites glisser vers votre barre de favoris",
-      "linkName": "Ouvrir dans Feed Reader",
+    "sendToReader": {
+      "title": "Envoyer au lecteur",
       "openGroup": "Lire la page",
       "subscribeGroup": "Trouver les flux de la page",
+      "linkName": "Ouvrir dans Feed Reader",
       "subscribeLinkName": "S'abonner dans Feed Reader",
+      "copy": "Copier",
+      "copied": "Adresse copiée",
+      "copyFailed": "Impossible de copier l'adresse",
+      "android": {
+        "title": "Partager une page",
+        "install": "Installez l'application : dans le menu de votre navigateur, touchez « Ajouter à l'écran d'accueil » ou « Installer l'application ».",
+        "share": "Ouvrez une page dans n'importe quelle application et touchez Partager.",
+        "pick": "Choisissez « Feed Reader » dans la feuille de partage.",
+        "choose": "Choisissez « {{read}} » ou « {{subscribe}} ».",
+        "firefoxTerm": "Firefox pour Android",
+        "firefox": "Firefox ne propose pas l'application dans sa feuille de partage. Copiez-y le lien et utilisez « {{openUrl}} » dans l'application."
+      },
+      "shortcut": {
+        "create": "Dans l'app Raccourcis, touchez + et nommez le raccourci « {{name}} ».",
+        "shareSheet": "Ouvrez ses détails (ⓘ) et activez « Afficher dans la feuille de partage ». Dans le bloc « Recevoir … depuis la feuille de partage » en haut, ne sélectionnez que « URL ».",
+        "encode": "Ajoutez l'action « Encoder l'URL » pour l'entrée du raccourci.",
+        "text": "Ajoutez une action « Texte » : collez l'adresse ci-dessous, puis insérez juste après la variable « Texte encodé en URL ».",
+        "open": "Ajoutez « Ouvrir les URL » avec ce texte. Partagez une page et choisissez « {{name}} ».",
+        "addressRow": "Adresse pour l'action « Texte »",
+        "addressLabel": "Adresse pour {{name}}",
+        "safariLoginTerm": "La connexion propre à Safari",
+        "safariLogin": "Le raccourci ouvre la page dans Safari, qui garde sa propre connexion, distincte de l'app sur votre écran d'accueil : vous vous y connectez donc une fois de plus.",
+        "withoutShortcutTerm": "Sans raccourci",
+        "withoutShortcut": "Copiez le lien de la page, puis utilisez « {{openUrl}} » → « {{pasteAndOpen}} » dans l'application."
+      }
+    },
+    "bookmarklet": {
+      "intro": "Des favoris qui envoient la page que vous consultez vers le lecteur dans un nouvel onglet : l'un l'ouvre pour la lire, l'autre en trouve les flux pour vous abonner. Ils ne transmettent que l'adresse de la page.",
+      "dragRow": "Faites glisser vers votre barre de favoris",
       "dragHint": "Faites glisser ce lien vers votre barre de favoris",
       "codeRow": "Ou copiez le code",
       "codeLabel": "Code de {{name}}",
-      "copy": "Copier",
       "copied": "Bookmarklet copié",
       "copyFailed": "Impossible de copier le bookmarklet",
-      "phoneTerm": "Sur un téléphone",
-      "phone": "Il est plus simple de copier le lien et d'utiliser « Ouvrir une page web » → « Coller et ouvrir » dans le lecteur.",
       "desktopTerm": "Navigateurs de bureau",
       "desktop": "Faites glisser un des liens ci-dessus vers la barre de favoris. Si la barre est masquée, affichez-la d'abord.",
-      "chromeAndroidTerm": "Chrome sur Android",
-      "chromeAndroid": "Ajoutez n'importe quelle page aux favoris, modifiez le favori et remplacez son adresse par le code copié. Pour l'utiliser, saisissez le nom du favori dans la barre d'adresse et touchez la suggestion.",
-      "safariTerm": "Safari sur iPhone et iPad",
-      "safari": "Ajoutez n'importe quelle page aux favoris, modifiez le favori et remplacez son adresse par le code copié. Pour l'utiliser, ouvrez-le depuis vos favoris.",
-      "firefoxAndroidTerm": "Firefox pour Android",
-      "firefoxAndroid": "Peut ne pas exécuter les bookmarklets. Utilisez-y « Ouvrir une page web ».",
       "signedOutTerm": "Déconnecté",
       "signedOut": "Vous vous connectez d'abord, puis cela continue.",
       "blockedTerm": "Si rien ne s'ouvre",
@@ -1392,6 +1410,13 @@
       "open": "Ouvrir",
       "clipboardRefused": "Impossible de lire le presse-papiers. Collez l'adresse dans le champ.",
       "clipboardNoUrl": "Le presse-papiers ne contient pas d'adresse web."
+    },
+    "share": {
+      "title": "Page partagée",
+      "read": "Lire la page",
+      "subscribe": "Trouver ses flux",
+      "cancel": "Annuler",
+      "noAddress": "Aucune adresse web dans le contenu partagé."
     },
     "tagForm": {
       "newTitle": "Nouvelle étiquette",

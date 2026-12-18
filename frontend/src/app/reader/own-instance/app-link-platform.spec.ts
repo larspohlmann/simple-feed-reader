@@ -1,4 +1,4 @@
-import { isAppleMobile } from './app-link-platform';
+import { isAndroid, isAppleMobile } from './app-link-platform';
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
@@ -19,5 +19,16 @@ describe('isAppleMobile', () => {
   it('names neither a Mac nor an Android phone', () => {
     expect(isAppleMobile({ userAgent: MAC, maxTouchPoints: 0 })).toBe(false);
     expect(isAppleMobile({ userAgent: ANDROID, maxTouchPoints: 5 })).toBe(false);
+  });
+});
+
+describe('isAndroid', () => {
+  it('names an Android phone', () => {
+    expect(isAndroid({ userAgent: ANDROID })).toBe(true);
+  });
+
+  it('names neither an iPhone nor a Mac', () => {
+    expect(isAndroid({ userAgent: IPHONE })).toBe(false);
+    expect(isAndroid({ userAgent: MAC })).toBe(false);
   });
 });

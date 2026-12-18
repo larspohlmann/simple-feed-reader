@@ -1306,30 +1306,48 @@
       "alreadyEnrolled": "Dieses Gerät ist für dieses Konto bereits als Passkey registriert.",
       "addFailed": "Der Passkey konnte nicht hinzugefügt werden."
     },
-    "bookmarklet": {
-      "title": "Bookmarklet",
-      "intro": "Lesezeichen, die die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringen: eines öffnet sie zum Lesen, eines sucht ihre Feeds zum Abonnieren. Sie geben nur die Adresse der Seite weiter.",
-      "dragRow": "In die Lesezeichenleiste ziehen",
-      "linkName": "In Feed Reader öffnen",
+    "sendToReader": {
+      "title": "An den Reader senden",
       "openGroup": "Die Seite lesen",
       "subscribeGroup": "Die Feeds der Seite finden",
+      "linkName": "In Feed Reader öffnen",
       "subscribeLinkName": "In Feed Reader abonnieren",
+      "copy": "Kopieren",
+      "copied": "Adresse kopiert",
+      "copyFailed": "Die Adresse konnte nicht kopiert werden",
+      "android": {
+        "title": "Eine Seite teilen",
+        "install": "Installiere die App: Tippe im Menü deines Browsers auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.",
+        "share": "Öffne eine Seite in einer beliebigen App und tippe auf „Teilen“.",
+        "pick": "Wähle im Teilen-Menü „Feed Reader“.",
+        "choose": "Wähle „{{read}}“ oder „{{subscribe}}“.",
+        "firefoxTerm": "Firefox für Android",
+        "firefox": "Firefox bietet die App nicht in seinem Teilen-Menü an. Kopiere dort den Link und nutze „{{openUrl}}“ in der App."
+      },
+      "shortcut": {
+        "create": "Tippe in der App Kurzbefehle auf + und nenne den Kurzbefehl „{{name}}“.",
+        "shareSheet": "Öffne seine Details (ⓘ) und aktiviere „Im Share-Sheet anzeigen“. Wähle im Block „… aus Share-Sheet empfangen“ oben nur „URLs“ aus.",
+        "encode": "Füge die Aktion „URL codieren“ für die Kurzbefehleingabe hinzu.",
+        "text": "Füge eine Aktion „Text“ hinzu: Setze die Adresse unten ein und direkt dahinter die Variable „URL-codierter Text“.",
+        "open": "Füge „URLs öffnen“ mit diesem Text hinzu. Teile eine Seite und wähle „{{name}}“.",
+        "addressRow": "Adresse für die Aktion „Text“",
+        "addressLabel": "Adresse für {{name}}",
+        "safariLoginTerm": "Safaris eigene Anmeldung",
+        "safariLogin": "Der Kurzbefehl öffnet die Seite in Safari, das seine Anmeldung getrennt von der App auf deinem Home-Bildschirm führt. Dort meldest du dich deshalb noch einmal an.",
+        "withoutShortcutTerm": "Ohne Kurzbefehl",
+        "withoutShortcut": "Kopiere den Link der Seite und nutze dann in der App „{{openUrl}}“ → „{{pasteAndOpen}}“."
+      }
+    },
+    "bookmarklet": {
+      "intro": "Lesezeichen, die die Seite, auf der du gerade bist, in einem neuen Tab in den Reader bringen: eines öffnet sie zum Lesen, eines sucht ihre Feeds zum Abonnieren. Sie geben nur die Adresse der Seite weiter.",
+      "dragRow": "In die Lesezeichenleiste ziehen",
       "dragHint": "Zieh diesen Link in deine Lesezeichenleiste",
       "codeRow": "Oder den Code kopieren",
       "codeLabel": "Code für {{name}}",
-      "copy": "Kopieren",
       "copied": "Bookmarklet kopiert",
       "copyFailed": "Das Bookmarklet konnte nicht kopiert werden",
-      "phoneTerm": "Auf dem Handy",
-      "phone": "Einfacher ist es, den Link zu kopieren und im Reader „Webseite öffnen“ → „Einfügen und öffnen“ zu nutzen.",
       "desktopTerm": "Desktop-Browser",
       "desktop": "Zieh einen der Links oben in die Lesezeichenleiste. Ist die Leiste ausgeblendet, blende sie zuerst ein.",
-      "chromeAndroidTerm": "Chrome auf Android",
-      "chromeAndroid": "Setz ein Lesezeichen auf eine beliebige Seite, bearbeite es und ersetze seine Adresse durch den kopierten Code. Zum Benutzen gibst du den Namen des Lesezeichens in die Adressleiste ein und tippst auf den Vorschlag.",
-      "safariTerm": "Safari auf iPhone und iPad",
-      "safari": "Setz ein Lesezeichen auf eine beliebige Seite, bearbeite es und ersetze seine Adresse durch den kopierten Code. Zum Benutzen öffnest du es in deinen Lesezeichen.",
-      "firefoxAndroidTerm": "Firefox für Android",
-      "firefoxAndroid": "Führt Bookmarklets möglicherweise nicht aus. Nutze dort „Webseite öffnen“.",
       "signedOutTerm": "Abgemeldet",
       "signedOut": "Du meldest dich zuerst an, danach geht es weiter.",
       "blockedTerm": "Wenn sich nichts öffnet",
@@ -1392,6 +1410,13 @@
       "open": "Öffnen",
       "clipboardRefused": "Die Zwischenablage konnte nicht gelesen werden. Füge die Adresse in das Feld ein.",
       "clipboardNoUrl": "Die Zwischenablage enthält keine Webadresse."
+    },
+    "share": {
+      "title": "Geteilte Seite",
+      "read": "Seite lesen",
+      "subscribe": "Feeds finden",
+      "cancel": "Abbrechen",
+      "noAddress": "Das Geteilte enthält keine Webadresse."
     },
     "tagForm": {
       "newTitle": "Neuer Tag",

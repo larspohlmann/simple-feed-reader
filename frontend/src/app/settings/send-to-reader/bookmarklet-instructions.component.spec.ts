@@ -3,9 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
 import { buildBookmarkletCode } from './bookmarklet-code';
-import { BookmarkletSectionComponent } from './bookmarklet-section.component';
+import { BookmarkletInstructionsComponent } from './bookmarklet-instructions.component';
 
-describe('BookmarkletSectionComponent', () => {
+describe('BookmarkletInstructionsComponent', () => {
   const openCode = buildBookmarkletCode('https://example.org/reader/?open=');
   const subscribeCode = buildBookmarkletCode('https://example.org/reader/?subscribe=');
   let copy: jest.Mock;
@@ -26,7 +26,7 @@ describe('BookmarkletSectionComponent', () => {
       value: 'https://example.org/reader/',
       configurable: true,
     });
-    const fixture = TestBed.createComponent(BookmarkletSectionComponent);
+    const fixture = TestBed.createComponent(BookmarkletInstructionsComponent);
     fixture.detectChanges();
     element = fixture.nativeElement as HTMLElement;
   });
@@ -110,7 +110,15 @@ describe('BookmarkletSectionComponent', () => {
 
   it('explains each browser below the controls', () => {
     const terms = Array.from(element.querySelectorAll('dl dt'));
-    expect(terms).toHaveLength(7);
-    expect(terms[6].textContent).toBe('If nothing opens');
+    expect(terms).toHaveLength(3);
+    expect(terms[2].textContent).toBe('If nothing opens');
+  });
+
+  it('marks the section experimental beside its first title', () => {
+    const badges = element.querySelectorAll('[data-testid="send-to-reader-experimental"]');
+    const firstTitleLine = element.querySelector('.g-title-line');
+    expect(badges).toHaveLength(1);
+    expect(firstTitleLine?.contains(badges[0])).toBe(true);
+    expect(badges[0].textContent?.trim()).toBe('Experimental');
   });
 });

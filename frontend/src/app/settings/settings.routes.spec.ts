@@ -42,11 +42,20 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('ImportSectionComponent');
   });
 
-  it('loads the Bookmarklet page on its own path', async () => {
-    const route = sections.find((candidate) => candidate.path === 'bookmarklet')!;
+  it('loads the Send to reader page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'send-to-reader')!;
     const loaded = await (route.loadComponent as () => Promise<unknown>)();
 
-    expect((loaded as { name: string }).name).toBe('BookmarkletSectionComponent');
+    expect((loaded as { name: string }).name).toBe('SendToReaderSectionComponent');
+  });
+
+  it('forwards the retired Bookmarklet path to Send to reader, so an old link still lands', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(SETTINGS_ROUTES)] });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/bookmarklet');
+
+    expect(router.url).toBe('/send-to-reader');
   });
 
   it('loads the Visibility page on its own path', async () => {

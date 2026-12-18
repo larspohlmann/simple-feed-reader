@@ -1,0 +1,15 @@
+<app-overlay-panel [heading]="'dialog.share.title' | transloco">
+  <div class="choices">
+    <p class="address" [title]="url">{{ url }}</p>
+    <app-button block variant="primary" (click)="ref.close('open')">
+      {{ 'dialog.share.read' | transloco }}
+    </app-button>
+    <app-button block (click)="ref.close('subscribe')">
+      {{ 'dialog.share.subscribe' | transloco }}
+    </app-button>
+  </div>
+
+  <app-button footer (click)="ref.close()">
+    {{ 'dialog.share.cancel' | transloco }}
+  </app-button>
+</app-overlay-panel>

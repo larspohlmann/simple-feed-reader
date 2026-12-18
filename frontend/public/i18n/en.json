@@ -1306,30 +1306,48 @@
       "alreadyEnrolled": "This device is already registered as a passkey for this account.",
       "addFailed": "The passkey could not be added."
     },
-    "bookmarklet": {
-      "title": "Bookmarklet",
-      "intro": "Bookmarks that take the page you are on to the reader in a new tab: one opens it to read, one finds its feeds to subscribe. They pass on only the page's address.",
-      "dragRow": "Drag to your bookmarks bar",
-      "linkName": "Open in Feed Reader",
+    "sendToReader": {
+      "title": "Send to reader",
       "openGroup": "Read the page",
       "subscribeGroup": "Find the page's feeds",
+      "linkName": "Open in Feed Reader",
       "subscribeLinkName": "Subscribe in Feed Reader",
+      "copy": "Copy",
+      "copied": "Address copied",
+      "copyFailed": "Couldn't copy the address",
+      "android": {
+        "title": "Share a page",
+        "install": "Install the app: in your browser's menu, tap “Add to Home screen” or “Install app”.",
+        "share": "Open a page in any app and tap Share.",
+        "pick": "Pick “Feed Reader” in the share sheet.",
+        "choose": "Choose “{{read}}” or “{{subscribe}}”.",
+        "firefoxTerm": "Firefox for Android",
+        "firefox": "Firefox does not offer the app in its share sheet. Copy the link there and use “{{openUrl}}” in the app."
+      },
+      "shortcut": {
+        "create": "In the Shortcuts app, tap + and name the shortcut “{{name}}”.",
+        "shareSheet": "Open its details (ⓘ) and turn on “Show in Share Sheet”. In the “Receive … from Share Sheet” block at the top, select only “URLs”.",
+        "encode": "Add the action “URL Encode” for the Shortcut Input.",
+        "text": "Add a “Text” action: paste the address below, then insert the “URL Encoded Text” variable right after it.",
+        "open": "Add “Open URLs” with that Text. Share a page and pick “{{name}}”.",
+        "addressRow": "Address for the Text action",
+        "addressLabel": "Address for {{name}}",
+        "safariLoginTerm": "Safari's own login",
+        "safariLogin": "The shortcut opens the page in Safari, which keeps its own login apart from the app on your Home Screen, so you sign in once more there.",
+        "withoutShortcutTerm": "Without a shortcut",
+        "withoutShortcut": "Copy the page's link, then use “{{openUrl}}” → “{{pasteAndOpen}}” in the app."
+      }
+    },
+    "bookmarklet": {
+      "intro": "Bookmarks that take the page you are on to the reader in a new tab: one opens it to read, one finds its feeds to subscribe. They pass on only the page's address.",
+      "dragRow": "Drag to your bookmarks bar",
       "dragHint": "Drag this link to your bookmarks bar",
       "codeRow": "Or copy the code",
       "codeLabel": "Code for {{name}}",
-      "copy": "Copy",
       "copied": "Bookmarklet copied",
       "copyFailed": "Couldn't copy the bookmarklet",
-      "phoneTerm": "On a phone",
-      "phone": "Copying the link and using \"Open a web page\" → \"Paste and open\" in the reader is easier.",
       "desktopTerm": "Desktop browsers",
       "desktop": "Drag a link above to the bookmarks bar. If the bar is hidden, show it first.",
-      "chromeAndroidTerm": "Chrome on Android",
-      "chromeAndroid": "Bookmark any page, edit the bookmark and replace its address with the copied code. To use it, type the bookmark's name in the address bar and tap the suggestion.",
-      "safariTerm": "Safari on iPhone and iPad",
-      "safari": "Bookmark any page, edit the bookmark and replace its address with the copied code. To use it, open it from your bookmarks.",
-      "firefoxAndroidTerm": "Firefox for Android",
-      "firefoxAndroid": "May not run bookmarklets. Use \"Open a web page\" there.",
       "signedOutTerm": "Signed out",
       "signedOut": "You sign in first, then it continues.",
       "blockedTerm": "If nothing opens",
@@ -1392,6 +1410,13 @@
       "open": "Open",
       "clipboardRefused": "The clipboard could not be read. Paste the address into the field.",
       "clipboardNoUrl": "The clipboard holds no web address."
+    },
+    "share": {
+      "title": "Shared page",
+      "read": "Read the page",
+      "subscribe": "Find its feeds",
+      "cancel": "Cancel",
+      "noAddress": "No web address in what was shared."
     },
     "tagForm": {
       "newTitle": "New tag",

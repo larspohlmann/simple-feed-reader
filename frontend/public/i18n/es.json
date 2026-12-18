@@ -1306,30 +1306,48 @@
       "alreadyEnrolled": "Este dispositivo ya está registrado como llave de acceso para esta cuenta.",
       "addFailed": "No se pudo añadir la llave de acceso."
     },
-    "bookmarklet": {
-      "title": "Bookmarklet",
-      "intro": "Marcadores que llevan la página en la que estás al lector en una pestaña nueva: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",
-      "dragRow": "Arrastra a tu barra de marcadores",
-      "linkName": "Abrir en Feed Reader",
+    "sendToReader": {
+      "title": "Enviar al lector",
       "openGroup": "Leer la página",
       "subscribeGroup": "Encontrar los feeds de la página",
+      "linkName": "Abrir en Feed Reader",
       "subscribeLinkName": "Suscribirse en Feed Reader",
+      "copy": "Copiar",
+      "copied": "Dirección copiada",
+      "copyFailed": "No se pudo copiar la dirección",
+      "android": {
+        "title": "Compartir una página",
+        "install": "Instala la app: en el menú de tu navegador, toca «Añadir a pantalla de inicio» o «Instalar aplicación».",
+        "share": "Abre una página en cualquier app y toca Compartir.",
+        "pick": "Elige «Feed Reader» en la hoja de compartir.",
+        "choose": "Elige «{{read}}» o «{{subscribe}}».",
+        "firefoxTerm": "Firefox para Android",
+        "firefox": "Firefox no ofrece la app en su hoja de compartir. Copia allí el enlace y usa «{{openUrl}}» en la app."
+      },
+      "shortcut": {
+        "create": "En la app Atajos, toca + y llama al atajo «{{name}}».",
+        "shareSheet": "Abre sus detalles (ⓘ) y activa «Mostrar en la hoja de compartir». En el bloque «Recibir … de la hoja de compartir» de arriba, selecciona solo «URL».",
+        "encode": "Añade la acción «Codificar URL» para la entrada del atajo.",
+        "text": "Añade una acción «Texto»: pega la dirección de abajo e inserta justo después la variable «Texto codificado como URL».",
+        "open": "Añade «Abrir URL» con ese texto. Comparte una página y elige «{{name}}».",
+        "addressRow": "Dirección para la acción «Texto»",
+        "addressLabel": "Dirección para {{name}}",
+        "safariLoginTerm": "El inicio de sesión propio de Safari",
+        "safariLogin": "El atajo abre la página en Safari, que guarda su propio inicio de sesión aparte de la app de tu pantalla de inicio, así que allí inicias sesión una vez más.",
+        "withoutShortcutTerm": "Sin atajo",
+        "withoutShortcut": "Copia el enlace de la página y luego usa «{{openUrl}}» → «{{pasteAndOpen}}» en la app."
+      }
+    },
+    "bookmarklet": {
+      "intro": "Marcadores que llevan la página en la que estás al lector en una pestaña nueva: uno la abre para leerla, otro encuentra sus feeds para suscribirte. Solo transmiten la dirección de la página.",
+      "dragRow": "Arrastra a tu barra de marcadores",
       "dragHint": "Arrastra este enlace a tu barra de marcadores",
       "codeRow": "O copia el código",
       "codeLabel": "Código de {{name}}",
-      "copy": "Copiar",
       "copied": "Bookmarklet copiado",
       "copyFailed": "No se pudo copiar el bookmarklet",
-      "phoneTerm": "En un teléfono",
-      "phone": "Es más fácil copiar el enlace y usar «Abrir una página web» → «Pegar y abrir» en el lector.",
       "desktopTerm": "Navegadores de escritorio",
       "desktop": "Arrastra uno de los enlaces de arriba a la barra de marcadores. Si la barra está oculta, muéstrala primero.",
-      "chromeAndroidTerm": "Chrome en Android",
-      "chromeAndroid": "Guarda cualquier página como marcador, edítalo y sustituye su dirección por el código copiado. Para usarlo, escribe el nombre del marcador en la barra de direcciones y toca la sugerencia.",
-      "safariTerm": "Safari en iPhone y iPad",
-      "safari": "Guarda cualquier página como marcador, edítalo y sustituye su dirección por el código copiado. Para usarlo, ábrelo desde tus marcadores.",
-      "firefoxAndroidTerm": "Firefox para Android",
-      "firefoxAndroid": "Puede que no ejecute bookmarklets. Usa allí «Abrir una página web».",
       "signedOutTerm": "Sin sesión iniciada",
       "signedOut": "Primero inicias sesión y luego continúa.",
       "blockedTerm": "Si no se abre nada",
@@ -1392,6 +1410,13 @@
       "open": "Abrir",
       "clipboardRefused": "No se pudo leer el portapapeles. Pega la dirección en el campo.",
       "clipboardNoUrl": "El portapapeles no contiene ninguna dirección web."
+    },
+    "share": {
+      "title": "Página compartida",
+      "read": "Leer la página",
+      "subscribe": "Buscar sus feeds",
+      "cancel": "Cancelar",
+      "noAddress": "No hay ninguna dirección web en lo compartido."
     },
     "tagForm": {
       "newTitle": "Nueva etiqueta",
