@@ -58,7 +58,9 @@ export class YouTubePlayback extends FramePlayback {
 
   protected readMessage(data: unknown): void {
     const message = playerMessageOf(data);
-    if (message === null || this.isOutgoingVideo(message)) return;
+    if (message === null) return;
+    if (this.isFromOutgoingVideo(message)) return;
+    if (this.namesAwaitedVideo(message)) this.awaitedVideoId = null;
     switch (message['event']) {
       case 'infoDelivery':
       case 'initialDelivery':
@@ -95,15 +97,18 @@ export class YouTubePlayback extends FramePlayback {
     this.command('setPlaybackRate', [this.playbackRate]);
   }
 
-  private isOutgoingVideo(message: PlayerMessage): boolean {
+  private isFromOutgoingVideo(message: PlayerMessage): boolean {
     if (this.awaitedVideoId === null) return false;
     const event = message['event'];
     if (event === 'onError' || event === AUTOPLAY_BLOCKED) return false;
-    const isDelivery = event === 'infoDelivery' || event === 'initialDelivery';
+    return !this.namesAwaitedVideo(message);
+  }
+
+  private namesAwaitedVideo(message: PlayerMessage): boolean {
+    const event = message['event'];
+    if (event !== 'infoDelivery' && event !== 'initialDelivery') return false;
     const videoId = recordOf(playerInfoOf(message)['videoData'])?.['video_id'];
-    if (!isDelivery || videoId !== this.awaitedVideoId) return true;
-    this.awaitedVideoId = null;
-    return false;
+    return videoId === this.awaitedVideoId;
   }
 
   private readInfo(info: PlayerMessage): void {
