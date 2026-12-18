@@ -4,13 +4,20 @@ import { DestroyRef, Directive, ElementRef, effect, inject, input, signal } from
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { showPlaybackVideo } from '../../../audio/playback/video-display';
 
+// WebKit's fractional rects keep a fully visible slot just under 1.
+const FULLY_VISIBLE_RATIO = 0.99;
+
+function canObserveIntersections(): boolean {
+  return typeof IntersectionObserver !== 'undefined';
+}
+
 @Directive({ selector: '[appPlaybackVideoSlot]' })
 export class PlaybackVideoSlotDirective {
   readonly ready = input.required<boolean>();
 
   private readonly dialog = inject(Dialog);
   private readonly ownRef = inject(DialogRef);
-  private readonly fullyVisible = signal(typeof IntersectionObserver === 'undefined');
+  private readonly fullyVisible = signal(!canObserveIntersections());
   private readonly onTop = signal(this.isTopDialog());
 
   constructor() {
@@ -22,10 +29,10 @@ export class PlaybackVideoSlotDirective {
   }
 
   private observeVisibility(destroyRef: DestroyRef): void {
-    if (typeof IntersectionObserver === 'undefined') return;
+    if (!canObserveIntersections()) return;
     const observer = new IntersectionObserver(
-      (entries) => this.fullyVisible.set(entries.at(-1)!.intersectionRatio === 1),
-      { root: inject(CdkScrollable).getElementRef().nativeElement, threshold: 1 },
+      (entries) => this.fullyVisible.set(entries.at(-1)!.intersectionRatio >= FULLY_VISIBLE_RATIO),
+      { root: inject(CdkScrollable).getElementRef().nativeElement, threshold: FULLY_VISIBLE_RATIO },
     );
     observer.observe(inject(ElementRef).nativeElement);
     destroyRef.onDestroy(() => observer.disconnect());

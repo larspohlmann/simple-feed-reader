@@ -63,7 +63,7 @@ describe('PlaybackVideoSlotDirective', () => {
     fixture.detectChanges();
 
     expect(shown()).toBe(true);
-    expect(MockIntersectionObserver.instances[0].options).toEqual({ root, threshold: 1 });
+    expect(MockIntersectionObserver.instances[0].options).toEqual({ root, threshold: 0.99 });
   });
 
   it('keeps the host hidden until ready', () => {
@@ -86,6 +86,18 @@ describe('PlaybackVideoSlotDirective', () => {
     MockIntersectionObserver.report(slot, 1);
     fixture.detectChanges();
     expect(shown()).toBe(true);
+  });
+
+  it.each([
+    [0.9986, true],
+    [0.98, false],
+  ])('treats a ratio of %s as fully visible: %s', (ratio, visible) => {
+    const { fixture, slot, shown, open } = mount();
+    open();
+    MockIntersectionObserver.report(slot, ratio);
+    fixture.detectChanges();
+
+    expect(shown()).toBe(visible);
   });
 
   it('steps back while a later dialog is open', () => {
