@@ -1317,14 +1317,27 @@
       "copy": "Kopieren",
       "copied": "Adresse kopiert",
       "copyFailed": "Die Adresse konnte nicht kopiert werden",
+      "enlarge": "Screenshot vergrößern: {{description}}",
       "android": {
         "title": "Eine Seite teilen",
-        "install": "Installiere die App: Tippe im Menü deines Browsers auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.",
-        "share": "Öffne eine Seite in einer beliebigen App und tippe auf „Teilen“.",
-        "pick": "Wähle im Teilen-Menü „Feed Reader“.",
-        "choose": "Wähle „{{read}}“ oder „{{subscribe}}“.",
+        "step": {
+          "install": "Öffne den Reader in Chrome. Tippe auf ⋮, dann auf „Installieren und Verknüpfung erstellen“.",
+          "install-choice": "Wähle „Installieren“, nicht „Verknüpfung erstellen“: Nur die installierte App erscheint beim Teilen.",
+          "install-confirm": "Tippe auf „Installieren“.",
+          "share": "Zum Teilen einer Seite tippst du in Chrome auf ⋮, dann auf „Teilen…“. Andere Apps haben ihre eigene Teilen-Schaltfläche.",
+          "pick": "Wähle „Feed Reader“. Siehst du ihn nicht, wische das Fenster nach oben, um alle Apps zu sehen.",
+          "choose": "Der Reader öffnet sich. Wähle „Seite lesen“ oder „Feeds finden“."
+        },
         "firefoxTerm": "Firefox für Android",
-        "firefox": "Firefox bietet die App nicht in seinem Teilen-Menü an. Kopiere dort den Link und nutze „{{openUrl}}“ in der App."
+        "firefox": "Firefox bietet die App nicht in seinem Teilen-Menü an. Kopiere dort den Link und nutze „{{openUrl}}“ in der App.",
+        "screenshot": {
+          "install": "Das ⋮-Menü von Chrome mit „Install and create shortcut“ weiter unten",
+          "install-choice": "Das Fenster mit „Install“ und „Create shortcut“",
+          "install-confirm": "Der Dialog „Install app“ für Simple Feed Reader",
+          "share": "Das ⋮-Menü von Chrome mit „Share…“",
+          "pick": "Das Teilen-Fenster mit „Feed Reader“ unter den Apps",
+          "choose": "Der Dialog „Shared page“ des Readers mit „Read the page“ und „Find its feeds“"
+        }
       },
       "shortcut": {
         "yoursTitle": "Deine Kurzbefehle",
@@ -1342,7 +1355,6 @@
           "share": "Zum Benutzen öffnest du eine Seite in Safari und tippst auf ⋯, dann auf „Teilen“.",
           "pick": "Tippe auf „Mehr anzeigen“ und wähle ganz unten deinen Kurzbefehl."
         },
-        "enlarge": "Screenshot vergrößern: {{description}}",
         "addressLabel": "Adresse für {{name}}",
         "safariLoginTerm": "Safaris eigene Anmeldung",
         "safariLogin": "Der Kurzbefehl öffnet die Seite in Safari, das seine Anmeldung getrennt von der App auf deinem Home-Bildschirm führt. Dort meldest du dich deshalb noch einmal an.",

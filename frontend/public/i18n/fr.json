@@ -1317,14 +1317,27 @@
       "copy": "Copier",
       "copied": "Adresse copiée",
       "copyFailed": "Impossible de copier l'adresse",
+      "enlarge": "Agrandir la capture d'écran : {{description}}",
       "android": {
         "title": "Partager une page",
-        "install": "Installez l'application : dans le menu de votre navigateur, touchez « Ajouter à l'écran d'accueil » ou « Installer l'application ».",
-        "share": "Ouvrez une page dans n'importe quelle application et touchez Partager.",
-        "pick": "Choisissez « Feed Reader » dans la feuille de partage.",
-        "choose": "Choisissez « {{read}} » ou « {{subscribe}} ».",
+        "step": {
+          "install": "Ouvrez le lecteur dans Chrome. Touchez ⋮, puis « Installer et créer un raccourci ».",
+          "install-choice": "Choisissez « Installer », pas « Créer un raccourci » : seule l'app installée apparaît quand vous partagez.",
+          "install-confirm": "Touchez « Installer ».",
+          "share": "Pour partager une page, touchez ⋮ dans Chrome, puis « Partager… ». Les autres apps ont leur propre bouton Partager.",
+          "pick": "Choisissez « Feed Reader ». S'il n'apparaît pas, faites glisser la feuille vers le haut pour voir toutes les apps.",
+          "choose": "Le lecteur s’ouvre. Choisissez « Lire la page » ou « Trouver ses flux »."
+        },
         "firefoxTerm": "Firefox pour Android",
-        "firefox": "Firefox ne propose pas l'application dans sa feuille de partage. Copiez-y le lien et utilisez « {{openUrl}} » dans l'application."
+        "firefox": "Firefox ne propose pas l'application dans sa feuille de partage. Copiez-y le lien et utilisez « {{openUrl}} » dans l'application.",
+        "screenshot": {
+          "install": "Le menu ⋮ de Chrome avec « Install and create shortcut » vers le bas",
+          "install-choice": "La feuille qui propose « Install » et « Create shortcut »",
+          "install-confirm": "La boîte de dialogue « Install app » pour Simple Feed Reader",
+          "share": "Le menu ⋮ de Chrome avec « Share… »",
+          "pick": "La feuille de partage avec « Feed Reader » parmi les apps",
+          "choose": "La boîte de dialogue « Shared page » du lecteur avec « Read the page » et « Find its feeds »"
+        }
       },
       "shortcut": {
         "yoursTitle": "Vos raccourcis",
@@ -1342,7 +1355,6 @@
           "share": "Pour l’utiliser, ouvrez une page dans Safari, touchez ⋯, puis « Partager ».",
           "pick": "Touchez « En voir plus » et choisissez votre raccourci tout en bas de la liste."
         },
-        "enlarge": "Agrandir la capture d'écran : {{description}}",
         "addressLabel": "Adresse pour {{name}}",
         "safariLoginTerm": "La connexion propre à Safari",
         "safariLogin": "Le raccourci ouvre la page dans Safari, qui garde sa propre connexion, distincte de l'app sur votre écran d'accueil : vous vous y connectez donc une fois de plus.",

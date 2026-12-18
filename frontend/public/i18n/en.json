@@ -1317,14 +1317,27 @@
       "copy": "Copy",
       "copied": "Address copied",
       "copyFailed": "Couldn't copy the address",
+      "enlarge": "Enlarge screenshot: {{description}}",
       "android": {
         "title": "Share a page",
-        "install": "Install the app: in your browser's menu, tap “Add to Home screen” or “Install app”.",
-        "share": "Open a page in any app and tap Share.",
-        "pick": "Pick “Feed Reader” in the share sheet.",
-        "choose": "Choose “{{read}}” or “{{subscribe}}”.",
+        "step": {
+          "install": "Open the reader in Chrome. Tap ⋮, then “Install and create shortcut”.",
+          "install-choice": "Choose “Install”, not “Create shortcut”: only the installed app shows up when you share.",
+          "install-confirm": "Tap “Install”.",
+          "share": "To share a page, tap ⋮ in Chrome, then “Share…”. Other apps have their own Share button.",
+          "pick": "Pick “Feed Reader”. If you don’t see it, swipe the sheet up to show all apps.",
+          "choose": "The reader opens. Choose “Read the page” or “Find its feeds”."
+        },
         "firefoxTerm": "Firefox for Android",
-        "firefox": "Firefox does not offer the app in its share sheet. Copy the link there and use “{{openUrl}}” in the app."
+        "firefox": "Firefox does not offer the app in its share sheet. Copy the link there and use “{{openUrl}}” in the app.",
+        "screenshot": {
+          "install": "Chrome’s ⋮ menu with “Install and create shortcut” near the bottom",
+          "install-choice": "The sheet offering “Install” and “Create shortcut”",
+          "install-confirm": "The “Install app” dialog for Simple Feed Reader",
+          "share": "Chrome’s ⋮ menu with “Share…”",
+          "pick": "The share sheet with “Feed Reader” among the apps",
+          "choose": "The reader’s “Shared page” dialog with “Read the page” and “Find its feeds”"
+        }
       },
       "shortcut": {
         "yoursTitle": "Your shortcuts",
@@ -1342,7 +1355,6 @@
           "share": "To use it, open a page in Safari, tap ⋯, then “Share”.",
           "pick": "Tap “View More” and pick your shortcut at the bottom of the list."
         },
-        "enlarge": "Enlarge screenshot: {{description}}",
         "addressLabel": "Address for {{name}}",
         "safariLoginTerm": "Safari's own login",
         "safariLogin": "The shortcut opens the page in Safari, which keeps its own login apart from the app on your Home Screen, so you sign in once more there.",

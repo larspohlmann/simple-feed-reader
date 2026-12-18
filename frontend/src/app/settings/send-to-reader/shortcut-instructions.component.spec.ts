@@ -3,8 +3,6 @@ import { join } from 'node:path';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { ImageLightbox } from '../../shared/lightbox/image-lightbox.service';
-import { LightboxGallery } from '../../shared/lightbox/lightbox-slide';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
 import { ShortcutInstructionsComponent } from './shortcut-instructions.component';
 
@@ -13,19 +11,16 @@ describe('ShortcutInstructionsComponent', () => {
   const subscribeAddress = 'https://example.org/reader/?subscribe=';
   let copy: jest.Mock;
   let show: jest.Mock;
-  let open: jest.Mock;
   let element: HTMLElement;
 
   beforeEach(() => {
     copy = jest.fn().mockReturnValue(true);
     show = jest.fn();
-    open = jest.fn().mockResolvedValue(null);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
         { provide: Clipboard, useValue: { copy } },
         { provide: ToastService, useValue: { show } },
-        { provide: ImageLightbox, useValue: { open } },
       ],
     });
     Object.defineProperty(document, 'baseURI', {
@@ -85,36 +80,16 @@ describe('ShortcutInstructionsComponent', () => {
     expect(texts[9]).toContain('“View More”');
   });
 
-  it('shows each step beside its own screenshot', () => {
-    const publicFolder = join(__dirname, '../../../../public');
-    for (const step of steps()) {
-      const button = step.querySelector('button.tutorial-shot') as HTMLButtonElement;
-      const image = button.querySelector('img') as HTMLImageElement;
-      expect(existsSync(join(publicFolder, image.getAttribute('src') ?? ''))).toBe(true);
-      expect(button.getAttribute('aria-label')).toMatch(/^Enlarge screenshot: \S/);
-      expect(image.getAttribute('loading')).toBe('lazy');
+  it('ships every screenshot it shows, small and large', () => {
+    const folder = join(__dirname, '../../../../public');
+    const images = Array.from(element.querySelectorAll('ol.tutorial img'));
+    expect(images).toHaveLength(10);
+    expect(images[0].getAttribute('src')).toBe('send-to-reader/shortcut-rename.webp');
+    for (const image of images) {
+      const path = image.getAttribute('src') ?? '';
+      expect(existsSync(join(folder, path))).toBe(true);
+      expect(existsSync(join(folder, path.replace('.webp', '-large.webp')))).toBe(true);
     }
-    expect(steps()[0].querySelector('img')?.getAttribute('src')).toBe(
-      'send-to-reader/shortcut-rename.webp',
-    );
-    expect(element.querySelector('details')).toBeNull();
-  });
-
-  it('enlarges a screenshot in the lightbox, with every step as the gallery', () => {
-    steps()[3].querySelector<HTMLButtonElement>('button.tutorial-shot')?.click();
-
-    expect(open).toHaveBeenCalledTimes(1);
-    const gallery = open.mock.calls[0][0] as LightboxGallery;
-    expect(gallery.index).toBe(3);
-    expect(gallery.slides).toHaveLength(10);
-    const slide = gallery.slides[3];
-    expect(slide.src).toBe('https://example.org/reader/send-to-reader/shortcut-details-large.webp');
-    expect(
-      existsSync(join(__dirname, '../../../../public/send-to-reader/shortcut-details-large.webp')),
-    ).toBe(true);
-    expect(slide.caption).toMatch(/^4\. Tap ⓘ in the bar at the bottom/);
-    expect(slide.alt).toBe('Details with “Show in Share Sheet” turned on');
-    expect(slide.origin).toBe(steps()[3].querySelector('.tutorial-shot'));
   });
 
   it("shows this install's address for each shortcut in a read-only field", () => {

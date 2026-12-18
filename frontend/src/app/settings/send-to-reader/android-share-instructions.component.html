@@ -9,21 +9,7 @@
         'settings.experimental' | transloco
       }}</span>
     }
-    <ol class="steps">
-      <li>{{ 'settings.sendToReader.android.install' | transloco }}</li>
-      <li>{{ 'settings.sendToReader.android.share' | transloco }}</li>
-      <li>{{ 'settings.sendToReader.android.pick' | transloco }}</li>
-      <li>
-        {{
-          'settings.sendToReader.android.choose'
-            | transloco
-              : {
-                  read: ('dialog.share.read' | transloco),
-                  subscribe: ('dialog.share.subscribe' | transloco),
-                }
-        }}
-      </li>
-    </ol>
+    <app-illustrated-steps [steps]="steps" />
   </app-settings-group>
 
   <app-settings-group headless>

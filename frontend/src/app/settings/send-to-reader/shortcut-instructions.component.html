@@ -42,24 +42,7 @@
     [title]="'settings.sendToReader.shortcut.stepsTitle' | transloco"
     [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
   >
-    <ol class="tutorial">
-      @for (step of steps; track step.id; let index = $index) {
-        <li class="tutorial-step">
-          <p class="tutorial-text">{{ step.textKey | transloco }}</p>
-          <button
-            type="button"
-            class="tutorial-shot"
-            [attr.aria-label]="
-              'settings.sendToReader.shortcut.enlarge'
-                | transloco: { description: (step.altKey | transloco) }
-            "
-            (click)="enlarge(index)"
-          >
-            <img [src]="step.src" alt="" width="360" height="783" loading="lazy" decoding="async" />
-          </button>
-        </li>
-      }
-    </ol>
+    <app-illustrated-steps [steps]="steps" />
   </app-settings-group>
 
   <app-settings-group headless>

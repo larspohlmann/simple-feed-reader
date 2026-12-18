@@ -1317,14 +1317,27 @@
       "copy": "Copiar",
       "copied": "Dirección copiada",
       "copyFailed": "No se pudo copiar la dirección",
+      "enlarge": "Ampliar la captura: {{description}}",
       "android": {
         "title": "Compartir una página",
-        "install": "Instala la app: en el menú de tu navegador, toca «Añadir a pantalla de inicio» o «Instalar aplicación».",
-        "share": "Abre una página en cualquier app y toca Compartir.",
-        "pick": "Elige «Feed Reader» en la hoja de compartir.",
-        "choose": "Elige «{{read}}» o «{{subscribe}}».",
+        "step": {
+          "install": "Abre el lector en Chrome. Toca ⋮ y luego «Instalar y crear acceso directo».",
+          "install-choice": "Elige «Instalar», no «Crear acceso directo»: solo la app instalada aparece al compartir.",
+          "install-confirm": "Toca «Instalar».",
+          "share": "Para compartir una página, toca ⋮ en Chrome y luego «Compartir…». Otras apps tienen su propio botón Compartir.",
+          "pick": "Elige «Feed Reader». Si no lo ves, desliza la hoja hacia arriba para ver todas las apps.",
+          "choose": "Se abre el lector. Elige «Leer la página» o «Buscar sus feeds»."
+        },
         "firefoxTerm": "Firefox para Android",
-        "firefox": "Firefox no ofrece la app en su hoja de compartir. Copia allí el enlace y usa «{{openUrl}}» en la app."
+        "firefox": "Firefox no ofrece la app en su hoja de compartir. Copia allí el enlace y usa «{{openUrl}}» en la app.",
+        "screenshot": {
+          "install": "El menú ⋮ de Chrome con «Install and create shortcut» abajo",
+          "install-choice": "La hoja que ofrece «Install» y «Create shortcut»",
+          "install-confirm": "El diálogo «Install app» de Simple Feed Reader",
+          "share": "El menú ⋮ de Chrome con «Share…»",
+          "pick": "La hoja de compartir con «Feed Reader» entre las apps",
+          "choose": "El diálogo «Shared page» del lector con «Read the page» y «Find its feeds»"
+        }
       },
       "shortcut": {
         "yoursTitle": "Tus atajos",
@@ -1342,7 +1355,6 @@
           "share": "Para usarlo, abre una página en Safari, toca ⋯ y luego «Compartir».",
           "pick": "Toca «Ver más» y elige tu atajo al final de la lista."
         },
-        "enlarge": "Ampliar la captura: {{description}}",
         "addressLabel": "Dirección para {{name}}",
         "safariLoginTerm": "El inicio de sesión propio de Safari",
         "safariLogin": "El atajo abre la página en Safari, que guarda su propio inicio de sesión aparte de la app de tu pantalla de inicio, así que allí inicias sesión una vez más.",
