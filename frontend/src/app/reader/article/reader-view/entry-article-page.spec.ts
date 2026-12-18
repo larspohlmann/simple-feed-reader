@@ -43,6 +43,53 @@ describe('EntryArticlePage', () => {
     expect(page().leadVersions()).toEqual([]);
   });
 
+  describe('the lead it expects before the article loads', () => {
+    it('expects none when the entry has no image', () => {
+      entry.set(anEntry({ imageUrl: null }));
+
+      expect(page().expectedLeadRatio()).toBeNull();
+    });
+
+    it('expects the shown picture’s ratio first', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          imageWidth: 400,
+          imageHeight: 300,
+          imageAspectRatio: 9 / 16,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(9 / 16);
+    });
+
+    it('expects the declared size’s ratio', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          imageWidth: 400,
+          imageHeight: 200,
+          imageAspectRatio: null,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(2);
+    });
+
+    it('expects a wide picture when the size is unknown', () => {
+      entry.set(
+        anEntry({
+          imageUrl: 'https://x.test/lead.jpg',
+          imageWidth: 400,
+          imageHeight: 0,
+          imageAspectRatio: null,
+        }),
+      );
+
+      expect(page().expectedLeadRatio()).toBe(16 / 9);
+    });
+  });
+
   it('writes a summary for the entry from the text the page shows', () => {
     entry.set(anEntry({ id: 42 }));
     TestBed.configureTestingModule({

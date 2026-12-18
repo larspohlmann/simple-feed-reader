@@ -3,6 +3,7 @@ import { AudioPlayerService } from '../../audio-player.service';
 import { EntryAudio } from '../../audio/entry-audio';
 import { ListenLauncher } from '../../audio/listen-launcher';
 import { embedTrackOrigin } from '../../audio/embed-track';
+import { declaredRatio } from '../../entry-medium';
 import { entryDisplayTitle, isPost } from '../../entry/entry-text';
 import { entryOpenUrl } from '../../own-instance/entry-link-facts';
 import { OwnInstanceLinks } from '../../own-instance/own-instance-links.service';
@@ -40,6 +41,11 @@ export class EntryArticlePage implements ArticlePageSource {
 
   readonly loading = this.article.loading;
   readonly lead = this.article.hero;
+  readonly expectedLeadRatio = computed(() => {
+    const entry = this.entry();
+    if (entry.imageUrl === null) return null;
+    return entry.imageAspectRatio ?? declaredRatio(entry.imageWidth, entry.imageHeight);
+  });
   readonly leadVersions = computed(() => {
     const entry = this.entry();
     return this.lead()?.url === entry.imageUrl ? (entry.imageRenditions ?? []) : [];

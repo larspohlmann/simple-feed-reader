@@ -77,14 +77,18 @@
     </p>
     <div class="article-stage" [class.settled]="settle.settled()">
       <div class="article-placeholder" aria-hidden="true">
-        @if (source.lead()) {
-          <div
-            class="article-placeholder-lead"
-            [style.--placeholder-ratio]="placeholderRatio()"
-          ></div>
+        @if (source.expectedLeadRatio(); as ratio) {
+          <div class="article-placeholder-lead" [style.--placeholder-ratio]="ratio"></div>
         }
-        @for (line of placeholderLines; track line) {
-          <div class="article-placeholder-line"></div>
+        @for (block of placeholderShape; track $index) {
+          <div [class]="'article-placeholder-' + block.kind">
+            @for (line of block.lines; track line) {
+              <div
+                class="article-placeholder-line"
+                [style.width]="$last ? block.lastLineWidth : null"
+              ></div>
+            }
+          </div>
         }
       </div>
       <div class="article-region" #region [attr.inert]="settle.settled() ? null : ''">

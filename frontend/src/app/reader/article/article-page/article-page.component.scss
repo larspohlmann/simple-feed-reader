@@ -141,10 +141,12 @@ article {
   transition: opacity 150ms ease-out;
 }
 
+/* Set in the body's type (article-content.component.scss), so each bar sits in a line box
+   as tall as a line of the article and the blocks keep its paragraph and h2 spacing. */
 .article-placeholder {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  --placeholder-line-height: 1.75;
+
+  font-size: var(--fs-read);
   pointer-events: none;
   transition: opacity 150ms ease-out;
 }
@@ -158,7 +160,8 @@ article {
   opacity: 0;
 }
 
-.settled .article-placeholder > * {
+.settled .article-placeholder-lead,
+.settled .article-placeholder-line::before {
   animation: none;
 }
 
@@ -168,18 +171,33 @@ article {
   width: 100%;
   aspect-ratio: var(--placeholder-ratio);
   border-radius: var(--radius);
-  margin-bottom: calc(var(--space-5) - var(--space-2));
+  margin-bottom: var(--space-5);
+}
+
+.article-placeholder-paragraph {
+  margin: 0 0 var(--space-4);
+}
+
+.article-placeholder-heading {
+  --placeholder-line-height: 1.3;
+
+  margin: calc(var(--space-7) + var(--space-4)) 0 var(--space-3);
+  font-size: 1.25em;
 }
 
 .article-placeholder-line {
-  @include loading-pulse.block;
-
-  height: 1em;
-  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  height: calc(var(--placeholder-line-height) * 1em);
 }
 
-.article-placeholder-line:last-child {
-  width: 60%;
+.article-placeholder-line::before {
+  @include loading-pulse.block;
+
+  content: '';
+  width: 100%;
+  height: 1em;
+  border-radius: var(--radius);
 }
 
 @include loading-pulse.keyframes;

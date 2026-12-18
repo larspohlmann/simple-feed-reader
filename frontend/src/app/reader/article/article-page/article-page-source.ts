@@ -48,6 +48,8 @@ export interface ArticlePageSource {
   readonly body: Signal<ArticlePageBody | null>;
   readonly bodyAudio: Signal<ArticlePageBodyAudio | null>;
   readonly lead: Signal<HeroImageDto | null>;
+  /** The lead picture's width / height as known before the article loads; null when it has none. */
+  readonly expectedLeadRatio: Signal<number | null>;
   readonly leadVersions: Signal<readonly ImageRenditionDto[]>;
   readonly paywall: Signal<ArticlePagePaywall | null>;
   readonly loading: Signal<boolean>;

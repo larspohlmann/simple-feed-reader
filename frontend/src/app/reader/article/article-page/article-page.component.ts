@@ -54,6 +54,27 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
   );
 }
 
+interface PlaceholderBlock {
+  readonly kind: 'paragraph' | 'heading';
+  readonly lines: readonly number[];
+  readonly lastLineWidth: string;
+}
+
+function placeholderBlock(
+  kind: PlaceholderBlock['kind'],
+  lineCount: number,
+  lastLineWidth: string,
+): PlaceholderBlock {
+  return { kind, lines: Array.from({ length: lineCount }, (_, index) => index), lastLineWidth };
+}
+
+const PLACEHOLDER_SHAPE: readonly PlaceholderBlock[] = [
+  placeholderBlock('paragraph', 4, '70%'),
+  placeholderBlock('paragraph', 5, '45%'),
+  placeholderBlock('heading', 1, '55%'),
+  placeholderBlock('paragraph', 4, '80%'),
+];
+
 /** Where an article page's back button returns: the article it was opened from, or the list. */
 export type ArticleReturn = 'article' | 'list';
 
@@ -148,11 +169,7 @@ export class ArticlePageComponent {
     expectsBody: computed(() => this.body() !== null),
     region: computed(() => this.region()?.nativeElement),
   });
-  protected readonly placeholderLines = Array.from({ length: 16 }, (_, index) => index);
-  protected readonly placeholderRatio = computed(() => {
-    const lead = this.source.lead();
-    return lead?.width && lead.height ? `${lead.width} / ${lead.height}` : '16 / 9';
-  });
+  protected readonly placeholderShape = PLACEHOLDER_SHAPE;
 
   constructor() {
     this.restore.connect(this.scroller);

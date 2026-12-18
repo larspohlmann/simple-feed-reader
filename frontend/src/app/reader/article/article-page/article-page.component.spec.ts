@@ -308,32 +308,48 @@ describe('ArticlePageComponent', () => {
     expect(element.querySelector('article')!.hasAttribute('aria-busy')).toBe(false);
   });
 
-  it('draws a lead block while loading when the lead is known', () => {
+  it('draws a lead block at the ratio the source expects', () => {
     const element = mount((stub) => {
       stub.loading.set(true);
-      stub.lead.set({ url: 'https://news.test/l.jpg', width: 400, height: 200 });
+      stub.expectedLeadRatio.set(2);
     });
 
     const lead = element.querySelector<HTMLElement>('.article-placeholder-lead')!;
     expect(lead).not.toBeNull();
-    expect(lead.style.getPropertyValue('--placeholder-ratio')).toBe('400 / 200');
+    expect(lead.style.getPropertyValue('--placeholder-ratio')).toBe('2');
   });
 
-  it('falls back to a wide lead block when the lead has no size', () => {
+  it('draws no lead block for an article known to have no lead', () => {
     const element = mount((stub) => {
       stub.loading.set(true);
-      stub.lead.set({ url: 'https://news.test/l.jpg', width: null, height: null });
+      stub.expectedLeadRatio.set(null);
     });
 
-    const lead = element.querySelector<HTMLElement>('.article-placeholder-lead')!;
-    expect(lead.style.getPropertyValue('--placeholder-ratio')).toBe('16 / 9');
+    expect(element.querySelector('.article-placeholder-lead')).toBeNull();
   });
 
-  it('draws no lead block while loading without a lead', () => {
-    const element = mount((stub) => stub.loading.set(true));
+  it('shapes the placeholder like an article: lead, paragraphs, a subheading', () => {
+    const element = mount((stub) => {
+      stub.loading.set(true);
+      stub.expectedLeadRatio.set(16 / 9);
+    });
 
-    expect(element.querySelector('.article-placeholder-lead')).toBeNull();
-    expect(element.querySelectorAll('.article-placeholder-line')).toHaveLength(16);
+    const blocks = Array.from(element.querySelector('.article-placeholder')!.children);
+    const shape = blocks.map((block) => {
+      const lines = Array.from(block.querySelectorAll<HTMLElement>('.article-placeholder-line'));
+      return {
+        kind: block.className,
+        lines: lines.length,
+        lastLine: lines.at(-1)?.style.width ?? null,
+      };
+    });
+    expect(shape).toEqual([
+      { kind: 'article-placeholder-lead', lines: 0, lastLine: null },
+      { kind: 'article-placeholder-paragraph', lines: 4, lastLine: '70%' },
+      { kind: 'article-placeholder-paragraph', lines: 5, lastLine: '45%' },
+      { kind: 'article-placeholder-heading', lines: 1, lastLine: '55%' },
+      { kind: 'article-placeholder-paragraph', lines: 4, lastLine: '80%' },
+    ]);
   });
 
   it('keeps the overlay for a busy page', () => {
