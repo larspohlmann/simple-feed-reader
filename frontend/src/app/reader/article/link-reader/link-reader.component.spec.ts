@@ -157,7 +157,8 @@ describe('LinkReaderComponent', () => {
 
     expect(element.querySelector('h1')!.textContent).toContain('A shared story');
     expect(element.querySelector('.meta')!.textContent).toContain('news.test');
-    expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
+    expect(element.querySelector('.article-placeholder')).not.toBeNull();
+    expect(element.querySelector('app-loading-overlay.shown')).toBeNull();
     expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
   });
 
@@ -197,10 +198,12 @@ describe('LinkReaderComponent', () => {
     expect(share.url()).toBe('https://news.test/story');
   });
 
-  it('renders the extracted page', () => {
+  it('renders the extracted page', async () => {
     const fixture = mount(null);
 
     reply(fixture, linkedPage);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
 
     const element = elementOf(fixture);
     expect(element.querySelector('.content')!.textContent).toContain('LINKED PAGE');
