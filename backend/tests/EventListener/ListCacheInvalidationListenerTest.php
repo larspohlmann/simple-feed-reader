@@ -408,6 +408,15 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertEquals($page, $this->findUnreadPage($user));
     }
 
+    public function testARefreshSliceWithoutCountersRecordsNothing(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+
+        $this->respondToRefreshSlice($user, '{"status":"busy"}');
+
+        self::assertSame([], $this->findChanges($user));
+    }
+
     public function testTheListReloadedRightAfterACompletedRefreshShowsTheEntriesItFetched(): void
     {
         [$client, $user] = $this->warmUnreadPage();
