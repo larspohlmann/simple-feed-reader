@@ -153,16 +153,28 @@ final readonly class ListCacheInvalidationListener
         }
     }
 
-    /** A slice that leaves feeds due changes nothing on screen yet; the one that completes the run warms the pages. */
+    /** Only the slice that completes the run warms the pages, after its response; the others leave it to the worker. */
     private function settleRefreshSlice(int $userId, Request $request, Response $response): void
     {
-        $isCompleted = (self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED;
+        $slice = self::parseResponseBody($response) ?? [];
+        if (self::hasChangedEntries($slice)) {
+            $this->readerWrites->recordStalePages($userId);
+        }
+        $isCompleted = ($slice['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED;
         if ($isCompleted && $this->earlyResponse->allowsWorkAfterResponse()) {
             $request->attributes->set(self::REBUILD_AFTER_RESPONSE, AfterResponseRebuild::AllViews);
 
             return;
         }
         $this->readerWrites->deferRebuild($userId);
+    }
+
+    /**
+     * @param array<mixed> $slice
+     */
+    private static function hasChangedEntries(array $slice): bool
+    {
+        return ($slice['fetched'] ?? 0) !== 0 || ($slice['pruned'] ?? 0) !== 0;
     }
 
     private function recordFailedWrite(int $userId): void

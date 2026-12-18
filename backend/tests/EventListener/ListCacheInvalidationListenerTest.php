@@ -397,15 +397,50 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
     }
 
-    public function testARefreshSliceThatLeavesFeedsDueKeepsThePages(): void
+    public function testARefreshSliceThatFetchedNothingKeepsThePagesCurrent(): void
     {
         [, $user] = $this->warmUnreadPage();
         $page = $this->findUnreadPage($user);
 
-        $this->respondToRefreshSlice($user, '{"status":"partial","remaining":3}');
+        $this->respondToRefreshSlice($user, '{"status":"partial","fetched":0,"remaining":3,"pruned":0}');
 
         self::assertSame([], $this->findChanges($user));
         self::assertEquals($page, $this->findUnreadPage($user));
+    }
+
+    public function testTheListReloadedRightAfterACompletedRefreshShowsTheEntriesItFetched(): void
+    {
+        [$client, $user] = $this->warmUnreadPage();
+        $fresh = $this->persistFreshPost($user);
+
+        $this->respondToRefreshSlice($user, '{"status":"completed","fetched":1,"remaining":0,"pruned":0}');
+
+        self::assertContains($fresh, $this->readUnreadListIds($client));
+    }
+
+    public function testTheListReloadedAfterASliceThatLeavesFeedsDueShowsTheEntriesItFetched(): void
+    {
+        [$client, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+        $fresh = $this->persistFreshPost($user);
+        $this->marks()->takeDirtyUsers();
+
+        $request = $this->respondToRefreshSlice($user, '{"status":"partial","fetched":1,"remaining":3,"pruned":0}');
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
+        self::assertContains($fresh, $this->readUnreadListIds($client));
+    }
+
+    public function testTheListReloadedAfterARefreshThatPrunedDropsThePrunedEntries(): void
+    {
+        [$client, $user, $entryId] = $this->warmUnreadPage();
+        $this->entityManager()->getConnection()->executeStatement('DELETE FROM entry WHERE id = ?', [$entryId]);
+
+        $this->respondToRefreshSlice($user, '{"status":"completed","fetched":0,"remaining":0,"pruned":1}');
+
+        self::assertNotContains($entryId, $this->readUnreadListIds($client));
     }
 
     public function testTheSliceThatCompletesARefreshRebuildsThePagesAfterItsResponse(): void
@@ -579,6 +614,28 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         } finally {
             set_time_limit((int) $previous);
         }
+    }
+
+    private function persistFreshPost(User $user): int
+    {
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+
+        return $fixtures->persistPost(
+            $fixtures->subscribe($user, 'https://example.com/fresh.xml'),
+            'fresh-post',
+            '2026-10-05T00:00:00Z',
+        )->requireId();
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function readUnreadListIds(KernelBrowser $client): array
+    {
+        $client->request('GET', '/api/entries?view=unread&limit=100');
+        self::assertResponseIsSuccessful();
+
+        return self::readEntryIds((string) $client->getResponse()->getContent());
     }
 
     private function respondToRefreshSlice(User $user, string $body): Request
