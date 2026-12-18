@@ -42,7 +42,7 @@ import { ArticleGestures } from './article-gestures.service';
   providers: [ArticleGestures, SpringJump],
   templateUrl: './article-layer.component.html',
   styleUrl: './article-layer.component.scss',
-  host: { '[class.on-page]': 'onPage' },
+  host: { '[class.on-page]': 'onPage', '[class.too-long-to-slide]': 'gestures.tooLongToSlide()' },
 })
 export class ArticleLayerComponent {
   /** Full-screen reading (the mobile overlay) vs. the split pane. The article
