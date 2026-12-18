@@ -1724,6 +1724,8 @@
     "audioPlayer": {
       "showVideo": "Mostrar vídeo",
       "hideVideo": "Ocultar vídeo",
+      "widenVideo": "Más ancho",
+      "narrowVideo": "Más estrecho",
       "listen": "Escuchar",
       "listenEmbed": "Reproducir el sonido en el reproductor de audio del lector",
       "label": "Reproductor de audio",

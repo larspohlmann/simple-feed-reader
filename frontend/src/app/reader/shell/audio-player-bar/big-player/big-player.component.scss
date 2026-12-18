@@ -6,6 +6,8 @@
 @include ping.keyframes;
 
 :host {
+  --inline-padding: var(--space-4);
+
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -14,7 +16,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block-start: env(safe-area-inset-top);
-  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4)
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--inline-padding)
     calc(var(--space-5) + env(safe-area-inset-bottom));
   background: var(--surface-0);
   color: var(--text-primary);
@@ -63,6 +65,9 @@
 }
 
 .art-box {
+  --art-size: min(100cqi, 40dvh);
+
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -70,7 +75,7 @@
 
 .art {
   position: relative;
-  inline-size: min(100%, 40dvh);
+  inline-size: var(--art-size);
   block-size: auto;
   aspect-ratio: 1;
   flex: none;
@@ -98,6 +103,23 @@
   inline-size: 100%;
   aspect-ratio: 16 / 9;
   anchor-name: --playback-video;
+}
+
+.art.cinema {
+  inline-size: 100%;
+  block-size: var(--art-size);
+  aspect-ratio: auto;
+  overflow: visible;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Out to the card's padding edges; the negative margins keep the centring free of overflow. Never taller than the art box. */
+.cinema .video-slot {
+  justify-self: center;
+  inline-size: min(100% + 2 * var(--inline-padding), var(--art-size) * 16 / 9);
+  margin-inline: calc(-1 * var(--inline-padding));
 }
 
 .poster {
@@ -129,16 +151,25 @@
   color: var(--on-media-scrim);
 }
 
-.hide-video {
+.video-actions {
+  display: flex;
   grid-row: 3;
+  gap: var(--space-2);
   place-self: center;
+}
+
+.cinema .video-actions {
+  align-self: start;
+}
+
+.band-pill {
   background: transparent;
   color: var(--text-primary);
 }
 
 /* The band is already surface-2, the hover the other controls use. */
 @media (hover: hover) {
-  .hide-video:hover {
+  .band-pill:hover {
     background: var(--surface-1);
   }
 }
@@ -160,11 +191,9 @@
   }
 
   .art-box {
-    container-type: size;
-  }
+    --art-size: min(80cqi, 100cqb);
 
-  .art {
-    inline-size: min(80cqi, 100cqb);
+    container-type: size;
   }
 }
 

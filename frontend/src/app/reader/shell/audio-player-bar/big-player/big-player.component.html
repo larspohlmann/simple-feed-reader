@@ -27,7 +27,7 @@
 
     <div class="art-box">
       @if (videoShown()) {
-        <div class="art video-frame">
+        <div class="art video-frame" [class.cinema]="cinemaMode()">
           <div
             class="video-slot"
             appPlaybackVideoSlot
@@ -36,10 +36,29 @@
           >
             <app-audio-artwork class="poster" [track]="track" />
           </div>
-          <button #videoToggle type="button" class="video-toggle hide-video" (click)="hideVideo()">
-            <app-icon name="hide_image" size="sm" />
-            {{ 'reader.audioPlayer.hideVideo' | transloco }}
-          </button>
+          <div class="video-actions">
+            <button
+              #videoToggle
+              type="button"
+              class="video-toggle band-pill hide-video"
+              (click)="hideVideo()"
+            >
+              <app-icon name="hide_image" size="sm" />
+              {{ 'reader.audioPlayer.hideVideo' | transloco }}
+            </button>
+            <button
+              type="button"
+              class="video-toggle band-pill cinema-toggle"
+              [attr.aria-pressed]="cinemaMode()"
+              (click)="toggleCinemaMode()"
+            >
+              <app-icon [name]="cinemaMode() ? 'fullscreen_exit' : 'fit_screen'" size="sm" />
+              {{
+                (cinemaMode() ? 'reader.audioPlayer.narrowVideo' : 'reader.audioPlayer.widenVideo')
+                  | transloco
+              }}
+            </button>
+          </div>
         </div>
       } @else {
         <div class="art">

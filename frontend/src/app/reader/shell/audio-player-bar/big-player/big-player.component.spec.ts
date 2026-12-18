@@ -754,6 +754,86 @@ describe('BigPlayerComponent', () => {
       expect(query(fixture, '.video-slot')).toBeNull();
       expect(query(fixture, '.show-video')).not.toBeNull();
     });
+
+    describe('cinema mode', () => {
+      function cinema(fixture: ReturnType<typeof render>): boolean {
+        return query(fixture, '.art')!.classList.contains('cinema');
+      }
+
+      it('offers Wider only while the video is shown', () => {
+        const fixture = render(video);
+        expect(query(fixture, '.cinema-toggle')).toBeNull();
+
+        click(fixture, '.show-video');
+
+        const toggle = query(fixture, '.cinema-toggle')!;
+        expect(toggle.textContent).toContain('Wider');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+        expect(cinema(fixture)).toBe(false);
+      });
+
+      it('widens and narrows the video', () => {
+        const fixture = render(video);
+        document.body.appendChild(fixture.nativeElement);
+        click(fixture, '.show-video');
+
+        query(fixture, '.cinema-toggle')!.focus();
+        click(fixture, '.cinema-toggle');
+
+        expect(cinema(fixture)).toBe(true);
+        expect(query(fixture, '.cinema-toggle')!.textContent).toContain('Narrower');
+        expect(query(fixture, '.cinema-toggle')!.getAttribute('aria-pressed')).toBe('true');
+        expect(document.activeElement).toBe(query(fixture, '.cinema-toggle'));
+
+        click(fixture, '.cinema-toggle');
+
+        expect(cinema(fixture)).toBe(false);
+        expect(query(fixture, '.cinema-toggle')!.textContent).toContain('Wider');
+        expect(query(fixture, '.cinema-toggle')!.getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('drops cinema mode on Hide video', () => {
+        const fixture = render(video);
+        click(fixture, '.show-video');
+        click(fixture, '.cinema-toggle');
+
+        click(fixture, '.hide-video');
+        click(fixture, '.show-video');
+
+        expect(cinema(fixture)).toBe(false);
+      });
+
+      it('keeps cinema mode from one YouTube track to the next, drops it on a file track', () => {
+        const fixture = render(video);
+        click(fixture, '.show-video');
+        click(fixture, '.cinema-toggle');
+
+        player.current.set(nextVideo);
+        fixture.detectChanges();
+        expect(cinema(fixture)).toBe(true);
+
+        player.current.set(episode);
+        fixture.detectChanges();
+        player.current.set(video);
+        fixture.detectChanges();
+        click(fixture, '.show-video');
+
+        expect(cinema(fixture)).toBe(false);
+      });
+
+      it('starts without cinema mode on every opening', () => {
+        const widened = render(video);
+        click(widened, '.show-video');
+        click(widened, '.cinema-toggle');
+        expect(cinema(widened)).toBe(true);
+
+        TestBed.resetTestingModule();
+        const reopened = render(video);
+        click(reopened, '.show-video');
+
+        expect(cinema(reopened)).toBe(false);
+      });
+    });
   });
 
   describe('swipe down', () => {
