@@ -8,7 +8,7 @@ import { SettingsRowComponent } from '../../shared/settings/settings-row/setting
 import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { IllustratedStep, IllustratedStepsComponent } from './illustrated-steps.component';
-import { buildShareAddress } from './bookmarklet-code';
+import { buildShareAddress } from '../../reader/share-target/share-address';
 
 @Component({
   selector: 'app-shortcut-instructions',

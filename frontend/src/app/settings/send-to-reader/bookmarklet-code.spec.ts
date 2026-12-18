@@ -1,4 +1,4 @@
-import { BOOKMARKLET_PREFIX, buildBookmarkletCode, buildShareAddress } from './bookmarklet-code';
+import { BOOKMARKLET_PREFIX, buildBookmarkletCode } from './bookmarklet-code';
 
 function runBookmarklet(code: string, pageUrl: string): { opened: unknown[][]; href: string } {
   const body = decodeURIComponent(code.slice('javascript:'.length));
@@ -9,13 +9,6 @@ function runBookmarklet(code: string, pageUrl: string): { opened: unknown[][]; h
 }
 
 describe('bookmarklet code', () => {
-  it('builds the share address from the base, keeping a subpath', () => {
-    expect(buildShareAddress('https://example.org/')).toBe('https://example.org/?share_url=');
-    expect(buildShareAddress('https://example.org/reader/')).toBe(
-      'https://example.org/reader/?share_url=',
-    );
-  });
-
   it('starts with the shared prefix', () => {
     expect(buildBookmarkletCode('https://example.org/?open=').startsWith(BOOKMARKLET_PREFIX)).toBe(
       true,

@@ -8,7 +8,8 @@ import { SettingsRowComponent } from '../../shared/settings/settings-row/setting
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
-import { buildBookmarkletCode, buildShareAddress } from './bookmarklet-code';
+import { buildShareAddress } from '../../reader/share-target/share-address';
+import { buildBookmarkletCode } from './bookmarklet-code';
 import { BookmarkletHrefDirective } from './bookmarklet-href.directive';
 
 @Component({

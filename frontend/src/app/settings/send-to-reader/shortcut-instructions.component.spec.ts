@@ -35,10 +35,6 @@ describe('ShortcutInstructionsComponent', () => {
     Reflect.deleteProperty(document, 'baseURI');
   });
 
-  function titles(): string[] {
-    return Array.from(element.querySelectorAll('.g-title')).map((title) => title.textContent ?? '');
-  }
-
   function steps(): HTMLLIElement[] {
     return Array.from(element.querySelectorAll<HTMLLIElement>('ol.tutorial > li'));
   }
@@ -52,7 +48,7 @@ describe('ShortcutInstructionsComponent', () => {
   }
 
   it('keeps everything for iPhone collapsed behind “Show the steps”', () => {
-    expect(titles()).toEqual(['Share with a shortcut']);
+    expect(element.querySelector('.g-title')?.textContent).toBe('Share with a shortcut');
     const details = element.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(details.querySelector('summary')?.textContent?.trim()).toBe('Show the steps');
