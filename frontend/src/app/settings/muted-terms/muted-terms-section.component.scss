@@ -1,9 +1,14 @@
 @use '../../theme/settings-badge';
+@use '../../theme/tap-target';
 
 .badge {
   line-height: var(--lh-normal);
 
   @include settings-badge.chip;
+}
+
+app-segmented-choice {
+  --segmented-tabs-start: var(--panel-inset-x);
 }
 
 .add-form {
@@ -43,12 +48,6 @@
   color: var(--danger);
 }
 
-.kind-badge {
-  margin-inline-end: var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-}
-
 .empty {
   margin: 0;
   padding: var(--panel-inset-y) var(--panel-inset-x);
@@ -83,4 +82,37 @@
 .matching-dots {
   color: inherit;
   vertical-align: middle;
+}
+
+.sort-bar {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--panel-inset-x);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+.sort-label {
+  color: var(--text-muted);
+}
+
+.sort-chip {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+
+  @include tap-target.coarse-hit-area;
+}
+
+.sort-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
