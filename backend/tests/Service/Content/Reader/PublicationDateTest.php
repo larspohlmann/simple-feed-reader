@@ -92,6 +92,24 @@ final class PublicationDateTest extends TestCase
         self::assertEquals($this->utc('2024-03-05 10:00:00'), $this->read($head));
     }
 
+    public function testANodeNamesThePageByItsUrl(): void
+    {
+        $head = $this->jsonLd('{"@graph":[{"@type":"Article","url":"https://site.test/news/story",'
+            . '"datePublished":"2024-03-05T10:00:00Z"},{"@type":"Article","datePublished":"2020-01-01"}]}');
+
+        self::assertEquals($this->utc('2024-03-05 10:00:00'), $this->read($head));
+    }
+
+    public function testTheFirstMomentOf1990IsKept(): void
+    {
+        self::assertEquals($this->utc('1990-01-01 00:00:00'), $this->read($this->metaTag('1990-01-01T00:00:00Z')));
+    }
+
+    public function testSurroundingWhitespaceIsIgnored(): void
+    {
+        self::assertEquals($this->utc('2024-03-05 10:00:00'), $this->read($this->metaTag(' 2024-03-05T10:00:00Z ')));
+    }
+
     public function testAFragmentDoesNotStopANodeNamingThePage(): void
     {
         $head = $this->jsonLd('{"@graph":[{"@type":"Article","@id":"https://site.test/news/story#article",'
