@@ -28,8 +28,7 @@ describe('provideTrendingCardContext (#3104)', () => {
     TestBed.tick();
   });
 
-  it('names the window of the Trending list on screen, and loads its counts', () => {
-    expect(context().window()).toBe('day');
+  it('loads the counts of the Trending list on screen', () => {
     expect(load).toHaveBeenCalledWith('day');
   });
 
@@ -50,12 +49,11 @@ describe('provideTrendingCardContext (#3104)', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('names no window, and leaves the counts, off the Trending list', () => {
+  it('leaves the counts off the Trending list', () => {
     load.mockClear();
     selection.set({ kind: 'trending-story', id: 4 } as unknown as Selection);
     TestBed.tick();
 
-    expect(context().window()).toBeNull();
     expect(leave).toHaveBeenCalled();
     expect(load).not.toHaveBeenCalled();
   });

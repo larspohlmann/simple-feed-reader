@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { presetLocalStorage, signInWithLayout, stubMePreferences } from './support/auth';
-import { measureToken, resolveColour } from './support/first-line';
+import { resolveColour } from './support/colour';
+import { measureToken } from './support/first-line';
 import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
@@ -188,6 +189,9 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
 
     test("the story page's own header is the same section front (#3094)", async ({ page }) => {
       await openTrending(page, { magazineStyle: 'airy' });
+      await expect(airyTitles(page).first().locator('app-story-source-count .window')).toHaveText(
+        'Last 24 h:',
+      );
       await page.getByRole('link', { name: TITLE }).click();
       const header = page.locator('app-story-layer app-story-title');
       await expect(header).toContainText(TITLE);

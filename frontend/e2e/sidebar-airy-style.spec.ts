@@ -10,7 +10,7 @@ import {
   savedSearchWire,
   subscriptionsJson,
 } from './support/reader';
-import { resolveColour } from './support/first-line';
+import { resolveColour } from './support/colour';
 import { bottomBorderEdge } from './support/geometry';
 
 type SidebarStyle = 'boxed' | 'airy';

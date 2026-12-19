@@ -1,22 +1,11 @@
-import {
-  InjectionToken,
-  Provider,
-  Signal,
-  computed,
-  effect,
-  inject,
-  untracked,
-} from '@angular/core';
+import { InjectionToken, Provider, computed, effect, inject, untracked } from '@angular/core';
 import { ReaderRouteState } from '../shell/reader-route-state.service';
 import { trendingWindowOf } from '../query/query';
 import { TrendingBuiltAt } from './trending-built-at';
-import { TrendingWindow } from './trending.models';
 import { TrendingUnreadStore } from './trending-unread.store';
 
-/** What a Trending card on the reader's list knows of that list (#3104): the window its counts cover, null off the
- *  Trending list, and each story's unread count. */
+/** Each Trending story's unread count, for its card on the reader's list (#3104). */
 export interface TrendingCardContext {
-  readonly window: Signal<TrendingWindow | null>;
   countUnread(storyId: number): number;
 }
 
@@ -42,7 +31,7 @@ export function provideTrendingCardContext(): Provider {
         rebuiltAt();
         untracked(() => (shown === null ? store.leave() : store.load(shown)));
       });
-      return { window, countUnread: (storyId) => store.countUnread(storyId) };
+      return { countUnread: (storyId) => store.countUnread(storyId) };
     },
   };
 }
