@@ -33,7 +33,7 @@ final class TrendingJsonTest extends TestCase
                 [new StoryArticleModel($this->row(502), []), new StoryArticleModel($this->row(503), [$this->row(603)])],
             ),
             new RankedStoryModel(12, 4, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
-            new StoryReaderStateModel(false, true, [501, 603]),
+            new StoryReaderStateModel(false, true),
         );
 
         $page = (new TrendingJson(JsonMappers::entryJson(), new StoryCardJson()))
@@ -43,7 +43,6 @@ final class TrendingJsonTest extends TestCase
         self::assertSame(12, $story['id']);
         self::assertSame(4, $story['outletCount']);
         self::assertFalse($story['viewed']);
-        self::assertSame([501, 603], $story['unreadEntryIds']);
         self::assertSame(3, $story['shareCount']);
         self::assertTrue($story['followed']);
         self::assertFalse($story['rising']);
@@ -93,7 +92,7 @@ final class TrendingJsonTest extends TestCase
         $card = new TrendingStoryCardModel(
             new StoryArticlesModel(new StoryArticleModel($this->row(501), [$this->row(601)]), []),
             new RankedStoryModel(12, 2, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
-            new StoryReaderStateModel(false, false, []),
+            new StoryReaderStateModel(false, false),
         );
         $entryRow = array_keys(JsonMappers::entryJson()->listRow($this->row(700)));
 
@@ -120,7 +119,7 @@ final class TrendingJsonTest extends TestCase
         $card = new TrendingStoryCardModel(
             new StoryArticlesModel(new StoryArticleModel($this->row(501), []), []),
             $ranked,
-            new StoryReaderStateModel(false, false, []),
+            new StoryReaderStateModel(false, false),
         );
 
         return (new TrendingJson(JsonMappers::entryJson(), new StoryCardJson()))

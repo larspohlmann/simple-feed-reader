@@ -18,7 +18,6 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\ReadingSettingsRepository;
 use App\Repository\TrendingEntryRepository;
-use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
@@ -266,8 +265,6 @@ final class TrendingInclusionTest extends DbTestCase
         self::assertInstanceOf(EntryListRowEnricher::class, $enricher);
         $readingSettings = self::getContainer()->get(ReadingSettingsRepository::class);
         self::assertInstanceOf(ReadingSettingsRepository::class, $readingSettings);
-        $storyEntries = self::getContainer()->get(TrendingStoryEntryListRepository::class);
-        self::assertInstanceOf(TrendingStoryEntryListRepository::class, $storyEntries);
 
         return new TrendingStories(
             $this->storyRepository(),
@@ -277,7 +274,6 @@ final class TrendingInclusionTest extends DbTestCase
             $enricher,
             $readingSettings,
             TrendingWiring::follows($this->entityManager),
-            $storyEntries,
         );
     }
 

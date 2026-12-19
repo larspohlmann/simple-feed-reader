@@ -27,6 +27,31 @@ final class TrendingControllerTest extends ApiTestCase
         $this->client = self::createClient();
     }
 
+    public function testNamesTheUnreadMembersOfEachStoryTheWindowShows(): void
+    {
+        [$headers, $user] = $this->bearerAndUser('trending-unread-api@example.com');
+        $fixtures = (new TrendingFixtures($this->entityManager()))->ownedBy($user);
+        $alpha = $fixtures->feed('alpha');
+        $beta = $fixtures->feed('beta');
+        $gamma = $fixtures->feed('gamma');
+        $fixtures->subscribe($user, $alpha, $beta, $gamma);
+        $lead = $fixtures->entry($alpha, 'Lead', '2031-05-14 10:00:00');
+        $second = $fixtures->entry($beta, 'Second', '2031-05-14 09:00:00');
+        $third = $fixtures->entry($gamma, 'Third', '2031-05-14 08:00:00');
+        $stored = $fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', $lead, $second, $third);
+
+        $this->client->request('GET', '/api/trending/unread?window=day', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['stories' => [[
+                'id' => $stored->requireId(),
+                'unreadEntryIds' => [$lead->requireId(), $second->requireId(), $third->requireId()],
+            ]]],
+            $this->payload($this->client),
+        );
+    }
+
     public function testListsTheReadersStoriesOfTheWindow(): void
     {
         [$headers, $user] = $this->bearerAndUser('trending-api@example.com');

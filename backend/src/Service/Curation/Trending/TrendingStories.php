@@ -10,7 +10,6 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\ReadingSettingsRepository;
 use App\Repository\TrendingSnapshotRepository;
-use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
@@ -34,7 +33,6 @@ final readonly class TrendingStories
         private EntryListRowEnricher $enricher,
         private ReadingSettingsRepository $readingSettings,
         private TrendingStoryFollowRepository $follows,
-        private TrendingStoryEntryListRepository $storyEntries,
     ) {
     }
 
@@ -92,14 +90,9 @@ final readonly class TrendingStories
     {
         $viewed = array_flip($this->stories->viewedStoryIds($userId, $window, $storyIds));
         $followed = array_flip($this->follows->followedStoryIds($userId, $storyIds));
-        $unreadMembers = $this->storyEntries->findUnreadMembersByStory($userId, $storyIds);
         $states = [];
         foreach ($storyIds as $storyId) {
-            $states[$storyId] = StoryReaderStateModel::fromUnreadMembers(
-                isset($viewed[$storyId]),
-                isset($followed[$storyId]),
-                $unreadMembers[$storyId] ?? [],
-            );
+            $states[$storyId] = new StoryReaderStateModel(isset($viewed[$storyId]), isset($followed[$storyId]));
         }
 
         return $states;

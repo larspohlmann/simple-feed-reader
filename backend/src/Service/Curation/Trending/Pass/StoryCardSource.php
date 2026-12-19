@@ -46,7 +46,7 @@ final readonly class StoryCardSource
             $cards[] = TrendingStoryCardModel::fromRows(
                 $rows,
                 $story->headed($this->headingsByStory[$story->storyId] ?? null),
-                $this->readerStatesByStory[$story->storyId] ?? new StoryReaderStateModel(false, false, []),
+                $this->readerStatesByStory[$story->storyId] ?? new StoryReaderStateModel(false, false),
             );
         }
 

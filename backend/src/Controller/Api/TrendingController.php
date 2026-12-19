@@ -10,8 +10,10 @@ use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Http\TrendingCountJson;
 use App\Http\TrendingJson;
+use App\Http\TrendingUnreadJson;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryHiding;
+use App\Service\Curation\Trending\TrendingStoryUnread;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,6 +29,7 @@ final readonly class TrendingController
         private TrendingStories $trendingStories,
         private TrendingJson $trendingJson,
         private TrendingStoryHiding $storyHiding,
+        private TrendingStoryUnread $storyUnread,
     ) {
     }
 
@@ -42,6 +45,14 @@ final readonly class TrendingController
     public function count(#[CurrentUser] User $user): JsonResponse
     {
         return new JsonResponse(TrendingCountJson::from($this->trendingStories->countDayStories($user)));
+    }
+
+    #[Route('/unread', name: 'api_trending_unread', methods: ['GET'])]
+    public function unread(#[CurrentUser] User $user, #[MapQueryParameter] ?string $window = null): JsonResponse
+    {
+        $unreadByStory = $this->storyUnread->forReader($user->requireId(), TrendingWindow::fromRequestValue($window));
+
+        return new JsonResponse(TrendingUnreadJson::from($unreadByStory));
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::None)]

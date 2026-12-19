@@ -39,7 +39,7 @@ final class StoryCardSourceTest extends DbTestCase
         $source = new StoryCardSource(
             [5 => [101, 102], 6 => [$entry->requireId()]],
             [$entry->requireId() => new ShownRowModel($row, 'article')],
-            [6 => new StoryReaderStateModel(true, true, [$entry->requireId()])],
+            [6 => new StoryReaderStateModel(true, true)],
             [],
         );
 
@@ -51,7 +51,7 @@ final class StoryCardSourceTest extends DbTestCase
         self::assertCount(1, $cards);
         self::assertSame($entry, $cards[0]->articles->lead->row->entry);
         self::assertEquals($wider, $cards[0]->story);
-        self::assertEquals(new StoryReaderStateModel(true, true, [$entry->requireId()]), $cards[0]->readerState);
+        self::assertEquals(new StoryReaderStateModel(true, true), $cards[0]->readerState);
     }
 
     public function testAStoryWithoutAnyEntryIdsGetsNoCard(): void

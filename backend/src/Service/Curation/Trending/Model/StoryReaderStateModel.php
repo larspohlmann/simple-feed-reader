@@ -4,17 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending\Model;
 
-/** Where one reader stands with a Trending story: opened any of it, follows it, and which of its members are unread. */
+/** Where one reader stands with a Trending story: whether they opened any of it, and whether they follow it. */
 final readonly class StoryReaderStateModel
 {
-    /** @param list<int> $unreadEntryIds as the story's page counts them, by ascending id */
-    public function __construct(public bool $viewed, public bool $followed, public array $unreadEntryIds)
+    public function __construct(public bool $viewed, public bool $followed)
     {
-    }
-
-    /** @param list<UnreadMemberModel> $unreadMembers */
-    public static function fromUnreadMembers(bool $viewed, bool $followed, array $unreadMembers): self
-    {
-        return new self($viewed, $followed, UnreadMemberModel::collectEntryIds($unreadMembers));
     }
 }

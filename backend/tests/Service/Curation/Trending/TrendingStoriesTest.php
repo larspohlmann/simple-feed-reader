@@ -19,7 +19,6 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\ReadingSettingsRepository;
 use App\Repository\TrendingEntryRepository;
-use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
@@ -466,22 +465,6 @@ final class TrendingStoriesTest extends DbTestCase
         $this->markViewed($this->user('someone-else@example.com'), $opened);
 
         self::assertFalse($this->storiesFor(TrendingWindow::Day)[0]->readerState->viewed);
-    }
-
-    public function testAStoryCarriesTheMembersTheReaderHasNotRead(): void
-    {
-        [$alpha, $beta, $gamma] = $this->articleFeeds('alpha', 'beta', 'gamma');
-        $this->fixtures->subscribe($this->reader, $alpha, $beta, $gamma);
-        $read = $this->fixtures->entry($alpha, 'Alpha', '2031-05-14 08:00:00');
-        $beta = $this->fixtures->entry($beta, 'Beta', '2031-05-14 09:00:00');
-        $gamma = $this->fixtures->entry($gamma, 'Gamma', '2031-05-14 09:30:00');
-        $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', $read, $beta, $gamma);
-        $this->markRead($this->reader, $read);
-
-        self::assertSame(
-            [$beta->requireId(), $gamma->requireId()],
-            $this->storiesFor(TrendingWindow::Day)[0]->readerState->unreadEntryIds,
-        );
     }
 
     public function testTheWeekNeedsFiveOfTheReadersFeedsAndShowsNoDayStory(): void
@@ -983,8 +966,6 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertInstanceOf(EntryListRowEnricher::class, $enricher);
         $readingSettings = self::getContainer()->get(ReadingSettingsRepository::class);
         self::assertInstanceOf(ReadingSettingsRepository::class, $readingSettings);
-        $storyEntries = self::getContainer()->get(TrendingStoryEntryListRepository::class);
-        self::assertInstanceOf(TrendingStoryEntryListRepository::class, $storyEntries);
 
         return new TrendingStories(
             $this->storyRepository(),
@@ -994,7 +975,6 @@ final class TrendingStoriesTest extends DbTestCase
             $enricher,
             $readingSettings,
             TrendingWiring::follows($this->entityManager),
-            $storyEntries,
         );
     }
 
@@ -1065,14 +1045,6 @@ final class TrendingStoriesTest extends DbTestCase
         $this->entityManager->flush();
 
         return $user;
-    }
-
-    private function markRead(User $user, Entry $entry): void
-    {
-        $state = new EntryState($user, $entry);
-        $state->hide(new \DateTimeImmutable('2031-05-14 11:00:00'));
-        $this->entityManager->persist($state);
-        $this->entityManager->flush();
     }
 
     private function markViewed(User $user, Entry $entry): void
