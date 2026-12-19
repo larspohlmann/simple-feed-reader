@@ -323,17 +323,19 @@ refresh_images() {
   return "${status}"
 }
 
-# MAJOR.MINOR out of `1.13.3` or `getmeili/meilisearch:v1.60.2`; nothing when
-# the text holds no version.
+# MAJOR.MINOR out of `1.13.3` or an image reference such as
+# `getmeili/meilisearch:v1.60.2` (only the tag after the last colon counts, so a
+# registry port is no version); nothing when the text holds no version.
 meilisearch_minor_version() {
-  local version
-  version=$(printf '%s\n' "$1" | grep -oE '[0-9]+\.[0-9]+' | head -n 1) || true
+  local tag=${1##*:} version
+  version=$(printf '%s\n' "${tag#v}" | grep -oE '^[0-9]+\.[0-9]+') || true
   printf '%s' "${version}"
 }
 
 # Meilisearch refuses to open an index a different minor version wrote
-# (VersionMismatch, #3080). Takes the compose function; succeeds when the
-# volume holds such an index. A failed read is an empty volume, not an error.
+# (VersionMismatch, #3080). Takes the compose function; when the volume holds
+# such an index it prints `<index minor> <image minor>` and succeeds. A failed
+# read is an empty volume, not an error.
 search_index_outdated() {
   local compose_command=$1 image index_version image_minor index_minor
   image=$("${compose_command}" config --images meilisearch 2>/dev/null) || return 1
@@ -342,31 +344,52 @@ search_index_outdated() {
   image_minor=$(meilisearch_minor_version "${image}")
   index_minor=$(meilisearch_minor_version "${index_version}")
   [ -n "${image_minor}" ] && [ -n "${index_minor}" ] || return 1
-  [ "${image_minor}" != "${index_minor}" ]
+  [ "${image_minor}" != "${index_minor}" ] || return 1
+  printf '%s %s' "${index_minor}" "${image_minor}"
 }
 
 # The index is derived from the database, so an outdated one is deleted and
 # rebuilt by rebuild_search_index instead of migrated in place. Takes the
-# compose function; returns 1 and touches nothing when the index can be opened.
+# compose function. Returns 1 when nothing was cleared (no outdated index, or
+# the clearing failed), so call it in an `if`.
 clear_outdated_search_index() {
-  local compose_command=$1
-  search_index_outdated "${compose_command}" || return 1
-  "${compose_command}" rm -sf meilisearch
-  "${compose_command}" run --rm --no-deps -T --entrypoint rm \
-    meilisearch -rf /meili_data/data.ms
-  say 'Cleared the search index: the new Meilisearch cannot open one written by an older version.'
+  local compose_command=$1 versions index_minor image_minor
+  versions=$(search_index_outdated "${compose_command}") || return 1
+  read -r index_minor image_minor <<< "${versions}"
+  say "The search index was built by Meilisearch ${index_minor}, which ${image_minor} cannot open -- clearing it; it is rebuilt from the database once the stack is up."
+  if ! "${compose_command}" rm -sf meilisearch \
+    || ! "${compose_command}" run --rm --no-deps -T --entrypoint rm \
+      meilisearch -rf /meili_data/data.ms; then
+    warn 'The old search index could not be cleared; Meilisearch may not start until /meili_data/data.ms is removed.'
+    return 1
+  fi
   return 0
+}
+
+# The command an operator reruns by hand: `compose` and `prod_compose` differ in
+# project, files and the user the exec arguments pick.
+search_reindex_command() {
+  local compose_command=$1
+  shift
+  case "${compose_command}" in
+    prod_compose)
+      printf 'docker compose -p %s -f docker-compose.prod.yml --env-file .env.prod exec %sphp bin/console app:search:reindex' \
+        "${PROD_PROJECT_NAME}" "${*:+$* }"
+      ;;
+    *) printf 'docker compose exec php bin/console app:search:reindex' ;;
+  esac
 }
 
 # Fills the index from the database. A failure never stops the start: search
 # answers from the database until the command is rerun. Takes the compose
 # function, then the exec arguments for the php service.
 rebuild_search_index() {
-  local compose_command=$1
+  local compose_command=$1 rerun
   shift
+  rerun=$(search_reindex_command "${compose_command}" "$@")
   run_step 'Rebuilding the search index' \
     "${compose_command}" exec -T "$@" php bin/console app:search:reindex \
-    || warn 'The search index was not rebuilt; search answers from the database until app:search:reindex is rerun (docker compose exec php bin/console app:search:reindex).'
+    || warn "The search index was not rebuilt; search answers from the database until you rerun: ${rerun}"
   return 0
 }
 

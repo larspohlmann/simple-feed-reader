@@ -33,10 +33,16 @@ compose() {
 
 [ "$(meilisearch_minor_version 1.13.3)" = '1.13' ] || fail 'bare version not reduced to major.minor'
 [ "$(meilisearch_minor_version getmeili/meilisearch:v1.60.2)" = '1.60' ] || fail 'image tag not reduced to major.minor'
+[ "$(meilisearch_minor_version 10.0.0.1:5000/getmeili/meilisearch:v1.60.2)" = '1.60' ] || fail 'a registry port confused the version'
+[ -z "$(meilisearch_minor_version 10.0.0.1:5000/getmeili/meilisearch)" ] || fail 'a registry port was read as a version'
 [ -z "$(meilisearch_minor_version latest)" ] || fail 'a tag without a version gave a version'
 
-clear_outdated_search_index compose \
+output=$(clear_outdated_search_index compose 2>&1) \
   || fail 'an index of 1.13 under an image of 1.60 was not cleared'
+case "${output}" in
+  *'Meilisearch 1.13'*'1.60'*) ;;
+  *) fail "the message does not name both versions: ${output}" ;;
+esac
 stop_line=$(grep -n -e '^rm -sf meilisearch' "${calls}" | head -n 1 | cut -d: -f1)
 wipe_line=$(grep -n -e '^run .* rm meilisearch -rf /meili_data/data.ms' "${calls}" | head -n 1 | cut -d: -f1)
 [ -n "${stop_line}" ] || fail "the service was not stopped: $(cat "${calls}")"
@@ -58,12 +64,45 @@ if clear_outdated_search_index compose; then
 fi
 grep -q -e '^rm ' -e 'entrypoint rm ' "${calls}" && fail "an empty volume was touched: $(cat "${calls}")"
 
+stub_index_version='1.13.3'
+stub_image='getmeili/meilisearch:v1.60.2'
+: > "${calls}"
+# shellcheck disable=SC2317,SC2329 # the helpers call it by name
+compose() {
+  printf '%s\n' "$*" >> "${calls}"
+  case "$*" in
+    'config --images meilisearch') printf '%s\n' "${stub_image}" ;;
+    *'--entrypoint cat meilisearch'*) printf '%s' "${stub_index_version}" ;;
+    *'--entrypoint rm meilisearch'*) return 1 ;;
+    exec*) return 1 ;;
+  esac
+}
+if output=$(clear_outdated_search_index compose 2>&1); then
+  fail 'a failed removal was reported as cleared'
+fi
+case "${output}" in
+  *'could not be cleared'*) ;;
+  *) fail "no warning after a failed removal: ${output}" ;;
+esac
+
 exec_status=1
 output=$(rebuild_search_index compose -e FOO=bar 2>&1) \
   || fail 'a failed reindex stopped the start'
 case "${output}" in
   *'app:search:reindex'*) ;;
   *) fail "the warning does not name the command: ${output}" ;;
+esac
+case "${output}" in
+  *'docker compose exec php bin/console app:search:reindex'*) ;;
+  *) fail "the dev rerun command is wrong: ${output}" ;;
+esac
+# shellcheck disable=SC2317,SC2329 # the helpers call it by name
+prod_compose() { return 1; }
+output=$(rebuild_search_index prod_compose -u www-data 2>&1) \
+  || fail 'a failed prod reindex stopped the start'
+case "${output}" in
+  *'-p simple-feed-reader-prod -f docker-compose.prod.yml --env-file .env.prod exec -u www-data php bin/console app:search:reindex'*) ;;
+  *) fail "the prod rerun command is wrong: ${output}" ;;
 esac
 grep -q -e '^exec -T -e FOO=bar php bin/console app:search:reindex' "${calls}" \
   || fail "the reindex did not run through exec: $(cat "${calls}")"
