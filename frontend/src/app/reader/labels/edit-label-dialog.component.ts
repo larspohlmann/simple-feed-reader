@@ -1,7 +1,7 @@
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   FormControl,
   NonNullableFormBuilder,
@@ -35,6 +35,7 @@ export interface EditLabelDialogData {
     TranslocoPipe,
   ],
   templateUrl: './edit-label-dialog.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './edit-label-dialog.component.scss',
 })
 export class EditLabelDialogComponent {

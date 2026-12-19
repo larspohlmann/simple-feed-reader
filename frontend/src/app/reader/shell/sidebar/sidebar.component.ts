@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
   viewChildren,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -124,6 +125,7 @@ const FEEDS_COLLAPSED_KEY = 'sfr.feeds.collapsed';
   ],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [SidebarRowActions, TagDragSession],
 })
 export class SidebarComponent {

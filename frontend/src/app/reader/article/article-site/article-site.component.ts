@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { ArticleSiteDto } from '../../models';
 import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
@@ -8,6 +8,7 @@ import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.d
   selector: 'app-article-site',
   imports: [FaviconComponent, OwnInstanceHrefDirective],
   templateUrl: './article-site.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './article-site.component.scss',
 })
 export class ArticleSiteComponent {

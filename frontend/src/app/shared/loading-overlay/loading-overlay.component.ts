@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { SpinnerComponent } from '../spinner/spinner.component';
 
 /**
@@ -17,6 +17,7 @@ import { SpinnerComponent } from '../spinner/spinner.component';
   imports: [SpinnerComponent],
   templateUrl: './loading-overlay.component.html',
   styleUrl: './loading-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[class.shown]': 'shown()', 'aria-hidden': 'true' },
 })
 export class LoadingOverlayComponent {

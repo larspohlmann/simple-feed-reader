@@ -1,6 +1,6 @@
 # Frontend
 
-The Angular 20 single-page app for simple-feed-reader: the reader UI and the full
+The Angular 22 single-page app for simple-feed-reader: the reader UI and the full
 auth journey (register, email confirmation, sign-in by password, passkey or OAuth,
 password reset). Standalone components and signals throughout; bespoke SCSS over Angular
 CDK; CSS-custom-property theming. The bearer JWT in `localStorage` is the entire

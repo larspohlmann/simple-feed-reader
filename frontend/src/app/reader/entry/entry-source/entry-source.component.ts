@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { EntryDto } from '../../models';
@@ -21,6 +21,7 @@ export type EntrySourceLayout = 'row' | 'kicker' | 'article';
   imports: [OwnInstanceHrefDirective, FaviconComponent, RouterLink],
   templateUrl: './entry-source.component.html',
   styleUrl: './entry-source.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[class]': '"source-" + layout()' },
 })
 export class EntrySourceComponent {

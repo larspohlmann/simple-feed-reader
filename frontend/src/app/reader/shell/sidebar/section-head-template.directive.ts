@@ -20,8 +20,8 @@ interface SectionHeadContext {
 export class SectionHeadTemplateDirective {
   static ngTemplateContextGuard(
     _directive: SectionHeadTemplateDirective,
-    context: unknown,
-  ): context is SectionHeadContext {
+    _context: unknown,
+  ): _context is SectionHeadContext {
     return true;
   }
 }

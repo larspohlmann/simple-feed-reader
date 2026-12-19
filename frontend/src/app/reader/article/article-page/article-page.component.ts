@@ -10,6 +10,7 @@ import {
   signal,
   untracked,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -110,6 +111,7 @@ export const ARTICLE_BACK_LABEL_KEYS: Readonly<Record<ArticleReturn, string>> = 
   ],
   providers: [ReadingScope, ArticleSelection, ArticleScrollRestore],
   templateUrl: './article-page.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './article-page.component.scss',
 })
 export class ArticlePageComponent {

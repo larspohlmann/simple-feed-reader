@@ -1,4 +1,13 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  untracked,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -25,6 +34,7 @@ const sameIds = (current: readonly number[], frozen: readonly number[]): boolean
   selector: 'app-sidebar-saved-searches',
   imports: [RouterLink, TranslocoPipe, IconComponent, SidebarShowMoreComponent],
   templateUrl: './sidebar-saved-searches.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './sidebar-saved-searches.component.scss',
 })
 export class SidebarSavedSearchesComponent {

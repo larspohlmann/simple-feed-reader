@@ -1,6 +1,14 @@
 import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
@@ -47,6 +55,7 @@ export type EditSubscriptionResult = SubscriptionDto | typeof UNSUBSCRIBE_REQUES
     TranslocoPipe,
   ],
   templateUrl: './edit-subscription-dialog.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './edit-subscription-dialog.component.scss',
 })
 export class EditSubscriptionDialogComponent implements OnInit {

@@ -1,4 +1,13 @@
-import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { translateSignal } from '@jsverse/transloco';
 import { ArticleBody } from './article-body.service';
 import { AudioTrack } from '../../audio-player.service';
@@ -15,6 +24,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
   styleUrls: ['./article-content.component.scss'],
   providers: [ArticleBody],
   hostDirectives: [{ directive: ServerHtmlDirective, inputs: ['appServerHtml: html'] }],
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'content',
     '[class.offline]': 'offline()',

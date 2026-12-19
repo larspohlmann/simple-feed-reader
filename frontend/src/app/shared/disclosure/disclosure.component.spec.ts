@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DisclosureComponent } from './disclosure.component';
 
@@ -34,6 +34,7 @@ class ProjectedSummaryHostComponent {}
 class RowAppearanceHostComponent {}
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [DisclosureComponent],
   template: `
     <app-disclosure [label]="'Expert settings'" appearance="drill-in" [startOpen]="startOpen">

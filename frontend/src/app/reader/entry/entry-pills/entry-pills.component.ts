@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -34,6 +34,7 @@ const LABELS_SHOWN = 3;
     NetworkLogoComponent,
   ],
   templateUrl: './entry-pills.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './entry-pills.component.scss',
 })
 export class EntryPillsComponent {

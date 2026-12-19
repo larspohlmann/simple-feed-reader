@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PostMediaComponent } from './post-media.component';
 import { EntryMediumDto } from '../../entry-medium';
@@ -46,6 +46,7 @@ const gif: EntryMediumDto = {
 };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [PostMediaComponent],
   template: `<app-post-media [media]="media" [ratio]="1.5" videoLabel="Clip of a donkey" />`,
 })

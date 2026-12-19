@@ -1,4 +1,4 @@
-import { Component, forwardRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, forwardRef } from '@angular/core';
 import { EMPTY, Observable, Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -22,6 +22,7 @@ import { provideConnectivityForTest } from '../../../../testing/connectivity-tes
 
 /** Stand-in for the card, wired like the real ones: proves an action never reaches it. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [EntryActionsComponent, OpensEntryDirective],
   template: `<article class="card" [appOpensEntry]="entry">
     <app-entry-actions

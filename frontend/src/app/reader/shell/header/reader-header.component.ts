@@ -10,6 +10,7 @@ import {
   output,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -62,6 +63,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
   ],
   templateUrl: './reader-header.component.html',
   styleUrl: './reader-header.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [FaviconUnseenDot],
 })
 export class ReaderHeaderComponent {

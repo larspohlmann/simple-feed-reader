@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthApi } from '../auth-api';
@@ -9,6 +9,7 @@ import { SpinnerComponent } from '../../shared/spinner/spinner.component';
   selector: 'app-verify-email',
   imports: [RouterLink, TranslocoPipe, AuthShellComponent, SpinnerComponent],
   templateUrl: './verify-email.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './verify-email.component.scss',
 })
 export class VerifyEmailComponent implements OnInit {

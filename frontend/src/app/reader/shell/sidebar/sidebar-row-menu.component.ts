@@ -1,4 +1,12 @@
-import { Component, TemplateRef, computed, contentChild, inject, input } from '@angular/core';
+import {
+  Component,
+  TemplateRef,
+  computed,
+  contentChild,
+  inject,
+  input,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { DismissOnOutsideDirective } from '../../../shared/dismiss-on-outside.directive';
@@ -11,6 +19,7 @@ import { SidebarRowActions } from './sidebar-row-actions.service';
   imports: [NgTemplateOutlet, IconComponent, DismissOnOutsideDirective],
   templateUrl: './sidebar-row-menu.component.html',
   styleUrl: './sidebar-row-menu.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'rowmenu' },
 })
 export class SidebarRowMenuComponent {

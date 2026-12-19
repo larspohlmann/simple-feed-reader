@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { IconComponent } from './icon.component';
 
 @Component({ imports: [IconComponent], template: `<app-icon name="settings" />` })
@@ -18,6 +18,7 @@ class SizedHost {}
 class DenseHost {}
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IconComponent],
   template: `<app-icon name="circle" [fill]="filled" />`,
 })

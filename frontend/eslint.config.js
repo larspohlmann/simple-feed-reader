@@ -79,6 +79,9 @@ module.exports = defineConfig([
         "error",
         { type: "element", prefix: "app", style: "kebab-case" },
       ],
+      // The Angular 22 migration pinned pre-OnPush components to Eager; moving them is its own change.
+      "@angular-eslint/prefer-on-push-component-change-detection": "off",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "boundaries/dependencies": [
         "error",
         {
@@ -96,7 +99,7 @@ module.exports = defineConfig([
       "sonarjs/cognitive-complexity": ["error", 15],
       "sonarjs/no-identical-functions": "error",
       "id-length": ["error", { min: 2, exceptions: ["x", "y", "_"], properties: "never" }],
-      "unicorn/prevent-abbreviations": [
+      "unicorn/name-replacements": [
         "error",
         {
           checkFilenames: false,
@@ -110,6 +113,7 @@ module.exports = defineConfig([
             ref: false,
             params: false,
             param: false,
+            configuration: false,
           },
         },
       ],
@@ -140,7 +144,7 @@ module.exports = defineConfig([
       "max-lines": "off",
       "max-lines-per-function": "off",
       "sonarjs/no-identical-functions": "off",
-      "unicorn/prevent-abbreviations": [
+      "unicorn/name-replacements": [
         "error",
         {
           checkFilenames: false,
@@ -154,6 +158,7 @@ module.exports = defineConfig([
             ref: false,
             params: false,
             param: false,
+            configuration: false,
             req: { request: false, testRequest: true },
             f: { fixture: true },
           },
