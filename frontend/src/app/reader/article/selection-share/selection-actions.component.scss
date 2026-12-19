@@ -1,3 +1,5 @@
+@use '../../../theme/icon-lead';
+
 :host {
   display: block;
 }
@@ -24,7 +26,7 @@ app-network-logo {
 }
 
 .search-label {
-  overflow: hidden;
+  overflow-x: clip;
   min-width: 0;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -32,21 +34,19 @@ app-network-logo {
   color: var(--text-primary);
 }
 
-/* With only the search on offer, the button is the whole row; its glyph keeps the icon button's box. */
+/* With only the search on offer, the button is the whole row. */
 .search-only {
   flex: 1;
-  justify-content: flex-start;
-  gap: inherit;
   min-width: 0;
   width: auto;
-  padding: 0;
+}
 
-  app-icon {
-    display: inline-flex;
-    flex-shrink: 0;
-    justify-content: center;
-    width: var(--ib-size, var(--icon-lg));
-  }
+/* In the bubble the button is a pill of its own, padded and spaced by the lead rule. */
+:host(:not(.touch)) .search-only {
+  @include icon-lead.box(var(--space-1), '> app-icon', '> .search-label');
+
+  height: auto;
+  min-height: var(--icon-lg);
 }
 
 /* The phone bar: each button a full tap target, a glyph size up, clear of its neighbour. */
@@ -67,5 +67,19 @@ app-network-logo {
 
   app-network-logo {
     --icon-lead-self: var(--icon-md);
+  }
+
+  /* In the bar the search glyph keeps the icon button's box. */
+  .search-only {
+    justify-content: flex-start;
+    gap: inherit;
+    padding: 0;
+
+    app-icon {
+      display: inline-flex;
+      flex-shrink: 0;
+      justify-content: center;
+      width: var(--ib-size);
+    }
   }
 }
