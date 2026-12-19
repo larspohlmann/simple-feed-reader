@@ -36,9 +36,10 @@
   color: var(--text-secondary);
 }
 
-/* The airy magazine's story header only: the story page's header sits in the list's top block, outside a slot (#3082). */
+/* The airy story header: a slot in the magazine, the top block on the story page. */
 @mixin section-front {
-  :host-context(.rows.magazine.airy .magazine-slot) {
+  :host-context(.rows.magazine.airy .magazine-slot),
+  :host-context(.rows.magazine.airy > .top-block) {
     @content;
   }
 }
