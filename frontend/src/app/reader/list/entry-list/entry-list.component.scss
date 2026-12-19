@@ -226,11 +226,17 @@ app-story-title {
   --airy-gutter: var(--space-5);
 }
 
-.rows.magazine.airy {
+.rows.magazine.airy,
+.empty-wrap.magazine.airy {
   /* No cards left, so the card colour becomes the sheet the column sits on. */
   @include list-chrome.sheet-column(var(--airy-sheet-fill));
 
   padding-inline: var(--airy-gutter);
+}
+
+/* A screen at least, as `.rows`, so the sheet runs to the foot. */
+.empty-wrap.magazine.airy {
+  min-height: calc(100dvh - var(--audio-bar-h, 0rem));
 }
 
 :host-context([data-theme='dark']) .rows.magazine.airy,
