@@ -37,8 +37,12 @@ screen should show the shape of what is coming: the article page, still loading.
   `ShareRequest.receive()` drops `share_url` before it opens the dialog. `ShareRequest.pending` is
   true while the address carries a share or its dialog is open; `UrlOpener.requesting` is true while
   the address has a non-empty `open`.
-- The pending layer enters without the `article-enter` slide, and a layer that takes over its key
-  keeps entering still (`entersStill`), so the hand-over replays no animation.
+- The pending layer enters without the `article-enter` slide, and the page that takes over its place
+  replays none. "Created still" is a fact about the overlay element, not the model: an
+  `appEntersStill` directive marks its host once, at creation, and the class never changes for that
+  element's life. Full-page: the `@for` keeps the element per key, so the real page inherits it.
+  Split view: the pending page and a link page share one `.link-overlay` element, which survives
+  the hand-over.
 - A `PendingPageSource` implements `ArticlePageSource` and stays loading forever; `article-page` then
   draws its existing `article-placeholder`. No new artwork.
 - It leaves when the address drops the parameter: Cancel, "Find its feeds" (`share_url` becomes

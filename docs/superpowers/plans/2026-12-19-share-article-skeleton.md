@@ -303,3 +303,74 @@ git commit -m "feat(#3079): the shell shows the pending page over the list"
 
 - [ ] Sign in on `https://localhost:4200` (see the live-check memory). Open `/?share_url=<an article url>`. All items must not show at any point. Check it at the wide size and in phone portrait, in split view, then with "Read the page", Cancel, and "Find its feeds".
 - [ ] Take a screenshot of each state for the PR.
+
+---
+
+## Rework (after /simplify, chosen by Lars): "entered still" moves from the model to the element
+
+### Task 6: `appEntersStill` replaces the `entersStill` model state
+
+**Why:** whether an overlay entered without its slide-in is a one-time fact about a DOM element. Carrying it as layer state cost `entersStill` on every layer, `keepingEntersStill`, a history-dependent `currentLink` (`ShownStop`, `buildCurrentLink`), and two binding/rule pairs.
+
+**Files:**
+- Create: `frontend/src/app/reader/shell/enters-still.directive.ts` and `.spec.ts`
+- Modify: `frontend/src/app/reader/shell/article-layers.service.ts` and `.spec.ts`, `reader-shell.component.html`, `.ts` and `.scss`, `reader-shell.component.spec.ts`
+
+**Interfaces:**
+- Produces:
+  - `@Directive({ selector: '[appEntersStill]' }) class EntersStillDirective`
+  - Input `appEntersStill = input(false)`. It is read once, at the host's creation (`ngOnInit`). Its host class `enters-still` is set from that first value and never changes afterwards, whatever the input does next.
+- Removes:
+  - `LayerBase.entersStill` and `keepingEntersStill`
+  - `ShownStop` and `buildCurrentLink`
+  - The linkedSignal form of `currentLink`, which becomes a `computed` over `currentStop()` like `currentEntry`
+  - Both `[class.enters-still]` bindings
+- Keeps: the pending hold (`StackSource`, `firstPageAwaited`, `unavailableFirstStop`, `buildShownLayers` minus the `entersStill` carry). That hold is a separate need.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+// enters-still.directive.spec.ts — host template: <div [appEntersStill]="still()"></div>
+it('marks a host created still', () => { /* still true at creation → host has class enters-still */ });
+it('leaves a host created moving unmarked', () => { /* false → no class */ });
+it('keeps the mark it was created with when the input changes', () => {
+  /* true → set false, detectChanges → class still there; and false → true → still no class */
+});
+```
+
+Shell spec. Keep the existing #3079 tests' assertions. They are the contract, and must still pass against the new markup:
+- The pending overlay has `enters-still`.
+- The link page takes over the same element, which keeps it.
+- In split view, a link taking over the pending page keeps `.link-overlay.enters-still`.
+- A later link with nothing pending has no `enters-still`.
+- On narrow, the article swapping in for its link page keeps it.
+
+Add one new split-view test: after `?open=`, `section.reader .link-overlay app-pending-reader` exists. The pending page now lives in the link overlay, and the answer then swaps that same `.link-overlay` element (`toBe`) to `app-link-reader`.
+
+Article-layers spec: drop `entersStill` from every literal, and delete the tests that only pinned its carry. The hold, back and pending tests stay.
+
+- [ ] **Step 2: Run them to see them fail**
+
+Run: `docker compose exec -T frontend npx jest src/app/reader/shell/enters-still.directive.spec.ts src/app/reader/shell/reader-shell.component.spec.ts -t "3079|enters"`.
+Expected: the directive spec fails, because the directive doesn't exist yet. The new split test fails because the pending page is not inside `.link-overlay`.
+
+- [ ] **Step 3: Implement**
+  - Directive as above.
+  - Full-page `@for` overlay: `[appEntersStill]="layer.kind === 'pending'"`.
+  - Split view: replace the `@else if (currentPending)` branch and the `@if (currentLink)` block with one block, `@if (articleLayers.currentLink() ?? articleLayers.currentPending(); as layer)`. Inside it, `<div class="link-overlay" [appEntersStill]="layer.kind === 'pending'">` picks `pendingPane` or `linkPane` by kind. `@if` keeps its view while the value stays truthy, so the element survives pending → link.
+  - The reader pane's `@if (currentEntry) … @else placeholder` goes back to its pre-branch form.
+  - SCSS: one rule, `.article-overlay.enters-still, .link-overlay.enters-still { animation: none; }`.
+  - Inline arrow predicates replace `isEntryLayer`/`isLinkLayer`/`isPendingLayer` wherever TS 5.9 infers them; keep a named guard only where inference fails.
+
+- [ ] **Step 4: Run them to see them pass.** Run the directive spec, the article-layers spec and the whole shell spec. Then run tsc (app and spec), eslint, stylelint and `ng build --configuration development`.
+
+- [ ] **Step 5: Commit** `refactor(#3079): the overlay element remembers it entered still, not the layer`
+
+### Task 7: Small cleanups from /simplify
+
+- Shell spec: the new #3079 describe reuses the file's existing helpers instead of its own copies. That means `overlays(fixture)` (~1275), `openWide` (~5926) and `openLink` (~5932). Hoist them to the shared scope where needed.
+- Cut the comments CLAUDE.md's default-no-comment rule deletes:
+  - the class docs on `PendingPageSource` and `PendingReaderComponent` that restate their names
+  - any `entersStill` or `currentLink` doc left after Task 6
+  - Keep the `leavePending` one-navigation comment.
+- Commit `refactor(#3079): the pending specs reuse the shell's helpers`.
