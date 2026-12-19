@@ -383,22 +383,22 @@ search_reindex_command() {
   esac
 }
 
-# Fills the index from the database when clear_outdated_search_index left its
-# marker, then removes the marker. A failure never stops the start and keeps the
-# marker: search answers from the database and the next start retries. Takes the
-# compose function, then the exec arguments for the php service.
+# Queues the index rebuild for the worker when clear_outdated_search_index left
+# its marker, then removes the marker. A failure never stops the start and keeps
+# the marker: search answers from the database and the next start retries. Takes
+# the compose function, then the exec arguments for the php service.
 rebuild_pending_search_index() {
   local compose_command=$1 rerun
   shift
   "${compose_command}" run --rm --no-deps -T --entrypoint test \
     meilisearch -f "${SEARCH_REINDEX_MARKER}" >/dev/null 2>&1 || return 0
   rerun=$(search_reindex_command "${compose_command}" "$@")
-  if run_step 'Rebuilding the search index' \
-    "${compose_command}" exec -T "$@" php bin/console app:search:reindex; then
+  if run_step 'Queueing the search index rebuild for the worker' \
+    "${compose_command}" exec -T "$@" php bin/console app:search:reindex --in-background; then
     "${compose_command}" exec -T meilisearch rm -f "${SEARCH_REINDEX_MARKER}" \
       || warn 'The search index marker could not be removed; the next start rebuilds the index again.'
   else
-    warn "The search index was not rebuilt; search answers from the database until you rerun: ${rerun}"
+    warn "The search index rebuild was not queued; search answers from the database until you rerun: ${rerun}"
   fi
   return 0
 }
@@ -999,7 +999,7 @@ carry_over_ipv4_only_bind_address() {
 # (rotating it would make Meilisearch reject the app's own requests). Unlike
 # INSTANCE_SECRET_KEY this is not called unconditionally from prod-start.sh: an
 # empty MEILISEARCH_URL/KEY is the "no engine, database answers searches"
-# state by design (see MeilisearchIndex and its services.yaml wiring), so an
+# state by design (see MeilisearchIndexWriter and its services.yaml wiring), so an
 # instance upgrading from before #432 needs nothing generated for it. This is
 # called only from configure_search_engine's "yes" branch, where a key is
 # actually about to be used.

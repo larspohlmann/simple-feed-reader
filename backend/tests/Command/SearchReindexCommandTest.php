@@ -9,17 +9,21 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\SavedSearch;
 use App\Entity\User;
+use App\Message\RebuildSearchIndex;
 use App\Repository\EntryRepository;
 use App\Repository\SavedSearchRepository;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
 use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Library\Search\SearchEngineCapability;
+use App\Service\Library\Search\SearchIndexRebuild;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\StoredMark;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 /**
  * No running Meilisearch: RecordingSearchIndexWriter stands in, so these pin the command's own orchestration
@@ -67,21 +71,69 @@ final class SearchReindexCommandTest extends DbTestCase
     ): CommandTester {
         /** @var EntryRepository $entryRepository */
         $entryRepository = self::getContainer()->get(EntryRepository::class);
-
-        $capability = new SearchEngineCapability($engineUrl, '');
         $savedSearches = self::getContainer()->get(SavedSearchRepository::class);
         self::assertInstanceOf(SavedSearchRepository::class, $savedSearches);
+        $bus = self::getContainer()->get(MessageBusInterface::class);
+        self::assertInstanceOf(MessageBusInterface::class, $bus);
+
         $command = new SearchReindexCommand(
-            $writer,
-            $entryRepository,
-            $this->entityManager,
-            $capability,
-            $savedSearches,
-            EntryIndexers::with($writer),
-            $batchSize,
+            new SearchIndexRebuild(
+                $writer,
+                $entryRepository,
+                $this->entityManager,
+                $savedSearches,
+                EntryIndexers::with($writer),
+                $batchSize,
+            ),
+            new SearchEngineCapability($engineUrl, ''),
+            $bus,
         );
 
         return new CommandTester($command);
+    }
+
+    private function rebuildQueue(): InMemoryTransport
+    {
+        $transport = self::getContainer()->get('messenger.transport.search_rebuild');
+        self::assertInstanceOf(InMemoryTransport::class, $transport);
+
+        return $transport;
+    }
+
+    public function testInBackgroundQueuesARebuildAndTouchesNoIndex(): void
+    {
+        $this->persistEntries(1);
+        $writer = new RecordingSearchIndexWriter();
+
+        $tester = $this->tester($writer);
+        $tester->execute(['--in-background' => true]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        $queued = $this->rebuildQueue()->getSent();
+        self::assertCount(1, $queued);
+        self::assertInstanceOf(RebuildSearchIndex::class, $queued[0]->getMessage());
+        self::assertSame([], $writer->calls);
+        self::assertStringContainsString('The worker will rebuild the search index', $tester->getDisplay());
+    }
+
+    public function testInBackgroundQueuesNothingWithoutAnEngine(): void
+    {
+        $tester = $this->tester(new RecordingSearchIndexWriter(), engineUrl: '');
+        $tester->execute(['--in-background' => true]);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertSame([], $this->rebuildQueue()->getSent());
+    }
+
+    public function testPrintsTheRunningCountAfterEveryBatch(): void
+    {
+        $this->persistEntries(3);
+
+        $tester = $this->tester(new RecordingSearchIndexWriter(), batchSize: 2);
+        $tester->execute([]);
+
+        self::assertStringContainsString("  2 indexed\n", $tester->getDisplay());
+        self::assertStringContainsString("  3 indexed\n", $tester->getDisplay());
     }
 
     public function testResetsEveryMembershipMarkSoTheSweepRematchesAgainstTheRebuiltIndex(): void
@@ -111,7 +163,7 @@ final class SearchReindexCommandTest extends DbTestCase
         $tester->execute([]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
-        self::assertSame(['configure', 'clear', 'upsert', 'compact'], $writer->calls);
+        self::assertSame(['configure', 'clear', 'upsert', 'awaitQueuedWrites', 'compact'], $writer->calls);
     }
 
     public function testCompactsEvenWhenThereIsNothingToIndex(): void
@@ -122,7 +174,7 @@ final class SearchReindexCommandTest extends DbTestCase
         $tester->execute([]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
-        self::assertSame(['configure', 'clear', 'compact'], $writer->calls);
+        self::assertSame(['configure', 'clear', 'awaitQueuedWrites', 'compact'], $writer->calls);
     }
 
     public function testBatchesAcrossMoreThanOneRoundTrip(): void
@@ -137,7 +189,10 @@ final class SearchReindexCommandTest extends DbTestCase
         $tester->execute([]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
-        self::assertSame(['configure', 'clear', 'upsert', 'upsert', 'upsert', 'compact'], $writer->calls);
+        self::assertSame(
+            ['configure', 'clear', 'upsert', 'upsert', 'upsert', 'awaitQueuedWrites', 'compact'],
+            $writer->calls,
+        );
         self::assertSame([2, 2, 1], array_map(count(...), $writer->upserts));
     }
 

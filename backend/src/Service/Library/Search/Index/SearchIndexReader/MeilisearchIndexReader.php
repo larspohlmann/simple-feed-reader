@@ -5,28 +5,14 @@ declare(strict_types=1);
 namespace App\Service\Library\Search\Index\SearchIndexReader;
 
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
-use App\Service\Library\Search\Index\Model\IndexedEntryModel;
+use App\Service\Library\Search\Index\MeilisearchRequests;
 use App\Service\Library\Search\Index\Model\IndexMatchesModel;
 use App\Service\Library\Search\Index\Model\IndexSearchModel;
-use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Library\Search\Model\SearchTermsModel;
-use App\Service\Library\Search\SearchEngineCapability;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-/**
- * The one class that knows Meilisearch's wire format (docs/meilisearch-wire-format.md), spoken as plain JSON over
- * HttpClientInterface rather than through the vendor SDK. Writes are enqueued (202) and never polled: an ingest-time
- * write must not wait on the task queue, and app:search:reindex repairs a lost one.
- */
-final readonly class MeilisearchIndex implements SearchIndexReaderInterface, SearchIndexWriterInterface
+/** The search side of Meilisearch's wire format (docs/meilisearch-wire-format.md). */
+final readonly class MeilisearchIndexReader implements SearchIndexReaderInterface
 {
-    private const string INDEX = 'entries';
-
-    /** A local container with the database as fallback: a hung request must fail fast, not hold a search open. */
-    private const float TIMEOUT_SECONDS = 3.0;
-
     /**
      * Sentinels, not <mark>: a feed body can contain a literal "<mark>", which would fake or hide a match in
      * extractHighlightedWords(). Distinct open and close strings let the pattern require both ends.
@@ -34,34 +20,13 @@ final readonly class MeilisearchIndex implements SearchIndexReaderInterface, Sea
     private const string HIGHLIGHT_START = '[[sfr:hl]]';
     private const string HIGHLIGHT_END = '[[/sfr:hl]]';
 
-    /**
-     * Built from the probes in docs/meilisearch-wire-format.md. `sort` leads `rankingRules` because the keyset cursor
-     * pages by (effectiveDate, id): a relevance rule ahead of it pulls an old match onto page one, and the cursor then
-     * skips every newer one.
-     *
-     * @var array{
-     *     searchableAttributes: list<string>,
-     *     filterableAttributes: list<string>,
-     *     sortableAttributes: list<string>,
-     *     rankingRules: list<string>,
-     * }
-     */
-    private const array SETTINGS = [
-        'searchableAttributes' => ['title', 'summary', 'content', 'transcript', 'feedTitle'],
-        'filterableAttributes' => ['feedId', 'effectiveDate', 'id'],
-        'sortableAttributes' => ['effectiveDate', 'id'],
-        'rankingRules' => ['sort', 'words', 'typo', 'proximity', 'attribute', 'exactness'],
-    ];
-
-    public function __construct(
-        private HttpClientInterface $httpClient,
-        private SearchEngineCapability $capability,
-    ) {
+    public function __construct(private MeilisearchRequests $requests)
+    {
     }
 
     public function find(IndexSearchModel $search): IndexMatchesModel
     {
-        $body = $this->requestBody('POST', '/indexes/' . self::INDEX . '/search', [
+        $body = $this->requests->fetchBody('POST', '/indexes/' . MeilisearchRequests::INDEX . '/search', [
             'json' => $this->searchPayload($search),
         ]);
 
@@ -79,51 +44,11 @@ final readonly class MeilisearchIndex implements SearchIndexReaderInterface, Sea
             return [];
         }
 
-        $body = $this->requestBody('POST', '/multi-search', [
+        $body = $this->requests->fetchBody('POST', '/multi-search', [
             'json' => ['queries' => array_map($this->multiSearchQuery(...), $searches)],
         ]);
 
         return $this->manyMatchesFromResponse($body, \count($searches));
-    }
-
-    public function configure(): void
-    {
-        $this->write('PATCH', '/indexes/' . self::INDEX . '/settings', [
-            'json' => self::SETTINGS,
-        ]);
-    }
-
-    public function upsert(array $entries): void
-    {
-        if ([] === $entries) {
-            return;
-        }
-
-        // `id` and `feedId` both end in "id", so Meilisearch cannot infer the key (docs/meilisearch-wire-format.md).
-        $this->write('POST', '/indexes/' . self::INDEX . '/documents?primaryKey=id', [
-            'json' => array_map($this->buildDocument(...), $entries),
-        ]);
-    }
-
-    public function forget(array $entryIds): void
-    {
-        if ([] === $entryIds) {
-            return;
-        }
-
-        $this->write('POST', '/indexes/' . self::INDEX . '/documents/delete-batch', [
-            'json' => $entryIds,
-        ]);
-    }
-
-    public function clear(): void
-    {
-        $this->write('DELETE', '/indexes/' . self::INDEX . '/documents');
-    }
-
-    public function compact(): void
-    {
-        $this->write('POST', '/indexes/' . self::INDEX . '/compact');
     }
 
     /**
@@ -174,7 +99,7 @@ final readonly class MeilisearchIndex implements SearchIndexReaderInterface, Sea
     /** @return array<string, mixed> */
     private function multiSearchQuery(IndexSearchModel $search): array
     {
-        return ['indexUid' => self::INDEX, ...$this->searchPayload($search)];
+        return ['indexUid' => MeilisearchRequests::INDEX, ...$this->searchPayload($search)];
     }
 
     private function buildFilter(IndexSearchModel $search): string
@@ -300,84 +225,5 @@ final readonly class MeilisearchIndex implements SearchIndexReaderInterface, Sea
         $captured = $matches[1];
 
         return $captured;
-    }
-
-    /**
-     * @return array{
-     *     id: int,
-     *     feedId: int,
-     *     title: string,
-     *     summary: ?string,
-     *     content: ?string,
-     *     transcript: ?string,
-     *     feedTitle: ?string,
-     *     effectiveDate: int,
-     * }
-     */
-    private function buildDocument(IndexedEntryModel $entry): array
-    {
-        return [
-            'id' => $entry->id,
-            'feedId' => $entry->feedId,
-            'title' => $entry->title,
-            'summary' => $entry->summary,
-            'content' => $entry->content,
-            'transcript' => $entry->transcript,
-            'feedTitle' => $entry->feedTitle,
-            'effectiveDate' => $entry->effectiveDate->getTimestamp(),
-        ];
-    }
-
-    /**
-     * An empty MEILISEARCH_URL makes every write a no-op, not a relative-URL error on every maintenance tick. find()
-     * needs no guard: EntrySearchWithFallback never reads from an unconfigured engine.
-     *
-     * @param array<string, mixed> $options
-     *
-     * @throws SearchEngineUnavailableException
-     */
-    private function write(string $method, string $path, array $options = []): void
-    {
-        if (!$this->capability->isConfigured()) {
-            return;
-        }
-
-        $this->requestBody($method, $path, $options);
-    }
-
-    /**
-     * Sends, reads the whole body, and turns a transport failure or a non-2xx status into the one exception every
-     * caller handles.
-     *
-     * @param array<string, mixed> $options
-     *
-     * @throws SearchEngineUnavailableException
-     */
-    private function requestBody(string $method, string $path, array $options = []): string
-    {
-        try {
-            $response = $this->httpClient->request($method, $this->capability->url() . $path, [
-                'headers' => [
-                    'Accept' => 'application/json',
-                    'Authorization' => 'Bearer ' . $this->capability->key(),
-                ],
-                'timeout' => self::TIMEOUT_SECONDS,
-                'max_duration' => self::TIMEOUT_SECONDS,
-                'max_redirects' => 0,
-                ...$options,
-            ]);
-
-            $status = $response->getStatusCode();
-            if ($status >= Response::HTTP_MULTIPLE_CHOICES) {
-                throw new SearchEngineUnavailableException(sprintf(
-                    'The search engine answered with status %d.',
-                    $status,
-                ));
-            }
-
-            return $response->getContent();
-        } catch (ExceptionInterface $exception) {
-            throw new SearchEngineUnavailableException('The search engine did not answer.', 0, $exception);
-        }
     }
 }

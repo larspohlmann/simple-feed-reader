@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Unit test for #3080: Meilisearch 1.60 cannot open an index written by 1.13, so
-# the start path clears an outdated index and rebuilds it from the database.
+# the start path clears an outdated index and queues its rebuild for the worker.
 # compose is stubbed: it records every call and answers the two questions.
 
 _dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -103,8 +103,12 @@ grep -q -e '^exec' "${calls}" && fail "no marker, yet something ran: $(cat "${ca
 : > "${calls}"
 marker_status=0
 exec_status=0
-rebuild_pending_search_index compose -e FOO=bar >/dev/null 2>&1 || fail 'a good rebuild returned non-zero'
-reindex_line=$(grep -n -e '^exec -T -e FOO=bar php bin/console app:search:reindex' "${calls}" | head -n 1 | cut -d: -f1)
+output=$(rebuild_pending_search_index compose -e FOO=bar 2>&1) || fail 'a good rebuild returned non-zero'
+case "${output}" in
+  *'Queueing the search index rebuild for the worker'*) ;;
+  *) fail "the step does not say the worker rebuilds the index: ${output}" ;;
+esac
+reindex_line=$(grep -n -e '^exec -T -e FOO=bar php bin/console app:search:reindex --in-background$' "${calls}" | head -n 1 | cut -d: -f1)
 rm_line=$(grep -n -e '^exec -T meilisearch rm -f /meili_data/search-reindex-pending' "${calls}" | head -n 1 | cut -d: -f1)
 [ -n "${reindex_line}" ] && [ -n "${rm_line}" ] || fail "reindex or marker removal missing: $(cat "${calls}")"
 [ "${reindex_line}" -lt "${rm_line}" ] || fail 'the marker went before the reindex'

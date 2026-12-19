@@ -379,7 +379,8 @@ Decided in #1202.
   caller is the static `Http\SubscriptionJson` (#1169).
 - **Messaging.** Event listeners anywhere in `src`, Doctrine ones included, end in `Listener`; a worker task is a root
   service of `Operations/Worker` carrying `#[AsPeriodicTask(…, schedule: 'worker')]`, named for its act; `src/Event/`
-  holds past-tense facts.
+  holds past-tense facts, `src/Message/` the imperative messages queued for the worker, each handled by a root service
+  of `Operations/Worker` carrying `#[AsMessageHandler]` and named for its act (`RebuildSearchIndexInWorker`).
 - **The container** registers `src/` except `Service/**/{Model,Dto,Pass,Support,Exception}/`, so a service that
   type-hints a model, a DTO or a per-call object cannot be autowired. For a private service Symfony reports that only when
   it is first built (`lint:container` passes), so `ServiceRoleRule`'s `rootService` and `EveryApplicationServiceBuildsTest`

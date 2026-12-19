@@ -96,6 +96,10 @@ final class ArrivedEntriesTest extends DbTestCase
             {
             }
 
+            public function awaitQueuedWrites(): void
+            {
+            }
+
             public function compact(): void
             {
             }

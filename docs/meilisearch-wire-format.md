@@ -1,6 +1,7 @@
 # Meilisearch wire format
 
-Facts about Meilisearch's HTTP API that `MeilisearchIndex` and
+Facts about Meilisearch's HTTP API that `MeilisearchIndexReader`,
+`MeilisearchIndexWriter` and
 `app:search:reindex` are built on, measured directly against a running
 instance rather than taken from upstream documentation. These are
 **measurements against Meilisearch v1.13**, not quotations from the
@@ -33,7 +34,7 @@ POST /indexes/probe/documents
 ```
 
 Passing `primaryKey=id` on the same call succeeds. This is why every
-document-add call in `MeilisearchIndex::upsert()` targets
+document-add call in `MeilisearchIndexWriter::upsert()` targets
 `/indexes/entries/documents?primaryKey=id` and never relies on inference.
 
 ## 2. Writes are asynchronous — a 202 is not success
@@ -56,7 +57,7 @@ The only way to know a write actually landed is to poll `GET
 }
 ```
 
-`MeilisearchIndex` deliberately does not poll this. An ingest-time write
+`MeilisearchIndexWriter` does not poll this for a single write. An ingest-time write
 (`EntryIndexer`) is a side effect of storing an entry and already has a
 durable source of truth to repair from — `app:search:reindex` — so it must
 not turn a refresh into a wait loop over the search engine's queue.
@@ -112,7 +113,7 @@ Response:
 ```
 
 `title` and `summary` come back in full even though `attributesToRetrieve`
-listed only `id`. This is what lets `MeilisearchIndex::searchPayload()` ask
+listed only `id`. This is what lets `MeilisearchIndexReader::searchPayload()` ask
 for highlighted title/summary without paying to retrieve either field's
 full value on every reply — `attributesToRetrieve` stays `['id']`.
 
@@ -186,7 +187,7 @@ Confirmed facts:
 
 ## The search request the adapter sends
 
-`MeilisearchIndex::searchPayload()` builds this shape:
+`MeilisearchIndexReader::searchPayload()` builds this shape:
 
 ```json
 {
@@ -223,7 +224,7 @@ Confirmed facts:
 
 ## Index settings the adapter applies
 
-`MeilisearchIndex::configure()` sends this via `PATCH
+`MeilisearchIndexWriter::configure()` sends this via `PATCH
 /indexes/entries/settings`, which creates the index if it does not yet
 exist:
 
@@ -247,12 +248,24 @@ page in date order anyway, so nothing visible was lost by demoting relevance.
 ## Compacting the index
 
 `POST /indexes/entries/compact` (Meilisearch 1.23 and later, no feature flag,
-master key only) answers `202` with the usual enqueued task envelope. The
-compaction runs after the document tasks already queued, so it sees the rebuilt
-index. Searches keep answering while it runs; writes wait behind it. It needs
-about the index's size in free disk space. `app:search:reindex` sends it after
-the last batch, because a clear followed by a full reindex leaves the freed
-pages in the store.
+master key only) answers `202` with the usual enqueued task envelope. Searches
+keep answering while it runs; writes wait behind it. It needs about the index's
+size in free disk space. `app:search:reindex` sends it after the last batch,
+because a clear followed by a full reindex leaves the freed pages in the store.
+
+The engine runs a compaction ahead of document tasks that are still enqueued:
+on the dev install it ran with about 1,000 batches pending, and the index
+regrew to 6.3 GB (2.56 GB used). The same index compacted once indexing had
+settled went from 5.9 to 2.4 GiB. So the rebuild first waits for the queue to
+drain, polling every 5 seconds, for at most 2 hours:
+
+```
+-> GET /tasks?indexUids=entries&statuses=enqueued,processing&limit=1
+<- 200 {"results":[...],"total":1,...}
+```
+
+`total` counts every matching task, not just the page, so `limit=1` keeps the
+answer small. The rebuild compacts once it is `0`.
 
 ## Other confirmed behaviour
 
