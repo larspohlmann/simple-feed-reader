@@ -30,15 +30,21 @@ screen should show the shape of what is coming: the article page, still loading.
 
 ## Design
 
-- `ArticleLayers` gains a `pending` layer kind. It is the whole stack when the address has
-  `share_url` or a non-empty `open` and the trail has no stop. Depth 0, key `0` — the key the link
-  page at the first place gets — so the real layer takes over the same DOM.
+- `ArticleLayers` gains a `pending` layer kind. It is the whole stack when a page is on its way and
+  the chain builds no layer. Depth 0, key `0` — the key the first page gets, link or entry — so the
+  real layer takes over the same DOM.
+- "On its way" is read off the two services that own the parameters, not the address alone:
+  `ShareRequest.receive()` drops `share_url` before it opens the dialog. `ShareRequest.pending` is
+  true while the address carries a share or its dialog is open; `UrlOpener.requesting` is true while
+  the address has a non-empty `open`.
+- The pending layer enters without the `article-enter` slide, and a layer that takes over its key
+  keeps entering still (`entersStill`), so the hand-over replays no animation.
 - A `PendingPageSource` implements `ArticlePageSource` and stays loading forever; `article-page` then
   draws its existing `article-placeholder`. No new artwork.
 - It leaves when the address drops the parameter: Cancel, "Find its feeds" (`share_url` becomes
   `subscribe`), a shared text with no address (toast), a failed fetch.
-- Back on the pending layer clears `open` from the address, which also ends the fetch (the
-  `UrlOpener` effect's cleanup unsubscribes).
+- Back on the pending layer clears `open` from the address (`UrlOpener.dropRequest()`), which also
+  ends the fetch (the `UrlOpener` effect's cleanup unsubscribes).
 - Split view: the skeleton fills the reader pane; the list column stays as today.
 - Narrow screens: the pending layer is a full-screen overlay like any article.
 
@@ -52,6 +58,4 @@ using those.
 
 ## Left to the builder
 
-- How `pending` threads through the shell template (`readerPane` vs a dedicated template) and
-  `PageScrollOwner`.
-- The back label on the pending layer.
+- The back label on the pending layer (it returns to the list).
