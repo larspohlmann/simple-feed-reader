@@ -105,6 +105,9 @@ if dev_stack_to_update; then
   clear_outdated_search_index compose || true
   run_step 'Rebuilding images where their definitions changed' \
     up_holding_worker compose --build --remove-orphans
+  # nginx resolves php once at its own start; a recreated php gets a new IP, and
+  # every /api call would 502 until nginx re-resolves it.
+  compose restart nginx >/dev/null
 
   # Reinstall the frontend packages only when the lockfile actually changed;
   # the install runs into a named volume and is the slow part of an update.
