@@ -56,12 +56,8 @@ final readonly class TrendingStories
         $userId = $user->requireId();
         $storyIds = RankedStoryModel::collectStoryIds($this->ranked($userId, TrendingWindow::Day));
         $shown = $this->stories->shownEntriesByStory(TrendingWindow::Day, $storyIds);
-        $visibleEntryIds = array_map(
-            static fn (EntryListRow $row): int => $row->entry->requireId(),
-            self::withFoldedCopies($this->entryList->rowsByIdsForUser($userId, $shown->entryIds())),
-        );
 
-        return $shown->countStoriesAmong($visibleEntryIds);
+        return $shown->countStoriesAmong($this->collectVisibleEntryIds($userId, $shown));
     }
 
     /** @return list<RankedStoryModel> */
@@ -96,7 +92,7 @@ final readonly class TrendingStories
         $rowsByEntryId = [];
         foreach ($this->enricher->enrichContent($rows, $userId) as $row) {
             $rowId = $row->entry->requireId();
-            foreach (self::withFoldedCopies([$row]) as $shown) {
+            foreach ([$row, ...$row->duplicates] as $shown) {
                 $shownId = $shown->entry->requireId();
                 $rowsByEntryId[$shownId] = new ShownRowModel(
                     $shown->withDuplicates([]),
@@ -108,14 +104,17 @@ final readonly class TrendingStories
         return $rowsByEntryId;
     }
 
-    /**
-     * @param list<EntryListRow> $rows
-     *
-     * @return list<EntryListRow> each row, then the copies the list folded into it
-     */
-    private static function withFoldedCopies(array $rows): array
+    /** @return list<int> the shown entries the list keeps for the reader, a copy folded under another row included */
+    private function collectVisibleEntryIds(int $userId, ShownEntriesModel $shownEntries): array
     {
-        return array_merge(...array_map(static fn (EntryListRow $row): array => [$row, ...$row->duplicates], $rows));
+        $visible = [];
+        foreach ($this->entryList->rowsByIdsForUser($userId, $shownEntries->entryIds()) as $row) {
+            foreach ([$row, ...$row->duplicates] as $kept) {
+                $visible[] = $kept->entry->requireId();
+            }
+        }
+
+        return $visible;
     }
 
     /** An outlet's row is about its own article, a post's about the shared link its first card names. */
