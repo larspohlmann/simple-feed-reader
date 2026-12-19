@@ -189,7 +189,7 @@ final class TrendingStoriesTest extends DbTestCase
         }
 
         self::assertCount(15, $this->storiesFor(TrendingWindow::Day));
-        self::assertSame(15, $this->stories()->tallyUnopened($this->reader, TrendingWindow::Day)->unopened);
+        self::assertSame(15, $this->stories()->countDayStories($this->reader));
     }
 
     public function testOnlyArticlesAndCardedPostsAreListedPerStory(): void
@@ -463,7 +463,7 @@ final class TrendingStoriesTest extends DbTestCase
         );
     }
 
-    public function testAStoryShownInTheDayIsLeftOutOfTheWeeksListAndBadge(): void
+    public function testAStoryShownInTheDayIsLeftOutOfTheWeeksList(): void
     {
         $feeds = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta', 'omega');
         $this->fixtures->subscribe($this->reader, ...$feeds);
@@ -471,7 +471,6 @@ final class TrendingStoriesTest extends DbTestCase
         $earlier = $this->storyOf('2031-05-12 10:00:00', $feeds, TrendingWindow::Week);
 
         self::assertSame([$earlier->requireId()], $this->storyIdsFor(TrendingWindow::Week));
-        self::assertSame(1, $this->stories()->tallyUnopened($this->reader, TrendingWindow::Week)->unopened);
     }
 
     public function testASagaTheDayShowsStaysInTheWeekWithItsEarlierEvents(): void
@@ -498,6 +497,25 @@ final class TrendingStoriesTest extends DbTestCase
         $this->muteEntry($this->reader, $older, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'older'));
 
         self::assertSame([], $this->storyIdsFor(TrendingWindow::Week));
+    }
+
+    public function testAStoryWhoseEveryEntryTheReaderMutedIsNeitherShownNorCounted(): void
+    {
+        $feeds = $this->articleFeeds('alpha', 'beta', 'gamma');
+        $this->fixtures->subscribe($this->reader, ...$feeds);
+        $this->storyOf('2031-05-14 10:00:00', $feeds);
+        $members = array_map(
+            fn (Feed $feed): Entry => $this->fixtures->entry($feed, 'Muted story', '2031-05-14 08:00:00'),
+            $feeds,
+        );
+        $this->fixtures->story(TrendingWindow::Day, '2031-05-14 08:00:00', ...$members);
+        $term = $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'muted');
+        foreach ($members as $member) {
+            $this->muteEntry($this->reader, $member, $term);
+        }
+
+        self::assertCount(1, $this->storiesFor(TrendingWindow::Day));
+        self::assertSame(1, $this->stories()->countDayStories($this->reader));
     }
 
     public function testAnOlderReplyKeepsADayStoryOutOfTheWeek(): void
@@ -535,7 +553,6 @@ final class TrendingStoriesTest extends DbTestCase
 
         self::assertCount(15, $shown);
         self::assertNotContains($excluded->requireId(), $shown);
-        self::assertSame(15, $this->stories()->tallyUnopened($this->reader, TrendingWindow::Week)->unopened);
     }
 
     public function testThePageCarriesTheWindowAndWhenItsSnapshotWasBuilt(): void
@@ -600,14 +617,16 @@ final class TrendingStoriesTest extends DbTestCase
         }
 
         self::assertContains($story->requireId(), $this->rankedDayStoryIdsOf($this->reader));
-        self::assertSame(6, $this->stories()->tallyUnopened($this->reader, TrendingWindow::Day)->unopened);
+        self::assertSame(6, $this->stories()->countDayStories($this->reader));
+        self::assertCount(6, $this->storiesFor(TrendingWindow::Day));
 
         $this->followFeedsPostingAt(97, '2031-05-13 12:00:00');
         $this->recordTheDaysBuild();
 
         self::assertNotContains($story->requireId(), $this->rankedDayStoryIdsOf($this->reader));
         self::assertNotContains($story->requireId(), $this->storyIdsFor(TrendingWindow::Day));
-        self::assertSame(5, $this->stories()->tallyUnopened($this->reader, TrendingWindow::Day)->unopened);
+        self::assertSame(5, $this->stories()->countDayStories($this->reader));
+        self::assertCount(5, $this->storiesFor(TrendingWindow::Day));
     }
 
     public function testFeedsThatPostedOnlyBeforeTheWindowAreNotActive(): void
@@ -698,7 +717,6 @@ final class TrendingStoriesTest extends DbTestCase
             ],
             $this->storyIdsFor(TrendingWindow::Week),
         );
-        self::assertSame(5, $this->stories()->tallyUnopened($this->reader, TrendingWindow::Week)->unopened);
     }
 
     public function testFiveStoriesAtThePreferredMinimumKeepIt(): void

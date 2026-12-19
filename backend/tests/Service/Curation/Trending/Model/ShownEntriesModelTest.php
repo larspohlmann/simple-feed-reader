@@ -32,6 +32,14 @@ final class ShownEntriesModelTest extends TestCase
         self::assertSame('a', $shown->resolveLinkHash(99, 10));
     }
 
+    public function testCountsTheStoriesWithAVisibleEntry(): void
+    {
+        $shown = new ShownEntriesModel([1 => [10 => null, 11 => 'h'], 2 => [20 => null], 3 => [30 => null]]);
+
+        self::assertSame(2, $shown->countStoriesAmong([11, 30, 99]));
+        self::assertSame(0, $shown->countStoriesAmong([]));
+    }
+
     public function testNoStoriesShowNothing(): void
     {
         $shown = new ShownEntriesModel([]);

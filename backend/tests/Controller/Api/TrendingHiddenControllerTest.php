@@ -38,8 +38,8 @@ final class TrendingHiddenControllerTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         self::assertSame([$kept->requireId()], $this->storyIdsOfTheDay());
-        $this->client->request('GET', '/api/trending/unopened');
-        self::assertSame(['window' => 'day', 'unopened' => 1], $this->payload($this->client));
+        $this->client->request('GET', '/api/trending/count');
+        self::assertSame(['stories' => 1], $this->payload($this->client));
         self::assertSame([$hidden->requireId()], $this->hiddenStoryIdsOf($reader));
     }
 

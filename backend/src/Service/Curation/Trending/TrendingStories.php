@@ -16,7 +16,6 @@ use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ShownEntriesModel;
 use App\Service\Curation\Trending\Model\ShownRowModel;
 use App\Service\Curation\Trending\Model\TrendingPageModel;
-use App\Service\Curation\Trending\Model\TrendingUnopenedModel;
 use App\Service\Curation\Trending\Pass\StoryCardSource;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 
@@ -47,20 +46,22 @@ final readonly class TrendingStories
         );
     }
 
-    /** Runs no query for a reader who switched Trending off (D39). */
-    public function tallyUnopened(User $user, TrendingWindow $window): TrendingUnopenedModel
+    /** The stories the 24h tab shows the reader, opened or not; runs no query while Trending is off (D39). */
+    public function countDayStories(User $user): int
     {
         if (!$this->readingSettings->forUser($user)->isTrendingEnabled()) {
-            return new TrendingUnopenedModel($window, 0);
+            return 0;
         }
 
         $userId = $user->requireId();
-        $storyIds = RankedStoryModel::collectStoryIds($this->ranked($userId, $window));
-
-        return new TrendingUnopenedModel(
-            $window,
-            \count($storyIds) - \count($this->stories->viewedStoryIds($userId, $window, $storyIds)),
+        $storyIds = RankedStoryModel::collectStoryIds($this->ranked($userId, TrendingWindow::Day));
+        $shown = $this->stories->shownEntriesByStory(TrendingWindow::Day, $storyIds);
+        $visibleEntryIds = array_map(
+            static fn (EntryListRow $row): int => $row->entry->requireId(),
+            self::withFoldedCopies($this->entryList->rowsByIdsForUser($userId, $shown->entryIds())),
         );
+
+        return $shown->countStoriesAmong($visibleEntryIds);
     }
 
     /** @return list<RankedStoryModel> */
@@ -95,7 +96,7 @@ final readonly class TrendingStories
         $rowsByEntryId = [];
         foreach ($this->enricher->enrichContent($rows, $userId) as $row) {
             $rowId = $row->entry->requireId();
-            foreach ([$row, ...$row->duplicates] as $shown) {
+            foreach (self::withFoldedCopies([$row]) as $shown) {
                 $shownId = $shown->entry->requireId();
                 $rowsByEntryId[$shownId] = new ShownRowModel(
                     $shown->withDuplicates([]),
@@ -105,6 +106,16 @@ final readonly class TrendingStories
         }
 
         return $rowsByEntryId;
+    }
+
+    /**
+     * @param list<EntryListRow> $rows
+     *
+     * @return list<EntryListRow> each row, then the copies the list folded into it
+     */
+    private static function withFoldedCopies(array $rows): array
+    {
+        return array_merge(...array_map(static fn (EntryListRow $row): array => [$row, ...$row->duplicates], $rows));
     }
 
     /** An outlet's row is about its own article, a post's about the shared link its first card names. */
