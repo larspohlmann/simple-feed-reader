@@ -1794,6 +1794,10 @@ the rows read on the page, on a card and inside an `<app-overlay-panel>` alike
 know the shape of what is coming. An article load is the exception: its shape (title,
 lead image, text) is known, so `<app-article-page>` draws its own pulse placeholders
 and fades the first screen in once it has settled (#3029).
+The entry list is the other: its placeholders take its layout's shape (a row with its
+thumbnail in `list`, a wide card in magazine). A new search shows them under the loading
+overlay at once rather than the outgoing list's rows; changing the term of the search
+shown keeps its rows until the new ones land (#3076).
 
 **Controls whose state loads after the row** (favorite, keep, label, like, vote;
 #2779): dimmed (`opacity: 0.35`, the `.ib:disabled` idiom), `disabled` and
