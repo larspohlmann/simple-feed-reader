@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { PendingAction } from '../../../core/rx/pending-action';
 import { CompactCount } from '../../../core/i18n/compact-count';
@@ -21,7 +21,6 @@ import { entryNetwork } from '../entry-source/source-name';
   imports: [IconComponent, PendingDotsComponent, TranslocoPipe, FlagToggleDirective],
   templateUrl: './entry-like.component.html',
   styleUrl: './entry-like.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     '[class.glyph-md]': "size() === 'md'",
     '[class.count-start]': "countSide() === 'start'",

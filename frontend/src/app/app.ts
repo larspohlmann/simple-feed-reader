@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ErrorBannerComponent } from './shared/error-banner/error-banner.component';
@@ -8,7 +8,6 @@ import { NavigationFailureReporter } from './core/errors/navigation-failure';
   selector: 'app-root',
   imports: [RouterOutlet, ErrorBannerComponent, TranslocoPipe],
   templateUrl: './app.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.scss',
 })
 export class App {

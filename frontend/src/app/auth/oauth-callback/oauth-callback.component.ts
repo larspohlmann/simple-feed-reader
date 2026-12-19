@@ -1,11 +1,4 @@
-import {
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -20,7 +13,6 @@ import { SpinnerComponent } from '../../shared/spinner/spinner.component';
   selector: 'app-oauth-callback',
   imports: [RouterLink, TranslocoPipe, AuthShellComponent, SpinnerComponent],
   templateUrl: './oauth-callback.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './oauth-callback.component.scss',
 })
 export class OAuthCallbackComponent implements OnInit {

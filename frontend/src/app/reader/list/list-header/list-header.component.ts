@@ -7,7 +7,6 @@ import {
   input,
   output,
   viewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -93,7 +92,6 @@ export interface TitleCount {
   ],
   templateUrl: './list-header.component.html',
   styleUrl: './list-header.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     '[class.collapsed]': 'collapsed()',
     '[class.is-search]': "selection().kind === 'search'",

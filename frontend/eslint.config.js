@@ -79,8 +79,6 @@ module.exports = defineConfig([
         'error',
         { type: 'element', prefix: 'app', style: 'kebab-case' },
       ],
-      // Off while the components the Angular 22 migration pinned to Eager still await their OnPush move.
-      '@angular-eslint/prefer-on-push-component-change-detection': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'boundaries/dependencies': [
         'error',

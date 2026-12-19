@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CaughtUpIllustrationComponent } from '../caught-up-illustration/caught-up-illustration.component';
@@ -22,7 +22,6 @@ const FEW_SUBSCRIPTIONS = 5;
   imports: [RouterLink, TranslocoPipe, CaughtUpIllustrationComponent],
   templateUrl: './list-empty-state.component.html',
   styleUrl: './list-empty-state.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   hostDirectives: [EmptyListReload],
 })
 export class ListEmptyStateComponent {

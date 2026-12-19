@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -66,7 +66,6 @@ function initialFeedValues({ feed, categoryId }: FeedFormData): FeedFormValues {
     TranslocoPipe,
   ],
   templateUrl: './feed-form-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './feed-form-dialog.component.scss',
 })
 export class FeedFormDialogComponent {

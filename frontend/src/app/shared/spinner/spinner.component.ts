@@ -1,9 +1,8 @@
-import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input } from '@angular/core';
 
 @Component({
   selector: 'app-spinner',
   templateUrl: './spinner.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './spinner.component.scss',
 })
 export class SpinnerComponent {

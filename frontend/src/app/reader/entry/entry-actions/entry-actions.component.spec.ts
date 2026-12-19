@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, forwardRef } from '@angular/core';
+import { Component, forwardRef, signal } from '@angular/core';
 import { EMPTY, Observable, Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -22,25 +22,24 @@ import { provideConnectivityForTest } from '../../../../testing/connectivity-tes
 
 /** Stand-in for the card, wired like the real ones: proves an action never reaches it. */
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [EntryActionsComponent, OpensEntryDirective],
-  template: `<article class="card" [appOpensEntry]="entry">
+  template: `<article class="card" [appOpensEntry]="entry()">
     <app-entry-actions
-      [entry]="entry"
-      [size]="size"
-      [audio]="audio"
-      [like]="likePlacement"
-      [labelMenu]="labelMenu"
+      [entry]="entry()"
+      [size]="size()"
+      [audio]="audio()"
+      [like]="likePlacement()"
+      [labelMenu]="labelMenu()"
     />
   </article>`,
   providers: [{ provide: EntryActionHandler, useExisting: forwardRef(() => HostComponent) }],
 })
 class HostComponent implements EntryActionHandler {
-  entry: EntryDto = anEntry();
-  size: 'sm' | 'md' = 'sm';
-  audio = true;
-  likePlacement: 'first' | 'after-favorite' | 'none' = 'none';
-  labelMenu: 'list' | 'article' = 'list';
+  readonly entry = signal<EntryDto>(anEntry());
+  readonly size = signal<'sm' | 'md'>('sm');
+  readonly audio = signal(true);
+  readonly likePlacement = signal<'first' | 'after-favorite' | 'none'>('none');
+  readonly labelMenu = signal<'list' | 'article'>('list');
   likeAnswer = new Subject<void>();
   cardOpened = false;
   favoriteCount = 0;
@@ -108,15 +107,15 @@ function pressSpace(target: HTMLElement): void {
 
 function mount(testEntry: EntryDto = anEntry()) {
   const fixture = TestBed.createComponent(HostComponent);
-  fixture.componentInstance.entry = testEntry;
+  fixture.componentInstance.entry.set(testEntry);
   fixture.detectChanges();
   return fixture;
 }
 
 function mountLiking(testEntry: EntryDto) {
   const fixture = TestBed.createComponent(HostComponent);
-  fixture.componentInstance.entry = testEntry;
-  fixture.componentInstance.likePlacement = 'after-favorite';
+  fixture.componentInstance.entry.set(testEntry);
+  fixture.componentInstance.likePlacement.set('after-favorite');
   fixture.detectChanges();
   return fixture;
 }
@@ -228,19 +227,19 @@ describe('EntryActionsComponent', () => {
       const fixture = mount(anEntry({ isFavorite: false, isKept: false }));
       expect(labels(fixture)).not.toContain('Labels');
 
-      fixture.componentInstance.entry = { ...fixture.componentInstance.entry, ...flag };
+      fixture.componentInstance.entry.set({ ...fixture.componentInstance.entry(), ...flag });
       fixture.detectChanges();
       expect(labels(fixture)[0]).toBe('Labels');
 
-      fixture.componentInstance.entry = anEntry({ isFavorite: false, isKept: false });
+      fixture.componentInstance.entry.set(anEntry({ isFavorite: false, isKept: false }));
       fixture.detectChanges();
       expect(labels(fixture)).not.toContain('Labels');
     });
 
     it('follows the tick in the article header of a kept entry', () => {
       const fixture = TestBed.createComponent(HostComponent);
-      fixture.componentInstance.entry = anEntry({ isKept: true });
-      fixture.componentInstance.labelMenu = 'article';
+      fixture.componentInstance.entry.set(anEntry({ isKept: true }));
+      fixture.componentInstance.labelMenu.set('article');
       fixture.detectChanges();
 
       expect(labels(fixture)).toEqual(['Favorite', 'Keep', 'Toggle read', 'Labels']);
@@ -248,12 +247,12 @@ describe('EntryActionsComponent', () => {
 
     it('appears in the article header once the entry turns favorite', () => {
       const fixture = TestBed.createComponent(HostComponent);
-      fixture.componentInstance.entry = anEntry({ isFavorite: false, isKept: false });
-      fixture.componentInstance.labelMenu = 'article';
+      fixture.componentInstance.entry.set(anEntry({ isFavorite: false, isKept: false }));
+      fixture.componentInstance.labelMenu.set('article');
       fixture.detectChanges();
       expect(labels(fixture)).not.toContain('Labels');
 
-      fixture.componentInstance.entry = anEntry({ isFavorite: true });
+      fixture.componentInstance.entry.set(anEntry({ isFavorite: true }));
       fixture.detectChanges();
 
       expect(labels(fixture)).toContain('Labels');
@@ -286,7 +285,7 @@ describe('EntryActionsComponent', () => {
       expect(button.classList).toContain('on');
 
       labelMenu.isOpenAt.mockImplementation((anchor: HTMLElement) => anchor === button);
-      fixture.componentInstance.entry = { ...fixture.componentInstance.entry };
+      fixture.componentInstance.entry.set({ ...fixture.componentInstance.entry() });
       fixture.detectChanges();
 
       expect(button.getAttribute('aria-expanded')).toBe('true');
@@ -316,7 +315,7 @@ describe('EntryActionsComponent', () => {
 
       expect(labelMenu.open).toHaveBeenCalledTimes(3);
       expect(labelMenu.open).toHaveBeenCalledWith(
-        fixture.componentInstance.entry,
+        fixture.componentInstance.entry(),
         button,
         fixture.componentInstance,
       );
@@ -383,8 +382,8 @@ describe('EntryActionsComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.favoriteCount).toBe(1);
-    expect(fixture.componentInstance.kept).toBe(fixture.componentInstance.entry);
-    expect(fixture.componentInstance.marked).toBe(fixture.componentInstance.entry);
+    expect(fixture.componentInstance.kept).toBe(fixture.componentInstance.entry());
+    expect(fixture.componentInstance.marked).toBe(fixture.componentInstance.entry());
     expect(fixture.componentInstance.cardOpened).toBe(false);
   });
 
@@ -420,7 +419,7 @@ describe('EntryActionsComponent', () => {
 
   it('renders md glyphs on request, and advertises it for the tap-target math', () => {
     const fixture = mount();
-    fixture.componentInstance.size = 'md';
+    fixture.componentInstance.size.set('md');
     fixture.detectChanges();
 
     expect(iconSizes(fixture)).toEqual(['md', 'md', 'md']);
@@ -572,8 +571,8 @@ describe('EntryActionsComponent', () => {
 
     it('leaves them out where the host has its own listen controls', () => {
       const fixture = TestBed.createComponent(HostComponent);
-      fixture.componentInstance.entry = episode();
-      fixture.componentInstance.audio = false;
+      fixture.componentInstance.entry.set(episode());
+      fixture.componentInstance.audio.set(false);
       fixture.detectChanges();
       expect(labels(fixture)).toEqual(['Favorite', 'Keep', 'Toggle read']);
     });
@@ -638,8 +637,8 @@ describe('EntryActionsComponent', () => {
 
     it('leads with the like when like is first', () => {
       const fixture = TestBed.createComponent(HostComponent);
-      fixture.componentInstance.entry = blueskyPost();
-      fixture.componentInstance.likePlacement = 'first';
+      fixture.componentInstance.entry.set(blueskyPost());
+      fixture.componentInstance.likePlacement.set('first');
       fixture.detectChanges();
       const host = fixture.nativeElement.querySelector('app-entry-actions') as HTMLElement;
 
@@ -685,7 +684,7 @@ describe('EntryActionsComponent', () => {
 
       buttons(fixture)[1].click();
 
-      expect(fixture.componentInstance.liked).toBe(fixture.componentInstance.entry);
+      expect(fixture.componentInstance.liked).toBe(fixture.componentInstance.entry());
       expect(fixture.componentInstance.cardOpened).toBe(false);
     });
 
@@ -779,8 +778,8 @@ describe('EntryActionsComponent', () => {
 
     it('leaves the like to the article view’s counts row when told to (#1615)', () => {
       const fixture = TestBed.createComponent(HostComponent);
-      fixture.componentInstance.entry = blueskyPost();
-      fixture.componentInstance.likePlacement = 'none';
+      fixture.componentInstance.entry.set(blueskyPost());
+      fixture.componentInstance.likePlacement.set('none');
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).not.toContain('thumb_up');

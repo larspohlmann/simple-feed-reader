@@ -1,4 +1,4 @@
-import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { StepperBarComponent } from '../../../shared/stepper-bar/stepper-bar.component';
 import { BrightnessService } from '../../../theme/brightness.service';
@@ -8,7 +8,6 @@ import { BrightnessService } from '../../../theme/brightness.service';
   selector: 'app-brightness-control',
   imports: [StepperBarComponent, TranslocoPipe],
   templateUrl: './brightness-control.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './brightness-control.component.scss',
 })
 export class BrightnessControlComponent {

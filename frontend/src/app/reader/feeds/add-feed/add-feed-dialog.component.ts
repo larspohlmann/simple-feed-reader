@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -60,7 +60,6 @@ export interface AddFeedDialogData {
     TranslocoPipe,
   ],
   templateUrl: './add-feed-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './add-feed-dialog.component.scss',
 })
 export class AddFeedDialogComponent implements OnInit {

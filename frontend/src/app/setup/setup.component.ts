@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -27,7 +27,6 @@ import { SetupService } from '../core/setup/setup.service';
     PasswordInputComponent,
   ],
   templateUrl: './setup.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './setup.component.scss',
 })
 export class SetupComponent {

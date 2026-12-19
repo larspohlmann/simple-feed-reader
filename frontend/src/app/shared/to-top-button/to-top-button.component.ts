@@ -1,4 +1,4 @@
-import { Component, output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../icon/icon.component';
 
@@ -18,7 +18,6 @@ export const BACK_TO_TOP_AFTER_PX = 500;
   selector: 'app-to-top-button',
   imports: [IconComponent, TranslocoPipe],
   templateUrl: './to-top-button.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './to-top-button.component.scss',
 })
 export class ToTopButtonComponent {

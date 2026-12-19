@@ -1,12 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -36,7 +28,6 @@ export interface OpenUrlDialogData {
     TranslocoPipe,
   ],
   templateUrl: './open-url-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './open-url-dialog.component.scss',
 })
 export class OpenUrlDialogComponent {
