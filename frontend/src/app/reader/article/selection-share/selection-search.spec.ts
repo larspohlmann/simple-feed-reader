@@ -1,50 +1,60 @@
-import { SEARCH_MAX_WORDS, searchTermFor } from './selection-search';
+import { SEARCH_MAX_WORDS, parseSelectionSearch } from './selection-search';
 
-describe('searchTermFor', () => {
+describe('parseSelectionSearch', () => {
   it('reads one word as a whole-word search', () => {
-    expect(searchTermFor('only')).toBe('only ');
+    expect(parseSelectionSearch('only')?.query).toBe('only ');
+  });
+
+  it('keeps the cleaned words to show next to the query', () => {
+    expect(parseSelectionSearch('“seven”\ncombinations.')).toEqual({
+      words: 'seven combinations',
+      query: '"seven combinations"',
+    });
+    expect(parseSelectionSearch('only')).toEqual({ words: 'only', query: 'only ' });
   });
 
   it('reads several words as a quoted phrase', () => {
-    expect(searchTermFor('only need')).toBe('"only need"');
+    expect(parseSelectionSearch('only need')?.query).toBe('"only need"');
   });
 
   it('accepts exactly the maximum number of words', () => {
     expect(SEARCH_MAX_WORDS).toBe(10);
-    expect(searchTermFor('one two three four five six seven eight nine ten')).toBe(
+    expect(parseSelectionSearch('one two three four five six seven eight nine ten')?.query).toBe(
       '"one two three four five six seven eight nine ten"',
     );
   });
 
   it('refuses one word more than the maximum', () => {
-    expect(searchTermFor('one two three four five six seven eight nine ten eleven')).toBeNull();
+    expect(
+      parseSelectionSearch('one two three four five six seven eight nine ten eleven'),
+    ).toBeNull();
   });
 
   it('refuses a term too short to search on', () => {
-    expect(searchTermFor('EU')).toBeNull();
-    expect(searchTermFor('36')).toBeNull();
+    expect(parseSelectionSearch('EU')).toBeNull();
+    expect(parseSelectionSearch('36')).toBeNull();
   });
 
   it('drops punctuation at the edges of the selection', () => {
-    expect(searchTermFor('try.')).toBe('try ');
-    expect(searchTermFor('(Hint:')).toBe('Hint ');
-    expect(searchTermFor('to try,')).toBe('"to try"');
+    expect(parseSelectionSearch('try.')?.query).toBe('try ');
+    expect(parseSelectionSearch('(Hint:')?.query).toBe('Hint ');
+    expect(parseSelectionSearch('to try,')?.query).toBe('"to try"');
   });
 
   it('keeps punctuation inside the selection', () => {
-    expect(searchTermFor('Here’s one')).toBe('"Here’s one"');
+    expect(parseSelectionSearch('Here’s one')?.query).toBe('"Here’s one"');
   });
 
   it('removes quote characters', () => {
-    expect(searchTermFor('“seven” combinations')).toBe('"seven combinations"');
+    expect(parseSelectionSearch('“seven” combinations')?.query).toBe('"seven combinations"');
   });
 
   it('joins words across line breaks with one space', () => {
-    expect(searchTermFor('seven\ncombinations')).toBe('"seven combinations"');
+    expect(parseSelectionSearch('seven\ncombinations')?.query).toBe('"seven combinations"');
   });
 
   it('refuses an empty or punctuation-only selection', () => {
-    expect(searchTermFor('')).toBeNull();
-    expect(searchTermFor('…')).toBeNull();
+    expect(parseSelectionSearch('')).toBeNull();
+    expect(parseSelectionSearch('…')).toBeNull();
   });
 });

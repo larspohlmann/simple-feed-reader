@@ -1,14 +1,8 @@
 @if (!offline() && url(); as link) {
   @if (coarse()) {
-    @if (barSelection(); as selected) {
-      <app-selection-actions
-        class="selection-bar"
-        [url]="link"
-        [title]="title()"
-        [searchTerm]="selected.searchTerm"
-        [quotable]="selected.quote !== null"
-      >
-        @if (selected.searchTerm === null && selected.quote; as quote) {
+    @if (barOffer(); as offered) {
+      <app-selection-actions class="selection-bar" [url]="link" [title]="title()" [offer]="offered">
+        @if (offered.search === null && offered.quote; as quote) {
           <span class="count">{{
             'reader.share.selectedWords' | transloco: { count: quote.words }
           }}</span>
@@ -24,14 +18,15 @@
       [cdkConnectedOverlayPush]="true"
       [cdkConnectedOverlayViewportMargin]="viewportMargin"
     >
-      <app-selection-actions
-        class="selection-bubble"
-        [url]="link"
-        [title]="title()"
-        [searchTerm]="liveSelection().searchTerm"
-        [quotable]="liveSelection().quote !== null"
-        appKeepSelection
-      />
+      @if (offer(); as offered) {
+        <app-selection-actions
+          class="selection-bubble"
+          [url]="link"
+          [title]="title()"
+          [offer]="offered"
+          appKeepSelection
+        />
+      }
     </ng-template>
   }
 }

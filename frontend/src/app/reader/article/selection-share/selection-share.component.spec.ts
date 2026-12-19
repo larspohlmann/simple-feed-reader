@@ -13,11 +13,15 @@ import { SHARE_RECORDER } from '../share/share-recorder';
 import { SearchNavigation } from '../../query/search-navigation.service';
 import { ArticleSelection } from './article-selection.service';
 import { SelectedQuote } from './selected-quote';
+import { SelectionOffer } from './selection-offer';
+import { SelectionSearch } from './selection-search';
 import { SelectionShareComponent } from './selection-share.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const QUOTE: SelectedQuote = { text: 'One two three', words: 3, anchorable: true };
 const FOUR_WORDS: SelectedQuote = { text: 'a b c d', words: 4, anchorable: true };
+const ONLY: SelectionSearch = { words: 'only', query: 'only ' };
+const A_B_C_D: SelectionSearch = { words: 'a b c d', query: '"a b c d"' };
 const ELEVEN_WORDS: SelectedQuote = {
   text: 'one two three four five six seven eight nine ten eleven',
   words: 11,
@@ -32,8 +36,8 @@ describe('SelectionShareComponent', () => {
   const selection = {
     quote: signal<SelectedQuote | null>(null),
     remembered: signal<SelectedQuote | null>(null),
-    searchTerm: signal<string | null>(null),
-    rememberedSearchTerm: signal<string | null>(null),
+    offer: signal<SelectionOffer | null>(null),
+    rememberedOffer: signal<SelectionOffer | null>(null),
     range: signal<Range | null>(null),
     releasePageSelection: jest.fn(),
   };
@@ -81,18 +85,23 @@ describe('SelectionShareComponent', () => {
     selectWords(QUOTE, null, top);
   }
 
-  function selectWords(quote: SelectedQuote | null, searchTerm: string | null, top = 180): void {
+  function selectWords(
+    quote: SelectedQuote | null,
+    search: SelectionSearch | null,
+    top = 180,
+  ): void {
+    const offer = quote || search ? { quote, search } : null;
     lastLineTop = top;
     selection.quote.set(quote);
     selection.remembered.set(quote);
-    selection.searchTerm.set(searchTerm);
-    selection.rememberedSearchTerm.set(searchTerm);
+    selection.offer.set(offer);
+    selection.rememberedOffer.set(offer);
     selection.range.set(range);
     fixture.detectChanges();
   }
 
   const searchButton = (container: ParentNode) =>
-    container.querySelector<HTMLButtonElement>('button[aria-label^="Search for"]');
+    container.querySelector<HTMLButtonElement>('button.search');
 
   beforeEach(() => {
     sent = new Subject<SentPost>();
@@ -103,8 +112,8 @@ describe('SelectionShareComponent', () => {
     searchNavigation.searchFromArticle.mockReset();
     selection.quote.set(null);
     selection.remembered.set(null);
-    selection.searchTerm.set(null);
-    selection.rememberedSearchTerm.set(null);
+    selection.offer.set(null);
+    selection.rememberedOffer.set(null);
     selection.range.set(null);
     accounts.set([bluesky, mastodon]);
     TestBed.configureTestingModule({
@@ -137,7 +146,7 @@ describe('SelectionShareComponent', () => {
     });
 
     it('opens for one word with the search button and its label, and searches on a click', () => {
-      selectWords(null, 'only ');
+      selectWords(null, ONLY);
 
       expect(bubble()!.querySelector('.search-label')?.textContent?.trim()).toBe(
         'Search for "only"',
@@ -216,6 +225,7 @@ describe('SelectionShareComponent', () => {
     it('closes when the selection ends', () => {
       select();
       selection.quote.set(null);
+      selection.offer.set(null);
       selection.range.set(null);
       fixture.detectChanges();
 
@@ -268,7 +278,7 @@ describe('SelectionShareComponent', () => {
     });
 
     it('leads with the phrase search, then a divider, the quotes and share, for four words', () => {
-      selectWords(FOUR_WORDS, '"a b c d"');
+      selectWords(FOUR_WORDS, A_B_C_D);
 
       const bar = element().querySelector('.selection-bar')!;
       const toolbar = bar.querySelector('[role="toolbar"]')!;
@@ -283,7 +293,7 @@ describe('SelectionShareComponent', () => {
     });
 
     it('holds only the search and its label for one word', () => {
-      selectWords(null, 'only ');
+      selectWords(null, ONLY);
 
       const bar = element().querySelector('.selection-bar')!;
       expect(searchButton(bar)).not.toBeNull();
@@ -295,11 +305,14 @@ describe('SelectionShareComponent', () => {
       expect(bar.querySelector('[role="toolbar"]')!.getAttribute('aria-label')).toBe(
         'Search for "only"',
       );
-      expect(searchButton(bar)!.getAttribute('aria-label')).toBe('Search for "only"');
+      expect(searchButton(bar)!.querySelector('.search-label')?.textContent?.trim()).toBe(
+        'Search for "only"',
+      );
+      expect(searchButton(bar)!.hasAttribute('aria-label')).toBe(false);
     });
 
     it('searches the word and collapses the page selection on a tap', () => {
-      selectWords(null, 'only ');
+      selectWords(null, ONLY);
 
       searchButton(element())!.click();
 
@@ -308,10 +321,10 @@ describe('SelectionShareComponent', () => {
     });
 
     it('stays for one word while a press on it lasts, and searches the remembered word', () => {
-      selectWords(null, 'only ');
+      selectWords(null, ONLY);
       const bar = element().querySelector('.selection-bar')!;
       bar.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-      selection.searchTerm.set(null);
+      selection.offer.set(null);
       fixture.detectChanges();
 
       expect(element().querySelector('.selection-bar')).not.toBeNull();
@@ -347,6 +360,7 @@ describe('SelectionShareComponent', () => {
       const bar = element().querySelector('.selection-bar')!;
       bar.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       selection.quote.set(null);
+      selection.offer.set(null);
       fixture.detectChanges();
 
       expect(element().querySelector('.selection-bar')).not.toBeNull();
@@ -365,6 +379,7 @@ describe('SelectionShareComponent', () => {
       const bar = element().querySelector('.selection-bar')!;
       bar.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       selection.quote.set(null);
+      selection.offer.set(null);
       bar.dispatchEvent(new Event('pointercancel', { bubbles: true }));
 
       await new Promise((resolve) => setTimeout(resolve));
@@ -378,6 +393,7 @@ describe('SelectionShareComponent', () => {
         '[aria-label="Quote on Mastodon"]',
       )!;
       selection.quote.set(null);
+      selection.offer.set(null);
 
       mastodon.click();
 

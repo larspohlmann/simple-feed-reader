@@ -1,27 +1,30 @@
 <div
   class="actions"
   role="toolbar"
-  [attr.aria-label]="quotable() ? ('reader.share.selection' | transloco) : searchLabel()"
+  [attr.aria-label]="offer().quote ? ('reader.share.selection' | transloco) : searchLabel()"
 >
   <ng-content />
-  @if (searchTerm(); as term) {
-    <button
-      appIconButton
-      class="search"
-      type="button"
-      [attr.aria-label]="searchLabel()"
-      [attr.title]="searchLabel()"
-      (click)="search(term)"
-    >
-      <app-icon name="search" [size]="iconSize()" />
-    </button>
-    @if (quotable()) {
+  @if (offer().search; as search) {
+    @if (offer().quote) {
+      <button
+        appIconButton
+        class="search"
+        type="button"
+        [attr.aria-label]="searchLabel()"
+        [attr.title]="searchLabel()"
+        (click)="startSearch(search)"
+      >
+        <app-icon name="search" [size]="iconSize()" />
+      </button>
       <span class="divider"></span>
     } @else {
-      <span class="search-label">{{ searchLabel() }}</span>
+      <button appIconButton class="search search-only" type="button" (click)="startSearch(search)">
+        <app-icon name="search" [size]="iconSize()" />
+        <span class="search-label">{{ searchLabel() }}</span>
+      </button>
     }
   }
-  @if (quotable()) {
+  @if (offer().quote) {
     @for (entry of networks(); track entry.network) {
       <button
         appIconButton

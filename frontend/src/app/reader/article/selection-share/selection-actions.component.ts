@@ -12,6 +12,8 @@ import { ShareButtonComponent } from '../share/share-button.component';
 import { sharedLink, sharedPage } from '../share/share-content';
 import { SHARE_RECORDER } from '../share/share-recorder';
 import { ArticleSelection } from './article-selection.service';
+import { SelectionOffer } from './selection-offer';
+import { SelectionSearch } from './selection-search';
 
 /** What a selection offers, in the bubble and the phone bar alike: search, quotes and share. */
 @Component({
@@ -31,8 +33,7 @@ import { ArticleSelection } from './article-selection.service';
 export class SelectionActionsComponent {
   readonly url = input.required<string>();
   readonly title = input('');
-  readonly searchTerm = input<string | null>(null);
-  readonly quotable = input(true);
+  readonly offer = input.required<SelectionOffer>();
 
   private readonly postActions = inject(ArticlePostActions);
   private readonly recorder = inject(SHARE_RECORDER, { optional: true });
@@ -42,12 +43,12 @@ export class SelectionActionsComponent {
   private readonly searchNavigation = inject(SearchNavigation);
   protected readonly remembered = this.selection.remembered;
   protected readonly searchLabel = translateSignal('reader.share.searchFor', {
-    term: computed(() => quoted(this.searchTerm()?.trim() ?? '')),
+    term: computed(() => `"${this.offer().search?.words ?? ''}"`),
   });
   protected readonly iconSize = computed((): IconSize => (this.screen.isCoarse() ? 'md' : 'sm'));
 
-  protected search(term: string): void {
-    this.searchNavigation.searchFromArticle(term);
+  protected startSearch(search: SelectionSearch): void {
+    this.searchNavigation.searchFromArticle(search.query);
     if (this.screen.isCoarse()) this.selection.releasePageSelection();
   }
 
@@ -58,8 +59,4 @@ export class SelectionActionsComponent {
       .subscribe(() => this.recorder?.record());
     if (this.screen.isCoarse()) this.selection.releasePageSelection();
   }
-}
-
-function quoted(term: string): string {
-  return term.startsWith('"') ? term : `"${term}"`;
 }

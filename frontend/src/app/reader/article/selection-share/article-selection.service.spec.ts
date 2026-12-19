@@ -67,7 +67,7 @@ describe('ArticleSelection', () => {
     settle();
 
     expect(selection.quote()).toEqual({ text: 'One two three', words: 3, anchorable: true });
-    expect(selection.searchTerm()).toBe('"One two three"');
+    expect(selection.offer()?.search?.query).toBe('"One two three"');
     expect(selection.range()?.toString()).toBe('One two three');
   });
 
@@ -77,7 +77,7 @@ describe('ArticleSelection', () => {
 
     pageLayer.pinAt(0);
     expect(selection.quote()).toBeNull();
-    expect(selection.searchTerm()).toBeNull();
+    expect(selection.offer()?.search ?? null).toBeNull();
     expect(selection.range()).toBeNull();
 
     pageLayer.unpin();
@@ -89,7 +89,7 @@ describe('ArticleSelection', () => {
     settle();
 
     expect(selection.quote()).toBeNull();
-    expect(selection.searchTerm()).toBe('"One two"');
+    expect(selection.offer()?.search?.query).toBe('"One two"');
     expect(selection.range()).not.toBeNull();
   });
 
@@ -99,7 +99,7 @@ describe('ArticleSelection', () => {
     settle();
 
     expect(selection.quote()).toBeNull();
-    expect(selection.searchTerm()).toBeNull();
+    expect(selection.offer()?.search ?? null).toBeNull();
     expect(selection.range()).toBeNull();
   });
 
@@ -108,7 +108,7 @@ describe('ArticleSelection', () => {
     select(paragraph(0), [0, 'a1 b2 c3 d4 e5 f6 g7 h8 i9 j10 k11'.length]);
     settle();
 
-    expect(selection.searchTerm()).toBeNull();
+    expect(selection.offer()?.search ?? null).toBeNull();
     expect(selection.quote()?.words).toBe(11);
   });
 
@@ -118,8 +118,8 @@ describe('ArticleSelection', () => {
 
     collapse();
     settle();
-    expect(selection.searchTerm()).toBeNull();
-    expect(selection.rememberedSearchTerm()).toBe('"One two three"');
+    expect(selection.offer()?.search ?? null).toBeNull();
+    expect(selection.rememberedOffer()?.search?.query).toBe('"One two three"');
   });
 
   it('ignores a selection outside the article body', () => {
@@ -230,7 +230,7 @@ describe('ArticleSelection', () => {
 
     expect(selection.quote()).toBeNull();
     expect(selection.remembered()).toBeNull();
-    expect(selection.rememberedSearchTerm()).toBeNull();
+    expect(selection.rememberedOffer()).toBeNull();
   });
 
   it('keeps the quote when the same key is set again', () => {

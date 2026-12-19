@@ -20,14 +20,9 @@ import { MENU_VIEWPORT_MARGIN } from '../../../shared/menu-keys';
 import { KeepSelectionDirective } from '../../../shared/keep-selection/keep-selection.directive';
 import { LayoutService } from '../../layout.service';
 import { ArticleSelection } from './article-selection.service';
-import { SelectedQuote } from './selected-quote';
+import { SelectionOffer } from './selection-offer';
 import { SelectionActionsComponent } from './selection-actions.component';
 import { injectOffline } from '../../../offline/connectivity.service';
-
-interface OfferedSelection {
-  quote: SelectedQuote | null;
-  searchTerm: string | null;
-}
 
 const UNDER_THE_LAST_LINE: ConnectedPosition[] = [
   { originX: 'end', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 8 },
@@ -64,24 +59,15 @@ export class SelectionShareComponent {
   protected readonly viewportMargin = MENU_VIEWPORT_MARGIN;
   /** A press may collapse the selection before its click; the bar stays for that click. */
   protected readonly pressing = signal(false);
-  protected readonly liveSelection = computed((): OfferedSelection => ({
-    quote: this.selection.quote(),
-    searchTerm: this.selection.searchTerm(),
-  }));
-  protected readonly barSelection = computed((): OfferedSelection | null => {
-    if (offersAnything(this.liveSelection())) return this.liveSelection();
-    if (!this.pressing()) return null;
-    const remembered = {
-      quote: this.selection.remembered(),
-      searchTerm: this.selection.rememberedSearchTerm(),
-    };
-    return offersAnything(remembered) ? remembered : null;
-  });
-  private readonly hasSelection = computed(() => offersAnything(this.liveSelection()));
+  protected readonly offer = this.selection.offer;
+  protected readonly barOffer = computed(
+    (): SelectionOffer | null =>
+      this.offer() ?? (this.pressing() ? this.selection.rememberedOffer() : null),
+  );
   protected readonly bubbleOrigin = computed((): FlexibleConnectedPositionStrategyOrigin | null => {
     this.scrolls();
     const range = this.selection.range();
-    if (!this.hasSelection() || range === null) return null;
+    if (this.offer() === null || range === null) return null;
     const lines = range.getClientRects();
     const last = lines.item(lines.length - 1);
     if (last === null || !onScreen(last)) return null;
@@ -90,7 +76,7 @@ export class SelectionShareComponent {
 
   constructor() {
     effect((onCleanup) => {
-      if (this.coarse() || !this.hasSelection()) return;
+      if (this.coarse() || this.offer() === null) return;
       const scrolling = this.zone.runOutsideAngular(() =>
         fromEvent(this.document, 'scroll', { capture: true, passive: true })
           .pipe(auditTime(0, animationFrameScheduler))
@@ -103,10 +89,6 @@ export class SelectionShareComponent {
   protected release(): void {
     setTimeout(() => this.pressing.set(false));
   }
-}
-
-function offersAnything(selection: OfferedSelection): boolean {
-  return selection.quote !== null || selection.searchTerm !== null;
 }
 
 function onScreen(line: DOMRect): boolean {

@@ -16,7 +16,8 @@ import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { debounceTime, fromEvent } from 'rxjs';
 import { SelectedQuote } from './selected-quote';
-import { searchTermFor } from './selection-search';
+import { SelectionOffer } from './selection-offer';
+import { SEARCH_MAX_WORDS, parseSelectionSearch } from './selection-search';
 import { selectionText, wordsOf } from './selection-text';
 
 export const QUOTE_MIN_WORDS = 3;
@@ -24,8 +25,7 @@ export const QUOTE_MIN_WORDS = 3;
 export const SELECTION_SETTLE_MS = 150;
 
 interface LiveSelection {
-  quote: SelectedQuote | null;
-  searchTerm: string | null;
+  offer: SelectionOffer;
   range: Range;
 }
 
@@ -39,17 +39,16 @@ export class ArticleSelection {
   private readonly destroyRef = inject(DestroyRef);
   private readonly zone = inject(NgZone);
   private readonly live = signal<LiveSelection | null>(null, { equal: sameSelection });
-  private readonly keptQuote = signal<SelectedQuote | null>(null);
-  private readonly keptSearchTerm = signal<string | null>(null);
+  private readonly keptOffer = signal<SelectionOffer | null>(null);
   private readonly page = inject(ARTICLE_PAGE_SOURCE);
   private readonly covered = injectCovered();
   private readonly shown = computed(() => (this.covered() ? null : this.live()));
   private body: Signal<ElementRef<HTMLElement> | undefined> | null = null;
 
-  readonly quote = computed(() => this.shown()?.quote ?? null);
-  readonly searchTerm = computed(() => this.shown()?.searchTerm ?? null);
-  readonly remembered = this.keptQuote.asReadonly();
-  readonly rememberedSearchTerm = this.keptSearchTerm.asReadonly();
+  readonly offer = computed(() => this.shown()?.offer ?? null);
+  readonly rememberedOffer = this.keptOffer.asReadonly();
+  readonly quote = computed(() => this.offer()?.quote ?? null);
+  readonly remembered = computed(() => this.keptOffer()?.quote ?? null);
   readonly range = computed(() => this.shown()?.range ?? null);
 
   constructor() {
@@ -75,16 +74,21 @@ export class ArticleSelection {
 
   private read(): void {
     const range = this.rangeInBody();
-    const { text, singleBlock } = range ? selectionText(range) : { text: '', singleBlock: false };
-    const quote = range && this.quoteIn(text, singleBlock);
-    const searchTerm = range && searchTermFor(text);
-    this.live.set(
-      range && (quote || searchTerm) ? { quote, searchTerm, range: range.cloneRange() } : null,
-    );
-    if (range !== null) {
-      this.keptQuote.set(quote);
-      this.keptSearchTerm.set(searchTerm);
+    if (range === null) {
+      this.live.set(null);
+      return;
     }
+    const offer = this.offerIn(range);
+    this.live.set(offer && { offer, range: range.cloneRange() });
+    this.keptOffer.set(offer);
+  }
+
+  private offerIn(range: Range): SelectionOffer | null {
+    const { text, singleBlock } = selectionText(range);
+    const words = wordsOf(text).length;
+    const quote = this.quoteIn(text, words, singleBlock);
+    const search = words <= SEARCH_MAX_WORDS ? parseSelectionSearch(text) : null;
+    return quote || search ? { quote, search } : null;
   }
 
   private rangeInBody(): Range | null {
@@ -99,24 +103,22 @@ export class ArticleSelection {
     return body !== undefined && body.contains(range.commonAncestorContainer);
   }
 
-  private quoteIn(text: string, singleBlock: boolean): SelectedQuote | null {
-    const words = wordsOf(text).length;
+  private quoteIn(text: string, words: number, singleBlock: boolean): SelectedQuote | null {
     if (words < QUOTE_MIN_WORDS) return null;
     return { text, words, anchorable: singleBlock && !this.page.socialPost() };
   }
 
   private forget(): void {
     this.live.set(null);
-    this.keptQuote.set(null);
-    this.keptSearchTerm.set(null);
+    this.keptOffer.set(null);
   }
 }
 
 function sameSelection(left: LiveSelection | null, right: LiveSelection | null): boolean {
   if (left === null || right === null) return left === right;
   return (
-    sameQuote(left.quote, right.quote) &&
-    left.searchTerm === right.searchTerm &&
+    sameQuote(left.offer.quote, right.offer.quote) &&
+    left.offer.search?.query === right.offer.search?.query &&
     left.range.compareBoundaryPoints(Range.START_TO_START, right.range) === 0 &&
     left.range.compareBoundaryPoints(Range.END_TO_END, right.range) === 0
   );

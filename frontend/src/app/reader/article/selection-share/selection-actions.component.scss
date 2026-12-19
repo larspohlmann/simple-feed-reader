@@ -1,5 +1,4 @@
 :host {
-  position: relative;
   display: block;
 }
 
@@ -27,18 +26,27 @@ app-network-logo {
 .search-label {
   overflow: hidden;
   min-width: 0;
-  margin-inline-end: auto;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: var(--fs-sm);
   color: var(--text-primary);
 }
 
-/* With only the search on offer, the whole row presses it. */
-.actions:has(.search-label) .search::before {
-  content: '';
-  position: absolute;
-  inset: 0;
+/* With only the search on offer, the button is the whole row; its glyph keeps the icon button's box. */
+.search-only {
+  flex: 1;
+  justify-content: flex-start;
+  gap: inherit;
+  min-width: 0;
+  width: auto;
+  padding: 0;
+
+  app-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    justify-content: center;
+    width: var(--ib-size, var(--icon-lg));
+  }
 }
 
 /* The phone bar: each button a full tap target, a glyph size up, clear of its neighbour. */
