@@ -6,11 +6,9 @@ import { folderToggle } from '../../../core/preferences/folder-toggle';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
-import { TrendingUnopened } from '../../trending/trending.models';
 import { Selection } from '../../query/query';
 import { selectionQueryParams } from '../../query/selection-params';
 import { RecommendationsService } from '../../state/recommendations.service';
-import { NO_TRENDING_UNOPENED } from '../../trending/trending-window';
 
 /** A view the All items folder holds. */
 interface AllItemsChild {
@@ -41,8 +39,8 @@ export class SidebarViewsComponent {
   readonly likedCount = input(0);
   readonly viewedCount = input(0);
   readonly forYouUnread = input(0);
-  /** Unopened stories in the window the Trending link opens (#2017, decision 8). */
-  readonly trendingUnopened = input<TrendingUnopened>(NO_TRENDING_UNOPENED);
+  /** The stories the 24h tab shows (#3075). */
+  readonly trendingStories = input(0);
   readonly yourStream = input<YourStreamTallyDto>(NO_YOUR_STREAM_TALLY);
 
   protected readonly children = computed((): AllItemsChild[] => {

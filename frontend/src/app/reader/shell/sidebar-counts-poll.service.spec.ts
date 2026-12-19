@@ -12,9 +12,9 @@ import {
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import {
-  provideTrendingUnopenedStub,
-  stubTrendingUnopened,
-} from '../../../testing/trending-unopened-testing';
+  provideTrendingCountStub,
+  stubTrendingCount,
+} from '../../../testing/trending-count-testing';
 
 describe('SidebarCountsPoll', () => {
   let reloadCounts: jest.Mock;
@@ -22,7 +22,7 @@ describe('SidebarCountsPoll', () => {
   let reloadBadges: jest.Mock;
   let reloadFollowed: jest.Mock;
   let loadFollowed: jest.Mock;
-  let badge: ReturnType<typeof stubTrendingUnopened>;
+  let badge: ReturnType<typeof stubTrendingCount>;
   let reloadLabels: jest.Mock;
   let fetchMock: jest.Mock;
 
@@ -85,7 +85,7 @@ describe('SidebarCountsPoll', () => {
     reloadBadges = jest.fn();
     reloadFollowed = jest.fn();
     loadFollowed = jest.fn();
-    badge = stubTrendingUnopened();
+    badge = stubTrendingCount();
     reloadLabels = jest.fn();
     TestBed.configureTestingModule({
       providers: [
@@ -100,7 +100,7 @@ describe('SidebarCountsPoll', () => {
           provide: FollowedStoriesStore,
           useValue: { reloadIfStale: reloadFollowed, load: loadFollowed },
         },
-        provideTrendingUnopenedStub(badge),
+        provideTrendingCountStub(badge),
         { provide: LabelsStore, useValue: { reloadIfStale: reloadLabels } },
       ],
     });

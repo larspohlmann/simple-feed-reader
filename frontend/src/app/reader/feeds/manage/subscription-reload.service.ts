@@ -3,7 +3,7 @@ import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SavedSearchesStore } from '../../state/saved-searches.store';
 import { EntriesStore } from '../../state/entries.store';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
-import { TrendingUnopenedStore } from '../../trending/trending-unopened.store';
+import { TrendingCountStore } from '../../trending/trending-count.store';
 import { ExclusionSurface } from '../../feed-exclusions';
 import { LabelsStore } from '../../labels/labels.store';
 
@@ -14,7 +14,7 @@ export class SubscriptionReload {
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly entries = inject(EntriesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
-  private readonly trendingUnopened = inject(TrendingUnopenedStore);
+  private readonly trendingCount = inject(TrendingCountStore);
   private readonly labels = inject(LabelsStore);
 
   afterWrite(changed: readonly ExclusionSurface[]): void {
@@ -22,7 +22,7 @@ export class SubscriptionReload {
     if (changed.includes('savedSearches')) this.savedSearches.load();
     if (changed.includes('trending')) {
       this.followedStories.load();
-      this.trendingUnopened.load();
+      this.trendingCount.load();
     }
     changed.forEach((surface) => this.entries.reloadIfShowing(surface));
   }
@@ -32,6 +32,6 @@ export class SubscriptionReload {
     this.subscriptions.reloadQuietly();
     this.labels.reload();
     this.followedStories.load();
-    this.trendingUnopened.load();
+    this.trendingCount.load();
   }
 }

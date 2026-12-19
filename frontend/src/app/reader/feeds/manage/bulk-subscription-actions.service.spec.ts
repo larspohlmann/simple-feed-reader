@@ -13,7 +13,7 @@ import { SubscriptionDto, TagDto } from '../../models';
 import { makeTag } from '../../testing/tag.factory';
 import { makeSubscription } from '../../testing/subscription.factory';
 import { ToastService } from '../../../shared/toast/toast.service';
-import { provideTrendingUnopenedStub } from '../../../../testing/trending-unopened-testing';
+import { provideTrendingCountStub } from '../../../../testing/trending-count-testing';
 
 const BASE = 'https://api.test';
 
@@ -48,7 +48,7 @@ describe('BulkSubscriptionActions', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: BASE },
-        provideTrendingUnopenedStub(),
+        provideTrendingCountStub(),
         { provide: Dialog, useValue: { open: dialogOpen } },
         // The Dialog stub lacks the `overlayRef` ToastService.show() reads.
         { provide: ToastService, useValue: { show: jest.fn() } },

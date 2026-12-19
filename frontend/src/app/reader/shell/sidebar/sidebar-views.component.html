@@ -93,8 +93,8 @@
       >
         <app-icon name="trending_up" size="md" />
         <span class="name">{{ 'reader.trending' | transloco }}</span>
-        @if (trendingUnopened().unopened > 0) {
-          <span class="count">{{ trendingUnopened().unopened }}</span>
+        @if (trendingStories() > 0) {
+          <span class="count">{{ trendingStories() }}</span>
         }
         <span class="slot" aria-hidden="true"></span>
         <span class="trail" aria-hidden="true"></span>

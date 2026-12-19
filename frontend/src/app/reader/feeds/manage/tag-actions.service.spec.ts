@@ -14,7 +14,7 @@ import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { TagDrop } from '../../tag-drop';
 import { TagDto } from '../../models';
 import { makeTag } from '../../testing/tag.factory';
-import { provideTrendingUnopenedStub } from '../../../../testing/trending-unopened-testing';
+import { provideTrendingCountStub } from '../../../../testing/trending-count-testing';
 
 const tag: TagDto = makeTag(3, 'Tech', { position: 0 });
 
@@ -31,7 +31,7 @@ describe('TagActions', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        provideTrendingUnopenedStub(),
+        provideTrendingCountStub(),
         { provide: Dialog, useValue: { open } },
       ],
     });

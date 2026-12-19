@@ -100,7 +100,7 @@ import {
 import { aReaderArticle, aReaderFailure } from '../../../testing/reader-content-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
-import { provideTrendingUnopenedStub } from '../../../testing/trending-unopened-testing';
+import { provideTrendingCountStub } from '../../../testing/trending-count-testing';
 
 describe('ReaderShellComponent', () => {
   let screen: {
@@ -256,7 +256,7 @@ describe('ReaderShellComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        provideTrendingUnopenedStub(),
+        provideTrendingCountStub(),
         {
           provide: ActivatedRoute,
           useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -4121,7 +4121,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          provideTrendingUnopenedStub(),
+          provideTrendingCountStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -4183,7 +4183,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          provideTrendingUnopenedStub(),
+          provideTrendingCountStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -4312,7 +4312,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          provideTrendingUnopenedStub(),
+          provideTrendingCountStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -5697,7 +5697,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          provideTrendingUnopenedStub(),
+          provideTrendingCountStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },

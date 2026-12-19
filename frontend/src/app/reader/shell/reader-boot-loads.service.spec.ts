@@ -9,16 +9,16 @@ import { SavedSearchesStore } from '../state/saved-searches.store';
 import { TagsStore } from '../state/tags.store';
 import { ReaderBootLoads } from './reader-boot-loads.service';
 import {
-  provideTrendingUnopenedStub,
-  stubTrendingUnopened,
-} from '../../../testing/trending-unopened-testing';
+  provideTrendingCountStub,
+  stubTrendingCount,
+} from '../../../testing/trending-count-testing';
 
 describe('ReaderBootLoads', () => {
   it('fetches each of the reader’s stores once', () => {
     const loads = {
       savedSearches: { load: jest.fn() },
       followedStories: { load: jest.fn() },
-      trendingUnopened: stubTrendingUnopened(),
+      trendingCount: stubTrendingCount(),
       labels: { reload: jest.fn() },
       networkSwitches: { loadExclusions: jest.fn() },
       tags: { load: jest.fn() },
@@ -31,7 +31,7 @@ describe('ReaderBootLoads', () => {
         ReaderBootLoads,
         { provide: SavedSearchesStore, useValue: loads.savedSearches },
         { provide: FollowedStoriesStore, useValue: loads.followedStories },
-        provideTrendingUnopenedStub(loads.trendingUnopened),
+        provideTrendingCountStub(loads.trendingCount),
         { provide: LabelsStore, useValue: loads.labels },
         { provide: NetworkSurfaceSwitches, useValue: loads.networkSwitches },
         { provide: TagsStore, useValue: loads.tags },
@@ -45,7 +45,7 @@ describe('ReaderBootLoads', () => {
 
     expect(loads.savedSearches.load).toHaveBeenCalledTimes(1);
     expect(loads.followedStories.load).toHaveBeenCalledTimes(1);
-    expect(loads.trendingUnopened.load).toHaveBeenCalledTimes(1);
+    expect(loads.trendingCount.load).toHaveBeenCalledTimes(1);
     expect(loads.labels.reload).toHaveBeenCalledTimes(1);
     expect(loads.networkSwitches.loadExclusions).toHaveBeenCalledTimes(1);
     expect(loads.tags.load).toHaveBeenCalledTimes(1);

@@ -2,10 +2,9 @@ import type { EntriesPage, EntryDto, EntryListRowDto } from '../models';
 
 export type TrendingWindow = 'day' | 'week';
 
-/** The sidebar badge: the stories of one window the reader has not opened (#2017). */
-export interface TrendingUnopened {
-  window: TrendingWindow;
-  unopened: number;
+/** The sidebar badge: how many stories the 24h tab shows (#3075). */
+export interface TrendingCount {
+  stories: number;
 }
 
 /** A Trending article: its list row, and the posts that share it. */
