@@ -12,6 +12,7 @@ import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimi
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
+import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { Selection } from '../query/query';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
@@ -45,6 +46,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
+  private readonly trendingUnread = inject(TrendingUnreadStore);
   private readonly labels = inject(LabelsStore);
   private readonly routeState = inject(ReaderRouteState);
   private readonly pageSwap = inject(PageArticleSwap);
@@ -239,6 +241,7 @@ export class EntryStateActions implements EntryActionHandler {
     this.subscriptions.markArticleRead(entry);
     this.savedSearches.markEntryRead(entry.id);
     this.followedStories.markEntryRead(entry.id);
+    this.trendingUnread.markEntryRead(entry.id);
     return {
       onSaved: () => {
         this.subscriptions.reloadCountsQuietly();
@@ -248,6 +251,7 @@ export class EntryStateActions implements EntryActionHandler {
         this.subscriptions.markArticleUnread(entry);
         this.savedSearches.markEntryUnread(entry.id);
         this.followedStories.markEntryUnread(entry.id);
+        this.trendingUnread.markEntryUnread(entry.id);
       },
     };
   }
@@ -300,6 +304,7 @@ export class EntryStateActions implements EntryActionHandler {
     this.api.markEntriesRead(ids).subscribe({
       next: () => {
         this.rows.markHiddenLocally(ids);
+        ids.forEach((id) => this.trendingUnread.markEntryRead(id));
         this.subscriptions.reloadCountsQuietly();
         this.followedStories.recountUnread();
       },

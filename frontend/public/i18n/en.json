@@ -1754,6 +1754,10 @@
     "yourStreamEmpty": "Nothing has matched your interests yet. New posts that fit land here as they arrive.",
     "trending": "Trending",
     "alsoCoveredBy": "Also covered by",
+    "trendingCounts": {
+      "day": "Last 24 h:",
+      "week": "Last 7 days:"
+    },
     "trendingSources": "{{count}} sources",
     "trendingShares": "{{count}} shares",
     "trendingSharesOne": "1 share",

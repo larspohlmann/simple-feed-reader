@@ -4,6 +4,8 @@
   <app-story-title
     [story]="titled"
     [rising]="titled.rising"
+    [window]="titled.window"
+    [unreadEntryIds]="titled.unreadEntryIds"
     collapsibleSynopsis
     [class.tucked]="current.kind !== 'compact'"
   />

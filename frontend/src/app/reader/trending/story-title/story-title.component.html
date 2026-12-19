@@ -3,6 +3,7 @@
     [storyId]="story().id"
     [title]="story().title"
     [synopsis]="rowSynopsis() ? null : story().synopsis"
+    [unreadCount]="unreadCount()"
   >
     <app-story-dates storyMeta [story]="story()" />
   </app-story-headline>
@@ -45,6 +46,6 @@
   </div>
 }
 <div class="story-foot">
-  <app-story-source-count [story]="story()" [rising]="rising()" />
+  <app-story-source-count [story]="story()" [rising]="rising()" [window]="window()" />
   <app-story-actions [story]="story()" />
 </div>

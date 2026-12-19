@@ -5,8 +5,9 @@ import { aStory } from '../../../../testing/entry-testing';
 import { provideStoryActions } from '../../../../testing/story-actions-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { SelectionKind } from '../../query/query';
-import { TrendingStoryDto } from '../trending.models';
+import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { STORY_ICON } from '../story';
+import { TrendingUnreadStore } from '../trending-unread.store';
 import { StoryTitleComponent } from './story-title.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
@@ -20,7 +21,12 @@ function mount(title: string, id = 12, synopsis: string | null = null): HTMLElem
 function mountStory(
   story: TrendingStoryDto,
   kind: SelectionKind = 'trending',
-  { linked = true, rising = false } = {},
+  {
+    linked = true,
+    rising = false,
+    unreadEntryIds = [] as number[],
+    window = null as TrendingWindow | null,
+  } = {},
 ): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StoryTitleComponent, provideTranslocoTesting()],
@@ -34,6 +40,8 @@ function mountStory(
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('linked', linked);
   fixture.componentRef.setInput('rising', rising);
+  fixture.componentRef.setInput('unreadEntryIds', unreadEntryIds);
+  fixture.componentRef.setInput('window', window);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -48,6 +56,43 @@ it("names the story's event as a heading", () => {
 
 it('leads with the Trending story glyph', () => {
   expect(mount('Any event').querySelector('app-icon')?.textContent?.trim()).toBe(STORY_ICON);
+});
+
+describe('the window its counts cover (#3104)', () => {
+  const windowLabel = (element: HTMLElement) =>
+    element.querySelector('app-story-source-count .window')?.textContent?.trim() ?? null;
+
+  it('names the window it is handed before its counts', () => {
+    expect(windowLabel(mountStory(aStory(), 'trending', { window: 'week' }))).toBe('Last 7 days:');
+  });
+
+  it("names none when handed no window, as on the story's own page", () => {
+    expect(windowLabel(mountStory(aStory()))).toBeNull();
+  });
+});
+
+describe('the unread count beside the glyph (#3104)', () => {
+  const unreadPill = (element: HTMLElement) => element.querySelector('.lead .unread');
+
+  it('counts the members the card names unread', () => {
+    const pill = unreadPill(mountStory(aStory(), 'trending', { unreadEntryIds: [3, 4, 5] }));
+
+    expect(pill?.textContent?.trim()).toBe('3');
+    expect(pill?.getAttribute('title')).toBe('3 unread');
+  });
+
+  it('drops a member the moment it is read here', () => {
+    const element = mountStory(aStory(), 'trending', { unreadEntryIds: [3, 4, 5] });
+
+    TestBed.inject(TrendingUnreadStore).markEntryRead(4);
+    TestBed.tick();
+
+    expect(unreadPill(element)?.textContent?.trim()).toBe('2');
+  });
+
+  it('shows no count once nothing is unread', () => {
+    expect(unreadPill(mountStory(aStory()))).toBeNull();
+  });
 });
 
 it('shows the whole title, with no tooltip standing in for a cut line', () => {

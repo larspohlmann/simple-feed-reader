@@ -20,6 +20,7 @@ import { SocialPostApi } from '../social-post-api';
 import { Selection } from '../query/query';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
+import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
@@ -314,6 +315,16 @@ describe('EntryStateActions reading counts (#1679)', () => {
     expect(followedStories.markEntryUnread).toHaveBeenCalledWith(41);
   });
 
+  it('takes a read entry out of the Trending cards’ unread counts, and a failed save puts it back (#3104)', () => {
+    const trendingUnread = TestBed.inject(TrendingUnreadStore);
+
+    actions.toggleRead(anEntry({ id: 41 }));
+
+    expect(trendingUnread.countUnread([41, 42])).toBe(1);
+    outcome().onFailed?.(aProblem);
+    expect(trendingUnread.countUnread([41, 42])).toBe(2);
+  });
+
   it('recounts the followed stories once the read is saved, for a copy they hold (#2982)', () => {
     followedStories.recountUnread.mockClear();
     actions.toggleRead(anEntry({ id: 41 }));
@@ -490,6 +501,14 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
     );
     expect(reloadCountsQuietly).toHaveBeenCalled();
     expect(TestBed.inject(FollowedStoriesStore).recountUnread).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the shares it read out of the Trending cards’ unread counts (#3104)', () => {
+    open(anEntry({ id: 1, foldedShares: [unreadShare] }));
+    expect(TestBed.inject(TrendingUnreadStore).countUnread([7])).toBe(1);
+    rowSaved();
+
+    expect(TestBed.inject(TrendingUnreadStore).countUnread([7])).toBe(0);
   });
 
   it('reads the unread shares when the row is ticked read', () => {

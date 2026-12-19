@@ -1,3 +1,6 @@
+@if (window(); as window) {
+  <span class="window">{{ 'reader.trendingCounts.' + window | transloco }}</span>
+}
 @let sources = 'reader.trendingSources' | transloco: { count: story().outletCount };
 <app-icon aria-hidden="true" [name]="storyIcon" size="text" /><span class="words">{{
   sources

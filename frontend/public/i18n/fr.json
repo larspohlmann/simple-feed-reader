@@ -1754,6 +1754,10 @@
     "yourStreamEmpty": "Rien ne correspond encore à vos centres d'intérêt. Les nouveaux articles qui vous correspondent arrivent ici dès leur publication.",
     "trending": "Tendances",
     "alsoCoveredBy": "Aussi couvert par",
+    "trendingCounts": {
+      "day": "Dernières 24 h :",
+      "week": "7 derniers jours :"
+    },
     "trendingSources": "{{count}} sources",
     "trendingShares": "{{count}} partages",
     "trendingSharesOne": "1 partage",
