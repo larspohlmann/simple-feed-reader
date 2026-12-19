@@ -43,7 +43,7 @@
   @include story-card.synopsis;
 }
 
-@include story-card.section-front {
+@include story-card.front {
   flex-direction: column;
   align-items: center;
 
@@ -55,9 +55,9 @@
     font-size: 1.25em;
     background: linear-gradient(
         to right,
-        var(--airy-rule) calc(50% - 1.5em),
+        var(--airy-rule, var(--border)) calc(50% - 1.5em),
         transparent 0 calc(50% + 1.5em),
-        var(--airy-rule) 0
+        var(--airy-rule, var(--border)) 0
       )
       center / 100% 1px no-repeat;
   }
@@ -67,7 +67,6 @@
   }
 
   .title {
-    max-width: 36ch;
     font-size: var(--fs-2xl);
     text-wrap: balance;
 
@@ -75,5 +74,19 @@
     @media (width <= bp.$bp-sm) {
       font-size: calc((var(--fs-xl) + var(--fs-2xl)) / 2);
     }
+  }
+}
+
+@include story-card.section-front {
+  .title {
+    max-width: 36ch;
+  }
+}
+
+@include story-card.boxed-front {
+  .title {
+    max-width: 32ch;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 }

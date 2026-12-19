@@ -6,7 +6,13 @@
   @include glass-rim.filled(var(--card-bg));
 
   border-width: var(--card-border-width);
-  border-radius: var(--card-radius);
+  border-radius: var(--card-radius-top, var(--card-radius))
+    var(--card-radius-top, var(--card-radius)) var(--card-radius) var(--card-radius);
+}
+
+// A text-first card's padding; joined under a story title it opens with --card-lead more.
+@mixin padding {
+  padding: calc(var(--card-pad) + var(--card-lead, 0rem)) var(--card-pad) var(--card-pad);
 }
 
 // Included in a chrome card's own rule; $with-post false for a block never given a post.

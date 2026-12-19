@@ -36,10 +36,24 @@
   color: var(--text-secondary);
 }
 
-/* The airy story header: a slot in the magazine, the top block on the story page. */
+/* The magazine's story header, boxed or airy: a slot in the list, the top block on the story page. */
+@mixin front {
+  :host-context(.rows.magazine .magazine-slot),
+  :host-context(.rows.magazine > .top-block) {
+    @content;
+  }
+}
+
 @mixin section-front {
   :host-context(.rows.magazine.airy .magazine-slot),
   :host-context(.rows.magazine.airy > .top-block) {
+    @content;
+  }
+}
+
+@mixin boxed-front {
+  :host-context(.rows.magazine:not(.airy) .magazine-slot),
+  :host-context(.rows.magazine:not(.airy) > .top-block) {
     @content;
   }
 }

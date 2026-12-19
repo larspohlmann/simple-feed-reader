@@ -2,7 +2,8 @@
   display: contents;
 }
 
-/* Positioned, so the card paints over the title it tucks across. */
+/* The card joins the story title above it: square top corners, its top edge the hairline between. */
 app-story-title.tucked:not(.airy *) + * {
-  position: relative;
+  --card-radius-top: 0;
+  --card-lead: var(--space-2);
 }

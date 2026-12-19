@@ -14,7 +14,9 @@ $side-share: 0.38;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--card-pad);
+
+  @include magazine-card.padding;
+
   cursor: pointer;
 
   @include magazine-card.card-states;
