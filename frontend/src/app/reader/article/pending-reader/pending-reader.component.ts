@@ -8,7 +8,6 @@ import {
 import { noAutoplayRegion, provideArticlePage } from '../article-page/provide-article-page';
 import { PendingPageSource } from './pending-page-source.service';
 
-/** The article page's skeleton, held where a page on its way will open. */
 @Component({
   selector: 'app-pending-reader',
   imports: [TranslocoPipe, ArticlePageComponent],

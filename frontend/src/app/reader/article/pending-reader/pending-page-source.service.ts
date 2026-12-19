@@ -10,7 +10,6 @@ import {
 import { HeroImageDto, ImageRenditionDto } from '../../models';
 import { SavedSummary, SummaryTarget } from '../summary/summary.models';
 
-/** The article page of a page still on its way: it never finishes loading. */
 @Injectable()
 export class PendingPageSource implements ArticlePageSource {
   readonly key = signal('pending').asReadonly();

@@ -220,6 +220,17 @@ describe('ArticleLayers', () => {
     expect(keys()).toEqual(['0', '1']);
   });
 
+  it('picks up a link card that arrives after the link layer first shows', () => {
+    chain.set([at(FIRST, LINK)]);
+    expect(layers.currentLink()?.card).toBeNull();
+
+    const card = aLinkCard();
+    findLinkCard.mockReturnValue(card);
+    chain.set([at(FIRST, LINK)]);
+
+    expect(layers.currentLink()?.card).toBe(card);
+  });
+
   it('names the current stop’s entry and link, a late entry beneath its link included', () => {
     loaded.set([FIRST]);
     chain.set([at(FIRST), at(SECOND, LINK)]);
