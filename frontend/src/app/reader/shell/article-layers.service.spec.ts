@@ -12,6 +12,8 @@ import { ArticleLayer, ArticleLayers } from './article-layers.service';
 import { EntryStateActions } from './entry-state-actions.service';
 import { ListCover } from './list-cover';
 import { ReaderRouteState, UnavailableEntry } from './reader-route-state.service';
+import { ShareRequest } from './share-request.service';
+import { UrlOpener } from './url-opener.service';
 
 const FIRST = anEntry({ id: 1, title: 'A' });
 const SECOND = anEntry({ id: 2, title: 'B' });
@@ -28,6 +30,10 @@ const CLOSED: TrailStop = { entry: null, link: null };
 describe('ArticleLayers', () => {
   let chain: WritableSignal<readonly TrailStop[]>;
   let loaded: WritableSignal<readonly EntryDto[]>;
+  let sharing: WritableSignal<boolean>;
+  let requesting: WritableSignal<boolean>;
+  const dropRequest = jest.fn();
+  const dropShare = jest.fn();
   const findLinkCard = jest.fn();
   const stepBackFrom = jest.fn<boolean, [number]>();
   const closeLinkAt = jest.fn();
@@ -45,6 +51,10 @@ describe('ArticleLayers', () => {
     closeEntry.mockReset();
     stepBack.mockReset();
     showProblem.mockReset();
+    dropRequest.mockReset();
+    dropShare.mockReset();
+    sharing = signal(false);
+    requesting = signal(false);
     unavailable = new Subject();
     chain = signal<readonly TrailStop[]>([CLOSED]);
     loaded = signal<readonly EntryDto[]>([FIRST, SECOND, THIRD]);
@@ -61,6 +71,8 @@ describe('ArticleLayers', () => {
         { provide: EntryStateActions, useValue: { closeEntry } },
         { provide: ListContext, useValue: { entries } },
         { provide: ListCover, useValue: { list: signal(null) } },
+        { provide: ShareRequest, useValue: { pending: sharing, dropShare } },
+        { provide: UrlOpener, useValue: { requesting, dropRequest } },
       ],
     });
     layers = TestBed.inject(ArticleLayers);
@@ -208,6 +220,17 @@ describe('ArticleLayers', () => {
     expect(keys()).toEqual(['0', '1']);
   });
 
+  it('picks up a link card that arrives after the link layer first shows', () => {
+    chain.set([at(FIRST, LINK)]);
+    expect(layers.currentLink()?.card).toBeNull();
+
+    const card = aLinkCard();
+    findLinkCard.mockReturnValue(card);
+    chain.set([at(FIRST, LINK)]);
+
+    expect(layers.currentLink()?.card).toBe(card);
+  });
+
   it('names the current stop’s entry and link, a late entry beneath its link included', () => {
     loaded.set([FIRST]);
     chain.set([at(FIRST), at(SECOND, LINK)]);
@@ -217,6 +240,110 @@ describe('ArticleLayers', () => {
     loaded.set([FIRST, SECOND]);
 
     expect(layers.currentEntry()).toMatchObject({ key: '1', entry: SECOND });
+  });
+
+  describe('while a page is on its way', () => {
+    const aProblem = () =>
+      ({ type: 'gone', title: 'Gone', status: 404 }) as UnavailableEntry['problem'];
+
+    it('shows a pending layer while a share is pending and nothing is open', () => {
+      sharing.set(true);
+      expect(layers.layers()).toEqual([{ kind: 'pending', depth: 0, key: '0', returnsTo: 'list' }]);
+      expect(layers.currentPending()?.kind).toBe('pending');
+    });
+
+    it('shows a pending layer while a page is requested', () => {
+      requesting.set(true);
+      expect(keys()).toEqual(['0']);
+    });
+
+    it('hands the pending key to the link page', () => {
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([linkAlone(LINK)]);
+      expect(layers.layers()).toEqual([expect.objectContaining({ kind: 'link', key: '0' })]);
+    });
+
+    it('holds the pending layer while the chain names an entry the list has not loaded', () => {
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      expect(layers.layers()[0]?.kind).toBe('pending');
+      loaded.set([anEntry({ id: 9, title: 'unloaded' })]);
+      expect(layers.layers()).toEqual([expect.objectContaining({ kind: 'entry', key: '0' })]);
+    });
+
+    it('drops the held pending layer when that entry is unavailable', () => {
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      unavailable.next({ id: 9, problem: aProblem() });
+      expect(layers.layers()).toEqual([]);
+    });
+
+    it('holds no pending layer for a first stop whose link builds no page, after a failure', () => {
+      sharing.set(true);
+      layers.layers();
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      unavailable.next({ id: 9, problem: aProblem() });
+      chain.set([{ entry: null, link: 'not-a-link' }]);
+      sharing.set(false);
+      expect(layers.layers()).toEqual([]);
+    });
+
+    it('holds the pending layer again for an entry that failed before, when it is opened anew', () => {
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      unavailable.next({ id: 9, problem: aProblem() });
+      chain.set([CLOSED]);
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      expect(layers.layers()[0]?.kind).toBe('pending');
+    });
+
+    it('leaves the pending layer once nothing is on its way', () => {
+      sharing.set(true);
+      layers.layers();
+      sharing.set(false);
+      expect(layers.layers()).toEqual([]);
+    });
+
+    it('shows no pending layer over an open article', () => {
+      chain.set([at(FIRST)]);
+      requesting.set(true);
+      expect(layers.layers().map((layer) => layer.kind)).toEqual(['entry']);
+    });
+
+    it('drops the request when back is pressed on the pending layer', () => {
+      requesting.set(true);
+      layers.back(layers.layers()[0]);
+      expect(dropRequest).toHaveBeenCalled();
+      expect(dropShare).not.toHaveBeenCalled();
+      expect(closeEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops the share when back is pressed on its pending layer', () => {
+      sharing.set(true);
+      layers.back(layers.layers()[0]);
+      expect(dropShare).toHaveBeenCalled();
+      expect(dropRequest).not.toHaveBeenCalled();
+      expect(closeEntry).not.toHaveBeenCalled();
+    });
+
+    it('closes the entry held behind the pending layer when back is pressed on it', () => {
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      layers.back(layers.layers()[0]);
+      expect(closeEntry).toHaveBeenCalled();
+      expect(dropRequest).not.toHaveBeenCalled();
+      expect(dropShare).not.toHaveBeenCalled();
+    });
   });
 
   describe('when the next article cannot be loaded', () => {

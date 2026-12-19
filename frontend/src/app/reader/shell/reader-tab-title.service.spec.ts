@@ -4,6 +4,7 @@ import { PageTitleService } from '../../core/i18n/page-title.service';
 import { EntryDto } from '../models';
 import { ListContext } from '../state/list-context';
 import { ListCover } from './list-cover';
+import { ArticleLayer, ArticleLayers } from './article-layers.service';
 import { ListHeading } from './list-heading.service';
 import { OpenLinkTitle } from './open-link-title';
 import { ReaderRouteState } from './reader-route-state.service';
@@ -14,8 +15,13 @@ const LINK_READER = {};
 function setup({
   openEntry = null,
   linkTitle = '',
-}: { openEntry?: Pick<EntryDto, 'title' | 'source'> | null; linkTitle?: string } = {}) {
-  const pageTitle = { useText: jest.fn() };
+  layers = [],
+}: {
+  openEntry?: Pick<EntryDto, 'title' | 'source'> | null;
+  linkTitle?: string;
+  layers?: readonly Pick<ArticleLayer, 'kind'>[];
+} = {}) {
+  const pageTitle = { useText: jest.fn(), reset: jest.fn() };
   TestBed.configureTestingModule({
     providers: [
       ReaderTabTitle,
@@ -27,6 +33,7 @@ function setup({
       },
       { provide: ReaderRouteState, useValue: { openEntry: signal(openEntry) } },
       OpenLinkTitle,
+      { provide: ArticleLayers, useValue: { layers: signal(layers) } },
     ],
   });
   const openLink = TestBed.inject(OpenLinkTitle);
@@ -108,5 +115,28 @@ describe('ReaderTabTitle', () => {
 
     expect(openLink.title()).toBe('The story above');
     expect(pageTitle.useText).toHaveBeenLastCalledWith('The story above');
+  });
+
+  it('names the tab after the product alone while a page is on its way', () => {
+    const { pageTitle } = setup({ layers: [{ kind: 'pending' }] });
+
+    expect(pageTitle.reset).toHaveBeenCalled();
+    expect(pageTitle.useText).not.toHaveBeenCalled();
+  });
+
+  it('names the tab after the product alone while a link page loads its title', () => {
+    const { pageTitle } = setup({ layers: [{ kind: 'link' }] });
+
+    expect(pageTitle.reset).toHaveBeenCalled();
+    expect(pageTitle.useText).not.toHaveBeenCalled();
+  });
+
+  it('keeps the article title while a link page over it loads', () => {
+    const { pageTitle } = setup({
+      openEntry: { title: 'Headline', source: 'Feed' },
+      layers: [{ kind: 'entry' }, { kind: 'link' }],
+    });
+
+    expect(pageTitle.useText).toHaveBeenLastCalledWith('Headline');
   });
 });

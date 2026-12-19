@@ -308,6 +308,25 @@ describe('ReaderShellComponent', () => {
     followed.forEach((request) => request.flush({ stories: [] }));
   }
 
+  const overlays = (fixture: ComponentFixture<ReaderShellComponent>) => [
+    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.article-overlay:not(.article-leave)',
+    ),
+  ];
+
+  function openWide(fixture: ReturnType<typeof boot>): void {
+    screen.isWide.set(true);
+    fixture.componentInstance.layout.set('pane');
+    fixture.detectChanges();
+  }
+
+  function openLink(fixture: ReturnType<typeof boot>, params: Record<string, string>): void {
+    qp.next(convertToParamMap(params));
+    fixture.detectChanges();
+    ctrl.match(() => true);
+    fixture.detectChanges();
+  }
+
   function boot(entryOverride: Partial<typeof entry> = {}, forYouUnread = 0) {
     const fixture = TestBed.createComponent(ReaderShellComponent);
     fixture.detectChanges(); // ngOnInit + initial effects
@@ -1272,11 +1291,6 @@ describe('ReaderShellComponent', () => {
     type Shell = ComponentFixture<ReaderShellComponent>;
 
     const trailOf = (fixture: Shell) => fixture.debugElement.injector.get(RelatedTrail);
-    const overlays = (fixture: Shell) => [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-        '.article-overlay:not(.article-leave)',
-      ),
-    ];
     const list = (fixture: Shell) =>
       (fixture.nativeElement as HTMLElement).querySelector('section.list')!;
     const readerIn = (overlay: HTMLElement) => overlay.querySelector('app-reader-view');
@@ -5922,19 +5936,6 @@ describe('ReaderShellComponent', () => {
     const LINK = `${A_READER_TOKEN}~https://news.test/story`;
     const UNKNOWN_LINK = `${A_READER_TOKEN}~https://news.test/unknown`;
 
-    function openWide(fixture: ReturnType<typeof boot>): void {
-      screen.isWide.set(true);
-      fixture.componentInstance.layout.set('pane');
-      fixture.detectChanges();
-    }
-
-    function openLink(fixture: ReturnType<typeof boot>, params: Record<string, string>): void {
-      qp.next(convertToParamMap(params));
-      fixture.detectChanges();
-      ctrl.match(() => true);
-      fixture.detectChanges();
-    }
-
     function linkReaderOf(fixture: ReturnType<typeof boot>): LinkReaderComponent {
       return fixture.debugElement.query(By.directive(LinkReaderComponent)).componentInstance;
     }
@@ -6027,6 +6028,125 @@ describe('ReaderShellComponent', () => {
       expect(linkReaderOf(fixture).card()?.title).toBe('Clicked card');
     });
   });
+
+  describe('a page on its way from outside the reader (#3079)', () => {
+    const PAGE = 'https://news.test/a';
+    type Shell = ComponentFixture<ReaderShellComponent>;
+    let fixture: Shell;
+    let host: HTMLElement;
+
+    const aLink = () => ({ url: PAGE, readerToken: A_READER_TOKEN });
+
+    beforeEach(() => jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true));
+    afterEach(() => TestBed.inject(Dialog).closeAll());
+
+    function visitShell(params: Record<string, string>): void {
+      fixture = boot();
+      host = fixture.nativeElement;
+      qp.next(convertToParamMap(params));
+      fixture.detectChanges();
+    }
+
+    function visitSplitShell(params: Record<string, string>): void {
+      fixture = boot();
+      host = fixture.nativeElement;
+      openWide(fixture);
+      qp.next(convertToParamMap(params));
+      fixture.detectChanges();
+    }
+
+    /** Answers the open request, then moves the address on as the router would. */
+    function answerOpenUrl(opened: { entryId: number | null; link: ReturnType<typeof aLink> }) {
+      ctrl.expectOne({ method: 'POST', url: 'https://api.test/api/reader/open' }).flush(opened);
+      qp.next(convertToParamMap({ link: linkParam({ url: PAGE, token: A_READER_TOKEN }) }));
+      fixture.detectChanges();
+      ctrl.match(() => true);
+      fixture.detectChanges();
+    }
+
+    it('shows the article placeholder, not the list, behind the share dialog', () => {
+      visitShell({ share_url: PAGE });
+      const overlay = overlays(fixture)[0];
+      expect(overlay.querySelector('app-pending-reader .article-placeholder')).not.toBeNull();
+      expect(overlay.classList).toContain('enters-still');
+    });
+
+    it('lets the link page take over the pending overlay without a new one', () => {
+      visitShell({ open: PAGE });
+      const overlay = overlays(fixture)[0];
+      answerOpenUrl({ entryId: null, link: aLink() });
+      expect(overlays(fixture)[0]).toBe(overlay);
+      expect(overlay.querySelector('app-link-reader')).not.toBeNull();
+      expect(overlay.classList).toContain('enters-still');
+    });
+
+    it('puts the pending page in the reader pane in split view', () => {
+      visitSplitShell({ open: PAGE });
+      expect(host.querySelector('section.reader app-pending-reader')).not.toBeNull();
+      expect(host.querySelector('section.list app-entry-list')).not.toBeNull();
+    });
+
+    it('lets the link page take over the pending page in split view without a slide', () => {
+      visitSplitShell({ open: PAGE });
+      answerOpenUrl({ entryId: null, link: aLink() });
+      expect(host.querySelector('section.reader .link-overlay')!.classList).toContain(
+        'enters-still',
+      );
+    });
+
+    it('swaps the pending page for the link page inside one link overlay in split view', () => {
+      visitSplitShell({ open: PAGE });
+      expect(host.querySelector('section.reader .link-overlay app-pending-reader')).not.toBeNull();
+      const overlay = host.querySelector('section.reader .link-overlay');
+      answerOpenUrl({ entryId: null, link: aLink() });
+      expect(host.querySelector('section.reader .link-overlay')).toBe(overlay);
+      expect(overlay!.querySelector('app-link-reader')).not.toBeNull();
+    });
+
+    it('still slides a link opened in split view with nothing pending', () => {
+      visitSplitShell({ link: linkParam({ url: PAGE, token: A_READER_TOKEN }) });
+      ctrl.match(() => true);
+      fixture.detectChanges();
+      expect(host.querySelector('section.reader .link-overlay')!.classList).not.toContain(
+        'enters-still',
+      );
+    });
+
+    it('slides in a later link in split view, after the one that took over has gone', () => {
+      visitSplitShell({ open: PAGE });
+      answerOpenUrl({ entryId: null, link: aLink() });
+      openLink(fixture, { entry: String(entry.id) });
+      openLink(fixture, {
+        link: linkParam({ url: 'https://news.test/other', token: A_READER_TOKEN }),
+      });
+      expect(host.querySelector('section.reader .link-overlay')!.classList).not.toContain(
+        'enters-still',
+      );
+    });
+
+    it('gives the reader pane the article an open request finds in split view', () => {
+      visitSplitShell({ open: PAGE });
+      ctrl
+        .expectOne({ method: 'POST', url: 'https://api.test/api/reader/open' })
+        .flush({ entryId: entry.id, link: aLink() });
+      openLink(fixture, { entry: '9999-not-loaded' });
+      expect(host.querySelector('section.reader .link-overlay app-pending-reader')).not.toBeNull();
+      openLink(fixture, { entry: String(entry.id) });
+      expect(host.querySelector('section.reader .link-overlay')).toBeNull();
+      expect(host.querySelector('section.reader app-reader-view')).not.toBeNull();
+    });
+
+    it('keeps the still entry on the overlay when the article takes over its link page', () => {
+      visitShell({ open: PAGE });
+      answerOpenUrl({ entryId: null, link: aLink() });
+      const overlay = overlays(fixture)[0];
+      openLink(fixture, { entry: String(entry.id) });
+      expect(overlays(fixture)[0]).toBe(overlay);
+      expect(overlay.querySelector('app-reader-view')).not.toBeNull();
+      expect(overlay.classList).toContain('enters-still');
+    });
+  });
+
   describe("a Trending story's list over the list (#2329)", () => {
     const element = (fixture: ComponentFixture<ReaderShellComponent>) =>
       fixture.nativeElement as HTMLElement;

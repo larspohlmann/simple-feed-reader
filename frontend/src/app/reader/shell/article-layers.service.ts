@@ -1,4 +1,4 @@
-import { Injectable, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { Injectable, Signal, computed, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -15,6 +15,8 @@ import { entryIdFromParam } from '../query/slug';
 import { EntryStateActions } from './entry-state-actions.service';
 import { injectListOnScreen } from './list-cover';
 import { ReaderRouteState, UnavailableEntry } from './reader-route-state.service';
+import { ShareRequest } from './share-request.service';
+import { UrlOpener } from './url-opener.service';
 
 interface LayerBase {
   /** The stop's place in the chain. */
@@ -30,7 +32,20 @@ type LinkLayer = LayerBase & {
   readonly target: SignedUrl;
   readonly card: LinkCardDto | null;
 };
-export type ArticleLayer = EntryLayer | LinkLayer;
+type PendingLayer = LayerBase & { readonly kind: 'pending' };
+export type ArticleLayer = EntryLayer | LinkLayer | PendingLayer;
+
+const PENDING_LAYER: PendingLayer = {
+  kind: 'pending',
+  depth: 0,
+  key: '0',
+  returnsTo: 'list',
+};
+
+interface StackSource {
+  readonly stack: readonly ArticleLayer[];
+  readonly firstPageAwaited: boolean;
+}
 
 interface PlacedStop {
   readonly stop: TrailStop;
@@ -49,6 +64,9 @@ export class ArticleLayers {
   private readonly entryActions = inject(EntryStateActions);
   private readonly list = injectListOnScreen();
   private readonly toast = inject(ToastService);
+  private readonly share = inject(ShareRequest);
+  private readonly opener = inject(UrlOpener);
+  private readonly unavailableFirstStop = signal<TrailStop | null>(null);
 
   /** The chain's entries; one the list drops keeps its last known version. */
   private readonly entries = linkedSignal<ReadonlyMap<number, EntryDto | null>, EntriesById>({
@@ -58,12 +76,17 @@ export class ArticleLayers {
   });
   private readonly stack = computed(() => this.buildStack());
 
+  private readonly firstPageAwaited = computed(() => {
+    const first = this.trail.chain().at(0);
+    return entryIdOf(first) !== null && first !== this.unavailableFirstStop();
+  });
+
   readonly layers: Signal<readonly ArticleLayer[]> = linkedSignal<
-    readonly ArticleLayer[],
+    StackSource,
     readonly ArticleLayer[]
   >({
-    source: this.stack,
-    computation: (stack, previous) => withoutLateLayers(stack, previous?.value ?? []),
+    source: () => ({ stack: this.stack(), firstPageAwaited: this.firstPageAwaited() }),
+    computation: (source, previous) => buildShownLayers(source, previous?.value ?? []),
   }).asReadonly();
 
   /** The current stop's own layers, for the split view, which stacks none. */
@@ -71,6 +94,7 @@ export class ArticleLayers {
     this.currentStop().find((layer) => layer.kind === 'entry'),
   );
   readonly currentLink = computed(() => this.currentStop().find((layer) => layer.kind === 'link'));
+  readonly currentPending = computed(() => this.layers().find((layer) => layer.kind === 'pending'));
   private readonly currentStop = computed(() =>
     this.stack().filter((layer) => layer.depth === this.trail.depth()),
   );
@@ -84,15 +108,30 @@ export class ArticleLayers {
 
   /** Leaves the layer back was pressed on, which is not the current stop while the next one loads. */
   back(layer: ArticleLayer): void {
-    if (layer.kind === 'link' && entryIdOf(this.trail.chain()[layer.depth]) !== null) {
+    if (layer.kind === 'pending') {
+      this.leavePending();
+    } else if (layer.kind === 'link' && entryIdOf(this.trail.chain()[layer.depth]) !== null) {
       this.trail.closeLinkAt(layer.depth);
     } else if (!this.trail.stepBackFrom(layer.depth)) {
       this.entryActions.closeEntry();
     }
   }
 
+  /** One navigation: a second one in the same task would supersede the first. */
+  private leavePending(): void {
+    if (entryIdOf(this.trail.chain().at(0)) !== null) {
+      this.entryActions.closeEntry();
+    } else if (this.share.pending()) {
+      this.share.dropShare();
+    } else {
+      this.opener.dropRequest();
+    }
+  }
+
   /** Back to the article still on screen, so the URL names it and its card can ask for the next one again. */
   private leaveUnavailable({ id, problem }: UnavailableEntry): void {
+    const first = this.trail.chain().at(0);
+    if (entryIdOf(first) === id) this.unavailableFirstStop.set(first ?? null);
     const isCurrent = entryIdOf(this.trail.chain().at(-1)) === id;
     if (!isCurrent || this.trail.depth() === 0 || this.currentStop().length > 0) return;
     this.toast.showProblem(problem);
@@ -105,6 +144,12 @@ export class ArticleLayers {
   }
 
   private buildStack(): readonly ArticleLayer[] {
+    const chainLayers = this.buildChainLayers();
+    if (chainLayers.length > 0) return chainLayers;
+    return this.share.pending() || this.opener.requesting() ? [PENDING_LAYER] : [];
+  }
+
+  private buildChainLayers(): readonly ArticleLayer[] {
     const entries = this.entries();
     let place = 0;
     return this.trail.chain().flatMap((stop, depth) => {
@@ -179,4 +224,16 @@ function withoutLateLayers(
     (layer, index) =>
       shownKeys.has(layer.key) || !stack.slice(index + 1).some((above) => shownKeys.has(above.key)),
   );
+}
+
+function buildShownLayers(
+  { stack, firstPageAwaited }: StackSource,
+  shown: readonly ArticleLayer[],
+): readonly ArticleLayer[] {
+  if (stack.length === 0 && firstPageAwaited && isOnlyPending(shown)) return shown;
+  return withoutLateLayers(stack, shown);
+}
+
+function isOnlyPending(shown: readonly ArticleLayer[]): boolean {
+  return shown.length === 1 && shown[0].kind === 'pending';
 }

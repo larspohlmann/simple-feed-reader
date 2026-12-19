@@ -297,6 +297,11 @@ app-reader-header.hidden {
   animation: article-enter var(--spring-panel-duration) var(--spring-panel);
 }
 
+.article-overlay.enters-still,
+.link-overlay.enters-still {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .link-overlay {
     animation: none;

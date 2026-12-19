@@ -158,4 +158,63 @@ describe('ShareRequest', () => {
 
     expect(open).toHaveBeenCalledTimes(1);
   });
+
+  describe('pending', () => {
+    it('is pending while the share is in the address and while its dialog is open', async () => {
+      user.set(null);
+      const reader = await harness.navigateByUrl(SHARED_TEXT, ReaderStubComponent);
+      await settle();
+      expect(reader.request.pending()).toBe(true);
+
+      user.set({ id: 1 } as CurrentUser);
+      await settle();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(reader.request.pending()).toBe(true);
+
+      closed.next(undefined);
+      await settle();
+      expect(reader.request.pending()).toBe(false);
+    });
+
+    it('is no longer pending once a choice hands over to the address', async () => {
+      const reader = await harness.navigateByUrl(SHARED_TEXT, ReaderStubComponent);
+      await settle();
+      expect(reader.request.pending()).toBe(true);
+
+      closed.next('open');
+      await settle();
+
+      expect(reader.request.pending()).toBe(false);
+    });
+
+    it('is not pending after a share without an address', async () => {
+      const reader = await harness.navigateByUrl(
+        '/?share_text=no%20address%20here',
+        ReaderStubComponent,
+      );
+      await settle();
+
+      expect(reader.request.pending()).toBe(false);
+    });
+
+    it('drops a share still waiting for the account from the address, and is no longer pending', async () => {
+      user.set(null);
+      const reader = await harness.navigateByUrl(SHARED_TEXT, ReaderStubComponent);
+      await settle();
+
+      reader.request.dropShare();
+      await settle();
+
+      expect(query()).toEqual({ tag: '3' });
+      expect(reader.request.pending()).toBe(false);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('is not pending while nothing is shared', async () => {
+      const reader = await harness.navigateByUrl('/', ReaderStubComponent);
+      await settle();
+
+      expect(reader.request.pending()).toBe(false);
+    });
+  });
 });

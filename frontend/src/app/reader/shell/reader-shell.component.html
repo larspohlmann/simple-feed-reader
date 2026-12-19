@@ -134,9 +134,14 @@
             <p>{{ 'reader.selectArticle' | transloco }}</p>
           </div>
         }
-        @if (articleLayers.currentLink(); as layer) {
-          <div class="link-overlay">
-            <ng-container *ngTemplateOutlet="linkPane; context: { layer, fullscreen: false }" />
+        @if (articleLayers.currentLink() ?? articleLayers.currentPending(); as layer) {
+          <div class="link-overlay" [appEntersStill]="layer.kind === 'pending'">
+            <ng-container
+              *ngTemplateOutlet="
+                layer.kind === 'link' ? linkPane : pendingPane;
+                context: { layer, fullscreen: false }
+              "
+            />
           </div>
         }
       </section>
@@ -150,6 +155,7 @@
       @for (layer of articleLayers.layers(); track layer.key) {
         <div
           class="article-overlay"
+          [appEntersStill]="layer.kind === 'pending'"
           appPageLayer
           #pageLayer="appPageLayer"
           animate.leave="article-leave"
@@ -159,7 +165,7 @@
                beneath it with the same toolbar arrangement the split pane uses. -->
           <ng-container
             *ngTemplateOutlet="
-              layer.kind === 'entry' ? readerPane : linkPane;
+              layer.kind === 'entry' ? readerPane : layer.kind === 'link' ? linkPane : pendingPane;
               context: { layer, fullscreen: !screen.isWide() };
               injector: pageLayer.injector
             "
@@ -263,6 +269,13 @@
     <app-link-reader
       [target]="layer.target"
       [card]="layer.card"
+      [fullscreen]="fullscreen"
+      [returnsTo]="layer.returnsTo"
+      (back)="articleLayers.back(layer)"
+    />
+  </ng-template>
+  <ng-template #pendingPane let-layer="layer" let-fullscreen="fullscreen">
+    <app-pending-reader
       [fullscreen]="fullscreen"
       [returnsTo]="layer.returnsTo"
       (back)="articleLayers.back(layer)"
