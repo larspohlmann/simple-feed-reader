@@ -1,20 +1,41 @@
 <div class="actions" role="toolbar" [attr.aria-label]="'reader.share.selection' | transloco">
   <ng-content />
-  @for (entry of networks(); track entry.network) {
+  @if (searchTerm(); as term) {
     <button
       appIconButton
+      class="search"
       type="button"
-      [attr.aria-label]="'reader.quote.' + entry.network | transloco"
-      [attr.title]="'reader.quote.' + entry.network | transloco"
-      (click)="post(entry.network)"
+      [attr.aria-label]="'reader.share.searchFor' | transloco: { term: term.trim() }"
+      [attr.title]="'reader.share.searchFor' | transloco: { term: term.trim() }"
+      (click)="search(term)"
     >
-      <app-network-logo [network]="entry.network" />
+      <app-icon name="search" [size]="iconSize()" />
     </button>
+    @if (quotable()) {
+      <span class="divider"></span>
+    } @else {
+      <span class="search-label">{{
+        'reader.share.searchFor' | transloco: { term: term.trim() }
+      }}</span>
+    }
   }
-  <app-share-button
-    appearance="compact"
-    [url]="url()"
-    [title]="title()"
-    [offeredQuote]="remembered()"
-  />
+  @if (quotable()) {
+    @for (entry of networks(); track entry.network) {
+      <button
+        appIconButton
+        type="button"
+        [attr.aria-label]="'reader.quote.' + entry.network | transloco"
+        [attr.title]="'reader.quote.' + entry.network | transloco"
+        (click)="post(entry.network)"
+      >
+        <app-network-logo [network]="entry.network" />
+      </button>
+    }
+    <app-share-button
+      appearance="compact"
+      [url]="url()"
+      [title]="title()"
+      [offeredQuote]="remembered()"
+    />
+  }
 </div>

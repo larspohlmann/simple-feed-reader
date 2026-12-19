@@ -2269,7 +2269,8 @@
       "linkToQuote": "Lien vers la citation",
       "quoteHint": "Sélectionnez du texte dans l'article pour le partager en citation",
       "selection": "Partager la sélection",
-      "selectedWords": "{{count}} mots sélectionnés"
+      "selectedWords": "{{count}} mots sélectionnés",
+      "searchFor": "Rechercher {{term}}"
     },
     "addComment": "Commenter",
     "replyToComment": "Répondre",

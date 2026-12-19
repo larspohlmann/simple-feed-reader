@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   display: block;
 }
 
@@ -12,12 +13,43 @@ app-network-logo {
   --icon-lead-self: var(--icon-sm);
 }
 
+.search {
+  color: var(--text-primary);
+}
+
+.divider {
+  align-self: stretch;
+  margin-block: var(--space-1);
+  border-inline-start: 1px solid color-mix(in srgb, var(--text-primary) 20%, transparent);
+}
+
+.search-label {
+  margin-inline-end: auto;
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+}
+
+/* With only the search on offer, the whole row presses it. */
+.actions:has(.search-label) .search::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 /* The phone bar: each button a full tap target, a glyph size up, clear of its neighbour. */
 :host(.touch) {
   --ib-size: var(--tap-target);
 
   .actions {
     gap: var(--space-2);
+  }
+
+  .actions:has(.divider) {
+    justify-content: space-between;
+  }
+
+  .divider {
+    margin-block: var(--space-2);
   }
 
   app-network-logo {

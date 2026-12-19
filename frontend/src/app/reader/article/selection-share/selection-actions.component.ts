@@ -1,20 +1,31 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SocialNetworkName } from '../../../core/social-network';
+import { IconComponent, IconSize } from '../../../shared/icon/icon.component';
 import { IconButtonDirective } from '../../../shared/icon-button/icon-button.directive';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { LayoutService } from '../../layout.service';
 import { ArticlePostActions } from '../post-actions/article-post-actions.service';
 import { PostNetworks } from '../../social/post-networks.service';
+import { SearchNavigation } from '../../query/search-navigation.service';
 import { ShareButtonComponent } from '../share/share-button.component';
 import { sharedLink, sharedPage } from '../share/share-content';
 import { SHARE_RECORDER } from '../share/share-recorder';
 import { ArticleSelection } from './article-selection.service';
 
-/** What a selection offers, in the bubble and the phone bar alike: a quote per network, and the share menu. */
+/**
+ * What a selection offers, in the bubble and the phone bar alike: a search for a short one, a quote per network, and
+ * the share menu.
+ */
 @Component({
   selector: 'app-selection-actions',
-  imports: [TranslocoPipe, IconButtonDirective, NetworkLogoComponent, ShareButtonComponent],
+  imports: [
+    TranslocoPipe,
+    IconComponent,
+    IconButtonDirective,
+    NetworkLogoComponent,
+    ShareButtonComponent,
+  ],
   templateUrl: './selection-actions.component.html',
   styleUrl: './selection-actions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,13 +34,22 @@ import { ArticleSelection } from './article-selection.service';
 export class SelectionActionsComponent {
   readonly url = input.required<string>();
   readonly title = input('');
+  readonly searchTerm = input<string | null>(null);
+  readonly quotable = input(true);
 
   private readonly postActions = inject(ArticlePostActions);
   private readonly recorder = inject(SHARE_RECORDER, { optional: true });
   protected readonly networks = inject(PostNetworks).connected;
   private readonly selection = inject(ArticleSelection);
   protected readonly screen = inject(LayoutService);
+  private readonly searchNavigation = inject(SearchNavigation);
   protected readonly remembered = this.selection.remembered;
+  protected readonly iconSize = computed((): IconSize => (this.screen.isCoarse() ? 'md' : 'sm'));
+
+  protected search(term: string): void {
+    this.searchNavigation.searchFromArticle(term);
+    if (this.screen.isCoarse()) this.selection.releasePageSelection();
+  }
 
   protected post(network: SocialNetworkName): void {
     const page = sharedPage(this.url(), this.title());

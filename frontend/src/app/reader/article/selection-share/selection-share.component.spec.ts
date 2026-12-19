@@ -10,20 +10,30 @@ import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SentPost } from '../../social/composer/composed-post';
 import { ArticlePostActions } from '../post-actions/article-post-actions.service';
 import { SHARE_RECORDER } from '../share/share-recorder';
+import { SearchNavigation } from '../../query/search-navigation.service';
 import { ArticleSelection } from './article-selection.service';
 import { SelectedQuote } from './selected-quote';
 import { SelectionShareComponent } from './selection-share.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const QUOTE: SelectedQuote = { text: 'One two three', words: 3, anchorable: true };
+const FOUR_WORDS: SelectedQuote = { text: 'a b c d', words: 4, anchorable: true };
+const ELEVEN_WORDS: SelectedQuote = {
+  text: 'one two three four five six seven eight nine ten eleven',
+  words: 11,
+  anchorable: true,
+};
 
 describe('SelectionShareComponent', () => {
   const postActions = { postLink: jest.fn() };
   const recorder = { record: jest.fn() };
+  const searchNavigation = { searchFromArticle: jest.fn() };
   let sent: Subject<SentPost>;
   const selection = {
     quote: signal<SelectedQuote | null>(null),
     remembered: signal<SelectedQuote | null>(null),
+    searchTerm: signal<string | null>(null),
+    rememberedSearchTerm: signal<string | null>(null),
     range: signal<Range | null>(null),
     releasePageSelection: jest.fn(),
   };
@@ -68,12 +78,21 @@ describe('SelectionShareComponent', () => {
   }
 
   function select(top = 180): void {
+    selectWords(QUOTE, null, top);
+  }
+
+  function selectWords(quote: SelectedQuote | null, searchTerm: string | null, top = 180): void {
     lastLineTop = top;
-    selection.quote.set(QUOTE);
-    selection.remembered.set(QUOTE);
+    selection.quote.set(quote);
+    selection.remembered.set(quote);
+    selection.searchTerm.set(searchTerm);
+    selection.rememberedSearchTerm.set(searchTerm);
     selection.range.set(range);
     fixture.detectChanges();
   }
+
+  const searchButton = (container: ParentNode) =>
+    container.querySelector<HTMLButtonElement>('[aria-label^="Search for"]');
 
   beforeEach(() => {
     sent = new Subject<SentPost>();
@@ -81,8 +100,11 @@ describe('SelectionShareComponent', () => {
     postActions.postLink.mockImplementation(() => sent.asObservable());
     recorder.record.mockReset();
     selection.releasePageSelection.mockReset();
+    searchNavigation.searchFromArticle.mockReset();
     selection.quote.set(null);
     selection.remembered.set(null);
+    selection.searchTerm.set(null);
+    selection.rememberedSearchTerm.set(null);
     selection.range.set(null);
     accounts.set([bluesky, mastodon]);
     TestBed.configureTestingModule({
@@ -92,6 +114,7 @@ describe('SelectionShareComponent', () => {
         { provide: ArticleSelection, useValue: selection },
         { provide: ArticlePostActions, useValue: postActions },
         { provide: SHARE_RECORDER, useValue: recorder },
+        { provide: SearchNavigation, useValue: searchNavigation },
         { provide: SubscriptionsStore, useValue: { socialAccounts: accounts } },
         { provide: LayoutService, useValue: { isCoarse: coarse } },
         { provide: ActionSheet, useValue: { open: jest.fn() } },
@@ -107,8 +130,20 @@ describe('SelectionShareComponent', () => {
 
     const bubble = () => document.querySelector<HTMLElement>('.selection-bubble');
 
-    it('shows nothing without a quote', () => {
+    it('shows nothing without a quote or a search term', () => {
+      selectWords(null, null);
+
       expect(bubble()).toBeNull();
+    });
+
+    it('opens for one word with the search button and its label, and searches on a click', () => {
+      selectWords(null, 'only ');
+
+      expect(bubble()!.querySelector('.search-label')?.textContent?.trim()).toBe('Search for only');
+      searchButton(bubble()!)!.click();
+
+      expect(searchNavigation.searchFromArticle).toHaveBeenCalledWith('only ');
+      expect(selection.releasePageSelection).not.toHaveBeenCalled();
     });
 
     it('offers a quote per connected network and the share menu', () => {
@@ -220,13 +255,63 @@ describe('SelectionShareComponent', () => {
       expect(element().querySelector('.selection-bar')).toBeNull();
     });
 
-    it('docks with the word count, a quote per network and the share button', () => {
-      select();
+    it('docks with the word count, a quote per network and the share button past ten words', () => {
+      selectWords(ELEVEN_WORDS, null);
 
       const bar = element().querySelector('.selection-bar')!;
-      expect(bar.querySelector('.count')?.textContent?.trim()).toBe('3 words selected');
+      expect(bar.querySelector('.count')?.textContent?.trim()).toBe('11 words selected');
+      expect(searchButton(bar)).toBeNull();
       expect(bar.querySelectorAll('[aria-label^="Quote on"]')).toHaveLength(2);
       expect(bar.querySelector('[aria-label="Share"]')).not.toBeNull();
+    });
+
+    it('leads with the phrase search, then a divider, the quotes and share, for four words', () => {
+      selectWords(FOUR_WORDS, '"a b c d"');
+
+      const bar = element().querySelector('.selection-bar')!;
+      const toolbar = bar.querySelector('[role="toolbar"]')!;
+      const first = toolbar.firstElementChild!;
+      expect(first.getAttribute('aria-label')).toBe('Search for "a b c d"');
+      expect(first.getAttribute('title')).toBe('Search for "a b c d"');
+      expect(first.nextElementSibling!.classList).toContain('divider');
+      expect(toolbar.querySelectorAll('[aria-label^="Quote on"]')).toHaveLength(2);
+      expect(toolbar.querySelector('[aria-label="Share"]')).not.toBeNull();
+      expect(bar.querySelector('.count')).toBeNull();
+      expect(bar.querySelector('.search-label')).toBeNull();
+    });
+
+    it('holds only the search and its label for one word', () => {
+      selectWords(null, 'only ');
+
+      const bar = element().querySelector('.selection-bar')!;
+      expect(searchButton(bar)).not.toBeNull();
+      expect(bar.querySelector('.search-label')?.textContent?.trim()).toBe('Search for only');
+      expect(bar.querySelectorAll('[aria-label^="Quote on"]')).toHaveLength(0);
+      expect(bar.querySelector('[aria-label="Share"]')).toBeNull();
+      expect(bar.querySelector('.divider')).toBeNull();
+      expect(bar.querySelector('.count')).toBeNull();
+    });
+
+    it('searches the word and collapses the page selection on a tap', () => {
+      selectWords(null, 'only ');
+
+      searchButton(element())!.click();
+
+      expect(searchNavigation.searchFromArticle).toHaveBeenCalledWith('only ');
+      expect(selection.releasePageSelection).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays for one word while a press on it lasts, and searches the remembered word', () => {
+      selectWords(null, 'only ');
+      const bar = element().querySelector('.selection-bar')!;
+      bar.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      selection.searchTerm.set(null);
+      fixture.detectChanges();
+
+      expect(element().querySelector('.selection-bar')).not.toBeNull();
+      searchButton(element())!.click();
+
+      expect(searchNavigation.searchFromArticle).toHaveBeenCalledWith('only ');
     });
 
     it('wears the touch class and a share glyph a size up, for tap-sized buttons', () => {
