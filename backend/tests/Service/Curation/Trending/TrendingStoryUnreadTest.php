@@ -69,6 +69,34 @@ final class TrendingStoryUnreadTest extends DbTestCase
         );
     }
 
+    public function testEveryShownStoryNamesItsOwnUnreadMembers(): void
+    {
+        $alpha = $this->fixtures->feed('alpha');
+        $beta = $this->fixtures->feed('beta');
+        $gamma = $this->fixtures->feed('gamma');
+        $this->fixtures->subscribe($this->reader, $alpha, $beta, $gamma);
+        $harbour = [
+            $this->fixtures->entry($alpha, 'Harbour alpha', '2031-05-14 08:00:00'),
+            $this->fixtures->entry($beta, 'Harbour beta', '2031-05-14 08:10:00'),
+            $this->fixtures->entry($gamma, 'Harbour gamma', '2031-05-14 08:20:00'),
+        ];
+        $budget = [
+            $this->fixtures->entry($alpha, 'Budget alpha', '2031-05-14 09:00:00'),
+            $this->fixtures->entry($beta, 'Budget beta', '2031-05-14 09:10:00'),
+            $this->fixtures->entry($gamma, 'Budget gamma', '2031-05-14 09:20:00'),
+        ];
+        $harbourStory = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', ...$harbour);
+        $budgetStory = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', ...$budget);
+
+        $unread = $this->unread()->forReader($this->reader->requireId(), TrendingWindow::Day);
+
+        self::assertEqualsCanonicalizing(
+            [$harbourStory->requireId(), $budgetStory->requireId()],
+            array_keys($unread),
+        );
+        self::assertSame(self::idsOf($budget), $unread[$budgetStory->requireId()]);
+    }
+
     public function testAWindowThatShowsNoStoryNamesNone(): void
     {
         self::assertSame([], $this->unread()->forReader($this->reader->requireId(), TrendingWindow::Week));
@@ -83,6 +111,16 @@ final class TrendingStoryUnreadTest extends DbTestCase
             TrendingWiring::readerWindows($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC')),
             $storyEntries,
         );
+    }
+
+    /**
+     * @param list<Entry> $entries
+     *
+     * @return list<int>
+     */
+    private static function idsOf(array $entries): array
+    {
+        return array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
     }
 
     private function markRead(User $user, Entry $entry): void
