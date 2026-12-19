@@ -10,6 +10,31 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.14.1] - 2026-12-19
+
+## What's Changed
+* fix(#3060): a story opened from the sidebar starts at the top by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3061
+* feat(#3062): the AI profile renders its Markdown as HTML by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3063
+* Search a selection of 1–10 words from the selection overlay by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3065
+* docs(#3066): homepage headline names what the reader collects by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3067
+* Phone search field opens for any search; a selection search stops at an apostrophe by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3071
+* A long search term keeps its whole length in the phone header by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3072
+* fix(#3073): muted terms are no longer marked experimental by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3074
+* Selection menu on title, quoted posts and discussion; list-shaped placeholders for a new search by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3077
+* Trending badge: the 24h tab's story count, opened or not by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3078
+* A shared page waits on an article skeleton, not All items (#3079) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3081
+* Cache ESLint, Prettier and Stylelint in the frontend static gate by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3084
+* Airy magazine: the trending story header as a borderless section front by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3086
+* Cap Meilisearch memory, upgrade to v1.60.2, rebuild and compact the index in the worker by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3085
+* Upgrade the frontend to Node 26 and Angular 22 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3088
+* Move the Eager-pinned components to OnPush by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3090
+* feat(#3091): airy story sections — full-width band between them, headline above every article title by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3092
+* feat(#3094): give the airy story page the section headline by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3095
+* feat(#3096): boxed story header as the centred head of its card by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3097
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.14.0...v1.14.1
+
 ## [v1.14.0] - 2026-12-18
 
 ### Highlights
