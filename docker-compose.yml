@@ -169,6 +169,8 @@ services:
   # constraint would claim otherwise.
   meilisearch:
     image: getmeili/meilisearch:v1.60.2
+    # Measured: indexing 172k entries peaked at 1.6 GB of its own memory (#3080); the rest is page cache it can give back.
+    mem_limit: 2560m
     environment:
       MEILI_MASTER_KEY: "dev-master-key-not-a-secret"
       MEILI_ENV: "development"

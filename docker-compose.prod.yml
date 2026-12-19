@@ -141,6 +141,8 @@ services:
   # ever talk to this.
   meilisearch:
     image: getmeili/meilisearch:v1.60.2
+    # Measured: indexing 172k entries peaked at 1.6 GB of its own memory (#3080); the rest is page cache it can give back.
+    mem_limit: 2560m
     profiles: ["meilisearch"]
     restart: unless-stopped
     environment:
