@@ -1,4 +1,4 @@
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -28,7 +28,6 @@ export interface NewLabelDialogData {
     TranslocoPipe,
   ],
   templateUrl: './new-label-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './new-label-dialog.component.scss',
 })
 export class NewLabelDialogComponent {

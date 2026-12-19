@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { EntryDto } from '../../models';
 import { relativeTime, relativeTimeNarrow } from '../../format';
 import { LanguageService } from '../../../core/i18n/language.service';
@@ -17,7 +17,6 @@ import { injectStory } from '../../trending/story-context';
   selector: 'app-entry-kicker-line',
   imports: [EntrySourceComponent],
   templateUrl: './entry-kicker-line.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './entry-kicker-line.component.scss',
 })
 export class EntryKickerLineComponent {

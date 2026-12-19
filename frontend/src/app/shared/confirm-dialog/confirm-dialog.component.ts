@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import { FormsModule } from '@angular/forms';
@@ -27,7 +27,6 @@ export interface ConfirmData {
   selector: 'app-confirm-dialog',
   imports: [A11yModule, FormsModule, TranslocoPipe, ButtonComponent, OverlayPanelComponent],
   templateUrl: './confirm-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './confirm-dialog.component.scss',
 })
 export class ConfirmDialogComponent {

@@ -9,7 +9,6 @@ import {
   output,
   untracked,
   viewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
@@ -63,7 +62,6 @@ const MARK_BUTTONS = [
     provideArticlePage({ source: LinkArticleSource, autoplayRegion: noAutoplayRegion }),
   ],
   templateUrl: './link-reader.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './link-reader.component.scss',
 })
 export class LinkReaderComponent implements OnChanges {

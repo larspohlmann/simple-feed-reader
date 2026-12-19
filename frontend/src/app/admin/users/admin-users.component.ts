@@ -1,12 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../../core/problem';
@@ -43,7 +36,6 @@ const GRAVATAR_SIZE = 64;
     RouterLink,
   ],
   templateUrl: './admin-users.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-users.component.scss',
 })
 export class AdminUsersComponent implements OnInit {

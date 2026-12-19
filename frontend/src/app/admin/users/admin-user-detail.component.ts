@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -38,7 +38,6 @@ import { AdminUserLimitsComponent } from './admin-user-limits.component';
     TranslocoPipe,
   ],
   templateUrl: './admin-user-detail.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-user-detail.component.scss',
 })
 export class AdminUserDetailComponent {

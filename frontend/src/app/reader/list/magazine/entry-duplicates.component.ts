@@ -1,12 +1,4 @@
-import {
-  Component,
-  computed,
-  forwardRef,
-  inject,
-  input,
-  signal,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, computed, forwardRef, inject, input, signal } from '@angular/core';
 import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EntryDto, EntryListRowDto } from '../../models';
@@ -60,7 +52,6 @@ export const ALSO_FOOT_NAMES = 4;
   ],
   templateUrl: './entry-duplicates.component.html',
   styleUrl: './entry-duplicates.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     { provide: EntryActionHandler, useExisting: forwardRef(() => EntryDuplicatesComponent) },
   ],

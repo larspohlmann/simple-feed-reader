@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { FaviconComponent } from '../../../../shared/favicon/favicon.component';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { relativeTime } from '../../../format';
@@ -11,7 +11,6 @@ import { FeedPreviewItem } from '../../../models';
   selector: 'app-preview-entry-row',
   imports: [FaviconComponent],
   templateUrl: './preview-entry-row.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './preview-entry-row.component.scss',
 })
 export class PreviewEntryRowComponent {

@@ -1,13 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  OnInit,
-  computed,
-  inject,
-  linkedSignal,
-  signal,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, linkedSignal, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../../../core/problem';
 import { ConfirmData } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -49,7 +41,6 @@ import {
     TranslocoPipe,
   ],
   templateUrl: './admin-settings.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-settings.component.scss',
 })
 export class AdminSettingsComponent implements OnInit {

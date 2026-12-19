@@ -11,7 +11,6 @@ import {
   signal,
   untracked,
   viewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime } from 'rxjs';
@@ -32,7 +31,6 @@ const DEBOUNCE_MS = 300;
   selector: 'app-search-field',
   imports: [TranslocoPipe, IconComponent, SpinnerComponent],
   templateUrl: './search-field.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './search-field.component.scss',
 })
 export class SearchFieldComponent {

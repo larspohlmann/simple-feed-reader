@@ -1,14 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  ElementRef,
-  OnInit,
-  computed,
-  inject,
-  signal,
-  viewChild,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 import { Dialog } from '@angular/cdk/dialog';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -47,7 +38,6 @@ import {
     TranslocoPipe,
   ],
   templateUrl: './admin-catalog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-catalog.component.scss',
 })
 export class AdminCatalogComponent implements OnInit {

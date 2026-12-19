@@ -9,7 +9,6 @@ import {
   output,
   untracked,
   viewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -112,7 +111,6 @@ const LEMMY_ACTIONS: PostActionsView = {
     provideArticlePage({ source: EntryArticlePage, autoplayRegion: handedAutoplayRegion }),
   ],
   templateUrl: './reader-view.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './reader-view.component.scss',
 })
 export class ReaderViewComponent implements OnChanges {

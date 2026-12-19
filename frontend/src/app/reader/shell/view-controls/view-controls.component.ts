@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MagazineStyle } from '../../../core/preferences/magazine-style';
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
@@ -15,7 +15,6 @@ import { ReadingLayoutService } from '../../reading-layout.service';
   selector: 'app-view-controls',
   imports: [IconComponent, TranslocoPipe],
   templateUrl: './view-controls.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './view-controls.component.scss',
 })
 export class ViewControlsComponent {

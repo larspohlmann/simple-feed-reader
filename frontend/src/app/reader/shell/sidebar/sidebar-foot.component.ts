@@ -1,4 +1,4 @@
-import { Component, computed, inject, model, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, model } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -32,7 +32,6 @@ import { NeedsServerDirective } from '../../../offline/needs-server.directive';
   ],
   templateUrl: './sidebar-foot.component.html',
   styleUrl: './sidebar-foot.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[class.organising]': 'organising()' },
 })
 export class SidebarFootComponent {

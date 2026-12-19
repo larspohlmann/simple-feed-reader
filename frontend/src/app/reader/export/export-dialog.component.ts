@@ -1,12 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -34,7 +27,6 @@ import { ExportApi } from './export.api';
     TranslocoPipe,
   ],
   templateUrl: './export-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './export-dialog.component.scss',
 })
 export class ExportDialogComponent {

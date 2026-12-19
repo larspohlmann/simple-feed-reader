@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { SubscriptionTagDto } from '../../models';
 import { BlockCard, MagazineBlock } from './magazine-block';
 import { EntryHeroComponent } from './blocks/entry-hero/entry-hero.component';
@@ -41,7 +41,6 @@ export const NO_TAGS: SubscriptionTagDto[] = [];
   ],
   templateUrl: './magazine-block.component.html',
   styleUrl: './magazine-block.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [{ provide: STORY_CONTEXT, useFactory: () => inject(MagazineBlockComponent).story }],
 })
 export class MagazineBlockComponent {

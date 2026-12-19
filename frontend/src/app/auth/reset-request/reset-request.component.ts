@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -25,7 +25,6 @@ import { SetupService } from '../../core/setup/setup.service';
     FieldComponent,
   ],
   templateUrl: './reset-request.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './reset-request.component.scss',
 })
 export class ResetRequestComponent {

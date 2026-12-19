@@ -1,4 +1,4 @@
-import { Component, computed, input, linkedSignal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, input, linkedSignal } from '@angular/core';
 import { avatarThumbnailUrl } from '../avatar-thumbnail';
 import { IconComponent } from '../icon/icon.component';
 
@@ -14,7 +14,6 @@ import { IconComponent } from '../icon/icon.component';
   imports: [IconComponent],
   templateUrl: './favicon.component.html',
   styleUrl: './favicon.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[style.--favicon-size.px]': 'size()' },
 })
 export class FaviconComponent {
