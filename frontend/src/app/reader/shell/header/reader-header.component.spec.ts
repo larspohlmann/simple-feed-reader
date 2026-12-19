@@ -405,6 +405,65 @@ describe('ReaderHeaderComponent', () => {
       );
     });
 
+    // #3068: a search that arrives without the trigger tap (a selection search,
+    // a reload, Back, an opened link) left its results under a closed bar.
+    it('opens on its own, without taking focus, when the route carries a search', () => {
+      const fixture = create();
+      fixture.componentRef.setInput('searchTerm', 'lock ');
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      const input = element.querySelector('app-search-field input') as HTMLInputElement | null;
+      expect(fixture.componentInstance.searchOpen()).toBe(true);
+      expect(input?.value).toBe('lock ');
+      expect(document.activeElement).not.toBe(input);
+    });
+
+    it('closes again once the route drops the search', () => {
+      const fixture = create();
+      fixture.componentRef.setInput('searchTerm', 'lock ');
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('searchTerm', '');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.searchOpen()).toBe(false);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('[aria-label="Search"]')).not.toBeNull();
+    });
+
+    it('leaves focus where it is when the route drops the search from elsewhere', () => {
+      const fixture = create();
+      fixture.componentRef.setInput('searchTerm', 'lock ');
+      fixture.detectChanges();
+      const outside = document.body.appendChild(document.createElement('button'));
+      outside.focus();
+
+      fixture.componentRef.setInput('searchTerm', '');
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
+
+    it('stays closed for a term the field does not show, as in a saved search', () => {
+      const fixture = create();
+      fixture.componentRef.setInput('searchTerm', 'lock ');
+      fixture.componentRef.setInput('populateSearchTerm', false);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.searchOpen()).toBe(false);
+    });
+
+    it('leaves a route search to the sidebar on a wide layout', () => {
+      layout.isNarrow.set(false);
+      const fixture = create();
+      fixture.componentRef.setInput('searchTerm', 'lock ');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.searchOpen()).toBe(false);
+    });
+
     it('covers the header with the field on click, hiding the brand and account', () => {
       const fixture = create();
       const element = fixture.nativeElement as HTMLElement;

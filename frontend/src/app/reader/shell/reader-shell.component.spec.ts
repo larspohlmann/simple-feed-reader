@@ -814,7 +814,7 @@ describe('ReaderShellComponent', () => {
       const fixture = boot();
       (fixture.componentInstance.screen as unknown as { isWide: () => boolean }).isWide = () =>
         false;
-      // The trigger that sets searchOpen true only ever renders on a narrow
+      // The trigger that opens the search bar only ever renders on a narrow
       // layout (#408): patch isNarrow alongside isWide so the header's own
       // "close on layout growth" effect doesn't immediately undo the line below.
       (fixture.componentInstance.screen as unknown as { isNarrow: () => boolean }).isNarrow = () =>
@@ -822,7 +822,7 @@ describe('ReaderShellComponent', () => {
       const header = fixture.debugElement.query(By.directive(ReaderHeaderComponent))
         .componentInstance as ReaderHeaderComponent;
 
-      header.searchOpen.set(true);
+      header.openSearch();
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(false);
 
@@ -851,11 +851,11 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(true);
 
-      header.searchOpen.set(true);
+      header.openSearch();
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(false);
 
-      header.searchOpen.set(false);
+      header.closeSearch();
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(true);
     });
@@ -879,11 +879,11 @@ describe('ReaderShellComponent', () => {
       expect(fixture.componentInstance.headerHidden()).toBe(true);
 
       fixture.componentInstance.setSidebarOpen(true);
-      header.searchOpen.set(true);
+      header.openSearch();
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(false);
 
-      header.searchOpen.set(false);
+      header.closeSearch();
       fixture.detectChanges();
       // The drawer is still open — the header must not retract under it.
       expect(fixture.componentInstance.headerHidden()).toBe(false);
@@ -907,7 +907,7 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(true);
 
-      header.searchOpen.set(true);
+      header.openSearch();
       fixture.componentInstance.setSidebarOpen(true);
       fixture.detectChanges();
       expect(fixture.componentInstance.headerHidden()).toBe(false);
