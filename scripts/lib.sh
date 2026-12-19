@@ -337,7 +337,8 @@ SEARCH_REINDEX_MARKER=/meili_data/search-reindex-pending
 # Meilisearch refuses to open an index a different minor version wrote
 # (VersionMismatch, #3080). Takes the compose function; when the volume holds
 # such an index it prints `<index minor> <image minor>` and succeeds. A failed
-# read is an empty volume, not an error.
+# read (a docker error, an image not pulled) counts as no index: `up` then starts
+# the new image on an old index, search falls back to the database, the next run recovers.
 search_index_outdated() {
   local compose_command=$1 image index_version image_minor index_minor
   image=$("${compose_command}" config --images meilisearch 2>/dev/null) || return 1

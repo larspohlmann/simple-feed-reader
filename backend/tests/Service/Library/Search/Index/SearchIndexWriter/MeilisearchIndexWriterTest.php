@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Search\Index\SearchIndexWriter;
 
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
+use App\Service\Library\Search\Exception\SearchIndexQueueStuckException;
 use App\Service\Library\Search\Index\MeilisearchRequests;
 use App\Service\Library\Search\Index\Model\IndexedEntryModel;
 use App\Service\Library\Search\Index\SearchIndexWriter\MeilisearchIndexWriter;
@@ -242,7 +243,7 @@ final class MeilisearchIndexWriterTest extends TestCase
         try {
             $this->index($client)->awaitQueuedWrites();
             self::fail('A queue that never drains must not be awaited forever.');
-        } catch (SearchEngineUnavailableException) {
+        } catch (SearchIndexQueueStuckException) {
             self::assertSame(7200, $this->clock->now()->getTimestamp() - $startedAt->getTimestamp());
         }
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Library\Search\Index\SearchIndexWriter;
 
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
+use App\Service\Library\Search\Exception\SearchIndexQueueStuckException;
 use App\Service\Library\Search\Index\MeilisearchRequests;
 use App\Service\Library\Search\Index\Model\IndexedEntryModel;
 use App\Service\Library\Search\SearchEngineCapability;
@@ -19,7 +20,7 @@ final readonly class MeilisearchIndexWriter implements SearchIndexWriterInterfac
 {
     private const int QUEUE_POLL_SECONDS = 5;
 
-    /** Far above the ~12 minutes a 1M-entry rebuild needs to enqueue: a queue still busy after this is stuck. */
+    /** Far above a measured full rebuild (172k entries in 4.5 min, #3080); a queue still busy after this is stuck. */
     private const int QUEUE_WAIT_LIMIT_SECONDS = 7200;
 
     /**
@@ -97,7 +98,7 @@ final readonly class MeilisearchIndexWriter implements SearchIndexWriterInterfac
         $deadline = $this->clock->now()->modify(sprintf('+%d seconds', self::QUEUE_WAIT_LIMIT_SECONDS));
         while ($this->countQueuedWrites() > 0) {
             if ($this->clock->now() >= $deadline) {
-                throw new SearchEngineUnavailableException(sprintf(
+                throw new SearchIndexQueueStuckException(sprintf(
                     'The search engine still had writes queued after %d seconds.',
                     self::QUEUE_WAIT_LIMIT_SECONDS,
                 ));

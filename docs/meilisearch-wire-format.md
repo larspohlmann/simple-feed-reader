@@ -6,7 +6,11 @@ Facts about Meilisearch's HTTP API that `MeilisearchIndexReader`,
 instance rather than taken from upstream documentation. These are
 **measurements against Meilisearch v1.13**, not quotations from the
 Meilisearch docs — re-measure before trusting any of this against a
-different version.
+different version. On v1.60.2 (#3080) three things were re-checked: compaction
+and its ordering (it runs ahead of document tasks queued earlier, hence the
+rebuild's wait before it), the `/tasks` total (including `total: 0` with HTTP
+200 for an index that does not exist), and phrase search. The rest remains the
+v1.13 measurement.
 
 ## 1. Document writes must pass `?primaryKey=id` explicitly
 
@@ -61,10 +65,10 @@ The only way to know a write actually landed is to poll `GET
 (`EntryIndexer`) is a side effect of storing an entry and already has a
 durable source of truth to repair from — `app:search:reindex` — so it must
 not turn a refresh into a wait loop over the search engine's queue.
-`app:search:reindex` reports only that every batch was **accepted**, not
-that indexing has finished, for the same reason: growing the adapter a
-reindex-only polling path would duplicate the one class that knows this
-wire format behind a second, less-trusted path.
+The rebuild (`SearchIndexRebuild`) does wait: `awaitQueuedWrites()` polls the
+index's task count until its queue has drained, then the rebuild compacts. It
+does not check the status of individual tasks, only that none is left queued or
+processing.
 
 ## 3. `GET /indexes/{uid}/stats` is stale — never use it to verify a write
 

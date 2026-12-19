@@ -40,9 +40,16 @@ it. After pointing an existing install at a search engine for the first
 time, the index is empty until you run it once:
 `docker compose exec php bin/console app:search:reindex`.
 After pulling a commit that changes the Meilisearch version, the new engine
-cannot open the old index and search falls back to the database: run
-`./scripts/update.sh --ref <branch>` (or clear the `meili-data` volume and run
-`app:search:reindex`) to rebuild it.
+cannot open the old index and search falls back to the database; the
+meilisearch container restarts, with a version mismatch error in its logs. Run
+`./scripts/update.sh --ref <branch>` to rebuild it, or clear the volume by hand:
+
+```bash
+docker compose rm -sf meilisearch
+docker volume rm simple-feed-reader_meili-data
+docker compose up -d meilisearch
+docker compose exec php bin/console app:search:reindex
+```
 
 > ### ⚠️ The worker touches your development data
 >
