@@ -27,6 +27,8 @@ const SELECTION_PARAM_NAMES = [
   'q',
   'window',
   'label',
+  'fromEntry',
+  'fromLink',
 ] as const;
 
 type SelectionParamName = (typeof SELECTION_PARAM_NAMES)[number];
