@@ -4,50 +4,59 @@ import { Selection } from '../query/query';
 import { ReaderRouteState } from '../shell/reader-route-state.service';
 import { TrendingBuiltAt } from './trending-built-at';
 import { TrendingUnreadStore } from './trending-unread.store';
-import { STORY_UNREAD, provideStoryUnread } from './story-unread';
+import { TRENDING_CARD_CONTEXT, provideTrendingCardContext } from './trending-card-context';
 
-describe('provideStoryUnread (#3104)', () => {
+describe('provideTrendingCardContext (#3104)', () => {
   const selection = signal<Selection>({ kind: 'trending', window: 'day' } as Selection);
   const load = jest.fn();
+  const leave = jest.fn();
+
+  const context = () => TestBed.inject(TRENDING_CARD_CONTEXT);
 
   beforeEach(() => {
     load.mockClear();
+    leave.mockClear();
     selection.set({ kind: 'trending', window: 'day' } as Selection);
     TestBed.configureTestingModule({
       providers: [
-        provideStoryUnread(),
+        provideTrendingCardContext(),
         { provide: ReaderRouteState, useValue: { selection } },
-        { provide: TrendingUnreadStore, useValue: { load, countUnread: () => 0 } },
+        { provide: TrendingUnreadStore, useValue: { load, leave, countUnread: () => 0 } },
       ],
     });
-    TestBed.inject(STORY_UNREAD);
+    context();
     TestBed.tick();
   });
 
-  it('loads the counts for the Trending window on screen', () => {
+  it('names the window of the Trending list on screen, and loads its counts', () => {
+    expect(context().window()).toBe('day');
     expect(load).toHaveBeenCalledWith('day');
   });
 
-  it('loads them again when the reader switches window', () => {
+  it('loads the counts again when the reader switches window', () => {
     selection.set({ kind: 'trending', window: 'week' } as Selection);
     TestBed.tick();
 
     expect(load).toHaveBeenLastCalledWith('week');
   });
 
-  it('loads them again once the window on screen is rebuilt', () => {
+  it('loads them again once the window on screen is rebuilt, and not for the same build twice', () => {
     load.mockClear();
     TestBed.inject(TrendingBuiltAt).record('day', '2026-12-19T12:00:00+00:00');
     TestBed.tick();
-
-    expect(load).toHaveBeenCalledWith('day');
-  });
-
-  it('asks nothing while the list on screen is not Trending', () => {
-    load.mockClear();
-    selection.set({ kind: 'all', unread: false } as Selection);
+    TestBed.inject(TrendingBuiltAt).record('day', '2026-12-19T12:00:00+00:00');
     TestBed.tick();
 
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('names no window, and leaves the counts, off the Trending list', () => {
+    load.mockClear();
+    selection.set({ kind: 'trending-story', id: 4 } as unknown as Selection);
+    TestBed.tick();
+
+    expect(context().window()).toBeNull();
+    expect(leave).toHaveBeenCalled();
     expect(load).not.toHaveBeenCalled();
   });
 });

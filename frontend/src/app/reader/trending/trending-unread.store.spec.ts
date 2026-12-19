@@ -80,6 +80,20 @@ describe('TrendingUnreadStore (#3104)', () => {
     expect(store.countUnread(3)).toBe(0);
   });
 
+  it('collects no reads and asks no recount once the reader leaves the Trending list', () => {
+    const unread = jest.fn(() => of(reply({ 3: [31, 32] })));
+    const store = setup(unread);
+    store.load('day');
+
+    store.leave();
+    store.markEntryRead(31);
+    store.recountUnread();
+
+    expect(unread).toHaveBeenCalledTimes(1);
+    store.load('day');
+    expect(store.countUnread(3)).toBe(2);
+  });
+
   it('asks nothing on a recount before any window has loaded', () => {
     const unread = jest.fn(() => of(reply({})));
     setup(unread).recountUnread();

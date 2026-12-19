@@ -83,7 +83,7 @@ final class TrendingStoriesTest extends DbTestCase
             $stories[0]->story->outletCount,
             'a post without a story card is no source',
         );
-        self::assertFalse($stories[0]->readerState->viewed);
+        self::assertFalse($stories[0]->viewed);
     }
 
     public function testWithoutAPictureTheNewestArticleLeads(): void
@@ -447,7 +447,7 @@ final class TrendingStoriesTest extends DbTestCase
         );
         $this->markViewed($this->reader, $post);
 
-        self::assertTrue($this->storiesFor(TrendingWindow::Day)[0]->readerState->viewed);
+        self::assertTrue($this->storiesFor(TrendingWindow::Day)[0]->viewed);
     }
 
     public function testAnotherReadersViewDoesNotCount(): void
@@ -464,7 +464,7 @@ final class TrendingStoriesTest extends DbTestCase
         );
         $this->markViewed($this->user('someone-else@example.com'), $opened);
 
-        self::assertFalse($this->storiesFor(TrendingWindow::Day)[0]->readerState->viewed);
+        self::assertFalse($this->storiesFor(TrendingWindow::Day)[0]->viewed);
     }
 
     public function testTheWeekNeedsFiveOfTheReadersFeedsAndShowsNoDayStory(): void

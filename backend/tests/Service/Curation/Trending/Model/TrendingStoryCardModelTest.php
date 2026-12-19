@@ -17,7 +17,6 @@ use App\Service\Curation\Trending\Model\ShownRowModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryLifespanModel;
-use App\Service\Curation\Trending\Model\StoryReaderStateModel;
 use App\Service\Curation\Trending\Model\TrendingStoryCardModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
@@ -138,9 +137,8 @@ final class TrendingStoryCardModelTest extends DbTestCase
         $lifespan = self::lifespan();
         $ranked = (new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), $lifespan))
             ->headed(new StoryHeadingModel('Hafenstreik', 'Die Arbeit ruht.'));
-        $following = new StoryReaderStateModel(false, true);
 
-        $face = TrendingStoryCardModel::fromRows([$post, $article], $ranked, $following)->face();
+        $face = TrendingStoryCardModel::fromRows([$post, $article], $ranked, false, true)->face();
 
         self::assertSame(7, $face->storyId);
         self::assertSame('Hafenstreik', $face->heading->title);
@@ -162,7 +160,8 @@ final class TrendingStoryCardModelTest extends DbTestCase
                 new \DateTimeImmutable('2031-05-14 10:00:00'),
                 self::lifespan(),
             ),
-            new StoryReaderStateModel(false, false),
+            false,
+            false,
         );
     }
 

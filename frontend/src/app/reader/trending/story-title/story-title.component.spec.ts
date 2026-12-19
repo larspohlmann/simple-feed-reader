@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { aStory } from '../../../../testing/entry-testing';
@@ -7,6 +7,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { SelectionKind } from '../../query/query';
 import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { STORY_ICON } from '../story';
+import { TRENDING_CARD_CONTEXT } from '../trending-card-context';
 import { StoryTitleComponent } from './story-title.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
@@ -28,6 +29,14 @@ function mountStory(
       ...provideConnectivityForTest(),
       provideRouter([{ path: 'trending/stories/:story', component: StoryListStubComponent }]),
       ...provideStoryActions(kind),
+      ...(window === null
+        ? []
+        : [
+            {
+              provide: TRENDING_CARD_CONTEXT,
+              useValue: { window: signal(window), countUnread: () => 0 },
+            },
+          ]),
     ],
   });
   const fixture = TestBed.createComponent(StoryTitleComponent);
@@ -35,7 +44,6 @@ function mountStory(
   fixture.componentRef.setInput('linked', linked);
   fixture.componentRef.setInput('rising', rising);
   fixture.componentRef.setInput('unreadCount', unreadCount);
-  fixture.componentRef.setInput('window', window);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -56,11 +64,11 @@ describe('the window its counts cover (#3104)', () => {
   const windowLabel = (element: HTMLElement) =>
     element.querySelector('app-story-source-count .window')?.textContent?.trim() ?? null;
 
-  it('names the window it is handed before its counts', () => {
+  it("names the Trending list's window before its counts", () => {
     expect(windowLabel(mountStory(aStory(), 'trending', { window: 'week' }))).toBe('Last 7 days:');
   });
 
-  it("names none when handed no window, as on the story's own page", () => {
+  it("names none off the Trending list, as on the story's own page", () => {
     expect(windowLabel(mountStory(aStory()))).toBeNull();
   });
 });

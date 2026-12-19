@@ -1,10 +1,10 @@
-import { Provider } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testing';
 import { MagazineBlockComponent } from './magazine-block.component';
-import { STORY_UNREAD } from '../../trending/story-unread';
+import { TRENDING_CARD_CONTEXT } from '../../trending/trending-card-context';
 import { ENTRY_KINDS, EntryKind, MagazineBlock } from './magazine-block';
 import { EntryDto } from '../../models';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
@@ -117,7 +117,10 @@ describe('MagazineBlockComponent', () => {
     });
 
     it("shows the story's unread count where the reader shell keeps one (#3104)", () => {
-      const unread = { provide: STORY_UNREAD, useValue: { countUnread: () => 4 } };
+      const unread = {
+        provide: TRENDING_CARD_CONTEXT,
+        useValue: { window: signal('day'), countUnread: () => 4 },
+      };
 
       const title = mount(storyBlock('hero'), [unread]).querySelector('app-story-title');
 

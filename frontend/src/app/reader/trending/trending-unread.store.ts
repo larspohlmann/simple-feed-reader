@@ -19,10 +19,7 @@ export class TrendingUnreadStore {
   private loadedWindow: TrendingWindow | null = null;
 
   constructor() {
-    onIdentityChange(() => {
-      this.loads.forget();
-      this.loadedWindow = null;
-    });
+    onIdentityChange(() => this.leave());
   }
 
   countUnread(storyId: number): number {
@@ -41,13 +38,19 @@ export class TrendingUnreadStore {
     });
   }
 
-  /** After a read the server saved, which moves nothing while no Trending window has loaded. */
+  /** Off the Trending list nothing shows the counts: no recount asks, and the next visit loads afresh. */
+  leave(): void {
+    this.loads.forget();
+    this.loadedWindow = null;
+  }
+
+  /** After a read the server saved; nothing while the Trending list is not on screen. */
   recountUnread(): void {
     if (this.loadedWindow !== null) this.load(this.loadedWindow);
   }
 
   markEntryRead(entryId: number): void {
-    this.readSinceLoad.mark(entryId);
+    if (this.loadedWindow !== null) this.readSinceLoad.mark(entryId);
   }
 
   markEntryUnread(entryId: number): void {

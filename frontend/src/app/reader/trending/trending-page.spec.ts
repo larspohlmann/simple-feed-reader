@@ -10,12 +10,4 @@ describe('trendingPage', () => {
       nextCursor: null,
     });
   });
-
-  it("names each story's counts by the page's window (#3104)", () => {
-    const stories = [aStory({ id: 4, window: 'day' }), aStory({ id: 2, window: 'day' })];
-
-    const items = trendingPage({ window: 'week', builtAt: null, stories }).items;
-
-    expect(items.map((story) => (story as { window: string }).window)).toEqual(['week', 'week']);
-  });
 });

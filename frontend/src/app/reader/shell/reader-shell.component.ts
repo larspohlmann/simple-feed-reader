@@ -23,7 +23,7 @@ import { ArticleLayers } from './article-layers.service';
 import { ListHeading } from './list-heading.service';
 import { EntryStateActions } from './entry-state-actions.service';
 import { provideTrendingStoryActions } from '../trending/story-actions/story-actions';
-import { provideStoryUnread } from '../trending/story-unread';
+import { provideTrendingCardContext } from '../trending/trending-card-context';
 import { MarkReadActions } from './mark-read-actions.service';
 import { ReaderOnboarding } from './reader-onboarding.service';
 import { PasskeyFirstBootOffer } from './passkey-first-boot-offer.service';
@@ -137,7 +137,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     ListHeading,
     EntryStateActions,
     ...provideTrendingStoryActions(),
-    provideStoryUnread(),
+    provideTrendingCardContext(),
     MarkReadActions,
     ReaderOnboarding,
     PasskeyFirstBootOffer,

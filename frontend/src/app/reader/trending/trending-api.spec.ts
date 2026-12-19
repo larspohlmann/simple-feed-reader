@@ -33,7 +33,7 @@ describe('TrendingApi (#2017)', () => {
     expect(request.request.params.get('window')).toBe('week');
     request.flush({ window: 'week', builtAt: null, stories: [aStory({ id: 9 })] });
 
-    expect(page).toEqual({ items: [aStory({ id: 9, window: 'week' })], nextCursor: null });
+    expect(page).toEqual({ items: [aStory({ id: 9 })], nextCursor: null });
   });
 
   it("reads the 24h tab's story count from its own endpoint (#3075)", () => {

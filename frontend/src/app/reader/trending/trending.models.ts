@@ -35,12 +35,7 @@ export interface TrendingStoryDto extends StoryCard {
   /** Gaining sources fast (#2906); the list orders it first. */
   rising: boolean;
   articles: StoryArticleDto[];
-  /** The window the card's counts cover (#3104), the page's own. */
-  window: TrendingWindow;
 }
-
-/** A Trending story as `GET /api/trending` lists it; the page names the window once for all of them. */
-export type TrendingStoryWire = Omit<TrendingStoryDto, 'window'>;
 
 /** A story's counts as its card shows them. */
 export type StorySources = Pick<StoryCard, 'outletCount' | 'shareCount'>;

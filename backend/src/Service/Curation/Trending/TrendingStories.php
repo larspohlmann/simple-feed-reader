@@ -15,7 +15,6 @@ use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ShownEntriesModel;
 use App\Service\Curation\Trending\Model\ShownRowModel;
-use App\Service\Curation\Trending\Model\StoryReaderStateModel;
 use App\Service\Curation\Trending\Model\TrendingPageModel;
 use App\Service\Curation\Trending\Pass\StoryCardSource;
 use App\Service\Library\EntryList\EntryListRowEnricher;
@@ -76,26 +75,10 @@ final readonly class TrendingStories
         return new StoryCardSource(
             $shown->entryIdsByStory(),
             $this->rowsByEntryId($userId, $shown),
-            $this->readerStatesByStory($userId, $window, $storyIds),
+            array_flip($this->stories->viewedStoryIds($userId, $window, $storyIds)),
+            array_flip($this->follows->followedStoryIds($userId, $storyIds)),
             $this->stories->findHeadings($storyIds),
         );
-    }
-
-    /**
-     * @param list<int> $storyIds
-     *
-     * @return array<int, StoryReaderStateModel>
-     */
-    private function readerStatesByStory(int $userId, TrendingWindow $window, array $storyIds): array
-    {
-        $viewed = array_flip($this->stories->viewedStoryIds($userId, $window, $storyIds));
-        $followed = array_flip($this->follows->followedStoryIds($userId, $storyIds));
-        $states = [];
-        foreach ($storyIds as $storyId) {
-            $states[$storyId] = new StoryReaderStateModel(isset($viewed[$storyId]), isset($followed[$storyId]));
-        }
-
-        return $states;
     }
 
     /**

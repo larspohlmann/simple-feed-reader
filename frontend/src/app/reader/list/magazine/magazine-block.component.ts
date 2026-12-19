@@ -13,7 +13,7 @@ import { EntryThreadComponent } from './blocks/entry-thread/entry-thread.compone
 import { EntryMediaComponent } from './blocks/entry-media/entry-media.component';
 import { EntryQuotingComponent } from './blocks/entry-quoting/entry-quoting.component';
 import { STORY_CONTEXT } from '../../trending/story-context';
-import { STORY_UNREAD } from '../../trending/story-unread';
+import { TRENDING_CARD_CONTEXT } from '../../trending/trending-card-context';
 import { TrendingStoryDto } from '../../trending/trending.models';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
 import { SourceGroupComponent } from './source-group.component';
@@ -49,7 +49,7 @@ export class MagazineBlockComponent {
   /** Feed tags keyed by subscription id, used to render each entry's tag pills. */
   readonly feedTags = input<Map<number, SubscriptionTagDto[]>>(new Map());
 
-  private readonly storyUnread = inject(STORY_UNREAD, { optional: true });
+  private readonly cardContext = inject(TRENDING_CARD_CONTEXT, { optional: true });
 
   readonly story = computed<TrendingStoryDto | null>(() => {
     const block = this.block();
@@ -57,7 +57,7 @@ export class MagazineBlockComponent {
   });
 
   protected unreadCountOf(storyId: number): number {
-    return this.storyUnread?.countUnread(storyId) ?? 0;
+    return this.cardContext?.countUnread(storyId) ?? 0;
   }
 
   protected tagsFor(subscriptionId: number): SubscriptionTagDto[] {
