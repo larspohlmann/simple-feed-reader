@@ -1,0 +1,5 @@
+<app-article-page
+  [fullscreen]="fullscreen()"
+  [backLabel]="backLabelKeys[returnsTo()] | transloco"
+  (back)="back.emit()"
+/>
