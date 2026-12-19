@@ -323,6 +323,53 @@ refresh_images() {
   return "${status}"
 }
 
+# MAJOR.MINOR out of `1.13.3` or `getmeili/meilisearch:v1.60.2`; nothing when
+# the text holds no version.
+meilisearch_minor_version() {
+  local version
+  version=$(printf '%s\n' "$1" | grep -oE '[0-9]+\.[0-9]+' | head -n 1) || true
+  printf '%s' "${version}"
+}
+
+# Meilisearch refuses to open an index a different minor version wrote
+# (VersionMismatch, #3080). Takes the compose function; succeeds when the
+# volume holds such an index. A failed read is an empty volume, not an error.
+search_index_outdated() {
+  local compose_command=$1 image index_version image_minor index_minor
+  image=$("${compose_command}" config --images meilisearch 2>/dev/null) || return 1
+  index_version=$("${compose_command}" run --rm --no-deps -T --entrypoint cat \
+    meilisearch /meili_data/data.ms/VERSION 2>/dev/null) || return 1
+  image_minor=$(meilisearch_minor_version "${image}")
+  index_minor=$(meilisearch_minor_version "${index_version}")
+  [ -n "${image_minor}" ] && [ -n "${index_minor}" ] || return 1
+  [ "${image_minor}" != "${index_minor}" ]
+}
+
+# The index is derived from the database, so an outdated one is deleted and
+# rebuilt by rebuild_search_index instead of migrated in place. Takes the
+# compose function; returns 1 and touches nothing when the index can be opened.
+clear_outdated_search_index() {
+  local compose_command=$1
+  search_index_outdated "${compose_command}" || return 1
+  "${compose_command}" rm -sf meilisearch
+  "${compose_command}" run --rm --no-deps -T --entrypoint rm \
+    meilisearch -rf /meili_data/data.ms
+  say 'Cleared the search index: the new Meilisearch cannot open one written by an older version.'
+  return 0
+}
+
+# Fills the index from the database. A failure never stops the start: search
+# answers from the database until the command is rerun. Takes the compose
+# function, then the exec arguments for the php service.
+rebuild_search_index() {
+  local compose_command=$1
+  shift
+  run_step 'Rebuilding the search index' \
+    "${compose_command}" exec -T "$@" php bin/console app:search:reindex \
+    || warn 'The search index was not rebuilt; search answers from the database until app:search:reindex is rerun (docker compose exec php bin/console app:search:reindex).'
+  return 0
+}
+
 # A release checkout pulls the php and web images published to GHCR (#1752);
 # anything else, or a failed pull, refreshes the bases and leaves the build to
 # `up`. Exports APP_IMAGE_TAG for compose, sets PROD_BUILD_OPTION for `up`.
