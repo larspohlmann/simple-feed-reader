@@ -3107,6 +3107,8 @@ describe('ReaderShellComponent', () => {
             q: null,
             window: null,
             label: null,
+            fromEntry: null,
+            fromLink: null,
           },
         }),
       );

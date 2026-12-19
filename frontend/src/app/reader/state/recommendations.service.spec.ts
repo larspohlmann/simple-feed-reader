@@ -140,6 +140,8 @@ describe('RecommendationsService', () => {
         q: null,
         window: null,
         label: null,
+        fromEntry: null,
+        fromLink: null,
       },
     });
   });

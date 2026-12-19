@@ -36,7 +36,7 @@ import { ListReload } from './list-reload.service';
 import { PageArticleSwap } from './page-article-swap.service';
 import { OpenLinkTitle } from './open-link-title';
 import { ReaderTabTitle } from './reader-tab-title.service';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
@@ -53,7 +53,7 @@ import { ReadingLayoutService } from '../reading-layout.service';
 import { LayoutService } from '../layout.service';
 import { SidebarVisibilityService } from './sidebar-visibility.service';
 import { searchTermOf, selectedTagIdOf, trendingWindowOf } from '../query/query';
-import { entryChangeParams } from '../query/link-param';
+import { SearchNavigation } from '../query/search-navigation.service';
 import { ListOrderService } from '../list/list-order.service';
 import { ListPreferences } from '../list/list-preferences.service';
 import { ListScrollReset } from '../scroll/list-scroll-reset';
@@ -149,7 +149,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   ],
 })
 export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly router = inject(Router);
+  private readonly searchNavigation = inject(SearchNavigation);
   protected readonly auth = inject(AuthService);
   private readonly hostRef = inject(ElementRef<HTMLElement>);
   private readonly zone = inject(NgZone);
@@ -378,11 +378,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
     this.listPreferences.setUnreadOnly(this.selection(), unreadOnly);
   }
 
-  // Preserve the underlying list so clearing a direct search returns to it.
   onSearch(term: string): void {
-    void this.router.navigate(['/'], {
-      queryParams: { q: term || null, ...entryChangeParams(null) },
-      queryParamsHandling: 'merge',
-    });
+    this.searchNavigation.search(term);
   }
 }

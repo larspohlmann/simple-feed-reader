@@ -214,6 +214,8 @@ describe('selectionQueryParams', () => {
         'tag',
         'view',
         'window',
+        'fromEntry',
+        'fromLink',
       ].sort(),
     );
   });
@@ -230,6 +232,8 @@ describe('selectionQueryParams', () => {
       q: null,
       window: null,
       label: null,
+      fromEntry: null,
+      fromLink: null,
     });
   });
   it('keeps only the params the caller set, nulling the rest', () => {
@@ -245,6 +249,8 @@ describe('selectionQueryParams', () => {
       q: null,
       window: null,
       label: null,
+      fromEntry: null,
+      fromLink: null,
     });
     expect(selectionQueryParams({ subscription: 7 })).toEqual({
       view: null,
@@ -258,6 +264,8 @@ describe('selectionQueryParams', () => {
       q: null,
       window: null,
       label: null,
+      fromEntry: null,
+      fromLink: null,
     });
     expect(selectionQueryParams({ view: 'favorites' })).toEqual({
       view: 'favorites',
@@ -271,6 +279,14 @@ describe('selectionQueryParams', () => {
       q: null,
       window: null,
       label: null,
+      fromEntry: null,
+      fromLink: null,
+    });
+  });
+  it('drops the way back to an article when another list is picked', () => {
+    expect(selectionQueryParams({ view: 'all' })).toMatchObject({
+      fromEntry: null,
+      fromLink: null,
     });
   });
   it('clears q along with everything else when nothing is set', () => {
@@ -286,6 +302,8 @@ describe('selectionQueryParams', () => {
       q: null,
       window: null,
       label: null,
+      fromEntry: null,
+      fromLink: null,
     });
   });
   // The results are cached so that a [queryParams] binding — one per sidebar
@@ -327,6 +345,8 @@ describe('selectionQueryParams', () => {
         q: null,
         window: null,
         label: null,
+        fromEntry: null,
+        fromLink: null,
       });
     });
   });
@@ -344,6 +364,8 @@ describe('selectionQueryParams', () => {
       q: 'angular',
       window: null,
       label: null,
+      fromEntry: null,
+      fromLink: null,
     });
   });
 });

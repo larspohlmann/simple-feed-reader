@@ -20,7 +20,7 @@ import { MENU_VIEWPORT_MARGIN } from '../../../shared/menu-keys';
 import { KeepSelectionDirective } from '../../../shared/keep-selection/keep-selection.directive';
 import { LayoutService } from '../../layout.service';
 import { ArticleSelection } from './article-selection.service';
-import { SelectedQuote } from './selected-quote';
+import { SelectionOffer } from './selection-offer';
 import { SelectionActionsComponent } from './selection-actions.component';
 import { injectOffline } from '../../../offline/connectivity.service';
 
@@ -59,15 +59,15 @@ export class SelectionShareComponent {
   protected readonly viewportMargin = MENU_VIEWPORT_MARGIN;
   /** A press may collapse the selection before its click; the bar stays for that click. */
   protected readonly pressing = signal(false);
-  protected readonly barQuote = computed(
-    (): SelectedQuote | null =>
-      this.selection.quote() ?? (this.pressing() ? this.selection.remembered() : null),
+  protected readonly offer = this.selection.offer;
+  protected readonly barOffer = computed(
+    (): SelectionOffer | null =>
+      this.offer() ?? (this.pressing() ? this.selection.rememberedOffer() : null),
   );
-  private readonly hasQuote = computed(() => this.selection.quote() !== null);
   protected readonly bubbleOrigin = computed((): FlexibleConnectedPositionStrategyOrigin | null => {
     this.scrolls();
     const range = this.selection.range();
-    if (this.selection.quote() === null || range === null) return null;
+    if (this.offer() === null || range === null) return null;
     const lines = range.getClientRects();
     const last = lines.item(lines.length - 1);
     if (last === null || !onScreen(last)) return null;
@@ -76,7 +76,7 @@ export class SelectionShareComponent {
 
   constructor() {
     effect((onCleanup) => {
-      if (this.coarse() || !this.hasQuote()) return;
+      if (this.coarse() || this.offer() === null) return;
       const scrolling = this.zone.runOutsideAngular(() =>
         fromEvent(this.document, 'scroll', { capture: true, passive: true })
           .pipe(auditTime(0, animationFrameScheduler))
