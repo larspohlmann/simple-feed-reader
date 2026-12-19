@@ -1,10 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import {
   DestroyRef,
-  ElementRef,
   Injectable,
   NgZone,
-  Signal,
   computed,
   effect,
   inject,
@@ -17,6 +15,7 @@ import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { debounceTime, fromEvent } from 'rxjs';
 import { SelectedQuote } from './selected-quote';
 import { SelectionOffer } from './selection-offer';
+import { SelectionRegionKind } from './selection-region-kind';
 import { SEARCH_MAX_WORDS, parseSelectionSearch } from './selection-search';
 import { readSearchText, selectionText, wordsOf } from './selection-text';
 
@@ -29,9 +28,15 @@ interface LiveSelection {
   range: Range;
 }
 
+interface RegionSelection {
+  range: Range;
+  kind: SelectionRegionKind;
+}
+
 /**
- * The reader's selection inside the article body, as a quote to share. `remembered` outlives a collapse — a tap on a
- * phone collapses the selection before the share it starts — until another selection or another article ends it.
+ * The reader's selection inside one of the article page's regions, as a quote to share. `remembered` outlives a
+ * collapse — a tap on a phone collapses the selection before the share it starts — until another selection or another
+ * article ends it.
  */
 @Injectable()
 export class ArticleSelection {
@@ -43,7 +48,7 @@ export class ArticleSelection {
   private readonly page = inject(ARTICLE_PAGE_SOURCE);
   private readonly covered = injectCovered();
   private readonly shown = computed(() => (this.covered() ? null : this.live()));
-  private body: Signal<ElementRef<HTMLElement> | undefined> | null = null;
+  private readonly regions = new Map<HTMLElement, SelectionRegionKind>();
 
   readonly offer = computed(() => this.shown()?.offer ?? null);
   readonly rememberedOffer = this.keptOffer.asReadonly();
@@ -58,13 +63,20 @@ export class ArticleSelection {
     });
   }
 
-  connect(body: Signal<ElementRef<HTMLElement> | undefined>): void {
-    this.body = body;
+  connect(): void {
     this.zone.runOutsideAngular(() =>
       fromEvent(this.document, 'selectionchange')
         .pipe(debounceTime(SELECTION_SETTLE_MS), takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.read()),
     );
+  }
+
+  addRegion(element: HTMLElement, kind: SelectionRegionKind): void {
+    this.regions.set(element, kind);
+  }
+
+  removeRegion(element: HTMLElement): void {
+    this.regions.delete(element);
   }
 
   /** On a phone the native selection callout floats over whatever the quote opens; collapsing drops it. */
@@ -73,39 +85,42 @@ export class ArticleSelection {
   }
 
   private read(): void {
-    const range = this.rangeInBody();
-    if (range === null) {
+    const selected = this.selectionInRegion();
+    if (selected === null) {
       this.live.set(null);
       return;
     }
-    const offer = this.offerIn(range);
-    this.live.set(offer && { offer, range: range.cloneRange() });
+    const offer = this.offerIn(selected);
+    this.live.set(offer && { offer, range: selected.range.cloneRange() });
     this.keptOffer.set(offer);
   }
 
-  private offerIn(range: Range): SelectionOffer | null {
+  private offerIn({ range, kind }: RegionSelection): SelectionOffer | null {
     const { text, singleBlock } = selectionText(range);
     const words = wordsOf(text).length;
-    const quote = this.quoteIn(text, words, singleBlock);
+    const quote = this.quoteIn(text, words, singleBlock && kind === 'page');
     const search = words <= SEARCH_MAX_WORDS ? parseSelectionSearch(readSearchText(range)) : null;
     return quote || search ? { quote, search } : null;
   }
 
-  private rangeInBody(): Range | null {
+  private selectionInRegion(): RegionSelection | null {
     const selection = this.document.getSelection();
     if (selection === null || selection.isCollapsed || selection.rangeCount === 0) return null;
     const range = selection.getRangeAt(0);
-    return this.inBody(range) ? range : null;
+    const kind = this.findRegionKind(range.commonAncestorContainer);
+    return kind === null ? null : { range, kind };
   }
 
-  private inBody(range: Range): boolean {
-    const body = this.body?.()?.nativeElement;
-    return body !== undefined && body.contains(range.commonAncestorContainer);
+  private findRegionKind(node: Node): SelectionRegionKind | null {
+    for (const [element, kind] of this.regions) {
+      if (element.contains(node)) return kind;
+    }
+    return null;
   }
 
-  private quoteIn(text: string, words: number, singleBlock: boolean): SelectedQuote | null {
+  private quoteIn(text: string, words: number, anchorable: boolean): SelectedQuote | null {
     if (words < QUOTE_MIN_WORDS) return null;
-    return { text, words, anchorable: singleBlock && !this.page.socialPost() };
+    return { text, words, anchorable: anchorable && !this.page.socialPost() };
   }
 
   private forget(): void {

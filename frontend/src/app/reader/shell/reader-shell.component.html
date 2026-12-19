@@ -197,6 +197,7 @@
           [loading]="routeList.entries.loading() || !listPreferences.ready()"
           [mutating]="routeList.entries.mutating()"
           [busy]="savedSearch.saving()"
+          [editingSearch]="searchNavigation.editingSearch()"
           [loadingMore]="routeList.entries.loadingMore()"
           [error]="routeList.entries.error()"
           [hasMore]="heading.hasMore()"

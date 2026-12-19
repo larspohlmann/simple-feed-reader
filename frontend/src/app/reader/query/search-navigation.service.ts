@@ -1,6 +1,9 @@
-import { Injectable, inject } from '@angular/core';
-import { ParamMap, Params, Router } from '@angular/router';
+import { Injectable, inject, signal } from '@angular/core';
+import { NavigationExtras, NavigationStart, ParamMap, Params, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { entryChangeParams } from './link-param';
+
+const SEARCH_EDIT = 'searchEdit';
 
 /** Opens and closes the search. A search started from an article keeps the way back to it in the URL
  *  (`fromEntry`/`fromLink`), so closing the search reopens that article even after a resume-reload. */
@@ -8,9 +11,25 @@ import { entryChangeParams } from './link-param';
 export class SearchNavigation {
   private readonly router = inject(Router);
 
+  private readonly editing = signal(false);
+  /** Whether the last navigation changed the term of the search shown; it holds until the next one. */
+  readonly editingSearch = this.editing.asReadonly();
+
+  constructor() {
+    this.router.events
+      .pipe(filter((event) => event instanceof NavigationStart))
+      .subscribe(() =>
+        this.editing.set(this.router.currentNavigation()?.extras.state?.[SEARCH_EDIT] === true),
+      );
+  }
+
   search(term: string): void {
-    if (term) this.navigate({ q: term, ...entryChangeParams(null) });
-    else this.navigate(this.closingParams());
+    if (!term) {
+      this.navigate(this.closingParams());
+      return;
+    }
+    const editing = this.currentParams().has('q');
+    this.navigate({ q: term, ...entryChangeParams(null) }, { state: { [SEARCH_EDIT]: editing } });
   }
 
   searchFromArticle(term: string): void {
@@ -35,7 +54,7 @@ export class SearchNavigation {
     return this.router.routerState.snapshot.root.queryParamMap;
   }
 
-  private navigate(queryParams: Params): void {
-    void this.router.navigate(['/'], { queryParams, queryParamsHandling: 'merge' });
+  private navigate(queryParams: Params, extras: NavigationExtras = {}): void {
+    void this.router.navigate(['/'], { ...extras, queryParams, queryParamsHandling: 'merge' });
   }
 }

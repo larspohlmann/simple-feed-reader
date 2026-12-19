@@ -51,7 +51,13 @@
     [attr.aria-busy]="!settle.settled() || busy() ? 'true' : null"
   >
     <div class="title-row">
-      <h1 class="title" [class.sr-only]="source.titleHidden()" #titleHeading tabindex="-1">
+      <h1
+        class="title"
+        [class.sr-only]="source.titleHidden()"
+        #titleHeading
+        tabindex="-1"
+        appSelectionRegion="page"
+      >
         {{ source.title() }}
       </h1>
     </div>
@@ -166,6 +172,7 @@
           @if (body(); as body) {
             @let audio = source.bodyAudio();
             <app-article-content
+              appSelectionRegion="page"
               [html]="body.html"
               [pageUrl]="body.pageUrl"
               [network]="body.network"

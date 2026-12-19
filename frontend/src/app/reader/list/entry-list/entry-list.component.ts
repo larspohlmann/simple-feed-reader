@@ -134,6 +134,8 @@ export class EntryListComponent {
    *  Only the overlay: the rows stay current, so they are neither dimmed nor
    *  marked busy; the waiting control carries the accessible state. */
   readonly busy = input(false);
+  /** The reader is changing the term of the search shown: its rows stay until the new ones land. */
+  readonly editingSearch = input(false);
   readonly loadingMore = input.required<boolean>();
   readonly error = input.required<Problem | null>();
   readonly hasMore = input.required<boolean>();
@@ -248,23 +250,26 @@ export class EntryListComponent {
     newSinceVisitIds: this.newSinceVisitIds,
   });
 
-  /**
-   * Whether this list carries the wait cue for its own reload (dim, then veil).
-   * A search excludes this: it reloads on every keystroke, and the search field
-   * already spins its own icon — dimming there read as a flicker, not progress.
-   */
-  readonly reloadCue = computed(
-    () => (this.loading() || this.mutating()) && this.selection().kind !== 'search',
+  /** A new search's rows would answer another list, so placeholders stand in for them. */
+  private readonly newSearchLoading = computed(
+    () => this.loading() && this.isSearch() && !this.editingSearch(),
   );
+
+  readonly placeholdersShown = computed(
+    () => this.newSearchLoading() || (this.loading() && this.items().length === 0),
+  );
+
+  /** Whether this list carries the wait cue for its own reload (dim, then veil). */
+  readonly reloadCue = computed(() => (this.loading() || this.mutating()) && !this.isSearch());
 
   /**
    * Whether the wait overlay is up. A reload keeps outgoing rows on screen
    * (#254); the overlay says from the click on that new content is coming (#2956).
-   * Only for a reload — the first load has skeletons, paging has its own footer —
-   * or for a command of the shell's, which waits over an empty list too.
+   * Not for a first load or paging, which have skeletons and a footer of their own;
+   * a command of the shell's waits over an empty list too.
    */
   readonly waitOverlay = computed(
-    () => this.busy() || (this.reloadCue() && this.items().length > 0),
+    () => this.busy() || this.newSearchLoading() || (this.reloadCue() && this.items().length > 0),
   );
 
   private readonly readingFocus = new ListReadingFocus({
