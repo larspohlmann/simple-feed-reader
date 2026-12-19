@@ -85,7 +85,7 @@
     <div
       class="empty-wrap text-scaled"
       [class.magazine]="layout() === 'magazine'"
-      [class.airy]="layout() === 'magazine' && isAiryMagazine()"
+      [class.airy]="layout() === 'magazine' && airyStyle()"
     >
       @if (topBlock(); as block) {
         <!-- Wrapped in an element this component owns, so it can apply the active

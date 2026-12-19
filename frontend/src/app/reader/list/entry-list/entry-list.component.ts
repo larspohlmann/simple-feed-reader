@@ -361,6 +361,9 @@ export class EntryListComponent {
     () => this.pull.revealOffset() > 0 && !this.loading() && this.items().length > 0,
   );
 
+  /** Gates the empty state's airy sheet, which has no entries to wait for. */
+  protected readonly airyStyle = this.magazineStyle.airy;
+
   /** Gates `.rows.magazine.airy`. Style first: computeds track dynamically, so
    *  a boxed account never takes a dependency on `items()` at all (#723). */
   protected readonly isAiryMagazine = computed(
