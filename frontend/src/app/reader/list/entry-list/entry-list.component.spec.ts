@@ -655,16 +655,18 @@ describe('EntryListComponent', () => {
       expect(heading.textContent?.replace(/\s+/g, ' ')).toContain('Results for "');
     });
 
-    it('places a mobile-only line break after the search title prefix', () => {
+    // #3070: on a phone the badge follows the term inline; the copy beside the h2 serves wider headers.
+    it('repeats the mode badge inline after the search count, for the phone layout', () => {
       const element = mount({
-        selection: { kind: 'search', unread: false, term: 'punk' },
+        selection: { kind: 'search', unread: false, term: '"punk rock"' },
         searchTitlePrefix: 'Results for',
-        searchTitleTerm: '"punk"',
+        searchTitleTerm: '"punk rock"',
         searchCountLabel: '2',
       }).nativeElement as HTMLElement;
 
       const heading = element.querySelector('.list-header h2')!;
-      expect(heading.querySelector('.results-prefix + .compact-search-title-break')).not.toBeNull();
+      expect(heading.querySelector('.title-text > .results-count ~ .phrase-badge')).not.toBeNull();
+      expect(element.querySelector('.title-row > .row-mode-badge > .phrase-badge')).not.toBeNull();
     });
 
     it('renders a trailing + on the count pill when another page is still out there', () => {

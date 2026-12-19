@@ -54,11 +54,12 @@
              decoration: Angular drops a whitespace-only text node between elements. -->
         <span class="title-text"
           ><span class="results-prefix">{{ searchTitlePrefix() }}</span
-          ><br class="compact-search-title-break" />{{ ' '
-          }}<span class="results-term">{{ searchTitleTerm() }}</span>
+          >{{ ' ' }}<span class="results-term">{{ searchTitleTerm() }}</span>
           @if (searchCountLabel(); as count) {
             <span class="results-count count-pill">{{ count }}</span>
           }
+          <!-- On a phone the mode badge follows the term inline (#3070); wider, it keeps its place beside the h2. -->
+          <ng-container [ngTemplateOutlet]="modeBadge" />
         </span>
       } @else {
         <span class="title-text">{{ title() }}</span>
@@ -93,24 +94,7 @@
            because the h2 above already carries the count in words. -->
       <span class="title-count count-pill" aria-hidden="true">{{ count }}</span>
     }
-    @if (showWholeWordBadge()) {
-      <span
-        class="whole-word-badge"
-        aria-hidden="true"
-        [attr.title]="'reader.searchWholeWordHint' | transloco"
-      >
-        {{ 'reader.searchWholeWord' | transloco }}
-      </span>
-    }
-    @if (showPhraseBadge()) {
-      <span
-        class="phrase-badge"
-        aria-hidden="true"
-        [attr.title]="'reader.searchPhraseHint' | transloco"
-      >
-        {{ 'reader.searchPhrase' | transloco }}
-      </span>
-    }
+    <span class="row-mode-badge"><ng-container [ngTemplateOutlet]="modeBadge" /></span>
   </div>
   @if (titleLanguageKey() || lastRefreshedLabel()) {
     <span class="meta">
@@ -207,3 +191,23 @@
     </button>
   }
 </div>
+<ng-template #modeBadge>
+  @if (showWholeWordBadge()) {
+    <span
+      class="whole-word-badge"
+      aria-hidden="true"
+      [attr.title]="'reader.searchWholeWordHint' | transloco"
+    >
+      {{ 'reader.searchWholeWord' | transloco }}
+    </span>
+  }
+  @if (showPhraseBadge()) {
+    <span
+      class="phrase-badge"
+      aria-hidden="true"
+      [attr.title]="'reader.searchPhraseHint' | transloco"
+    >
+      {{ 'reader.searchPhrase' | transloco }}
+    </span>
+  }
+</ng-template>

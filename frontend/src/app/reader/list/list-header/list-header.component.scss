@@ -107,13 +107,35 @@ h2.search-title > .title-text {
   white-space: nowrap;
 }
 
-.compact-search-title-break {
+/* The mode badge is rendered twice: beside the h2, and inline after the term for the phone layout below. */
+.row-mode-badge {
+  display: contents;
+}
+
+.title-text > .whole-word-badge,
+.title-text > .phrase-badge {
   display: none;
 }
 
 @container list-header (width <= #{bp.$container-list-header-compact}) {
-  .compact-search-title-break {
-    display: block;
+  /* A search term keeps its whole length on a phone: it takes the full width, the tools a row of their own (#3070). */
+  :host(.is-search) .heading {
+    flex-basis: 100%;
+  }
+
+  :host(.is-search) .tools {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  .title-text > .whole-word-badge,
+  .title-text > .phrase-badge {
+    display: inline-block;
+    margin-left: var(--space-1);
+  }
+
+  .row-mode-badge {
+    display: none;
   }
 
   /* A story's row holds the most actions; on a phone its glyph's room goes to the title (#2329). */
