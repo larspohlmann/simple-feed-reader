@@ -99,7 +99,7 @@ a.story-link::after {
 }
 
 /* The airy magazine's section front (#3082): no card, a centred head closed by a hairline. */
-:host-context(.rows.magazine.airy) {
+:host-context(.rows.magazine.airy .magazine-slot) {
   margin-bottom: var(--space-4);
   padding-bottom: var(--space-4);
   border: 0;
@@ -134,8 +134,9 @@ a.story-link::after {
 
   .story-foot {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: var(--space-3);
+    gap: var(--space-1) var(--space-3);
     padding: var(--space-2) 0 0;
   }
 }

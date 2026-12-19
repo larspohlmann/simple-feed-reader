@@ -18,7 +18,7 @@
 }
 
 /* Bare glyphs in the airy magazine, as the entry actions are (#3082). */
-:host-context(.rows.magazine.airy) .ib.boxed {
+:host-context(.rows.magazine.airy .magazine-slot) .ib.boxed {
   --rim-fill: transparent;
 
   border: 0;

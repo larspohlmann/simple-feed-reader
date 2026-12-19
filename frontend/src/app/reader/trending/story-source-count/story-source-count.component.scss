@@ -42,8 +42,8 @@ app-icon {
   color: var(--accent);
 }
 
-/* Centred in the full column the words always fit, and an inline-size container has no width of its own to centre. */
-:host-context(.rows.magazine.airy) {
+/* An inline-size container has no width of its own, so in the centred foot it would collapse to nothing. */
+:host-context(.rows.magazine.airy .magazine-slot) {
   flex: none;
   container-type: normal;
 }
