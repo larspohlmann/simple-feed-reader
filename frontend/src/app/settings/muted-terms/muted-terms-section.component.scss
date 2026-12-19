@@ -1,11 +1,4 @@
-@use '../../theme/settings-badge';
 @use '../../theme/tap-target';
-
-.badge {
-  line-height: var(--lh-normal);
-
-  @include settings-badge.chip;
-}
 
 app-segmented-choice {
   --segmented-tabs-start: var(--panel-inset-x);
