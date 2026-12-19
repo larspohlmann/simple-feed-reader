@@ -3,6 +3,7 @@ import { ACCOUNT_PREFERENCES, presetLocalStorage, stubAccountProfile } from './s
 import { stubMagazine } from './support/icon-rows';
 import { imageEntries } from './support/images';
 import { entryWire } from './support/reader';
+import type { MagazineStyle } from '../src/app/core/preferences/magazine-style';
 
 /**
  * #2524: the account's theme reaches the page from the first frame, Settings offers the choice, and
@@ -46,8 +47,6 @@ async function openList(page: Page, theme: string, view: ListView = {}): Promise
 const STORY_TITLE = 'Hamburg dockworkers strike';
 const STORY_SYNOPSIS =
   'Dockworkers in Hamburg walked out over pay, halting the container terminals.';
-
-type MagazineStyle = 'airy' | 'boxed';
 
 async function openTrending(
   page: Page,

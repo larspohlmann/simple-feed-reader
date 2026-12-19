@@ -1,6 +1,6 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import { presetLocalStorage, signInWithLayout, stubMePreferences } from './support/auth';
-import { measureToken } from './support/first-line';
+import { measureToken, resolveColour } from './support/first-line';
 import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
@@ -116,18 +116,6 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
 const airyTitles = (page: Page) => page.locator('.rows.magazine.airy app-story-title');
 const storySlots = (page: Page) =>
   page.locator('.rows.magazine.airy .row-slot-inner:has(app-story-title)');
-
-/** `colour` resolved where `element` stands, as getComputedStyle reports a colour. */
-function resolveColour(element: Locator, colour: string): Promise<string> {
-  return element.evaluate((host, value) => {
-    const probe = document.createElement('div');
-    probe.style.color = value;
-    host.append(probe);
-    const resolved = getComputedStyle(probe).color;
-    probe.remove();
-    return resolved;
-  }, colour);
-}
 
 test.describe('the trending story header in the airy magazine (#3082)', () => {
   test.describe('desktop', () => {

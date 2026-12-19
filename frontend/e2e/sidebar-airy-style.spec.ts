@@ -10,6 +10,7 @@ import {
   savedSearchWire,
   subscriptionsJson,
 } from './support/reader';
+import { resolveColour } from './support/first-line';
 import { bottomBorderEdge } from './support/geometry';
 
 type SidebarStyle = 'boxed' | 'airy';
@@ -107,18 +108,6 @@ async function openReader(page: Page, style: SidebarStyle): Promise<boolean> {
   return signedIn;
 }
 
-/** The colour a token resolves to, read through a probe so it compares like for like. */
-async function tokenColor(page: Page, token: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = `var(${name})`;
-    document.querySelector('aside.sidebar')!.appendChild(probe);
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-  }, token);
-}
-
 const SKIP = 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)';
 
 test.describe('the airy sidebar on a desktop', () => {
@@ -132,7 +121,7 @@ test.describe('the airy sidebar on a desktop', () => {
     const aside = page.locator('aside.sidebar');
     await expect(aside).toHaveClass(/\bsidebar-airy\b/);
     expect(await aside.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
-      await tokenColor(page, '--surface-2'),
+      await resolveColour(aside, 'var(--surface-2)'),
     );
 
     const search = page.locator('.search-card');

@@ -61,6 +61,18 @@ export async function firstTextRect(holder: Locator, skip: string | null = null)
   }, skip);
 }
 
+/** A colour `value` (a token) resolved where `element` stands, as getComputedStyle reports it. */
+export async function resolveColour(element: Locator, value: string): Promise<string> {
+  return element.evaluate((host, colour) => {
+    const probe = document.createElement('div');
+    probe.style.color = colour;
+    host.append(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    return resolved;
+  }, value);
+}
+
 /** A length `value` (a token, `1cap`) resolved in `element`'s font and context, in px. */
 export async function measureToken(element: Locator, value: string): Promise<number> {
   return element.evaluate((host, length) => {
