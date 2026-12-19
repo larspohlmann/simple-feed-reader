@@ -68,10 +68,12 @@
 
   .title {
     max-width: 36ch;
+    font-size: var(--fs-2xl);
     text-wrap: balance;
 
-    @media (width > bp.$bp-sm) {
-      font-size: var(--fs-xl);
+    /* Still a step above the hero's --fs-xl, so the story always outranks its articles. */
+    @media (width <= bp.$bp-sm) {
+      font-size: calc((var(--fs-xl) + var(--fs-2xl)) / 2);
     }
   }
 }
