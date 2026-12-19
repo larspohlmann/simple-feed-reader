@@ -67,6 +67,7 @@ describe('ArticleSelection', () => {
     settle();
 
     expect(selection.quote()).toEqual({ text: 'One two three', words: 3, anchorable: true });
+    expect(selection.searchTerm()).toBe('"One two three"');
     expect(selection.range()?.toString()).toBe('One two three');
   });
 
@@ -76,17 +77,49 @@ describe('ArticleSelection', () => {
 
     pageLayer.pinAt(0);
     expect(selection.quote()).toBeNull();
+    expect(selection.searchTerm()).toBeNull();
     expect(selection.range()).toBeNull();
 
     pageLayer.unpin();
     expect(selection.quote()?.text).toBe('One two three');
   });
 
-  it('ignores fewer than three words', () => {
+  it('offers no quote but a search for fewer than three words', () => {
     select(paragraph(0), [0, 'One two'.length]);
     settle();
 
     expect(selection.quote()).toBeNull();
+    expect(selection.searchTerm()).toBe('"One two"');
+    expect(selection.range()).not.toBeNull();
+  });
+
+  it('offers nothing for a single short word', () => {
+    (paragraph(0) as Text).data = 'EU rules apply';
+    select(paragraph(0), [0, 'EU'.length]);
+    settle();
+
+    expect(selection.quote()).toBeNull();
+    expect(selection.searchTerm()).toBeNull();
+    expect(selection.range()).toBeNull();
+  });
+
+  it('offers a quote but no search for eleven words', () => {
+    (paragraph(0) as Text).data = 'a1 b2 c3 d4 e5 f6 g7 h8 i9 j10 k11';
+    select(paragraph(0), [0, 'a1 b2 c3 d4 e5 f6 g7 h8 i9 j10 k11'.length]);
+    settle();
+
+    expect(selection.searchTerm()).toBeNull();
+    expect(selection.quote()?.words).toBe(11);
+  });
+
+  it('remembers the search term after the selection collapses', () => {
+    select(paragraph(0), [0, 'One two three'.length]);
+    settle();
+
+    collapse();
+    settle();
+    expect(selection.searchTerm()).toBeNull();
+    expect(selection.rememberedSearchTerm()).toBe('"One two three"');
   });
 
   it('ignores a selection outside the article body', () => {
@@ -197,6 +230,7 @@ describe('ArticleSelection', () => {
 
     expect(selection.quote()).toBeNull();
     expect(selection.remembered()).toBeNull();
+    expect(selection.rememberedSearchTerm()).toBeNull();
   });
 
   it('keeps the quote when the same key is set again', () => {

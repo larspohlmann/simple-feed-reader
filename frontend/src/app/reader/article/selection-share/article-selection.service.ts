@@ -16,6 +16,7 @@ import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { debounceTime, fromEvent } from 'rxjs';
 import { SelectedQuote } from './selected-quote';
+import { searchTermFor } from './selection-search';
 import { selectionText, wordsOf } from './selection-text';
 
 export const QUOTE_MIN_WORDS = 3;
@@ -23,7 +24,8 @@ export const QUOTE_MIN_WORDS = 3;
 export const SELECTION_SETTLE_MS = 150;
 
 interface LiveSelection {
-  quote: SelectedQuote;
+  quote: SelectedQuote | null;
+  searchTerm: string | null;
   range: Range;
 }
 
@@ -38,13 +40,16 @@ export class ArticleSelection {
   private readonly zone = inject(NgZone);
   private readonly live = signal<LiveSelection | null>(null, { equal: sameSelection });
   private readonly keptQuote = signal<SelectedQuote | null>(null);
+  private readonly keptSearchTerm = signal<string | null>(null);
   private readonly page = inject(ARTICLE_PAGE_SOURCE);
   private readonly covered = injectCovered();
   private readonly shown = computed(() => (this.covered() ? null : this.live()));
   private body: Signal<ElementRef<HTMLElement> | undefined> | null = null;
 
   readonly quote = computed(() => this.shown()?.quote ?? null);
+  readonly searchTerm = computed(() => this.shown()?.searchTerm ?? null);
   readonly remembered = this.keptQuote.asReadonly();
+  readonly rememberedSearchTerm = this.keptSearchTerm.asReadonly();
   readonly range = computed(() => this.shown()?.range ?? null);
 
   constructor() {
@@ -70,9 +75,16 @@ export class ArticleSelection {
 
   private read(): void {
     const range = this.rangeInBody();
-    const quote = range && this.quoteIn(range);
-    this.live.set(quote && range ? { quote, range: range.cloneRange() } : null);
-    if (range !== null) this.keptQuote.set(quote);
+    const { text, singleBlock } = range ? selectionText(range) : { text: '', singleBlock: false };
+    const quote = range && this.quoteIn(text, singleBlock);
+    const searchTerm = range && searchTermFor(text);
+    this.live.set(
+      range && (quote || searchTerm) ? { quote, searchTerm, range: range.cloneRange() } : null,
+    );
+    if (range !== null) {
+      this.keptQuote.set(quote);
+      this.keptSearchTerm.set(searchTerm);
+    }
   }
 
   private rangeInBody(): Range | null {
@@ -87,8 +99,7 @@ export class ArticleSelection {
     return body !== undefined && body.contains(range.commonAncestorContainer);
   }
 
-  private quoteIn(range: Range): SelectedQuote | null {
-    const { text, singleBlock } = selectionText(range);
+  private quoteIn(text: string, singleBlock: boolean): SelectedQuote | null {
     const words = wordsOf(text).length;
     if (words < QUOTE_MIN_WORDS) return null;
     return { text, words, anchorable: singleBlock && !this.page.socialPost() };
@@ -97,15 +108,21 @@ export class ArticleSelection {
   private forget(): void {
     this.live.set(null);
     this.keptQuote.set(null);
+    this.keptSearchTerm.set(null);
   }
 }
 
 function sameSelection(left: LiveSelection | null, right: LiveSelection | null): boolean {
   if (left === null || right === null) return left === right;
   return (
-    left.quote.text === right.quote.text &&
-    left.quote.anchorable === right.quote.anchorable &&
+    sameQuote(left.quote, right.quote) &&
+    left.searchTerm === right.searchTerm &&
     left.range.compareBoundaryPoints(Range.START_TO_START, right.range) === 0 &&
     left.range.compareBoundaryPoints(Range.END_TO_END, right.range) === 0
   );
+}
+
+function sameQuote(left: SelectedQuote | null, right: SelectedQuote | null): boolean {
+  if (left === null || right === null) return left === right;
+  return left.text === right.text && left.anchorable === right.anchorable;
 }
