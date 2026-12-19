@@ -347,8 +347,12 @@ This checks out the newest release and re-runs the production bring-up
 its `php` and `web` images to GHCR for amd64 and arm64, so the host builds
 nothing; the MySQL, Meilisearch and Grafana images are pulled fresh at the same
 time, so a PHP or MySQL security release reaches the install with the next
-update. Data is kept. `prod-start.sh` is idempotent — running it again is
-always safe.
+update. Data is kept, with one exception: an update that changes the
+Meilisearch version rebuilds the search index from the database, because the new
+engine cannot open the old one. The update does not wait for it: it queues the
+rebuild, and the worker fills the index in the background. Until it finishes,
+search returns partial results; a large install can take several minutes. `prod-start.sh` is idempotent —
+running it again is always safe.
 
 `./scripts/update.sh --ref <branch-or-tag>` moves the install to that ref
 instead, for a test instance that has to run a change before it is released.
@@ -479,7 +483,8 @@ but it signs every user out.
 ## 9. Troubleshooting
 
 - **The worker** — the `worker` container consumes the `scheduler_worker`
-  transport, fed by the `#[AsPeriodicTask]` task classes in `App\Service\Operations\Worker`: it advances active
+  transport and the `search_rebuild` queue (the index rebuild an update asks
+  for), the first fed by the `#[AsPeriodicTask]` task classes in `App\Service\Operations\Worker`: it advances active
   recommendation runs every 10 seconds, starts due scheduled recommendation
   runs every 5 minutes, sweeps due feeds every minute, prunes old entries
   every 5 minutes, sends due digest

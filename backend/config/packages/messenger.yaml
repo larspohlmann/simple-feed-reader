@@ -1,8 +1,24 @@
 framework:
     messenger:
-        # Holds only schedule messages whose handler failed, for post-mortem: the recommendation runs table is the
-        # real queue. Web requests dispatch nothing, so on Strato, where nothing consumes, no row accumulates.
+        # `failed` holds messages whose handler failed, for post-mortem: the recommendation runs table is the
+        # schedules' real queue. `search_rebuild` queues the index rebuild an upgrade asks for, which only the Docker
+        # worker consumes. Web requests dispatch nothing, so on Strato, where nothing consumes, no row accumulates.
         failure_transport: failed
 
         transports:
             failed: 'doctrine://default?queue_name=failed'
+            search_rebuild:
+                dsn: 'doctrine://default?queue_name=search_rebuild'
+                retry_strategy:
+                    max_retries: 3
+                    delay: 60000
+                    multiplier: 2
+
+        routing:
+            App\Message\RebuildSearchIndex: search_rebuild
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                search_rebuild: 'in-memory://'

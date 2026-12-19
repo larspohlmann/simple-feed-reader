@@ -323,6 +323,89 @@ refresh_images() {
   return "${status}"
 }
 
+# MAJOR.MINOR out of `1.13.3` or an image reference such as
+# `getmeili/meilisearch:v1.60.2` (only the tag after the last colon counts, so a
+# registry port is no version); nothing when the text holds no version.
+meilisearch_minor_version() {
+  local tag=${1##*:} version
+  version=$(printf '%s\n' "${tag#v}" | grep -oE '^[0-9]+\.[0-9]+') || true
+  printf '%s' "${version}"
+}
+
+SEARCH_REINDEX_MARKER=/meili_data/search-reindex-pending
+
+# The major.minor of the Meilisearch image compose would start; nothing when it cannot be read.
+meilisearch_image_minor() {
+  local image
+  image=$("$1" config --images meilisearch 2>/dev/null) || return 0
+  meilisearch_minor_version "${image}"
+}
+
+# The major.minor of the index in the volume; nothing when there is none or it cannot be read.
+meilisearch_index_minor() {
+  local index_version
+  index_version=$("$1" run --rm --no-deps -T --entrypoint cat \
+    meilisearch /meili_data/data.ms/VERSION 2>/dev/null) || return 0
+  meilisearch_minor_version "${index_version}"
+}
+
+# The index is derived from the database, so an index Meilisearch cannot open
+# (VersionMismatch, #3080: a different minor version wrote it) is deleted and
+# rebuilt by rebuild_pending_search_index instead of migrated in place. The
+# clearing leaves a marker in the volume, so a start that stops before the
+# rebuild still rebuilds on the rerun. A failed read (a docker error, an image
+# not pulled) counts as no index: `up` then starts the new image on the old
+# index, search falls back to the database, the next run recovers. Takes the
+# compose function. Returns 1 when nothing was cleared (no outdated index, or
+# the clearing failed).
+clear_outdated_search_index() {
+  local compose_command=$1 image_minor index_minor
+  image_minor=$(meilisearch_image_minor "${compose_command}")
+  index_minor=$(meilisearch_index_minor "${compose_command}")
+  [ -n "${image_minor}" ] && [ -n "${index_minor}" ] && [ "${image_minor}" != "${index_minor}" ] || return 1
+  say "The search index was built by Meilisearch ${index_minor}, which ${image_minor} cannot open -- clearing it; it is rebuilt from the database once the stack is up."
+  if ! "${compose_command}" rm -sf meilisearch \
+    || ! "${compose_command}" run --rm --no-deps -T --entrypoint sh \
+      meilisearch -c "rm -rf /meili_data/data.ms && touch ${SEARCH_REINDEX_MARKER}"; then
+    warn 'The old search index could not be cleared; Meilisearch may not start until /meili_data/data.ms is removed.'
+    return 1
+  fi
+  return 0
+}
+
+# The command an operator reruns by hand: `compose` and `prod_compose` differ in
+# project, files and the user the exec arguments pick.
+search_reindex_command() {
+  local compose_command=$1
+  shift
+  case "${compose_command}" in
+    prod_compose)
+      printf 'docker compose -p %s -f docker-compose.prod.yml --env-file .env.prod exec %sphp bin/console app:search:reindex' \
+        "${PROD_PROJECT_NAME}" "${*:+$* }"
+      ;;
+    *) printf 'docker compose exec php bin/console app:search:reindex' ;;
+  esac
+}
+
+# Queues the index rebuild for the worker when clear_outdated_search_index left
+# its marker, then removes the marker. A failure never stops the start and keeps
+# the marker: search answers from the database and the next start retries. Takes
+# the compose function, then the exec arguments for the php service.
+rebuild_pending_search_index() {
+  local compose_command=$1 rerun
+  shift
+  "${compose_command}" exec -T meilisearch test -f "${SEARCH_REINDEX_MARKER}" >/dev/null 2>&1 || return 0
+  rerun=$(search_reindex_command "${compose_command}" "$@")
+  if run_step 'Queueing the search index rebuild for the worker' \
+    "${compose_command}" exec -T "$@" php bin/console app:search:reindex --in-background; then
+    "${compose_command}" exec -T meilisearch rm -f "${SEARCH_REINDEX_MARKER}" \
+      || warn 'The search index marker could not be removed; the next start rebuilds the index again.'
+  else
+    warn "The search index rebuild was not queued; search answers from the database until you rerun: ${rerun}"
+  fi
+  return 0
+}
+
 # A release checkout pulls the php and web images published to GHCR (#1752);
 # anything else, or a failed pull, refreshes the bases and leaves the build to
 # `up`. Exports APP_IMAGE_TAG for compose, sets PROD_BUILD_OPTION for `up`.
@@ -919,7 +1002,7 @@ carry_over_ipv4_only_bind_address() {
 # (rotating it would make Meilisearch reject the app's own requests). Unlike
 # INSTANCE_SECRET_KEY this is not called unconditionally from prod-start.sh: an
 # empty MEILISEARCH_URL/KEY is the "no engine, database answers searches"
-# state by design (see MeilisearchIndex and its services.yaml wiring), so an
+# state by design (see MeilisearchIndexWriter and its services.yaml wiring), so an
 # instance upgrading from before #432 needs nothing generated for it. This is
 # called only from configure_search_engine's "yes" branch, where a key is
 # actually about to be used.

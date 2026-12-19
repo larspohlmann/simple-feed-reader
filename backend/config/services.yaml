@@ -174,10 +174,8 @@ services:
                 - '@App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\PastedTextBreakRestorer'
                 - '@App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\ImageVersionUrlResolver'
     App\Service\Library\Search\EntrySearch\EntrySearchInterface: '@App\Service\Library\Search\EntrySearch\EntrySearchWithFallback'
-    # Both interfaces resolve to the one adapter that knows Meilisearch's wire
-    # format (#432, see MeilisearchIndex).
-    App\Service\Library\Search\Index\SearchIndexReader\SearchIndexReaderInterface: '@App\Service\Library\Search\Index\SearchIndexReader\MeilisearchIndex'
-    App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface: '@App\Service\Library\Search\Index\SearchIndexReader\MeilisearchIndex'
+    App\Service\Library\Search\Index\SearchIndexReader\SearchIndexReaderInterface: '@App\Service\Library\Search\Index\SearchIndexReader\MeilisearchIndexReader'
+    App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface: '@App\Service\Library\Search\Index\SearchIndexWriter\MeilisearchIndexWriter'
     App\Service\Library\Search\Membership\SavedSearchMatcher\SavedSearchMatcherInterface: '@App\Service\Library\Search\Membership\SavedSearchMatcher\EngineOrDatabaseSavedSearchMatcher'
     App\Service\Library\Search\Membership\SavedSearchMembershipWriter\SavedSearchMembershipWriterInterface: '@App\Repository\SavedSearchEntryMembershipRepository'
     App\Service\Identity\Passkey\PasskeyCount\PasskeyCountInterface: '@App\Repository\UserPasskeyRepository'

@@ -4,51 +4,50 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Repository\EntryRepository;
-use App\Repository\SavedSearchRepository;
-use App\Service\Library\Search\EntryIndexer;
+use App\Message\RebuildSearchIndex;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
-use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Library\Search\SearchEngineCapability;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\Library\Search\SearchIndexRebuild;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Messenger\MessageBusInterface;
 
-/**
- * Rebuilds the search index from the database: the repair for writes EntryIndexer swallowed during an outage, and the
- * first run after setting MEILISEARCH_URL. Unlike a search, a missing or failing engine exits non-zero.
- */
+/** Unlike a search, a missing or failing engine exits non-zero. */
 #[AsCommand(
     name: 'app:search:reindex',
     description: 'Rebuild the search index from the database',
 )]
 final readonly class SearchReindexCommand
 {
-    /** A batch carries each episode's full transcript text, so it stays small enough for one engine request. */
-    private const int BATCH_SIZE = 100;
-
     public function __construct(
-        private SearchIndexWriterInterface $writer,
-        private EntryRepository $entries,
-        private EntityManagerInterface $entityManager,
+        private SearchIndexRebuild $rebuild,
         private SearchEngineCapability $capability,
-        private SavedSearchRepository $savedSearches,
-        private EntryIndexer $indexer,
-        private int $batchSize = self::BATCH_SIZE,
+        private MessageBusInterface $bus,
     ) {
     }
 
-    public function __invoke(SymfonyStyle $io): int
-    {
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Option('Queue the rebuild for the worker instead of running it here')]
+        bool $inBackground = false,
+    ): int {
         if (!$this->capability->isConfigured()) {
             $io->error('No search engine is configured (MEILISEARCH_URL is empty); there is nothing to rebuild.');
 
             return Command::FAILURE;
         }
 
+        if ($inBackground) {
+            $this->bus->dispatch(new RebuildSearchIndex());
+            $io->success('The worker will rebuild the search index; search returns partial results until it finishes.');
+
+            return Command::SUCCESS;
+        }
+
         try {
-            return $this->rebuild($io);
+            return $this->runInForeground($io);
         } catch (SearchEngineUnavailableException $exception) {
             $io->error(\sprintf('The search engine did not answer during the rebuild: %s', $exception->getMessage()));
 
@@ -59,57 +58,18 @@ final readonly class SearchReindexCommand
     /**
      * @throws SearchEngineUnavailableException
      */
-    private function rebuild(SymfonyStyle $io): int
+    private function runInForeground(SymfonyStyle $io): int
     {
-        // Idempotent settings PATCH, then a clear: a reindex must also remove
-        // documents whose entries are gone since the last write, not just add
-        // what is missing.
-        $this->writer->configure();
-        $this->writer->clear();
+        $outcome = $this->rebuild->rebuild(static function (int $indexed) use ($io): void {
+            $io->writeln(\sprintf('  %d indexed', $indexed));
+        });
 
-        $indexed = $this->indexEveryBatch($io);
-
-        $io->success(\sprintf('Reindexed %d entries.', $indexed));
+        $io->success(\sprintf('Reindexed %d entries.', $outcome->indexedCount));
         $io->note(\sprintf(
-            '%d saved-search membership marks reset; the sweep re-matches them against the rebuilt index. '
-            . 'If the engine is still indexing when it runs, run app:saved-search:rematch once it has settled.',
-            $this->savedSearches->resetAllMarks(),
+            '%d saved-search membership marks reset; the sweep re-matches them against the rebuilt index.',
+            $outcome->resetMarkCount,
         ));
-        $io->note(
-            'Meilisearch indexes asynchronously: this only confirms every batch was '
-            . 'accepted, not that the engine has finished indexing it. GET /indexes/entries/stats '
-            . 'is known to lag behind real writes; verify with GET /indexes/entries/documents '
-            . 'once the engine has had time to settle.',
-        );
 
         return Command::SUCCESS;
-    }
-
-    /**
-     * @throws SearchEngineUnavailableException
-     */
-    private function indexEveryBatch(SymfonyStyle $io): int
-    {
-        $indexed = 0;
-        $lastId = 0;
-
-        while (true) {
-            $batch = $this->entries->entriesAfterId($lastId, $this->batchSize);
-            if ($batch === []) {
-                return $indexed;
-            }
-
-            $documents = $this->indexer->toIndexedEntries($batch);
-            $this->writer->upsert($documents);
-
-            $indexed += \count($documents);
-            $lastId = array_last($batch)->requireId();
-            $io->writeln(\sprintf('  %d indexed', $indexed));
-
-            // Keeps the run's memory bounded over a full table: without this,
-            // every batch's entities (and their joined feeds) stay in the
-            // identity map for the rest of the process.
-            $this->entityManager->clear();
-        }
     }
 }

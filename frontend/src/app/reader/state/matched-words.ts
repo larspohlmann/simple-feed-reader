@@ -22,7 +22,7 @@ export class MatchedWords {
 }
 
 /** Adds `incoming` to `existing`, deduped case-insensitively, keeping first-seen
- *  casing — mirrors `MeilisearchIndex::matchedWordsOf`. A case-only duplicate
+ *  casing — mirrors `MeilisearchIndexReader::collectMatchedWords`. A case-only duplicate
  *  would just lengthen the marker pattern for no benefit (search-marks.ts). */
 function unionMatchedWords(existing: string[], incoming: string[]): string[] {
   const seen = new Set(existing.map((word) => word.toLowerCase()));

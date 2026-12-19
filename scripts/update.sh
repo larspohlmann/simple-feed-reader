@@ -99,8 +99,15 @@ if dev_stack_to_update; then
   say 'Updating the development stack ...'
   run_step 'Pulling updated base images' refresh_images compose \
     || warn 'Could not pull updated base images; building on the cached ones.'
+  # After the pull, before the up that would start the new Meilisearch on the
+  # old index. A failed clearing only warns; the marker it leaves drives the
+  # rebuild after the migrations, even on a rerun.
+  clear_outdated_search_index compose || true
   run_step 'Rebuilding images where their definitions changed' \
     up_holding_worker compose --build --remove-orphans
+  # nginx resolves php once at its own start; a recreated php gets a new IP, and
+  # every /api call would 502 until nginx re-resolves it.
+  compose restart nginx >/dev/null
 
   # Reinstall the frontend packages only when the lockfile actually changed;
   # the install runs into a named volume and is the slow part of an update.
@@ -113,6 +120,7 @@ if dev_stack_to_update; then
     compose exec -T php composer install --no-interaction
   run_step 'Applying database migrations' \
     compose exec -T php bin/console doctrine:migrations:migrate --no-interaction
+  rebuild_pending_search_index compose
   run_step 'Starting the worker' start_worker compose --build
 
   if ! wait_for_health "${DEV_HEALTH_URL}"; then

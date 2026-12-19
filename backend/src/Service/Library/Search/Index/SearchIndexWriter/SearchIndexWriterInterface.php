@@ -41,4 +41,18 @@ interface SearchIndexWriterInterface
      * @throws SearchEngineUnavailableException
      */
     public function clear(): void;
+
+    /**
+     * Returns once the engine has no write left enqueued or processing for the index.
+     *
+     * @throws SearchEngineUnavailableException
+     */
+    public function awaitQueuedWrites(): void;
+
+    /**
+     * Rewrites the index's storage without the space deletions left behind.
+     *
+     * @throws SearchEngineUnavailableException
+     */
+    public function compact(): void;
 }

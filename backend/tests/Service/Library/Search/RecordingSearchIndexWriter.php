@@ -58,6 +58,18 @@ final class RecordingSearchIndexWriter implements SearchIndexWriterInterface
         $this->throwIfConfiguredToFail();
     }
 
+    public function awaitQueuedWrites(): void
+    {
+        $this->calls[] = 'awaitQueuedWrites';
+        $this->throwIfConfiguredToFail();
+    }
+
+    public function compact(): void
+    {
+        $this->calls[] = 'compact';
+        $this->throwIfConfiguredToFail();
+    }
+
     private function throwIfConfiguredToFail(): void
     {
         if ($this->failure !== null) {

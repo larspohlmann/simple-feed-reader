@@ -53,7 +53,7 @@ x-app-environment: &app-environment
   # ensure_ai_key_secret exists to prevent.
   INSTANCE_SECRET_KEY: ${INSTANCE_SECRET_KEY:-}
   MAINTENANCE_TOKEN: ${MAINTENANCE_TOKEN:-}
-  # Empty means no engine: MeilisearchIndex autowires cleanly with an empty
+  # Empty means no engine: the Meilisearch adapters autowire cleanly with an empty
   # URL/key and EntrySearchWithFallback answers every search from the database
   # instead -- the permanent, correct state for an install that declined the
   # engine or cannot run containers at all (see backend/config/services.yaml).
@@ -140,12 +140,15 @@ services:
   # No published port: only php and worker, on the internal compose network,
   # ever talk to this.
   meilisearch:
-    image: getmeili/meilisearch:v1.13
+    image: getmeili/meilisearch:v1.60.2
+    # Measured: indexing 172k entries peaked at 1.6 GB of its own memory (#3080); the rest is page cache it can give back.
+    mem_limit: 2560m
     profiles: ["meilisearch"]
     restart: unless-stopped
     environment:
       MEILI_MASTER_KEY: ${MEILISEARCH_KEY:-}
       MEILI_ENV: "production"
+      MEILI_MAX_INDEXING_MEMORY: "512Mb"
     volumes:
       - meili-data:/meili_data
 
@@ -228,7 +231,7 @@ services:
     hostname: worker
     # --memory-limit raised from 128M in #437: one recommendation wave reads
     # several answer streams at once, and 128M cut a live run short at 201 MB.
-    command: ["php", "bin/console", "messenger:consume", "scheduler_worker", "--time-limit=3600", "--memory-limit=512M"]
+    command: ["php", "bin/console", "messenger:consume", "scheduler_worker", "search_rebuild", "--time-limit=3600", "--memory-limit=512M"]
     # messenger:consume exits by design at --time-limit, so something must
     # bring it back. It used to be the ONLY service with a restart policy,
     # which made a host or daemon reboot bring the worker back alone: the
