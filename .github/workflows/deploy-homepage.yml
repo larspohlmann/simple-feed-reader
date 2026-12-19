@@ -71,7 +71,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '26'
 
       # `cp -RL` follows the screenshots symlink, so the staged folder is a plain
       # tree rsync can mirror. The README documents the deployment; it is not

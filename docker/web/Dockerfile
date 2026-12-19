@@ -6,13 +6,11 @@
 # Build context is the repo root (frontend/ and docker/web/ must both be
 # reachable). TLS or plain HTTP is selected at CONTAINER START, not at build
 # time -- see 10-select-mode.sh.
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 # Manifests first so the dependency layer caches across source-only changes.
 COPY frontend/package.json frontend/package-lock.json ./
-# node:22 ships npm 10.9.8, but the lockfile was authored by npm 11 (npm 10
-# mis-resolves a transitive dep -- chokidar -- and rejects the lock). Pin npm 11.
-RUN npm i -g npm@11 && npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 # The release version the SPA reports, passed by scripts/prod-start.sh (empty
 # on a plain `docker build`, which then keeps the committed 'dev' placeholder).

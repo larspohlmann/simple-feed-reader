@@ -13,7 +13,7 @@ auth story, which keeps a future native client in play (see
 npm ci
 ```
 
-Node 22. `npm ci` installs from the committed `package-lock.json`.
+Node 26. `npm ci` installs from the committed `package-lock.json`.
 
 ## Development server
 
