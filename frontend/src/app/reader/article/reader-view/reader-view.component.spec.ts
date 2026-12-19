@@ -73,6 +73,7 @@ import { RelatedArticlesApi } from '../related-articles/related-articles-api';
 import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ArticlePageComponent } from '../article-page/article-page.component';
+import { quoteOf, selectContents } from '../../../../testing/article-selection-testing';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
 const entryActions = {
@@ -3079,6 +3080,51 @@ describe('ReaderViewComponent', () => {
 
       expect(fixture.nativeElement.querySelector('.related-toggle')).toBeNull();
       expect(fixture.nativeElement.querySelector('a.related-link')).toBeNull();
+    });
+  });
+
+  describe('selecting text beside the body (#3076)', () => {
+    beforeEach(() => jest.useFakeTimers());
+
+    afterEach(() => {
+      document.getSelection()?.removeAllRanges();
+      jest.useRealTimers();
+    });
+
+    function selectAll(fixture: ReturnType<typeof mount>, selector: string) {
+      const host = fixture.nativeElement as HTMLElement;
+      document.body.append(host);
+      selectContents(host.querySelector(selector)!);
+      const quote = quoteOf(fixture);
+      host.remove();
+      return quote;
+    }
+
+    it("offers the quoted post's words, unanchored", () => {
+      const fixture = mount(
+        entryWithBody('<p>Just a post</p>', {
+          titleDerived: true,
+          share: 'quote',
+          quote: aQuotedPost({ text: 'The quoted words' }),
+        }),
+      );
+
+      expect(selectAll(fixture, 'app-quoted-post .text')).toEqual({
+        text: 'The quoted words',
+        words: 3,
+        anchorable: false,
+      });
+    });
+
+    it("offers a comment's words, unanchored", () => {
+      stubComments(signal(loadedReplies([anEntryComment({ html: '<p>A fine comment</p>' })])));
+      const fixture = mount(entry({ comments: 'auto' }));
+
+      expect(selectAll(fixture, 'app-entry-comments .body')).toEqual({
+        text: 'A fine comment',
+        words: 3,
+        anchorable: false,
+      });
     });
   });
 });
