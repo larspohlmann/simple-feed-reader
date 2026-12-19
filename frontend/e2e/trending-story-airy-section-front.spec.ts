@@ -208,6 +208,8 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(header).toHaveCSS('border-top-width', '0px');
       await expect(header).toHaveCSS('background-image', 'none');
       await expect(header.locator('.title')).toHaveCSS('text-align', 'center');
+      await expect(header.locator('app-story-source-count')).toBeVisible();
+      await expect(header.locator('app-story-source-count .window')).toHaveCount(0);
     });
   });
 

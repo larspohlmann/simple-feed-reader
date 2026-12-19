@@ -25,6 +25,7 @@ import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { ListContext } from '../../state/list-context';
 import { OpenStory } from '../../state/open-story';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
+import { TRENDING_CARD_CONTEXT } from '../../trending/trending-card-context';
 import { TrendingFollowAction } from '../../trending/trending-follow-action';
 import { ListCover } from '../list-cover';
 import { ListHeading } from '../list-heading.service';
@@ -63,6 +64,7 @@ const NO_PULL_BACK = signal<ScrollHost | undefined>(undefined);
     StoryFollowing,
     provideStoryLayerActions(),
     ArticleGestures,
+    { provide: TRENDING_CARD_CONTEXT, useValue: null },
   ],
   host: {
     '[style.transform]': 'gestures.swipeTransform()',

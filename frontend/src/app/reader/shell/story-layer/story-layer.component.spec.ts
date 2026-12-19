@@ -22,6 +22,7 @@ import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { ListContext } from '../../state/list-context';
 import { ListItem } from '../../state/list-item';
 import { OpenStory } from '../../state/open-story';
+import { TRENDING_CARD_CONTEXT } from '../../trending/trending-card-context';
 import { TrendingFollowAction } from '../../trending/trending-follow-action';
 import { TrendingHideAction } from '../../trending/trending-hide-action';
 import { StorySources } from '../../trending/trending.models';
@@ -246,6 +247,26 @@ describe('StoryLayerComponent (#2329)', () => {
     const headline = (fixture.nativeElement as HTMLElement).querySelector('.top app-story-title');
     expect(headline?.querySelector('h3.title')).not.toBeNull();
     expect(headline?.querySelector('.synopsis')).toBeNull();
+  });
+
+  it("counts the whole story, so it names no Trending window and no card's unread number (#3104)", () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: TRENDING_CARD_CONTEXT,
+          useValue: { window: signal('day'), countUnread: () => 3 },
+        },
+      ],
+    });
+    const fixture = mountFixture();
+
+    title.set('Dockers strike at the harbour');
+    fixture.detectChanges();
+
+    const headline = (fixture.nativeElement as HTMLElement).querySelector('.top app-story-title')!;
+    expect(headline.querySelector('app-story-source-count')).not.toBeNull();
+    expect(headline.querySelector('app-story-source-count .window')).toBeNull();
+    expect(headline.querySelector('.lead .unread')).toBeNull();
   });
 
   it('renders no headline before the page lands', () => {
