@@ -43,8 +43,10 @@ screen should show the shape of what is coming: the article page, still loading.
   draws its existing `article-placeholder`. No new artwork.
 - It leaves when the address drops the parameter: Cancel, "Find its feeds" (`share_url` becomes
   `subscribe`), a shared text with no address (toast), a failed fetch.
-- Back on the pending layer clears `open` from the address (`UrlOpener.dropRequest()`), which also
-  ends the fetch (the `UrlOpener` effect's cleanup unsubscribes).
+- Back on the pending layer ends whatever is on its way: an entry the chain names but the list has
+  not loaded (`closeEntry()`), else a share still waiting for the account
+  (`ShareRequest.dropShare()`), else `open` (`UrlOpener.dropRequest()`, whose effect cleanup ends
+  the fetch).
 - Split view: the skeleton fills the reader pane; the list column stays as today.
 - Narrow screens: the pending layer is a full-screen overlay like any article.
 
