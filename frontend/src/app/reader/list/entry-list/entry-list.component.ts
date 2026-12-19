@@ -9,6 +9,7 @@ import {
   input,
   output,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -88,6 +89,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
     ListSourceLineComponent,
   ],
   templateUrl: './entry-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './entry-list.component.scss',
 })
 export class EntryListComponent {

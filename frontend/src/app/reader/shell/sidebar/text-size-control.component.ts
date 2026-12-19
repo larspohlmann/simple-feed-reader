@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { TextSizeService } from '../../../theme/text-size.service';
@@ -8,6 +8,7 @@ import { TextSizeService } from '../../../theme/text-size.service';
   selector: 'app-text-size-control',
   imports: [IconComponent, TranslocoPipe],
   templateUrl: './text-size-control.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './text-size-control.component.scss',
 })
 export class TextSizeControlComponent {

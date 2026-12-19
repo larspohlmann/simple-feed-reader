@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import { Problem, REQUEST_TOO_LARGE, parseProblemAsync } from '../../core/problem';
@@ -38,6 +38,7 @@ const FALLBACK_BACKUP_FILENAME = 'account-backup.zip';
     TranslocoPipe,
   ],
   templateUrl: './backup-section.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './backup-section.component.scss',
 })
 export class BackupSectionComponent {

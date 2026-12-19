@@ -236,14 +236,9 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      # Node 22 ships npm 10.9.8, which mis-resolves chokidar and rejects the
-      # npm-11-authored lockfile. Same pin as the CI workflow.
-      - name: Pin npm 11 (matches the lockfile author)
-        run: npm i -g npm@11
 
       # A sortable UTC timestamp keeps `ls releases/` in deploy order; the tag
       # after it says *what* is running, which is the point of tagging at all.

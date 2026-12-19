@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../../core/problem';
 import { downloadOpmlExport } from './opml-export';
@@ -25,6 +25,7 @@ import { OpmlImportDialogComponent, OpmlImportDialogData } from './opml-import-d
     TranslocoPipe,
   ],
   templateUrl: './opml-section.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './opml-section.component.scss',
 })
 export class OpmlSectionComponent {

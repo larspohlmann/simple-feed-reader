@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../../core/problem';
 import { UserAvatarComponent } from '../../shared/user-avatar/user-avatar.component';
@@ -29,6 +29,7 @@ import { PasskeysGroupComponent } from './passkeys-group.component';
     UserAvatarComponent,
   ],
   templateUrl: './account-section.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './account-section.component.scss',
 })
 export class AccountSectionComponent {

@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ScrollHosts } from '../../../shared/scroll-host/scroll-hosts.service';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
@@ -42,6 +43,7 @@ import { ArticleGestures } from './article-gestures.service';
   providers: [ArticleGestures, SpringJump],
   templateUrl: './article-layer.component.html',
   styleUrl: './article-layer.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[class.on-page]': 'onPage', '[class.too-long-to-slide]': 'gestures.tooLongToSlide()' },
 })
 export class ArticleLayerComponent {

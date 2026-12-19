@@ -8,7 +8,7 @@ import {
   provideZoneChangeDetection,
 } from '@angular/core';
 import { TitleStrategy, provideRouter, withNavigationErrorHandler } from '@angular/router';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { provideServiceWorker } from '@angular/service-worker';
 import { TranslocoService, provideTransloco } from '@jsverse/transloco';
 import { LocationStrategy } from '@angular/common';
@@ -65,6 +65,7 @@ export const appConfig: ApplicationConfig = {
     { provide: LocationStrategy, useClass: CollapsedBarLocationStrategy },
     provideHeldPageDialogs(),
     provideHttpClient(
+      withXhr(),
       withInterceptors([
         connectivityInterceptor,
         authInterceptor,

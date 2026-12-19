@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -38,6 +38,7 @@ import { OverlayPanelComponent } from '../../shared/overlay-panel/overlay-panel.
     TranslocoPipe,
   ],
   templateUrl: './passkey-name-dialog.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './passkey-name-dialog.component.scss',
 })
 export class PasskeyNameDialogComponent {

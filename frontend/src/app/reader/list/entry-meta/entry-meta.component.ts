@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EntryPillsComponent } from '../../entry/entry-pills/entry-pills.component';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
@@ -30,6 +30,7 @@ import { CommentTotals } from '../../state/comment-totals';
     TranslocoPipe,
   ],
   templateUrl: './entry-meta.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './entry-meta.component.scss',
 })
 export class EntryMetaComponent {

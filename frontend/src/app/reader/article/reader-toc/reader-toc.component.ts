@@ -1,4 +1,4 @@
-import { Component, computed, input, model, output } from '@angular/core';
+import { Component, computed, input, model, output, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { TocEntry } from '../reading/reading-toc';
 import { ReaderPanelComponent } from '../reader-panel/reader-panel.component';
@@ -12,6 +12,7 @@ const TOC_MIN_HEADINGS = 3;
   selector: 'app-reader-toc',
   imports: [TranslocoPipe, ReaderPanelComponent],
   templateUrl: './reader-toc.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './reader-toc.component.scss',
 })
 export class ReaderTocComponent {

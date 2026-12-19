@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -50,6 +50,7 @@ const groupCollapsedKey = (network: SocialNetworkName, kind: NetworkFeedKind): s
     FeedExclusionMarkerComponent,
   ],
   templateUrl: './sidebar-social-section.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './sidebar-social-section.component.scss',
 })
 export class SidebarSocialSectionComponent {

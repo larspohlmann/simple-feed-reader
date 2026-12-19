@@ -1,4 +1,12 @@
-import { Component, DestroyRef, ElementRef, computed, inject, input } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from './entry-action-handler';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -29,6 +37,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
   ],
   templateUrl: './entry-actions.component.html',
   styleUrl: './entry-actions.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[class.glyph-md]': "size() === 'md'" },
 })
 export class EntryActionsComponent {

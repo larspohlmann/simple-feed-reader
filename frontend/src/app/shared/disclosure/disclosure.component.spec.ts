@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DisclosureComponent } from './disclosure.component';
 
@@ -36,13 +36,13 @@ class RowAppearanceHostComponent {}
 @Component({
   imports: [DisclosureComponent],
   template: `
-    <app-disclosure [label]="'Expert settings'" appearance="drill-in" [startOpen]="startOpen">
+    <app-disclosure [label]="'Expert settings'" appearance="drill-in" [startOpen]="startOpen()">
       <p class="projected">body</p>
     </app-disclosure>
   `,
 })
 class DrillInAppearanceHostComponent {
-  startOpen = false;
+  readonly startOpen = signal(false);
 }
 
 @Component({
@@ -192,7 +192,7 @@ describe('DisclosureComponent', () => {
     const details = el.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
 
-    host.startOpen = true;
+    host.startOpen.set(true);
     fixture.detectChanges();
 
     expect(details.open).toBe(true);

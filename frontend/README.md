@@ -1,6 +1,6 @@
 # Frontend
 
-The Angular 20 single-page app for simple-feed-reader: the reader UI and the full
+The Angular 22 single-page app for simple-feed-reader: the reader UI and the full
 auth journey (register, email confirmation, sign-in by password, passkey or OAuth,
 password reset). Standalone components and signals throughout; bespoke SCSS over Angular
 CDK; CSS-custom-property theming. The bearer JWT in `localStorage` is the entire
@@ -13,7 +13,7 @@ auth story, which keeps a future native client in play (see
 npm ci
 ```
 
-Node 22. `npm ci` installs from the committed `package-lock.json`.
+Node 26. `npm ci` installs from the committed `package-lock.json`.
 
 ## Development server
 

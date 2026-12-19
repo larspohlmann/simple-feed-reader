@@ -93,14 +93,9 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      # Same reason as ci.yml: node 22 ships npm 10.9.8, but the lockfile was
-      # authored by npm 11, and npm 10 mis-resolves chokidar and rejects it.
-      - name: Pin npm 11 (matches the lockfile author)
-        run: npm i -g npm@11
 
       # Same reasoning as "Install backend dependencies" above, and the same
       # ordering requirement: docker-compose.yml mounts the named volume

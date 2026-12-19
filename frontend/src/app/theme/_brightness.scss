@@ -57,7 +57,7 @@ $text: text-primary, text-secondary, text-muted;
 }
 
 @function scale($color, $step, $dim, $brighten) {
-  $per-step: if($step < 0, $dim, $brighten);
+  $per-step: if(sass($step < 0): $dim; else: $brighten);
   $scaled: math.min(
     100%,
     color.channel($color, 'lightness', $space: oklch) * math.pow($per-step, $step)
@@ -67,9 +67,9 @@ $text: text-primary, text-secondary, text-muted;
 }
 
 @function toward-extreme($color, $step, $range) {
-  $rate: map.get($range, if($step < 0, text-dim, text-brighten));
+  $rate: map.get($range, if(sass($step < 0): text-dim; else: text-brighten));
   $progress: math.min(1, math.abs($step) * $rate);
-  $anchor: if($step < 0, 0%, 100%);
+  $anchor: if(sass($step < 0): 0%; else: 100%);
 
   // At the extreme a near-neutral token becomes pure black or white only if its
   // residual chroma is dropped too.
@@ -129,7 +129,7 @@ $text: text-primary, text-secondary, text-muted;
 // carries one more attribute, so its blocks outrank the unnamed theme's.
 @mixin theme-steps($theme, $palette, $theme-name: null) {
   $range: map.get($ranges, $theme);
-  $name-attribute: if($theme-name, "[data-theme-name='#{$theme-name}']", '');
+  $name-attribute: if(sass($theme-name): "[data-theme-name='#{$theme-name}']"; else: '');
 
   @for $step from map.get($range, min) through map.get($range, max) {
     @if $step != 0 {

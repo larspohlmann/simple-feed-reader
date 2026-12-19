@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ARTICLE_BACK_LABEL_KEYS,
@@ -15,6 +15,7 @@ import { PendingPageSource } from './pending-page-source.service';
     PendingPageSource,
     provideArticlePage({ source: PendingPageSource, autoplayRegion: noAutoplayRegion }),
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './pending-reader.component.html',
 })
 export class PendingReaderComponent {

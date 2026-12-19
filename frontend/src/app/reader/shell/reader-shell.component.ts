@@ -10,6 +10,7 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
@@ -122,6 +123,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   templateUrl: './reader-shell.component.html',
   styleUrl: './reader-shell.component.scss',
   // Per-reader state: provided here so none of it outlives the reader.
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     ReaderBootLoads,
     SidebarCountsPoll,

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { IconComponent } from './icon.component';
 
 @Component({ imports: [IconComponent], template: `<app-icon name="settings" />` })
@@ -19,10 +19,10 @@ class DenseHost {}
 
 @Component({
   imports: [IconComponent],
-  template: `<app-icon name="circle" [fill]="filled" />`,
+  template: `<app-icon name="circle" [fill]="filled()" />`,
 })
 class FillHost {
-  filled = false;
+  readonly filled = signal(false);
 }
 
 describe('IconComponent', () => {
@@ -69,7 +69,7 @@ describe('IconComponent', () => {
     const host: HTMLElement = fixture.nativeElement.querySelector('app-icon');
     expect(host.classList.contains('filled')).toBe(false);
 
-    fixture.componentInstance.filled = true;
+    fixture.componentInstance.filled.set(true);
     fixture.detectChanges();
     expect(host.classList.contains('filled')).toBe(true);
   });

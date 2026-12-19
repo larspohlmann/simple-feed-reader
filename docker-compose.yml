@@ -217,18 +217,16 @@ services:
   # /api and /state to nginx (frontend/proxy.conf.json), so the app is same-origin.
   # http://localhost is a secure context, so crypto.subtle (ALTCHA) works without TLS here.
   frontend:
-    image: node:22-slim
+    image: node:26-slim
     working_dir: /app
     # First run installs Linux deps into the named volume — the host's macOS
     # node_modules can't be reused (esbuild ships a platform-specific binary).
     # Subsequent ups find node_modules already there and boot straight into the
     # dev server. --poll makes file-watching work across the bind mount on macOS.
-    # npm is pinned to 11 (node:22 ships 10.9.8) because the lockfile was authored
-    # by npm 11; npm 10 mis-resolves a transitive dep (chokidar) and rejects it.
     command:
       - sh
       - -c
-      - '[ -x node_modules/.bin/ng ] || { npm i -g npm@11 --silent && npm ci --no-audit --no-fund; }; exec node_modules/.bin/ng serve --host 0.0.0.0 --port 4200 --poll 2000 --allowed-hosts --proxy-config proxy.conf.json'
+      - '[ -x node_modules/.bin/ng ] || npm ci --no-audit --no-fund; exec node_modules/.bin/ng serve --host 0.0.0.0 --port 4200 --poll 2000 --allowed-hosts --proxy-config proxy.conf.json'
     volumes:
       - ./frontend:/app
       - frontend-node-modules:/app/node_modules

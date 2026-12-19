@@ -11,7 +11,7 @@ Its job is to make one decision durable: **keep a native iOS client viable**, an
 say precisely what that costs and what it forbids.
 
 **The SPA today, in brief.** The client that exists now lives in `frontend/` (see
-[../frontend/README.md](../frontend/README.md)): Angular 20 with standalone
+[../frontend/README.md](../frontend/README.md)): Angular 22 with standalone
 components and signals, bespoke SCSS over Angular CDK, and CSS-custom-property
 theming (Graphite, in light/dark/system). It honours the contract below — its
 transport is the bearer JWT, attached by a functional HTTP interceptor and

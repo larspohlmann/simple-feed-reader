@@ -6,7 +6,7 @@ import { compileScssFile, cssRules } from './sass-testing';
 const CLASSIC = ':root[data-theme-name=classic]';
 
 const CLASSIC_TYPE = {
-  '--font-text': '"Literata Classic", georgia, serif',
+  '--font-text': "'Literata Classic', georgia, serif",
   '--title-weight': '600',
   '--text-tracking': '0.014em',
   '--title-tracking': '0.004em',
@@ -60,7 +60,7 @@ describe('graphite type tokens', () => {
       (rule) => rule.selector === ':root' && '--font-text' in rule.declarations,
     );
     expect(root?.declarations['--font-text']).toBe(
-      '"Inrond Soft", system-ui, -apple-system, "Segoe UI", roboto, sans-serif',
+      "'Inrond Soft', system-ui, -apple-system, 'Segoe UI', roboto, sans-serif",
     );
   });
 });
