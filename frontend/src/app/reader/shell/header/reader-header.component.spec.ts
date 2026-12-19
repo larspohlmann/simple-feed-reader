@@ -446,13 +446,17 @@ describe('ReaderHeaderComponent', () => {
       outside.remove();
     });
 
-    it('stays closed for a term the field does not show, as in a saved search', () => {
+    it('hands focus to the trigger when a route-opened bar it held closes', () => {
       const fixture = create();
       fixture.componentRef.setInput('searchTerm', 'lock ');
-      fixture.componentRef.setInput('populateSearchTerm', false);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      (element.querySelector('app-search-field input') as HTMLInputElement).focus();
+
+      fixture.componentRef.setInput('searchTerm', '');
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.searchOpen()).toBe(false);
+      expect(document.activeElement).toBe(element.querySelector('[aria-label="Search"]'));
     });
 
     it('leaves a route search to the sidebar on a wide layout', () => {

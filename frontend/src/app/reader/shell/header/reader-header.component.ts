@@ -129,13 +129,11 @@ export class ReaderHeaderComponent {
   );
   private readonly openedByTrigger = signal(false);
   /** A search in the route opens the bar too, not only the trigger tap (#3068). */
-  private readonly routeSearching = computed(
-    () => this.populateSearchTerm() && this.searchTerm().trim() !== '',
-  );
+  private readonly routeSearching = computed(() => this.searchTerm().trim() !== '');
 
   private readonly searchFieldHost = viewChild('searchField', { read: ElementRef });
   private readonly searchTrigger = viewChild('searchTrigger', { read: ElementRef });
-  /** Skips the effect's very first run (mount, `searchOpen` still false) —
+  /** Skips the effect's very first run (mount, even with a route search open) —
    *  otherwise a page load would yank focus onto the (not yet interacted with)
    *  search trigger before the user asked for anything. */
   private isFirstFocusRun = true;
