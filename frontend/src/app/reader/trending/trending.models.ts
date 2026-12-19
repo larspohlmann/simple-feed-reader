@@ -31,8 +31,6 @@ export interface StoryCard {
 export interface TrendingStoryDto extends StoryCard {
   /** The server's verdict: some entry of the story, a social one included, was opened. */
   viewed: boolean;
-  /** The story's members the reader has not read, as its page counts them (#3104). */
-  unreadEntryIds: number[];
   leadEntryId: number;
   /** Gaining sources fast (#2906); the list orders it first. */
   rising: boolean;
@@ -67,6 +65,11 @@ export interface FollowedStoryWire {
   newEntryIds: number[];
   quiet: boolean;
   lastJoinedAt: string;
+}
+
+/** `GET /api/trending/unread` (#3104): each shown story's members the reader has not read, as its page counts them. */
+export interface TrendingUnreadResponseDto {
+  stories: { id: number; unreadEntryIds: number[] }[];
 }
 
 export interface FollowedStoriesResponseDto {

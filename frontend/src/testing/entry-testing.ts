@@ -111,7 +111,6 @@ export function aStory(overrides: Partial<TrendingStoryDto> = {}): TrendingStory
   return {
     ...aStoryCard(),
     viewed: false,
-    unreadEntryIds: [],
     window: 'day',
     rising: false,
     leadEntryId: articles[0].id,

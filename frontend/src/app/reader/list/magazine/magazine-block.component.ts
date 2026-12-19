@@ -13,6 +13,7 @@ import { EntryThreadComponent } from './blocks/entry-thread/entry-thread.compone
 import { EntryMediaComponent } from './blocks/entry-media/entry-media.component';
 import { EntryQuotingComponent } from './blocks/entry-quoting/entry-quoting.component';
 import { STORY_CONTEXT } from '../../trending/story-context';
+import { STORY_UNREAD } from '../../trending/story-unread';
 import { TrendingStoryDto } from '../../trending/trending.models';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
 import { SourceGroupComponent } from './source-group.component';
@@ -48,10 +49,16 @@ export class MagazineBlockComponent {
   /** Feed tags keyed by subscription id, used to render each entry's tag pills. */
   readonly feedTags = input<Map<number, SubscriptionTagDto[]>>(new Map());
 
+  private readonly storyUnread = inject(STORY_UNREAD, { optional: true });
+
   readonly story = computed<TrendingStoryDto | null>(() => {
     const block = this.block();
     return block.kind === 'group' ? null : block.story;
   });
+
+  protected unreadCountOf(storyId: number): number {
+    return this.storyUnread?.countUnread(storyId) ?? 0;
+  }
 
   protected tagsFor(subscriptionId: number): SubscriptionTagDto[] {
     return this.feedTags().get(subscriptionId) ?? NO_TAGS;

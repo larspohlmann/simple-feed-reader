@@ -7,7 +7,6 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { SelectionKind } from '../../query/query';
 import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { STORY_ICON } from '../story';
-import { TrendingUnreadStore } from '../trending-unread.store';
 import { StoryTitleComponent } from './story-title.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
@@ -21,12 +20,7 @@ function mount(title: string, id = 12, synopsis: string | null = null): HTMLElem
 function mountStory(
   story: TrendingStoryDto,
   kind: SelectionKind = 'trending',
-  {
-    linked = true,
-    rising = false,
-    unreadEntryIds = [] as number[],
-    window = null as TrendingWindow | null,
-  } = {},
+  { linked = true, rising = false, unreadCount = 0, window = null as TrendingWindow | null } = {},
 ): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StoryTitleComponent, provideTranslocoTesting()],
@@ -40,7 +34,7 @@ function mountStory(
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('linked', linked);
   fixture.componentRef.setInput('rising', rising);
-  fixture.componentRef.setInput('unreadEntryIds', unreadEntryIds);
+  fixture.componentRef.setInput('unreadCount', unreadCount);
   fixture.componentRef.setInput('window', window);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -72,26 +66,17 @@ describe('the window its counts cover (#3104)', () => {
 });
 
 describe('the unread count beside the glyph (#3104)', () => {
-  const unreadPill = (element: HTMLElement) => element.querySelector('.lead .unread');
+  const unreadNumber = (element: HTMLElement) => element.querySelector('.lead .unread');
 
-  it('counts the members the card names unread', () => {
-    const pill = unreadPill(mountStory(aStory(), 'trending', { unreadEntryIds: [3, 4, 5] }));
+  it('shows the count it is handed', () => {
+    const number = unreadNumber(mountStory(aStory(), 'trending', { unreadCount: 3 }));
 
-    expect(pill?.textContent?.trim()).toBe('3');
-    expect(pill?.getAttribute('title')).toBe('3 unread');
-  });
-
-  it('drops a member the moment it is read here', () => {
-    const element = mountStory(aStory(), 'trending', { unreadEntryIds: [3, 4, 5] });
-
-    TestBed.inject(TrendingUnreadStore).markEntryRead(4);
-    TestBed.tick();
-
-    expect(unreadPill(element)?.textContent?.trim()).toBe('2');
+    expect(number?.textContent?.trim()).toBe('3');
+    expect(number?.getAttribute('title')).toBe('3 unread');
   });
 
   it('shows no count once nothing is unread', () => {
-    expect(unreadPill(mountStory(aStory()))).toBeNull();
+    expect(unreadNumber(mountStory(aStory()))).toBeNull();
   });
 });
 

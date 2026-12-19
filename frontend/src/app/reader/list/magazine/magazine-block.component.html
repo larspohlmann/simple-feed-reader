@@ -5,7 +5,7 @@
     [story]="titled"
     [rising]="titled.rising"
     [window]="titled.window"
-    [unreadEntryIds]="titled.unreadEntryIds"
+    [unreadCount]="unreadCountOf(titled.id)"
     collapsibleSynopsis
     [class.tucked]="current.kind !== 'compact'"
   />

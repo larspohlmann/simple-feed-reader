@@ -1,8 +1,10 @@
+import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testing';
 import { MagazineBlockComponent } from './magazine-block.component';
+import { STORY_UNREAD } from '../../trending/story-unread';
 import { ENTRY_KINDS, EntryKind, MagazineBlock } from './magazine-block';
 import { EntryDto } from '../../models';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
@@ -29,7 +31,7 @@ function blockOf(kind: EntryKind, blockEntry: EntryDto): MagazineBlock {
     : ({ kind, entry: blockEntry, story: null } as MagazineBlock);
 }
 
-function mount(block: MagazineBlock): HTMLElement {
+function mount(block: MagazineBlock, extraProviders: Provider[] = []): HTMLElement {
   TestBed.configureTestingModule({
     imports: [MagazineBlockComponent, provideTranslocoTesting()],
     providers: [
@@ -40,6 +42,7 @@ function mount(block: MagazineBlock): HTMLElement {
       { provide: ImageProxyService, useValue: neverRecoveringImageProxy() },
       { provide: LinkReaderNavigation, useValue: { openAlone: jest.fn() } },
       provideRouter([]),
+      ...extraProviders,
     ],
   });
   const fixture = TestBed.createComponent(MagazineBlockComponent);
@@ -111,6 +114,18 @@ describe('MagazineBlockComponent', () => {
 
       expect(title).not.toBeNull();
       expect(title?.classList).not.toContain('tucked');
+    });
+
+    it("shows the story's unread count where the reader shell keeps one (#3104)", () => {
+      const unread = { provide: STORY_UNREAD, useValue: { countUnread: () => 4 } };
+
+      const title = mount(storyBlock('hero'), [unread]).querySelector('app-story-title');
+
+      expect(title?.querySelector('.lead .unread')?.textContent?.trim()).toBe('4');
+    });
+
+    it('shows no unread count where nothing keeps one', () => {
+      expect(mount(storyBlock('hero')).querySelector('app-story-title .lead .unread')).toBeNull();
     });
 
     it('is not rendered for a plain entry block', () => {
