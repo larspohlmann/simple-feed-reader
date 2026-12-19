@@ -245,10 +245,15 @@ app-story-title {
 
   /* A story's ornament replaces the divider, under a page-coloured band across the sheet (#3082, #3091). */
   &:has(app-story-title) > .row-slot-inner {
+    /* The sheet is a centred background, snapped apart from box edges on a half pixel: 1px past it, so no sliver shows. Cramped, the sheet fills the list and there is no overhang. */
+    --band-reach: calc(
+      var(--airy-gutter) + clamp(0rem, (100% - var(--magazine-measure)) * 1000 + 1px, 1px)
+    );
+
     margin-top: var(--magazine-gap);
-    margin-inline: calc(-1 * var(--airy-gutter));
+    margin-inline: calc(-1 * var(--band-reach));
     border-top: var(--space-5) solid var(--surface-0);
-    padding: var(--space-5) var(--airy-gutter) 0;
+    padding: var(--space-5) var(--band-reach) 0;
   }
 
   /* Neither is overflowing content, so the track's collapse alone leaves them as a band. */
