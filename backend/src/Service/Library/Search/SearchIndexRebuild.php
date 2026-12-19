@@ -38,14 +38,11 @@ final readonly class SearchIndexRebuild
      */
     public function rebuild(?\Closure $onBatchIndexed = null): SearchIndexRebuildModel
     {
-        // Idempotent settings PATCH, then a clear: a reindex must also remove
-        // documents whose entries are gone since the last write, not just add
-        // what is missing.
+        // The clear removes the documents of entries that are gone, which an upsert alone would keep.
         $this->writer->configure();
         $this->writer->clear();
 
-        $indexedCount = $this->indexEveryBatch($onBatchIndexed ?? static function (): void {
-        });
+        $indexedCount = $this->indexEveryBatch($onBatchIndexed);
 
         // Meilisearch runs a compaction ahead of the document tasks queued before it, so it waits for them to settle.
         $this->writer->awaitQueuedWrites();
@@ -55,11 +52,11 @@ final readonly class SearchIndexRebuild
     }
 
     /**
-     * @param \Closure(int): void $onBatchIndexed
+     * @param ?\Closure(int): void $onBatchIndexed
      *
      * @throws SearchEngineUnavailableException
      */
-    private function indexEveryBatch(\Closure $onBatchIndexed): int
+    private function indexEveryBatch(?\Closure $onBatchIndexed): int
     {
         $indexed = 0;
         $lastId = 0;
@@ -75,11 +72,9 @@ final readonly class SearchIndexRebuild
 
             $indexed += \count($documents);
             $lastId = array_last($batch)->requireId();
-            $onBatchIndexed($indexed);
+            $onBatchIndexed?->__invoke($indexed);
 
-            // Keeps the run's memory bounded over a full table: without this,
-            // every batch's entities (and their joined feeds) stay in the
-            // identity map for the rest of the process.
+            // Bounds memory over a full table: every batch's entities would otherwise stay in the identity map.
             $this->entityManager->clear();
         }
     }

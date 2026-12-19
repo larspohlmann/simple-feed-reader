@@ -11,17 +11,19 @@ use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterfac
 use App\Service\Operations\Worker\RebuildSearchIndexInWorker;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
+use App\Tests\Support\ReadsQueuedMessages;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 /** Through the real bus, as messenger:consume does: the queued message is received from its transport and handled. */
 final class RebuildSearchIndexInWorkerTest extends DbTestCase
 {
+    use ReadsQueuedMessages;
+
     private function bus(): MessageBusInterface
     {
         $bus = self::getContainer()->get(MessageBusInterface::class);
@@ -34,9 +36,7 @@ final class RebuildSearchIndexInWorkerTest extends DbTestCase
     {
         $this->bus()->dispatch(new RebuildSearchIndex());
 
-        $transport = self::getContainer()->get('messenger.transport.search_rebuild');
-        self::assertInstanceOf(InMemoryTransport::class, $transport);
-        $received = [...$transport->get()];
+        $received = $this->queuedEnvelopes('messenger.transport.search_rebuild');
         self::assertCount(1, $received);
 
         return $this->bus()->dispatch($received[0]->with(new ReceivedStamp('search_rebuild')));

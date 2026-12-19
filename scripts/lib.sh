@@ -334,32 +334,35 @@ meilisearch_minor_version() {
 
 SEARCH_REINDEX_MARKER=/meili_data/search-reindex-pending
 
-# Meilisearch refuses to open an index a different minor version wrote
-# (VersionMismatch, #3080). Takes the compose function; when the volume holds
-# such an index it prints `<index minor> <image minor>` and succeeds. A failed
-# read (a docker error, an image not pulled) counts as no index: `up` then starts
-# the new image on an old index, search falls back to the database, the next run recovers.
-search_index_outdated() {
-  local compose_command=$1 image index_version image_minor index_minor
-  image=$("${compose_command}" config --images meilisearch 2>/dev/null) || return 1
-  index_version=$("${compose_command}" run --rm --no-deps -T --entrypoint cat \
-    meilisearch /meili_data/data.ms/VERSION 2>/dev/null) || return 1
-  image_minor=$(meilisearch_minor_version "${image}")
-  index_minor=$(meilisearch_minor_version "${index_version}")
-  [ -n "${image_minor}" ] && [ -n "${index_minor}" ] || return 1
-  [ "${image_minor}" != "${index_minor}" ] || return 1
-  printf '%s %s' "${index_minor}" "${image_minor}"
+# The major.minor of the Meilisearch image compose would start; nothing when it cannot be read.
+meilisearch_image_minor() {
+  local image
+  image=$("$1" config --images meilisearch 2>/dev/null) || return 0
+  meilisearch_minor_version "${image}"
 }
 
-# The index is derived from the database, so an outdated one is deleted and
+# The major.minor of the index in the volume; nothing when there is none or it cannot be read.
+meilisearch_index_minor() {
+  local index_version
+  index_version=$("$1" run --rm --no-deps -T --entrypoint cat \
+    meilisearch /meili_data/data.ms/VERSION 2>/dev/null) || return 0
+  meilisearch_minor_version "${index_version}"
+}
+
+# The index is derived from the database, so an index Meilisearch cannot open
+# (VersionMismatch, #3080: a different minor version wrote it) is deleted and
 # rebuilt by rebuild_pending_search_index instead of migrated in place. The
 # clearing leaves a marker in the volume, so a start that stops before the
-# rebuild still rebuilds on the rerun. Takes the compose function. Returns 1
-# when nothing was cleared (no outdated index, or the clearing failed).
+# rebuild still rebuilds on the rerun. A failed read (a docker error, an image
+# not pulled) counts as no index: `up` then starts the new image on the old
+# index, search falls back to the database, the next run recovers. Takes the
+# compose function. Returns 1 when nothing was cleared (no outdated index, or
+# the clearing failed).
 clear_outdated_search_index() {
-  local compose_command=$1 versions index_minor image_minor
-  versions=$(search_index_outdated "${compose_command}") || return 1
-  read -r index_minor image_minor <<< "${versions}"
+  local compose_command=$1 image_minor index_minor
+  image_minor=$(meilisearch_image_minor "${compose_command}")
+  index_minor=$(meilisearch_index_minor "${compose_command}")
+  [ -n "${image_minor}" ] && [ -n "${index_minor}" ] && [ "${image_minor}" != "${index_minor}" ] || return 1
   say "The search index was built by Meilisearch ${index_minor}, which ${image_minor} cannot open -- clearing it; it is rebuilt from the database once the stack is up."
   if ! "${compose_command}" rm -sf meilisearch \
     || ! "${compose_command}" run --rm --no-deps -T --entrypoint sh \
@@ -391,8 +394,7 @@ search_reindex_command() {
 rebuild_pending_search_index() {
   local compose_command=$1 rerun
   shift
-  "${compose_command}" run --rm --no-deps -T --entrypoint test \
-    meilisearch -f "${SEARCH_REINDEX_MARKER}" >/dev/null 2>&1 || return 0
+  "${compose_command}" exec -T meilisearch test -f "${SEARCH_REINDEX_MARKER}" >/dev/null 2>&1 || return 0
   rerun=$(search_reindex_command "${compose_command}" "$@")
   if run_step 'Queueing the search index rebuild for the worker' \
     "${compose_command}" exec -T "$@" php bin/console app:search:reindex --in-background; then

@@ -90,7 +90,7 @@ marker_status=0
 compose() {
   printf '%s\n' "$*" >> "${calls}"
   case "$*" in
-    *'--entrypoint test meilisearch'*) return "${marker_status}" ;;
+    'exec -T meilisearch test -f /meili_data/search-reindex-pending') return "${marker_status}" ;;
     exec*) return "${exec_status}" ;;
   esac
 }
@@ -98,7 +98,7 @@ compose() {
 : > "${calls}"
 marker_status=1
 rebuild_pending_search_index compose || fail 'no marker stopped the start'
-grep -q -e '^exec' "${calls}" && fail "no marker, yet something ran: $(cat "${calls}")"
+grep -q -e ' php ' -e ' rm ' "${calls}" && fail "no marker, yet something ran: $(cat "${calls}")"
 
 : > "${calls}"
 marker_status=0
@@ -129,6 +129,7 @@ esac
 # shellcheck disable=SC2317,SC2329 # the helpers call it by name
 prod_compose() {
   case "$*" in
+    'exec -T meilisearch test -f '*) return 0 ;;
     exec*) return 1 ;;
   esac
 }

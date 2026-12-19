@@ -19,11 +19,11 @@ use App\Service\Library\Search\SearchIndexRebuild;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\EntryIndexers;
+use App\Tests\Support\ReadsQueuedMessages;
 use App\Tests\Support\StoredMark;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 /**
  * No running Meilisearch: RecordingSearchIndexWriter stands in, so these pin the command's own orchestration
@@ -31,6 +31,8 @@ use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
  */
 final class SearchReindexCommandTest extends DbTestCase
 {
+    use ReadsQueuedMessages;
+
     private function feed(string $title): Feed
     {
         $feed = new Feed('https://example.com/feed-' . uniqid('', true));
@@ -92,14 +94,6 @@ final class SearchReindexCommandTest extends DbTestCase
         return new CommandTester($command);
     }
 
-    private function rebuildQueue(): InMemoryTransport
-    {
-        $transport = self::getContainer()->get('messenger.transport.search_rebuild');
-        self::assertInstanceOf(InMemoryTransport::class, $transport);
-
-        return $transport;
-    }
-
     public function testInBackgroundQueuesARebuildAndTouchesNoIndex(): void
     {
         $this->persistEntries(1);
@@ -109,7 +103,7 @@ final class SearchReindexCommandTest extends DbTestCase
         $tester->execute(['--in-background' => true]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
-        $queued = $this->rebuildQueue()->getSent();
+        $queued = $this->queuedEnvelopes('messenger.transport.search_rebuild');
         self::assertCount(1, $queued);
         self::assertInstanceOf(RebuildSearchIndex::class, $queued[0]->getMessage());
         self::assertSame([], $writer->calls);
@@ -122,7 +116,7 @@ final class SearchReindexCommandTest extends DbTestCase
         $tester->execute(['--in-background' => true]);
 
         self::assertSame(Command::FAILURE, $tester->getStatusCode());
-        self::assertSame([], $this->rebuildQueue()->getSent());
+        self::assertSame([], $this->queuedEnvelopes('messenger.transport.search_rebuild'));
     }
 
     public function testPrintsTheRunningCountAfterEveryBatch(): void

@@ -12,6 +12,7 @@ use App\Service\Library\Search\Index\Model\IndexSearchModel;
 use App\Service\Library\Search\Index\SearchIndexReader\MeilisearchIndexReader;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Service\Library\Search\SearchEngineCapability;
+use App\Tests\Support\CapturesMeilisearchRequests;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -19,11 +20,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class MeilisearchIndexReaderTest extends TestCase
 {
-    private const string BASE_URL = 'http://meilisearch.test:7700';
-    private const string API_KEY = 'test-master-key';
-
-    /** @var array{method: string, url: string, body: ?string, headers: list<string>} */
-    private array $capturedRequest = ['method' => '', 'url' => '', 'body' => null, 'headers' => []];
+    use CapturesMeilisearchRequests;
 
     private function index(MockHttpClient $client): MeilisearchIndexReader
     {
@@ -32,45 +29,9 @@ final class MeilisearchIndexReaderTest extends TestCase
         );
     }
 
-    private function clientThatMustNotBeCalled(): MockHttpClient
-    {
-        return new MockHttpClient(static function (): MockResponse {
-            self::fail('An unconfigured search engine must not perform an HTTP call.');
-        });
-    }
-
     private function search(): IndexSearchModel
     {
         return new IndexSearchModel(SearchTermsModel::fromInput('widgets gizmos'), [1, 2], null, 20);
-    }
-
-    /** Answers every request with $response and captures it; each test makes exactly one call. */
-    private function clientCapturing(MockResponse $response): MockHttpClient
-    {
-        return new MockHttpClient(
-            function (string $method, string $url, array $options) use ($response): MockResponse {
-                $body = $options['body'] ?? null;
-                $headers = $options['headers'] ?? [];
-                $this->capturedRequest = [
-                    'method' => $method,
-                    'url' => $url,
-                    'body' => \is_string($body) ? $body : null,
-                    'headers' => \is_array($headers) ? array_values(array_filter($headers, 'is_string')) : [],
-                ];
-
-                return $response;
-            },
-        );
-    }
-
-    /** @return array<string, mixed> the captured request's body, decoded as a JSON object */
-    private function capturedJsonObject(): array
-    {
-        $decoded = json_decode((string) $this->capturedRequest['body'], true);
-        self::assertIsArray($decoded);
-
-        /** @var array<string, mixed> $decoded */
-        return $decoded;
     }
 
     /** @return list<array<string, mixed>> the captured request's `queries` array, decoded from the body */

@@ -51,7 +51,7 @@ final readonly class MeilisearchIndexWriter implements SearchIndexWriterInterfac
 
     public function configure(): void
     {
-        $this->write('PATCH', '/indexes/' . MeilisearchRequests::INDEX . '/settings', [
+        $this->write('PATCH', $this->indexPath('/settings'), [
             'json' => self::SETTINGS,
         ]);
     }
@@ -63,7 +63,7 @@ final readonly class MeilisearchIndexWriter implements SearchIndexWriterInterfac
         }
 
         // `id` and `feedId` both end in "id", so Meilisearch cannot infer the key (docs/meilisearch-wire-format.md).
-        $this->write('POST', '/indexes/' . MeilisearchRequests::INDEX . '/documents?primaryKey=id', [
+        $this->write('POST', $this->indexPath('/documents?primaryKey=id'), [
             'json' => array_map($this->buildDocument(...), $entries),
         ]);
     }
@@ -74,27 +74,31 @@ final readonly class MeilisearchIndexWriter implements SearchIndexWriterInterfac
             return;
         }
 
-        $this->write('POST', '/indexes/' . MeilisearchRequests::INDEX . '/documents/delete-batch', [
+        $this->write('POST', $this->indexPath('/documents/delete-batch'), [
             'json' => $entryIds,
         ]);
     }
 
     public function clear(): void
     {
-        $this->write('DELETE', '/indexes/' . MeilisearchRequests::INDEX . '/documents');
+        $this->write('DELETE', $this->indexPath('/documents'));
     }
 
     public function compact(): void
     {
-        $this->write('POST', '/indexes/' . MeilisearchRequests::INDEX . '/compact');
+        $this->write('POST', $this->indexPath('/compact'));
     }
 
     public function awaitQueuedWrites(): void
     {
-        if (!$this->capability->isConfigured()) {
-            return;
-        }
+        $this->whenConfigured($this->awaitEmptyQueue(...));
+    }
 
+    /**
+     * @throws SearchEngineUnavailableException
+     */
+    private function awaitEmptyQueue(): void
+    {
         $deadline = $this->clock->now()->modify(sprintf('+%d seconds', self::QUEUE_WAIT_LIMIT_SECONDS));
         while ($this->countQueuedWrites() > 0) {
             if ($this->clock->now() >= $deadline) {
@@ -150,20 +154,33 @@ final readonly class MeilisearchIndexWriter implements SearchIndexWriterInterfac
         ];
     }
 
+    private function indexPath(string $suffix): string
+    {
+        return '/indexes/' . MeilisearchRequests::INDEX . $suffix;
+    }
+
     /**
-     * An empty MEILISEARCH_URL makes every write a no-op, not a relative-URL error on every maintenance tick. find()
-     * needs no guard: EntrySearchWithFallback never reads from an unconfigured engine.
-     *
      * @param array<string, mixed> $options
      *
      * @throws SearchEngineUnavailableException
      */
     private function write(string $method, string $path, array $options = []): void
     {
-        if (!$this->capability->isConfigured()) {
-            return;
-        }
+        $this->whenConfigured(fn () => $this->requests->fetchBody($method, $path, $options));
+    }
 
-        $this->requests->fetchBody($method, $path, $options);
+    /**
+     * An empty MEILISEARCH_URL makes every write a no-op, not a relative-URL error on every maintenance tick. find()
+     * needs no guard: EntrySearchWithFallback never reads from an unconfigured engine.
+     *
+     * @param \Closure(): mixed $action
+     *
+     * @throws SearchEngineUnavailableException
+     */
+    private function whenConfigured(\Closure $action): void
+    {
+        if ($this->capability->isConfigured()) {
+            $action();
+        }
     }
 }

@@ -10,6 +10,8 @@ use App\Service\Library\Search\Index\MeilisearchRequests;
 use App\Service\Library\Search\Index\Model\IndexedEntryModel;
 use App\Service\Library\Search\Index\SearchIndexWriter\MeilisearchIndexWriter;
 use App\Service\Library\Search\SearchEngineCapability;
+use App\Tests\Support\CapturesMeilisearchRequests;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -18,11 +20,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class MeilisearchIndexWriterTest extends TestCase
 {
-    private const string BASE_URL = 'http://meilisearch.test:7700';
-    private const string API_KEY = 'test-master-key';
-
-    /** @var array{method: string, url: string, body: ?string, headers: list<string>} */
-    private array $capturedRequest = ['method' => '', 'url' => '', 'body' => null, 'headers' => []];
+    use CapturesMeilisearchRequests;
 
     private MockClock $clock;
 
@@ -43,52 +41,6 @@ final class MeilisearchIndexWriterTest extends TestCase
         $capability = new SearchEngineCapability('', '');
 
         return new MeilisearchIndexWriter(new MeilisearchRequests($client, $capability), $capability, $this->clock);
-    }
-
-    private function clientThatMustNotBeCalled(): MockHttpClient
-    {
-        return new MockHttpClient(static function (): MockResponse {
-            self::fail('An unconfigured search engine must not perform an HTTP call.');
-        });
-    }
-
-    /** Answers every request with $response and captures it; each test makes exactly one call. */
-    private function clientCapturing(MockResponse $response): MockHttpClient
-    {
-        return new MockHttpClient(
-            function (string $method, string $url, array $options) use ($response): MockResponse {
-                $body = $options['body'] ?? null;
-                $headers = $options['headers'] ?? [];
-                $this->capturedRequest = [
-                    'method' => $method,
-                    'url' => $url,
-                    'body' => \is_string($body) ? $body : null,
-                    'headers' => \is_array($headers) ? array_values(array_filter($headers, 'is_string')) : [],
-                ];
-
-                return $response;
-            },
-        );
-    }
-
-    /** @return array<string, mixed> the captured request's body, decoded as a JSON object */
-    private function capturedJsonObject(): array
-    {
-        $decoded = json_decode((string) $this->capturedRequest['body'], true);
-        self::assertIsArray($decoded);
-
-        /** @var array<string, mixed> $decoded */
-        return $decoded;
-    }
-
-    /** @return list<mixed> the captured request's body, decoded as a JSON array */
-    private function capturedJsonList(): array
-    {
-        $decoded = json_decode((string) $this->capturedRequest['body'], true);
-        self::assertIsArray($decoded);
-
-        /** @var list<mixed> $decoded */
-        return $decoded;
     }
 
     public function testConfigureSendsTheSettingsToThePatchEndpoint(): void
@@ -256,42 +208,29 @@ final class MeilisearchIndexWriterTest extends TestCase
         $this->index($client)->awaitQueuedWrites();
     }
 
-    public function testAwaitQueuedWritesIsANoOpWithoutAConfiguredEngine(): void
-    {
-        $client = $this->clientThatMustNotBeCalled();
-
-        $this->unconfiguredIndex($client)->awaitQueuedWrites();
-
-        self::assertSame(0, $client->getRequestsCount());
-    }
-
-    public function testCompactIsANoOpWithoutAConfiguredEngine(): void
-    {
-        $client = $this->clientThatMustNotBeCalled();
-
-        $this->unconfiguredIndex($client)->compact();
-
-        self::assertSame(0, $client->getRequestsCount());
-    }
-
     /**
      * An empty MEILISEARCH_URL is a supported setup: every write must do nothing, not fail on a relative URL on each
      * maintenance tick.
+     *
+     * @param \Closure(MeilisearchIndexWriter): void $operation
      */
-    public function testConfigureIsANoOpWhenNoEngineIsConfigured(): void
+    #[DataProvider('writesToAnUnconfiguredEngine')]
+    public function testAWriteIsANoOpWhenNoEngineIsConfigured(\Closure $operation): void
     {
         $client = $this->clientThatMustNotBeCalled();
 
-        $this->unconfiguredIndex($client)->configure();
+        $operation($this->unconfiguredIndex($client));
 
         self::assertSame(0, $client->getRequestsCount());
     }
 
-    public function testUpsertIsANoOpWhenNoEngineIsConfigured(): void
+    /** @return iterable<string, array{\Closure(MeilisearchIndexWriter): void}> */
+    public static function writesToAnUnconfiguredEngine(): iterable
     {
-        $client = $this->clientThatMustNotBeCalled();
-
-        $this->unconfiguredIndex($client)->upsert([new IndexedEntryModel(
+        yield 'awaitQueuedWrites' => [static fn (MeilisearchIndexWriter $index) => $index->awaitQueuedWrites()];
+        yield 'compact' => [static fn (MeilisearchIndexWriter $index) => $index->compact()];
+        yield 'configure' => [static fn (MeilisearchIndexWriter $index) => $index->configure()];
+        yield 'upsert' => [static fn (MeilisearchIndexWriter $index) => $index->upsert([new IndexedEntryModel(
             42,
             7,
             'How to receive a package',
@@ -300,27 +239,9 @@ final class MeilisearchIndexWriterTest extends TestCase
             null,
             'Example Feed',
             new \DateTimeImmutable('@1700000000'),
-        )]);
-
-        self::assertSame(0, $client->getRequestsCount());
-    }
-
-    public function testForgetIsANoOpWhenNoEngineIsConfigured(): void
-    {
-        $client = $this->clientThatMustNotBeCalled();
-
-        $this->unconfiguredIndex($client)->forget([11, 12, 13]);
-
-        self::assertSame(0, $client->getRequestsCount());
-    }
-
-    public function testClearIsANoOpWhenNoEngineIsConfigured(): void
-    {
-        $client = $this->clientThatMustNotBeCalled();
-
-        $this->unconfiguredIndex($client)->clear();
-
-        self::assertSame(0, $client->getRequestsCount());
+        )])];
+        yield 'forget' => [static fn (MeilisearchIndexWriter $index) => $index->forget([11, 12, 13])];
+        yield 'clear' => [static fn (MeilisearchIndexWriter $index) => $index->clear()];
     }
 
     public function testAWriteTransportFailureBecomesSearchEngineUnavailable(): void
