@@ -6091,6 +6091,23 @@ describe('ReaderShellComponent', () => {
       expect(host.querySelector('section.reader app-pending-reader')).not.toBeNull();
       expect(host.querySelector('section.list app-entry-list')).not.toBeNull();
     });
+
+    it('lets the link page take over the pending page in split view without a slide', () => {
+      visitSplitShell({ open: PAGE });
+      answerOpenUrl({ entryId: null, link: aLink() });
+      expect(host.querySelector('section.reader .link-overlay')!.classList).toContain(
+        'enters-still',
+      );
+    });
+
+    it('still slides a link opened in split view with nothing pending', () => {
+      visitSplitShell({ link: linkParam({ url: PAGE, token: A_READER_TOKEN }) });
+      ctrl.match(() => true);
+      fixture.detectChanges();
+      expect(host.querySelector('section.reader .link-overlay')!.classList).not.toContain(
+        'enters-still',
+      );
+    });
   });
 
   describe("a Trending story's list over the list (#2329)", () => {

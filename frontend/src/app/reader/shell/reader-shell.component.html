@@ -137,7 +137,7 @@
           </div>
         }
         @if (articleLayers.currentLink(); as layer) {
-          <div class="link-overlay">
+          <div class="link-overlay" [class.enters-still]="layer.entersStill">
             <ng-container *ngTemplateOutlet="linkPane; context: { layer, fullscreen: false }" />
           </div>
         }

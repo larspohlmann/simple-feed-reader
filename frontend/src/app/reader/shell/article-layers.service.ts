@@ -94,7 +94,12 @@ export class ArticleLayers {
 
   /** The current stop's own layers, for the split view, which stacks none. */
   readonly currentEntry = computed(() => this.currentStop().find(isEntryLayer));
-  readonly currentLink = computed(() => this.currentStop().find(isLinkLayer));
+  /** Read off the shown layers, which carry a pending layer's `entersStill` over to the link taking its place. */
+  readonly currentLink = computed(() =>
+    this.layers()
+      .filter(isLinkLayer)
+      .find((layer) => layer.depth === this.trail.depth()),
+  );
   readonly currentPending = computed(() => this.layers().find(isPendingLayer));
   private readonly currentStop = computed(() =>
     this.stack().filter((layer) => layer.depth === this.trail.depth()),
