@@ -1,0 +1,57 @@
+# A shared page waits on an article skeleton (#3079)
+
+## Intent
+
+A page sent from outside the app — the bookmarklet, the Android share target, an `?open=` address —
+lands on the plain reader route, so All items renders behind the "Send to reader" dialog, and flashes
+again while `?open=` is fetched. Nothing about the list is relevant to what the user just did. The
+screen should show the shape of what is coming: the article page, still loading.
+
+## Goals
+
+- While the address carries `share_url` or a non-empty `open` and no article is open, the shell shows
+  a pending article layer: the article page's own loading placeholder (lead block and lines), empty
+  title and nameplate.
+- The real link page replaces it in place, with no second slide-in.
+- It is there on the first render after sign-in, so All items never shows first.
+
+## Non-goals
+
+- Skipping the list load underneath. The list loads beneath as it does under any open article;
+  holding it back would add state for little gain.
+- A skeleton behind the add-feed dialog. "Find its feeds" promises no article.
+
+## Approaches
+
+1. **Pending article layer (picked).** A third layer kind in `ArticleLayers`, driven by the address.
+   Covers the dialog and the `?open=` fetch, and hands over to the real layer by key.
+2. **Dialog-only backdrop.** An opaque CDK backdrop painting the skeleton, owned by `ShareRequest`.
+   Smallest, but All items still flashes during the `?open=` fetch after "Read the page". Rejected.
+
+## Design
+
+- `ArticleLayers` gains a `pending` layer kind. It is the whole stack when the address has
+  `share_url` or a non-empty `open` and the trail has no stop. Depth 0, key `0` — the key the link
+  page at the first place gets — so the real layer takes over the same DOM.
+- A `PendingPageSource` implements `ArticlePageSource` and stays loading forever; `article-page` then
+  draws its existing `article-placeholder`. No new artwork.
+- It leaves when the address drops the parameter: Cancel, "Find its feeds" (`share_url` becomes
+  `subscribe`), a shared text with no address (toast), a failed fetch.
+- Back on the pending layer clears `open` from the address, which also ends the fetch (the
+  `UrlOpener` effect's cleanup unsubscribes).
+- Split view: the skeleton fills the reader pane; the list column stays as today.
+- Narrow screens: the pending layer is a full-screen overlay like any article.
+
+## Framework check
+
+**Installed:** Angular signals (`computed`, `linkedSignal`) and the existing layer, placeholder and
+query-parameter helpers (`injectQueryParameters`, `injectReplaceQueryParameters`, `namesArticle`);
+using those.
+
+**Not installed:** nothing applies — this is app-internal view state; no package would simplify it.
+
+## Left to the builder
+
+- How `pending` threads through the shell template (`readerPane` vs a dedicated template) and
+  `PageScrollOwner`.
+- The back label on the pending layer.
