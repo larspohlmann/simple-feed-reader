@@ -1,3 +1,5 @@
+@use '../story-card';
+
 // The host joins the title card's foot row; without actions it holds no box.
 :host {
   display: contents;
@@ -15,4 +17,19 @@
   width: auto;
   height: auto;
   padding: var(--space-1) var(--space-2);
+}
+
+@include story-card.section-front {
+  .ib.boxed {
+    --rim-fill: transparent;
+
+    border: 0;
+    background: var(--rim-fill);
+
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        --rim-fill: var(--surface-0);
+      }
+    }
+  }
 }

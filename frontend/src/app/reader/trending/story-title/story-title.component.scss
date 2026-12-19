@@ -97,3 +97,51 @@ a.story-link::after {
     text-decoration: underline;
   }
 }
+
+@include story-card.section-front {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--airy-rule);
+  border-radius: 0;
+  background: none;
+  text-align: center;
+
+  .story-link {
+    padding: 0;
+  }
+
+  .synopsis-row {
+    justify-content: center;
+    padding-inline: var(--space-5);
+    font-style: italic;
+
+    &.expanded {
+      align-items: center;
+    }
+  }
+
+  .synopsis {
+    flex: 0 1 auto;
+  }
+
+  .synopsis-row.expanded .synopsis {
+    max-width: 58ch;
+    text-align: start;
+    text-wrap: pretty;
+  }
+
+  .story-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) 0 0;
+  }
+
+  /* Content-sized here, so no inline-size container: the words always show and the foot wraps instead of falling back to glyphs. */
+  .story-foot app-story-source-count {
+    flex: none;
+    container-type: normal;
+  }
+}
