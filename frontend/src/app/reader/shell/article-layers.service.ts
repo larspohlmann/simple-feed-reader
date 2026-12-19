@@ -24,8 +24,6 @@ interface LayerBase {
   /** The page's place among all open pages, so an article replacing its link page keeps the layer. */
   readonly key: string;
   readonly returnsTo: ArticleReturn;
-  /** Takes over a pending layer's place, so it appears without the slide-in. */
-  readonly entersStill: boolean;
 }
 
 type EntryLayer = LayerBase & { readonly kind: 'entry'; readonly entry: EntryDto };
@@ -42,17 +40,11 @@ const PENDING_LAYER: PendingLayer = {
   depth: 0,
   key: '0',
   returnsTo: 'list',
-  entersStill: true,
 };
 
 interface StackSource {
   readonly stack: readonly ArticleLayer[];
   readonly firstPageAwaited: boolean;
-}
-
-interface ShownStop {
-  readonly shown: readonly ArticleLayer[];
-  readonly depth: number;
 }
 
 interface PlacedStop {
@@ -98,13 +90,11 @@ export class ArticleLayers {
   }).asReadonly();
 
   /** The current stop's own layers, for the split view, which stacks none. */
-  readonly currentEntry = computed(() => this.currentStop().find(isEntryLayer));
-  /** Enters still only when it replaces the pending layer; it keeps that until the split pane's link overlay closes. */
-  readonly currentLink = linkedSignal<ShownStop, LinkLayer | undefined>({
-    source: () => ({ shown: this.layers(), depth: this.trail.depth() }),
-    computation: (stop, previous) => buildCurrentLink(stop, previous),
-  }).asReadonly();
-  readonly currentPending = computed(() => this.layers().find(isPendingLayer));
+  readonly currentEntry = computed(() =>
+    this.currentStop().find((layer) => layer.kind === 'entry'),
+  );
+  readonly currentLink = computed(() => this.currentStop().find((layer) => layer.kind === 'link'));
+  readonly currentPending = computed(() => this.layers().find((layer) => layer.kind === 'pending'));
   private readonly currentStop = computed(() =>
     this.stack().filter((layer) => layer.depth === this.trail.depth()),
   );
@@ -183,7 +173,6 @@ export class ArticleLayers {
         depth,
         key: String(place),
         returnsTo: depth === 0 ? 'list' : 'article',
-        entersStill: false,
         entry,
       });
     }
@@ -193,36 +182,12 @@ export class ArticleLayers {
         depth,
         key: String(place + countPages(stop) - 1),
         returnsTo: depth === 0 && id === null ? 'list' : 'article',
-        entersStill: false,
         target,
         card: this.routeState.findLinkCard(target, entry),
       });
     }
     return layers;
   }
-}
-
-function buildCurrentLink(
-  { shown, depth }: ShownStop,
-  previous: { source: ShownStop; value: LinkLayer | undefined } | undefined,
-): LinkLayer | undefined {
-  const link = shown.filter(isLinkLayer).find((layer) => layer.depth === depth);
-  if (link === undefined) return undefined;
-  const entersStill =
-    previous?.value?.entersStill ?? previous?.source.shown.some(isPendingLayer) ?? false;
-  return link.entersStill === entersStill ? link : { ...link, entersStill };
-}
-
-function isEntryLayer(layer: ArticleLayer): layer is EntryLayer {
-  return layer.kind === 'entry';
-}
-
-function isLinkLayer(layer: ArticleLayer): layer is LinkLayer {
-  return layer.kind === 'link';
-}
-
-function isPendingLayer(layer: ArticleLayer): layer is PendingLayer {
-  return layer.kind === 'pending';
 }
 
 function countPages(stop: TrailStop): number {
@@ -266,20 +231,9 @@ function buildShownLayers(
   shown: readonly ArticleLayer[],
 ): readonly ArticleLayer[] {
   if (stack.length === 0 && firstPageAwaited && isOnlyPending(shown)) return shown;
-  return keepingEntersStill(withoutLateLayers(stack, shown), shown);
+  return withoutLateLayers(stack, shown);
 }
 
 function isOnlyPending(shown: readonly ArticleLayer[]): boolean {
   return shown.length === 1 && shown[0].kind === 'pending';
-}
-
-function keepingEntersStill(
-  stack: readonly ArticleLayer[],
-  shown: readonly ArticleLayer[],
-): readonly ArticleLayer[] {
-  const shownByKey = new Map(shown.map((layer) => [layer.key, layer]));
-  return stack.map((layer) => {
-    const entersStill = shownByKey.get(layer.key)?.entersStill ?? layer.entersStill;
-    return entersStill === layer.entersStill ? layer : { ...layer, entersStill };
-  });
 }

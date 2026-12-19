@@ -6100,6 +6100,15 @@ describe('ReaderShellComponent', () => {
       );
     });
 
+    it('swaps the pending page for the link page inside one link overlay in split view', () => {
+      visitSplitShell({ open: PAGE });
+      expect(host.querySelector('section.reader .link-overlay app-pending-reader')).not.toBeNull();
+      const overlay = host.querySelector('section.reader .link-overlay');
+      answerOpenUrl({ entryId: null, link: aLink() });
+      expect(host.querySelector('section.reader .link-overlay')).toBe(overlay);
+      expect(overlay!.querySelector('app-link-reader')).not.toBeNull();
+    });
+
     it('still slides a link opened in split view with nothing pending', () => {
       visitSplitShell({ link: linkParam({ url: PAGE, token: A_READER_TOKEN }) });
       ctrl.match(() => true);
@@ -6124,6 +6133,18 @@ describe('ReaderShellComponent', () => {
       expect(host.querySelector('section.reader .link-overlay')!.classList).not.toContain(
         'enters-still',
       );
+    });
+
+    it('gives the reader pane the article an open request finds in split view', () => {
+      visitSplitShell({ open: PAGE });
+      ctrl
+        .expectOne({ method: 'POST', url: 'https://api.test/api/reader/open' })
+        .flush({ entryId: entry.id, link: aLink() });
+      routeTo({ entry: '9999-not-loaded' });
+      expect(host.querySelector('section.reader .link-overlay app-pending-reader')).not.toBeNull();
+      routeTo({ entry: String(entry.id) });
+      expect(host.querySelector('section.reader .link-overlay')).toBeNull();
+      expect(host.querySelector('section.reader app-reader-view')).not.toBeNull();
     });
 
     it('keeps the still entry on the overlay when the article takes over its link page', () => {

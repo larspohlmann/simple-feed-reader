@@ -80,6 +80,7 @@ import { focusShowSidebarButtonOnCollapse } from './show-sidebar-focus';
 import { closeDrawerOnNavigation } from './drawer-navigation';
 import { PageChromeGeometry } from './page-chrome-geometry';
 import { PageScrollOwner } from './page-scroll-owner';
+import { EntersStillDirective } from './enters-still.directive';
 import { PageLayerDirective } from './page-layer.directive';
 import { observeResize } from '../../shared/observe-resize';
 import { SightedPreviews } from './sighted-previews.service';
@@ -109,6 +110,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     DrawerSwipeDirective,
     PaneResizeDirective,
     PageLayerDirective,
+    EntersStillDirective,
     IconComponent,
     IconButtonDirective,
     ListActionDirective,
@@ -249,18 +251,14 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
    *  child rather than owned here, since the bar's open/closed state (trigger,
    *  close button, Escape, outside click) is entirely the header's business. */
   private readonly headerSearchOpen = computed(() => this.header()?.searchOpen() ?? false);
-  /** The open drawer (a full-height sheet over the bar) or search bar keeps the header shown. */
-  private readonly headerOverlayOpen = computed(
-    () => this.sidebarOpen() || this.headerSearchOpen(),
-  );
   // Mobile hide-on-scroll app bar — the LIST's chrome, not a separate state: it
   // mirrors the list's own `collapsed` (same scroll logic, reset on selection
   // change), so the bar reacts to the list scroller alone, never an article's or
   // the tag row's (#128), and follows a view switch without a stale-offset
   // recompute (#630). An open overlay (drawer/search bar) force-shows it; a
   // full-screen article sits above the bar with its own toolbar, untouched (#128).
-  readonly headerHidden = computed(() =>
-    this.headerOverlayOpen() ? false : (this.list()?.collapsed() ?? false),
+  readonly headerHidden = computed(
+    () => !this.sidebarOpen() && !this.headerSearchOpen() && (this.list()?.collapsed() ?? false),
   );
   private stopHeaderResize?: () => void;
   /** Mobile drawer state; the sidebar is a fixed overlay below 720px. */

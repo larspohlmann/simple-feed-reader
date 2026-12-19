@@ -138,10 +138,6 @@ app-reader-header.hidden {
   animation: article-enter var(--spring-panel-duration) var(--spring-panel);
 }
 
-.article-overlay.enters-still {
-  animation: none;
-}
-
 /* Below the wide breakpoint (LayoutService's WIDE_QUERY) the article is the
    immersive top layer: above the app bar, which is the LIST's chrome there and
    keeps whatever hide-on-scroll state the list gave it (#128). */
@@ -301,6 +297,7 @@ app-reader-header.hidden {
   animation: article-enter var(--spring-panel-duration) var(--spring-panel);
 }
 
+.article-overlay.enters-still,
 .link-overlay.enters-still {
   animation: none;
 }

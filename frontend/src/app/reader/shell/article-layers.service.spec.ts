@@ -91,13 +91,12 @@ describe('ArticleLayers', () => {
     chain.set([at(FIRST, LINK)]);
 
     expect(layers.layers()).toEqual([
-      { kind: 'entry', depth: 0, key: '0', returnsTo: 'list', entersStill: false, entry: FIRST },
+      { kind: 'entry', depth: 0, key: '0', returnsTo: 'list', entry: FIRST },
       {
         kind: 'link',
         depth: 0,
         key: '1',
         returnsTo: 'article',
-        entersStill: false,
         target: LINK,
         card,
       },
@@ -238,9 +237,7 @@ describe('ArticleLayers', () => {
 
     it('shows a pending layer while a share is pending and nothing is open', () => {
       sharing.set(true);
-      expect(layers.layers()).toEqual([
-        { kind: 'pending', depth: 0, key: '0', returnsTo: 'list', entersStill: true },
-      ]);
+      expect(layers.layers()).toEqual([{ kind: 'pending', depth: 0, key: '0', returnsTo: 'list' }]);
       expect(layers.currentPending()?.kind).toBe('pending');
     });
 
@@ -249,50 +246,12 @@ describe('ArticleLayers', () => {
       expect(keys()).toEqual(['0']);
     });
 
-    it('hands the pending key to the link page, which enters still', () => {
+    it('hands the pending key to the link page', () => {
       requesting.set(true);
       layers.layers();
       requesting.set(false);
       chain.set([linkAlone(LINK)]);
-      expect(layers.layers()).toEqual([
-        expect.objectContaining({ kind: 'link', key: '0', entersStill: true }),
-      ]);
-    });
-
-    it('keeps the still entry on the page that took over, its card arriving included', () => {
-      requesting.set(true);
-      layers.currentLink();
-      requesting.set(false);
-      chain.set([linkAlone(LINK)]);
-      expect(layers.currentLink()?.entersStill).toBe(true);
-      findLinkCard.mockReturnValue(aLinkCard());
-      chain.set([linkAlone(LINK)]);
-      expect(layers.currentLink()?.card).not.toBeNull();
-      expect(layers.currentLink()?.entersStill).toBe(true);
-    });
-
-    it('slides in the link of the split pane that opens after the page that took over', () => {
-      requesting.set(true);
-      layers.currentLink();
-      requesting.set(false);
-      chain.set([linkAlone(LINK)]);
-      expect(layers.currentLink()?.entersStill).toBe(true);
-      chain.set([at(FIRST)]);
-      expect(layers.currentLink()).toBeUndefined();
-      chain.set([linkAlone({ url: 'https://news.test/other', token: A_READER_TOKEN })]);
-      expect(layers.currentLink()?.entersStill).toBe(false);
-    });
-
-    it('keeps the still entry on the overlay of the key while one page replaces another', () => {
-      requesting.set(true);
-      layers.layers();
-      requesting.set(false);
-      chain.set([linkAlone(LINK)]);
-      layers.layers();
-      chain.set([at(FIRST)]);
-      expect(layers.layers()).toEqual([
-        expect.objectContaining({ kind: 'entry', key: '0', entersStill: true }),
-      ]);
+      expect(layers.layers()).toEqual([expect.objectContaining({ kind: 'link', key: '0' })]);
     });
 
     it('holds the pending layer while the chain names an entry the list has not loaded', () => {
@@ -302,9 +261,7 @@ describe('ArticleLayers', () => {
       chain.set([{ entry: '9-unloaded', link: null }]);
       expect(layers.layers()[0]?.kind).toBe('pending');
       loaded.set([anEntry({ id: 9, title: 'unloaded' })]);
-      expect(layers.layers()).toEqual([
-        expect.objectContaining({ kind: 'entry', key: '0', entersStill: true }),
-      ]);
+      expect(layers.layers()).toEqual([expect.objectContaining({ kind: 'entry', key: '0' })]);
     });
 
     it('drops the held pending layer when that entry is unavailable', () => {
@@ -342,11 +299,6 @@ describe('ArticleLayers', () => {
       layers.layers();
       sharing.set(false);
       expect(layers.layers()).toEqual([]);
-    });
-
-    it('opens an article without the still entry when nothing was pending', () => {
-      chain.set([linkAlone(LINK)]);
-      expect(layers.layers()[0]?.entersStill).toBe(false);
     });
 
     it('shows no pending layer over an open article', () => {

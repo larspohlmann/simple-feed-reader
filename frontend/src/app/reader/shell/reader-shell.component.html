@@ -129,16 +129,19 @@
       <section class="reader">
         @if (articleLayers.currentEntry(); as layer) {
           <ng-container *ngTemplateOutlet="readerPane; context: { layer, fullscreen: false }" />
-        } @else if (articleLayers.currentPending(); as layer) {
-          <ng-container *ngTemplateOutlet="pendingPane; context: { layer, fullscreen: false }" />
         } @else {
           <div class="placeholder text-scaled">
             <p>{{ 'reader.selectArticle' | transloco }}</p>
           </div>
         }
-        @if (articleLayers.currentLink(); as layer) {
-          <div class="link-overlay" [class.enters-still]="layer.entersStill">
-            <ng-container *ngTemplateOutlet="linkPane; context: { layer, fullscreen: false }" />
+        @if (articleLayers.currentLink() ?? articleLayers.currentPending(); as layer) {
+          <div class="link-overlay" [appEntersStill]="layer.kind === 'pending'">
+            <ng-container
+              *ngTemplateOutlet="
+                layer.kind === 'link' ? linkPane : pendingPane;
+                context: { layer, fullscreen: false }
+              "
+            />
           </div>
         }
       </section>
@@ -152,7 +155,7 @@
       @for (layer of articleLayers.layers(); track layer.key) {
         <div
           class="article-overlay"
-          [class.enters-still]="layer.entersStill"
+          [appEntersStill]="layer.kind === 'pending'"
           appPageLayer
           #pageLayer="appPageLayer"
           animate.leave="article-leave"
