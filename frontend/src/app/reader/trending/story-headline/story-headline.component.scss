@@ -85,9 +85,8 @@
 
 @include story-card.front(':not(.airy)') {
   .title {
-    --title-tracking: -0.02em;
-    --title-lh: 1.15;
-
     max-width: 32ch;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 }
