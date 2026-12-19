@@ -16,3 +16,17 @@
   height: auto;
   padding: var(--space-1) var(--space-2);
 }
+
+/* Bare glyphs in the airy magazine, as the entry actions are (#3082). */
+:host-context(.rows.magazine.airy) .ib.boxed {
+  --rim-fill: transparent;
+
+  border: 0;
+  background: var(--rim-fill);
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      --rim-fill: var(--surface-0);
+    }
+  }
+}

@@ -41,3 +41,9 @@ app-icon {
 .rising-label {
   color: var(--accent);
 }
+
+/* Centred in the full column the words always fit, and an inline-size container has no width of its own to centre. */
+:host-context(.rows.magazine.airy) {
+  flex: none;
+  container-type: normal;
+}

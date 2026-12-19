@@ -1,4 +1,5 @@
 @use '../../../theme/icon-lead';
+@use '../../../theme/breakpoints' as bp;
 @use '../../../theme/type';
 @use '../story-card';
 
@@ -40,4 +41,38 @@
 
 .synopsis {
   @include story-card.synopsis;
+}
+
+/* The airy magazine's section front (#3082): the glyph sits on a hairline above a centred title. */
+:host-context(.rows.magazine.airy) {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+
+  .icon {
+    align-self: stretch;
+    block-size: auto;
+    min-block-size: 1.5em;
+    margin-block: 0;
+    font-size: 1.25em;
+    background:
+      linear-gradient(var(--airy-rule), var(--airy-rule)) left center / calc(50% - 1.5em) 1px
+        no-repeat,
+      linear-gradient(var(--airy-rule), var(--airy-rule)) right center / calc(50% - 1.5em) 1px
+        no-repeat;
+  }
+
+  .text {
+    align-items: center;
+  }
+
+  .title {
+    max-width: 36ch;
+    font-size: var(--fs-xl);
+    text-wrap: balance;
+
+    @media (width <= bp.$bp-sm) {
+      font-size: var(--fs-base);
+    }
+  }
 }

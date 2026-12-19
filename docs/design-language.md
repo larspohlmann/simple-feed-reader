@@ -547,6 +547,12 @@ the colour field's `.swatch` and the about chart's `.chart-marker` (2px rings).
 cards' whole background, rim included — `transparent` would let the rim fill
 the card. With no card rim left, airy's hero, wide, split and thumb images
 carry the boxed card's rim themselves (`magazine-card.image-rim`).
+Under airy the trending story header is a section front (#3082): no card, the
+glyph centred on an `--airy-rule` line that takes the block divider's place, a
+centred `--fs-xl` title (`--fs-base` on a phone) and dates, an italic synopsis
+whose expanded lines start left in a centred 58ch measure, and the counts with
+bare Follow and Hide on one centred line. Every rule is scoped by
+`.rows.magazine.airy`, so the story page keeps its card.
 Every chrome block but quote takes its states from `magazine-card.card-states`: the
 hover rim, the title's hover underline and a
 post's `.title.post`. Quote keeps its own pull-quote underline, compact its hover
