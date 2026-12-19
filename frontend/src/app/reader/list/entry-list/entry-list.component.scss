@@ -242,13 +242,17 @@ app-story-title {
   }
 
   /* A story's ornament rule takes the divider's place (#3082). */
+  /* Between two stories the page shows through the sheet, edge to edge, so each story reads as its own section. */
   &:has(app-story-title) > .row-slot-inner {
-    border-top-width: 0;
-    padding-top: var(--space-2);
+    margin-top: var(--magazine-gap);
+    margin-inline: calc(-1 * var(--space-5));
+    border-top: var(--space-5) solid var(--surface-0);
+    padding: var(--space-5) var(--space-5) 0;
   }
 
   /* Neither is overflowing content, so the track's collapse alone leaves them as a band. */
   &.leaving.collapsed > .row-slot-inner {
+    margin-top: 0;
     border-top-width: 0;
     padding-top: 0;
   }
