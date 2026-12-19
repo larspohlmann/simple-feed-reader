@@ -254,6 +254,7 @@ one that must never get tighter.
 | `--fs-read` | `16px` | **article body** |
 | `--fs-lg` | `18px` | panel and section headings |
 | `--fs-xl` | `24px` | page titles |
+| `--fs-2xl` | `28px` | the trending story header, a step above every article title (#3093) |
 | `--lh-tight` | `1.25` | headings |
 | `--lh-normal` | `1.5` | body copy |
 
@@ -547,12 +548,19 @@ the colour field's `.swatch` and the about chart's `.chart-marker` (2px rings).
 cards' whole background, rim included — `transparent` would let the rim fill
 the card. With no card rim left, airy's hero, wide, split and thumb images
 carry the boxed card's rim themselves (`magazine-card.image-rim`).
-Under airy the trending story header is a section front (#3082): no card, the
-glyph centred on an `--airy-rule` line that takes the block divider's place, a
-centred `--fs-xl` title (`--fs-base` on a phone) and dates, an italic synopsis
-whose expanded lines start left in a centred 58ch measure, and the counts with
-bare Follow and Hide on one centred line. Every rule is scoped by
-`.rows.magazine.airy`, so the story page keeps its card.
+The trending story header is a section front in both magazines, in the list and
+on the story page (`story-card.front`, #3082, #3094, #3096): the glyph centred on
+a hairline, a centred `--fs-2xl` title (midway to `--fs-xl` on a phone, still
+above the hero) and dates, a synopsis whose expanded lines start left in a
+centred 58ch measure, and the counts and actions on one centred line. Airy
+(`front('.airy')`) draws no card: an `--airy-rule` line takes the block
+divider's place, the synopsis is italic, Follow and Hide are bare, and a
+`--surface-0` band crosses the sheet between two stories (#3091). Boxed
+(`front(':not(.airy)')`) keeps a card in `--card-bg` with tighter title tracking;
+in the list it is the head of its first article card: `magazine-block` sets
+`--card-radius-top: 0` and `--card-lead` on that card, so its top edge is the
+hairline and a text-first block (`magazine-card.padding`) opens with
+`--card-lead` more. Hero and wide start with their image and take no lead.
 Every chrome block but quote takes its states from `magazine-card.card-states`: the
 hover rim, the title's hover underline and a
 post's `.title.post`. Quote keeps its own pull-quote underline, compact its hover

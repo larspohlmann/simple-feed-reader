@@ -19,7 +19,7 @@
   padding: var(--space-1) var(--space-2);
 }
 
-@include story-card.section-front {
+@include story-card.front('.airy') {
   .ib.boxed {
     --rim-fill: transparent;
 
