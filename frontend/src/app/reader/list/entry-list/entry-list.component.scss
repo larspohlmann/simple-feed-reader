@@ -222,7 +222,9 @@ app-story-title {
   /* Boxed's gutter is list padding + card padding; with the card gone the list
      carries the whole inset (#732). Both themes: nesting this under
      [data-theme='dark'] dropped it in light and let #732 back in (#775). */
-  padding-inline: var(--space-5);
+  --airy-gutter: var(--space-5);
+
+  padding-inline: var(--airy-gutter);
 }
 
 :host-context([data-theme='dark']) .rows.magazine.airy {
@@ -241,12 +243,17 @@ app-story-title {
     padding-top: var(--magazine-gap);
   }
 
-  /* A story's ornament takes the divider's place (#3082); above it the page shows through the sheet, edge to edge (#3091). */
+  /* A story's ornament replaces the divider, under a page-coloured band across the sheet (#3082, #3091). */
   &:has(app-story-title) > .row-slot-inner {
+    /* The sheet is a centred background, snapped apart from box edges on a half pixel: 1px past it, so no sliver shows. Cramped, the sheet fills the list and there is no overhang. */
+    --band-reach: calc(
+      var(--airy-gutter) + clamp(0rem, (100% - var(--magazine-measure)) * 1000 + 1px, 1px)
+    );
+
     margin-top: var(--magazine-gap);
-    margin-inline: calc(-1 * var(--space-5));
+    margin-inline: calc(-1 * var(--band-reach));
     border-top: var(--space-5) solid var(--surface-0);
-    padding: var(--space-5) var(--space-5) 0;
+    padding: var(--space-5) var(--band-reach) 0;
   }
 
   /* Neither is overflowing content, so the track's collapse alone leaves them as a band. */

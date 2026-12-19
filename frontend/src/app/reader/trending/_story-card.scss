@@ -36,10 +36,10 @@
   color: var(--text-secondary);
 }
 
-/* The airy story header: a slot in the magazine, the top block on the story page. */
-@mixin section-front {
-  :host-context(.rows.magazine.airy .magazine-slot),
-  :host-context(.rows.magazine.airy > .top-block) {
+/* The magazine's story header: a slot in the list, the top block on the story page. $layout narrows it to `.airy` or `:not(.airy)`. */
+@mixin front($layout: '') {
+  :host-context(.rows.magazine#{$layout} .magazine-slot),
+  :host-context(.rows.magazine#{$layout} > .top-block) {
     @content;
   }
 }
