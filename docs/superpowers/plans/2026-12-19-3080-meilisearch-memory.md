@@ -98,3 +98,35 @@ Run by the controller, not a subagent: it drives the shared Docker stack.
 - [ ] **Step 3:** Set `mem_limit` in both compose files to the measured peak `anon` plus at least 50 % headroom, rounded up to the next 256 MB. Rerun `scripts/update.sh --ref …`; expect no rebuild (same version), and `memory.events` shows `oom_kill 0` after a search round.
 - [ ] **Step 4:** Live search check against the rebuilt index: a phrase query, whole-word terms, a feed filter and a cursor page give the same ids as the database engine for the same query (the reader search UI, with Meilisearch on and off).
 - [ ] **Step 5: Commit** — `feat(#3080): cap the Meilisearch container at the measured peak`
+
+### Task 5: the rebuild runs in the worker, through a Messenger queue
+
+Added after Task 4's dev upgrade (decided with Lars): an update triggered from the web UI must not wait for the reindex. On the dev install, 172k entries held the update status and the worker for about 2 minutes, and a 1M-entry install would take about 12. The run also showed that Meilisearch runs a compaction task ahead of the document tasks queued before it: the compaction at the end of the reindex ran with about 1,000 batches still pending, and the index regrew to 6.3 GB (2.56 GB used). A compaction after indexing had settled took it from 5.9 to 2.4 GiB, and the container from 4.47 GiB to 568 MiB.
+
+**Files:**
+- Create: `backend/src/Message/RebuildSearchIndex.php`: an empty `final readonly class`, the queued command. `src/Message/` sits beside `src/Event/` (past-tense facts) and holds imperative messages for the worker.
+- Create: `backend/src/Service/Library/Search/SearchIndexRebuild.php`: the rebuild that `SearchReindexCommand::rebuild()`/`indexEveryBatch()` do today, moved out of the command so the command and the handler share it.
+- Create: `backend/src/Service/Operations/Worker/RebuildSearchIndexInWorker.php`: `#[AsMessageHandler]`, `__invoke(RebuildSearchIndex $message): void` calls the rebuild.
+- Modify: `SearchIndexWriterInterface` and `MeilisearchIndex` (`awaitQueuedWrites()`), `RecordingSearchIndexWriter`, the anonymous writer in `ArrivedEntriesTest`.
+- Modify: `backend/src/Command/SearchReindexCommand.php`: thin. Without options it runs `SearchIndexRebuild` in the foreground and prints today's output. `--in-background` dispatches `RebuildSearchIndex` and prints one line saying the worker will rebuild the index.
+- Modify: `backend/config/packages/messenger.yaml`: a transport `search_rebuild: 'doctrine://default?queue_name=search_rebuild'` with `retry_strategy: {max_retries: 3, delay: 60000, multiplier: 2}`, routing `App\Message\RebuildSearchIndex: search_rebuild`, and `when@test` setting that transport to `in-memory://`. Update the transport comment, which today says only schedule messages are held.
+- Modify: `docker-compose.yml`, `docker-compose.prod.yml`: the worker consumes `scheduler_worker search_rebuild`.
+- Modify: `scripts/lib.sh` `rebuild_pending_search_index`: run `app:search:reindex --in-background`, change the step label to "Queueing the search index rebuild for the worker", and remove the marker after the dispatch succeeds. Update `scripts/test/search-index-rebuild.test.sh`.
+- Docs: `docs/docker-production.md` (after an upgrade the worker rebuilds the index in the background, and search returns partial results until it finishes), `docs/meilisearch-wire-format.md` (`GET /tasks?indexUids=entries&statuses=enqueued,processing&limit=1` and why compaction waits for it), `docs/architecture.md` §10 Messaging (one clause about `src/Message/` and handlers as root services named for their act).
+
+**Interfaces:**
+- `SearchIndexWriterInterface::awaitQueuedWrites(): void`, `@throws SearchEngineUnavailableException`. It polls the task route above every 5 seconds (`ClockInterface::sleep`, MockClock in tests) until `total` is 0, and throws `SearchEngineUnavailableException` after 2 hours. It is a no-op when the engine is unconfigured.
+- `SearchIndexRebuild::rebuild(): SearchIndexRebuildModel`, `@throws SearchEngineUnavailableException`. It runs configure, clear, every batch, `awaitQueuedWrites()`, `compact()`, then resets the saved-search marks. It returns a model with `indexedCount` and `resetMarkCount`. The command prints these as today, with a per-batch progress line only in the foreground run. If the per-batch line needs a callback, pass it as a `\Closure(int): void` argument.
+- `RebuildSearchIndexInWorker` lets `SearchEngineUnavailableException` propagate, so Messenger retries the message, and after the retries it lands in `failed`.
+
+- [ ] **Step 1: Write the failing tests**
+  - `MeilisearchIndexTest::testAwaitQueuedWritesPollsUntilNoTaskIsLeft`: the mock responses `{"total":2}` then `{"total":0}` produce two GETs to `/tasks?indexUids=entries&statuses=enqueued,processing&limit=1` and one 5-second clock sleep.
+  - `MeilisearchIndexTest::testAwaitQueuedWritesGivesUpAfterTwoHours`: always `{"total":1}` throws `SearchEngineUnavailableException`.
+  - `SearchIndexRebuildTest`: the writer calls are `['configure', 'clear', 'upsert', 'awaitQueuedWrites', 'compact']`, and the marks are reset.
+  - `SearchReindexCommandTest::testInBackgroundQueuesARebuildAndTouchesNoIndex`: the `in-memory://` transport holds one `RebuildSearchIndex`, and the writer has no calls. The existing command tests keep passing, with their expected call lists gaining `awaitQueuedWrites` before `compact`.
+  - `RebuildSearchIndexInWorkerTest`: a dispatched message, handled through the real bus (`messenger:consume`-free, e.g. the in-memory transport's `get()` plus the handler, or `Messenger` test helpers), performs the rebuild. A failing writer makes the handler throw. Back this with the functional wiring check that the handler is registered for the message (`debug:messenger` or a container assertion).
+  - Shell: `rebuild_pending_search_index` runs `app:search:reindex --in-background` and still removes the marker only after success.
+- [ ] **Step 2: Run them, expect FAIL.**
+- [ ] **Step 3: Implement** the files above.
+- [ ] **Step 4: Run them, expect PASS**, plus cs/stan/md on the changed files, `bin/console debug:messenger` (shows the handler under the bus), `bin/console lint:container`, `shellcheck scripts/*.sh scripts/test/*.sh`, and `bash scripts/test/search-index-rebuild.test.sh`.
+- [ ] **Step 5: Commit**: `feat(#3080): the worker rebuilds the search index from a queue, and compacts it once indexing has settled`
