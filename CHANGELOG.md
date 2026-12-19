@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.14.3] - 2026-12-19
+
+## What's Changed
+* fix(#3100, #3101): the empty state keeps to the magazine column and starts where a full list does by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3102
+* Trending: unread count beside the story glyph, and the window the counts cover by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3105
+* fix(#3103): e2e rot, two #3104 count regressions, and the centred story synopsis (#3106) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3107
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.14.2...v1.14.3
+
 ## [v1.14.2] - 2026-12-19
 
 ## What's Changed
