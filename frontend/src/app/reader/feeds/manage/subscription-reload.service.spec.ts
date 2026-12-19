@@ -10,9 +10,9 @@ import { EntriesStore } from '../../state/entries.store';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { LabelsStore } from '../../labels/labels.store';
 import {
-  provideTrendingUnopenedStub,
-  stubTrendingUnopened,
-} from '../../../../testing/trending-unopened-testing';
+  provideTrendingCountStub,
+  stubTrendingCount,
+} from '../../../../testing/trending-count-testing';
 
 describe('SubscriptionReload', () => {
   let reload: SubscriptionReload;
@@ -21,17 +21,17 @@ describe('SubscriptionReload', () => {
   let reloadIfShowing: jest.SpyInstance;
   let loadFollowedStories: jest.SpyInstance;
   let reloadLabels: jest.SpyInstance;
-  let badge: ReturnType<typeof stubTrendingUnopened>;
+  let badge: ReturnType<typeof stubTrendingCount>;
 
   beforeEach(() => {
-    badge = stubTrendingUnopened();
+    badge = stubTrendingCount();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        provideTrendingUnopenedStub(badge),
+        provideTrendingCountStub(badge),
       ],
     });
     reload = TestBed.inject(SubscriptionReload);

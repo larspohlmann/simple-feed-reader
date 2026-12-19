@@ -4,7 +4,7 @@ import { onIdentityChange } from '../../core/auth/session-identity';
 import { isTabHidden, onTabVisibilityChange } from '../../core/tab-visibility';
 import { LabelsStore } from '../labels/labels.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
-import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
+import { TrendingCountStore } from '../trending/trending-count.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { SubscriptionsStore } from '../state/subscriptions.store';
@@ -60,7 +60,7 @@ export class SidebarCountsPoll {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
-  private readonly trendingUnopened = inject(TrendingUnopenedStore);
+  private readonly trendingCount = inject(TrendingCountStore);
   private readonly labels = inject(LabelsStore);
   private readonly zone = inject(NgZone);
   private readonly apiBase = inject(API_BASE_URL);
@@ -166,7 +166,7 @@ export class SidebarCountsPoll {
       this.subscriptions.reloadCountsIfStale();
       this.savedSearches.reloadIfStale();
       this.followedStories.reloadIfStale();
-      this.trendingUnopened.reloadIfStale();
+      this.trendingCount.reloadIfStale();
       this.labels.reloadIfStale();
     });
   }
@@ -180,7 +180,7 @@ export class SidebarCountsPoll {
       this.subscriptions.reloadQuietlyIfStale();
       this.savedSearches.reloadIfStale();
       this.followedStories.load();
-      this.trendingUnopened.load();
+      this.trendingCount.load();
       this.labels.reloadIfStale();
     });
     void this.refreshMarkerBaseline();

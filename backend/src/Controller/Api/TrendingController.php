@@ -8,8 +8,8 @@ use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Trending\HideTrendingStoryRequest;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
+use App\Http\TrendingCountJson;
 use App\Http\TrendingJson;
-use App\Http\TrendingUnopenedJson;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryHiding;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
@@ -38,12 +38,10 @@ final readonly class TrendingController
         return new JsonResponse($this->trendingJson->page($page));
     }
 
-    #[Route('/unopened', name: 'api_trending_unopened', methods: ['GET'])]
-    public function unopened(#[CurrentUser] User $user, #[MapQueryParameter] ?string $window = null): JsonResponse
+    #[Route('/count', name: 'api_trending_count', methods: ['GET'])]
+    public function count(#[CurrentUser] User $user): JsonResponse
     {
-        $unopened = $this->trendingStories->tallyUnopened($user, TrendingWindow::fromRequestValue($window));
-
-        return new JsonResponse(TrendingUnopenedJson::from($unopened));
+        return new JsonResponse(TrendingCountJson::from($this->trendingStories->countDayStories($user)));
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::None)]

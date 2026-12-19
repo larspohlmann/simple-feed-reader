@@ -13,7 +13,6 @@ import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
-import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
 import { Selection } from '../query/query';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
 import { entryParam } from '../query/slug';
@@ -46,7 +45,6 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
-  private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly labels = inject(LabelsStore);
   private readonly routeState = inject(ReaderRouteState);
   private readonly pageSwap = inject(PageArticleSwap);
@@ -244,7 +242,6 @@ export class EntryStateActions implements EntryActionHandler {
     return {
       onSaved: () => {
         this.subscriptions.reloadCountsQuietly();
-        this.trendingUnopened.load();
         this.followedStories.recountUnread();
       },
       onFailed: () => {

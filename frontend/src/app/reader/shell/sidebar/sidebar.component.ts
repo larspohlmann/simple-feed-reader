@@ -55,8 +55,7 @@ import { selectionQueryParams } from '../../query/selection-params';
 import { FeedGroupName } from '../../../core/feed-group';
 import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../models';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
-import { FollowedStoryDto, TrendingUnopened } from '../../trending/trending.models';
-import { NO_TRENDING_UNOPENED } from '../../trending/trending-window';
+import { FollowedStoryDto } from '../../trending/trending.models';
 import { isSubscriptionDrag } from '../../drag-payload';
 import { RefreshService } from '../../state/refresh.service';
 import { LayoutService } from '../../layout.service';
@@ -145,7 +144,7 @@ export class SidebarComponent {
   readonly likedCount = input(0);
   readonly viewedCount = input(0);
   readonly forYouUnread = input(0);
-  readonly trendingUnopened = input<TrendingUnopened>(NO_TRENDING_UNOPENED);
+  readonly trendingStories = input(0);
   readonly yourStream = input<YourStreamTallyDto>(NO_YOUR_STREAM_TALLY);
   readonly groupUnread = input<Readonly<Record<FeedGroupName, number>>>({ tags: 0, feeds: 0 });
   readonly activeStoryId = input<number | null>(null);

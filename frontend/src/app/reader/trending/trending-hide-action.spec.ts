@@ -8,21 +8,21 @@ import { ListItem } from '../state/list-item';
 import { provideRouteListForTest } from '../../../testing/list-context-testing';
 import { TrendingHideAction } from './trending-hide-action';
 import {
-  provideTrendingUnopenedStub,
-  stubTrendingUnopened,
-} from '../../../testing/trending-unopened-testing';
+  provideTrendingCountStub,
+  stubTrendingCount,
+} from '../../../testing/trending-count-testing';
 
 describe('TrendingHideAction (#2017)', () => {
   const hideTrendingStory = jest.fn<void, [StoryRef, StateSaveOutcome?]>();
   const items = signal<ListItem[]>([]);
-  let badge = stubTrendingUnopened();
+  let badge = stubTrendingCount();
 
   const action = (): TrendingHideAction => {
     TestBed.configureTestingModule({
       providers: [
         TrendingHideAction,
         ...provideRouteListForTest({ hideTrendingStory, items }),
-        provideTrendingUnopenedStub(badge),
+        provideTrendingCountStub(badge),
       ],
     });
     return TestBed.inject(TrendingHideAction);
@@ -33,7 +33,7 @@ describe('TrendingHideAction (#2017)', () => {
   beforeEach(() => {
     items.set([story]);
     hideTrendingStory.mockReset();
-    badge = stubTrendingUnopened();
+    badge = stubTrendingCount();
   });
 
   it('hides the story and recounts the Trending badge once the server took it', () => {

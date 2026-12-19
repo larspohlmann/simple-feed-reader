@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Scenario;
 
-use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryFollowing;
 use App\Service\Library\Subscription\SubscriptionTallyReader;
@@ -33,7 +32,7 @@ final class CountsScenarioTest extends PerfTestCase
 
         $this->assertScenario(
             ScenarioKind::Request,
-            static fn () => $stories->tallyUnopened($user, TrendingWindow::Day),
+            static fn () => $stories->countDayStories($user),
         );
     }
 

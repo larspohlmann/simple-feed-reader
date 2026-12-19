@@ -12,9 +12,9 @@ import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { MutedTermDto } from './muted-terms-api';
 import { BACKFILL_POLL_MS, MutedTermsSectionComponent } from './muted-terms-section.component';
 import {
-  provideTrendingUnopenedStub,
-  stubTrendingUnopened,
-} from '../../../testing/trending-unopened-testing';
+  provideTrendingCountStub,
+  stubTrendingCount,
+} from '../../../testing/trending-count-testing';
 
 const URL = '/api/me/muted-terms';
 
@@ -28,7 +28,7 @@ describe('MutedTermsSectionComponent', () => {
   let fixture: ComponentFixture<unknown>;
   const entries = { reload: jest.fn() };
   const subscriptions = { reloadCountsQuietly: jest.fn() };
-  const badge = stubTrendingUnopened();
+  const badge = stubTrendingCount();
 
   async function mount(terms: MutedTermDto[], url = '/'): Promise<void> {
     TestBed.configureTestingModule({
@@ -40,7 +40,7 @@ describe('MutedTermsSectionComponent', () => {
         { provide: API_BASE_URL, useValue: '' },
         { provide: EntriesStore, useValue: entries },
         { provide: SubscriptionsStore, useValue: subscriptions },
-        provideTrendingUnopenedStub(badge),
+        provideTrendingCountStub(badge),
       ],
     });
     http = TestBed.inject(HttpTestingController);
