@@ -6,10 +6,16 @@ import { retryingTransientGatewayErrors } from '../../core/http/retry-transient-
 import { ListPage } from '../state/list-page';
 import { TrendingBuiltAt } from './trending-built-at';
 import { TrendingResponseDto, trendingPage } from './trending-page';
-import { FollowedStoriesResponseDto, TrendingCount, TrendingWindow } from './trending.models';
+import {
+  FollowedStoriesResponseDto,
+  TrendingCount,
+  TrendingUnreadResponseDto,
+  TrendingWindow,
+} from './trending.models';
 import { DEFAULT_TRENDING_WINDOW } from './trending-window';
 
-/** Trending's own endpoints (#2017): a window's stories, the badge's count, hiding one, and following one (#2128). */
+/** Trending's own endpoints (#2017): a window's stories and their unread members (#3104), the badge's count, hiding
+ *  one, and following one (#2128). */
 @Injectable({ providedIn: 'root' })
 export class TrendingApi {
   private readonly http = inject(HttpClient);
@@ -33,6 +39,13 @@ export class TrendingApi {
   count(): Observable<TrendingCount> {
     return this.http.get<TrendingCount>(`${this.base}/api/trending/count`, {
       context: retryingTransientGatewayErrors(),
+    });
+  }
+
+  /** The unread members of each story `window` shows (#3104). */
+  unread(window: TrendingWindow): Observable<TrendingUnreadResponseDto> {
+    return this.http.get<TrendingUnreadResponseDto>(`${this.base}/api/trending/unread`, {
+      params: new HttpParams().set('window', window),
     });
   }
 

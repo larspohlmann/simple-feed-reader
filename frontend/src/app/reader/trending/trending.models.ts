@@ -62,6 +62,11 @@ export interface FollowedStoryWire {
   lastJoinedAt: string;
 }
 
+/** `GET /api/trending/unread` (#3104): each shown story's members the reader has not read, as its page counts them. */
+export interface TrendingUnreadResponseDto {
+  stories: { id: number; unreadEntryIds: number[] }[];
+}
+
 export interface FollowedStoriesResponseDto {
   stories: FollowedStoryWire[];
 }

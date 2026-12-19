@@ -20,6 +20,7 @@ import { SocialPostApi } from '../social-post-api';
 import { Selection } from '../query/query';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
+import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
@@ -88,6 +89,14 @@ function createActions(collaborators: Collaborators): EntryStateActions {
           recountUnread: jest.fn(),
         },
       },
+      {
+        provide: TrendingUnreadStore,
+        useValue: {
+          markEntryRead: jest.fn(),
+          markEntryUnread: jest.fn(),
+          recountUnread: jest.fn(),
+        },
+      },
       { provide: ReaderRouteState, useValue: collaborators.routeState },
       { provide: PageArticleSwap, useValue: { showPageOf } },
       { provide: ToastService, useValue: collaborators.toast ?? { show: jest.fn() } },
@@ -133,6 +142,7 @@ describe('EntryStateActions liking (#1600)', () => {
         provideTrendingCountStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: TrendingUnreadStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
@@ -247,6 +257,7 @@ describe('EntryStateActions opening', () => {
         provideTrendingCountStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: TrendingUnreadStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
@@ -312,6 +323,19 @@ describe('EntryStateActions reading counts (#1679)', () => {
     expect(followedStories.markEntryUnread).not.toHaveBeenCalled();
     outcome().onFailed?.(aProblem);
     expect(followedStories.markEntryUnread).toHaveBeenCalledWith(41);
+  });
+
+  it('takes a read entry out of the Trending cards’ unread counts, recounts once saved, and puts it back when the save fails (#3104)', () => {
+    const trendingUnread = TestBed.inject(TrendingUnreadStore);
+
+    actions.toggleRead(anEntry({ id: 41 }));
+
+    expect(trendingUnread.markEntryRead).toHaveBeenCalledWith(41);
+    expect(trendingUnread.recountUnread).not.toHaveBeenCalled();
+    outcome().onSaved?.();
+    expect(trendingUnread.recountUnread).toHaveBeenCalledTimes(1);
+    outcome().onFailed?.(aProblem);
+    expect(trendingUnread.markEntryUnread).toHaveBeenCalledWith(41);
   });
 
   it('recounts the followed stories once the read is saved, for a copy they hold (#2982)', () => {
@@ -490,6 +514,13 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
     );
     expect(reloadCountsQuietly).toHaveBeenCalled();
     expect(TestBed.inject(FollowedStoriesStore).recountUnread).toHaveBeenCalledTimes(2);
+  });
+
+  it('recounts the Trending cards once the shares it read are saved (#3104)', () => {
+    open(anEntry({ id: 1, foldedShares: [unreadShare] }));
+    rowSaved();
+
+    expect(TestBed.inject(TrendingUnreadStore).recountUnread).toHaveBeenCalledTimes(2);
   });
 
   it('reads the unread shares when the row is ticked read', () => {
@@ -690,6 +721,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         provideTrendingCountStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: TrendingUnreadStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
@@ -757,6 +789,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         provideTrendingCountStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: TrendingUnreadStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
@@ -825,6 +858,7 @@ describe('EntryStateActions voting (#2218)', () => {
         provideTrendingCountStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: TrendingUnreadStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
@@ -1171,6 +1205,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         provideTrendingCountStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: TrendingUnreadStore, useValue: {} },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -1401,6 +1436,7 @@ describe('EntryStateActions retrying a failed favorite from the banner (#2587)',
         provideTrendingCountStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
+        { provide: TrendingUnreadStore, useValue: {} },
         { provide: LabelsStore, useValue: { reload: jest.fn() } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {

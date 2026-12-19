@@ -1,16 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { aStory } from '../../../../testing/entry-testing';
-import { TrendingStoryDto } from '../trending.models';
+import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { StorySourceCountComponent } from './story-source-count.component';
 
-function mount(story: TrendingStoryDto, rising = false): HTMLElement {
+function mount(
+  story: TrendingStoryDto,
+  rising = false,
+  window: TrendingWindow | null = null,
+): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StorySourceCountComponent, provideTranslocoTesting()],
   });
   const fixture = TestBed.createComponent(StorySourceCountComponent);
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('rising', rising);
+  fixture.componentRef.setInput('window', window);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -84,4 +89,21 @@ it('names the rising arrow in its title, for a container too narrow for the labe
 
 it('shows no rising label on a story that is not rising', () => {
   expect(mount(storyWith(2)).querySelector('.rising-icon, .rising-label')).toBeNull();
+});
+
+describe('the window the counts cover (#3104)', () => {
+  const windowLabel = (element: HTMLElement) =>
+    element.querySelector('.window')?.textContent?.trim() ?? null;
+
+  it('leads with the last 24 hours on the day tab', () => {
+    expect(windowLabel(mount(storyWith(2), false, 'day'))).toBe('Last 24 h:');
+  });
+
+  it('leads with the last 7 days on the week tab', () => {
+    expect(windowLabel(mount(storyWith(2), false, 'week'))).toBe('Last 7 days:');
+  });
+
+  it('names no window for counts over the whole story', () => {
+    expect(windowLabel(mount(storyWith(2)))).toBeNull();
+  });
 });

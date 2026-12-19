@@ -9,4 +9,14 @@ final readonly class UnreadMemberModel
     public function __construct(public int $entryId, public \DateTimeImmutable $joinedAt)
     {
     }
+
+    /**
+     * @param array<int, self> $members
+     *
+     * @return list<int>
+     */
+    public static function collectEntryIds(array $members): array
+    {
+        return array_values(array_map(static fn (self $member): int => $member->entryId, $members));
+    }
 }

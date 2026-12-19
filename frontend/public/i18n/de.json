@@ -1754,6 +1754,10 @@
     "yourStreamEmpty": "Noch passt nichts zu deinen Interessen. Neue passende Beiträge landen hier, sobald sie eintreffen.",
     "trending": "Im Trend",
     "alsoCoveredBy": "Auch berichtet von",
+    "trendingCounts": {
+      "day": "Letzte 24 Std.:",
+      "week": "Letzte 7 Tage:"
+    },
     "trendingSources": "{{count}} Quellen",
     "trendingShares": "{{count}}-mal geteilt",
     "trendingSharesOne": "einmal geteilt",

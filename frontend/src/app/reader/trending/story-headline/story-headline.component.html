@@ -1,4 +1,11 @@
-<app-icon class="icon" [name]="storyIcon" size="md" />
+<span class="lead">
+  <app-icon [name]="storyIcon" size="md" />
+  @if (unreadCount(); as count) {
+    <span class="unread" [attr.title]="'reader.titleCountUnread' | transloco: { count }">{{
+      count
+    }}</span>
+  }
+</span>
 <div class="text">
   <h3 class="title" [id]="titleId()">{{ title() }}</h3>
   <ng-content select="[storyMeta]" />

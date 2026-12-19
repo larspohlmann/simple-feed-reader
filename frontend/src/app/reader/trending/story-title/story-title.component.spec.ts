@@ -1,12 +1,13 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { aStory } from '../../../../testing/entry-testing';
 import { provideStoryActions } from '../../../../testing/story-actions-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { SelectionKind } from '../../query/query';
-import { TrendingStoryDto } from '../trending.models';
+import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { STORY_ICON } from '../story';
+import { TRENDING_CARD_CONTEXT } from '../trending-card-context';
 import { StoryTitleComponent } from './story-title.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
@@ -20,7 +21,7 @@ function mount(title: string, id = 12, synopsis: string | null = null): HTMLElem
 function mountStory(
   story: TrendingStoryDto,
   kind: SelectionKind = 'trending',
-  { linked = true, rising = false } = {},
+  { linked = true, rising = false, unreadCount = 0, window = null as TrendingWindow | null } = {},
 ): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StoryTitleComponent, provideTranslocoTesting()],
@@ -28,12 +29,21 @@ function mountStory(
       ...provideConnectivityForTest(),
       provideRouter([{ path: 'trending/stories/:story', component: StoryListStubComponent }]),
       ...provideStoryActions(kind),
+      ...(window === null
+        ? []
+        : [
+            {
+              provide: TRENDING_CARD_CONTEXT,
+              useValue: { window: signal(window), countUnread: () => 0 },
+            },
+          ]),
     ],
   });
   const fixture = TestBed.createComponent(StoryTitleComponent);
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('linked', linked);
   fixture.componentRef.setInput('rising', rising);
+  fixture.componentRef.setInput('unreadCount', unreadCount);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -48,6 +58,34 @@ it("names the story's event as a heading", () => {
 
 it('leads with the Trending story glyph', () => {
   expect(mount('Any event').querySelector('app-icon')?.textContent?.trim()).toBe(STORY_ICON);
+});
+
+describe('the window its counts cover (#3104)', () => {
+  const windowLabel = (element: HTMLElement) =>
+    element.querySelector('app-story-source-count .window')?.textContent?.trim() ?? null;
+
+  it("names the Trending list's window before its counts", () => {
+    expect(windowLabel(mountStory(aStory(), 'trending', { window: 'week' }))).toBe('Last 7 days:');
+  });
+
+  it("names none off the Trending list, as on the story's own page", () => {
+    expect(windowLabel(mountStory(aStory()))).toBeNull();
+  });
+});
+
+describe('the unread count beside the glyph (#3104)', () => {
+  const unreadNumber = (element: HTMLElement) => element.querySelector('.lead .unread');
+
+  it('shows the count it is handed', () => {
+    const number = unreadNumber(mountStory(aStory(), 'trending', { unreadCount: 3 }));
+
+    expect(number?.textContent?.trim()).toBe('3');
+    expect(number?.getAttribute('title')).toBe('3 unread');
+  });
+
+  it('shows no count once nothing is unread', () => {
+    expect(unreadNumber(mountStory(aStory()))).toBeNull();
+  });
 });
 
 it('shows the whole title, with no tooltip standing in for a cut line', () => {

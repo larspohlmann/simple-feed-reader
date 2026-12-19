@@ -96,4 +96,15 @@ describe('TrendingApi (#2017)', () => {
 
     expect([request.request.method, answer]).toEqual(['GET', followed]);
   });
+
+  it('reads the unread members of each story a window shows (#3104)', () => {
+    const unread = { stories: [{ id: 3, unreadEntryIds: [31, 32] }] };
+    let answer: unknown;
+    api.unread('week').subscribe((stories) => (answer = stories));
+    const request = ctrl.expectOne((each) => each.url === 'https://api.test/api/trending/unread');
+    expect(request.request.params.get('window')).toBe('week');
+    request.flush(unread);
+
+    expect([request.request.method, answer]).toEqual(['GET', unread]);
+  });
 });
