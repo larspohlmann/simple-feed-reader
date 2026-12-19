@@ -25,6 +25,7 @@ export class UrlOpener {
   private readonly queryParameters = injectQueryParameters();
   private readonly replaceAddress = injectReplaceQueryParameters();
   private readonly requestedUrl = computed(() => this.queryParameters().get('open'));
+  readonly requesting = computed(() => !!this.requestedUrl());
   private readonly openArticles = computed(() =>
     [this.queryParameters().get('entry'), this.queryParameters().get('link')].filter(
       (param) => param !== null,
@@ -45,6 +46,10 @@ export class UrlOpener {
       panelClass: 'app-dialog',
       data: { open: (url) => this.open(url) },
     });
+  }
+
+  dropRequest(): void {
+    this.replaceAddress({ open: null });
   }
 
   /** Errors with a `Problem`; completes without opening anything once the user is signed out. */

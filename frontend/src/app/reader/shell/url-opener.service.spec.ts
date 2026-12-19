@@ -282,5 +282,35 @@ describe('UrlOpener', () => {
       expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
       expect(readParams()).toEqual({ tag: '5' });
     });
+
+    it('is requesting while the address names a page to open', async () => {
+      const reader = await harness.navigateByUrl(openAddress(PAGE_URL), ReaderStubComponent);
+      await settle();
+
+      expect(reader.opener.requesting()).toBe(true);
+    });
+
+    it('is not requesting for an empty open', async () => {
+      const reader = await harness.navigateByUrl('/?open=', ReaderStubComponent);
+      await settle();
+
+      expect(reader.opener.requesting()).toBe(false);
+    });
+
+    it('drops the request from the address and stops its fetch', async () => {
+      const reader = await harness.navigateByUrl(
+        `${openAddress(PAGE_URL)}&tag=5`,
+        ReaderStubComponent,
+      );
+      await settle();
+
+      reader.opener.dropRequest();
+      await settle();
+      expect(readParams()).toEqual({ tag: '5' });
+      expect(reader.opener.requesting()).toBe(false);
+
+      await answer(0, LINK_ANSWER);
+      expect(readParams()).toEqual({ tag: '5' });
+    });
   });
 });

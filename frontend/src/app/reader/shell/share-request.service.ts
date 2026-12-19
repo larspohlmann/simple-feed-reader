@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -25,6 +25,7 @@ export class ShareRequest {
   private readonly queryParameters = injectQueryParameters();
   private readonly replaceAddress = injectReplaceQueryParameters();
   private readonly signedIn = computed(() => this.auth.user() !== null);
+  private readonly asking = signal(false);
   private readonly sharedFields = computed<SharedFields>(
     () => ({
       url: this.queryParameters().get(SHARE_URL_PARAMETER),
@@ -36,6 +37,8 @@ export class ShareRequest {
         left.url === right.url && left.text === right.text && left.title === right.title,
     },
   );
+
+  readonly pending = computed(() => !isEmpty(this.sharedFields()) || this.asking());
 
   constructor() {
     effect(() => {
@@ -52,12 +55,14 @@ export class ShareRequest {
       this.toast.show({ message: this.i18n.translate('dialog.share.noAddress') });
       return;
     }
+    this.asking.set(true);
     this.dialog
       .open<ShareChoice, ShareChoiceDialogData>(ShareChoiceDialogComponent, {
         panelClass: 'app-dialog',
         data: { url },
       })
       .closed.subscribe((choice) => {
+        this.asking.set(false);
         if (choice !== undefined) this.replaceAddress({ [choice]: url });
       });
   }
