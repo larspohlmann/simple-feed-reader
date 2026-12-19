@@ -4,7 +4,7 @@
 
 **Goal:** Selecting 1–10 words in an article offers a search for them in the existing selection overlay: one word as a whole-word search, 2–10 words as a phrase.
 
-**Architecture:** A pure helper turns the selected text into a search term or null. `ArticleSelection` carries that term next to the quote and keeps the overlay alive when either exists. A small root service owns the `q` navigation that the reader shell already does, so the shell and the overlay share it. `SelectionActionsComponent` gains a leading search button (option A).
+**Architecture:** A pure helper turns the selected text into a search term or null. `ArticleSelection` carries that term next to the quote and keeps the overlay alive when either exists. A small root service owns the `q` navigation the reader shell already does. A search started from the overlay leaves `fromEntry`/`fromLink` in the URL, so closing it reopens the article. `SelectionActionsComponent` gains a leading search button (option A).
 
 **Tech Stack:** Angular 20 standalone components and signals, Jest (in the Docker `frontend` container), Transloco.
 
@@ -28,7 +28,8 @@
 2. **Quote marks inside the selection** (`“seven” combinations`). Expected: no `"` or `“”„` inside the term, which would break the phrase quoting. Pinned in Task 1.
 3. **A selection that crosses paragraphs.** The text carries `\n`. Expected: a phrase with single spaces. Pinned in Task 1.
 4. **On a phone, the tap that collapses the selection.** The press collapses the selection before the click. Expected: the search still runs with the remembered term, and a 1–2 word bar stays for that click. Pinned in Task 4.
-5. **A short single word** (`EU`, `36`). Expected: no overlay at all. Pinned in Tasks 1 and 2.
+5. **Closing the search after opening a result.** Expected: back to the original article, not the result and not the bare list. Pinned in Task 3.
+6. **A short single word** (`EU`, `36`). Expected: no overlay at all. Pinned in Tasks 1 and 2.
 
 ---
 
@@ -101,28 +102,54 @@
   git commit -m "feat(#3064): the article selection carries a search term next to the quote"
   ```
 
-### Task 3: One home for the search navigation
+### Task 3: The search navigation, with a way back to the article
 
 **Files:**
 - Create: `frontend/src/app/reader/query/search-navigation.service.ts`
 - Test: `frontend/src/app/reader/query/search-navigation.service.spec.ts`
+- Modify: `frontend/src/app/reader/query/selection-params.ts` (add `'fromEntry'` and `'fromLink'` to `SELECTION_PARAM_NAMES`)
+- Modify: `frontend/src/app/reader/query/selection-params.spec.ts` (if it pins the list of names)
 - Modify: `frontend/src/app/reader/shell/reader-shell.component.ts:382-387` (`onSearch` delegates)
 
 **Interfaces:**
-- Produces: `@Injectable({ providedIn: 'root' }) export class SearchNavigation { search(term: string): void }`. It navigates `['/']` with `queryParams: { q: term || null, ...entryChangeParams(null) }` and `queryParamsHandling: 'merge'`, exactly what `onSearch` does today.
+- Produces: `@Injectable({ providedIn: 'root' }) export class SearchNavigation` with:
+  - `search(term: string): void` is the box's search, as `onSearch` does today, plus the way back. A non-empty term
+    navigates `['/']` with `{ q: term, ...entryChangeParams(null) }`, merged, so `fromEntry`/`fromLink` stay. An empty
+    term that has a `fromEntry` or `fromLink` in the current URL navigates with `{ q: null, entry: fromEntry, link:
+    fromLink, fromEntry: null, fromLink: null }`, merged. Without them it behaves as today: `{ q: null, entry: null,
+    link: null }`.
+  - `searchFromArticle(term: string): void` reads the current `entry` and `link` params (the root
+    `ActivatedRoute` snapshot's `queryParamMap`), then navigates `['/']` with `{ q: term, entry: null, link: null,
+    fromEntry: <entry>, fromLink: <link> }`, merged.
+- The article's scroll spot comes back through the existing `ArticleScrollRestore` / `ListScrollMemory.readArticle`
+  when the article reopens. This task proves that with a test and adds code only if the test fails.
 
-- [ ] **Step 1: Write the failing test.** With a spied `Router.navigate`, `search('only ')` calls it with `['/']` and `{ queryParams: { q: 'only ', entry: null, link: null }, queryParamsHandling: 'merge' }`. `search('')` passes `q: null`.
-- [ ] **Step 2: Run to see it fail.**
-  Run: `docker compose exec -T frontend npx jest src/app/reader/query/search-navigation.service.spec.ts`
-  Expected: FAIL, because the module is not found.
-- [ ] **Step 3: Implement it**, and make `ReaderShellComponent.onSearch` call `this.searchNavigation.search(term)`.
-- [ ] **Step 4: Run both specs.**
-  Run: `docker compose exec -T frontend npx jest src/app/reader/query/search-navigation.service.spec.ts src/app/reader/shell/reader-shell.component.spec.ts`
+- [ ] **Step 1: Write the failing tests** with a spied `Router.navigate` and a stubbed root query param map:
+  - `searchFromArticle('only ')` on `?subscription=5&entry=12-title` navigates with `q: 'only '`, `entry: null`,
+    `link: null`, `fromEntry: '12-title'`, `fromLink: null`, and `queryParamsHandling: 'merge'`.
+  - `searchFromArticle('"a b"')` on `?link=https%3A%2F%2Fex.test%2Fa` carries `fromLink: 'https://ex.test/a'`.
+  - `search('other ')` on `?q=only%20&fromEntry=12-title` sets `q: 'other '` and leaves `fromEntry` alone (it is not
+    in the params passed).
+  - `search('')` on `?q=only%20&fromEntry=12-title` navigates with `q: null`, `entry: '12-title'`, `link: null`,
+    `fromEntry: null`, `fromLink: null`.
+  - `search('')` on `?q=only%20&fromEntry=12-title&entry=99-result` (a result is open) still goes back to `entry: '12-title'`.
+  - `search('')` without `fromEntry`/`fromLink` navigates `{ q: null, entry: null, link: null }`, as today.
+  - In `selection-params.spec.ts`: `selectionQueryParams({ view: 'all' })` nulls `fromEntry` and `fromLink`.
+  - In `article-scroll-restore.service.spec.ts`, if not covered yet: a page reopened under a key with a saved top
+    arms a restore to that top.
+- [ ] **Step 2: Run to see them fail.**
+  Run: `docker compose exec -T frontend npx jest src/app/reader/query/ src/app/reader/article/reading/`
+  Expected: the new tests FAIL.
+- [ ] **Step 3: Implement** the service, the two param names and the shell's delegation. Then
+  check whether the scroll-restore test passes against unchanged code. If it does not, make
+  `ArticleScrollRestore` arm on every open of a page with a saved top, not only on a resume-reload.
+- [ ] **Step 4: Run to see them pass.**
+  Run: `docker compose exec -T frontend npx jest src/app/reader/query/ src/app/reader/article/reading/ src/app/reader/shell/reader-shell.component.spec.ts`
   Expected: PASS. The shell's existing `onSearch` tests (around lines 3130–3145) are unchanged.
 - [ ] **Step 5: Commit**
   ```bash
-  git add frontend/src/app/reader/query/search-navigation.service*.ts frontend/src/app/reader/shell/reader-shell.component.ts
-  git commit -m "refactor(#3064): the search navigation moves to a service the shell and the selection share"
+  git add frontend/src/app/reader/query frontend/src/app/reader/shell/reader-shell.component.ts frontend/src/app/reader/article/reading
+  git commit -m "feat(#3064): a search started from an article leads back to it when it closes"
   ```
 
 ### Task 4: The search button in the bar and the bubble (option A)
@@ -134,25 +161,25 @@
 - Test: `frontend/src/app/reader/article/selection-share/selection-share.component.spec.ts`
 
 **Interfaces:**
-- Consumes: `ArticleSelection.searchTerm` / `rememberedSearchTerm` (Task 2); `SearchNavigation.search` (Task 3).
-- `SelectionActionsComponent` gets new inputs `searchTerm = input<string | null>(null)` and `quotable = input(true)`. With a term it renders first a search `appIconButton` (`<app-icon name="search">`, `md` on a coarse pointer and `sm` otherwise, the same as the share glyph). Its `aria-label`/`title` is `reader.share.searchFor` with `{ term: searchTerm().trim() }`. When `quotable`, a `.divider` follows, then the networks and share as today. When not `quotable`, a `.search-label` span with the same text follows, with no networks and no share. A click calls `SearchNavigation.search(term)` and, on a coarse pointer, `selection.releasePageSelection()`.
+- Consumes: `ArticleSelection.searchTerm` / `rememberedSearchTerm` (Task 2); `SearchNavigation.searchFromArticle` (Task 3).
+- `SelectionActionsComponent` gets new inputs `searchTerm = input<string | null>(null)` and `quotable = input(true)`. With a term it renders first a search `appIconButton` (`<app-icon name="search">`, `md` on a coarse pointer and `sm` otherwise, the same as the share glyph). Its `aria-label`/`title` is `reader.share.searchFor` with `{ term: searchTerm().trim() }`. When `quotable`, a `.divider` follows, then the networks and share as today. When not `quotable`, a `.search-label` span with the same text follows, with no networks and no share. A click calls `SearchNavigation.searchFromArticle(term)` and, on a coarse pointer, `selection.releasePageSelection()`.
 - `SelectionShareComponent`: `barQuote` becomes `barSelection: Signal<{ quote: SelectedQuote | null; searchTerm: string | null } | null>`. It takes the live pair, or the remembered pair while `pressing`, or null when both are null. The bubble's origin requires a quote or a search term. The template passes `[searchTerm]` and `[quotable]="quote !== null"`. The `.count` span is projected only when there is no search term.
 - SCSS: `.divider` is an empty span with `border-inline-start: 1px solid color-mix(in srgb, var(--text-primary) 20%, transparent)`, `align-self: stretch` and block margin `var(--space-2)`. In `:host(.touch)` with a divider present, `.actions` spreads with `justify-content: space-between`. `.search-label` uses `font-size: var(--fs-sm)`, `color: var(--text-primary)` and `margin-inline-end: auto`.
 
-- [ ] **Step 1: Write the failing tests** in `selection-share.component.spec.ts`. Extend the `selection` double with `searchTerm` and `rememberedSearchTerm` signals and a `SearchNavigation` double (`{ search: jest.fn() }`). Then:
+- [ ] **Step 1: Write the failing tests** in `selection-share.component.spec.ts`. Extend the `selection` double with `searchTerm` and `rememberedSearchTerm` signals and a `SearchNavigation` double (`{ searchFromArticle: jest.fn() }`). Then:
   - coarse, 4 words: there is a search button labelled `Search for "a b c d"` first in the toolbar, then a divider, the network buttons and share; there is no `.count`.
   - coarse, 1 word (`quote` null, `searchTerm` `'only '`): there is a search button and the text `Search for only`; there are no network buttons and no share button.
   - coarse, 11 words (`searchTerm` null): `.count` shows `11 words selected`; there is no search button. This is the old test `docks with the word count…`, now with 11 words.
-  - coarse, a search click calls `search('only ')` and `releasePageSelection()` once.
+  - coarse, a search click calls `searchFromArticle('only ')` and `releasePageSelection()` once.
   - coarse, `stays while a press…` for a 1-word selection: after the press collapses the live signals, the bar stays and the search click uses `rememberedSearchTerm`.
-  - fine pointer, 1 word: the bubble opens with the search button and label. A click calls `search` and does not call `releasePageSelection`.
+  - fine pointer, 1 word: the bubble opens with the search button and label. A click calls `searchFromArticle` and does not call `releasePageSelection`.
   - fine pointer, `shows nothing without a quote` becomes `shows nothing without a quote or a search term`.
 - [ ] **Step 2: Run to see them fail.**
   Run: `docker compose exec -T frontend npx jest src/app/reader/article/selection-share/`
   Expected: the new tests FAIL.
 - [ ] **Step 3: Implement** the inputs, the template, the SCSS and the four i18n entries as listed under Interfaces.
 - [ ] **Step 4: Run to see them pass** (same command). Expected: PASS, all suites in the folder.
-- [ ] **Step 5: Look at it on the real page.** At 390 × 844 and 360 × 740 with touch emulation, and on desktop, select 1, 4 and 11 words in an article on `localhost:4200`. Screenshot each. Check that nothing overflows the bar with all three networks connected, and that the layout matches sheet A. Send the screenshots to Lars.
+- [ ] **Step 5: Look at it on the real page.** Also: select words halfway down an article, search, close the search, and check that the same article is back at the same spot, on the phone and on desktop. At 390 × 844 and 360 × 740 with touch emulation, and on desktop, select 1, 4 and 11 words in an article on `localhost:4200`. Screenshot each. Check that nothing overflows the bar with all three networks connected, and that the layout matches sheet A. Send the screenshots to Lars.
 - [ ] **Step 6: Commit**
   ```bash
   git add frontend/src/app/reader/article/selection-share frontend/public/i18n

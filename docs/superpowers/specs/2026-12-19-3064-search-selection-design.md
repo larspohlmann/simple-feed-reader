@@ -13,6 +13,24 @@ word), two to ten words search the exact phrase.
 - The search runs as if typed into the search box: the same `q` navigation the shell's `onSearch` does, leaving the article.
 - It fits a 360 px phone with all three networks connected.
 
+## Coming back to the article
+
+Lars, 2026-12-19: "make sure that I come back to the original article when I close the search".
+
+- A search started from a selection remembers the article it came from: its `entry` param, or `link` for the link
+  reader. The URL carries it as `fromEntry` or `fromLink`, because the phone's resume-reload would lose anything kept
+  only in memory.
+- **Closing the search** (the field's clear/close, which emits an empty term) reopens that article instead of the
+  bare list. It removes `q`, `fromEntry` and `fromLink`, and puts back `entry` or `link`. The list underneath is the one
+  the search was started from, as today.
+- The article comes back at the spot where the reader left it, through the existing article scroll memory
+  (`ListScrollMemory.saveArticle`/`readArticle`, `ArticleScrollRestore`).
+- **These keep the way back:** changing the search term in the box, opening a result, and coming back from a result.
+  Closing the search still returns to the original article.
+- **These drop the way back:** any navigation that picks another list (sidebar, tag, view). The new params join
+  `SELECTION_PARAM_NAMES`, so every `selectionQueryParams` link clears them. Browser Back works as it does today.
+- A search typed into the box, not started from a selection, behaves exactly as today.
+
 ## Non-goals
 
 - No search for more than 10 words. Those selections keep today's bar unchanged, with no search button.
