@@ -43,6 +43,11 @@ import { RelatedArticlesApi } from '../related-articles/related-articles-api';
 import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
+import {
+  quoteOf,
+  selectContents,
+  selectRange,
+} from '../../../../testing/article-selection-testing';
 
 const FIRST_LINK: SignedUrl = { url: 'https://news.test/story', token: A_READER_TOKEN };
 const SECOND_LINK: SignedUrl = { url: 'https://news.test/second', token: A_READER_TOKEN };
@@ -592,23 +597,13 @@ describe('LinkReaderComponent', () => {
       const range = document.createRange();
       range.setStart(node, 0);
       range.setEnd(node, text.length);
-      document.getSelection()!.removeAllRanges();
-      document.getSelection()!.addRange(range);
-      document.dispatchEvent(new Event('selectionchange'));
-      jest.advanceTimersByTime(SELECTION_SETTLE_MS);
+      selectRange(range);
     }
 
     function collapse(): void {
       document.getSelection()!.removeAllRanges();
       document.dispatchEvent(new Event('selectionchange'));
       jest.advanceTimersByTime(SELECTION_SETTLE_MS);
-    }
-
-    function quoteOf(fixture: ComponentFixture<LinkReaderComponent>) {
-      return fixture.debugElement
-        .query(By.directive(ArticlePageComponent))
-        .injector.get(ArticleSelection)
-        .quote();
     }
 
     it('quotes words selected in the page body', () => {
@@ -623,13 +618,23 @@ describe('LinkReaderComponent', () => {
       elementOf(fixture).remove();
     });
 
-    it('does not quote the page title', () => {
+    it('quotes words selected in the page title (#3076)', () => {
       const fixture = mount(null);
       reply(fixture, { ...linkedPage, contentHtml: '<p>Linked page words here</p>' });
       document.body.append(elementOf(fixture));
       const title = elementOf(fixture).querySelector('h1')!;
 
       select(title.firstChild!, title.textContent!);
+
+      expect(quoteOf(fixture)?.text).toBe(title.textContent!.trim());
+      elementOf(fixture).remove();
+    });
+
+    it('does not quote the byline', () => {
+      const fixture = mount(null);
+      reply(fixture, { ...linkedPage, contentHtml: '<p>Linked page words here</p>' });
+      document.body.append(elementOf(fixture));
+      selectContents(elementOf(fixture).querySelector('.meta')!);
 
       expect(quoteOf(fixture)).toBeNull();
       elementOf(fixture).remove();

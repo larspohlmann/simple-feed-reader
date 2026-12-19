@@ -1,4 +1,3 @@
-import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
@@ -8,6 +7,7 @@ import { ArticleSelection, SELECTION_SETTLE_MS } from './article-selection.servi
 describe('ArticleSelection', () => {
   let page: StubArticlePageSource;
   let body: HTMLElement;
+  let title: HTMLElement;
   let outside: HTMLElement;
   let selection: ArticleSelection;
   let pageLayer: PageLayer;
@@ -16,9 +16,11 @@ describe('ArticleSelection', () => {
     jest.useFakeTimers();
     body = document.createElement('div');
     body.innerHTML = '<p>One two three four five</p><p>Six seven eight</p>';
+    title = document.createElement('h1');
+    title.textContent = 'Thirteen fourteen fifteen sixteen';
     outside = document.createElement('p');
     outside.textContent = 'Nine ten eleven twelve';
-    document.body.append(body, outside);
+    document.body.append(title, body, outside);
     page = new StubArticlePageSource();
     page.key.set('entry:1');
     pageLayer = new PageLayer(document.createElement('div'));
@@ -30,13 +32,16 @@ describe('ArticleSelection', () => {
       ],
     });
     selection = TestBed.inject(ArticleSelection);
-    selection.connect(signal(new ElementRef(body)));
+    selection.connect();
+    selection.addRegion(title, 'page');
+    selection.addRegion(body, 'page');
     TestBed.tick();
   });
 
   afterEach(() => {
     document.getSelection()?.removeAllRanges();
     body.remove();
+    title.remove();
     outside.remove();
     jest.useRealTimers();
   });
@@ -128,6 +133,42 @@ describe('ArticleSelection', () => {
     settle();
     expect(selection.offer()?.search ?? null).toBeNull();
     expect(selection.rememberedOffer()?.search?.query).toBe('"One two three"');
+  });
+
+  it('offers a quote and a search for words selected in the title', () => {
+    select(title.firstChild!, [0, 'Thirteen fourteen fifteen'.length]);
+    settle();
+
+    expect(selection.quote()).toEqual({
+      text: 'Thirteen fourteen fifteen',
+      words: 3,
+      anchorable: true,
+    });
+    expect(selection.offer()?.search?.query).toBe('"Thirteen fourteen fifteen"');
+  });
+
+  it('ignores a selection that runs from the title into the body', () => {
+    select(title.firstChild!, [0, 'One two three'.length], paragraph(0));
+    settle();
+
+    expect(selection.offer()).toBeNull();
+  });
+
+  it('offers an unanchorable quote from text that stands elsewhere, such as a comment', () => {
+    selection.addRegion(outside, 'elsewhere');
+    select(outside.firstChild!, [0, 'Nine ten eleven'.length]);
+    settle();
+
+    expect(selection.quote()).toEqual({ text: 'Nine ten eleven', words: 3, anchorable: false });
+    expect(selection.offer()?.search?.query).toBe('"Nine ten eleven"');
+  });
+
+  it('ignores a region once it is removed', () => {
+    selection.removeRegion(title);
+    select(title.firstChild!, [0, 'Thirteen fourteen fifteen'.length]);
+    settle();
+
+    expect(selection.offer()).toBeNull();
   });
 
   it('ignores a selection outside the article body', () => {

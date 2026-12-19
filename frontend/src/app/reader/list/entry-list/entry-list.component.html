@@ -58,14 +58,27 @@
     </p>
   }
 
-  @if (loading() && items().length === 0) {
+  @if (placeholdersShown()) {
     <div
       class="rows text-scaled"
       [class.magazine]="layout() === 'magazine'"
       [class.airy]="layout() === 'magazine' && isAiryMagazine()"
     >
       @for (i of [1, 2, 3, 4, 5]; track i) {
-        <div class="skeleton"></div>
+        <div class="skeleton" aria-hidden="true">
+          <div class="skeleton-image"></div>
+          <div class="skeleton-body">
+            <div class="skeleton-title">
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line"></div>
+            </div>
+            <div class="skeleton-meta"><div class="skeleton-line"></div></div>
+            <div class="skeleton-snippet">
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line"></div>
+            </div>
+          </div>
+        </div>
       }
     </div>
   } @else if (content.visibleEntryCount() === 0) {

@@ -149,7 +149,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   ],
 })
 export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly searchNavigation = inject(SearchNavigation);
+  protected readonly searchNavigation = inject(SearchNavigation);
   protected readonly auth = inject(AuthService);
   private readonly hostRef = inject(ElementRef<HTMLElement>);
   private readonly zone = inject(NgZone);

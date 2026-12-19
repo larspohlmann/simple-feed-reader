@@ -1,9 +1,20 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, convertToParamMap } from '@angular/router';
+import {
+  Event,
+  Navigation,
+  NavigationExtras,
+  NavigationStart,
+  Router,
+  convertToParamMap,
+} from '@angular/router';
+import { Subject } from 'rxjs';
 import { SearchNavigation } from './search-navigation.service';
 
 describe('SearchNavigation', () => {
   let navigate: jest.Mock;
+  const currentNavigation = signal<Navigation | null>(null);
+  const events = new Subject<Event>();
 
   function serviceOn(params: Record<string, string>): SearchNavigation {
     navigate = jest.fn().mockResolvedValue(true);
@@ -13,6 +24,8 @@ describe('SearchNavigation', () => {
           provide: Router,
           useValue: {
             navigate,
+            currentNavigation,
+            events,
             routerState: { snapshot: { root: { queryParamMap: convertToParamMap(params) } } },
           },
         },
@@ -28,6 +41,42 @@ describe('SearchNavigation', () => {
     );
     return navigate.mock.calls[0][1].queryParams;
   }
+
+  /** Runs the navigation the service last asked for, with its extras, to its end. */
+  function runNavigation(extras: NavigationExtras = navigate.mock.lastCall[1]): void {
+    currentNavigation.set({ extras } as Navigation);
+    events.next(new NavigationStart(1, '/'));
+    currentNavigation.set(null);
+  }
+
+  describe('whether a search is being edited', () => {
+    it('is, after the term of the search shown changes, until another navigation', () => {
+      const searchNavigation = serviceOn({ q: 'only ' });
+      searchNavigation.search('other ');
+      runNavigation();
+
+      expect(searchNavigation.editingSearch()).toBe(true);
+
+      runNavigation({});
+      expect(searchNavigation.editingSearch()).toBe(false);
+    });
+
+    it('is not when the search field starts a search over another list', () => {
+      const searchNavigation = serviceOn({ subscription: '5' });
+      searchNavigation.search('other ');
+      runNavigation();
+
+      expect(searchNavigation.editingSearch()).toBe(false);
+    });
+
+    it('is not when a search starts from an article', () => {
+      const searchNavigation = serviceOn({ q: 'only ', entry: '12-title' });
+      searchNavigation.searchFromArticle('"a b"');
+      runNavigation();
+
+      expect(searchNavigation.editingSearch()).toBe(false);
+    });
+  });
 
   it('remembers the open entry when a search starts from an article', () => {
     serviceOn({ subscription: '5', entry: '12-title' }).searchFromArticle('only ');

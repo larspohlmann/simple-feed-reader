@@ -12,7 +12,7 @@
   width: var(--ib-size, var(--icon-lg));
   height: var(--ib-size, var(--icon-lg));
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--ib-radius, var(--radius-sm));
   background: var(--rim-fill);
   color: var(--text-muted);
   cursor: pointer;
@@ -38,7 +38,7 @@
 }
 
 .ib.round {
-  border-radius: var(--radius-pill);
+  --ib-radius: var(--radius-pill);
 }
 
 /* Guarded by (hover: hover): on a touch device the tap that presses this

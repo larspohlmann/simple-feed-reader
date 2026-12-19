@@ -46,6 +46,7 @@ import { LightboxPictureDirective } from '../../../shared/lightbox/lightbox-pict
 import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 import { ConnectivityService, injectOffline } from '../../../offline/connectivity.service';
 import { ArticleSummaryComponent } from '../summary/article-summary.component';
+import { SelectionRegionDirective } from '../selection-share/selection-region.directive';
 
 function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): boolean {
   if (left === null || right === null) return left === right;
@@ -87,6 +88,7 @@ export const ARTICLE_BACK_LABEL_KEYS: Readonly<Record<ArticleReturn, string>> = 
 @Component({
   selector: 'app-article-page',
   imports: [
+    SelectionRegionDirective,
     NeedsServerDirective,
     OwnInstanceHrefDirective,
     LightboxPictureDirective,
@@ -195,7 +197,7 @@ export class ArticlePageComponent {
     });
     this.scope.connect({ scroller: this.scroller, content: this.content, trailing: this.trailing });
     this.scope.observeResizes();
-    inject(ArticleSelection).connect(this.content);
+    inject(ArticleSelection).connect();
   }
 
   protected enlargeLead(event: Event): void {

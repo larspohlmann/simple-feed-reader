@@ -952,28 +952,60 @@ describe('EntryListComponent', () => {
     expect(rows.hasAttribute('inert')).toBe(false);
   });
 
-  describe('a reload that a search is typing its way through', () => {
-    const typing = {
+  describe('a search that is loading (#3076)', () => {
+    const searching = {
       loading: true,
       items: [entry(1), entry(2)],
       layout: 'list',
       selection: { kind: 'search', unread: false, term: 'punk' } satisfies Selection,
     };
 
-    it('leaves the retained rows undimmed and clickable', () => {
-      const element = mount(typing).nativeElement as HTMLElement;
+    it('shows placeholders instead of the rows of the list it replaces', () => {
+      const element = mount(searching).nativeElement as HTMLElement;
+      expect(element.querySelectorAll('.skeleton').length).toBe(5);
+      expect(element.querySelector('app-entry-row')).toBeNull();
+    });
+
+    it('raises the loading overlay', () => {
+      expect(overlay(mount(searching))).not.toBeNull();
+    });
+
+    it('shows its rows again, without the overlay, once it has loaded', () => {
+      const fixture = mount({ ...searching, loading: false });
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('.skeleton')).toBeNull();
+      expect(element.querySelector('app-entry-row')).not.toBeNull();
+      expect(overlay(fixture)).toBeNull();
+    });
+
+    describe('while the reader edits the term of the search shown', () => {
+      const editing = { ...searching, editingSearch: true };
+
+      it('keeps the rows, undimmed and clickable', () => {
+        const element = mount(editing).nativeElement as HTMLElement;
+        const rows = element.querySelector('.rows')!;
+        expect(element.querySelector('.skeleton')).toBeNull();
+        expect(rows.classList).not.toContain('reloading');
+        expect(rows.hasAttribute('inert')).toBe(false);
+        expect(rows.getAttribute('aria-busy')).toBe('true');
+      });
+
+      it('raises no loading overlay', () => {
+        expect(overlay(mount(editing))).toBeNull();
+      });
+
+      it('still shows placeholders while it has no rows yet', () => {
+        const element = mount({ ...editing, items: [] }).nativeElement as HTMLElement;
+        expect(element.querySelectorAll('.skeleton').length).toBe(5);
+      });
+    });
+
+    it('leaves the rows of a search a mutation changes in place undimmed and clickable', () => {
+      const element = mount({ ...searching, loading: false, mutating: true })
+        .nativeElement as HTMLElement;
       const rows = element.querySelector('.rows')!;
       expect(rows.classList).not.toContain('reloading');
       expect(rows.hasAttribute('inert')).toBe(false);
-    });
-
-    it('still reports the rows as busy to assistive technology', () => {
-      const element = mount(typing).nativeElement as HTMLElement;
-      expect(element.querySelector('.rows')!.getAttribute('aria-busy')).toBe('true');
-    });
-
-    it('never raises the loading overlay while a search runs', () => {
-      expect(overlay(mount(typing))).toBeNull();
     });
 
     it('raises the loading overlay for a reload outside a search on the switch itself (#2956)', () => {

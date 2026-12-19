@@ -2,6 +2,8 @@
 @use '../../../theme/corner-circle-button' as circle;
 @use '../../../theme/glass-rim';
 @use '../../../theme/list-chrome';
+@use '../../../theme/loading-pulse';
+@use '../magazine/magazine-card';
 
 :host {
   display: block;
@@ -260,19 +262,104 @@ app-story-title {
   padding-top: calc(#{list-chrome.$header-clear} + var(--space-6));
 }
 
+/* A placeholder row in a real row's shape: title, meta and snippet beside its thumbnail. */
 .skeleton {
-  /* stylelint-disable-next-line declaration-property-unit-allowed-list --
-     tuned placeholder height, sized to a real entry row. */
-  height: 72px;
-  margin: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  background: var(--surface-0);
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--row-pad-comfy-y) var(--row-pad-comfy-x);
+  border-bottom: 1px solid var(--border);
 }
 
-/* A magazine's placeholders stand in its column, where its cards will land; its gap spaces them. */
-.rows.magazine > .skeleton {
-  margin: 0;
+.skeleton-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
 }
+
+.skeleton-image {
+  @include loading-pulse.block;
+
+  order: 1;
+  flex: none;
+  align-self: flex-start;
+
+  /* stylelint-disable-next-line declaration-property-unit-allowed-list --
+     the row's tuned 4:3 thumbnail box. */
+  width: 88px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+}
+
+.skeleton-title {
+  --skeleton-leading: 1.25;
+
+  font-size: var(--fs-base);
+}
+
+.skeleton-meta {
+  --skeleton-leading: 1.5;
+
+  width: 40%;
+  font-size: var(--fs-sm);
+}
+
+.skeleton-snippet {
+  --skeleton-leading: 1.5;
+
+  font-size: var(--fs-sm);
+}
+
+.skeleton-line {
+  display: flex;
+  align-items: center;
+  height: calc(var(--skeleton-leading) * 1em);
+}
+
+.skeleton-line::before {
+  @include loading-pulse.block;
+
+  content: '';
+  width: 100%;
+  height: 1em;
+  border-radius: var(--radius);
+}
+
+.skeleton-title > .skeleton-line:last-child,
+.skeleton-snippet > .skeleton-line:last-child {
+  width: 60%;
+}
+
+/* In a magazine a placeholder is a wide card: the image band on top, then its text. */
+.rows.magazine > .skeleton {
+  @include magazine-card.chrome;
+
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+
+  .skeleton-image {
+    order: 0;
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    border-radius: 0;
+  }
+
+  .skeleton-body {
+    gap: var(--space-2);
+    padding: var(--card-pad) var(--card-pad-x);
+  }
+
+  .skeleton-title {
+    --skeleton-leading: 1.3;
+
+    font-size: var(--fs-lg);
+  }
+}
+
+@include loading-pulse.keyframes;
 
 /* The shared overlay sits over the dimmed outgoing rows. Inset below the list
    header as it stands, so the bar stays readable while it is up and the card
@@ -297,10 +384,6 @@ app-loading-overlay {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
-
   .rows,
   .pull-indicator {
     transition: none;
