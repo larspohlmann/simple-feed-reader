@@ -26,16 +26,11 @@ final readonly class FollowedStoryModel
             static fn (UnreadMemberModel $member): bool => $member->joinedAt > $row->lastOpenedAt,
         );
 
-        return new self($row, $quiet, self::collectEntryIds($unreadMembers), self::collectEntryIds($newMembers));
-    }
-
-    /**
-     * @param array<int, UnreadMemberModel> $members
-     *
-     * @return list<int>
-     */
-    private static function collectEntryIds(array $members): array
-    {
-        return array_values(array_map(static fn (UnreadMemberModel $member): int => $member->entryId, $members));
+        return new self(
+            $row,
+            $quiet,
+            UnreadMemberModel::collectEntryIds($unreadMembers),
+            UnreadMemberModel::collectEntryIds($newMembers),
+        );
     }
 }

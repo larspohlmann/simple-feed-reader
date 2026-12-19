@@ -15,10 +15,6 @@ final readonly class StoryReaderStateModel
     /** @param list<UnreadMemberModel> $unreadMembers */
     public static function fromUnreadMembers(bool $viewed, bool $followed, array $unreadMembers): self
     {
-        return new self(
-            $viewed,
-            $followed,
-            array_map(static fn (UnreadMemberModel $member): int => $member->entryId, $unreadMembers),
-        );
+        return new self($viewed, $followed, UnreadMemberModel::collectEntryIds($unreadMembers));
     }
 }
