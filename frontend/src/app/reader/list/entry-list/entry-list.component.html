@@ -82,7 +82,11 @@
       }
     </div>
   } @else if (content.visibleEntryCount() === 0) {
-    <div class="empty-wrap text-scaled" [class.magazine]="layout() === 'magazine'">
+    <div
+      class="empty-wrap text-scaled"
+      [class.magazine]="layout() === 'magazine'"
+      [class.airy]="layout() === 'magazine' && isAiryMagazine()"
+    >
       @if (topBlock(); as block) {
         <!-- Wrapped in an element this component owns, so it can apply the active
              layout's measure to projected content. -->

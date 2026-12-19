@@ -152,9 +152,10 @@ app-story-title {
   }
 }
 
-.rows.magazine {
-  /* The card's chrome in one place, so airy is a different set of VALUES
-     rather than a branch in seven block components (#723). */
+/* The card's chrome in one place, so airy is a different set of VALUES rather than a branch in
+   seven block components (#723). The empty state's wrapper takes them too, for its top block. */
+.rows.magazine,
+.empty-wrap.magazine {
   --card-bg: var(--surface-2);
   --card-border-width: 1px;
   --card-radius: var(--radius-lg);
@@ -163,7 +164,9 @@ app-story-title {
   --card-hover-bg: var(--surface-0);
   --card-hover-decoration: none;
   --magazine-gap: var(--space-3);
+}
 
+.rows.magazine {
   padding: var(--space-3);
   padding-top: list-chrome.$header-clear;
   padding-bottom: list-chrome.$corner-clear;
@@ -192,7 +195,8 @@ app-story-title {
 
 /* The gap grows because it is now the block's only padding AND the bed the rule
    sits in: centred in the gap, the rule reads as a strikethrough (#723). */
-.rows.magazine.airy {
+.rows.magazine.airy,
+.empty-wrap.magazine.airy {
   /* `none`, never `transparent`: it voids the cards' whole rim background. */
   --card-bg: none;
   --card-border-width: 0;
@@ -211,9 +215,6 @@ app-story-title {
      from the page it floats on. */
   --airy-sheet-fill: var(--surface-2);
 
-  /* No cards left, so the card colour becomes the sheet the column sits on. */
-  @include list-chrome.sheet-column(var(--airy-sheet-fill));
-
   /* The rule between blocks is airy's only separator. In dark mode --border
      sits a hair off the sheet (--surface-2) and vanishes, so lift it well
      clear of the ground there; light keeps --border. */
@@ -223,11 +224,17 @@ app-story-title {
      carries the whole inset (#732). Both themes: nesting this under
      [data-theme='dark'] dropped it in light and let #732 back in (#775). */
   --airy-gutter: var(--space-5);
+}
+
+.rows.magazine.airy {
+  /* No cards left, so the card colour becomes the sheet the column sits on. */
+  @include list-chrome.sheet-column(var(--airy-sheet-fill));
 
   padding-inline: var(--airy-gutter);
 }
 
-:host-context([data-theme='dark']) .rows.magazine.airy {
+:host-context([data-theme='dark']) .rows.magazine.airy,
+:host-context([data-theme='dark']) .empty-wrap.magazine.airy {
   --airy-rule: color-mix(in srgb, var(--border-strong), var(--text-muted));
   --airy-sheet-fill: var(--surface-read);
 }
