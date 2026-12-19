@@ -17,8 +17,7 @@ final readonly class TrendingStoryCardModel
     public function __construct(
         public StoryArticlesModel $articles,
         public RankedStoryModel $story,
-        public bool $viewed,
-        public bool $followed,
+        public StoryReaderStateModel $readerState,
     ) {
     }
 
@@ -28,13 +27,13 @@ final readonly class TrendingStoryCardModel
             $this->story->storyId,
             $this->story->heading ?? new StoryHeadingModel($this->articles->lead->row->entry->getTitle(), null),
             new StorySourcesModel($this->story->outletCount, $this->articles->shareCount()),
-            $this->followed,
+            $this->readerState->followed,
             $this->story->lifespan,
         );
     }
 
     /** @param non-empty-list<ShownRowModel> $rows the story's outlet and story-card post rows the reader can see */
-    public static function fromRows(array $rows, RankedStoryModel $story, bool $viewed, bool $followed): self
+    public static function fromRows(array $rows, RankedStoryModel $story, StoryReaderStateModel $readerState): self
     {
         $articles = self::newestFirst(array_map(self::buildArticle(...), self::byArticle($rows)));
         $lead = self::pickLead($articles);
@@ -45,8 +44,7 @@ final readonly class TrendingStoryCardModel
                 static fn (StoryArticleModel $article): bool => $article !== $lead,
             ))),
             $story,
-            $viewed,
-            $followed,
+            $readerState,
         );
     }
 
