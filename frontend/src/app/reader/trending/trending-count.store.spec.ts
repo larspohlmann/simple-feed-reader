@@ -69,7 +69,6 @@ describe('TrendingCountStore (#3075)', () => {
     expect(store.stories()).toBe(2);
   });
 
-
   it('keeps the last count when the read fails', () => {
     store.load();
     answer(3);
@@ -144,5 +143,4 @@ describe('TrendingCountStore (#3075)', () => {
 
     ctrl.expectNone(toBadge);
   });
-
 });

@@ -502,8 +502,7 @@ describe('SidebarComponent', () => {
     });
 
     it('shows the story count the server reported', () => {
-      const element = mount({ trendingStories: 9 })
-        .nativeElement as HTMLElement;
+      const element = mount({ trendingStories: 9 }).nativeElement as HTMLElement;
 
       expect(trendingNav(element)?.querySelector('.count')?.textContent?.trim()).toBe('9');
     });
