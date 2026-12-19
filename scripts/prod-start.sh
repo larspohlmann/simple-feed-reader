@@ -7,7 +7,9 @@ set -euo pipefail
 # docs/docker-production.md.
 #
 # Idempotent and safe to re-run: it rebuilds what changed, re-applies
-# migrations, and never deletes data. Re-running it is also the update step
+# migrations, and never deletes data (the search index, rebuilt from the
+# database when Meilisearch changes version, is the one exception).
+# Re-running it is also the update step
 # after checking out a newer release, and the way to switch to TLS after
 # dropping certificates into docker/certs-prod/.
 
@@ -22,8 +24,9 @@ Usage: prod-start.sh
 Pull or build and start the PRODUCTION stack (docker-compose.prod.yml): MySQL,
 the production PHP image, and nginx serving the built app. Reads configuration
 from .env.prod. Idempotent and safe to re-run: it rebuilds what changed,
-re-applies migrations, and never deletes data. Re-running it is the update step
-after a new release, and the way to switch to TLS after dropping certificates
+re-applies migrations, and never deletes data -- except the search index, which
+is rebuilt from the database when Meilisearch changes version. Re-running it is
+the update step after a new release, and the way to switch to TLS after dropping certificates
 into docker/certs-prod/.
 
 Options:
@@ -86,6 +89,13 @@ ensure_update_state_directory
 export_build_version_args
 prepare_prod_images
 
+# After the pull, before the up that would start the new Meilisearch on the old
+# index; the rebuild follows the migrations.
+search_index_cleared=0
+if prod_uses_search_engine && clear_outdated_search_index prod_compose; then
+  search_index_cleared=1
+fi
+
 # --remove-orphans drops containers of services this file no longer defines;
 # a service only switched off by profile is kept.
 run_step 'Starting the production stack (a build takes a few minutes)' \
@@ -130,6 +140,10 @@ run_step 'Applying database migrations' \
 run_step 'Verifying the database schema is up to date' \
   prod_compose exec -T -u www-data php bin/console doctrine:migrations:up-to-date \
   || die 'The database schema is behind the running code -- a migration did not apply. Re-run ./scripts/prod-start.sh (safe, idempotent). If it recurs, check:  docker compose -p simple-feed-reader-prod logs php'
+
+if [ "${search_index_cleared}" -eq 1 ]; then
+  rebuild_search_index prod_compose -u www-data
+fi
 
 # The command already succeeds when the store is unreachable; the || covers a crash, since a cache never stops a start.
 run_step 'Warming the list cache' \

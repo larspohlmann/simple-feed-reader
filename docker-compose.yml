@@ -167,10 +167,11 @@ services:
   # the database whenever this container is absent or down, and an ordering
   # constraint would claim otherwise.
   meilisearch:
-    image: getmeili/meilisearch:v1.13
+    image: getmeili/meilisearch:v1.60.2
     environment:
       MEILI_MASTER_KEY: "dev-master-key-not-a-secret"
       MEILI_ENV: "development"
+      MEILI_MAX_INDEXING_MEMORY: "512Mb"
     volumes:
       - meili-data:/meili_data
     ports:

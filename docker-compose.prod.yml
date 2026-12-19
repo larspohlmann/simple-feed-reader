@@ -140,12 +140,13 @@ services:
   # No published port: only php and worker, on the internal compose network,
   # ever talk to this.
   meilisearch:
-    image: getmeili/meilisearch:v1.13
+    image: getmeili/meilisearch:v1.60.2
     profiles: ["meilisearch"]
     restart: unless-stopped
     environment:
       MEILI_MASTER_KEY: ${MEILISEARCH_KEY:-}
       MEILI_ENV: "production"
+      MEILI_MAX_INDEXING_MEMORY: "512Mb"
     volumes:
       - meili-data:/meili_data
 

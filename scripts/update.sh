@@ -99,6 +99,12 @@ if dev_stack_to_update; then
   say 'Updating the development stack ...'
   run_step 'Pulling updated base images' refresh_images compose \
     || warn 'Could not pull updated base images; building on the cached ones.'
+  # After the pull, before the up that would start the new Meilisearch on the
+  # old index; the rebuild follows the migrations.
+  search_index_cleared=0
+  if clear_outdated_search_index compose; then
+    search_index_cleared=1
+  fi
   run_step 'Rebuilding images where their definitions changed' \
     up_holding_worker compose --build --remove-orphans
 
@@ -113,6 +119,9 @@ if dev_stack_to_update; then
     compose exec -T php composer install --no-interaction
   run_step 'Applying database migrations' \
     compose exec -T php bin/console doctrine:migrations:migrate --no-interaction
+  if [ "${search_index_cleared}" -eq 1 ]; then
+    rebuild_search_index compose
+  fi
   run_step 'Starting the worker' start_worker compose --build
 
   if ! wait_for_health "${DEV_HEALTH_URL}"; then

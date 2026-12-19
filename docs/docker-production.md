@@ -347,7 +347,10 @@ This checks out the newest release and re-runs the production bring-up
 its `php` and `web` images to GHCR for amd64 and arm64, so the host builds
 nothing; the MySQL, Meilisearch and Grafana images are pulled fresh at the same
 time, so a PHP or MySQL security release reaches the install with the next
-update. Data is kept. `prod-start.sh` is idempotent — running it again is
+update. Data is kept, with one exception: an update that changes the
+Meilisearch version rebuilds the search index from the database, because the new
+engine cannot open the old one. Search answers from the database until the
+engine has indexed again. `prod-start.sh` is idempotent — running it again is
 always safe.
 
 `./scripts/update.sh --ref <branch-or-tag>` moves the install to that ref
