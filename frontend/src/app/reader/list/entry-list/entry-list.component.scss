@@ -284,11 +284,10 @@ app-story-title {
   display: block;
 }
 
-/* Wraps the optional topBlock and the `.empty` message: the header-clearing
-   reservation lives here, not on `.empty`, so a projected topBlock sits
-   inside it instead of the message growing an extra gap above. */
+/* Wraps the optional topBlock and the `.empty` message: it clears the header as `.rows` does, so a
+   topBlock sits where it sits over a full list; the message keeps its own gap below it. */
 .empty-wrap {
-  padding-top: calc(#{list-chrome.$header-clear} + var(--space-6));
+  padding-top: list-chrome.$header-clear;
 }
 
 /* A placeholder row in a real row's shape: title, meta and snippet beside its thumbnail. */
