@@ -51,7 +51,7 @@ screen should show the shape of what is coming: the article page, still loading.
 ## Framework check
 
 **Installed:** Angular signals (`computed`, `linkedSignal`) and the existing layer, placeholder and
-query-parameter helpers (`injectQueryParameters`, `injectReplaceQueryParameters`, `namesArticle`);
+query-parameter helpers (`injectQueryParameters`, `injectReplaceQueryParameters`);
 using those.
 
 **Not installed:** nothing applies — this is app-internal view state; no package would simplify it.
