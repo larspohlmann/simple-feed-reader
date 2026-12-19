@@ -95,6 +95,10 @@ final class ArrivedEntriesTest extends DbTestCase
             public function clear(): void
             {
             }
+
+            public function compact(): void
+            {
+            }
         };
         $clock = new MockClock('2026-11-29 12:00:00');
 

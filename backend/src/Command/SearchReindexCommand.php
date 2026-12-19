@@ -68,6 +68,7 @@ final readonly class SearchReindexCommand
         $this->writer->clear();
 
         $indexed = $this->indexEveryBatch($io);
+        $this->writer->compact();
 
         $io->success(\sprintf('Reindexed %d entries.', $indexed));
         $io->note(\sprintf(

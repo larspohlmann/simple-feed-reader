@@ -567,6 +567,24 @@ final class MeilisearchIndexTest extends TestCase
         self::assertSame(self::BASE_URL . '/indexes/entries/documents', $this->capturedRequest['url']);
     }
 
+    public function testCompactPostsToTheIndexCompactEndpoint(): void
+    {
+        $response = new MockResponse('{"taskUid":4,"status":"enqueued"}', ['http_code' => 202]);
+        $this->index($this->clientCapturing($response))->compact();
+
+        self::assertSame('POST', $this->capturedRequest['method']);
+        self::assertSame(self::BASE_URL . '/indexes/entries/compact', $this->capturedRequest['url']);
+    }
+
+    public function testCompactIsANoOpWithoutAConfiguredEngine(): void
+    {
+        $client = $this->clientThatMustNotBeCalled();
+
+        $this->unconfiguredIndex($client)->compact();
+
+        self::assertSame(0, $client->getRequestsCount());
+    }
+
     /**
      * An empty MEILISEARCH_URL is a supported setup: every write must do nothing, not fail on a relative URL on each
      * maintenance tick.

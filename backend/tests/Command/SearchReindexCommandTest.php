@@ -111,7 +111,18 @@ final class SearchReindexCommandTest extends DbTestCase
         $tester->execute([]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
-        self::assertSame(['configure', 'clear', 'upsert'], $writer->calls);
+        self::assertSame(['configure', 'clear', 'upsert', 'compact'], $writer->calls);
+    }
+
+    public function testCompactsEvenWhenThereIsNothingToIndex(): void
+    {
+        $writer = new RecordingSearchIndexWriter();
+
+        $tester = $this->tester($writer);
+        $tester->execute([]);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertSame(['configure', 'clear', 'compact'], $writer->calls);
     }
 
     public function testBatchesAcrossMoreThanOneRoundTrip(): void
@@ -126,7 +137,7 @@ final class SearchReindexCommandTest extends DbTestCase
         $tester->execute([]);
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
-        self::assertSame(['configure', 'clear', 'upsert', 'upsert', 'upsert'], $writer->calls);
+        self::assertSame(['configure', 'clear', 'upsert', 'upsert', 'upsert', 'compact'], $writer->calls);
         self::assertSame([2, 2, 1], array_map(count(...), $writer->upserts));
     }
 

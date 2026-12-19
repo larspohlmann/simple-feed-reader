@@ -244,6 +244,16 @@ row of page one, skipped every newer match that ranked lower — measured on
 2026-09-24 as 705 of 812 matches for "climate change". The reader shows every
 page in date order anyway, so nothing visible was lost by demoting relevance.
 
+## Compacting the index
+
+`POST /indexes/entries/compact` (Meilisearch 1.23 and later, no feature flag,
+master key only) answers `202` with the usual enqueued task envelope. The
+compaction runs after the document tasks already queued, so it sees the rebuilt
+index. Searches keep answering while it runs; writes wait behind it. It needs
+about the index's size in free disk space. `app:search:reindex` sends it after
+the last batch, because a clear followed by a full reindex leaves the freed
+pages in the store.
+
 ## Other confirmed behaviour
 
 - `POST .../documents/delete-batch` takes a bare JSON array of primary-key

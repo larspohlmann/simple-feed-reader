@@ -121,6 +121,11 @@ final readonly class MeilisearchIndex implements SearchIndexReaderInterface, Sea
         $this->write('DELETE', '/indexes/' . self::INDEX . '/documents');
     }
 
+    public function compact(): void
+    {
+        $this->write('POST', '/indexes/' . self::INDEX . '/compact');
+    }
+
     /**
      * @return array<string, mixed>
      */

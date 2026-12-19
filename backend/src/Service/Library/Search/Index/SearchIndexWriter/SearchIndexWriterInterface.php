@@ -41,4 +41,11 @@ interface SearchIndexWriterInterface
      * @throws SearchEngineUnavailableException
      */
     public function clear(): void;
+
+    /**
+     * Rewrites the index's storage without the space deletions left behind.
+     *
+     * @throws SearchEngineUnavailableException
+     */
+    public function compact(): void;
 }
