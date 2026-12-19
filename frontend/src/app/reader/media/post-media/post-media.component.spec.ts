@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PostMediaComponent } from './post-media.component';
 import { EntryMediumDto } from '../../entry-medium';
@@ -46,12 +46,11 @@ const gif: EntryMediumDto = {
 };
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [PostMediaComponent],
-  template: `<app-post-media [media]="media" [ratio]="1.5" videoLabel="Clip of a donkey" />`,
+  template: `<app-post-media [media]="media()" [ratio]="1.5" videoLabel="Clip of a donkey" />`,
 })
 class HostComponent {
-  media: EntryMediumDto[] = [];
+  readonly media = signal<EntryMediumDto[]>([]);
 }
 
 async function mount(media: EntryMediumDto[]) {
@@ -60,7 +59,7 @@ async function mount(media: EntryMediumDto[]) {
     providers: [provideConnectivityForTest()],
   });
   const fixture = TestBed.createComponent(HostComponent);
-  fixture.componentInstance.media = media;
+  fixture.componentInstance.media.set(media);
   const parentClicks = jest.fn();
   fixture.nativeElement.addEventListener('click', parentClicks);
   fixture.detectChanges();
@@ -199,7 +198,7 @@ describe('PostMediaComponent in the list', () => {
       ],
     });
     const fixture = TestBed.createComponent(HostComponent);
-    fixture.componentInstance.media = media;
+    fixture.componentInstance.media.set(media);
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture;
@@ -219,7 +218,7 @@ describe('PostMediaComponent in the list', () => {
     const take = jest.fn(() => document.createElement('video'));
     const fixture = await mountInList([clip], { take });
 
-    fixture.componentInstance.media = [clip, image(2)];
+    fixture.componentInstance.media.set([clip, image(2)]);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -260,7 +259,7 @@ describe('PostMediaComponent in the list', () => {
     const fixture = await mountInList([clip]);
     const player = coordinator.register.mock.calls[0][0];
 
-    fixture.componentInstance.media = [image(1)];
+    fixture.componentInstance.media.set([image(1)]);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -277,7 +276,7 @@ async function mountNearViewport(media: EntryMediumDto[]) {
     providers: [provideConnectivityForTest(), nearViewport.provider],
   });
   const fixture = TestBed.createComponent(HostComponent);
-  fixture.componentInstance.media = media;
+  fixture.componentInstance.media.set(media);
   fixture.detectChanges();
   await fixture.whenStable();
   return fixture;
@@ -338,7 +337,7 @@ describe('PostMediaComponent near the viewport', () => {
     const video = videoOf(fixture);
     clientOf(video).approach();
 
-    fixture.componentInstance.media = [];
+    fixture.componentInstance.media.set([]);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -351,7 +350,7 @@ describe('PostMediaComponent near the viewport', () => {
     const video = videoOf(fixture);
     clientOf(video).approach();
 
-    fixture.componentInstance.media = [];
+    fixture.componentInstance.media.set([]);
     fixture.detectChanges();
     fixture.destroy();
 
@@ -430,7 +429,7 @@ describe('PostMediaComponent in the article view', () => {
       ],
     });
     const fixture = TestBed.createComponent(HostComponent);
-    fixture.componentInstance.media = media;
+    fixture.componentInstance.media.set(media);
     const parentClicks = jest.fn();
     fixture.nativeElement.addEventListener('click', parentClicks);
     fixture.detectChanges();

@@ -374,7 +374,6 @@ docker compose run --rm frontend npm ci
 docker compose down && docker volume rm simple-feed-reader_frontend-node-modules
 ```
 
-
 ### Previewing the production topology
 
 To preview the production topology, run the actual production stack

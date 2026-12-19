@@ -8,7 +8,7 @@ runs:
       id: setup-node
       uses: actions/setup-node@v5
       with:
-        node-version: '26'
+        node-version-file: .nvmrc
 
     # npm ci rebuilds node_modules from the lockfile alone, so a tree restored
     # under the same lockfile and Node version is what it would produce.
