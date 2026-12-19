@@ -28,6 +28,17 @@ final readonly class ShownEntriesModel
         return array_keys($this->linkHashes);
     }
 
+    /** @param list<int> $visibleEntryIds */
+    public function countStoriesAmong(array $visibleEntryIds): int
+    {
+        $visible = array_flip($visibleEntryIds);
+
+        return \count(array_filter(
+            $this->linkHashesByStory,
+            static fn (array $linkHashes): bool => array_intersect_key($linkHashes, $visible) !== [],
+        ));
+    }
+
     /**
      * A listed entry's own link hash, null when it has none; a copy the list folded under a listed row, and the
      * snapshot does not list, takes that row's.

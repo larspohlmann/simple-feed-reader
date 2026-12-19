@@ -22,7 +22,6 @@ import { Selection } from '../../query/query';
 import { FeedGroupName } from '../../../core/feed-group';
 import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../models';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
-import { TrendingUnopened } from '../../trending/trending.models';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { aFollowedStory } from '../../../../testing/entry-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -154,7 +153,7 @@ function inputDefaults() {
     totalUnread: 0,
     sharedCount: 0,
     likedCount: 0,
-    trendingUnopened: { window: 'day', unopened: 0 } as TrendingUnopened,
+    trendingStories: 0,
     yourStream: NO_YOUR_STREAM_TALLY,
     groupUnread: { tags: 0, feeds: 0 },
     selection: { kind: 'all', unread: true } satisfies Selection,
@@ -188,7 +187,7 @@ function mount(
     totalUnread: number;
     sharedCount: number;
     likedCount: number;
-    trendingUnopened: TrendingUnopened;
+    trendingStories: number;
     yourStream: YourStreamTallyDto;
     groupUnread: Readonly<Record<FeedGroupName, number>>;
     selection: Selection;
@@ -502,9 +501,8 @@ describe('SidebarComponent', () => {
       expect(trendingNav(element)?.querySelector('.count')).toBeNull();
     });
 
-    it('counts the unopened stories the server reported', () => {
-      const element = mount({ trendingUnopened: { window: 'week', unopened: 9 } })
-        .nativeElement as HTMLElement;
+    it('shows the story count the server reported', () => {
+      const element = mount({ trendingStories: 9 }).nativeElement as HTMLElement;
 
       expect(trendingNav(element)?.querySelector('.count')?.textContent?.trim()).toBe('9');
     });
@@ -520,7 +518,7 @@ describe('SidebarComponent', () => {
     });
 
     it('is gone, badge and all, once the account switched Trending off (D39)', () => {
-      const fixture = mount({ trendingUnopened: { window: 'day', unopened: 4 } });
+      const fixture = mount({ trendingStories: 4 });
       TestBed.inject(PreferencesService).setTrendingEnabled(false);
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;

@@ -6,10 +6,10 @@ import { retryingTransientGatewayErrors } from '../../core/http/retry-transient-
 import { ListPage } from '../state/list-page';
 import { TrendingBuiltAt } from './trending-built-at';
 import { TrendingResponseDto, trendingPage } from './trending-page';
-import { FollowedStoriesResponseDto, TrendingUnopened, TrendingWindow } from './trending.models';
+import { FollowedStoriesResponseDto, TrendingCount, TrendingWindow } from './trending.models';
 import { DEFAULT_TRENDING_WINDOW } from './trending-window';
 
-/** Trending's own endpoints (#2017): a window's stories and unopened count, hiding one, and following one (#2128). */
+/** Trending's own endpoints (#2017): a window's stories, the badge's count, hiding one, and following one (#2128). */
 @Injectable({ providedIn: 'root' })
 export class TrendingApi {
   private readonly http = inject(HttpClient);
@@ -29,10 +29,9 @@ export class TrendingApi {
       );
   }
 
-  /** How many of a window's stories the reader has not opened: the sidebar's Trending badge (#2913). */
-  unopened(window: TrendingWindow): Observable<TrendingUnopened> {
-    return this.http.get<TrendingUnopened>(`${this.base}/api/trending/unopened`, {
-      params: new HttpParams().set('window', window),
+  /** How many stories the 24h tab shows: the sidebar's Trending badge (#3075). */
+  count(): Observable<TrendingCount> {
+    return this.http.get<TrendingCount>(`${this.base}/api/trending/count`, {
       context: retryingTransientGatewayErrors(),
     });
   }

@@ -70,8 +70,8 @@ async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views):
   await page.route(/\/api\/tags(?:[?#]|$)/, (route) => route.fulfill({ json: { tags: [NEWS] } }));
   await page.route(/\/api\/labels(?:[?#]|$)/, (route) => route.fulfill({ json: LABELS }));
   await page.route(
-    (url) => url.pathname === '/api/trending/unopened',
-    (route) => route.fulfill({ json: { window: 'day', unopened: everyView ? 8 : 0 } }),
+    (url) => url.pathname === '/api/trending/count',
+    (route) => route.fulfill({ json: { stories: everyView ? 8 : 0 } }),
   );
   await page.route(
     (url) => url.pathname === '/api/trending/followed',

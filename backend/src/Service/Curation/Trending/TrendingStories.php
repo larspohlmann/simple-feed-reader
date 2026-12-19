@@ -16,7 +16,6 @@ use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ShownEntriesModel;
 use App\Service\Curation\Trending\Model\ShownRowModel;
 use App\Service\Curation\Trending\Model\TrendingPageModel;
-use App\Service\Curation\Trending\Model\TrendingUnopenedModel;
 use App\Service\Curation\Trending\Pass\StoryCardSource;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 
@@ -47,20 +46,18 @@ final readonly class TrendingStories
         );
     }
 
-    /** Runs no query for a reader who switched Trending off (D39). */
-    public function tallyUnopened(User $user, TrendingWindow $window): TrendingUnopenedModel
+    /** The stories the 24h tab shows the reader, opened or not; runs no query while Trending is off (D39). */
+    public function countDayStories(User $user): int
     {
         if (!$this->readingSettings->forUser($user)->isTrendingEnabled()) {
-            return new TrendingUnopenedModel($window, 0);
+            return 0;
         }
 
         $userId = $user->requireId();
-        $storyIds = RankedStoryModel::collectStoryIds($this->ranked($userId, $window));
+        $storyIds = RankedStoryModel::collectStoryIds($this->ranked($userId, TrendingWindow::Day));
+        $shown = $this->stories->shownEntriesByStory(TrendingWindow::Day, $storyIds);
 
-        return new TrendingUnopenedModel(
-            $window,
-            \count($storyIds) - \count($this->stories->viewedStoryIds($userId, $window, $storyIds)),
-        );
+        return $shown->countStoriesAmong($this->collectVisibleEntryIds($userId, $shown));
     }
 
     /** @return list<RankedStoryModel> */
@@ -105,6 +102,19 @@ final readonly class TrendingStories
         }
 
         return $rowsByEntryId;
+    }
+
+    /** @return list<int> the shown entries the list keeps for the reader, a copy folded under another row included */
+    private function collectVisibleEntryIds(int $userId, ShownEntriesModel $shownEntries): array
+    {
+        $visible = [];
+        foreach ($this->entryList->rowsByIdsForUser($userId, $shownEntries->entryIds()) as $row) {
+            foreach ([$row, ...$row->duplicates] as $kept) {
+                $visible[] = $kept->entry->requireId();
+            }
+        }
+
+        return $visible;
     }
 
     /** An outlet's row is about its own article, a post's about the shared link its first card names. */
