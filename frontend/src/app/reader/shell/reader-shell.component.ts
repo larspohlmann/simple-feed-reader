@@ -64,6 +64,7 @@ import { EntryListComponent } from '../list/entry-list/entry-list.component';
 import { NotificationListComponent } from '../notifications/notification-list/notification-list.component';
 import { ReaderViewComponent } from '../article/reader-view/reader-view.component';
 import { LinkReaderComponent } from '../article/link-reader/link-reader.component';
+import { PendingReaderComponent } from '../article/pending-reader/pending-reader.component';
 import { RelatedTrail } from '../article/related-articles/related-trail';
 import { AudioPlayerBarComponent } from './audio-player-bar/audio-player-bar.component';
 import { ManageActions } from '../feeds/manage/manage-actions.service';
@@ -101,6 +102,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     NotificationListComponent,
     ReaderViewComponent,
     LinkReaderComponent,
+    PendingReaderComponent,
     StoryLayerComponent,
     AudioPlayerBarComponent,
     UrlDropZoneComponent,
