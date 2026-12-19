@@ -166,7 +166,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(follow).toHaveCSS('background-image', 'none');
     });
 
-    test('the expanded synopsis is italic, left-aligned and centred in the column', async ({
+    test('the expanded synopsis is italic and centred, as on the story page (#3106)', async ({
       page,
     }) => {
       await openTrending(page, { magazineStyle: 'airy' });
@@ -174,7 +174,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await title.locator('.synopsis-toggle').click();
       const synopsis = title.locator('.synopsis');
 
-      await expect(synopsis).toHaveCSS('text-align', 'start');
+      await expect(synopsis).toHaveCSS('text-align', 'center');
       await expect(synopsis).toHaveCSS('font-style', 'italic');
       const row = await boxOf(title.locator('.synopsis-row'));
       const text = await boxOf(synopsis);
