@@ -92,7 +92,7 @@ describe('SelectionShareComponent', () => {
   }
 
   const searchButton = (container: ParentNode) =>
-    container.querySelector<HTMLButtonElement>('[aria-label^="Search for"]');
+    container.querySelector<HTMLButtonElement>('button[aria-label^="Search for"]');
 
   beforeEach(() => {
     sent = new Subject<SentPost>();
@@ -139,7 +139,9 @@ describe('SelectionShareComponent', () => {
     it('opens for one word with the search button and its label, and searches on a click', () => {
       selectWords(null, 'only ');
 
-      expect(bubble()!.querySelector('.search-label')?.textContent?.trim()).toBe('Search for only');
+      expect(bubble()!.querySelector('.search-label')?.textContent?.trim()).toBe(
+        'Search for "only"',
+      );
       searchButton(bubble()!)!.click();
 
       expect(searchNavigation.searchFromArticle).toHaveBeenCalledWith('only ');
@@ -285,11 +287,15 @@ describe('SelectionShareComponent', () => {
 
       const bar = element().querySelector('.selection-bar')!;
       expect(searchButton(bar)).not.toBeNull();
-      expect(bar.querySelector('.search-label')?.textContent?.trim()).toBe('Search for only');
+      expect(bar.querySelector('.search-label')?.textContent?.trim()).toBe('Search for "only"');
       expect(bar.querySelectorAll('[aria-label^="Quote on"]')).toHaveLength(0);
       expect(bar.querySelector('[aria-label="Share"]')).toBeNull();
       expect(bar.querySelector('.divider')).toBeNull();
       expect(bar.querySelector('.count')).toBeNull();
+      expect(bar.querySelector('[role="toolbar"]')!.getAttribute('aria-label')).toBe(
+        'Search for "only"',
+      );
+      expect(searchButton(bar)!.getAttribute('aria-label')).toBe('Search for "only"');
     });
 
     it('searches the word and collapses the page selection on a tap', () => {

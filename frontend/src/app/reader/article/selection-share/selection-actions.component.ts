@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe, translateSignal } from '@jsverse/transloco';
 import { SocialNetworkName } from '../../../core/social-network';
 import { IconComponent, IconSize } from '../../../shared/icon/icon.component';
 import { IconButtonDirective } from '../../../shared/icon-button/icon-button.directive';
@@ -13,10 +13,7 @@ import { sharedLink, sharedPage } from '../share/share-content';
 import { SHARE_RECORDER } from '../share/share-recorder';
 import { ArticleSelection } from './article-selection.service';
 
-/**
- * What a selection offers, in the bubble and the phone bar alike: a search for a short one, a quote per network, and
- * the share menu.
- */
+/** What a selection offers, in the bubble and the phone bar alike: search, quotes and share. */
 @Component({
   selector: 'app-selection-actions',
   imports: [
@@ -44,6 +41,9 @@ export class SelectionActionsComponent {
   protected readonly screen = inject(LayoutService);
   private readonly searchNavigation = inject(SearchNavigation);
   protected readonly remembered = this.selection.remembered;
+  protected readonly searchLabel = translateSignal('reader.share.searchFor', {
+    term: computed(() => quoted(this.searchTerm()?.trim() ?? '')),
+  });
   protected readonly iconSize = computed((): IconSize => (this.screen.isCoarse() ? 'md' : 'sm'));
 
   protected search(term: string): void {
@@ -58,4 +58,8 @@ export class SelectionActionsComponent {
       .subscribe(() => this.recorder?.record());
     if (this.screen.isCoarse()) this.selection.releasePageSelection();
   }
+}
+
+function quoted(term: string): string {
+  return term.startsWith('"') ? term : `"${term}"`;
 }

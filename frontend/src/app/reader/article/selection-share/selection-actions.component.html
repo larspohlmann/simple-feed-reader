@@ -1,12 +1,16 @@
-<div class="actions" role="toolbar" [attr.aria-label]="'reader.share.selection' | transloco">
+<div
+  class="actions"
+  role="toolbar"
+  [attr.aria-label]="quotable() ? ('reader.share.selection' | transloco) : searchLabel()"
+>
   <ng-content />
   @if (searchTerm(); as term) {
     <button
       appIconButton
       class="search"
       type="button"
-      [attr.aria-label]="'reader.share.searchFor' | transloco: { term: term.trim() }"
-      [attr.title]="'reader.share.searchFor' | transloco: { term: term.trim() }"
+      [attr.aria-label]="searchLabel()"
+      [attr.title]="searchLabel()"
       (click)="search(term)"
     >
       <app-icon name="search" [size]="iconSize()" />
@@ -14,9 +18,7 @@
     @if (quotable()) {
       <span class="divider"></span>
     } @else {
-      <span class="search-label">{{
-        'reader.share.searchFor' | transloco: { term: term.trim() }
-      }}</span>
+      <span class="search-label">{{ searchLabel() }}</span>
     }
   }
   @if (quotable()) {
