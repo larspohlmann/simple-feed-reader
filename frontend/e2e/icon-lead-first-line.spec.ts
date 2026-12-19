@@ -146,7 +146,7 @@ const CASES: Case[] = [
       const headline = page.locator('app-story-headline').first();
       await expect(headline.locator('.title')).toBeVisible();
       return {
-        icon: headline.locator('app-icon.icon'),
+        icon: headline.locator('.lead app-icon'),
         firstLine: headline.locator('.title'),
       };
     },

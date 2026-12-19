@@ -47,10 +47,16 @@ const STORY_TITLE = 'Hamburg dockworkers strike';
 const STORY_SYNOPSIS =
   'Dockworkers in Hamburg walked out over pay, halting the container terminals.';
 
-async function openTrending(page: Page, theme: string): Promise<void> {
+type MagazineStyle = 'airy' | 'boxed';
+
+async function openTrending(
+  page: Page,
+  theme: string,
+  magazineStyle: MagazineStyle = 'boxed',
+): Promise<void> {
   await presetLocalStorage(page, { 'sfr.theme': 'light', 'sfr.layout': 'magazine' });
   await stubMagazine(page, ENTRIES);
-  await stubAccountProfile(page, { theme });
+  await stubAccountProfile(page, { theme, magazineStyle });
   const lead = { ...entryWire({ id: 70, title: 'The lead article', source: 'Heise' }), shares: [] };
   await page.route(
     (url) => url.pathname === '/api/trending',
@@ -224,8 +230,8 @@ test.describe('type under classic', () => {
 });
 
 test.describe('the Trending story headline is a title', () => {
-  test('classic sets it like every other title', async ({ page }) => {
-    await openTrending(page, 'classic');
+  test('classic sets the airy front like every other title', async ({ page }) => {
+    await openTrending(page, 'classic', 'airy');
     const headline = await styleOf(page, 'app-story-headline .title');
     expect(headline.weight).toBe('600');
     expect(parseFloat(headline.letterSpacing)).toBeCloseTo(0.004 * parseFloat(headline.size), 2);
@@ -242,19 +248,31 @@ test.describe('the Trending story headline is a title', () => {
     expect(parseFloat(synopsis.lineHeight)).toBeCloseTo(1.55 * parseFloat(synopsis.size), 2);
   });
 
-  test("graphite keeps develop's literals", async ({ page }) => {
-    await openTrending(page, 'graphite');
+  test("graphite keeps develop's airy headline and synopsis", async ({ page }) => {
+    await openTrending(page, 'graphite', 'airy');
     const headline = await styleOf(page, 'app-story-headline .title');
-    expect(headline).toMatchObject({
-      weight: '700',
-      lineHeight: '18.75px',
-      letterSpacing: 'normal',
-    });
+    expect(headline).toMatchObject({ weight: '700', letterSpacing: 'normal' });
+    expect(parseFloat(headline.lineHeight)).toBeCloseTo(1.25 * parseFloat(headline.size), 2);
     expect(await styleOf(page, 'app-story-title .synopsis')).toMatchObject({
       size: '14px',
       lineHeight: '21px',
     });
   });
+
+  for (const [theme, weight] of [
+    ['classic', '600'],
+    ['graphite', '700'],
+  ] as const) {
+    test(`${theme} keeps the theme's weight and the boxed front's own tracking (#3096)`, async ({
+      page,
+    }) => {
+      await openTrending(page, theme);
+      const headline = await styleOf(page, 'app-story-headline .title');
+      expect(headline.weight).toBe(weight);
+      expect(parseFloat(headline.letterSpacing)).toBeCloseTo(-0.02 * parseFloat(headline.size), 2);
+      expect(parseFloat(headline.lineHeight)).toBeCloseTo(1.15 * parseFloat(headline.size), 2);
+    });
+  }
 });
 
 /** The deepest descender among g, j, p, q and y at `size`, in em, in the face classic renders in. */
