@@ -69,7 +69,7 @@ export class ArticleLayers {
   private readonly toast = inject(ToastService);
   private readonly share = inject(ShareRequest);
   private readonly opener = inject(UrlOpener);
-  private readonly unavailableFirstEntry = signal<number | null>(null);
+  private readonly unavailableFirstStop = signal<TrailStop | null>(null);
 
   /** The chain's entries; one the list drops keeps its last known version. */
   private readonly entries = linkedSignal<ReadonlyMap<number, EntryDto | null>, EntriesById>({
@@ -79,11 +79,9 @@ export class ArticleLayers {
   });
   private readonly stack = computed(() => this.buildStack());
 
-  /** The first page awaited: the chain names it, but neither the list nor an unavailable answer has come. */
   private readonly firstPageAwaited = computed(() => {
     const first = this.trail.chain().at(0);
-    if (first === undefined || countPages(first) === 0) return false;
-    return entryIdOf(first) !== this.unavailableFirstEntry();
+    return entryIdOf(first) !== null && first !== this.unavailableFirstStop();
   });
 
   readonly layers: Signal<readonly ArticleLayer[]> = linkedSignal<
@@ -122,7 +120,8 @@ export class ArticleLayers {
 
   /** Back to the article still on screen, so the URL names it and its card can ask for the next one again. */
   private leaveUnavailable({ id, problem }: UnavailableEntry): void {
-    if (entryIdOf(this.trail.chain()[0]) === id) this.unavailableFirstEntry.set(id);
+    const first = this.trail.chain().at(0);
+    if (entryIdOf(first) === id) this.unavailableFirstStop.set(first ?? null);
     const isCurrent = entryIdOf(this.trail.chain().at(-1)) === id;
     if (!isCurrent || this.trail.depth() === 0 || this.currentStop().length > 0) return;
     this.toast.showProblem(problem);
@@ -243,7 +242,6 @@ function isOnlyPending(shown: readonly ArticleLayer[]): boolean {
   return shown.length === 1 && shown[0].kind === 'pending';
 }
 
-/** A layer keeps how it entered for as long as its key stays shown. */
 function withEntryFromShown(
   stack: readonly ArticleLayer[],
   shown: readonly ArticleLayer[],

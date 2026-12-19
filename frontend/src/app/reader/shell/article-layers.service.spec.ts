@@ -278,6 +278,27 @@ describe('ArticleLayers', () => {
       expect(layers.layers()).toEqual([]);
     });
 
+    it('holds no pending layer for a first stop whose link builds no page, after a failure', () => {
+      sharing.set(true);
+      layers.layers();
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      unavailable.next({ id: 9, problem: aProblem() });
+      chain.set([{ entry: null, link: 'not-a-link' }]);
+      sharing.set(false);
+      expect(layers.layers()).toEqual([]);
+    });
+
+    it('holds the pending layer again for an entry that failed before, when it is opened anew', () => {
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      unavailable.next({ id: 9, problem: aProblem() });
+      chain.set([CLOSED]);
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      expect(layers.layers()[0]?.kind).toBe('pending');
+    });
+
     it('leaves the pending layer once nothing is on its way', () => {
       sharing.set(true);
       layers.layers();
