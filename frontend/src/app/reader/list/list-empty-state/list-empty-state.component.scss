@@ -14,3 +14,9 @@
     text-decoration: none;
   }
 }
+
+/* In a magazine the message keeps to the column, inside the airy sheet. */
+:host-context(.empty-wrap.magazine) .empty {
+  max-width: var(--magazine-measure);
+  margin-inline: auto;
+}
