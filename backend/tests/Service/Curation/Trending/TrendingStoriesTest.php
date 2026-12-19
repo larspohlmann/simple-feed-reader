@@ -291,6 +291,29 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertSame([$post->requireId()], self::idsOf($stories[0]->articles->lead->shares));
     }
 
+    public function testAStoryShownOnlyThroughCopiesFoldedUnderAnotherStorysRowsIsCounted(): void
+    {
+        [$alpha, $beta, $gamma, $delta] = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta');
+        $this->fixtures->subscribe($this->reader, $alpha, $beta, $gamma, $delta);
+        $lead = 'https://news.example.com/lead';
+        $second = 'https://news.example.com/second';
+        $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 10:00:00',
+            $this->fixtures->article($alpha, 'Lead', '2031-05-14 09:00:00', $lead),
+            $this->fixtures->article($beta, 'Second', '2031-05-14 09:00:00', $second),
+        );
+        $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:30:00',
+            $this->fixtures->article($gamma, 'Lead', '2031-05-14 08:00:00', $lead),
+            $this->fixtures->article($delta, 'Second', '2031-05-14 08:00:00', $second),
+        );
+
+        self::assertCount(2, $this->storiesFor(TrendingWindow::Day));
+        self::assertSame(2, $this->stories()->countDayStories($this->reader));
+    }
+
     public function testAListedCopyWithoutALinkKeepsItsOwnKey(): void
     {
         [$alpha, $beta] = $this->articleFeeds('alpha', 'beta');
