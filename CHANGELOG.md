@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.14.2] - 2026-12-19
+
+## What's Changed
+* fix(#3098): keep the story header's front when the story page is empty by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3099
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.14.1...v1.14.2
+
 ## [v1.14.1] - 2026-12-19
 
 ## What's Changed
