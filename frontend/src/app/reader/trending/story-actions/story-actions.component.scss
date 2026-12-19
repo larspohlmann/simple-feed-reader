@@ -1,3 +1,5 @@
+@use '../story-card';
+
 // The host joins the title card's foot row; without actions it holds no box.
 :host {
   display: contents;
@@ -17,16 +19,17 @@
   padding: var(--space-1) var(--space-2);
 }
 
-/* Bare glyphs in the airy magazine, as the entry actions are (#3082). */
-:host-context(.rows.magazine.airy .magazine-slot) .ib.boxed {
-  --rim-fill: transparent;
+@include story-card.section-front {
+  .ib.boxed {
+    --rim-fill: transparent;
 
-  border: 0;
-  background: var(--rim-fill);
+    border: 0;
+    background: var(--rim-fill);
 
-  @media (hover: hover) {
-    &:hover:not(:disabled) {
-      --rim-fill: var(--surface-0);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        --rim-fill: var(--surface-0);
+      }
     }
   }
 }

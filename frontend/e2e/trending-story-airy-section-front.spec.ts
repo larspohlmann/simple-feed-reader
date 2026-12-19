@@ -1,5 +1,7 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import { presetLocalStorage, signInWithLayout, stubMePreferences } from './support/auth';
+import { measureToken } from './support/first-line';
+import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 import type { StoryPageDto } from '../src/app/reader/trending/trending.models';
@@ -14,13 +16,13 @@ const STORY_IDS = [601, 602, 603];
 const leadOf = (id: number) =>
   entryWire({ id: id * 10, title: `Fixture lead article ${id}`, source: `Fixture lead ${id}` });
 
-/** The widest counts the foot can carry: three-digit counts, rising, in the longest wording (es). */
 interface Counts {
   readonly outletCount: number;
   readonly shareCount: number;
   readonly rising: boolean;
 }
 const TYPICAL_COUNTS: Counts = { outletCount: 33, shareCount: 10, rising: false };
+/** The widest counts the foot can carry: three-digit counts, rising, in the longest wording (es). */
 const WIDEST_COUNTS: Counts = { outletCount: 123, shareCount: 123, rising: true };
 
 function trending(counts: Counts): TrendingResponseDto {
@@ -50,16 +52,16 @@ function storyPage(id: number): StoryPageDto {
       id,
       title: TITLE,
       synopsis: SYNOPSIS,
-      outletCount: 33,
-      shareCount: 10,
+      outletCount: TYPICAL_COUNTS.outletCount,
+      shareCount: TYPICAL_COUNTS.shareCount,
       followed: false,
       createdAt: '2026-11-17T08:00:00Z',
       lastAddedAt: '2026-11-18T07:00:00Z',
     },
     memberCount: 1,
     unreadCount: 1,
-    outletCount: 33,
-    shareCount: 10,
+    outletCount: TYPICAL_COUNTS.outletCount,
+    shareCount: TYPICAL_COUNTS.shareCount,
     lastOpenedAt: null,
     newEntryIds: [],
   };
@@ -111,9 +113,6 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
   await expect(page.locator('app-story-title .title').first()).toHaveText(TITLE);
 }
 
-const style = (locator: Locator, property: string) =>
-  locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
-
 const airyTitles = (page: Page) => page.locator('.rows.magazine.airy app-story-title');
 
 test.describe('the trending story header in the airy magazine (#3082)', () => {
@@ -124,10 +123,10 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await openTrending(page, { magazineStyle: 'airy' });
       const title = airyTitles(page).first();
 
-      expect(await style(title, 'border-top-width')).toBe('0px');
-      expect(await style(title, 'background-image')).toBe('none');
-      expect(await style(title, 'border-bottom-style')).toBe('solid');
-      expect(await style(title.locator('.title'), 'text-align')).toBe('center');
+      await expect(title).toHaveCSS('border-top-width', '0px');
+      await expect(title).toHaveCSS('background-image', 'none');
+      await expect(title).toHaveCSS('border-bottom-style', 'solid');
+      await expect(title.locator('.title')).toHaveCSS('text-align', 'center');
     });
 
     test('the ornament rule takes the place of the block divider above a story', async ({
@@ -136,15 +135,15 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await openTrending(page, { magazineStyle: 'airy' });
       const slot = page.locator('.rows.magazine.airy .row-slot-inner:has(app-story-title)').nth(1);
 
-      expect(await style(slot, 'border-top-width')).toBe('0px');
+      await expect(slot).toHaveCSS('border-top-width', '0px');
     });
 
     test('Follow and Hide draw no ring or fill at rest', async ({ page }) => {
       await openTrending(page, { magazineStyle: 'airy' });
       const follow = airyTitles(page).first().locator('app-story-actions button').first();
 
-      expect(await style(follow, 'border-top-width')).toBe('0px');
-      expect(await style(follow, 'background-image')).toBe('none');
+      await expect(follow).toHaveCSS('border-top-width', '0px');
+      await expect(follow).toHaveCSS('background-image', 'none');
     });
 
     test('the expanded synopsis is italic, left-aligned and centred in the column', async ({
@@ -155,10 +154,10 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await title.locator('.synopsis-toggle').click();
       const synopsis = title.locator('.synopsis');
 
-      expect(await style(synopsis, 'text-align')).toBe('start');
-      expect(await style(synopsis, 'font-style')).toBe('italic');
-      const row = (await title.locator('.synopsis-row').boundingBox())!;
-      const text = (await synopsis.boundingBox())!;
+      await expect(synopsis).toHaveCSS('text-align', 'start');
+      await expect(synopsis).toHaveCSS('font-style', 'italic');
+      const row = await boxOf(title.locator('.synopsis-row'));
+      const text = await boxOf(synopsis);
       const leftGap = text.x - row.x;
       const rightGap = row.x + row.width - (text.x + text.width);
       expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(1);
@@ -175,8 +174,8 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await openTrending(page, { magazineStyle: 'boxed' });
       const title = page.locator('.rows.magazine app-story-title').first();
 
-      expect(await style(title, 'border-top-width')).toBe('1px');
-      expect(await style(title.locator('.title'), 'text-align')).not.toBe('center');
+      await expect(title).toHaveCSS('border-top-width', '1px');
+      await expect(title.locator('.title')).not.toHaveCSS('text-align', 'center');
     });
 
     test("the story page's own header keeps its card", async ({ page }) => {
@@ -186,8 +185,8 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(header).toContainText(TITLE);
       await expect(page.locator('app-story-layer .rows.magazine.airy')).toBeVisible();
 
-      expect(await style(header, 'border-top-width')).toBe('1px');
-      expect(await style(header.locator('.title'), 'text-align')).not.toBe('center');
+      await expect(header).toHaveCSS('border-top-width', '1px');
+      await expect(header.locator('.title')).not.toHaveCSS('text-align', 'center');
     });
   });
 
@@ -197,16 +196,9 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
     test('keeps the title at the base size and names the counts in words', async ({ page }) => {
       await openTrending(page, { magazineStyle: 'airy' });
       const title = airyTitles(page).first();
-      const baseSize = await title.locator('.title').evaluate((element) => {
-        const probe = document.createElement('span');
-        probe.style.fontSize = 'var(--fs-base)';
-        element.append(probe);
-        const size = getComputedStyle(probe).fontSize;
-        probe.remove();
-        return size;
-      });
+      const baseSize = await measureToken(title.locator('.title'), 'var(--fs-base)');
 
-      expect(await style(title.locator('.title'), 'font-size')).toBe(baseSize);
+      await expect(title.locator('.title')).toHaveCSS('font-size', `${baseSize}px`);
       await expect(title.locator('app-story-source-count .number').first()).toBeHidden();
     });
   });
@@ -217,10 +209,10 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
     test('the widest counts and the actions stay inside the column', async ({ page }) => {
       await openTrending(page, { magazineStyle: 'airy', counts: WIDEST_COUNTS, lang: 'es' });
       const foot = airyTitles(page).first().locator('.story-foot');
-      const column = (await foot.boundingBox())!;
+      const column = await boxOf(foot);
 
       for (const part of await foot.locator('app-story-source-count, button').all()) {
-        const box = (await part.boundingBox())!;
+        const box = await boxOf(part);
         expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5);
         expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 0.5);
       }

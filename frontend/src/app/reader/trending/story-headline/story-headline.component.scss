@@ -43,10 +43,9 @@
   @include story-card.synopsis;
 }
 
-:host-context(.rows.magazine.airy .magazine-slot) {
+@include story-card.section-front {
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
 
   .icon {
     align-self: stretch;
@@ -54,11 +53,13 @@
     min-block-size: 1.5em;
     margin-block: 0;
     font-size: 1.25em;
-    background:
-      linear-gradient(var(--airy-rule), var(--airy-rule)) left center / calc(50% - 1.5em) 1px
-        no-repeat,
-      linear-gradient(var(--airy-rule), var(--airy-rule)) right center / calc(50% - 1.5em) 1px
-        no-repeat;
+    background: linear-gradient(
+        to right,
+        var(--airy-rule) calc(50% - 1.5em),
+        transparent 0 calc(50% + 1.5em),
+        var(--airy-rule) 0
+      )
+      center / 100% 1px no-repeat;
   }
 
   .text {
@@ -67,11 +68,10 @@
 
   .title {
     max-width: 36ch;
-    font-size: var(--fs-xl);
     text-wrap: balance;
 
-    @media (width <= bp.$bp-sm) {
-      font-size: var(--fs-base);
+    @media (width > bp.$bp-sm) {
+      font-size: var(--fs-xl);
     }
   }
 }

@@ -98,7 +98,7 @@ a.story-link::after {
   }
 }
 
-:host-context(.rows.magazine.airy .magazine-slot) {
+@include story-card.section-front {
   margin-bottom: var(--space-4);
   padding-bottom: var(--space-4);
   border: 0;
@@ -115,14 +115,14 @@ a.story-link::after {
     justify-content: center;
     padding-inline: var(--space-5);
     font-style: italic;
+
+    &.expanded {
+      align-items: center;
+    }
   }
 
   .synopsis {
     flex: 0 1 auto;
-  }
-
-  .synopsis-row.expanded {
-    align-items: center;
   }
 
   .synopsis-row.expanded .synopsis {
@@ -137,5 +137,11 @@ a.story-link::after {
     justify-content: center;
     gap: var(--space-1) var(--space-3);
     padding: var(--space-2) 0 0;
+  }
+
+  /* Content-sized here, so no inline-size container: the words always show and the foot wraps instead of falling back to glyphs. */
+  .story-foot app-story-source-count {
+    flex: none;
+    container-type: normal;
   }
 }

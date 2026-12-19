@@ -35,3 +35,10 @@
   font-weight: 400;
   color: var(--text-secondary);
 }
+
+/* The airy magazine's story header only: the story page's header sits in the list's top block, outside a slot (#3082). */
+@mixin section-front {
+  :host-context(.rows.magazine.airy .magazine-slot) {
+    @content;
+  }
+}
