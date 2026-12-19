@@ -2,26 +2,32 @@
   <span class="window">{{ 'reader.trendingCounts.' + window | transloco }}</span>
 }
 @let sources = 'reader.trendingSources' | transloco: { count: story().outletCount };
-<app-icon aria-hidden="true" [name]="storyIcon" size="text" /><span class="words">{{
-  sources
-}}</span
-><span class="number" aria-hidden="true" [title]="sources">{{ story().outletCount }}</span>
+<span class="count"
+  ><app-icon aria-hidden="true" [name]="storyIcon" size="text" /><span class="words">{{
+    sources
+  }}</span
+  ><span class="number" aria-hidden="true" [title]="sources">{{ story().outletCount }}</span></span
+>
 @if (story().shareCount) {
   @let shares =
     (story().shareCount === 1 ? 'reader.trendingSharesOne' : 'reader.trendingShares')
       | transloco: { count: story().shareCount };
   <span class="separator" aria-hidden="true">·</span
-  ><app-icon aria-hidden="true" name="share" size="text" /><span class="words">{{ shares }}</span
-  ><span class="number" aria-hidden="true" [title]="shares">{{ story().shareCount }}</span>
+  ><span class="count"
+    ><app-icon aria-hidden="true" name="share" size="text" /><span class="words">{{ shares }}</span
+    ><span class="number" aria-hidden="true" [title]="shares">{{ story().shareCount }}</span></span
+  >
 }
 @if (rising()) {
   @let risingLabel = 'reader.trendingRising' | transloco;
   <span class="separator" aria-hidden="true">·</span
-  ><app-icon
-    class="rising-icon"
-    aria-hidden="true"
-    name="north_east"
-    size="text"
-    [title]="risingLabel"
-  /><span class="rising-label">{{ risingLabel }}</span>
+  ><span class="count"
+    ><app-icon
+      class="rising-icon"
+      aria-hidden="true"
+      name="north_east"
+      size="text"
+      [title]="risingLabel"
+    /><span class="rising-label">{{ risingLabel }}</span></span
+  >
 }

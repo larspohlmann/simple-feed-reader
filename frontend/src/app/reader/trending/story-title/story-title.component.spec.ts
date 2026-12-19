@@ -7,7 +7,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { SelectionKind } from '../../query/query';
 import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { STORY_ICON } from '../story';
-import { TRENDING_CARD_CONTEXT } from '../trending-card-context';
+import { ListContext } from '../../state/list-context';
 import { StoryTitleComponent } from './story-title.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
@@ -33,8 +33,8 @@ function mountStory(
         ? []
         : [
             {
-              provide: TRENDING_CARD_CONTEXT,
-              useValue: { window: signal(window), countUnread: () => 0 },
+              provide: ListContext,
+              useValue: { selection: signal({ kind: 'trending', window }) },
             },
           ]),
     ],

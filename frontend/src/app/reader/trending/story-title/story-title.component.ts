@@ -23,7 +23,8 @@ import { StoryDatesComponent } from '../story-dates/story-dates.component';
 import { StorySourceCountComponent } from '../story-source-count/story-source-count.component';
 import { STORY_LIST_QUERY_PARAMS, storyListLink, storySynopsisId, storyTitleId } from '../story';
 import { StoryCard } from '../trending.models';
-import { TRENDING_CARD_CONTEXT } from '../trending-card-context';
+import { trendingWindowOf } from '../../query/query';
+import { ListContext } from '../../state/list-context';
 
 /** A story's event headline, counts, dates and actions: one card on the Trending list, the magazine and the story page, linking to the story's list unless it is on that page (#2329, #2447). */
 @Component({
@@ -43,7 +44,7 @@ import { TRENDING_CARD_CONTEXT } from '../trending-card-context';
 })
 export class StoryTitleComponent {
   private readonly zone = inject(NgZone);
-  private readonly cardContext = inject(TRENDING_CARD_CONTEXT, { optional: true });
+  private readonly list = inject(ListContext, { optional: true });
 
   readonly story = input.required<StoryCard>();
   readonly linked = input(true);
@@ -52,8 +53,11 @@ export class StoryTitleComponent {
   readonly unreadCount = input(0);
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
   readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
-  /** The window its counts cover, on the Trending list; the story's own page counts the whole story (#3104). */
-  protected readonly countsWindow = computed(() => this.cardContext?.window() ?? null);
+  /** The window its counts cover, on the Trending list; the story's own list counts the whole story (#3104). */
+  protected readonly countsWindow = computed(() => {
+    const selection = this.list?.selection();
+    return selection ? trendingWindowOf(selection) : null;
+  });
   protected readonly storyLink = computed(() => storyListLink(this.story().id));
   protected readonly storyListQueryParams = STORY_LIST_QUERY_PARAMS;
   protected readonly titleId = computed(() => storyTitleId(this.story().id));

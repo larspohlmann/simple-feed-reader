@@ -248,6 +248,17 @@ describe('StoryLayerComponent (#2329)', () => {
     expect(headline?.querySelector('.synopsis')).toBeNull();
   });
 
+  it('counts the whole story, so it names no Trending window (#3104)', () => {
+    const fixture = mountFixture();
+
+    title.set('Dockers strike at the harbour');
+    fixture.detectChanges();
+
+    const headline = (fixture.nativeElement as HTMLElement).querySelector('.top app-story-title')!;
+    expect(headline.querySelector('app-story-source-count')).not.toBeNull();
+    expect(headline.querySelector('app-story-source-count .window')).toBeNull();
+  });
+
   it('renders no headline before the page lands', () => {
     const { element, list } = mount();
 

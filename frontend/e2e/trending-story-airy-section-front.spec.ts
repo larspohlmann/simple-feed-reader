@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { presetLocalStorage, signInWithLayout, stubMePreferences } from './support/auth';
+import { resolveColour } from './support/colour';
 import { measureToken } from './support/first-line';
 import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
@@ -114,6 +115,8 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
 }
 
 const airyTitles = (page: Page) => page.locator('.rows.magazine.airy app-story-title');
+const storySlots = (page: Page) =>
+  page.locator('.rows.magazine.airy .row-slot-inner:has(app-story-title)');
 
 test.describe('the trending story header in the airy magazine (#3082)', () => {
   test.describe('desktop', () => {
@@ -129,13 +132,19 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(title.locator('.title')).toHaveCSS('text-align', 'center');
     });
 
-    test('the ornament rule takes the place of the block divider above a story', async ({
+    test('a page-coloured band takes the place of the block divider above a story (#3091)', async ({
       page,
     }) => {
       await openTrending(page, { magazineStyle: 'airy' });
-      const slot = page.locator('.rows.magazine.airy .row-slot-inner:has(app-story-title)').nth(1);
+      const slot = storySlots(page).nth(1);
+      const bandWidth = await measureToken(slot, 'var(--space-5)');
 
-      await expect(slot).toHaveCSS('border-top-width', '0px');
+      await expect(slot).toHaveCSS('border-top-width', `${bandWidth}px`);
+      await expect(slot).toHaveCSS(
+        'border-top-color',
+        await resolveColour(slot, 'var(--surface-0)'),
+      );
+      await expect(storySlots(page).first()).toHaveCSS('border-top-width', '0px');
     });
 
     test('Follow and Hide draw no ring or fill at rest', async ({ page }) => {
@@ -146,7 +155,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(follow).toHaveCSS('background-image', 'none');
     });
 
-    test('the expanded synopsis is italic, left-aligned and centred in the column', async ({
+    test('the expanded synopsis is italic and centred, as on the story page (#3106)', async ({
       page,
     }) => {
       await openTrending(page, { magazineStyle: 'airy' });
@@ -154,7 +163,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await title.locator('.synopsis-toggle').click();
       const synopsis = title.locator('.synopsis');
 
-      await expect(synopsis).toHaveCSS('text-align', 'start');
+      await expect(synopsis).toHaveCSS('text-align', 'center');
       await expect(synopsis).toHaveCSS('font-style', 'italic');
       const row = await boxOf(title.locator('.synopsis-row'));
       const text = await boxOf(synopsis);
@@ -170,35 +179,48 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(airyTitles(page).nth(1).locator('.synopsis-row')).toHaveCount(0);
     });
 
-    test('the boxed magazine keeps its card', async ({ page }) => {
+    test('the boxed magazine keeps its card around a centred front (#3096)', async ({ page }) => {
       await openTrending(page, { magazineStyle: 'boxed' });
       const title = page.locator('.rows.magazine app-story-title').first();
 
       await expect(title).toHaveCSS('border-top-width', '1px');
-      await expect(title.locator('.title')).not.toHaveCSS('text-align', 'center');
+      await expect(title.locator('.title')).toHaveCSS('text-align', 'center');
     });
 
-    test("the story page's own header keeps its card", async ({ page }) => {
+    test("the story page's own header is the same section front (#3094)", async ({ page }) => {
       await openTrending(page, { magazineStyle: 'airy' });
+      await expect(airyTitles(page).first().locator('app-story-source-count .window')).toHaveText(
+        'Last 24 h:',
+      );
       await page.getByRole('link', { name: TITLE }).click();
       const header = page.locator('app-story-layer app-story-title');
       await expect(header).toContainText(TITLE);
       await expect(page.locator('app-story-layer .rows.magazine.airy')).toBeVisible();
 
-      await expect(header).toHaveCSS('border-top-width', '1px');
-      await expect(header.locator('.title')).not.toHaveCSS('text-align', 'center');
+      await expect(header).toHaveCSS('border-top-width', '0px');
+      await expect(header).toHaveCSS('background-image', 'none');
+      await expect(header.locator('.title')).toHaveCSS('text-align', 'center');
+      await expect(header.locator('app-story-source-count')).toBeVisible();
+      await expect(header.locator('app-story-source-count .window')).toHaveCount(0);
     });
   });
 
   test.describe('phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('keeps the title at the base size and names the counts in words', async ({ page }) => {
+    test('sets the title above the hero and names the counts in words (#3093)', async ({
+      page,
+    }) => {
       await openTrending(page, { magazineStyle: 'airy' });
       const title = airyTitles(page).first();
-      const baseSize = await measureToken(title.locator('.title'), 'var(--fs-base)');
+      const phoneSize = await measureToken(
+        title.locator('.title'),
+        'calc((var(--fs-xl) + var(--fs-2xl)) / 2)',
+      );
+      const heroSize = await measureToken(title.locator('.title'), 'var(--fs-xl)');
 
-      await expect(title.locator('.title')).toHaveCSS('font-size', `${baseSize}px`);
+      expect(phoneSize).toBeGreaterThan(heroSize);
+      await expect(title.locator('.title')).toHaveCSS('font-size', `${phoneSize}px`);
       await expect(title.locator('app-story-source-count .number').first()).toBeHidden();
     });
   });

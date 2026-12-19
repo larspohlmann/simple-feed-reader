@@ -551,8 +551,8 @@ carry the boxed card's rim themselves (`magazine-card.image-rim`).
 The trending story header is a section front in both magazines, in the list and
 on the story page (`story-card.front`, #3082, #3094, #3096): the glyph centred on
 a hairline, a centred `--fs-2xl` title (midway to `--fs-xl` on a phone, still
-above the hero) and dates, a synopsis whose expanded lines start left in a
-centred 58ch measure, and the counts and actions on one centred line. Airy
+above the hero) and dates, a synopsis centred like the story page's when
+expanded (#3106), and the counts and actions on one centred line. Airy
 (`front('.airy')`) draws no card: an `--airy-rule` line takes the block
 divider's place, the synopsis is italic, Follow and Hide are bare, and a
 `--surface-0` band crosses the sheet between two stories (#3091). Boxed

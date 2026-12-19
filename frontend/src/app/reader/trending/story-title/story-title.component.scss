@@ -114,8 +114,6 @@ a.story-link::after {
   }
 
   .synopsis-row.expanded .synopsis {
-    max-width: 58ch;
-    text-align: start;
     text-wrap: pretty;
   }
 
@@ -126,9 +124,12 @@ a.story-link::after {
     gap: var(--space-1) var(--space-3);
   }
 
-  /* Content-sized here, so no inline-size container: the words always show and the foot wraps instead of falling back to glyphs. */
+  /* Content-sized, no inline-size container: the words always show and the counts wrap instead of turning to glyphs. */
   .story-foot app-story-source-count {
     flex: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
     container-type: normal;
   }
 }

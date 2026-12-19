@@ -1,4 +1,4 @@
-import { Provider, signal } from '@angular/core';
+import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -119,7 +119,7 @@ describe('MagazineBlockComponent', () => {
     it("shows the story's unread count where the reader shell keeps one (#3104)", () => {
       const unread = {
         provide: TRENDING_CARD_CONTEXT,
-        useValue: { window: signal('day'), countUnread: () => 4 },
+        useValue: { countUnread: () => 4 },
       };
 
       const title = mount(storyBlock('hero'), [unread]).querySelector('app-story-title');

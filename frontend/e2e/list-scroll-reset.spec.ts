@@ -191,7 +191,7 @@ test.describe('list scroll position on a list switch', () => {
     await expect(page).toHaveURL(/\/settings/);
 
     // "Reader" returns to the list the user left, not to All items (#969).
-    await page.getByRole('link', { name: 'Reader' }).click();
+    await page.getByRole('link', { name: 'Reader', exact: true }).click();
     await showsRowsOf(page, TAG_LIST);
 
     // Clicking the other remembered list proves the reset survived the teardown:
