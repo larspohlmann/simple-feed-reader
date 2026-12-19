@@ -257,6 +257,42 @@ describe('ArticleLayers', () => {
       ]);
     });
 
+    it('keeps the still entry on the page that took over, its card arriving included', () => {
+      requesting.set(true);
+      layers.currentLink();
+      requesting.set(false);
+      chain.set([linkAlone(LINK)]);
+      expect(layers.currentLink()?.entersStill).toBe(true);
+      findLinkCard.mockReturnValue(aLinkCard());
+      chain.set([linkAlone(LINK)]);
+      expect(layers.currentLink()?.card).not.toBeNull();
+      expect(layers.currentLink()?.entersStill).toBe(true);
+    });
+
+    it('slides in the link of the split pane that opens after the page that took over', () => {
+      requesting.set(true);
+      layers.currentLink();
+      requesting.set(false);
+      chain.set([linkAlone(LINK)]);
+      expect(layers.currentLink()?.entersStill).toBe(true);
+      chain.set([at(FIRST)]);
+      expect(layers.currentLink()).toBeUndefined();
+      chain.set([linkAlone({ url: 'https://news.test/other', token: A_READER_TOKEN })]);
+      expect(layers.currentLink()?.entersStill).toBe(false);
+    });
+
+    it('keeps the still entry on the overlay of the key while one page replaces another', () => {
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([linkAlone(LINK)]);
+      layers.layers();
+      chain.set([at(FIRST)]);
+      expect(layers.layers()).toEqual([
+        expect.objectContaining({ kind: 'entry', key: '0', entersStill: true }),
+      ]);
+    });
+
     it('holds the pending layer while the chain names an entry the list has not loaded', () => {
       requesting.set(true);
       layers.layers();

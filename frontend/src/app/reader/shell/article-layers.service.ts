@@ -50,6 +50,11 @@ interface StackSource {
   readonly firstPageAwaited: boolean;
 }
 
+interface ShownStop {
+  readonly shown: readonly ArticleLayer[];
+  readonly depth: number;
+}
+
 interface PlacedStop {
   readonly stop: TrailStop;
   readonly depth: number;
@@ -94,12 +99,11 @@ export class ArticleLayers {
 
   /** The current stop's own layers, for the split view, which stacks none. */
   readonly currentEntry = computed(() => this.currentStop().find(isEntryLayer));
-  /** Read off the shown layers, which carry a pending layer's `entersStill` over to the link taking its place. */
-  readonly currentLink = computed(() =>
-    this.layers()
-      .filter(isLinkLayer)
-      .find((layer) => layer.depth === this.trail.depth()),
-  );
+  /** Still only in the pending layer's place, for as long as the split pane's link overlay stays, not its key. */
+  readonly currentLink = linkedSignal<ShownStop, LinkLayer | undefined>({
+    source: () => ({ shown: this.layers(), depth: this.trail.depth() }),
+    computation: (stop, previous) => buildCurrentLink(stop, previous),
+  }).asReadonly();
   readonly currentPending = computed(() => this.layers().find(isPendingLayer));
   private readonly currentStop = computed(() =>
     this.stack().filter((layer) => layer.depth === this.trail.depth()),
@@ -185,6 +189,17 @@ export class ArticleLayers {
     }
     return layers;
   }
+}
+
+function buildCurrentLink(
+  { shown, depth }: ShownStop,
+  previous: { source: ShownStop; value: LinkLayer | undefined } | undefined,
+): LinkLayer | undefined {
+  const link = shown.filter(isLinkLayer).find((layer) => layer.depth === depth);
+  if (link === undefined) return undefined;
+  const entersStill =
+    previous?.value?.entersStill ?? previous?.source.shown.some(isPendingLayer) ?? false;
+  return link.entersStill === entersStill ? link : { ...link, entersStill };
 }
 
 function isEntryLayer(layer: ArticleLayer): layer is EntryLayer {

@@ -6108,6 +6108,33 @@ describe('ReaderShellComponent', () => {
         'enters-still',
       );
     });
+
+    function routeTo(params: Record<string, string>): void {
+      qp.next(convertToParamMap(params));
+      fixture.detectChanges();
+      ctrl.match(() => true);
+      fixture.detectChanges();
+    }
+
+    it('slides in a later link in split view, after the one that took over has gone', () => {
+      visitSplitShell({ open: PAGE });
+      answerOpenUrl({ entryId: null, link: aLink() });
+      routeTo({ entry: String(entry.id) });
+      routeTo({ link: linkParam({ url: 'https://news.test/other', token: A_READER_TOKEN }) });
+      expect(host.querySelector('section.reader .link-overlay')!.classList).not.toContain(
+        'enters-still',
+      );
+    });
+
+    it('keeps the still entry on the overlay when the article takes over its link page', () => {
+      visitShell({ open: PAGE });
+      answerOpenUrl({ entryId: null, link: aLink() });
+      const overlay = overlays(fixture)[0];
+      routeTo({ entry: String(entry.id) });
+      expect(overlays(fixture)[0]).toBe(overlay);
+      expect(overlay.querySelector('app-reader-view')).not.toBeNull();
+      expect(overlay.classList).toContain('enters-still');
+    });
   });
 
   describe("a Trending story's list over the list (#2329)", () => {
