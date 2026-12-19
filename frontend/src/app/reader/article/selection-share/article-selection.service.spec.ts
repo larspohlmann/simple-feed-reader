@@ -103,6 +103,14 @@ describe('ArticleSelection', () => {
     expect(selection.range()).toBeNull();
   });
 
+  it('searches the words as selected, not widened past an apostrophe (#3069)', () => {
+    (paragraph(0) as Text).data = 'about XKCD’s latest panel';
+    select(paragraph(0), [0, 'about XKCD'.length]);
+    settle();
+
+    expect(selection.offer()?.search?.query).toBe('"about XKCD"');
+  });
+
   it('offers a quote but no search for eleven words', () => {
     (paragraph(0) as Text).data = 'a1 b2 c3 d4 e5 f6 g7 h8 i9 j10 k11';
     select(paragraph(0), [0, 'a1 b2 c3 d4 e5 f6 g7 h8 i9 j10 k11'.length]);

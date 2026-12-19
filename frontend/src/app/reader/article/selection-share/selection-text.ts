@@ -41,43 +41,50 @@ export interface SelectionText {
 
 export function selectionText(range: Range): SelectionText {
   return {
-    text: normalisedLines(textOf(wholeWords(range).cloneContents())),
+    text: normalisedLines(textOf(wholeWords(range, isWordAt).cloneContents())),
     singleBlock: blockOf(range.startContainer) === blockOf(range.endContainer),
   };
+}
+
+/** The selection as a search reads it: cut-off words completed, but an apostrophe ends a word (`XKCD’s` → `XKCD`). */
+export function readSearchText(range: Range): string {
+  return normalisedLines(textOf(wholeWords(range, isLetterOrDigitAt).cloneContents()));
 }
 
 export function wordsOf(text: string): string[] {
   return text.split(/\s+/).filter((word) => word !== '');
 }
 
-function wholeWords(range: Range): Range {
+type WordCharacterTest = (text: string, index: number) => boolean;
+
+function wholeWords(range: Range, isWordCharacter: WordCharacterTest): Range {
   const widened = range.cloneRange();
   const { startContainer, startOffset, endContainer, endOffset } = range;
   if (startContainer instanceof Text) {
-    widened.setStart(startContainer, wordStart(startContainer.data, startOffset));
+    widened.setStart(startContainer, wordStart(startContainer.data, startOffset, isWordCharacter));
   }
   if (endContainer instanceof Text) {
-    widened.setEnd(endContainer, wordEnd(endContainer.data, endOffset));
+    widened.setEnd(endContainer, wordEnd(endContainer.data, endOffset, isWordCharacter));
   }
   return widened;
 }
 
-function wordStart(text: string, offset: number): number {
-  if (!insideWord(text, offset)) return offset;
+function wordStart(text: string, offset: number, isWordCharacter: WordCharacterTest): number {
+  if (!(isWordCharacter(text, offset - 1) && isWordCharacter(text, offset))) return offset;
   let start = offset;
-  while (isWordAt(text, start - 1)) start--;
+  while (isWordCharacter(text, start - 1)) start--;
   return start;
 }
 
-function wordEnd(text: string, offset: number): number {
-  if (!insideWord(text, offset)) return offset;
+function wordEnd(text: string, offset: number, isWordCharacter: WordCharacterTest): number {
+  if (!(isWordCharacter(text, offset - 1) && isWordCharacter(text, offset))) return offset;
   let end = offset;
-  while (isWordAt(text, end)) end++;
+  while (isWordCharacter(text, end)) end++;
   return end;
 }
 
-function insideWord(text: string, offset: number): boolean {
-  return isWordAt(text, offset - 1) && isWordAt(text, offset);
+function isLetterOrDigitAt(text: string, index: number): boolean {
+  return LETTER_OR_DIGIT.test(text.charAt(index));
 }
 
 function isWordAt(text: string, index: number): boolean {

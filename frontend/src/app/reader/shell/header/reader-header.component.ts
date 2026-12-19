@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { badgeCount } from '../../../shared/badge-count';
@@ -106,6 +107,8 @@ export class ReaderHeaderComponent {
   readonly screen = inject(LayoutService);
   protected readonly offline = injectOffline();
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly faviconDot = inject(FaviconUnseenDot);
   protected readonly unseenNotifications = this.subscriptions.unseenNotifications;
@@ -121,11 +124,16 @@ export class ReaderHeaderComponent {
   /** Whether the mobile bar covers the header. The shell reads this to force
    *  the header on-screen — the bar holds the live term and keyboard, so
    *  scrolling it away would hide the text results depend on. */
-  readonly searchOpen = signal(false);
+  readonly searchOpen = computed(
+    () => (this.openedByTrigger() || this.routeSearching()) && this.screen.isNarrow(),
+  );
+  private readonly openedByTrigger = signal(false);
+  /** A search in the route opens the bar too, not only the trigger tap (#3068). */
+  private readonly routeSearching = computed(() => this.searchTerm().trim() !== '');
 
   private readonly searchFieldHost = viewChild('searchField', { read: ElementRef });
   private readonly searchTrigger = viewChild('searchTrigger', { read: ElementRef });
-  /** Skips the effect's very first run (mount, `searchOpen` still false) —
+  /** Skips the effect's very first run (mount, even with a route search open) —
    *  otherwise a page load would yank focus onto the (not yet interacted with)
    *  search trigger before the user asked for anything. */
   private isFirstFocusRun = true;
@@ -135,14 +143,14 @@ export class ReaderHeaderComponent {
   private closedByLayout = false;
 
   constructor() {
-    // `searchOpen` is local state only the narrow trigger sets true. Growing
+    // `openedByTrigger` is local state only the narrow trigger sets true. Growing
     // past NARROW_QUERY mid-search leaves it stuck, so `app-sidebar`'s
     // `!isNarrow()` gate mounts a second field/`/` listener on a layout with no
     // trigger for it — so this is also the only place responsible for closing it.
     effect(() => {
-      if (this.screen.isNarrow() || !this.searchOpen()) return;
+      if (this.screen.isNarrow() || !this.openedByTrigger()) return;
       this.closedByLayout = true;
-      this.searchOpen.set(false);
+      this.openedByTrigger.set(false);
     });
 
     // One overlay at a time on a narrow layout: an opening drawer dismisses the
@@ -164,7 +172,8 @@ export class ReaderHeaderComponent {
         return;
       }
       if (open) {
-        this.searchFieldHost()?.nativeElement.querySelector('input')?.focus();
+        if (this.openedByTrigger())
+          this.searchFieldHost()?.nativeElement.querySelector('input')?.focus();
         return;
       }
       // A user-initiated close (✕ or Escape, both arrive as `dismissed`)
@@ -175,6 +184,9 @@ export class ReaderHeaderComponent {
         this.closedByLayout = false;
         return;
       }
+      // A route that drops the search (a sidebar tap) closes the bar while focus is elsewhere; leave it there.
+      const focused = this.document.activeElement;
+      if (focused !== this.document.body && !this.host.contains(focused)) return;
       this.searchTrigger()?.nativeElement.focus();
     });
   }
@@ -186,7 +198,7 @@ export class ReaderHeaderComponent {
    * focused in the same call stack (#486).
    */
   openSearch(): void {
-    this.searchOpen.set(true);
+    this.openedByTrigger.set(true);
     // `detectChanges()` refreshes the view query, so `searchFieldHost` now
     // resolves to the just-rendered field — the same handle the focus effect
     // above uses on open.
@@ -195,7 +207,7 @@ export class ReaderHeaderComponent {
   }
 
   closeSearch(): void {
-    this.searchOpen.set(false);
+    this.openedByTrigger.set(false);
   }
 
   /** Toggles the account menu, and on opening asks the shell to close the drawer

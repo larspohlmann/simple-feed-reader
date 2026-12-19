@@ -1,4 +1,4 @@
-import { selectionText, wordsOf } from './selection-text';
+import { readSearchText, selectionText, wordsOf } from './selection-text';
 
 describe('selectionText', () => {
   let body: HTMLElement;
@@ -115,6 +115,20 @@ describe('selectionText at word boundaries', () => {
     range.setEnd(body.querySelector('p')!.lastChild!, 8);
 
     expect(selectionText(range).text).toBe('bravo charlie');
+  });
+
+  // #3069: the quote's widening grew "about XKCD" into "about XKCD’s".
+  it('widens the search text to whole letters only, stopping at an apostrophe', () => {
+    const range = rangeOver('<p>about XKCD’s latest panel</p>', 0, 10);
+
+    expect(readSearchText(range)).toBe('about XKCD');
+    expect(selectionText(range).text).toBe('about XKCD’s');
+  });
+
+  it('still completes a cut-off word for the search', () => {
+    const range = rangeOver('<p>about XKCD’s latest panel</p>', 2, 8);
+
+    expect(readSearchText(range)).toBe('about XKCD');
   });
 
   it('never moves the live range', () => {

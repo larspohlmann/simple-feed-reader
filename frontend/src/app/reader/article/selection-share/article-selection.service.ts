@@ -18,7 +18,7 @@ import { debounceTime, fromEvent } from 'rxjs';
 import { SelectedQuote } from './selected-quote';
 import { SelectionOffer } from './selection-offer';
 import { SEARCH_MAX_WORDS, parseSelectionSearch } from './selection-search';
-import { selectionText, wordsOf } from './selection-text';
+import { readSearchText, selectionText, wordsOf } from './selection-text';
 
 export const QUOTE_MIN_WORDS = 3;
 /** A drag in progress is no quote yet; the same rest delays the hide, so a tap that collapses it still lands. */
@@ -87,7 +87,7 @@ export class ArticleSelection {
     const { text, singleBlock } = selectionText(range);
     const words = wordsOf(text).length;
     const quote = this.quoteIn(text, words, singleBlock);
-    const search = words <= SEARCH_MAX_WORDS ? parseSelectionSearch(text) : null;
+    const search = words <= SEARCH_MAX_WORDS ? parseSelectionSearch(readSearchText(range)) : null;
     return quote || search ? { quote, search } : null;
   }
 
