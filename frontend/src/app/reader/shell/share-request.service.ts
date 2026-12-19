@@ -48,8 +48,12 @@ export class ShareRequest {
     });
   }
 
-  private receive(fields: SharedFields): void {
+  dropShare(): void {
     this.replaceAddress({ share_title: null, share_text: null, [SHARE_URL_PARAMETER]: null });
+  }
+
+  private receive(fields: SharedFields): void {
+    this.dropShare();
     const url = findSharedUrl(fields);
     if (url === null) {
       this.toast.show({ message: this.i18n.translate('dialog.share.noAddress') });

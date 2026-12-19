@@ -33,6 +33,7 @@ describe('ArticleLayers', () => {
   let sharing: WritableSignal<boolean>;
   let requesting: WritableSignal<boolean>;
   const dropRequest = jest.fn();
+  const dropShare = jest.fn();
   const findLinkCard = jest.fn();
   const stepBackFrom = jest.fn<boolean, [number]>();
   const closeLinkAt = jest.fn();
@@ -51,6 +52,7 @@ describe('ArticleLayers', () => {
     stepBack.mockReset();
     showProblem.mockReset();
     dropRequest.mockReset();
+    dropShare.mockReset();
     sharing = signal(false);
     requesting = signal(false);
     unavailable = new Subject();
@@ -69,7 +71,7 @@ describe('ArticleLayers', () => {
         { provide: EntryStateActions, useValue: { closeEntry } },
         { provide: ListContext, useValue: { entries } },
         { provide: ListCover, useValue: { list: signal(null) } },
-        { provide: ShareRequest, useValue: { pending: sharing } },
+        { provide: ShareRequest, useValue: { pending: sharing, dropShare } },
         { provide: UrlOpener, useValue: { requesting, dropRequest } },
       ],
     });
@@ -357,7 +359,27 @@ describe('ArticleLayers', () => {
       requesting.set(true);
       layers.back(layers.layers()[0]);
       expect(dropRequest).toHaveBeenCalled();
+      expect(dropShare).not.toHaveBeenCalled();
       expect(closeEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops the share when back is pressed on its pending layer', () => {
+      sharing.set(true);
+      layers.back(layers.layers()[0]);
+      expect(dropShare).toHaveBeenCalled();
+      expect(dropRequest).not.toHaveBeenCalled();
+      expect(closeEntry).not.toHaveBeenCalled();
+    });
+
+    it('closes the entry held behind the pending layer when back is pressed on it', () => {
+      requesting.set(true);
+      layers.layers();
+      requesting.set(false);
+      chain.set([{ entry: '9-unloaded', link: null }]);
+      layers.back(layers.layers()[0]);
+      expect(closeEntry).toHaveBeenCalled();
+      expect(dropRequest).not.toHaveBeenCalled();
+      expect(dropShare).not.toHaveBeenCalled();
     });
   });
 

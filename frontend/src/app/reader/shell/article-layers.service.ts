@@ -24,7 +24,7 @@ interface LayerBase {
   /** The page's place among all open pages, so an article replacing its link page keeps the layer. */
   readonly key: string;
   readonly returnsTo: ArticleReturn;
-  /** Takes over a pending layer's place, so it appears without the entry slide. */
+  /** Takes over a pending layer's place, so it appears without the slide-in. */
   readonly entersStill: boolean;
 }
 
@@ -99,7 +99,7 @@ export class ArticleLayers {
 
   /** The current stop's own layers, for the split view, which stacks none. */
   readonly currentEntry = computed(() => this.currentStop().find(isEntryLayer));
-  /** Still only in the pending layer's place, for as long as the split pane's link overlay stays, not its key. */
+  /** Enters still only when it replaces the pending layer; it keeps that until the split pane's link overlay closes. */
   readonly currentLink = linkedSignal<ShownStop, LinkLayer | undefined>({
     source: () => ({ shown: this.layers(), depth: this.trail.depth() }),
     computation: (stop, previous) => buildCurrentLink(stop, previous),
@@ -119,11 +119,22 @@ export class ArticleLayers {
   /** Leaves the layer back was pressed on, which is not the current stop while the next one loads. */
   back(layer: ArticleLayer): void {
     if (layer.kind === 'pending') {
-      this.opener.dropRequest();
+      this.leavePending();
     } else if (layer.kind === 'link' && entryIdOf(this.trail.chain()[layer.depth]) !== null) {
       this.trail.closeLinkAt(layer.depth);
     } else if (!this.trail.stepBackFrom(layer.depth)) {
       this.entryActions.closeEntry();
+    }
+  }
+
+  /** One navigation: a second one in the same task would supersede the first. */
+  private leavePending(): void {
+    if (entryIdOf(this.trail.chain().at(0)) !== null) {
+      this.entryActions.closeEntry();
+    } else if (this.share.pending()) {
+      this.share.dropShare();
+    } else {
+      this.opener.dropRequest();
     }
   }
 
@@ -255,14 +266,14 @@ function buildShownLayers(
   shown: readonly ArticleLayer[],
 ): readonly ArticleLayer[] {
   if (stack.length === 0 && firstPageAwaited && isOnlyPending(shown)) return shown;
-  return withEntryFromShown(withoutLateLayers(stack, shown), shown);
+  return keepingEntersStill(withoutLateLayers(stack, shown), shown);
 }
 
 function isOnlyPending(shown: readonly ArticleLayer[]): boolean {
   return shown.length === 1 && shown[0].kind === 'pending';
 }
 
-function withEntryFromShown(
+function keepingEntersStill(
   stack: readonly ArticleLayer[],
   shown: readonly ArticleLayer[],
 ): readonly ArticleLayer[] {

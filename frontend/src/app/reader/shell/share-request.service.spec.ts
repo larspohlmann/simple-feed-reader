@@ -197,6 +197,19 @@ describe('ShareRequest', () => {
       expect(reader.request.pending()).toBe(false);
     });
 
+    it('drops a share still waiting for the account from the address, and is no longer pending', async () => {
+      user.set(null);
+      const reader = await harness.navigateByUrl(SHARED_TEXT, ReaderStubComponent);
+      await settle();
+
+      reader.request.dropShare();
+      await settle();
+
+      expect(query()).toEqual({ tag: '3' });
+      expect(reader.request.pending()).toBe(false);
+      expect(open).not.toHaveBeenCalled();
+    });
+
     it('is not pending while nothing is shared', async () => {
       const reader = await harness.navigateByUrl('/', ReaderStubComponent);
       await settle();
