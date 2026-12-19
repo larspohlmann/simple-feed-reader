@@ -332,6 +332,8 @@ meilisearch_minor_version() {
   printf '%s' "${version}"
 }
 
+SEARCH_REINDEX_MARKER=/meili_data/search-reindex-pending
+
 # Meilisearch refuses to open an index a different minor version wrote
 # (VersionMismatch, #3080). Takes the compose function; when the volume holds
 # such an index it prints `<index minor> <image minor>` and succeeds. A failed
@@ -349,17 +351,18 @@ search_index_outdated() {
 }
 
 # The index is derived from the database, so an outdated one is deleted and
-# rebuilt by rebuild_search_index instead of migrated in place. Takes the
-# compose function. Returns 1 when nothing was cleared (no outdated index, or
-# the clearing failed), so call it in an `if`.
+# rebuilt by rebuild_pending_search_index instead of migrated in place. The
+# clearing leaves a marker in the volume, so a start that stops before the
+# rebuild still rebuilds on the rerun. Takes the compose function. Returns 1
+# when nothing was cleared (no outdated index, or the clearing failed).
 clear_outdated_search_index() {
   local compose_command=$1 versions index_minor image_minor
   versions=$(search_index_outdated "${compose_command}") || return 1
   read -r index_minor image_minor <<< "${versions}"
   say "The search index was built by Meilisearch ${index_minor}, which ${image_minor} cannot open -- clearing it; it is rebuilt from the database once the stack is up."
   if ! "${compose_command}" rm -sf meilisearch \
-    || ! "${compose_command}" run --rm --no-deps -T --entrypoint rm \
-      meilisearch -rf /meili_data/data.ms; then
+    || ! "${compose_command}" run --rm --no-deps -T --entrypoint sh \
+      meilisearch -c "rm -rf /meili_data/data.ms && touch ${SEARCH_REINDEX_MARKER}"; then
     warn 'The old search index could not be cleared; Meilisearch may not start until /meili_data/data.ms is removed.'
     return 1
   fi
@@ -380,16 +383,23 @@ search_reindex_command() {
   esac
 }
 
-# Fills the index from the database. A failure never stops the start: search
-# answers from the database until the command is rerun. Takes the compose
-# function, then the exec arguments for the php service.
-rebuild_search_index() {
+# Fills the index from the database when clear_outdated_search_index left its
+# marker, then removes the marker. A failure never stops the start and keeps the
+# marker: search answers from the database and the next start retries. Takes the
+# compose function, then the exec arguments for the php service.
+rebuild_pending_search_index() {
   local compose_command=$1 rerun
   shift
+  "${compose_command}" run --rm --no-deps -T --entrypoint test \
+    meilisearch -f "${SEARCH_REINDEX_MARKER}" >/dev/null 2>&1 || return 0
   rerun=$(search_reindex_command "${compose_command}" "$@")
-  run_step 'Rebuilding the search index' \
-    "${compose_command}" exec -T "$@" php bin/console app:search:reindex \
-    || warn "The search index was not rebuilt; search answers from the database until you rerun: ${rerun}"
+  if run_step 'Rebuilding the search index' \
+    "${compose_command}" exec -T "$@" php bin/console app:search:reindex; then
+    "${compose_command}" exec -T meilisearch rm -f "${SEARCH_REINDEX_MARKER}" \
+      || warn 'The search index marker could not be removed; the next start rebuilds the index again.'
+  else
+    warn "The search index was not rebuilt; search answers from the database until you rerun: ${rerun}"
+  fi
   return 0
 }
 

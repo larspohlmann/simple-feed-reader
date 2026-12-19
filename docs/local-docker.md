@@ -39,6 +39,10 @@ unreachable, so stopping this container degrades search rather than breaking
 it. After pointing an existing install at a search engine for the first
 time, the index is empty until you run it once:
 `docker compose exec php bin/console app:search:reindex`.
+After pulling a commit that changes the Meilisearch version, the new engine
+cannot open the old index and search falls back to the database: run
+`./scripts/update.sh --ref <branch>` (or clear the `meili-data` volume and run
+`app:search:reindex`) to rebuild it.
 
 > ### ⚠️ The worker touches your development data
 >

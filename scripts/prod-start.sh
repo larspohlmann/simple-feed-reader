@@ -90,10 +90,10 @@ export_build_version_args
 prepare_prod_images
 
 # After the pull, before the up that would start the new Meilisearch on the old
-# index; the rebuild follows the migrations.
-search_index_cleared=0
-if prod_uses_search_engine && clear_outdated_search_index prod_compose; then
-  search_index_cleared=1
+# index. A failed clearing only warns; the marker it leaves drives the rebuild
+# after the migrations, even on a rerun.
+if prod_uses_search_engine; then
+  clear_outdated_search_index prod_compose || true
 fi
 
 # --remove-orphans drops containers of services this file no longer defines;
@@ -141,8 +141,8 @@ run_step 'Verifying the database schema is up to date' \
   prod_compose exec -T -u www-data php bin/console doctrine:migrations:up-to-date \
   || die 'The database schema is behind the running code -- a migration did not apply. Re-run ./scripts/prod-start.sh (safe, idempotent). If it recurs, check:  docker compose -p simple-feed-reader-prod logs php'
 
-if [ "${search_index_cleared}" -eq 1 ]; then
-  rebuild_search_index prod_compose -u www-data
+if prod_uses_search_engine; then
+  rebuild_pending_search_index prod_compose -u www-data
 fi
 
 # The command already succeeds when the store is unreachable; the || covers a crash, since a cache never stops a start.

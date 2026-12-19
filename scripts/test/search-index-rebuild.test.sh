@@ -44,7 +44,7 @@ case "${output}" in
   *) fail "the message does not name both versions: ${output}" ;;
 esac
 stop_line=$(grep -n -e '^rm -sf meilisearch' "${calls}" | head -n 1 | cut -d: -f1)
-wipe_line=$(grep -n -e '^run .* rm meilisearch -rf /meili_data/data.ms' "${calls}" | head -n 1 | cut -d: -f1)
+wipe_line=$(grep -n -e '^run .* sh meilisearch -c rm -rf /meili_data/data.ms && touch /meili_data/search-reindex-pending' "${calls}" | head -n 1 | cut -d: -f1)
 [ -n "${stop_line}" ] || fail "the service was not stopped: $(cat "${calls}")"
 [ -n "${wipe_line}" ] || fail "the index was not removed: $(cat "${calls}")"
 [ "${stop_line}" -lt "${wipe_line}" ] || fail 'the index was removed before the service stopped'
@@ -55,14 +55,14 @@ stub_image='getmeili/meilisearch:v1.60.3'
 if clear_outdated_search_index compose; then
   fail 'an index of the same minor version was cleared'
 fi
-grep -q -e '^rm ' -e 'entrypoint rm ' "${calls}" && fail "a current index was touched: $(cat "${calls}")"
+grep -q -e '^rm ' -e 'entrypoint sh ' "${calls}" && fail "a current index was touched: $(cat "${calls}")"
 
 : > "${calls}"
 stub_index_version=''
 if clear_outdated_search_index compose; then
   fail 'an empty volume was reported as outdated'
 fi
-grep -q -e '^rm ' -e 'entrypoint rm ' "${calls}" && fail "an empty volume was touched: $(cat "${calls}")"
+grep -q -e '^rm ' -e 'entrypoint sh ' "${calls}" && fail "an empty volume was touched: $(cat "${calls}")"
 
 stub_index_version='1.13.3'
 stub_image='getmeili/meilisearch:v1.60.2'
@@ -73,7 +73,7 @@ compose() {
   case "$*" in
     'config --images meilisearch') printf '%s\n' "${stub_image}" ;;
     *'--entrypoint cat meilisearch'*) printf '%s' "${stub_index_version}" ;;
-    *'--entrypoint rm meilisearch'*) return 1 ;;
+    *'--entrypoint sh meilisearch'*) return 1 ;;
     exec*) return 1 ;;
   esac
 }
@@ -85,9 +85,35 @@ case "${output}" in
   *) fail "no warning after a failed removal: ${output}" ;;
 esac
 
+marker_status=0
+# shellcheck disable=SC2317,SC2329 # the helpers call it by name
+compose() {
+  printf '%s\n' "$*" >> "${calls}"
+  case "$*" in
+    *'--entrypoint test meilisearch'*) return "${marker_status}" ;;
+    exec*) return "${exec_status}" ;;
+  esac
+}
+
+: > "${calls}"
+marker_status=1
+rebuild_pending_search_index compose || fail 'no marker stopped the start'
+grep -q -e '^exec' "${calls}" && fail "no marker, yet something ran: $(cat "${calls}")"
+
+: > "${calls}"
+marker_status=0
+exec_status=0
+rebuild_pending_search_index compose -e FOO=bar >/dev/null 2>&1 || fail 'a good rebuild returned non-zero'
+reindex_line=$(grep -n -e '^exec -T -e FOO=bar php bin/console app:search:reindex' "${calls}" | head -n 1 | cut -d: -f1)
+rm_line=$(grep -n -e '^exec -T meilisearch rm -f /meili_data/search-reindex-pending' "${calls}" | head -n 1 | cut -d: -f1)
+[ -n "${reindex_line}" ] && [ -n "${rm_line}" ] || fail "reindex or marker removal missing: $(cat "${calls}")"
+[ "${reindex_line}" -lt "${rm_line}" ] || fail 'the marker went before the reindex'
+
+: > "${calls}"
 exec_status=1
-output=$(rebuild_search_index compose -e FOO=bar 2>&1) \
+output=$(rebuild_pending_search_index compose -e FOO=bar 2>&1) \
   || fail 'a failed reindex stopped the start'
+grep -q 'rm -f /meili_data/search-reindex-pending' "${calls}" && fail 'a failed reindex removed the marker'
 case "${output}" in
   *'app:search:reindex'*) ;;
   *) fail "the warning does not name the command: ${output}" ;;
@@ -97,14 +123,16 @@ case "${output}" in
   *) fail "the dev rerun command is wrong: ${output}" ;;
 esac
 # shellcheck disable=SC2317,SC2329 # the helpers call it by name
-prod_compose() { return 1; }
-output=$(rebuild_search_index prod_compose -u www-data 2>&1) \
+prod_compose() {
+  case "$*" in
+    exec*) return 1 ;;
+  esac
+}
+output=$(rebuild_pending_search_index prod_compose -u www-data 2>&1) \
   || fail 'a failed prod reindex stopped the start'
 case "${output}" in
   *'-p simple-feed-reader-prod -f docker-compose.prod.yml --env-file .env.prod exec -u www-data php bin/console app:search:reindex'*) ;;
   *) fail "the prod rerun command is wrong: ${output}" ;;
 esac
-grep -q -e '^exec -T -e FOO=bar php bin/console app:search:reindex' "${calls}" \
-  || fail "the reindex did not run through exec: $(cat "${calls}")"
 
 echo 'search-index-rebuild: OK'
