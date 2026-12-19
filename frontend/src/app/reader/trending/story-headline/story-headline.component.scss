@@ -43,7 +43,6 @@
   @include story-card.synopsis;
 }
 
-/* The airy magazine's section front (#3082): the glyph sits on a hairline above a centred title. */
 :host-context(.rows.magazine.airy .magazine-slot) {
   flex-direction: column;
   align-items: center;
