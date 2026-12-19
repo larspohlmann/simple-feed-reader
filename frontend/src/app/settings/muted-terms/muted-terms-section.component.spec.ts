@@ -91,11 +91,10 @@ describe('MutedTermsSectionComponent', () => {
     jest.useRealTimers();
   });
 
-  it('marks the section as experimental beside its title', async () => {
+  it('no longer marks the section experimental', async () => {
     await mount([]);
-    const badge = root().querySelector('.g-title-line [data-testid="muted-terms-experimental"]');
 
-    expect(badge?.textContent?.trim()).toBe('Experimental');
+    expect(root().querySelector('.g-title-line')?.textContent).not.toContain('Experimental');
   });
 
   it('lists the terms, saying Matching for one still backfilling', async () => {
