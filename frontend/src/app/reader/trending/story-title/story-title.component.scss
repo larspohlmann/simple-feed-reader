@@ -126,9 +126,12 @@ a.story-link::after {
     gap: var(--space-1) var(--space-3);
   }
 
-  /* Content-sized here, so no inline-size container: the words always show and the foot wraps instead of falling back to glyphs. */
+  /* Content-sized here, so no inline-size container: the words always show, and the foot and the counts wrap instead of falling back to glyphs. */
   .story-foot app-story-source-count {
     flex: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
     container-type: normal;
   }
 }

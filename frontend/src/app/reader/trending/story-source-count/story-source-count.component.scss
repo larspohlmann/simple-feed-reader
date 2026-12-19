@@ -12,6 +12,14 @@
   color: var(--text-muted);
 }
 
+/* An icon never parts from its words when the counts wrap. */
+.count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .window,
 .words,
 .number,
