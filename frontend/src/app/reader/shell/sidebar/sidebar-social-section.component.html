@@ -29,7 +29,7 @@
         <ng-container *ngTemplateOutlet="networkLogo" />
         <span class="label">{{ networkName }}</span>
         @if (current.unreadCount > 0) {
-          <span class="sr-only">{{ current.unreadCount }}</span>
+          <span class="sr-only section-count">{{ current.unreadCount }}</span>
         }
       </a>
       @if (current.networkAccounts.length > 0) {
