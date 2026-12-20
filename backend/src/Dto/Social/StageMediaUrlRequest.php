@@ -6,12 +6,12 @@ namespace App\Dto\Social;
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-final class StageMediaUrlRequest
+final readonly class StageMediaUrlRequest
 {
     public function __construct(
         #[Assert\NotBlank]
         #[Assert\Url]
-        public readonly string $url,
+        public string $url,
     ) {
     }
 }

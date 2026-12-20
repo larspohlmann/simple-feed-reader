@@ -32,7 +32,7 @@ final readonly class MediaLimitsModel
      *
      * @throws SocialMediaRefusedException
      */
-    public function requireAllows(array $media): void
+    public function assertAllowsMedia(array $media): void
     {
         if (\count($media) > $this->maxAttachments) {
             throw new SocialMediaRefusedException(
@@ -40,16 +40,16 @@ final readonly class MediaLimitsModel
             );
         }
         foreach ($media as $attachment) {
-            $this->requireAllowsOne($attachment);
+            $this->assertAllowsAttachment($attachment);
         }
     }
 
-    public function capsFor(): ImageCapsModel
+    public function toImageCaps(): ImageCapsModel
     {
         return new ImageCapsModel($this->maxBytes, $this->maxPixels);
     }
 
-    private function requireAllowsOne(MediaAttachmentModel $attachment): void
+    private function assertAllowsAttachment(MediaAttachmentModel $attachment): void
     {
         $mimeType = $attachment->media->mimeType;
         if (!\in_array($mimeType, $this->mimeTypes, true)) {

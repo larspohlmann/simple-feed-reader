@@ -69,12 +69,12 @@ final class ImageMetadataTest extends TestCase
 
     public function testGarbageAfterAGifTrailerIsKeptWhileMetadataGoes(): void
     {
-        $gif = $this->gifWithBlocks() . 'garbage';
+        $gif = $this->gifWithBlocks() . "\x21\xFE\x07garbage\x00";
 
         $stripped = ImageMetadata::stripMetadata($gif, 'image/gif');
 
         self::assertStringNotContainsString('secret-comment', $stripped);
-        self::assertStringEndsWith(";garbage", $stripped);
+        self::assertStringEndsWith(";\x21\xFE\x07garbage\x00", $stripped);
     }
 
     public function testImpossibleChunkSizesComeBackUnchanged(): void

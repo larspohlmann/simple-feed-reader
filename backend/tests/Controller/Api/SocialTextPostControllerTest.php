@@ -291,7 +291,7 @@ final class SocialTextPostControllerTest extends ApiTestCase
         $store = $client->getContainer()->get(StagedMediaStore::class);
         self::assertInstanceOf(StagedMediaStore::class, $store);
         $ownerId = $user->requireId();
-        $store->store(
+        $store->saveMedia(
             new StagedMediaModel(
                 $stagedId,
                 $ownerId,

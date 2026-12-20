@@ -51,7 +51,7 @@ final readonly class MediaStaging
         } catch (ImageProcessingException $exception) {
             throw new MediaTypeUnsupportedException('The image cannot be read.', 0, $exception);
         }
-        $this->store->store($media);
+        $this->store->saveMedia($media);
 
         return $media;
     }

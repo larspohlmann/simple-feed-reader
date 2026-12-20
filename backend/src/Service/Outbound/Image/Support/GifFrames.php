@@ -16,7 +16,7 @@ final class GifFrames
             return false;
         }
         $frames = array_filter(
-            GifBlocks::split($bytes),
+            GifBlocks::splitBlocks($bytes),
             static fn (array $block): bool => GifBlocks::IMAGE_DESCRIPTOR === $block['kind'],
         );
 

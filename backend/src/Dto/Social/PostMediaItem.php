@@ -18,7 +18,7 @@ final readonly class PostMediaItem
     ) {
     }
 
-    public static function identify(self $item): string
+    public static function readId(self $item): string
     {
         return $item->id;
     }

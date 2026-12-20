@@ -53,7 +53,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
     {
         $draft = $publication->draft;
         self::guardLength($draft);
-        $this->imageEmbeds->requireAllowed($publication);
+        $this->imageEmbeds->assertMediaAllowed($publication);
 
         // Built only when a post is created, so a resend that finds its post uploads no thumbnail or image.
         $fields = fn (): array => [

@@ -105,8 +105,8 @@ final readonly class GdImageFitter implements ImageFitterInterface
     private function rotateUpright(\GdImage $image, int $orientation): \GdImage
     {
         $mirrored = match ($orientation) {
-            2, 5, 7 => $this->mirror($image, IMG_FLIP_HORIZONTAL),
-            4 => $this->mirror($image, IMG_FLIP_VERTICAL),
+            2, 5, 7 => $this->mirrorImage($image, IMG_FLIP_HORIZONTAL),
+            4 => $this->mirrorImage($image, IMG_FLIP_VERTICAL),
             default => $image,
         };
 
@@ -118,7 +118,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
         };
     }
 
-    private function mirror(\GdImage $image, int $mode): \GdImage
+    private function mirrorImage(\GdImage $image, int $mode): \GdImage
     {
         imageflip($image, $mode);
 

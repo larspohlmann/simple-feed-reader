@@ -982,7 +982,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $stagedId = self::STAGED_ID;
         $store = $client->getContainer()->get(StagedMediaStore::class);
         self::assertInstanceOf(StagedMediaStore::class, $store);
-        $store->store(
+        $store->saveMedia(
             new StagedMediaModel(
                 $stagedId,
                 $ownerId,

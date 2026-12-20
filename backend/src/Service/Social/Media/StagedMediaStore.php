@@ -18,7 +18,7 @@ final readonly class StagedMediaStore
     ) {
     }
 
-    public function store(StagedMediaModel $media): void
+    public function saveMedia(StagedMediaModel $media): void
     {
         $item = $this->stagedMedia->getItem($this->keyFor($media->id));
         $this->stagedMedia->save($item->set($media));

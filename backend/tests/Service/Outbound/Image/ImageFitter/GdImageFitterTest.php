@@ -253,6 +253,7 @@ final class GdImageFitterTest extends TestCase
                 imagesetpixel($image, $column + 1, $row, $color);
             }
         }
+        mt_srand();
         ob_start();
         imagejpeg($image, null, 95);
 

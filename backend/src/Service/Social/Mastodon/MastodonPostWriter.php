@@ -95,7 +95,7 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         if ($publication->embed instanceof LinkEmbedModel) {
             throw new SocialMediaRefusedException('A post that shares a link takes no images.');
         }
-        $limits->requireAllows($publication->media);
+        $limits->assertAllowsMedia($publication->media);
     }
 
     /** @return array{media_ids?: list<string>} */

@@ -12,7 +12,6 @@ use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use Symfony\Component\HttpFoundation\Response;
 
-/** What staging an image for a post can end in. */
 final readonly class SocialMediaProblems implements ExceptionProblemsInterface
 {
     public function problems(): array

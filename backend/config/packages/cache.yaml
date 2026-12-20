@@ -136,7 +136,7 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 3600
 
-            # Images a user staged for a social post, until the post goes out or a day passes.
+            # Images a user staged for a social post, for a day; a post that goes out does not delete them (#2475).
             social.staged_media.cache:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 86400

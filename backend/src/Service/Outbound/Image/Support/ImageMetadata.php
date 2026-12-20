@@ -119,7 +119,7 @@ final class ImageMetadata
         if (!str_starts_with($bytes, 'GIF8')) {
             return null;
         }
-        $blocks = GifBlocks::split($bytes);
+        $blocks = GifBlocks::splitBlocks($bytes);
         $last = $blocks[\count($blocks) - 1];
         if (GifBlocks::TRAILER !== $last['kind'] || $last['end'] > \strlen($bytes)) {
             return null;

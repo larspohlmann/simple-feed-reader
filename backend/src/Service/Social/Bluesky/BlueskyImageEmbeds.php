@@ -30,12 +30,12 @@ final readonly class BlueskyImageEmbeds
     }
 
     /** @throws SocialMediaRefusedException */
-    public function requireAllowed(PublicationModel $publication): void
+    public function assertMediaAllowed(PublicationModel $publication): void
     {
         if ([] !== $publication->media && $publication->embed instanceof LinkEmbedModel) {
             throw new SocialMediaRefusedException('A post that shares a link takes no images.');
         }
-        BlueskyComposerDefaults::buildMediaLimits()->requireAllows($publication->media);
+        BlueskyComposerDefaults::buildMediaLimits()->assertAllowsMedia($publication->media);
     }
 
     /**
@@ -64,7 +64,7 @@ final readonly class BlueskyImageEmbeds
             try {
                 $fitted = $this->fitter->fitWithin(
                     $attachment->media->bytes,
-                    BlueskyComposerDefaults::buildMediaLimits()->capsFor(),
+                    BlueskyComposerDefaults::buildMediaLimits()->toImageCaps(),
                 );
             } catch (ImageProcessingException $exception) {
                 throw new SocialMediaRefusedException('This image cannot be fitted for Bluesky.', 0, $exception);

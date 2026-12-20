@@ -73,7 +73,7 @@ final class PostWritingTest extends DbTestCase
 
     public function testReferencesAreResolvedForTheAuthor(): void
     {
-        $this->stagedMedia->store(self::stagedImage('staged-1', $this->account->getUser()->requireId()));
+        $this->stagedMedia->saveMedia(self::stagedImage('staged-1', $this->account->getUser()->requireId()));
 
         $this->writing()->publish($this->account, self::postWithMedia('staged-1', 'A cat'));
 
@@ -86,7 +86,7 @@ final class PostWritingTest extends DbTestCase
 
     public function testAForeignStagedIdIsNotFound(): void
     {
-        $this->stagedMedia->store(self::stagedImage('staged-2', $this->account->getUser()->requireId() + 1));
+        $this->stagedMedia->saveMedia(self::stagedImage('staged-2', $this->account->getUser()->requireId() + 1));
 
         try {
             $this->writing()->publish($this->account, self::postWithMedia('staged-2', ''));

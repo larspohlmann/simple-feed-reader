@@ -16,7 +16,7 @@ final class StagedMediaStoreTest extends TestCase
     public function testAnotherUsersIdReadsAsAbsent(): void
     {
         $store = new StagedMediaStore(new ArrayAdapter());
-        $store->store($this->media('abc', ownerId: 1));
+        $store->saveMedia($this->media('abc', ownerId: 1));
 
         $this->expectException(StagedMediaNotFoundException::class);
 
@@ -34,7 +34,7 @@ final class StagedMediaStoreTest extends TestCase
     {
         $store = new StagedMediaStore(new ArrayAdapter());
         $media = $this->media('abc', ownerId: 1);
-        $store->store($media);
+        $store->saveMedia($media);
 
         self::assertEquals($media, $store->requireOwned(1, 'abc'));
     }
@@ -43,7 +43,7 @@ final class StagedMediaStoreTest extends TestCase
     {
         $cache = new ArrayAdapter();
         $store = new StagedMediaStore($cache);
-        $store->store($this->media('abc', ownerId: 1));
+        $store->saveMedia($this->media('abc', ownerId: 1));
         $cache->clear();
 
         $this->expectException(StagedMediaNotFoundException::class);
