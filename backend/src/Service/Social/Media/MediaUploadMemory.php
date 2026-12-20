@@ -9,7 +9,7 @@ use App\Service\Social\Media\Model\StagedMediaModel;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 
-/** Remembers the reference a network gave each staged image, so a retried post never uploads it twice. */
+/** Remembers the reference a network gave each staged image for as long as the network keeps it, so a retried post never uploads it twice. */
 final readonly class MediaUploadMemory
 {
     public function __construct(
@@ -22,7 +22,12 @@ final readonly class MediaUploadMemory
      * @param \Closure(): array<string, mixed> $upload
      * @return array<string, mixed>
      */
-    public function ensureUploaded(SocialAccount $account, StagedMediaModel $media, \Closure $upload): array
+    public function ensureUploaded(
+        SocialAccount $account,
+        StagedMediaModel $media,
+        \Closure $upload,
+        int $keepSeconds,
+    ): array
     {
         $item = $this->uploads->getItem(sprintf('%d.%s', $account->requireId(), hash('xxh128', $media->id)));
         $remembered = $item->get();
@@ -31,7 +36,7 @@ final readonly class MediaUploadMemory
         }
 
         $reference = $upload();
-        $this->uploads->save($item->set($reference));
+        $this->uploads->save($item->set($reference)->expiresAfter($keepSeconds));
 
         return $reference;
     }

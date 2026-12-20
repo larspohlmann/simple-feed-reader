@@ -13,7 +13,9 @@ use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfigurationInterface;
 use App\Service\Social\Mastodon\Support\MastodonStatusAction;
 use App\Service\Social\Mastodon\Support\MastodonTextLength;
+use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\PostEmbedModelInterface;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -38,17 +40,23 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         private MastodonAccountApi $mastodon,
         private MastodonInstanceConfigurationInterface $instanceConfiguration,
         private MastodonContextReplies $replies,
+        private MastodonMediaUploads $mediaUploads,
     ) {
     }
 
     public function publish(SocialAccount $account, PublicationModel $publication): PublishedPostModel
     {
         $statusText = self::buildStatusText($publication);
-        $this->guardLength($account, $publication->draft->contentWarning ?? '', $statusText);
+        $limits = $this->instanceConfiguration->readLimits($account);
+        $this->guardLength($limits->declaredMaxCharacters, $publication->draft->contentWarning ?? '', $statusText);
+        $this->guardMedia($limits->media, $publication);
         $idempotencyKey = $publication->draft->idempotencyKey;
         $request = ApiRequestModel::postJson(
             $account->getServiceUrl() . self::STATUSES,
-            self::buildStatusPayload($publication, $statusText),
+            [
+                ...self::buildStatusPayload($publication, $statusText),
+                ...$this->buildMediaPayload($account, $publication, $limits->media),
+            ],
             null === $idempotencyKey ? [] : ['Idempotency-Key' => $idempotencyKey],
         );
         $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::STATUSES_SCOPE);
@@ -76,9 +84,31 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         return PostDeletion::Deleted;
     }
 
-    private function guardLength(SocialAccount $account, string $contentWarning, string $statusText): void
+    private function guardMedia(MediaLimitsModel $limits, PublicationModel $publication): void
     {
-        $maxCharacters = $this->instanceConfiguration->readLimits($account)->declaredMaxCharacters;
+        if ([] === $publication->media) {
+            return;
+        }
+        if ($publication->embed instanceof QuotedPostEmbedModel) {
+            throw new SocialMediaRefusedException('A post that quotes another takes no images.');
+        }
+        $limits->requireAllows($publication->media);
+    }
+
+    /** @return array{media_ids?: list<string>} */
+    private function buildMediaPayload(
+        SocialAccount $account,
+        PublicationModel $publication,
+        MediaLimitsModel $limits,
+    ): array
+    {
+        return [] === $publication->media
+            ? []
+            : ['media_ids' => $this->mediaUploads->uploadAll($account, $publication->media, $limits)];
+    }
+
+    private function guardLength(?int $maxCharacters, string $contentWarning, string $statusText): void
+    {
         if (null === $maxCharacters) {
             return;
         }

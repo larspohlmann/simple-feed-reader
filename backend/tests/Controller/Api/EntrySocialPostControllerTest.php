@@ -20,6 +20,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SocialApiWiring;
 use App\Tests\Support\StoredUserSettings;
@@ -45,6 +46,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
     private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
     private const string OWN_ACCOUNT = 'GET https://mastodon.example/api/v1/accounts/verify_credentials';
     private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
+    private const string MEDIA = 'POST https://mastodon.example/api/v2/media';
     private const string REPLY = 'https://mastodon.example/users/alice/statuses/200';
     private const string REPLY_SEARCH = 'GET https://mastodon.example/api/v2/search?q='
         . 'https%3A%2F%2Fmastodon.example%2Fusers%2Falice%2Fstatuses%2F200&resolve=true&type=statuses&limit=1';
@@ -448,6 +450,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
             self::SEARCH => self::statuses(['id' => '110']),
             self::INSTANCE => new MockResponse('{}'),
+            self::MEDIA => new MockResponse('{"id":"m1"}'),
             self::STATUSES => new MockResponse(
                 json_encode(['id' => '200', 'uri' => self::REPLY, 'url' => self::REPLY], \JSON_THROW_ON_ERROR),
             ),
@@ -980,7 +983,17 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $store = $client->getContainer()->get(StagedMediaStore::class);
         self::assertInstanceOf(StagedMediaStore::class, $store);
         $store->store(
-            new StagedMediaModel($stagedId, $ownerId, MediaType::Image, 'image/png', 'bytes', 10, 10, false, 'data:'),
+            new StagedMediaModel(
+                $stagedId,
+                $ownerId,
+                MediaType::Image,
+                'image/png',
+                PngImageFactory::bytes(10, 10),
+                10,
+                10,
+                false,
+                'data:',
+            ),
         );
 
         return $stagedId;

@@ -607,7 +607,7 @@
       "appPasswordHint": "Crea una contraseña de aplicación en Bluesky, en Ajustes → Privacidad y seguridad → Contraseñas de app. Tiene la forma xxxx-xxxx-xxxx-xxxx; la contraseña de tu cuenta no se acepta.",
       "instanceUrl": "Instancia",
       "accessToken": "Token de acceso",
-      "accessTokenHint": "Crea un token en Preferencias → Desarrollo → Nueva aplicación con los permisos read, write:favourites y write:statuses, y copia “Tu token de acceso”.",
+      "accessTokenHint": "Crea un token en Preferencias → Desarrollo → Nueva aplicación con los permisos read, write:favourites, write:media y write:statuses, y copia “Tu token de acceso”.",
       "connect": "Conectar",
       "connected": "Cuenta conectada",
       "default": "Predeterminada",

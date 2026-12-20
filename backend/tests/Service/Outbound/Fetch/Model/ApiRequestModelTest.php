@@ -7,6 +7,7 @@ namespace App\Tests\Service\Outbound\Fetch\Model;
 use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Outbound\Fetch\Model\RepeatSafety;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
 final class ApiRequestModelTest extends TestCase
 {
@@ -128,5 +129,17 @@ final class ApiRequestModelTest extends TestCase
         self::assertSame(['Content-Type' => 'image/png'], $request->headers);
         self::assertSame('raw-bytes', $authorized->body);
         self::assertSame(['Content-Type' => 'image/png', 'Authorization' => 'Bearer jwt'], $authorized->headers);
+    }
+
+    public function testAFormRequestCarriesItsBoundary(): void
+    {
+        $form = new FormDataPart(['description' => 'A cat']);
+
+        $request = ApiRequestModel::postForm('https://api.example.test/x', $form, ['Accept' => 'application/json']);
+
+        self::assertStringStartsWith('multipart/form-data; boundary=', $request->headers['Content-Type']);
+        self::assertSame('application/json', $request->headers['Accept']);
+        self::assertSame('POST', $request->method);
+        self::assertStringContainsString('A cat', (string) $request->body);
     }
 }

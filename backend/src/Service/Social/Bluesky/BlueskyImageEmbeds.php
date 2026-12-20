@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Social\Bluesky;
 
 use App\Entity\SocialAccount;
+use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Support\ImageMagicBytes;
 use App\Service\Social\Media\MediaUploadMemory;
@@ -19,6 +20,7 @@ final readonly class BlueskyImageEmbeds
 {
     private const string IMAGES_EMBED = 'app.bsky.embed.images';
     private const string UPLOAD_BLOB = '/xrpc/com.atproto.repo.uploadBlob';
+    private const int UNREFERENCED_BLOB_KEEP_SECONDS = 1800;
 
     public function __construct(
         private BlueskySessions $sessions,
@@ -59,10 +61,14 @@ final readonly class BlueskyImageEmbeds
     private function ensureUploaded(SocialAccount $account, MediaAttachmentModel $attachment): array
     {
         $upload = function () use ($account, $attachment): array {
-            $fitted = $this->fitter->fitWithin(
-                $attachment->media->bytes,
-                BlueskyComposerDefaults::buildMediaLimits()->capsFor(),
-            );
+            try {
+                $fitted = $this->fitter->fitWithin(
+                    $attachment->media->bytes,
+                    BlueskyComposerDefaults::buildMediaLimits()->capsFor(),
+                );
+            } catch (ImageProcessingException $exception) {
+                throw new SocialMediaRefusedException('This image cannot be fitted for Bluesky.', 0, $exception);
+            }
             $answer = $this->sessions->uploadAs(
                 $account,
                 self::UPLOAD_BLOB,
@@ -76,6 +82,11 @@ final readonly class BlueskyImageEmbeds
                 : throw new SocialNetworkUnreachableException('Bluesky gave no blob for an uploaded image.');
         };
 
-        return $this->uploads->ensureUploaded($account, $attachment->media, $upload);
+        return $this->uploads->ensureUploaded(
+            $account,
+            $attachment->media,
+            $upload,
+            self::UNREFERENCED_BLOB_KEEP_SECONDS,
+        );
     }
 }

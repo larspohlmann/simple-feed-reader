@@ -10,6 +10,7 @@ use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
 use App\Service\Social\Media\StagedMediaStore;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SocialApiWiring;
 use Psr\Cache\CacheItemPoolInterface;
@@ -25,6 +26,7 @@ final class SocialTextPostControllerTest extends ApiTestCase
     private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
     private const string OWN_ACCOUNT = 'GET https://mastodon.example/api/v1/accounts/verify_credentials';
     private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
+    private const string MEDIA = 'POST https://mastodon.example/api/v2/media';
     private const string PDS_SESSION = 'POST https://pds.example.test/xrpc/com.atproto.server.createSession';
     private const string PDS_CREATE_RECORD = 'POST https://pds.example.test/xrpc/com.atproto.repo.createRecord';
     private const string COMPOSER = '/api/social/post-composer?network=';
@@ -114,6 +116,7 @@ final class SocialTextPostControllerTest extends ApiTestCase
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
             self::INSTANCE => new MockResponse('{}'),
+            self::MEDIA => new MockResponse('{"id":"m1"}'),
             self::STATUSES => self::published(),
         ]);
         $user = $this->signIn($client, 'text-post-mastodon@example.test');
@@ -170,6 +173,7 @@ final class SocialTextPostControllerTest extends ApiTestCase
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
             self::INSTANCE => new MockResponse('{}'),
+            self::MEDIA => new MockResponse('{"id":"m1"}'),
             self::STATUSES => self::published(),
         ]);
         $user = $this->signIn($client, 'text-post-image-only@example.test');
@@ -289,7 +293,17 @@ final class SocialTextPostControllerTest extends ApiTestCase
         self::assertInstanceOf(StagedMediaStore::class, $store);
         $ownerId = $user->requireId();
         $store->store(
-            new StagedMediaModel($stagedId, $ownerId, MediaType::Image, 'image/png', 'bytes', 10, 10, false, 'data:'),
+            new StagedMediaModel(
+                $stagedId,
+                $ownerId,
+                MediaType::Image,
+                'image/png',
+                PngImageFactory::bytes(10, 10),
+                10,
+                10,
+                false,
+                'data:',
+            ),
         );
 
         return $stagedId;

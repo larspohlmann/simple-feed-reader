@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Social\Bluesky;
 
+use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Social\Bluesky\BlueskyImageEmbeds;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\PngImageFactory;
@@ -55,6 +57,18 @@ final class BlueskyImageEmbedsTest extends TestCase
         $embeds->prepareImages($account, [self::attachment('one', '')]);
 
         self::assertCount(2, $http->requests);
+    }
+
+    public function testAnImageTheFitterCannotFitIsRefused(): void
+    {
+        $fitter = $this->createStub(ImageFitterInterface::class);
+        $fitter->method('fitWithin')->willThrowException(new ImageProcessingException('broken'));
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->embeds($this->uploading(), $fitter)->prepareImages(
+            self::withId(SocialApiWiring::blueskyAccount(), 7),
+            [self::attachment('one', '')],
+        );
     }
 
     private function uploading(): RoutedHttpClient

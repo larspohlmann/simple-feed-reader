@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Social\Mastodon;
+
+use App\Entity\SocialAccount;
+use App\Service\Foundation\Json\Model\JsonNodeModel;
+use App\Service\Outbound\Fetch\Model\ApiRequestModel;
+use App\Service\Outbound\Image\Exception\ImageProcessingException;
+use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
+use App\Service\Outbound\Image\Support\ImageMagicBytes;
+use App\Service\Social\Media\MediaUploadMemory;
+use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
+use App\Service\Social\Publishing\Model\MediaAttachmentModel;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\Multipart\FormDataPart;
+
+/** Puts a publication's images on the account's instance, each fitted under the instance's caps and uploaded once. */
+final readonly class MastodonMediaUploads
+{
+    private const string MEDIA = '/api/v2/media';
+    private const int UNATTACHED_MEDIA_KEEP_SECONDS = 21600;
+    private const array EXTENSIONS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+
+    public function __construct(
+        private MastodonAccountApi $mastodon,
+        private ImageFitterInterface $fitter,
+        private MediaUploadMemory $uploads,
+    ) {
+    }
+
+    /**
+     * @param list<MediaAttachmentModel> $media
+     *
+     * @return list<string> the instance's media ids, in the order of $media
+     *
+     * @throws SocialMediaRefusedException
+     */
+    public function uploadAll(SocialAccount $account, array $media, MediaLimitsModel $limits): array
+    {
+        $ids = [];
+        foreach ($media as $attachment) {
+            $reference = $this->uploads->ensureUploaded(
+                $account,
+                $attachment->media,
+                fn (): array => $this->upload($account, $attachment, $limits),
+                self::UNATTACHED_MEDIA_KEEP_SECONDS,
+            );
+            $ids[] = \is_string($reference['id'] ?? null)
+                ? $reference['id']
+                : throw new SocialNetworkUnreachableException('Mastodon gave no id for an uploaded image.');
+        }
+
+        return $ids;
+    }
+
+    /** @return array<string, mixed> */
+    private function upload(SocialAccount $account, MediaAttachmentModel $attachment, MediaLimitsModel $limits): array
+    {
+        try {
+            $fitted = $this->fitter->fitWithin($attachment->media->bytes, $limits->capsFor());
+        } catch (ImageProcessingException $exception) {
+            throw new SocialMediaRefusedException('This image cannot be fitted for Mastodon.', 0, $exception);
+        }
+        $mimeType = ImageMagicBytes::detectType($fitted) ?? $attachment->media->mimeType;
+        $fields = [
+            'file' => new DataPart($fitted, 'image.' . (self::EXTENSIONS[$mimeType] ?? 'img'), $mimeType),
+            ...('' === $attachment->altText ? [] : ['description' => $attachment->altText]),
+        ];
+        $request = ApiRequestModel::postForm($account->getServiceUrl() . self::MEDIA, new FormDataPart($fields));
+        $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE);
+        $id = JsonNodeModel::fromValue($answer->json())->string('id');
+
+        return null === $id ? [] : ['id' => $id];
+    }
+}

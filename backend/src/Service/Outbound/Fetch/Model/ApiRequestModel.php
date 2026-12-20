@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Outbound\Fetch\Model;
 
+use Symfony\Component\Mime\Part\Multipart\FormDataPart;
+
 final readonly class ApiRequestModel
 {
     /**
@@ -52,6 +54,14 @@ final readonly class ApiRequestModel
     public static function postBytes(string $url, string $bytes, string $contentType): self
     {
         return new self('POST', $url, ['Content-Type' => $contentType], null, $bytes);
+    }
+
+    /** @param array<string, string> $headers */
+    public static function postForm(string $url, FormDataPart $form, array $headers = []): self
+    {
+        $contentType = $form->getPreparedHeaders()->get('Content-Type')?->getBodyAsString() ?? 'multipart/form-data';
+
+        return new self('POST', $url, [...$headers, 'Content-Type' => $contentType], null, $form->bodyToString());
     }
 
     /** @param array<string, string> $headers */

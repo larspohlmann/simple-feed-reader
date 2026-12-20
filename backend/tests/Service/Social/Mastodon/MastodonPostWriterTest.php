@@ -5,10 +5,19 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Mastodon;
 
 use App\Service\Foundation\Json\Model\JsonNodeModel;
+use App\Service\Outbound\Image\Exception\ImageProcessingException;
+use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
+use App\Service\Outbound\Image\Model\ImageCapsModel;
 use App\Service\Social\Mastodon\MastodonContextReplies;
+use App\Service\Social\Mastodon\MastodonMediaUploads;
 use App\Service\Social\Mastodon\MastodonPostWriter;
+use App\Service\Social\Media\MediaUploadMemory;
+use App\Service\Social\Media\Model\MediaType;
+use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\EntryThreadModel;
+use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -19,15 +28,33 @@ use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
 use App\Service\Social\Social\Model\PostDeletion;
 use App\Service\Social\Social\Model\SocialPostModel;
+use App\Tests\Support\AssignsEntityIds;
+use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialApiWiring;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 final class MastodonPostWriterTest extends TestCase
 {
+    use AssignsEntityIds;
+
+    private const string MEDIA = 'POST https://mastodon.example/api/v2/media';
+
+    private ImageFitterInterface&Stub $fitter;
+    private MediaUploadMemory $uploads;
+
+    protected function setUp(): void
+    {
+        $this->fitter = $this->createStub(ImageFitterInterface::class);
+        $this->fitter->method('fitWithin')->willReturnArgument(0);
+        $this->uploads = new MediaUploadMemory(new ArrayAdapter());
+    }
+
     private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
     private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
     private const int MAX_CHARACTERS = 500;
@@ -428,6 +455,189 @@ final class MastodonPostWriterTest extends TestCase
         return new PublicationModel($draft)->withEmbed(new LinkEmbedModel($url, 'An article'));
     }
 
+    public function testEachImageIsUploadedWithItsDescription(): void
+    {
+        $http = new RoutedHttpClient([
+            self::MEDIA => self::mediaAnswer('m1'),
+            self::STATUSES => self::published(),
+        ]);
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::attachment('one', 'A cat')]),
+        );
+
+        $upload = $http->requests[0];
+        self::assertSame(self::MEDIA, $upload['method'] . ' ' . $upload['url']);
+        self::assertStringContainsString('name="description"', $upload['body']);
+        self::assertStringContainsString("\r\n\r\nA cat\r\n", $upload['body']);
+        self::assertStringContainsString('name="file"; filename="image.png"', $upload['body']);
+        self::assertStringContainsString('Content-Type: image/png', $upload['body']);
+        self::assertNotEmpty(array_filter(
+            $upload['headers'],
+            static fn (string $header): bool => str_starts_with(
+                $header,
+                'Content-Type: multipart/form-data; boundary=',
+            ),
+        ));
+    }
+
+    public function testAnImageWithoutADescriptionSendsNone(): void
+    {
+        $http = new RoutedHttpClient([
+            self::MEDIA => self::mediaAnswer('m1'),
+            self::STATUSES => self::published(),
+        ]);
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::attachment('one', '')]),
+        );
+
+        self::assertStringNotContainsString('name="description"', $http->requests[0]['body']);
+    }
+
+    public function testTheStatusCarriesTheMediaIdsInOrder(): void
+    {
+        $answers = [self::mediaAnswer('m1'), self::mediaAnswer('m2')];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$answers): MockResponse {
+                return str_ends_with($url, '/api/v2/media')
+                    ? (array_shift($answers) ?? throw new \LogicException('Too many uploads.'))
+                    : self::published();
+            },
+        );
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Two'))
+                ->withMedia([self::attachment('one', 'a'), self::attachment('two', 'b')]),
+        );
+
+        self::assertSame(
+            ['status' => 'Two', 'media_ids' => ['m1', 'm2']],
+            json_decode($http->requests[2]['body'], true),
+        );
+    }
+
+    public function testAMissingMediaScopeNamesWriteMedia(): void
+    {
+        $http = new RoutedHttpClient([self::MEDIA => new MockResponse(
+            '{"error":"This action is outside the authorized scopes"}',
+            ['http_code' => Response::HTTP_FORBIDDEN],
+        )]);
+
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                new PublicationModel(new PostDraftModel('Hi'))->withMedia([self::attachment('one', '')]),
+            );
+            self::fail('A token without write:media cannot attach images.');
+        } catch (SocialTokenScopeMissingException $exception) {
+            self::assertSame('write:media', $exception->missingScope);
+        }
+    }
+
+    public function testAQuoteWithMediaIsRefusedBeforeAnyUpload(): void
+    {
+        $http = new RoutedHttpClient([]);
+        $quoted = SocialPostModel::onMastodon(SocialAccounts::mastodon(), '111');
+
+        $this->expectException(SocialMediaRefusedException::class);
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                self::quoting($quoted, new PostDraftModel('Q'))->withMedia([self::attachment('one', '')]),
+            );
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    public function testAnImageOverTheInstanceCapIsFitted(): void
+    {
+        $fitter = $this->createMock(ImageFitterInterface::class);
+        $fitter->expects($this->once())->method('fitWithin')
+            ->with($this->anything(), $this->callback(
+                static fn (ImageCapsModel $caps): bool => 16_777_216 === $caps->maxBytes,
+            ))
+            ->willReturn("\xFF\xD8\xFF\xE0fitted");
+        $this->fitter = $fitter;
+        $http = new RoutedHttpClient([
+            self::MEDIA => self::mediaAnswer('m1'),
+            self::STATUSES => self::published(),
+        ]);
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Big'))->withMedia([self::attachment('one', '')]),
+        );
+
+        self::assertStringContainsString('filename="image.jpg"', $http->requests[0]['body']);
+        self::assertStringContainsString('Content-Type: image/jpeg', $http->requests[0]['body']);
+    }
+
+    public function testAnImageTheFitterCannotFitIsRefused(): void
+    {
+        $fitter = $this->createStub(ImageFitterInterface::class);
+        $fitter->method('fitWithin')->willThrowException(new ImageProcessingException('broken'));
+        $this->fitter = $fitter;
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->writer(new RoutedHttpClient([]))->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Bad'))->withMedia([self::attachment('one', '')]),
+        );
+    }
+
+    public function testARetryAfterAStatusFailureUploadsNothingAgain(): void
+    {
+        $statusAnswers = [new MockResponse('', ['http_code' => Response::HTTP_BAD_GATEWAY]), self::published()];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$statusAnswers): MockResponse {
+                return str_ends_with($url, '/api/v2/media')
+                    ? self::mediaAnswer('m1')
+                    : (array_shift($statusAnswers) ?? throw new \LogicException('Too many statuses.'));
+            },
+        );
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $publication = new PublicationModel(new PostDraftModel('Retry'))->withMedia([self::attachment('one', '')]);
+
+        try {
+            $writer->publish($account, $publication);
+            self::fail('The first status should fail.');
+        } catch (SocialNetworkUnreachableException) {
+        }
+        $writer->publish($account, $publication);
+
+        $uploads = array_filter(
+            $http->requests,
+            static fn (array $request): bool => str_ends_with($request['url'], '/api/v2/media'),
+        );
+        self::assertCount(1, $uploads);
+    }
+
+    private static function mediaAnswer(string $id): MockResponse
+    {
+        return new MockResponse(json_encode(['id' => $id], \JSON_THROW_ON_ERROR));
+    }
+
+    private static function attachment(string $id, string $altText): MediaAttachmentModel
+    {
+        return new MediaAttachmentModel(new StagedMediaModel(
+            $id,
+            1,
+            MediaType::Image,
+            'image/png',
+            PngImageFactory::bytes(4, 3),
+            4,
+            3,
+            false,
+            'data:image/png;base64,',
+        ), $altText);
+    }
+
     private function writer(RoutedHttpClient $http): MastodonPostWriter
     {
         return $this->writerOnInstance($http, new MockResponse(json_encode(
@@ -444,6 +654,11 @@ final class MastodonPostWriterTest extends TestCase
                 (new RoutedHttpClient([self::INSTANCE => $instance]))->client(),
             ),
             new MastodonContextReplies(SocialApiWiring::commentBodyRenderer()),
+            new MastodonMediaUploads(
+                SocialApiWiring::mastodonAccountApi($http->client()),
+                $this->fitter,
+                $this->uploads,
+            ),
         );
     }
 

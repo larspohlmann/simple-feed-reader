@@ -607,7 +607,7 @@
       "appPasswordHint": "Créez un mot de passe d'application dans Bluesky sous Paramètres → Confidentialité et sécurité → Mots de passe d'application. Il ressemble à xxxx-xxxx-xxxx-xxxx ; le mot de passe de votre compte est refusé.",
       "instanceUrl": "Instance",
       "accessToken": "Jeton d'accès",
-      "accessTokenHint": "Créez un jeton sous Préférences → Développement → Nouvelle application avec les autorisations read, write:favourites et write:statuses, puis copiez « Votre jeton d'accès ».",
+      "accessTokenHint": "Créez un jeton sous Préférences → Développement → Nouvelle application avec les autorisations read, write:favourites, write:media et write:statuses, puis copiez « Votre jeton d'accès ».",
       "connect": "Connecter",
       "connected": "Compte connecté",
       "default": "Par défaut",

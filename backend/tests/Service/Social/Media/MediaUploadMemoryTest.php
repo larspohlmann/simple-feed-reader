@@ -27,8 +27,8 @@ final class MediaUploadMemoryTest extends TestCase
             return ['id' => 'm1'];
         };
 
-        $first = $memory->ensureUploaded($account, $this->media('abc'), $upload);
-        $second = $memory->ensureUploaded($account, $this->media('abc'), $upload);
+        $first = $memory->ensureUploaded($account, $this->media('abc'), $upload, 600);
+        $second = $memory->ensureUploaded($account, $this->media('abc'), $upload, 600);
 
         self::assertSame(['id' => 'm1'], $first);
         self::assertSame($first, $second);
@@ -42,14 +42,31 @@ final class MediaUploadMemoryTest extends TestCase
         $media = $this->media('abc');
 
         try {
-            $memory->ensureUploaded($account, $media, static fn (): array => throw new \RuntimeException('down'));
+            $memory->ensureUploaded($account, $media, static fn (): array => throw new \RuntimeException('down'), 600);
             self::fail('The upload failure should have propagated.');
         } catch (\RuntimeException) {
         }
 
-        $retried = $memory->ensureUploaded($account, $media, static fn (): array => ['id' => 'm2']);
+        $retried = $memory->ensureUploaded($account, $media, static fn (): array => ['id' => 'm2'], 600);
 
         self::assertSame(['id' => 'm2'], $retried);
+    }
+
+    public function testAReferenceIsKeptOnlyAsLongAsTheNetworkKeepsIt(): void
+    {
+        $cache = new ArrayAdapter();
+        $memory = new MediaUploadMemory($cache);
+        $account = self::withId(SocialAccounts::bluesky(), 3);
+
+        $memory->ensureUploaded($account, $this->media('abc'), static fn (): array => ['id' => 'one'], 1);
+        $memory->ensureUploaded($account, $this->media('def'), static fn (): array => ['id' => 'two'], 3600);
+
+        $short = $cache->getItem('3.' . hash('xxh128', 'abc'))->getMetadata()['expiry'];
+        $long = $cache->getItem('3.' . hash('xxh128', 'def'))->getMetadata()['expiry'];
+        self::assertIsFloat($short);
+        self::assertIsFloat($long);
+        self::assertLessThan(10, $short - microtime(true));
+        self::assertGreaterThan(3000, $long - microtime(true));
     }
 
     public function testAnotherAccountUploadsItsOwn(): void
@@ -60,8 +77,8 @@ final class MediaUploadMemoryTest extends TestCase
         $first = self::withId(SocialAccounts::bluesky(), 3);
         $second = self::withId(SocialAccounts::bluesky(), 4);
 
-        $memory->ensureUploaded($first, $media, static fn (): array => ['id' => 'one']);
-        $other = $memory->ensureUploaded($second, $media, static fn (): array => ['id' => 'two']);
+        $memory->ensureUploaded($first, $media, static fn (): array => ['id' => 'one'], 600);
+        $other = $memory->ensureUploaded($second, $media, static fn (): array => ['id' => 'two'], 600);
 
         self::assertSame(['id' => 'two'], $other);
     }
@@ -71,8 +88,8 @@ final class MediaUploadMemoryTest extends TestCase
         $memory = new MediaUploadMemory(new ArrayAdapter());
         $account = self::withId(SocialAccounts::bluesky(), 3);
 
-        $memory->ensureUploaded($account, $this->media('abc'), static fn (): array => ['id' => 'one']);
-        $other = $memory->ensureUploaded($account, $this->media('def'), static fn (): array => ['id' => 'two']);
+        $memory->ensureUploaded($account, $this->media('abc'), static fn (): array => ['id' => 'one'], 600);
+        $other = $memory->ensureUploaded($account, $this->media('def'), static fn (): array => ['id' => 'two'], 600);
 
         self::assertSame(['id' => 'two'], $other);
     }

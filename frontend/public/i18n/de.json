@@ -607,7 +607,7 @@
       "appPasswordHint": "Lege in Bluesky unter Einstellungen → Datenschutz und Sicherheit → App-Passwörter ein App-Passwort an. Es sieht aus wie xxxx-xxxx-xxxx-xxxx; dein Konto-Passwort wird abgelehnt.",
       "instanceUrl": "Instanz",
       "accessToken": "Zugriffstoken",
-      "accessTokenHint": "Lege unter Einstellungen → Entwicklung → Neue Anwendung ein Token mit den Berechtigungen read, write:favourites und write:statuses an und kopiere „Dein Zugriffstoken“.",
+      "accessTokenHint": "Lege unter Einstellungen → Entwicklung → Neue Anwendung ein Token mit den Berechtigungen read, write:favourites, write:media und write:statuses an und kopiere „Dein Zugriffstoken“.",
       "connect": "Verbinden",
       "connected": "Konto verbunden",
       "default": "Standard",
