@@ -177,8 +177,6 @@ final class BackupPartBufferTest extends KernelTestCase
             'https://example.com/feed.xml',
             $guidHash,
             true,
-            false,
-            false,
             null,
             false,
             null,

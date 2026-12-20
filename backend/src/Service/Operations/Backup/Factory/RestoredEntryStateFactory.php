@@ -23,8 +23,8 @@ final readonly class RestoredEntryStateFactory
         $state = new EntryState($user, $entry);
         $state->restoreReadMark(new BackedUpReadMark($line->isHidden, $line->hiddenAt));
         $state->replaceMarks(new EntryMarks(
-            $line->isFavorite ? $entry->getEffectiveDate() : null,
-            $line->isKept ? $entry->getEffectiveDate() : null,
+            $this->resolveMarkDate($line->favoritedAt, $entry),
+            $this->resolveMarkDate($line->keptAt, $entry),
             $line->likedAt,
         ));
         if ($line->isViewed) {
@@ -33,5 +33,10 @@ final readonly class RestoredEntryStateFactory
         }
 
         return $state;
+    }
+
+    private function resolveMarkDate(?\DateTimeImmutable $markedAt, Entry $entry): ?\DateTimeImmutable
+    {
+        return null !== $markedAt && EntryStateLine::isUndatedMark($markedAt) ? $entry->getEffectiveDate() : $markedAt;
     }
 }

@@ -9,25 +9,28 @@ use App\Entity\Label;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
 
 /**
- * The account's per-entry state: read/favourite/kept/viewed flags, their
- * timestamps and the account's label names on the entry, matched to a
- * restored entry by (feed, guidHash) — never by guid, since hashing it
- * outside the Entry constructor is forbidden.
+ * The account's per-entry state: read/viewed flags, the favourite/kept/liked/hidden/viewed
+ * dates and the account's label names on the entry, matched to a restored entry by
+ * (feed, guidHash) — never by guid, since hashing it outside the Entry constructor is
+ * forbidden. A file from before the dates holds isFavorite/isKept flags; reading one turns
+ * each true into the undated mark, which a restore dates with the entry's own date.
  */
 final readonly class EntryStateLine implements BackupLineInterface, RestoreGateInterface
 {
+    private const string UNDATED_MARK = '@0';
+
     public function __construct(
         public string $feedUrl,
         public string $guidHash,
         public bool $isHidden,
-        public bool $isFavorite,
-        public bool $isKept,
         public ?\DateTimeImmutable $hiddenAt,
         public bool $isViewed,
         public ?\DateTimeImmutable $viewedAt,
         public ?\DateTimeImmutable $likedAt,
         /** @var list<string> */
         public array $labels = [],
+        public ?\DateTimeImmutable $favoritedAt = null,
+        public ?\DateTimeImmutable $keptAt = null,
     ) {
     }
 
@@ -38,13 +41,13 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
             feedUrl: $feedUrl,
             guidHash: $state->getEntry()->getGuidHash(),
             isHidden: $state->isHidden(),
-            isFavorite: $state->isFavorite(),
-            isKept: $state->isKept(),
             hiddenAt: $state->getHiddenAt(),
             isViewed: $state->isViewed(),
             viewedAt: $state->getViewedAt(),
             likedAt: $state->getLikedAt(),
             labels: $labels,
+            favoritedAt: $state->getFavoritedAt(),
+            keptAt: $state->getKeptAt(),
         );
     }
 
@@ -67,10 +70,22 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
      */
     public static function resolveWire(array $decoded): array
     {
+        foreach (['isFavorite' => 'favoritedAt', 'isKept' => 'keptAt'] as $flag => $date) {
+            if (true === ($decoded[$flag] ?? null) && null === ($decoded[$date] ?? null)) {
+                $decoded[$date] = self::UNDATED_MARK;
+            }
+            unset($decoded[$flag]);
+        }
         if (null === ($decoded['labels'] ?? null)) {
             unset($decoded['labels']);
         }
 
         return $decoded;
+    }
+
+    #[\NoDiscard]
+    public static function isUndatedMark(\DateTimeImmutable $markedAt): bool
+    {
+        return 0 === $markedAt->getTimestamp();
     }
 }

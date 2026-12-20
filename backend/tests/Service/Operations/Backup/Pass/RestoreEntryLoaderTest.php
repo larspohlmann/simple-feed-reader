@@ -103,8 +103,6 @@ final class RestoreEntryLoaderTest extends KernelTestCase
             'social:bluesky:1:home',
             hash('sha256', 'guid'),
             false,
-            true,
-            false,
             null,
             false,
             null,
