@@ -36,7 +36,7 @@ noise to them. A setting lets them hide those numbers; the notification bells st
   after Sidebar style; title and hint keys in every shipped language (fr/es first-class). The hint
   says the choice applies to this device only (e.g. "Applies to this device only."), so nobody
   expects it on their phone after setting it on the desktop.
-- Reader shell: `[class.sidebar-no-counts]="!sidebarCounts.visible()"` next to `sidebar-airy`.
+- Sidebar: `sidebar.component.ts` binds `[class.sidebar-no-counts]="!counts.visible()"` on the `app-sidebar` host.
 - Sidebar styles: under that class, hide `.count` and `.section-count` in every sidebar component.
   Bell badges are their own components and are left alone.
 

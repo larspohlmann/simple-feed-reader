@@ -4,7 +4,7 @@
 
 **Goal:** A device-local Preferences switch that hides every unread count in the sidebar, row counts and section totals alike, while the bells stay.
 
-**Architecture:** A `SidebarCountsService` stores the choice through `UserDeviceStorage` (like `ListAutoplayService`). The reader shell sets `sidebar-no-counts` on `aside.sidebar` when it is off; the sidebar styles hide `.count` and `.section-count` under that class.
+**Architecture:** A `SidebarCountsService` stores the choice through `UserDeviceStorage` (like `ListAutoplayService`). `SidebarComponent` sets `sidebar-no-counts` on its `app-sidebar` host when it is off; the sidebar styles hide `.count` and `.section-count` under that class.
 
 **Tech Stack:** Angular 22 signals, Transloco, SCSS with emulated encapsulation, Jest in the Docker `frontend` container.
 
@@ -61,15 +61,15 @@
 ### Task 2: Hide the counts
 
 **Files:**
-- Modify: `frontend/src/app/reader/shell/reader-shell.component.ts` (inject `SidebarCountsService` as `sidebarCounts`), `.html:82-87` (`[class.sidebar-no-counts]="!sidebarCounts.visible()"` next to `sidebar-airy`)
-- Modify: `frontend/src/app/reader/shell/reader-shell.component.spec.ts`
+- Modify: `frontend/src/app/reader/shell/sidebar/sidebar.component.ts` (inject `SidebarCountsService` as `counts`; host binding `[class.sidebar-no-counts]="!counts.visible()"` on `app-sidebar`)
+- Modify: `frontend/src/app/reader/shell/sidebar/sidebar.component.spec.ts`
 - Modify: `frontend/src/app/reader/shell/sidebar/_sidebar-row.scss` (`row-parts` mixin, beside the `.count` rule at ~214), plus any sidebar component stylesheet whose `.section-count` is not covered by `row-parts`
 - Modify: `frontend/src/app/reader/shell/sidebar/sidebar-social-section.component.html:31-33` (give the `sr-only` total a class the rule can reach, e.g. `sr-only section-count`)
 
 **Interfaces:**
 - Consumes: `SidebarCountsService.visible`, `setVisible` from Task 1.
 
-- [ ] **Step 1: Shell spec**, using the spec's existing mount: `marks the sidebar when its counts are switched off` → `aside.sidebar` lacks `sidebar-no-counts`; `setVisible(false)`; `detectChanges()`; has it.
+- [ ] **Step 1: Sidebar spec**, using the spec's existing `mount`: `marks the sidebar when its counts are switched off` → the `app-sidebar` host lacks `sidebar-no-counts`; `setVisible(false)`; `detectChanges()`; has it.
 - [ ] **Step 2:** Run → FAIL; add the injection and class binding; run → PASS.
 - [ ] **Step 3: CSS**: `:host-context(.sidebar-no-counts) :is(.count, .section-count) { display: none; }` in `row-parts`. Then `grep -l 'class="[^"]*\(count\|section-count\)' sidebar/*.html` and make sure each of those components gets the rule (through `row-parts` or a one-line include of a new `row.hidden-counts` mixin — one source for the selector, not copies). Bell components (`sidebar-notifications-bell`, `sidebar-followed-bell`, `sidebar-subtag-badge`) are not touched.
 - [ ] **Step 4: Live check** on localhost:4200 (`.superpowers` live-check recipe): switch off in Preferences → in the reader, every number gone in Views, tags, feeds, folders, saved searches, followed stories, Social, including every section header total; bells still show theirs; row menus, dots, chevrons and header links not shifted, boxed and airy styles both. Switch on → numbers back. Screenshot both.
