@@ -130,6 +130,18 @@ final class EntryStateLineTest extends KernelTestCase
         self::assertTrue($line->marks->legacyFavorite);
     }
 
+    public function testANestedDateWinsOverAFlatOneAndANestedNullTakesTheFlatOne(): void
+    {
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'favoritedAt' => '2026-08-01T00:00:00+00:00',
+            'keptAt' => '2026-08-02T00:00:00+00:00',
+            'marks' => ['favoritedAt' => '2026-08-05T10:00:00+00:00', 'keptAt' => null],
+        ]));
+
+        self::assertEquals(new \DateTimeImmutable('2026-08-05T10:00:00Z'), $line->marks->favoritedAt);
+        self::assertEquals(new \DateTimeImmutable('2026-08-02T00:00:00Z'), $line->marks->keptAt);
+    }
+
     public function testALineWrittenBeforeLikesHaveNoLikedAt(): void
     {
         self::assertNull(self::lines()->requireLine(EntryStateLine::class, self::lineWith([]))->marks->likedAt);
