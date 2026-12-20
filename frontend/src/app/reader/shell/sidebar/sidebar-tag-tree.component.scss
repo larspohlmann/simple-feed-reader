@@ -122,8 +122,6 @@
 :host-context(.organising) .tag-child {
   --row-fs: var(--fs-base);
   --row-inset: 0px;
-
-  @include row.organise-placeholder-margin;
 }
 
 :host-context(.organising) .tag-group > .tagfeeds,

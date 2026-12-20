@@ -168,6 +168,8 @@
   --row-inset: 0px;
   --row-fs: var(--fs-base);
 
+  @include row.organise-placeholder-margin;
+
   gap: var(--space-2);
 }
 
@@ -226,8 +228,6 @@
 .organising .feedlist {
   --row-fs: var(--fs-base);
   --row-inset: 0px;
-
-  @include row.organise-placeholder-margin;
 }
 
 .organising .tags-head {

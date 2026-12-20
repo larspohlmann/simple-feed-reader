@@ -66,7 +66,7 @@ interface TagBranchView {
 })
 export class SidebarTagTreeComponent {
   protected readonly selectionQueryParams = selectionQueryParams;
-  protected readonly manage = inject(ManageActions);
+  private readonly manage = inject(ManageActions);
   private readonly tagActions = inject(TagActions);
   protected readonly rows = inject(SidebarRowActions);
   protected readonly tagSession = inject(TagDragSession);
@@ -85,7 +85,7 @@ export class SidebarTagTreeComponent {
   readonly feedDragEnded = output<void>();
 
   protected readonly activeTagId = computed(() => selectedTagIdOf(this.selection()));
-  protected readonly isFeedDrag = isFeedDrag;
+  readonly isFeedDrag = isFeedDrag;
 
   readonly tagGroups = computed<TagBranchView[]>(() => {
     const expanded = this.expanded();

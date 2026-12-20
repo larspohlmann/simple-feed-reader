@@ -139,7 +139,6 @@
           />
         </div>
         @if (tagsExpanded() || organising()) {
-          <!-- Drop lists stay top-level siblings, wrapped by plain divs: CDK breaks cross-list drops if nested. -->
           <app-sidebar-tag-tree
             [tagTree]="tagTree()"
             [selection]="selection()"

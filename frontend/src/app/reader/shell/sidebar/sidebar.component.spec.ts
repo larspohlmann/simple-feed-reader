@@ -12,7 +12,7 @@ import { PreferencesService } from '../../../core/preferences/preferences.servic
 import { SidebarCountsService } from '../../../core/preferences/sidebar-counts.service';
 import { RefreshService } from '../../state/refresh.service';
 import { RecommendationsService } from '../../state/recommendations.service';
-import { CdkDrag, CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { SidebarComponent } from './sidebar.component';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { DropData } from './sidebar-drops';
@@ -325,6 +325,8 @@ describe('SidebarComponent', () => {
 
     it('hands a feed dropped in a tag list to the sidebar', () => {
       const fixture = mount({ tagTree: [treeTag(10)] });
+      treeOf(fixture).toggle(10);
+      fixture.detectChanges();
       const container = { data: { kind: 'tag', tag: treeTag(10).tag } };
       const event = {
         previousContainer: container,
@@ -333,20 +335,28 @@ describe('SidebarComponent', () => {
         currentIndex: 2,
         item: { data: null },
       } as unknown as CdkDragDrop<DropData>;
-      treeOf(fixture).feedDropped.emit(event);
+      fixture.debugElement.query(By.css('.tagfeeds')).injector.get(CdkDropList).dropped.emit(event);
       expect(manageActions.reorderTagFeeds).toHaveBeenCalledWith(10, [1]);
     });
 
     it('shows the Feeds drop target while a feed drags out of a tag', () => {
       const fixture = mount({ tagTree: [treeTag(10)] });
+      treeOf(fixture).toggle(10);
+      fixture.detectChanges();
+      const feed = fixture.debugElement.query(By.css('.tagfeeds .feedrow')).injector.get(CdkDrag);
       expect(fixture.nativeElement.querySelector('.feedlist .dropzone-hint')).toBeNull();
 
-      treeOf(fixture).feedDragStarted.emit();
+      feed.started.emit({ source: feed, event: new MouseEvent('mousedown') });
       fixture.detectChanges();
       expect(fixture.componentInstance.dragging()).toBe(true);
       expect(fixture.nativeElement.querySelector('.feedlist .dropzone-hint')).not.toBeNull();
 
-      treeOf(fixture).feedDragEnded.emit();
+      feed.ended.emit({
+        source: feed,
+        distance: { x: 0, y: 0 },
+        dropPoint: { x: 0, y: 0 },
+        event: new MouseEvent('mouseup'),
+      });
       expect(fixture.componentInstance.dragging()).toBe(false);
     });
 
@@ -1673,7 +1683,7 @@ describe('SidebarComponent', () => {
 
     it('keeps tag drags out of the header drop lists', () => {
       const fixture = mountTree([node(root(1, 0))]);
-      expect(fixture.componentInstance.isFeedDrag({ data: root(2, 1) } as CdkDrag)).toBe(false);
+      expect(treeOf(fixture).isFeedDrag({ data: root(2, 1) } as CdkDrag)).toBe(false);
     });
   });
 
