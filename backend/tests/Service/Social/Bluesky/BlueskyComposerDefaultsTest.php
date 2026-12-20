@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Bluesky;
 
 use App\Service\Social\Bluesky\BlueskyComposerDefaults;
-use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
+use App\Service\Social\Media\MediaStaging;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
@@ -27,11 +28,39 @@ final class BlueskyComposerDefaultsTest extends TestCase
         ];
 
         foreach ($publications as $publication) {
-            self::assertEquals(
-                new ComposerDefaultsModel(300),
+            self::assertSame(
+                300,
                 (new BlueskyComposerDefaults())
-                    ->resolveDefaults($account, $publication, static fn (): ?SocialPostModel => null),
+                    ->resolveDefaults($account, $publication, static fn (): ?SocialPostModel => null)->maxCharacters,
             );
         }
+    }
+
+    public function testBlueskyOffersFourImagesOfTwoMegabytes(): void
+    {
+        $account = SocialApiWiring::blueskyAccount();
+
+        $defaults = (new BlueskyComposerDefaults())->resolveDefaults(
+            $account,
+            new PublicationModel(new PostDraftModel('')),
+            static fn (): ?SocialPostModel => null,
+        );
+
+        self::assertEquals(
+            new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 2_000_000, null, null, false),
+            $defaults->media,
+        );
+    }
+
+    public function testLinkPostsOfferNoMedia(): void
+    {
+        $account = SocialApiWiring::blueskyAccount();
+        $link = (new PublicationModel(new PostDraftModel('')))
+            ->withEmbed(new LinkEmbedModel('https://example.com', 'A title'));
+
+        $defaults = (new BlueskyComposerDefaults())
+            ->resolveDefaults($account, $link, static fn (): ?SocialPostModel => null);
+
+        self::assertNull($defaults->media);
     }
 }

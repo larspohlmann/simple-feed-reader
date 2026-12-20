@@ -22,10 +22,13 @@ final class SocialCachesTickSweepTest extends KernelTestCase
     public function testTheTickRunsThePruneAndReportsItsVerdict(): void
     {
         $pool = new PruneableCachePool();
-        self::getContainer()->set(PruneSocialCaches::class, new PruneSocialCaches($pool, $pool, new NullLogger()));
+        self::getContainer()->set(
+            PruneSocialCaches::class,
+            new PruneSocialCaches($pool, $pool, $pool, new NullLogger()),
+        );
 
         self::assertSame(RunVerdict::Worked, $this->sweep()->run(new \DateTimeImmutable('+1 minute')));
-        self::assertSame(2, $pool->prunes);
+        self::assertSame(3, $pool->prunes);
     }
 
     public function testAnIdleTickReportsNothingDue(): void

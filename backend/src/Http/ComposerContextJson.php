@@ -9,6 +9,7 @@ use App\Entity\SocialAccount;
 use App\Service\Social\Publishing\Model\CommunityModel;
 use App\Service\Social\Publishing\Model\ComposerContextModel;
 use App\Service\Social\Publishing\Model\LemmyPostFieldsModel;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Social\Model\PostPreviewModel;
 
 /**
@@ -22,6 +23,10 @@ use App\Service\Social\Social\Model\PostPreviewModel;
  *     minTitleCharacters: int, maxTitleCharacters: int
  * }
  * @phpstan-type LinkSubjectRow array{kind: 'link', card: LinkCardFields}
+ * @phpstan-type MediaLimitsRow array{
+ *     maxAttachments: int, mimeTypes: list<string>, maxBytes: int, maxPixels: int|null,
+ *     maxAltText: int|null, takesAnimatedGif: bool
+ * }
  */
 final class ComposerContextJson
 {
@@ -33,6 +38,7 @@ final class ComposerContextJson
      *     maxCharacters: int,
      *     visibility: string|null,
      *     lemmy: LemmyPostRow|null,
+     *     media: MediaLimitsRow|null,
      *     kind: 'reply'|'quote'|'link'|'post',
      *     text: string,
      *     subject: PostSubjectRow|LinkSubjectRow|null,
@@ -55,6 +61,7 @@ final class ComposerContextJson
             'lemmy' => null === $context->defaults->lemmyPost
                 ? null
                 : self::buildLemmyPostRow($context->defaults->lemmyPost),
+            'media' => null === $context->defaults->media ? null : self::buildMediaLimitsRow($context->defaults->media),
             'kind' => $context->kind->value,
             'text' => $context->text,
             'subject' => self::buildSubjectRow($context->subject),
@@ -85,6 +92,19 @@ final class ComposerContextJson
             'title' => $fields->title,
             'minTitleCharacters' => $fields->minTitleCharacters,
             'maxTitleCharacters' => $fields->maxTitleCharacters,
+        ];
+    }
+
+    /** @return MediaLimitsRow */
+    private static function buildMediaLimitsRow(MediaLimitsModel $limits): array
+    {
+        return [
+            'maxAttachments' => $limits->maxAttachments,
+            'mimeTypes' => $limits->mimeTypes,
+            'maxBytes' => $limits->maxBytes,
+            'maxPixels' => $limits->maxPixels,
+            'maxAltText' => $limits->maxAltText,
+            'takesAnimatedGif' => $limits->takesAnimatedGif,
         ];
     }
 

@@ -10,7 +10,7 @@ use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Social\Mastodon\MastodonAccountApi;
-use App\Service\Social\Mastodon\MastodonStatusLimit;
+use App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfigurationInterface;
 use App\Service\Social\Mastodon\Support\MastodonStatusAction;
 use App\Service\Social\Mastodon\Support\MastodonTextLength;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
@@ -36,7 +36,7 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
 
     public function __construct(
         private MastodonAccountApi $mastodon,
-        private MastodonStatusLimit $statusLimit,
+        private MastodonInstanceConfigurationInterface $instanceConfiguration,
         private MastodonContextReplies $replies,
     ) {
     }
@@ -78,7 +78,7 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
 
     private function guardLength(SocialAccount $account, string $contentWarning, string $statusText): void
     {
-        $maxCharacters = $this->statusLimit->findMaxCharacters($account);
+        $maxCharacters = $this->instanceConfiguration->readLimits($account)->declaredMaxCharacters;
         if (null === $maxCharacters) {
             return;
         }

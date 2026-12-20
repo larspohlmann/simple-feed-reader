@@ -130,6 +130,12 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 86400
 
+            # What a Mastodon instance takes in a post, per instance host (#2475): limits change rarely, and an instance
+            # that cannot be asked holds the defaults for the hour too.
+            social.mastodon_instance.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 3600
+
             # Images a user staged for a social post, until the post goes out or a day passes.
             social.staged_media.cache:
                 adapter: cache.adapter.filesystem
@@ -163,6 +169,8 @@ when@test:
                 social.bluesky_post_keys.cache:
                     adapter: cache.adapter.array
                 social.staged_media.cache:
+                    adapter: cache.adapter.array
+                social.mastodon_instance.cache:
                     adapter: cache.adapter.array
                 # An icon a previous run remembered would hide that this run stored none.
                 site_icon.cache:

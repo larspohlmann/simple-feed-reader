@@ -440,7 +440,9 @@ final class MastodonPostWriterTest extends TestCase
     {
         return new MastodonPostWriter(
             SocialApiWiring::mastodonAccountApi($http->client()),
-            SocialApiWiring::mastodonStatusLimit((new RoutedHttpClient([self::INSTANCE => $instance]))->client()),
+            SocialApiWiring::mastodonInstanceConfiguration(
+                (new RoutedHttpClient([self::INSTANCE => $instance]))->client(),
+            ),
             new MastodonContextReplies(SocialApiWiring::commentBodyRenderer()),
         );
     }

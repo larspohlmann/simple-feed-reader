@@ -18,11 +18,12 @@ final class PruneSocialCachesTest extends TestCase
     {
         $stagedMedia = new PruneableCachePool();
         $postKeys = new PruneableCachePool();
+        $instances = new PruneableCachePool();
 
-        $verdict = new PruneSocialCaches($stagedMedia, $postKeys, new NullLogger())();
+        $verdict = new PruneSocialCaches($stagedMedia, $postKeys, $instances, new NullLogger())();
 
         self::assertSame(RunVerdict::Worked, $verdict);
-        self::assertSame([1, 1], [$stagedMedia->prunes, $postKeys->prunes]);
+        self::assertSame([1, 1, 1], [$stagedMedia->prunes, $postKeys->prunes, $instances->prunes]);
     }
 
     public function testAPoolThatFailsToPruneFailsTheRunButTheOthersAreStillPruned(): void
@@ -33,7 +34,9 @@ final class PruneSocialCachesTest extends TestCase
         $logger->expects($this->once())->method('warning')
             ->with($this->anything(), ['pool' => 'social.staged_media.cache']);
 
-        $verdict = new PruneSocialCaches(new PruneableCachePool(prunesCleanly: false), $healthy, $logger)();
+        $failing = new PruneableCachePool(prunesCleanly: false);
+
+        $verdict = new PruneSocialCaches($failing, $healthy, new PruneableCachePool(), $logger)();
 
         self::assertSame(RunVerdict::Failed, $verdict);
         self::assertSame(1, $healthy->prunes);
@@ -42,6 +45,7 @@ final class PruneSocialCachesTest extends TestCase
     public function testPoolsThatCannotBePrunedAreLeftAlone(): void
     {
         self::assertSame(RunVerdict::NothingDue, new PruneSocialCaches(
+            new ArrayAdapter(),
             new ArrayAdapter(),
             new ArrayAdapter(),
             new NullLogger(),

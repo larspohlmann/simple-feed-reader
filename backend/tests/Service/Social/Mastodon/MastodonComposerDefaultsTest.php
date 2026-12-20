@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Mastodon;
 
 use App\Service\Social\Mastodon\MastodonComposerDefaults;
+use App\Service\Social\Media\MediaStaging;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -37,7 +39,8 @@ final class MastodonComposerDefaultsTest extends TestCase
         );
 
         self::assertEquals(
-            new ComposerDefaultsModel(1000, 'private', ['@ann@hachyderm.io', '@gargron@mastodon.social']),
+            (new ComposerDefaultsModel(1000, 'private', ['@ann@hachyderm.io', '@gargron@mastodon.social']))
+                ->withMedia(self::fallbackMedia()),
             $defaults,
         );
     }
@@ -71,7 +74,7 @@ final class MastodonComposerDefaultsTest extends TestCase
         $defaults = $this->defaults($http)
             ->resolveDefaults($target->account, self::replyTo($target), static fn (): SocialPostModel => $target);
 
-        self::assertEquals(new ComposerDefaultsModel(500, 'public', []), $defaults);
+        self::assertEquals((new ComposerDefaultsModel(500, 'public', []))->withMedia(self::fallbackMedia()), $defaults);
     }
 
     public function testAStandalonePostStartsFromTheAccountsPrivacyAndTheInstanceLimit(): void
@@ -79,7 +82,10 @@ final class MastodonComposerDefaultsTest extends TestCase
         $defaults = $this->defaults($this->answering(500, 'unlisted'))
             ->resolveDefaults(SocialAccounts::mastodon(), self::standalone(), self::noThreadStarter());
 
-        self::assertEquals(new ComposerDefaultsModel(500, 'unlisted', []), $defaults);
+        self::assertEquals(
+            (new ComposerDefaultsModel(500, 'unlisted', []))->withMedia(self::fallbackMedia()),
+            $defaults,
+        );
     }
 
     public function testAStandalonePostFallsBackToMastodonsDefaultsWhenNeitherCallAnswers(): void
@@ -92,7 +98,7 @@ final class MastodonComposerDefaultsTest extends TestCase
         $defaults = $this->defaults($http)
             ->resolveDefaults(SocialAccounts::mastodon(), self::standalone(), self::noThreadStarter());
 
-        self::assertEquals(new ComposerDefaultsModel(500, 'public', []), $defaults);
+        self::assertEquals((new ComposerDefaultsModel(500, 'public', []))->withMedia(self::fallbackMedia()), $defaults);
     }
 
     public function testAQuoteTakesTheStricterVisibilityAndMentionsNoOne(): void
@@ -116,6 +122,50 @@ final class MastodonComposerDefaultsTest extends TestCase
         self::assertEquals(new ComposerDefaultsModel(475, 'unlisted', []), $defaults);
     }
 
+    public function testTheInstancesMediaLimitsAreOffered(): void
+    {
+        $http = new RoutedHttpClient([
+            self::INSTANCE => new MockResponse(json_encode(['configuration' => [
+                'statuses' => ['max_characters' => 500, 'max_media_attachments' => 6],
+                'media_attachments' => ['image_size_limit' => 10_485_760, 'description_limit' => 10_000],
+            ]], \JSON_THROW_ON_ERROR)),
+            self::OWN_ACCOUNT => new MockResponse('{}'),
+        ]);
+
+        $defaults = $this->defaults($http)
+            ->resolveDefaults(SocialAccounts::mastodon(), self::standalone(), self::noThreadStarter());
+
+        self::assertEquals(
+            new MediaLimitsModel(6, MediaStaging::ACCEPTED_TYPES, 10_485_760, 33_177_600, 10_000, true),
+            $defaults->media,
+        );
+    }
+
+    public function testMastodonQuotesOfferNoMedia(): void
+    {
+        $quote = self::standalone()->withEmbed(new QuotedPostEmbedModel(self::post(new PostContextModel())));
+
+        $defaults = $this->defaults($this->answering(500, 'public'))
+            ->resolveDefaults(SocialAccounts::mastodon(), $quote, self::noThreadStarter());
+
+        self::assertNull($defaults->media);
+    }
+
+    public function testLinkPostsOfferNoMedia(): void
+    {
+        $link = self::standalone()->withEmbed(new LinkEmbedModel('https://example.com', 'A title'));
+
+        $defaults = $this->defaults($this->answering(500, 'public'))
+            ->resolveDefaults(SocialAccounts::mastodon(), $link, self::noThreadStarter());
+
+        self::assertNull($defaults->media);
+    }
+
+    private static function fallbackMedia(): MediaLimitsModel
+    {
+        return new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 16_777_216, 33_177_600, 1500, true);
+    }
+
     private function answering(int $maxCharacters, string $privacy): RoutedHttpClient
     {
         return new RoutedHttpClient([
@@ -135,7 +185,7 @@ final class MastodonComposerDefaultsTest extends TestCase
         return new MastodonComposerDefaults(
             SocialApiWiring::mastodonAccountApi($http->client()),
             SocialApiWiring::mastodonApiClient($http->client()),
-            SocialApiWiring::mastodonStatusLimit($http->client()),
+            SocialApiWiring::mastodonInstanceConfiguration($http->client()),
         );
     }
 

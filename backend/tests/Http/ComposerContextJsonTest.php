@@ -12,6 +12,7 @@ use App\Service\Social\Publishing\Model\ComposerContextModel;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
 use App\Service\Social\Publishing\Model\ComposerKind;
 use App\Service\Social\Publishing\Model\LemmyPostFieldsModel;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Social\Model\PostPreviewModel;
 use App\Tests\Support\SocialAccounts;
 use PHPUnit\Framework\TestCase;
@@ -72,5 +73,34 @@ final class ComposerContextJsonTest extends TestCase
 
         self::assertArrayHasKey('subject', $row);
         self::assertNull($row['subject']);
+    }
+
+    public function testMediaLimitsAreCarried(): void
+    {
+        $media = new MediaLimitsModel(4, ['image/png'], 2_000_000, null, 1500, true);
+
+        $row = ComposerContextJson::from(
+            self::context((new ComposerDefaultsModel(300))->withMedia($media), self::card()),
+        );
+
+        self::assertSame(
+            [
+                'maxAttachments' => 4,
+                'mimeTypes' => ['image/png'],
+                'maxBytes' => 2_000_000,
+                'maxPixels' => null,
+                'maxAltText' => 1500,
+                'takesAnimatedGif' => true,
+            ],
+            $row['media'],
+        );
+    }
+
+    public function testAContextWithoutMediaSendsNull(): void
+    {
+        $row = ComposerContextJson::from(self::context(new ComposerDefaultsModel(300), self::card()));
+
+        self::assertArrayHasKey('media', $row);
+        self::assertNull($row['media']);
     }
 }
