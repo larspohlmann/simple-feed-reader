@@ -626,8 +626,8 @@ describe('OfflineSectionComponent', () => {
     expect(wipe.mock.invocationCallOrder[0]).toBeLessThan(requestPass.mock.invocationCallOrder[0]);
   });
 
-  it('is listed in the settings sections after preferences', () => {
-    const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    expect(paths[paths.indexOf('preferences') + 1]).toBe('offline');
+  it('leads the Configure group of the settings sections', () => {
+    const configure = SETTINGS_SECTIONS.filter((section) => section.group === 'configure');
+    expect(configure[0].path).toBe('offline');
   });
 });
