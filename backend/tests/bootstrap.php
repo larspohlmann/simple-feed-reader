@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Doctrine\EntryParentIndex;
 use App\Doctrine\EntrySearchIndex;
+use App\Doctrine\EntryStateMarkIndexes;
 use App\Tests\Support\WorkerIsolation;
 use Symfony\Component\Dotenv\Dotenv;
 
@@ -92,7 +93,12 @@ foreach ($commands as $command) {
 // schema:create builds only what the ORM maps; SQLite's search index and triggers are DDL of their own.
 if ($sqlitePath !== null) {
     $sqlite = new PDO('sqlite:' . $sqlitePath);
-    foreach ([...EntrySearchIndex::install(), ...EntryParentIndex::installPartial()] as $statement) {
+    $sqliteOnlyDdl = [
+        ...EntrySearchIndex::install(),
+        ...EntryParentIndex::installPartial(),
+        ...EntryStateMarkIndexes::installPartial(),
+    ];
+    foreach ($sqliteOnlyDdl as $statement) {
         $sqlite->exec($statement);
     }
 }

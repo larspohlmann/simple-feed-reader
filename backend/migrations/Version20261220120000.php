@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace DoctrineMigrations;
 
+use App\Doctrine\EntryStateMarkIndexes;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
@@ -13,10 +16,7 @@ final class Version20261220120000 extends AbstractMigration
 {
     private const array FLAGS = ['is_favorite', 'is_kept'];
     private const array DATES = ['favorited_at', 'kept_at'];
-    private const array INDEXES = [
-        'idx_entry_state_user_favorited_at' => 'favorited_at',
-        'idx_entry_state_user_kept_at' => 'kept_at',
-    ];
+    private const array INDEXES = EntryStateMarkIndexes::COLUMNS;
 
     public function getDescription(): string
     {
@@ -106,8 +106,10 @@ final class Version20261220120000 extends AbstractMigration
 
             return;
         }
-        foreach ($missing as $index) {
-            $this->addSql(\sprintf('CREATE INDEX %s ON entry_state (user_id, %s)', $index, self::INDEXES[$index]));
+        if ([] !== $missing) {
+            foreach (EntryStateMarkIndexes::installPartial() as $statement) {
+                $this->addSql($statement);
+            }
         }
     }
 
@@ -211,8 +213,8 @@ final class Version20261220120000 extends AbstractMigration
         $table = $this->connection->createSchemaManager()->introspectTable('entry_state');
 
         return [
-            ...array_map(static fn ($column): string => $column->getName(), $table->getColumns()),
-            ...array_map(static fn ($index): string => $index->getName(), $table->getIndexes()),
+            ...array_map(static fn (Column $column): string => $column->getName(), $table->getColumns()),
+            ...array_values(array_map(static fn (Index $index): string => $index->getName(), $table->getIndexes())),
         ];
     }
 
