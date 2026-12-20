@@ -35,6 +35,9 @@ const SECTION_ONLY = {
   includeInSavedSearches: false,
   includeInTrending: false,
 };
+// The demo keeps following Merrymac Farm Sanctuary: its animal videos are the tour's video
+// scene, and a profile feed reads Bluesky's public RSS with no account connected.
+const KEPT_FEEDS = ['did:plc:3wbxxy4t56aho7wihhkflwjz'];
 const UNPICKED_FEEDS = 8;
 const UNPICKED_COLLECTIONS = 2;
 
@@ -96,6 +99,7 @@ async function teardown() {
   const { json: subscriptions } = await api('GET', '/api/subscriptions');
   const subscriptionIds = subscriptions.subscriptions
     .filter((subscription) => subscription.social?.network === network)
+    .filter((subscription) => !KEPT_FEEDS.some((kept) => subscription.feedUrl.includes(kept)))
     .map((subscription) => subscription.id);
   if (subscriptionIds.length > 0) {
     const removed = await api('POST', '/api/subscriptions/bulk-unsubscribe', { subscriptionIds });

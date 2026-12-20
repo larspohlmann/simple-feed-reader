@@ -99,8 +99,9 @@ and pass through `frame.mjs`, which wraps them in a phone frame with a transpare
 
 The homepage's phone tour (`docs/homepage/tour-*`) is recorded by `tour.mjs`, both themes in one
 run; it borrows and returns the podcasts and the Trending feeds itself, and waits until Trending
-is above its floor. Its video scene needs a connected network whose followed accounts have posted
-a video (run `social-setup.mjs` first):
+is above its floor. Its video scene needs a followed account that has posted a video without a link. The demo
+keeps Merrymac Farm Sanctuary on Bluesky for that, through every teardown; run `social-setup.mjs`
+first all the same, as other hosts' videos may refuse a headless browser (sfba.social does):
 
 ```bash
 node --env-file=.env.screenshots scripts/screenshots/tour.mjs          # or: … tour.mjs light
