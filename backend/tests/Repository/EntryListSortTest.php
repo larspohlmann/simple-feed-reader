@@ -67,6 +67,34 @@ final class EntryListSortTest extends TestCase
         self::assertSame('es.keptAt', EntryListSort::KeptAt->orderColumn());
     }
 
+    public function testTheLikedViewSortsByItsNewestLike(): void
+    {
+        $latestLikeAt = new \DateTimeImmutable('2026-11-09T14:00:00Z');
+        $row = $this->row(latestLikeAt: $latestLikeAt);
+
+        self::assertSame(EntryListSort::LikedAt, EntryListSort::forView(EntryView::Liked));
+        self::assertSame($latestLikeAt, EntryListSort::LikedAt->requireInstant($row));
+        self::assertStringStartsWith('LATEST_INSTANT(es.likedAt, (SELECT MAX(', EntryListSort::LikedAt->orderColumn());
+    }
+
+    public function testTheLikedSortRejectsARowWithoutItsLikeInstant(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        EntryListSort::LikedAt->requireInstant($this->row());
+    }
+
+    public function testOnlyTheLikedSortIsComputed(): void
+    {
+        self::assertSame(
+            [EntryListSort::LikedAt],
+            array_values(array_filter(
+                EntryListSort::cases(),
+                static fn (EntryListSort $sort): bool => $sort->isComputed(),
+            )),
+        );
+    }
+
     public function testTheViewedSortRejectsARowThatWasNeverViewed(): void
     {
         $this->expectException(\LogicException::class);
@@ -86,6 +114,7 @@ final class EntryListSortTest extends TestCase
         ?\DateTimeImmutable $sharedAt = null,
         ?\DateTimeImmutable $favoritedAt = null,
         ?\DateTimeImmutable $keptAt = null,
+        ?\DateTimeImmutable $latestLikeAt = null,
     ): EntryListRow {
         $publishedAt = new \DateTimeImmutable('2026-07-01T00:00:00Z');
 
@@ -106,6 +135,7 @@ final class EntryListSortTest extends TestCase
                 isLiked: false,
                 viewedAt: $viewedAt,
                 sharedAt: $sharedAt,
+                latestLikeAt: $latestLikeAt,
             ),
             markedReadUntil: null,
         );

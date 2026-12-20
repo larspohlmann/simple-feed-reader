@@ -46,9 +46,22 @@ final readonly class EntryListRowHydrator
                 isLiked: (bool) ($row['esLiked'] ?? false),
                 viewedAt: $row['esViewedAt'] instanceof \DateTimeImmutable ? $row['esViewedAt'] : null,
                 sharedAt: $row['eshSharedAt'] instanceof \DateTimeImmutable ? $row['eshSharedAt'] : null,
+                latestLikeAt: $this->rowSortInstant($row),
             ),
             markedReadUntil: $markedReadUntil,
         );
+    }
+
+    /**
+     * A computed sort's instant: a custom DQL function's result reaches PHP as the engine's datetime string.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    private function rowSortInstant(array $row): ?\DateTimeImmutable
+    {
+        $sortInstant = $row[EntryListSort::SORT_INSTANT] ?? null;
+
+        return \is_string($sortInstant) ? NaiveUtc::parse($sortInstant) : null;
     }
 
     private static function toInt(mixed $value): int

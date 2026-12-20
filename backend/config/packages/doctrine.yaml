@@ -26,6 +26,8 @@ doctrine:
                 SEARCH_FOLD: App\Doctrine\SearchFoldFunction
             numeric_functions:
                 SEARCH_INDEX_MATCHES: App\Doctrine\SearchIndexMatchFunction
+            datetime_functions:
+                LATEST_INSTANT: App\Doctrine\LatestInstantFunction
         mappings:
             App:
                 type: attribute
