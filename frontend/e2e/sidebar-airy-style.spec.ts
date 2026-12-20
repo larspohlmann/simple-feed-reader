@@ -173,7 +173,7 @@ test.describe('the airy sidebar on a desktop', () => {
 
     await page.locator('.account > button[aria-haspopup="menu"]').click();
     await page.getByRole('menuitem', { name: 'Settings' }).click();
-    await page.getByRole('link', { name: 'Preferences' }).first().click();
+    await page.getByRole('link', { name: 'Appearance' }).first().click();
     await page
       .getByRole('group', { name: 'Sidebar style' })
       .getByRole('button', { name: 'Airy' })
