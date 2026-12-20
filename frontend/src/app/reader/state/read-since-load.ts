@@ -27,4 +27,8 @@ export class ReadSinceLoad {
   forget(knownWhenSent: ReadonlySet<number>): void {
     this.readIds.update((read) => new Set([...read].filter((id) => !knownWhenSent.has(id))));
   }
+
+  forgetWhere(predicate: (entryId: number) => boolean): void {
+    this.readIds.update((read) => new Set([...read].filter((id) => !predicate(id))));
+  }
 }
