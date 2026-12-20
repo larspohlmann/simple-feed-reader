@@ -391,6 +391,30 @@ final class GuardedImageDownloaderTest extends TestCase
         }
     }
 
+    public function testDownloadUpToTakesABodyAboveTheStoredImageCapButWithinItsOwn(): void
+    {
+        $client = new MockHttpClient(new MockResponse(
+            str_repeat('x', GuardedImageDownloader::MAX_BYTES + 1),
+            ['response_headers' => ['content-type' => ['image/png']]],
+        ));
+
+        $image = $this->downloader($client)->downloadUpTo(self::IMAGE_URL, 20_000_000);
+
+        self::assertSame(GuardedImageDownloader::MAX_BYTES + 1, \strlen($image->bytes));
+    }
+
+    public function testDownloadUpToRejectsABodyAboveItsOwnCap(): void
+    {
+        $client = new MockHttpClient(new MockResponse(
+            str_repeat('x', 10_001),
+            ['response_headers' => ['content-type' => ['image/png']]],
+        ));
+
+        $this->expectException(GuardedImageRejectedException::class);
+        $this->expectExceptionMessage('Image exceeded 10000 bytes.');
+        $this->downloader($client)->downloadUpTo(self::IMAGE_URL, 10_000);
+    }
+
     public function testARejectedDownloadCarriesNoErrorCode(): void
     {
         $client = new MockHttpClient(static function (): never {

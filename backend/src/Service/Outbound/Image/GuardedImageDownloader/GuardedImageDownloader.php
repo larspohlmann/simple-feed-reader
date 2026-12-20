@@ -53,15 +53,24 @@ final readonly class GuardedImageDownloader implements GuardedImageDownloaderInt
 
     public function download(string $imageUrl): DownloadedImageModel
     {
+        return $this->downloadUpTo($imageUrl, self::MAX_BYTES);
+    }
+
+    public function downloadUpTo(string $imageUrl, int $maxBytes): DownloadedImageModel
+    {
         try {
-            $landed = $this->redirects->follow($imageUrl, $this->options(), new RedirectBudget(self::MAX_REDIRECTS));
+            $landed = $this->redirects->follow(
+                $imageUrl,
+                $this->options($maxBytes),
+                new RedirectBudget(self::MAX_REDIRECTS),
+            );
             [$bytes, $contentType] = $this->readSuccessfulResponse($landed);
         } catch (FetchException | TransportExceptionInterface $exception) {
             throw $this->asDownloadFailure($exception);
         }
 
         $this->assertNotEmpty($bytes);
-        $this->assertWithinSizeCap($bytes);
+        $this->assertWithinSizeCap($bytes, $maxBytes);
 
         return new DownloadedImageModel($imageUrl, $bytes, $contentType);
     }
@@ -88,16 +97,20 @@ final readonly class GuardedImageDownloader implements GuardedImageDownloaderInt
     }
 
     /** @return array<string, mixed> */
-    private function options(): array
+    private function options(int $maxBytes): array
     {
+        $wireCap = max($maxBytes, ResponseSizeLimit::Download->bytes());
+
         return [
             'timeout' => self::TIMEOUT_SECONDS,
             'max_duration' => self::TIMEOUT_SECONDS,
             // No transparent compression, so the wire cap also bounds the buffered body: a compressed response
             // would otherwise decompress unbounded before the size check runs.
             'headers' => ['Accept-Encoding' => 'identity', 'User-Agent' => $this->userAgent],
-            'on_progress' => static function (int $downloaded): void {
-                ResponseTooLargeException::throwIfExceeded(ResponseSizeLimit::Download, $downloaded);
+            'on_progress' => static function (int $downloaded) use ($wireCap): void {
+                if ($downloaded > $wireCap) {
+                    throw new ResponseTooLargeException('the response is larger than ' . $wireCap . ' bytes');
+                }
             },
         ];
     }
@@ -141,10 +154,10 @@ final readonly class GuardedImageDownloader implements GuardedImageDownloaderInt
         }
     }
 
-    private function assertWithinSizeCap(string $bytes): void
+    private function assertWithinSizeCap(string $bytes, int $maxBytes): void
     {
-        if (\strlen($bytes) > self::MAX_BYTES) {
-            throw new GuardedImageRejectedException('Image exceeded ' . self::MAX_BYTES . ' bytes.');
+        if (\strlen($bytes) > $maxBytes) {
+            throw new GuardedImageRejectedException('Image exceeded ' . $maxBytes . ' bytes.');
         }
     }
 
