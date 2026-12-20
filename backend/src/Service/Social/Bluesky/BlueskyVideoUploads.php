@@ -15,7 +15,6 @@ use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use Symfony\Component\Clock\ClockInterface;
-use Symfony\Component\HttpFoundation\Response;
 
 /** Uploads an animated GIF to Bluesky's video service, which turns it into the video blob a post embeds. */
 final readonly class BlueskyVideoUploads
@@ -27,10 +26,16 @@ final readonly class BlueskyVideoUploads
     private const int KEEP_SECONDS = 1800;
     private const int MAX_POLLS = 60;
     private const int SECONDS_BETWEEN_POLLS = 1;
-    private const string ALREADY_EXISTS = 'already_exists';
     private const string JOB_FAILED = 'JOB_STATE_FAILED';
     private const array LIMIT_ERRORS = ['DailyLimitExceeded', 'TooManyOpenUploads'];
-    private const array REFUSAL_ERRORS = ['UploadForbidden', 'VideoTooLarge', 'UnsupportedContentType'];
+    private const array REFUSAL_ERRORS = [
+        'UploadForbidden',
+        'VideoTooLarge',
+        'UnsupportedContentType',
+        'BadAspectRatio',
+        'VideoTooLong',
+        'UploadFailed',
+    ];
 
     public function __construct(
         private BlueskySessions $sessions,
@@ -64,11 +69,15 @@ final readonly class BlueskyVideoUploads
         $job = $this->uploads->ensureUploaded(
             $account,
             $gif->uploadKey() . "\nvideo-job",
-            fn (): array => ['jobId' => $this->sendInParts($token, $gif)],
+            fn (): array => ['jobId' => $this->sendGifInParts($token, $gif)],
             self::KEEP_SECONDS,
         );
 
-        return $this->pollBlob($token, \is_string($job['jobId'] ?? null) ? $job['jobId'] : '');
+        $jobId = $job['jobId'] ?? null;
+
+        return \is_string($jobId)
+            ? $this->pollBlob($token, $jobId)
+            : throw new SocialNetworkUnreachableException('Bluesky started no video job.');
     }
 
     private function fetchServiceToken(SocialAccount $account): string
@@ -85,7 +94,7 @@ final readonly class BlueskyVideoUploads
             ?? throw new SocialNetworkUnreachableException('Bluesky gave no token for its video service.');
     }
 
-    private function sendInParts(string $token, MediaAttachmentModel $gif): string
+    private function sendGifInParts(string $token, MediaAttachmentModel $gif): string
     {
         $start = $this->askVideoService($token, ApiRequestModel::postJson(self::VIDEO_XRPC . 'startUpload', [
             'sizeBytes' => \strlen($gif->media->bytes),
@@ -94,11 +103,7 @@ final readonly class BlueskyVideoUploads
             'width' => $gif->media->width,
             'height' => $gif->media->height,
         ]));
-        $existing = self::findExistingJob($start);
-        if (null !== $existing) {
-            return $existing;
-        }
-        $job = self::requireAccepted($start);
+        $job = JsonNodeModel::fromValue(self::requireAccepted($start));
         $jobId = $job->string('jobId') ?? throw new SocialNetworkUnreachableException('Bluesky started no video job.');
         $partSize = max(1, $job->int('partSizeBytes') ?? \strlen($gif->media->bytes));
         $partCount = $job->int('partCount') ?? 1;
@@ -112,19 +117,17 @@ final readonly class BlueskyVideoUploads
             )));
         }
 
-        return $this->finish($token, $jobId);
+        return $this->finishUpload($token, $jobId);
     }
 
-    private function finish(string $token, string $jobId): string
+    private function finishUpload(string $token, string $jobId): string
     {
         $answer = $this->askVideoService(
             $token,
             ApiRequestModel::postJson(self::VIDEO_XRPC . 'finishUpload', ['jobId' => $jobId]),
         );
 
-        return self::findExistingJob($answer)
-            ?? self::requireAccepted($answer)->string('completedJobId')
-            ?? $jobId;
+        return JsonNodeModel::fromValue(self::requireAccepted($answer))->string('completedJobId') ?? $jobId;
     }
 
     /**
@@ -157,12 +160,13 @@ final readonly class BlueskyVideoUploads
     private function findFinishedBlob(string $token, string $url): ?array
     {
         $answer = $this->askVideoService($token, ApiRequestModel::get($url));
-        $status = self::requireAccepted($answer)->node('jobStatus');
-        $jobStatus = $answer->json()['jobStatus'] ?? null;
+        $body = self::requireAccepted($answer);
+        $jobStatus = $body['jobStatus'] ?? null;
         $blob = \is_array($jobStatus) ? ($jobStatus['blob'] ?? null) : null;
         if (\is_array($blob)) {
             return array_filter($blob, \is_string(...), ARRAY_FILTER_USE_KEY);
         }
+        $status = JsonNodeModel::fromValue($jobStatus);
         if (self::JOB_FAILED === $status->string('state') || null !== $status->string('error')) {
             throw new BlueskyVideoRefusedException(
                 $status->string('message') ?? 'Bluesky could not make a video of this GIF.',
@@ -177,18 +181,11 @@ final readonly class BlueskyVideoUploads
         return $this->bluesky->answer($request->withHeaders(['Authorization' => 'Bearer ' . $token]));
     }
 
-    private static function findExistingJob(ApiResponseModel $answer): ?string
+    /** @return array<mixed> */
+    private static function requireAccepted(ApiResponseModel $answer): array
     {
-        $body = JsonNodeModel::fromValue($answer->json());
-
-        return Response::HTTP_CONFLICT === $answer->status && self::ALREADY_EXISTS === $body->string('error')
-            ? $body->string('jobId') ?? $body->node('jobStatus')->string('jobId')
-            : null;
-    }
-
-    private static function requireAccepted(ApiResponseModel $answer): JsonNodeModel
-    {
-        $body = JsonNodeModel::fromValue($answer->json());
+        $json = $answer->json();
+        $body = JsonNodeModel::fromValue($json);
         $error = $body->string('error');
         if (\in_array($error, self::LIMIT_ERRORS, true)) {
             throw new BlueskyVideoLimitReachedException(
@@ -200,6 +197,6 @@ final readonly class BlueskyVideoUploads
         }
         BlueskyApiClient::accepted($answer);
 
-        return $body;
+        return $json;
     }
 }

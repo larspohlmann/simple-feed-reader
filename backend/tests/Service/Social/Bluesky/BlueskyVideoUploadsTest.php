@@ -15,6 +15,7 @@ use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialApiWiring;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
@@ -84,19 +85,61 @@ final class BlueskyVideoUploadsTest extends TestCase
 
     public function testAlreadyExistsStillYieldsTheBlob(): void
     {
-        $http = $this->videoService(
-            [self::completed()],
-            new MockResponse(
-                json_encode(['error' => 'already_exists', 'jobId' => 'job-1'], \JSON_THROW_ON_ERROR),
-                ['http_code' => Response::HTTP_CONFLICT],
-            ),
-        );
+        $existing = self::json(['jobStatus' => [
+            'jobId' => 'job-1',
+            'state' => 'JOB_STATE_FAILED',
+            'error' => 'already_exists',
+            'message' => 'Video already exists',
+            'blob' => self::BLOB,
+        ]]);
+        $http = $this->videoService([$existing]);
 
         $blob = $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
 
         self::assertSame(self::BLOB, $blob);
-        self::assertSame(0, $this->countRequests($http, self::FINISH));
         self::assertSame(1, $this->countRequests($http, self::STATUS));
+    }
+
+    public function testADifferentCompletedJobIsPolledInstead(): void
+    {
+        $http = RoutedHttpClient::answering(static fn (string $method, string $url): MockResponse => match (true) {
+            str_ends_with($url, 'createSession') => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            str_contains($url, 'getServiceAuth') => self::json(['token' => 'service-token']),
+            str_ends_with($url, 'startUpload') => self::json(
+                ['jobId' => 'job-1', 'partSizeBytes' => 100, 'partCount' => 1],
+            ),
+            str_contains($url, 'uploadPart') => self::json([]),
+            str_ends_with($url, 'finishUpload') => self::json(['completedJobId' => 'job-0']),
+            str_ends_with($url, 'getJobStatus?jobId=job-0') => self::completed(),
+            default => self::fail('Unrouted request: ' . $method . ' ' . $url),
+        });
+
+        self::assertSame(self::BLOB, $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a')));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function refusalsNoRetryCanFix(): iterable
+    {
+        yield 'start: aspect ratio' => ['startUpload', 'BadAspectRatio'];
+        yield 'start: too long' => ['startUpload', 'VideoTooLong'];
+        yield 'finish: upload failed' => ['finishUpload', 'UploadFailed'];
+    }
+
+    #[DataProvider('refusalsNoRetryCanFix')]
+    public function testARefusalNoRetryCanFixCarriesBlueskysMessage(string $step, string $error): void
+    {
+        $refusal = new MockResponse(
+            json_encode(['error' => $error, 'message' => 'Bluesky says no'], \JSON_THROW_ON_ERROR),
+            ['http_code' => Response::HTTP_BAD_REQUEST],
+        );
+        $http = 'startUpload' === $step ? $this->videoService([], $refusal) : $this->videoService([], null, $refusal);
+
+        try {
+            $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+            self::fail('The upload must be refused.');
+        } catch (BlueskyVideoRefusedException $exception) {
+            self::assertSame('Bluesky says no', $exception->getMessage());
+        }
     }
 
     public function testTheDailyLimitIsItsOwnProblem(): void
@@ -172,13 +215,17 @@ final class BlueskyVideoUploadsTest extends TestCase
     /**
      * @param list<MockResponse> $statuses answered in turn to getJobStatus
      * @param MockResponse|null $start answer to startUpload; a two-part job when null
+     * @param MockResponse|null $finish answer to finishUpload
      */
-    private function videoService(array $statuses, ?MockResponse $start = null): RoutedHttpClient
-    {
+    private function videoService(
+        array $statuses,
+        ?MockResponse $start = null,
+        ?MockResponse $finish = null,
+    ): RoutedHttpClient {
         $polled = 0;
 
         return RoutedHttpClient::answering(
-            function (string $method, string $url) use ($statuses, $start, &$polled): MockResponse {
+            function (string $method, string $url) use ($statuses, $start, $finish, &$polled): MockResponse {
                 $line = $method . ' ' . $url;
 
                 return match (true) {
@@ -188,7 +235,7 @@ final class BlueskyVideoUploadsTest extends TestCase
                         ['jobId' => 'job-1', 'partSizeBytes' => 10, 'partCount' => 2],
                     ),
                     str_contains($line, 'uploadPart') => self::json([]),
-                    self::FINISH === $line => self::json(['completedJobId' => 'job-1']),
+                    self::FINISH === $line => $finish ?? self::json(['completedJobId' => 'job-1']),
                     self::STATUS === $line => $statuses[$polled++] ?? self::processing(),
                     default => self::fail('Unrouted request: ' . $line),
                 };
