@@ -346,7 +346,7 @@
       "setUpAi": "KI einrichten",
       "guide": {
         "title": "Empfehlungen einstellen",
-        "step1": "Das sind die Einstellungen oberhalb. Sie erscheinen, weil die aktive KI-Verbindung bereit ist und ein Modell gewählt hat.",
+        "step1": "Das sind die Einstellungen oben. Sie erscheinen, weil die aktive KI-Verbindung bereit ist und ein Modell gewählt ist.",
         "step2": "Wähle auf der KI-Seite mit „Modell ändern“ ein leistungsfähiges Modell. qwen3.7-flash ist eine gute Voreinstellung — es bietet ein starkes Verhältnis von Qualität zu Preis.",
         "step3": "Wähle einen Zeitplan für „Für dich“ oder belasse es bei „Nur manuell“. Ein Zeitplan braucht den Hintergrund-Worker oder den Wartungs-Cron.",
         "step4": "Optional: Öffne die „Experteneinstellungen“, um Historien-Limits, Artikel- und Auswahl-Grenzen sowie den Leitprompt anzupassen.",
