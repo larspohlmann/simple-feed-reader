@@ -11,6 +11,7 @@ use App\Service\Operations\Worker\CleanUpEntries;
 use App\Service\Operations\Worker\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\PollSocialNotifications;
+use App\Service\Operations\Worker\PruneSocialCaches;
 use App\Service\Operations\Worker\PurgeFailedMessages;
 use App\Service\Operations\Worker\RebuildDueTrendingStories;
 use App\Service\Operations\Worker\RebuildListPages;
@@ -55,6 +56,7 @@ final readonly class ScheduledPlannedTasks
             RunDueStoryAiTasks::class => PlannedTask::StoryAi,
             RefreshPlannerStatistics::class => PlannedTask::PlannerStatistics,
             RebuildListPages::class => PlannedTask::ListPages,
+            PruneSocialCaches::class => PlannedTask::SocialCachePrune,
             PurgeFailedMessages::class => PlannedTask::FailedMessagePurge,
             CleanUpEntries::class => PlannedTask::EntryCleanup,
             default => null,

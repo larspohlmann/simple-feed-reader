@@ -39,6 +39,31 @@ export interface ComposerContextDto {
   text: string;
   subject: ComposerSubjectDto | null;
   lemmy: LemmyPostFieldsDto | null;
+  media: MediaLimitsDto | null;
+}
+
+export interface MediaLimitsDto {
+  maxAttachments: number;
+  mimeTypes: string[];
+  maxBytes: number;
+  maxPixels: number | null;
+  maxAltText: number | null;
+  takesAnimatedGif: boolean;
+}
+
+export interface StagedMediaDto {
+  id: string;
+  mediaType: 'image';
+  mimeType: string;
+  width: number;
+  height: number;
+  animated: boolean;
+  preview: string;
+}
+
+export interface MediaReferenceDto {
+  id: string;
+  altText: string;
 }
 
 /** What a Lemmy post chooses from: the communities it may go to and the title it starts with. */
@@ -62,6 +87,7 @@ export interface PostDraftDto {
   contentWarning?: string;
   title?: string;
   communityId?: number;
+  media?: MediaReferenceDto[];
 }
 
 /** A post the network took: its address in the thread and where a browser shows it. */

@@ -9,8 +9,8 @@ use App\Enum\SocialNetwork;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonApiClient;
+use App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfigurationInterface;
 use App\Service\Social\Mastodon\MastodonPostWriter;
-use App\Service\Social\Mastodon\MastodonStatusLimit;
 use App\Service\Social\Mastodon\Support\MastodonVisibility;
 use App\Service\Social\Publishing\ComposerDefaults\ComposerDefaultsInterface;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
@@ -33,7 +33,7 @@ final readonly class MastodonComposerDefaults implements ComposerDefaultsInterfa
     public function __construct(
         private MastodonAccountApi $accountApi,
         private MastodonApiClient $mastodon,
-        private MastodonStatusLimit $statusLimit,
+        private MastodonInstanceConfigurationInterface $instanceConfiguration,
     ) {
     }
 
@@ -42,15 +42,20 @@ final readonly class MastodonComposerDefaults implements ComposerDefaultsInterfa
         PublicationModel $publication,
         \Closure $threadStarter,
     ): ComposerDefaultsModel {
+        $limits = $this->instanceConfiguration->readLimits($account);
         $defaults = new ComposerDefaultsModel(
-            $this->statusLimit->resolveMaxCharacters($account),
+            $limits->maxCharacters,
             $this->resolveVisibility($account, $publication),
             self::collectMentions($account, $publication->inReplyTo, $threadStarter),
         );
 
-        return $publication->embed instanceof LinkEmbedModel
-            ? $defaults->withMaxCharacters($defaults->maxCharacters - MastodonPostWriter::LINK_ROOM)
-            : $defaults;
+        return match (true) {
+            $publication->embed instanceof LinkEmbedModel => $defaults
+                ->withMaxCharacters($defaults->maxCharacters - MastodonPostWriter::LINK_ROOM),
+            $publication->embed instanceof QuotedPostEmbedModel => $defaults,
+            [] === $limits->media->mimeTypes => $defaults,
+            default => $defaults->withMedia($limits->media),
+        };
     }
 
     private function resolveVisibility(SocialAccount $account, PublicationModel $publication): string

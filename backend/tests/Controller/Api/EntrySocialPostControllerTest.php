@@ -13,10 +13,14 @@ use App\Repository\EntryShareRepository;
 use App\Service\Content\Comments\CommentsCache;
 use App\Service\Content\Comments\CommentsSource\LemmyCommentsSource;
 use App\Service\Content\Comments\Model\CommentsAnswerModel;
+use App\Service\Social\Media\Model\MediaType;
+use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Media\StagedMediaStore;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SocialApiWiring;
 use App\Tests\Support\StoredUserSettings;
@@ -42,6 +46,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
     private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
     private const string OWN_ACCOUNT = 'GET https://mastodon.example/api/v1/accounts/verify_credentials';
     private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
+    private const string MEDIA = 'POST https://mastodon.example/api/v2/media';
     private const string REPLY = 'https://mastodon.example/users/alice/statuses/200';
     private const string REPLY_SEARCH = 'GET https://mastodon.example/api/v2/search?q='
         . 'https%3A%2F%2Fmastodon.example%2Fusers%2Falice%2Fstatuses%2F200&resolve=true&type=statuses&limit=1';
@@ -67,6 +72,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         . 'at%3A%2F%2Fdid%3Aplc%3Aalice%2Fapp.bsky.feed.post%2F3rep';
     private const string BLUESKY_PROFILES = 'GET https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles'
         . '?actors=did%3Aplc%3Aalice';
+    private const string STAGED_ID = '9b2f6c1e-4a7d-4c1b-8f3e-2d5a6b7c8d9e';
     private const string IDEMPOTENCY_KEY = '9b2f6c1e-4a7d-4c1b-8f3e-2d5a6b7c8d9e';
 
     /** Must match framework.rate_limiter.social_writes.limit in rate_limiter.yaml. */
@@ -123,6 +129,14 @@ final class EntrySocialPostControllerTest extends ApiTestCase
             'maxCharacters' => 1000,
             'visibility' => 'unlisted',
             'lemmy' => null,
+            'media' => [
+                'maxAttachments' => 4,
+                'mimeTypes' => ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+                'maxBytes' => 16_777_216,
+                'maxPixels' => 33_177_600,
+                'maxAltText' => 1500,
+                'takesAnimatedGif' => false,
+            ],
             'kind' => 'reply',
             'text' => '@gargron@mastodon.social ',
             'subject' => [
@@ -429,6 +443,48 @@ final class EntrySocialPostControllerTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([], $this->http->requests);
+    }
+
+    public function testAnImageOnlyReplyIsPublished(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, [
+            self::SEARCH => self::statuses(['id' => '110']),
+            self::INSTANCE => new MockResponse('{}'),
+            self::MEDIA => new MockResponse('{"id":"m1"}'),
+            self::STATUSES => new MockResponse(
+                json_encode(['id' => '200', 'uri' => self::REPLY, 'url' => self::REPLY], \JSON_THROW_ON_ERROR),
+            ),
+        ]);
+        $user = $this->signIn($client, 'reply-image-only@example.test');
+        $this->mastodonAccountOf($user);
+        $stagedId = $this->stageImageFor($client, $user->requireId());
+
+        $this->postReply($client, $this->mastodonPostFor($user), [
+            'text' => '',
+            'media' => [['id' => $stagedId, 'altText' => 'A cat']],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    public function testAReplyCarryingAnotherUsersStagedImageIsNotFoundAndWritesNothing(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, [
+            self::SEARCH => self::statuses(['id' => '110']),
+            self::INSTANCE => new MockResponse('{}'),
+        ]);
+        $user = $this->signIn($client, 'reply-foreign-media@example.test');
+        $this->mastodonAccountOf($user);
+        $stagedId = $this->stageImageFor($client, $user->requireId() + 1);
+
+        $this->postReply($client, $this->mastodonPostFor($user), [
+            'text' => 'Hi',
+            'media' => [['id' => $stagedId]],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame('staged_media_not_found', $this->payload($client)['type']);
+        self::assertNotContains(self::STATUSES, $this->routesAsked());
     }
 
     /** @return iterable<string, array{array<string, string>}> */
@@ -921,7 +977,29 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         return $social;
     }
 
-    /** @param array<string, string> $body */
+    private function stageImageFor(KernelBrowser $client, int $ownerId): string
+    {
+        $stagedId = self::STAGED_ID;
+        $store = $client->getContainer()->get(StagedMediaStore::class);
+        self::assertInstanceOf(StagedMediaStore::class, $store);
+        $store->saveMedia(
+            new StagedMediaModel(
+                $stagedId,
+                $ownerId,
+                MediaType::Image,
+                'image/png',
+                PngImageFactory::bytes(10, 10),
+                10,
+                10,
+                false,
+                'data:',
+            ),
+        );
+
+        return $stagedId;
+    }
+
+    /** @param array<string, mixed> $body */
     private function postReply(KernelBrowser $client, int $entryId, array $body): void
     {
         $this->send($client, 'POST', sprintf('/api/entries/%d/social/replies', $entryId), $body);
@@ -932,7 +1010,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         return sprintf('/api/entries/%d/social/quotes', $entryId);
     }
 
-    /** @param array<string, string> $body */
+    /** @param array<string, mixed> $body */
     private function send(KernelBrowser $client, string $method, string $path, array $body): void
     {
         $client->request(

@@ -500,6 +500,8 @@ earlier review rounds had flagged as undiagnosable:
 | Web-context PHP | **8.5.12**, cgi-fcgi — set in the Strato panel |
 | Required extensions | all present (ctype, dom, iconv, libxml, filter, mbstring, openssl, sodium, xml, pdo_mysql, curl, intl, tokenizer, session, json) |
 | `memory_limit` / `max_execution_time` | 512M / 240s |
+| `exif` / `gd` (#2475) | both present — read-only `/opt/RZphp85/bin/php-cli -m` lists `exif` and `gd`, and `gd_info()` reports WebP Support true; the image staging needs all three |
+| `post_max_size` / `upload_max_filesize` | 128M / 128M — measured 2026-12-20 with `/opt/RZphp85/bin/php-cli -i`; the 20 MB image cap (#2475) fits |
 | opcache / `allow_url_fopen` / `disable_functions` | on / on / none |
 | `date.timezone` | UTC — matches how the app persists datetimes |
 | Shell-context PHP | **8.5.12 cli** at `/opt/RZphp85/bin/php-cli` — same build as the vhost's, not on `PATH`; 512M, `max_execution_time` **0**, all required extensions, no `disable_functions`, UTC, exit codes propagate |

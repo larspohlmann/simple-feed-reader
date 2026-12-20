@@ -7,19 +7,41 @@ namespace App\Service\Social\Bluesky;
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
+use App\Service\Social\Media\MediaStaging;
 use App\Service\Social\Publishing\ComposerDefaults\ComposerDefaultsInterface;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
+use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: SocialNetwork::Bluesky->value)]
 final readonly class BlueskyComposerDefaults implements ComposerDefaultsInterface
 {
+    private const int MAX_IMAGES = 4;
+    private const int MAX_IMAGE_BYTES = 2_000_000;
+
     public function resolveDefaults(
         SocialAccount $account,
         PublicationModel $publication,
         \Closure $threadStarter,
     ): ComposerDefaultsModel {
-        return new ComposerDefaultsModel(BlueskyPostWriter::MAX_GRAPHEMES);
+        $defaults = new ComposerDefaultsModel(BlueskyPostWriter::MAX_GRAPHEMES);
+
+        return $publication->embed instanceof LinkEmbedModel
+            ? $defaults
+            : $defaults->withMedia(self::buildMediaLimits());
+    }
+
+    public static function buildMediaLimits(): MediaLimitsModel
+    {
+        return new MediaLimitsModel(
+            maxAttachments: self::MAX_IMAGES,
+            mimeTypes: MediaStaging::ACCEPTED_TYPES,
+            maxBytes: self::MAX_IMAGE_BYTES,
+            maxPixels: null,
+            maxAltText: null,
+            takesAnimatedGif: false,
+        );
     }
 }

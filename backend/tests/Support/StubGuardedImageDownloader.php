@@ -41,6 +41,11 @@ final class StubGuardedImageDownloader implements GuardedImageDownloaderInterfac
         $this->default = $error;
     }
 
+    public function downloadUpTo(string $imageUrl, int $maxBytes): DownloadedImageModel
+    {
+        return $this->download($imageUrl);
+    }
+
     public function download(string $imageUrl): DownloadedImageModel
     {
         if ($this->secondsPerDownload > 0) {

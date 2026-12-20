@@ -8,6 +8,7 @@ use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
 use App\Service\Social\Bluesky\BlueskyFacets;
+use App\Service\Social\Bluesky\BlueskyImageEmbeds;
 use App\Service\Social\Bluesky\BlueskyPostKeys;
 use App\Service\Social\Bluesky\BlueskyPublishedReplies;
 use App\Service\Social\Bluesky\BlueskyRecords;
@@ -17,6 +18,7 @@ use App\Service\Social\Bluesky\Support\BlueskyRecordUri;
 use App\Service\Social\Bluesky\Support\BlueskyStrongRef;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
+use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\PostEmbedModelInterface;
@@ -35,11 +37,13 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
 {
     public const int MAX_GRAPHEMES = 300;
     private const string QUOTE_EMBED = 'app.bsky.embed.record';
+    private const string RECORD_WITH_MEDIA_EMBED = 'app.bsky.embed.recordWithMedia';
 
     public function __construct(
         private BlueskyRecords $records,
         private BlueskyFacets $facets,
         private BlueskyExternalEmbeds $externalEmbeds,
+        private BlueskyImageEmbeds $imageEmbeds,
         private BlueskyPostKeys $postKeys,
         private BlueskyPublishedReplies $publishedReplies,
     ) {
@@ -49,12 +53,13 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
     {
         $draft = $publication->draft;
         self::guardLength($draft);
+        $this->imageEmbeds->assertMediaAllowed($publication);
 
-        // Built only when a post is created, so a resend that finds its post uploads no thumbnail.
+        // Built only when a post is created, so a resend that finds its post uploads no thumbnail or image.
         $fields = fn (): array => [
             'text' => $draft->text,
             ...self::buildReplyField($publication->inReplyTo),
-            ...$this->buildEmbedField($account, $publication->embed),
+            ...$this->buildEmbedField($account, $publication),
             ...$this->buildFacetsField($draft->text),
             ...(null === $draft->language ? [] : ['langs' => [$draft->language]]),
         ];
@@ -137,16 +142,38 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
     }
 
     /** @return array{embed?: array<string, mixed>} */
-    private function buildEmbedField(SocialAccount $account, ?PostEmbedModelInterface $embed): array
+    private function buildEmbedField(SocialAccount $account, PublicationModel $publication): array
     {
+        $embed = $publication->embed;
+        if ([] !== $publication->media) {
+            return ['embed' => $this->buildMediaEmbed($account, $publication->media, $embed)];
+        }
+
         return match (true) {
-            $embed instanceof QuotedPostEmbedModel => ['embed' => [
-                '$type' => self::QUOTE_EMBED,
-                'record' => BlueskyStrongRef::fromPost($embed->post),
-            ]],
+            $embed instanceof QuotedPostEmbedModel => ['embed' => self::buildQuoteEmbed($embed)],
             $embed instanceof LinkEmbedModel => ['embed' => $this->externalEmbeds->prepareEmbed($account, $embed->url)],
             default => [],
         };
+    }
+
+    /**
+     * @param list<MediaAttachmentModel> $media
+     *
+     * @return array<string, mixed>
+     */
+    private function buildMediaEmbed(SocialAccount $account, array $media, ?PostEmbedModelInterface $embed): array
+    {
+        $images = $this->imageEmbeds->prepareImages($account, $media);
+
+        return $embed instanceof QuotedPostEmbedModel
+            ? ['$type' => self::RECORD_WITH_MEDIA_EMBED, 'record' => self::buildQuoteEmbed($embed), 'media' => $images]
+            : $images;
+    }
+
+    /** @return array{'$type': string, record: array{uri: string, cid: ?string}} */
+    private static function buildQuoteEmbed(QuotedPostEmbedModel $quote): array
+    {
+        return ['$type' => self::QUOTE_EMBED, 'record' => BlueskyStrongRef::fromPost($quote->post)];
     }
 
     /** @return array{facets?: non-empty-list<mixed>} */

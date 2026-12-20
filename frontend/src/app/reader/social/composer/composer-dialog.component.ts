@@ -30,6 +30,9 @@ import { ComposeRequest, ComposerKind } from './compose-request';
 import { ComposerContextDto, MASTODON_VISIBILITIES, MastodonVisibility } from './composer-dto';
 import { SentPost } from './composed-post';
 import { ComposerLane, SharedDraft } from './composer-lane';
+import { ComposerAttachments } from './composer-attachments';
+import { ComposerAttachmentsComponent } from './composer-attachments.component';
+import { ComposerImageIntake } from './composer-image-intake';
 import { ComposerLanes } from './composer-lanes';
 import { ComposerSubjectComponent } from './composer-subject.component';
 import { LemmyPostFieldsComponent } from './lemmy-post-fields.component';
@@ -51,6 +54,7 @@ import { postLength } from './post-length';
   imports: [
     A11yModule,
     ButtonComponent,
+    ComposerAttachmentsComponent,
     ComposerSubjectComponent,
     ErrorBannerComponent,
     FieldComponent,
@@ -66,12 +70,14 @@ import { postLength } from './post-length';
   templateUrl: './composer-dialog.component.html',
   styleUrl: './composer-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ComposerLanes],
+  providers: [ComposerLanes, ComposerAttachments, ComposerImageIntake],
 })
 export class ComposerDialogComponent {
   protected readonly ref = inject<DialogRef<SentPost[]>>(DialogRef);
   protected readonly request = inject<ComposeRequest>(DIALOG_DATA);
   protected readonly lanes = inject(ComposerLanes);
+  private readonly attachments = inject(ComposerAttachments);
+  protected readonly intake = inject(ComposerImageIntake);
   private readonly language = inject(LanguageService).lang;
   private readonly textField = viewChild<ElementRef<HTMLTextAreaElement>>('textField');
 
@@ -151,7 +157,10 @@ export class ComposerDialogComponent {
       .pending()
       .every(
         (lane) =>
-          lane.context()?.canSend === true && lane.fieldsReady() && !over.includes(lane.network),
+          lane.context()?.canSend === true &&
+          lane.fieldsReady() &&
+          lane.mediaWarning() === null &&
+          !over.includes(lane.network),
       );
   });
   protected readonly accountLabel = computed(() =>
@@ -179,14 +188,18 @@ export class ComposerDialogComponent {
       return [{ key, networks, network: networkList(networks, this.language()) }];
     });
   });
-  private readonly textOptional = computed(() =>
-    this.lanes.pending().every((lane) => lane.context()?.kind === 'link'),
+  private readonly textOptional = computed(
+    () =>
+      this.attachments.references().length > 0 ||
+      this.lanes.pending().every((lane) => lane.context()?.kind === 'link'),
   );
   protected readonly canSend = computed(
     () =>
       this.lanes.pending().length > 0 &&
       this.pendingFit() &&
       (this.textOptional() || this.text().trim() !== '') &&
+      !this.attachments.uploading() &&
+      !this.attachments.failed() &&
       !this.sending(),
   );
 
@@ -227,6 +240,10 @@ export class ComposerDialogComponent {
   protected write(event: Event): void {
     this.textTouched = true;
     this.setText(inputValue(event));
+  }
+
+  protected paste(event: ClipboardEvent): void {
+    this.intake.paste(event).subscribe((pasted) => this.setText(this.text().replace(pasted, '')));
   }
 
   protected clear(): void {
@@ -270,6 +287,7 @@ export class ComposerDialogComponent {
 
   private holdOpen(sending: boolean): void {
     this.sending.set(sending);
+    this.intake.locked.set(sending);
     this.ref.disableClose = this.holdsOpen();
   }
 

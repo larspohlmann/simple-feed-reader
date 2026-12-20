@@ -14,7 +14,6 @@ final class PostDraftRequest
     use PostDraftFields;
 
     public function __construct(
-        #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: 10000)]
         public readonly string $text,
     ) {
@@ -22,12 +21,17 @@ final class PostDraftRequest
 
     public function toPublication(): PublicationModel
     {
-        return new PublicationModel($this->buildDraft($this->text));
+        return new PublicationModel($this->buildDraft());
     }
 
     /** @param string|null $address a reply in the entry's thread; null answers the entry's own post */
     public function toTarget(Entry $entry, ?string $address): ResponseTargetModel
     {
         return new ResponseTargetModel($entry, $address, $this->accountId);
+    }
+
+    private function draftText(): string
+    {
+        return $this->text;
     }
 }

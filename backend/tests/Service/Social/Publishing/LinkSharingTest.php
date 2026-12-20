@@ -11,11 +11,15 @@ use App\Enum\SocialNetwork;
 use App\Repository\SocialAccountRepository;
 use App\Service\Content\LinkCard\PageCardReader\PageCardReaderInterface;
 use App\Service\Foundation\Url\UrlNormalizer;
+use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
 use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
 use App\Service\Social\Bluesky\BlueskyFacets;
+use App\Service\Social\Bluesky\BlueskyImageEmbeds;
 use App\Service\Social\Bluesky\BlueskyPostResolver;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
+use App\Service\Social\Media\MediaUploadMemory;
+use App\Service\Social\Media\StagedMediaStore;
 use App\Service\Social\Publishing\ComposerContexts;
 use App\Service\Social\Publishing\Exception\SocialPostTextMissingException;
 use App\Service\Social\Publishing\LinkSharing;
@@ -485,6 +489,11 @@ final class LinkSharingTest extends DbTestCase
                 SocialApiWiring::blueskySessions($client),
                 new NullLogger(),
             ),
+            new BlueskyImageEmbeds(
+                SocialApiWiring::blueskySessions($client),
+                $this->createStub(ImageFitterInterface::class),
+                new MediaUploadMemory(new ArrayAdapter()),
+            ),
             SocialApiWiring::blueskyPostKeys(new ArrayAdapter()),
             SocialApiWiring::blueskyPublishedReplies($client, new StubFeedFetcher()),
         );
@@ -518,7 +527,7 @@ final class LinkSharingTest extends DbTestCase
         return new LinkSharing(
             $chooser,
             new UrlNormalizer(),
-            new PostWriting($guard, $writers),
+            new PostWriting($guard, $writers, new StagedMediaStore(new ArrayAdapter())),
             new SharedPostQuoteFinder($posts, $postAddresses),
             new ComposerContexts(
                 $accounts,

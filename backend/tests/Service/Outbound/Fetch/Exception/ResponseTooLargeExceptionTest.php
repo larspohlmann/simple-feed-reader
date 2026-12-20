@@ -55,4 +55,18 @@ final class ResponseTooLargeExceptionTest extends TestCase
 
         ResponseTooLargeException::throwIfExceeded(ResponseSizeLimit::ChapterFile, 64_001);
     }
+
+    public function testAByteCapExactlyReachedPasses(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        ResponseTooLargeException::throwIfBytesExceeded(3_145_728, 3_145_728);
+    }
+
+    public function testOneByteOverAByteCapIsRefusedInTheSameMessageFormat(): void
+    {
+        $this->expectExceptionMessageMatches('/^the response is larger than the 3145728 bytes limit$/');
+
+        ResponseTooLargeException::throwIfBytesExceeded(3_145_728, 3_145_729);
+    }
 }

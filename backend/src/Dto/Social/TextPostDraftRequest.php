@@ -15,7 +15,6 @@ final class TextPostDraftRequest
 
     public function __construct(
         public readonly SocialNetwork $network,
-        #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: 10000)]
         public readonly string $text,
     ) {
@@ -28,6 +27,11 @@ final class TextPostDraftRequest
 
     public function toPublication(): PublicationModel
     {
-        return new PublicationModel($this->buildDraft($this->text));
+        return new PublicationModel($this->buildDraft());
+    }
+
+    private function draftText(): string
+    {
+        return $this->text;
     }
 }

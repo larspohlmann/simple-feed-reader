@@ -130,6 +130,23 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 86400
 
+            # What a Mastodon instance takes in a post, per instance host (#2475): limits change rarely. An answer that
+            # declared no limit (an instance that could not be asked) is not kept.
+            social.mastodon_instance.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 3600
+
+            # Images a user staged for a social post, for a day; a post that goes out does not delete them (#2475).
+            social.staged_media.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 86400
+
+            # The reference each network gave an uploaded staged image, per account and image (#2475), so a retried
+            # post never uploads it twice. A failed upload is not kept.
+            social.media_uploads.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 86400
+
             # When the maintenance tick last refreshed SQLite's planner statistics, so it does so once a day.
             planner_statistics.cache:
                 adapter: cache.adapter.filesystem
@@ -156,6 +173,12 @@ when@test:
                 social.deleted_posts.cache:
                     adapter: cache.adapter.array
                 social.bluesky_post_keys.cache:
+                    adapter: cache.adapter.array
+                social.staged_media.cache:
+                    adapter: cache.adapter.array
+                social.media_uploads.cache:
+                    adapter: cache.adapter.array
+                social.mastodon_instance.cache:
                     adapter: cache.adapter.array
                 # An icon a previous run remembered would hide that this run stored none.
                 site_icon.cache:

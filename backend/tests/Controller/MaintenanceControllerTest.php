@@ -311,6 +311,7 @@ final class MaintenanceControllerTest extends WebTestCase
                 'yourStreamWords',
                 'storyAi',
                 'plannerStatistics',
+                'socialCaches',
                 'listPages',
                 'logShipping',
             ],

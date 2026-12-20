@@ -159,6 +159,13 @@ framework:
             interval: '10 minutes'
             cache_pool: cache.rate_limiter
 
+        # Per user: each staged image is decoded, re-encoded and previewed in memory, or fetched from a URL.
+        social_media_upload:
+            policy: 'sliding_window'
+            limit: 60
+            interval: '1 hour'
+            cache_pool: cache.rate_limiter
+
         # Per user: each notification Refresh polls every connected account on the network, one or two calls each.
         notification_refresh:
             policy: 'sliding_window'

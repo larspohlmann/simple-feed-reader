@@ -12,6 +12,7 @@ import { SocialNetworkName } from '../../../core/social-network';
 import { PostNetworks } from '../post-networks.service';
 import { SentPost } from './composed-post';
 import { ComposeRequest, crosspostNetworks } from './compose-request';
+import { ComposerAttachments } from './composer-attachments';
 import { ComposerLane, SharedDraft } from './composer-lane';
 
 /** The lanes of one open composer: one per connected network the post may go to, an answer one. */
@@ -19,6 +20,7 @@ import { ComposerLane, SharedDraft } from './composer-lane';
 export class ComposerLanes {
   private readonly injector = inject(Injector);
   private readonly postNetworks = inject(PostNetworks);
+  private readonly attachments = inject(ComposerAttachments);
   private readonly built = signal<readonly ComposerLane[]>([]);
   private readonly pickedNetwork = signal<SocialNetworkName | null>(null);
 
@@ -36,6 +38,9 @@ export class ComposerLanes {
     if (picked === undefined) throw new Error('ComposerLanes.init has not run');
     return picked;
   });
+  readonly attachLimit = computed(() =>
+    Math.max(0, ...this.active().map((lane) => lane.context()?.media?.maxAttachments ?? 0)),
+  );
   /** The lane whose subject the dialog shows: the first active one with a context, the picked one ahead. */
   readonly primary = computed(() => {
     const picked = this.picked();
@@ -51,7 +56,9 @@ export class ComposerLanes {
     this.dispose();
     this.pickedNetwork.set(request.network);
     const lanes = runInInjectionContext(this.injector, () =>
-      this.networksFor(request).map((network) => new ComposerLane({ ...request, network })),
+      this.networksFor(request).map(
+        (network) => new ComposerLane({ ...request, network }, this.attachments),
+      ),
     );
     for (const lane of lanes) lane.loadFailed.subscribe(() => this.switchOff(lane));
     this.built.set(lanes);

@@ -153,6 +153,7 @@ export type PlannedTaskNameDto =
   | 'story_ai'
   | 'planner_statistics'
   | 'list_pages'
+  | 'social_cache_prune'
   | 'failed_message_purge'
   | 'entry_cleanup'
   | 'maintenance_tick';

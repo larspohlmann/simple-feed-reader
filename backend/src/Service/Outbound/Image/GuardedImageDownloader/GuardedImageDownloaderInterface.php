@@ -17,4 +17,12 @@ interface GuardedImageDownloaderInterface
      * @throws GuardedImageUnavailableException
      */
     public function download(string $imageUrl): DownloadedImageModel;
+
+    /**
+     * The same guarded download under a caller-chosen byte cap instead of the stored-image one.
+     *
+     * @throws GuardedImageRejectedException
+     * @throws GuardedImageUnavailableException
+     */
+    public function downloadUpTo(string $imageUrl, int $maxBytes): DownloadedImageModel;
 }

@@ -40,10 +40,10 @@ use App\Service\Social\Lemmy\LemmySearchSource;
 use App\Service\Social\Lemmy\LemmyTimelineSource;
 use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonApiClient;
+use App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfiguration;
 use App\Service\Social\Mastodon\MastodonPrivateFeedRule;
 use App\Service\Social\Mastodon\MastodonReplyParents;
 use App\Service\Social\Mastodon\MastodonSearchSource;
-use App\Service\Social\Mastodon\MastodonStatusLimit;
 use App\Service\Social\Mastodon\MastodonStatusLookup;
 use App\Service\Social\Mastodon\MastodonTimelineSource;
 use App\Service\Social\Social\SearchAnswers;
@@ -144,9 +144,9 @@ final class SocialApiWiring
         return new MastodonAccountApi(self::mastodonApiClient($http), new StoredCredential(SocialAccounts::cipher()));
     }
 
-    public static function mastodonStatusLimit(HttpClientInterface $http): MastodonStatusLimit
+    public static function mastodonInstanceConfiguration(HttpClientInterface $http): MastodonInstanceConfiguration
     {
-        return new MastodonStatusLimit(self::mastodonAccountApi($http), self::mastodonApiClient($http));
+        return new MastodonInstanceConfiguration(self::mastodonAccountApi($http), self::mastodonApiClient($http));
     }
 
     public static function lemmyAccountApi(HttpClientInterface $http): LemmyAccountApi

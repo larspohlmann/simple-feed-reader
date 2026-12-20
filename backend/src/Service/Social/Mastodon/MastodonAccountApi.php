@@ -22,6 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class MastodonAccountApi
 {
     public const string STATUSES_SCOPE = 'write:statuses';
+    public const string MEDIA_SCOPE = 'write:media';
     private const string OUTSIDE_SCOPES = 'outside the authorized scopes';
     private const string READ_SCOPE = 'read';
 

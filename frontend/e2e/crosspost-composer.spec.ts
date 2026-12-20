@@ -72,6 +72,7 @@ function composerContext(network: 'bluesky' | 'mastodon' | 'lemmy'): ComposerCon
             maxTitleCharacters: 200,
           }
         : null,
+    media: null,
   };
 }
 

@@ -62,6 +62,7 @@
           [value]="text()"
           [disabled]="!writable()"
           (input)="write($event)"
+          (paste)="paste($event)"
         ></textarea>
       </app-field>
       @if (appendedUrl(); as url) {
@@ -72,6 +73,7 @@
           }}</span>
         </p>
       }
+      <app-composer-attachments [lanes]="lanes.active()" [disabled]="sending()" />
       <div class="text-tools">
         <app-button
           class="clear"

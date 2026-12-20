@@ -1,0 +1,108 @@
+@if (attachments.items().length > 0) {
+  <ul class="attachments">
+    @for (item of attachments.items(); track item.key; let index = $index) {
+      <li class="attachment" [class.failed]="item.status === 'failed'">
+        <div class="thumb">
+          @if (item.staged?.preview; as preview) {
+            <img [src]="preview" alt="" />
+          } @else if (item.status === 'uploading') {
+            <app-spinner [size]="20" />
+          } @else {
+            <app-icon name="broken_image" size="lg" />
+          }
+        </div>
+        <div class="details">
+          @if (item.status === 'failed') {
+            <p class="error" role="alert">{{ item.error }}</p>
+            <app-button size="sm" [disabled]="disabled()" (click)="attachments.retry(item.key)">
+              {{ 'social.composer.media.retry' | transloco }}
+            </app-button>
+          } @else {
+            <textarea
+              rows="2"
+              class="alt"
+              [value]="item.altText"
+              [disabled]="disabled()"
+              [placeholder]="'social.composer.media.altPlaceholder' | transloco"
+              [attr.aria-label]="
+                'social.composer.media.altLabel' | transloco: { number: index + 1 }
+              "
+              (input)="writeAlt(item.key, $event)"
+            ></textarea>
+            <p class="alt-notes">
+              @if (item.status === 'ready' && item.altText.trim() === '') {
+                <span class="missing">{{ 'social.composer.media.noDescription' | transloco }}</span>
+              }
+              @for (counter of counters(item.altText); track counter.network) {
+                <span class="counter" [class.over]="counter.over">
+                  {{ 'social.composer.namedCounter' | transloco: counter }}
+                </span>
+              }
+            </p>
+          }
+        </div>
+        <button
+          type="button"
+          class="remove"
+          [disabled]="disabled()"
+          [attr.aria-label]="'social.composer.media.remove' | transloco: { number: index + 1 }"
+          (click)="attachments.remove(item.key)"
+        >
+          <app-icon name="close" size="sm" />
+        </button>
+      </li>
+    }
+  </ul>
+}
+@if (intake.takesMedia()) {
+  <div class="attach-row">
+    <input
+      #picker
+      class="picker"
+      type="file"
+      multiple
+      tabindex="-1"
+      [accept]="acceptedTypes"
+      (change)="pickFiles(picker)"
+    />
+    <app-button
+      class="attach"
+      variant="ghost"
+      size="sm"
+      [disabled]="disabled()"
+      (click)="picker.click()"
+    >
+      <app-icon name="add_photo_alternate" size="sm" />
+      {{ 'social.composer.media.attach' | transloco }}
+    </app-button>
+  </div>
+}
+@if (intake.leftOut() > 0) {
+  <p class="media-note">
+    {{
+      (intake.leftOut() === 1
+        ? 'social.composer.media.leftOutOne'
+        : 'social.composer.media.leftOut'
+      ) | transloco: { count: intake.leftOut() }
+    }}
+  </p>
+}
+@if (attachments.failed()) {
+  <p class="media-note warning failed-note">
+    {{ 'social.composer.media.failedBlocks' | transloco }}
+  </p>
+}
+@for (warning of intake.warnings(); track warning.lane) {
+  <p class="media-note warning">
+    @if (intake.warnings().length > 1) {
+      <strong>{{ warning.network }}</strong>
+    }
+    <span>{{ warning.key | transloco }}</span>
+  </p>
+}
+@if (intake.dragging()) {
+  <div class="drop-overlay" aria-hidden="true">
+    <app-icon name="add_photo_alternate" size="xl" />
+    <span>{{ 'social.composer.media.drop' | transloco }}</span>
+  </div>
+}
