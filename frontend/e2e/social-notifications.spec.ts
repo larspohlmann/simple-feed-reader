@@ -213,11 +213,11 @@ test('the network head carries a bell with the unseen count', async ({ page }) =
   const lemmyBell = networkCard(page, 'lemmy').locator('app-sidebar-notifications-bell');
   await expect(lemmyBell).toBeVisible();
   await expect(lemmyBell.locator('.badge')).toHaveCount(0);
-  await expect(bluesky.locator('.section-count')).toHaveText('51');
+  await expect(bluesky.locator('.section-rest .section-count')).toHaveText('51');
 
   const bellBox = await box(bell);
   const labelBox = await box(bluesky.locator('.label'));
-  const countBox = await box(bluesky.locator('.section-count'));
+  const countBox = await box(bluesky.locator('.section-rest .section-count'));
   expect(bellBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width);
   expect(bellBox.x + bellBox.width).toBeLessThanOrEqual(countBox.x);
 });
