@@ -38,9 +38,8 @@ describe('StoryUnreadStore (#3118)', () => {
     const load = store.beginLoad();
     store.markEntriesRead([10]);
     store.adopt(load, unread({ 1: [11] }));
-    store.adopt(store.beginLoad(), unread({ 1: [10, 11] }));
 
-    expect(store.countUnread(1)).toBe(1);
+    expect(store.countUnreadAmong([10])).toBe(0);
   });
 
   it('an answer that covers other stories keeps a read their ids still list', () => {
@@ -50,6 +49,14 @@ describe('StoryUnreadStore (#3118)', () => {
     store.adopt(second, unread({ 2: [20] }));
 
     expect(store.countUnread(1)).toBe(0);
+  });
+
+  it("an answer that still lists a read known when it was sent takes the server's word", () => {
+    store.adopt(store.beginLoad(), unread({ 1: [10] }));
+    store.markEntriesRead([10]);
+    store.adopt(store.beginLoad(), unread({ 1: [10] }));
+
+    expect(store.countUnread(1)).toBe(1);
   });
 
   it('a read the server confirmed is forgotten', () => {

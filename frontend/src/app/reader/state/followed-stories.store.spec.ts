@@ -103,20 +103,14 @@ describe('FollowedStoriesStore (#2128)', () => {
       expect(store.byId(3)?.unreadCount).toBe(1);
     });
 
-    it('counts an entry again once the server confirmed its read and later lists it unread', () => {
-      const followed = jest.fn();
-      const store = setup({ followed });
-      followed.mockReturnValue(of(reply([unread([10, 11])])));
+    it("takes the server's word on an entry read before the load was sent", () => {
+      const store = setup({ followed: answering([unread([10])]) });
       store.load();
       readEntries([10]);
 
-      followed.mockReturnValue(of(reply([unread([11])])));
       store.load();
-      expect(store.byId(3)?.unreadCount).toBe(1);
 
-      followed.mockReturnValue(of(reply([unread([10, 11])])));
-      store.load();
-      expect(store.byId(3)?.unreadCount).toBe(2);
+      expect(store.byId(3)?.unreadCount).toBe(1);
     });
   });
 

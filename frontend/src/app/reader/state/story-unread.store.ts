@@ -25,14 +25,18 @@ export class StoryUnreadStore {
 
   adopt(load: StoryUnreadLoad, unreadByStory: ReadonlyMap<number, readonly number[]>): void {
     const next = new Map(this.stories());
+    const updated = new Set<number>();
     for (const [storyId, entryIds] of unreadByStory) {
       if (load.sequence > (next.get(storyId)?.sequence ?? 0)) {
         next.set(storyId, { entryIds, sequence: load.sequence });
+        updated.add(storyId);
       }
     }
     this.stories.set(next);
-    const listed = new Set([...next.values()].flatMap((story) => story.entryIds));
-    this.readSinceLoad.forgetWhere((id) => load.readsWhenSent.has(id) && !listed.has(id));
+    const listedElsewhere = new Set(
+      [...next].filter(([storyId]) => !updated.has(storyId)).flatMap(([, story]) => story.entryIds),
+    );
+    this.readSinceLoad.forgetWhere((id) => load.readsWhenSent.has(id) && !listedElsewhere.has(id));
   }
 
   countUnread(storyId: number): number {
