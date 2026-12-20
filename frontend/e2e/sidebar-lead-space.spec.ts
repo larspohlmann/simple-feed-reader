@@ -357,9 +357,9 @@ async function openBusyNetwork(page: Page, theme: ThemeName, style: SidebarStyle
   await presetLocalStorage(page, { 'sfr.theme': 'dark', 'sfr.layout': 'magazine' });
   await page.goto('/');
   await expectTheme(page, theme);
-  await expect(page.getByTestId('sidebar-social-mastodon').locator('.section-count')).toHaveText(
-    '2477',
-  );
+  await expect(
+    page.getByTestId('sidebar-social-mastodon').locator('.section-rest .section-count'),
+  ).toHaveText('2477');
   await page.evaluate(() => document.fonts.ready);
 }
 
