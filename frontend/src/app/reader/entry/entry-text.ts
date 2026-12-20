@@ -1,3 +1,4 @@
+import { isLink } from '../../shared/short-link';
 import { EntryDto } from '../models';
 
 /** A post: an entry whose title the server derived from its text. */
@@ -21,20 +22,15 @@ export function entryDisplayTitle(entry: Pick<EntryDto, 'title' | 'source' | 'po
   return entry.title || (entry.poster?.name ?? entry.source);
 }
 
-const LINK_TOKEN = /^(?:https?:\/\/\S*|(?:[\w-]+\.)+[a-z]{2,}\/\S*)$/i;
-
-/** The text without its links, full, shortened or cut off by the excerpt; its line breaks stay. */
-export function withoutLinks(text: string): string {
+/** The text without the lines that hold nothing but links, which a link card beside it already shows. */
+export function withoutLinkLines(text: string): string {
   return text
     .split('\n')
-    .map(lineWithoutLinks)
-    .filter((line) => line !== '')
+    .filter((line) => !isLinkLine(line))
     .join('\n');
 }
 
-function lineWithoutLinks(line: string): string {
-  return line
-    .split(/\s+/)
-    .filter((word) => word !== '' && !LINK_TOKEN.test(word))
-    .join(' ');
+function isLinkLine(line: string): boolean {
+  const words = line.split(/\s+/).filter((word) => word !== '');
+  return words.length > 0 && words.every(isLink);
 }

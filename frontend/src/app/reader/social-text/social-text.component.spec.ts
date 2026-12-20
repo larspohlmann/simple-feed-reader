@@ -31,6 +31,13 @@ describe('SocialTextComponent', () => {
     expect(element.querySelector('.hashtag mark')?.textContent).toBe('RSS');
   });
 
+  it('shows a link short in its own muted span', () => {
+    const element = mount('I really enjoy https://bubbles.town/');
+
+    expect(element.querySelector('.link')?.textContent).toBe('bubbles.town');
+    expect(element.textContent).toBe('I really enjoy bubbles.town');
+  });
+
   it('wraps a mention in its own muted span', () => {
     const element = mount('ask @bea@m.example now');
 

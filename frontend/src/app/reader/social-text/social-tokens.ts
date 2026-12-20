@@ -1,21 +1,25 @@
+import { isCutOffLink, LINK, shortLink } from '../../shared/short-link';
+
 export interface SocialTextPiece {
   text: string;
-  kind: 'text' | 'hashtag' | 'mention';
+  kind: 'text' | 'hashtag' | 'mention' | 'link';
 }
 
 const HASHTAG = String.raw`(?<![\p{L}\p{N}_&/#])#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*`;
 const MENTION = String.raw`(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_]+(?:[.-][\p{L}\p{N}_]+)*(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?`;
-const TOKEN = new RegExp(`(${HASHTAG}|${MENTION})`, 'u');
+const TOKEN = new RegExp(`(${LINK}|${HASHTAG}|${MENTION})`, 'iu');
 
-/** Cuts a text into hashtags, mentions and the words between them; split() puts each match at an odd index. */
+/** Cuts a text into links, hashtags, mentions and the words between them, each match at an odd index. */
 export function splitSocialTokens(text: string): SocialTextPiece[] {
   return text
     .split(TOKEN)
-    .map((piece, index): SocialTextPiece => ({ text: piece, kind: tokenKind(piece, index) }))
+    .map((piece, index) => readPiece(piece, index))
     .filter((piece) => piece.text !== '');
 }
 
-function tokenKind(piece: string, index: number): SocialTextPiece['kind'] {
-  if (index % 2 === 0) return 'text';
-  return piece.startsWith('#') ? 'hashtag' : 'mention';
+function readPiece(piece: string, index: number): SocialTextPiece {
+  if (index % 2 === 0) return { text: piece, kind: 'text' };
+  if (piece.startsWith('#')) return { text: piece, kind: 'hashtag' };
+  if (piece.startsWith('@')) return { text: piece, kind: 'mention' };
+  return { text: isCutOffLink(piece) ? '' : shortLink(piece), kind: 'link' };
 }

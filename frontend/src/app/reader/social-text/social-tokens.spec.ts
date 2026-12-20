@@ -40,13 +40,58 @@ describe('splitSocialTokens', () => {
 
   it.each([
     ['a number', 'issue #42 again'],
-    ['an anchor in a link', 'see a.test/page#section'],
     ['an html entity', 'fish &#38; chips'],
     ['a doubled sign', 'shout ##loud'],
     ['an email address', 'write to bea@example.com'],
     ['a lone at sign', 'meet @ noon'],
   ])('leaves %s as plain words', (_case, text) => {
     expect(splitSocialTokens(text)).toEqual([{ text, kind: 'text' }]);
+  });
+
+  it.each([
+    ['a written-out link', 'https://bubbles.town', 'bubbles.town'],
+    [
+      'a link with www and a trailing slash',
+      'https://www.lars-pohlmann.de/feeds/',
+      'lars-pohlmann.de/feeds',
+    ],
+    ['a shortened link', 'politi.co/3WPZZF1', 'politi.co/3WPZZF1'],
+    ['a link with an anchor', 'a.test/page#section', 'a.test/page#section'],
+    ['a link to a profile', 'https://m.example/@bea', 'm.example/@bea'],
+    [
+      'a long link',
+      'https://news.example/2026/12/a-very-long-article-slug',
+      'news.example/2026/12/a-very-l…',
+    ],
+  ])('shows %s short', (_case, link, short) => {
+    expect(splitSocialTokens(`I enjoy ${link}, really`)).toEqual([
+      { text: 'I enjoy ', kind: 'text' },
+      { text: short, kind: 'link' },
+      { text: ', really', kind: 'text' },
+    ]);
+  });
+
+  it('keeps the full stop that ends a sentence out of a link', () => {
+    expect(splitSocialTokens('Read https://a.test/x.')).toEqual([
+      { text: 'Read ', kind: 'text' },
+      { text: 'a.test/x', kind: 'link' },
+      { text: '.', kind: 'text' },
+    ]);
+  });
+
+  it('shows the three dots a network shortened a link with as an ellipsis inside it', () => {
+    expect(splitSocialTokens('my own lars-pohlmann.de/simplefeedre... to work')).toEqual([
+      { text: 'my own ', kind: 'text' },
+      { text: 'lars-pohlmann.de/simplefeedre…', kind: 'link' },
+      { text: ' to work', kind: 'text' },
+    ]);
+  });
+
+  it('drops a link the excerpt cut off', () => {
+    expect(splitSocialTokens('could do exactly that https://www.')).toEqual([
+      { text: 'could do exactly that ', kind: 'text' },
+      { text: '.', kind: 'text' },
+    ]);
   });
 
   it('gives no piece for no text', () => {
