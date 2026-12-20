@@ -74,6 +74,7 @@ function storyPage(id: number, followed: boolean, over: Partial<StoryPageDto> = 
     },
     memberCount: 1,
     unreadCount: 1,
+    unreadEntryIds: [leadOf(id).id],
     outletCount: 2,
     shareCount: 0,
     lastOpenedAt: followed ? '2026-11-18T06:00:00Z' : null,
@@ -776,6 +777,7 @@ test.describe("a story's list is a list of its own (desktop)", () => {
       nextCursor: 'next-page',
       memberCount: 31,
       unreadCount: 12,
+      unreadEntryIds: Array.from({ length: 12 }, (_, index) => 9000 + index),
     });
     const header = layer(page).locator('app-list-header');
     await expect(header.locator('.title-count')).toHaveText('31');
