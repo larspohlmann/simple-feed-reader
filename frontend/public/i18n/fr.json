@@ -346,7 +346,7 @@
       "setUpAi": "Configurer l'IA",
       "guide": {
         "title": "Configurer les recommandations",
-        "step1": "Vérifiez que cette page affiche les paramètres ci-dessous. Ils apparaissent dès que la connexion IA active est prête et qu'un modèle est choisi. Sinon, terminez d'abord la configuration sur la page IA.",
+        "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que la connexion IA active est prête et qu'un modèle est choisi.",
         "step2": "Choisissez un modèle performant sur la page IA avec « Changer de modèle ». qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix.",
         "step3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
         "step4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",

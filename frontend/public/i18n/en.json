@@ -346,7 +346,7 @@
       "setUpAi": "Set up AI",
       "guide": {
         "title": "Configure the recommendations",
-        "step1": "Check that this page shows the settings below. They appear once the active AI connection is ready, with a model chosen. If they do not, finish the setup on the AI page first.",
+        "step1": "These are the settings above. They are shown because the active AI connection is ready and has a model chosen.",
         "step2": "Choose a capable model on the AI page with “Change model”. qwen3.7-flash is a good default — it gives a strong quality-to-price ratio.",
         "step3": "Pick an auto-generate schedule, or keep “Only manually”. A schedule needs the background worker or the maintenance cron.",
         "step4": "Optional: open “Expert settings” to adjust the history caps, the article and pick limits, and the guidance prompt.",

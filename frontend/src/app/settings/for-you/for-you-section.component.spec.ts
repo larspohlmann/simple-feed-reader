@@ -185,7 +185,9 @@ describe('ForYouSectionComponent', () => {
     const steps = fixture.nativeElement.querySelectorAll('.guide li');
     expect(steps).toHaveLength(5);
     expect(steps[1].textContent).toContain('on the AI page');
-    expect(fixture.nativeElement.textContent).not.toContain('below reports');
+    expect(steps[0].textContent).toContain(
+      'These are the settings above. They are shown because the active AI connection is ready and has a model chosen.',
+    );
   });
 
   it('shows the recommendation settings card once the active config is ready, and not before', () => {
