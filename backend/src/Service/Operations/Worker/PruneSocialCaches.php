@@ -7,6 +7,7 @@ namespace App\Service\Operations\Worker;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
@@ -15,7 +16,7 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 #[AsPeriodicTask(frequency: '1 hour', schedule: 'worker')]
 final readonly class PruneSocialCaches
 {
-    /** @var list<CacheItemPoolInterface> */
+    /** @var array<string, CacheItemPoolInterface> */
     private array $pools;
 
     public function __construct(
@@ -23,19 +24,28 @@ final readonly class PruneSocialCaches
         CacheItemPoolInterface $stagedMedia,
         #[Target('social.bluesky_post_keys.cache')]
         CacheItemPoolInterface $blueskyPostKeys,
+        private LoggerInterface $logger,
     ) {
-        $this->pools = [$stagedMedia, $blueskyPostKeys];
+        $this->pools = [
+            'social.staged_media.cache' => $stagedMedia,
+            'social.bluesky_post_keys.cache' => $blueskyPostKeys,
+        ];
     }
 
     public function __invoke(): VerdictReportInterface
     {
         $pruned = 0;
         $failed = false;
-        foreach ($this->pools as $pool) {
+        foreach ($this->pools as $name => $pool) {
             if (!$pool instanceof PruneableInterface) {
                 continue;
             }
-            $pool->prune() ? ++$pruned : $failed = true;
+            if (!$pool->prune()) {
+                $this->logger->warning('Social cache pool not pruned', ['pool' => $name]);
+                $failed = true;
+                continue;
+            }
+            ++$pruned;
         }
 
         return $failed ? RunVerdict::Failed : RunVerdict::fromWorkDone($pruned);

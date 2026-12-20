@@ -9,6 +9,7 @@ use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SocialCachesTickSweep;
 use App\Service\Operations\Worker\PruneSocialCaches;
 use App\Tests\Support\PruneableCachePool;
+use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class SocialCachesTickSweepTest extends KernelTestCase
@@ -21,7 +22,7 @@ final class SocialCachesTickSweepTest extends KernelTestCase
     public function testTheTickRunsThePruneAndReportsItsVerdict(): void
     {
         $pool = new PruneableCachePool();
-        self::getContainer()->set(PruneSocialCaches::class, new PruneSocialCaches($pool, $pool));
+        self::getContainer()->set(PruneSocialCaches::class, new PruneSocialCaches($pool, $pool, new NullLogger()));
 
         self::assertSame(RunVerdict::Worked, $this->sweep()->run(new \DateTimeImmutable('+1 minute')));
         self::assertSame(2, $pool->prunes);
