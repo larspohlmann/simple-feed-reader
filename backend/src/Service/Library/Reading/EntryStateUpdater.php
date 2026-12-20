@@ -95,10 +95,10 @@ final readonly class EntryStateUpdater
     {
         $marks = $state->marks();
         if ($change->isFavorite !== null) {
-            $marks = $marks->withFavorite($change->isFavorite);
+            $marks = $change->isFavorite ? $marks->withFavoritedAt($this->clock->now()) : $marks->withoutFavorite();
         }
         if ($change->isKept !== null) {
-            $marks = $marks->withKept($change->isKept);
+            $marks = $change->isKept ? $marks->withKeptAt($this->clock->now()) : $marks->withoutKept();
         }
         $state->replaceMarks($marks);
     }

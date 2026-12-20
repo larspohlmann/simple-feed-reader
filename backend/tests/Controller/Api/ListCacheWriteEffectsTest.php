@@ -102,7 +102,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
             'https://news.example.com/discarded',
         );
         $state = SavedPostFixtures::state($this->entityManager(), $reader, $saved);
-        $state->replaceMarks(new EntryMarks(true, false, null));
+        $state->replaceMarks(new EntryMarks(new \DateTimeImmutable('2026-07-01T00:00:00Z'), null, null));
         $this->entityManager()->flush();
         $this->showListSources();
         self::assertNotNull($this->findIsHidden($this->fetchSubscriptionPage($client, $subscription), $saved));

@@ -16,17 +16,21 @@ final class EntryMarksTest extends TestCase
     {
         $marks = EntryMarks::none();
 
-        self::assertFalse($marks->isFavorite);
-        self::assertFalse($marks->isKept);
+        self::assertFalse($marks->isFavorite());
+        self::assertFalse($marks->isKept());
+        self::assertNull($marks->favoritedAt);
+        self::assertNull($marks->keptAt);
         self::assertNull($marks->likedAt);
     }
 
     public function testWithersChangeOnlyTheirOwnMark(): void
     {
-        $marks = EntryMarks::none()->withFavorite(true)->withKept(true)->withKept(false);
+        $when = new \DateTimeImmutable(self::EARLIER);
 
-        self::assertTrue($marks->isFavorite);
-        self::assertFalse($marks->isKept);
+        $marks = EntryMarks::none()->withFavoritedAt($when)->withKeptAt($when)->withoutKept();
+
+        self::assertTrue($marks->isFavorite());
+        self::assertFalse($marks->isKept());
     }
 
     public function testAMergeKeepsTheEarlierLikeWhicheverSideHoldsIt(): void
@@ -34,11 +38,11 @@ final class EntryMarksTest extends TestCase
         $earlier = new \DateTimeImmutable(self::EARLIER);
         $later = new \DateTimeImmutable(self::LATER);
 
-        self::assertEquals($earlier, (new EntryMarks(false, false, $later))->withMergedFrom(
-            new EntryMarks(false, false, $earlier),
+        self::assertEquals($earlier, (new EntryMarks(null, null, $later))->withMergedFrom(
+            new EntryMarks(null, null, $earlier),
         )->likedAt);
-        self::assertEquals($earlier, (new EntryMarks(false, false, $earlier))->withMergedFrom(
-            new EntryMarks(false, false, $later),
+        self::assertEquals($earlier, (new EntryMarks(null, null, $earlier))->withMergedFrom(
+            new EntryMarks(null, null, $later),
         )->likedAt);
     }
 
@@ -46,36 +50,95 @@ final class EntryMarksTest extends TestCase
     {
         $likedAt = new \DateTimeImmutable(self::LATER);
 
-        $liked = new EntryMarks(false, false, $likedAt);
+        $liked = new EntryMarks(null, null, $likedAt);
 
         self::assertEquals($likedAt, EntryMarks::none()->withMergedFrom($liked)->likedAt);
         self::assertEquals($likedAt, $liked->withMergedFrom(EntryMarks::none())->likedAt);
         self::assertNull(EntryMarks::none()->withMergedFrom(EntryMarks::none())->likedAt);
     }
 
-    public function testAMergeKeepsEitherSidesFlags(): void
+    public function testAMergeKeepsEitherSidesMarks(): void
     {
-        $merged = (new EntryMarks(true, false, null))->withMergedFrom(new EntryMarks(false, true, null));
+        $when = new \DateTimeImmutable(self::EARLIER);
 
-        self::assertTrue($merged->isFavorite);
-        self::assertTrue($merged->isKept);
+        $merged = (new EntryMarks($when, null, null))->withMergedFrom(new EntryMarks(null, $when, null));
+
+        self::assertTrue($merged->isFavorite());
+        self::assertTrue($merged->isKept());
+    }
+
+    public function testMergeKeepsTheEarlierFavoritedAndKeptInstants(): void
+    {
+        $earlier = new \DateTimeImmutable(self::EARLIER);
+        $later = new \DateTimeImmutable(self::LATER);
+
+        $merged = (new EntryMarks($later, $earlier, null))->withMergedFrom(new EntryMarks($earlier, $later, null));
+
+        self::assertEquals($earlier, $merged->favoritedAt);
+        self::assertEquals($earlier, $merged->keptAt);
+    }
+
+    public function testFavoritingAnUnmarkedEntryStampsTheGivenInstant(): void
+    {
+        $when = new \DateTimeImmutable(self::EARLIER);
+
+        self::assertEquals($when, EntryMarks::none()->withFavoritedAt($when)->favoritedAt);
+    }
+
+    public function testFavoritingAgainKeepsTheFirstInstant(): void
+    {
+        $first = new \DateTimeImmutable(self::EARLIER);
+
+        $marks = EntryMarks::none()->withFavoritedAt($first)->withFavoritedAt(new \DateTimeImmutable(self::LATER));
+
+        self::assertEquals($first, $marks->favoritedAt);
+    }
+
+    public function testUnfavoritingClearsTheInstant(): void
+    {
+        $marks = EntryMarks::none()->withFavoritedAt(new \DateTimeImmutable(self::EARLIER))->withoutFavorite();
+
+        self::assertNull($marks->favoritedAt);
+    }
+
+    public function testKeepingAnUnmarkedEntryStampsTheGivenInstant(): void
+    {
+        $when = new \DateTimeImmutable(self::EARLIER);
+
+        self::assertEquals($when, EntryMarks::none()->withKeptAt($when)->keptAt);
+    }
+
+    public function testKeepingAgainKeepsTheFirstInstant(): void
+    {
+        $first = new \DateTimeImmutable(self::EARLIER);
+
+        $marks = EntryMarks::none()->withKeptAt($first)->withKeptAt(new \DateTimeImmutable(self::LATER));
+
+        self::assertEquals($first, $marks->keptAt);
+    }
+
+    public function testUnkeepingClearsTheInstant(): void
+    {
+        $marks = EntryMarks::none()->withKeptAt(new \DateTimeImmutable(self::EARLIER))->withoutKept();
+
+        self::assertNull($marks->keptAt);
     }
 
     public function testALikeTakesItsInstant(): void
     {
         $likedAt = new \DateTimeImmutable(self::LATER);
 
-        $marks = EntryMarks::none()->withFavorite(true)->withLikedAt($likedAt);
+        $marks = EntryMarks::none()->withFavoritedAt($likedAt)->withLikedAt($likedAt);
 
         self::assertEquals($likedAt, $marks->likedAt);
-        self::assertTrue($marks->isFavorite);
+        self::assertTrue($marks->isFavorite());
     }
 
     public function testALikeAgainKeepsTheEarlierInstant(): void
     {
         $earlier = new \DateTimeImmutable(self::EARLIER);
 
-        $marks = (new EntryMarks(false, false, $earlier))->withLikedAt(new \DateTimeImmutable(self::LATER));
+        $marks = (new EntryMarks(null, null, $earlier))->withLikedAt(new \DateTimeImmutable(self::LATER));
 
         self::assertEquals($earlier, $marks->likedAt);
     }
@@ -84,17 +147,19 @@ final class EntryMarksTest extends TestCase
     {
         $earlier = new \DateTimeImmutable(self::EARLIER);
 
-        $marks = (new EntryMarks(false, false, new \DateTimeImmutable(self::LATER)))->withLikedAt($earlier);
+        $marks = (new EntryMarks(null, null, new \DateTimeImmutable(self::LATER)))->withLikedAt($earlier);
 
         self::assertEquals($earlier, $marks->likedAt);
     }
 
     public function testWithoutLikeDropsOnlyTheLike(): void
     {
-        $marks = (new EntryMarks(true, true, new \DateTimeImmutable(self::LATER)))->withoutLike();
+        $when = new \DateTimeImmutable(self::EARLIER);
+
+        $marks = (new EntryMarks($when, $when, new \DateTimeImmutable(self::LATER)))->withoutLike();
 
         self::assertNull($marks->likedAt);
-        self::assertTrue($marks->isFavorite);
-        self::assertTrue($marks->isKept);
+        self::assertTrue($marks->isFavorite());
+        self::assertTrue($marks->isKept());
     }
 }
