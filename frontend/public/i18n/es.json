@@ -2434,7 +2434,16 @@
         "type": "Esta red no admite uno de los formatos de imagen adjuntos.",
         "animated": "Esta red no admite GIF animados.",
         "animatedTooLarge": "Este GIF animado supera el tamaño que admite esta red.",
-        "expired": "La imagen ya no está en el servidor: añádela de nuevo."
+        "expired": "La imagen ya no está en el servidor: añádela de nuevo.",
+        "attach": "Añadir imágenes",
+        "altPlaceholder": "Describe la imagen",
+        "altLabel": "Descripción de la imagen {{ number }}",
+        "remove": "Quitar la imagen {{ number }}",
+        "retry": "Reintentar",
+        "noDescription": "Sin descripción",
+        "leftOutOne": "Se dejó fuera 1 imagen: las redes no admiten más.",
+        "leftOut": "Se dejaron fuera {{ count }} imágenes: las redes no admiten más.",
+        "drop": "Suelta las imágenes para adjuntarlas"
       },
       "reply": {
         "loading": "Preparando la respuesta",

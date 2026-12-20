@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Observable, Subject, config, of, throwError } from 'rxjs';
+import { MediaLimitsDto, StagedMediaDto } from './composer-dto';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ComposeRequest, LinkRequest, ResponseRequest } from './compose-request';
@@ -42,6 +43,7 @@ describe('ComposerDialogComponent', () => {
   let keydownEvents: Subject<KeyboardEvent>;
   const connected = signal<PostNetwork[]>([]);
   let api: { context: jest.Mock; send: jest.Mock };
+  let mediaApi: { stageFile: jest.Mock; stageUrl: jest.Mock };
 
   const context = (overrides: Partial<ComposerContextDto> = {}): ComposerContextDto => ({
     kind: 'reply',
@@ -82,7 +84,7 @@ describe('ComposerDialogComponent', () => {
         { provide: DialogRef, useValue: { close, backdropClick, keydownEvents } },
         { provide: DIALOG_DATA, useValue: replyTarget },
         { provide: ComposerApi, useValue: api },
-        { provide: ComposerMediaApi, useValue: { stageFile: jest.fn(), stageUrl: jest.fn() } },
+        { provide: ComposerMediaApi, useValue: mediaApi },
         { provide: PostNetworks, useValue: { connected } },
         provideAccountIdentity(),
       ],
@@ -114,6 +116,7 @@ describe('ComposerDialogComponent', () => {
     backdropClick = new Subject<MouseEvent>();
     keydownEvents = new Subject<KeyboardEvent>();
     connected.set([]);
+    mediaApi = { stageFile: jest.fn(), stageUrl: jest.fn() };
     api = {
       context: jest.fn(() => of(context())),
       send: jest.fn(() => of<PublishedPostDto>({ address: 'https://x/1', url: null })),
@@ -1592,6 +1595,219 @@ describe('ComposerDialogComponent', () => {
 
       expect(sendButton(fixture).disabled).toBe(true);
       expect(element(fixture).querySelector('.counter')!.classList).toContain('over');
+    });
+  });
+
+  describe('images', () => {
+    const limits: MediaLimitsDto = {
+      maxAttachments: 2,
+      mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+      maxBytes: 1_000_000,
+      maxPixels: null,
+      maxAltText: 1500,
+      takesAnimatedGif: true,
+    };
+    const staged = (id: string): StagedMediaDto => ({
+      id,
+      mediaType: 'image',
+      mimeType: 'image/png',
+      width: 10,
+      height: 10,
+      animated: false,
+      preview: `data:image/png;base64,${id}`,
+    });
+    const png = (name = 'a.png') => new File(['x'], name, { type: 'image/png' });
+    const withMedia = () => api.context.mockReturnValue(of(context({ media: limits })));
+    const picker = (fixture: ReturnType<typeof mount>) =>
+      element(fixture).querySelector('input[type="file"]') as HTMLInputElement;
+    const paste = (fixture: ReturnType<typeof mount>, clipboardData: Partial<DataTransfer>) => {
+      const event = new Event('paste', { cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+      textArea(fixture).dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+    const drop = (fixture: ReturnType<typeof mount>, files: File[]) => {
+      const event = new Event('drop', { cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } });
+      element(fixture).querySelector('form')!.dispatchEvent(event);
+      fixture.detectChanges();
+    };
+
+    it('the attach button opens the picker and adds the chosen files', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      const fixture = mount();
+      const click = jest.spyOn(picker(fixture), 'click').mockImplementation(() => undefined);
+
+      const attach = element(fixture).querySelector('.attach-row button') as HTMLButtonElement;
+      attach.click();
+      expect(click).toHaveBeenCalled();
+      expect(picker(fixture).accept).toBe('image/jpeg,image/png,image/webp,image/gif');
+      expect(picker(fixture).multiple).toBe(true);
+
+      Object.defineProperty(picker(fixture), 'files', { value: [png()] });
+      picker(fixture).dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(mediaApi.stageFile).toHaveBeenCalledTimes(1);
+      expect(element(fixture).querySelectorAll('.attachment')).toHaveLength(1);
+    });
+
+    it('dropping files on the dialog adds them', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      const fixture = mount();
+
+      drop(fixture, [png(), new File(['x'], 'notes.txt', { type: 'text/plain' })]);
+
+      expect(mediaApi.stageFile).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows an overlay while files are dragged over the dialog', () => {
+      withMedia();
+      const fixture = mount();
+      const enter = new Event('dragenter', { cancelable: true });
+      Object.defineProperty(enter, 'dataTransfer', { value: { types: ['Files'] } });
+
+      element(fixture).querySelector('form')!.dispatchEvent(enter);
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('.drop-overlay')).not.toBeNull();
+
+      element(fixture).querySelector('form')!.dispatchEvent(new Event('dragleave'));
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('.drop-overlay')).toBeNull();
+    });
+
+    it('notes how many images were left out', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(new Subject());
+      const fixture = mount();
+
+      drop(fixture, [png('a.png'), png('b.png'), png('c.png')]);
+
+      expect(element(fixture).querySelector('.media-note')!.textContent).toContain(
+        '1 image was left out',
+      );
+    });
+
+    it('pasting an image adds it', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      const fixture = mount();
+
+      const event = paste(fixture, { files: [png()] as unknown as FileList, getData: () => '' });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(mediaApi.stageFile).toHaveBeenCalledTimes(1);
+    });
+
+    it('pasting one image url replaces the pasted text with the attachment', () => {
+      withMedia();
+      const answer = new Subject<StagedMediaDto>();
+      mediaApi.stageUrl.mockReturnValue(answer);
+      const fixture = mount();
+      const url = 'https://example.com/cat.png';
+
+      const event = paste(fixture, { files: [] as unknown as FileList, getData: () => `${url} ` });
+      type(fixture, `@ann@hachyderm.io Look ${url} `);
+      expect(event.defaultPrevented).toBe(false);
+      answer.next(staged('one'));
+      answer.complete();
+      fixture.detectChanges();
+
+      expect(mediaApi.stageUrl).toHaveBeenCalledWith(url);
+      expect(textArea(fixture).value).toBe('@ann@hachyderm.io Look ');
+      expect(element(fixture).querySelectorAll('.attachment')).toHaveLength(1);
+    });
+
+    it('pasting a non-image url leaves the text', () => {
+      withMedia();
+      const answer = new Subject<StagedMediaDto>();
+      mediaApi.stageUrl.mockReturnValue(answer);
+      const fixture = mount();
+      const url = 'https://example.com/story';
+
+      paste(fixture, { files: [] as unknown as FileList, getData: () => url });
+      type(fixture, `@ann@hachyderm.io ${url}`);
+      answer.error(
+        new HttpErrorResponse({
+          status: 422,
+          error: { type: 'social_media_not_an_image', title: 'No', detail: 'No' },
+        }),
+      );
+      fixture.detectChanges();
+
+      expect(textArea(fixture).value).toBe(`@ann@hachyderm.io ${url}`);
+      expect(element(fixture).querySelectorAll('.attachment')).toHaveLength(0);
+    });
+
+    it('send is disabled while an image uploads', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(new Subject());
+      const fixture = mount();
+      type(fixture, 'Hello');
+      expect(sendButton(fixture).disabled).toBe(false);
+
+      drop(fixture, [png()]);
+
+      expect(sendButton(fixture).disabled).toBe(true);
+    });
+
+    it('an empty text with a ready image can be sent', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      const fixture = mount();
+      type(fixture, '');
+      expect(sendButton(fixture).disabled).toBe(true);
+
+      drop(fixture, [png()]);
+      expect(sendButton(fixture).disabled).toBe(false);
+      submit(fixture);
+
+      expect(api.send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ media: [{ id: 'one', altText: '' }] }),
+      );
+    });
+
+    it('a missing alt text shows the marker and does not block send', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      const fixture = mount();
+      type(fixture, 'Hello');
+
+      drop(fixture, [png()]);
+
+      expect(element(fixture).querySelector('.missing')!.textContent).toContain('No description');
+      expect(sendButton(fixture).disabled).toBe(false);
+      const alt = element(fixture).querySelector('.alt') as HTMLTextAreaElement;
+      alt.value = 'A cat';
+      alt.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('.missing')).toBeNull();
+      expect(element(fixture).querySelector('.counter')).not.toBeNull();
+    });
+
+    it('a lane that cannot take the images blocks send and says why', () => {
+      api.context.mockReturnValue(of(context({ media: { ...limits, mimeTypes: ['image/jpeg'] } })));
+      mediaApi.stageFile.mockReturnValue(of(staged('x')));
+      const fixture = mount();
+      type(fixture, 'Hello');
+
+      drop(fixture, [png('a.png')]);
+
+      expect(element(fixture).querySelector('.media-note.warning')!.textContent).toContain(
+        'does not take one of the attached image types',
+      );
+      expect(sendButton(fixture).disabled).toBe(true);
+    });
+
+    it('the button hides when no active lane takes media', () => {
+      const fixture = mount();
+
+      expect(picker(fixture)).toBeNull();
+      expect(element(fixture).querySelector('.attach')).toBeNull();
     });
   });
 });

@@ -2434,7 +2434,16 @@
         "type": "Dieses Netzwerk nimmt eines der angehängten Bildformate nicht an.",
         "animated": "Dieses Netzwerk nimmt kein animiertes GIF an.",
         "animatedTooLarge": "Dieses animierte GIF ist größer, als dieses Netzwerk annimmt.",
-        "expired": "Das Bild liegt nicht mehr auf dem Server — füge es erneut hinzu."
+        "expired": "Das Bild liegt nicht mehr auf dem Server — füge es erneut hinzu.",
+        "attach": "Bilder hinzufügen",
+        "altPlaceholder": "Bild beschreiben",
+        "altLabel": "Beschreibung von Bild {{ number }}",
+        "remove": "Bild {{ number }} entfernen",
+        "retry": "Erneut versuchen",
+        "noDescription": "Keine Beschreibung",
+        "leftOutOne": "1 Bild wurde ausgelassen — mehr nehmen die Netzwerke nicht an.",
+        "leftOut": "{{ count }} Bilder wurden ausgelassen — mehr nehmen die Netzwerke nicht an.",
+        "drop": "Bilder hier ablegen, um sie anzuhängen"
       },
       "reply": {
         "loading": "Antwort wird vorbereitet",

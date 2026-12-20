@@ -2434,7 +2434,16 @@
         "type": "This network does not take one of the attached image types.",
         "animated": "This network does not take an animated GIF.",
         "animatedTooLarge": "This animated GIF is larger than this network takes.",
-        "expired": "The image is no longer on the server — add it again."
+        "expired": "The image is no longer on the server — add it again.",
+        "attach": "Add images",
+        "altPlaceholder": "Describe the image",
+        "altLabel": "Description of image {{ number }}",
+        "remove": "Remove image {{ number }}",
+        "retry": "Try again",
+        "noDescription": "No description",
+        "leftOutOne": "1 image was left out — that is more than the networks take.",
+        "leftOut": "{{ count }} images were left out — that is more than the networks take.",
+        "drop": "Drop images to attach them"
       },
       "reply": {
         "loading": "Getting the reply ready",

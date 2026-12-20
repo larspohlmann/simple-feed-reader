@@ -2434,7 +2434,16 @@
         "type": "Ce réseau n'accepte pas l'un des formats d'image joints.",
         "animated": "Ce réseau n'accepte pas les GIF animés.",
         "animatedTooLarge": "Ce GIF animé dépasse la taille que ce réseau accepte.",
-        "expired": "L'image n'est plus sur le serveur : ajoutez-la à nouveau."
+        "expired": "L'image n'est plus sur le serveur : ajoutez-la à nouveau.",
+        "attach": "Ajouter des images",
+        "altPlaceholder": "Décrivez l'image",
+        "altLabel": "Description de l'image {{ number }}",
+        "remove": "Retirer l'image {{ number }}",
+        "retry": "Réessayer",
+        "noDescription": "Aucune description",
+        "leftOutOne": "1 image a été laissée de côté : les réseaux n'en acceptent pas davantage.",
+        "leftOut": "{{ count }} images ont été laissées de côté : les réseaux n'en acceptent pas davantage.",
+        "drop": "Déposez des images pour les joindre"
       },
       "reply": {
         "loading": "Préparation de la réponse",
