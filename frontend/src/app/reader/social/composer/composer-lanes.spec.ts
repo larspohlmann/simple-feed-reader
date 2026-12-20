@@ -221,11 +221,7 @@ describe('ComposerLanes', () => {
       'social_media_processing',
       'The video service is still processing the GIF. Try again shortly.',
     ],
-    [
-      429,
-      'bluesky_video_limit',
-      'Bluesky takes no more video uploads for now because of its daily limit. Try again later.',
-    ],
+    [429, 'bluesky_video_limit', 'Bluesky takes no more video uploads right now. Try again later.'],
     [422, 'bluesky_video_refused', 'Verify your email first.'],
   ])('a send failing with %s %s reads as a lane message', (status, type, message) => {
     api.send.mockReturnValue(
@@ -669,6 +665,7 @@ describe('ComposerLanes', () => {
       maxAttachments: 2,
       mimeTypes: ['image/jpeg', 'image/png'],
       maxBytes: 1_000_000,
+      maxAnimatedBytes: 5_000_000,
       maxPixels: null,
       maxAltText: null,
       takesAnimatedGif: false,
@@ -759,12 +756,12 @@ describe('ComposerLanes', () => {
       const animated = staged('g', { mimeType: 'image/png', animated: true });
 
       mediaApi.stageFile.mockReturnValueOnce(of(animated));
-      attachments.addFiles([gif(LIMITS.maxBytes)], 9);
+      attachments.addFiles([gif(LIMITS.maxAnimatedBytes)], 9);
       expect(lanes.primary().mediaWarning()).toBeNull();
 
       attachments.remove(attachments.items()[0].key);
       mediaApi.stageFile.mockReturnValueOnce(of(animated));
-      attachments.addFiles([gif(LIMITS.maxBytes + 1)], 9);
+      attachments.addFiles([gif(LIMITS.maxAnimatedBytes + 1)], 9);
       expect(lanes.primary().mediaWarning()).toBe('social.composer.media.animatedTooLarge');
 
       attachments.remove(attachments.items()[0].key);

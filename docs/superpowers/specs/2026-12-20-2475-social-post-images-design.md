@@ -51,7 +51,7 @@ networks' own apps let them.
 | Q19 | The per-network upload reference is cached per account and staged media. |
 | Q20 | The staging response carries a small preview data URI. |
 | Q22 | An animated GIF is the only attachment, on both networks; the composer enforces it. |
-| Q23 | Async processing polled inside the publish request, at most 60 s, resumable on retry. |
+| Q23 | Async processing polled inside the publish request, at most 30 s, resumable on retry. |
 | Q24 | Bluesky `embed.images`, max 4. |
 | Q25 | No images on Mastodon quotes. |
 | Q26 | Alt-text limit from the Mastodon instance (fallback 1500), per-lane like the length counter. |
@@ -103,7 +103,8 @@ networks' own apps let them.
 
 - `ComposerDefaultsModel` gains a media-limits value: max attachments, accepted mime types, byte
   cap, pixel cap, alt-text limit (nullable = none), and whether animated GIF is allowed.
-- Bluesky: 4, 2,000,000 bytes, no pixel cap, no alt limit.
+- Bluesky: 4, 2,000,000 bytes per image, no pixel cap, no alt limit; an animated GIF goes through the video
+  service, so its byte cap is the 20,000,000-byte staging cap. Mastodon's animated cap is its image limit.
 - Mastodon: from `/api/v2/instance` — `statuses.max_media_attachments`,
   `media_attachments.image_size_limit`, `image_matrix_limit`, `supported_mime_types`,
   `description_limit` (fallback 1500). One reader replaces `MastodonStatusLimit`'s fetch and serves
@@ -135,7 +136,7 @@ networks' own apps let them.
   back (`already_exists` also returns it). The post is `app.bsky.embed.video` with
   `presentation: "gif"`, alt and `aspectRatio`; with a quote, inside `recordWithMedia`.
 - **Mastodon**: `POST /api/v2/media` answers 202 (gifv); poll `GET /api/v1/media/:id` until 200.
-- Both poll about once a second, at most 60 s, inside the publish request. Still processing →
+- Both poll about once a second, at most 30 s (a wall-clock deadline), inside the publish request. Still processing →
   typed "still processing" failure for that lane; the cached job or media id lets the retry resume.
 - Bluesky refusals (`DailyLimitExceeded`, `UploadForbidden` — unverified email, `VideoTooLarge`,
   `failureCode`s) become typed exceptions and problem types; no `getUploadLimits` preflight.

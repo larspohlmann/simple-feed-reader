@@ -46,6 +46,7 @@ export interface MediaLimitsDto {
   maxAttachments: number;
   mimeTypes: string[];
   maxBytes: number;
+  maxAnimatedBytes: number;
   maxPixels: number | null;
   maxAltText: number | null;
   takesAnimatedGif: boolean;

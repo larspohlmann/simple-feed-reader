@@ -1603,6 +1603,7 @@ describe('ComposerDialogComponent', () => {
       maxAttachments: 2,
       mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
       maxBytes: 1_000_000,
+      maxAnimatedBytes: 5_000_000,
       maxPixels: null,
       maxAltText: 1500,
       takesAnimatedGif: true,

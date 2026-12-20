@@ -17,6 +17,7 @@ final readonly class MediaLimitsModel
      * @param list<string> $mimeTypes
      * @param ?int         $maxPixels null when the network sets no pixel cap
      * @param ?int         $maxAltText null when the network sets no alt text limit
+     * @param ?int         $maxAnimatedBytes null when an animated GIF is held to the same byte cap as an image
      */
     public function __construct(
         public int $maxAttachments,
@@ -25,7 +26,13 @@ final readonly class MediaLimitsModel
         public ?int $maxPixels,
         public ?int $maxAltText,
         public bool $takesAnimatedGif,
+        public ?int $maxAnimatedBytes = null,
     ) {
+    }
+
+    public function animatedByteCap(): int
+    {
+        return $this->maxAnimatedBytes ?? $this->maxBytes;
     }
 
     /**
@@ -85,7 +92,7 @@ final readonly class MediaLimitsModel
 
     private function exceedsCaps(StagedMediaModel $media): bool
     {
-        return \strlen($media->bytes) > $this->maxBytes
+        return \strlen($media->bytes) > $this->animatedByteCap()
             || (null !== $this->maxPixels && $media->width * $media->height > $this->maxPixels);
     }
 }

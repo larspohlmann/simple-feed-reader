@@ -108,6 +108,44 @@ final class MediaLimitsModelTest extends TestCase
         $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
     }
 
+    public function testAnAnimatedGifExactlyAtTheByteCapPasses(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 5, null, null, true);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true, bytes: '12345')]);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true, bytes: '123456')]);
+    }
+
+    public function testAnAnimatedGifOverThePixelCapIsRefused(): void
+    {
+        $this->expectException(SocialMediaRefusedException::class);
+
+        (new MediaLimitsModel(4, ['image/gif'], 2_000_000, 99, null, true))
+            ->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
+    }
+
+    public function testAnAnimatedGifExactlyAtThePixelCapPasses(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 2_000_000, 100, null, true);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testAnAnimatedGifHasItsOwnByteCapWhenTheNetworkSetsOne(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 2, null, null, true, 10);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
+
+        self::assertSame(10, $limits->animatedByteCap());
+        self::assertSame(2, (new MediaLimitsModel(4, ['image/gif'], 2, null, null, true))->animatedByteCap());
+    }
+
     public function testTheCapsAreTheByteAndPixelLimits(): void
     {
         $caps = (new MediaLimitsModel(4, self::TYPES, 2_000_000, 33_177_600, null, false))->toImageCaps();
@@ -119,9 +157,10 @@ final class MediaLimitsModelTest extends TestCase
         string $mimeType = 'image/jpeg',
         string $altText = '',
         bool $animated = false,
+        string $bytes = 'bytes',
     ): MediaAttachmentModel {
         return new MediaAttachmentModel(
-            new StagedMediaModel('id', 1, MediaType::Image, $mimeType, 'bytes', 10, 10, $animated, 'data:'),
+            new StagedMediaModel('id', 1, MediaType::Image, $mimeType, $bytes, 10, 10, $animated, 'data:'),
             $altText,
         );
     }

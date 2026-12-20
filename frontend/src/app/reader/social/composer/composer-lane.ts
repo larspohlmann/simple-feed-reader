@@ -204,7 +204,7 @@ export class ComposerLane {
     if (!limits.takesAnimatedGif && staged.some((image) => image.animated)) {
       return 'social.composer.media.animated';
     }
-    if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxBytes))) {
+    if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxAnimatedBytes))) {
       return 'social.composer.media.animatedTooLarge';
     }
     const maxAltText = limits.maxAltText;
@@ -214,9 +214,11 @@ export class ComposerLane {
     return null;
   }
 
-  private isAnimatedFileOverCap(item: Attachment, maxBytes: number): boolean {
+  private isAnimatedFileOverCap(item: Attachment, maxAnimatedBytes: number): boolean {
     return (
-      item.staged?.animated === true && item.source instanceof File && item.source.size > maxBytes
+      item.staged?.animated === true &&
+      item.source instanceof File &&
+      item.source.size > maxAnimatedBytes
     );
   }
 

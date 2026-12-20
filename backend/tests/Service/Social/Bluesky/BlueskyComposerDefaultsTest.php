@@ -36,7 +36,7 @@ final class BlueskyComposerDefaultsTest extends TestCase
         }
     }
 
-    public function testBlueskyOffersFourImagesOfTwoMegabytes(): void
+    public function testBlueskyOffersFourImagesOfTwoMegabytesAndAnAnimatedGifOfTwentyMegabytes(): void
     {
         $account = SocialApiWiring::blueskyAccount();
 
@@ -47,7 +47,7 @@ final class BlueskyComposerDefaultsTest extends TestCase
         );
 
         self::assertEquals(
-            new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 2_000_000, null, null, true),
+            new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 2_000_000, null, null, true, 20_000_000),
             $defaults->media,
         );
     }

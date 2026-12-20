@@ -77,6 +77,7 @@ final class SocialTextPostControllerTest extends ApiTestCase
                 'maxAttachments' => 4,
                 'mimeTypes' => ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
                 'maxBytes' => 16_777_216,
+                'maxAnimatedBytes' => 16_777_216,
                 'maxPixels' => 33_177_600,
                 'maxAltText' => 1500,
                 'takesAnimatedGif' => true,
