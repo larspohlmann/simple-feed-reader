@@ -1803,6 +1803,147 @@ describe('ComposerDialogComponent', () => {
       expect(sendButton(fixture).disabled).toBe(true);
     });
 
+    it('a failed image blocks send and says so until it is removed', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              error: { type: 'rate_limited', title: 'Slow down', detail: 'Later' },
+            }),
+        ),
+      );
+      const fixture = mount();
+      type(fixture, 'Hello');
+
+      drop(fixture, [png()]);
+
+      expect(sendButton(fixture).disabled).toBe(true);
+      expect(element(fixture).querySelector('.failed-note')!.textContent).toContain(
+        'Try the failed image again or remove it before sending.',
+      );
+      submit(fixture);
+      expect(api.send).not.toHaveBeenCalled();
+
+      (element(fixture).querySelector('.attachment .remove') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('.failed-note')).toBeNull();
+      expect(sendButton(fixture).disabled).toBe(false);
+    });
+
+    it('a send that finds its images gone marks them and never sends again without them', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      api.send.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 404,
+              error: { type: 'staged_media_not_found', title: 'Gone', detail: 'Gone' },
+            }),
+        ),
+      );
+      const fixture = mount();
+      type(fixture, 'Hello');
+      drop(fixture, [png()]);
+
+      submit(fixture);
+      submit(fixture);
+
+      expect(api.send).toHaveBeenCalledTimes(1);
+      expect(sendButton(fixture).disabled).toBe(true);
+      expect(element(fixture).querySelector('.attachment.failed')).not.toBeNull();
+    });
+
+    it("an alt text over a lane's limit blocks send and says why", () => {
+      api.context.mockReturnValue(of(context({ media: { ...limits, maxAltText: 5 } })));
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      const fixture = mount();
+      type(fixture, 'Hello');
+      drop(fixture, [png()]);
+
+      const alt = element(fixture).querySelector('.alt') as HTMLTextAreaElement;
+      alt.value = 'A long cat';
+      alt.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('.media-note.warning')!.textContent).toContain(
+        'An image description is longer than this network takes.',
+      );
+      expect(sendButton(fixture).disabled).toBe(true);
+    });
+
+    it('a file drop no lane takes is held, so the page never opens the file', () => {
+      const fixture = mount();
+
+      const event = new Event('drop', { cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files: [png()], types: ['Files'] } });
+      element(fixture).querySelector('form')!.dispatchEvent(event);
+      const over = new Event('dragover', { cancelable: true });
+      Object.defineProperty(over, 'dataTransfer', {
+        value: { types: ['Files'], dropEffect: 'copy' },
+      });
+      element(fixture).querySelector('form')!.dispatchEvent(over);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(over.defaultPrevented).toBe(true);
+      expect(mediaApi.stageFile).not.toHaveBeenCalled();
+    });
+
+    it('a file dropped while sending is held and not attached', () => {
+      withMedia();
+      api.send.mockReturnValue(new Subject<PublishedPostDto>());
+      const fixture = mount();
+      type(fixture, 'Hello');
+      submit(fixture);
+
+      const event = new Event('drop', { cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files: [png()], types: ['Files'] } });
+      element(fixture).querySelector('form')!.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(mediaApi.stageFile).not.toHaveBeenCalled();
+    });
+
+    it('a pasted image url the server refuses leaves the text and adds nothing', () => {
+      withMedia();
+      const answer = new Subject<StagedMediaDto>();
+      mediaApi.stageUrl.mockReturnValue(answer);
+      const fixture = mount();
+      const url = 'https://example.com/funny.gif';
+
+      paste(fixture, { files: [] as unknown as FileList, getData: () => url });
+      type(fixture, `@ann@hachyderm.io ${url}`);
+      answer.error(
+        new HttpErrorResponse({
+          status: 415,
+          error: { type: 'social_media_unsupported', title: 'No', detail: 'No' },
+        }),
+      );
+      fixture.detectChanges();
+
+      expect(textArea(fixture).value).toBe(`@ann@hachyderm.io ${url}`);
+      expect(element(fixture).querySelectorAll('.attachment')).toHaveLength(0);
+    });
+
+    it('a pasted image url removed while it loads leaves the text', () => {
+      withMedia();
+      const answer = new Subject<StagedMediaDto>();
+      mediaApi.stageUrl.mockReturnValue(answer);
+      const fixture = mount();
+      const url = 'https://example.com/cat.png';
+
+      paste(fixture, { files: [] as unknown as FileList, getData: () => url });
+      type(fixture, `@ann@hachyderm.io ${url}`);
+      (element(fixture).querySelector('.attachment .remove') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(answer.observed).toBe(false);
+      expect(textArea(fixture).value).toBe(`@ann@hachyderm.io ${url}`);
+      expect(element(fixture).querySelectorAll('.attachment')).toHaveLength(0);
+    });
+
     it('the button hides when no active lane takes media', () => {
       const fixture = mount();
 

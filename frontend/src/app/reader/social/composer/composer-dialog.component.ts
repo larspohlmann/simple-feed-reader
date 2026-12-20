@@ -199,6 +199,7 @@ export class ComposerDialogComponent {
       this.pendingFit() &&
       (this.textOptional() || this.text().trim() !== '') &&
       !this.attachments.uploading() &&
+      !this.attachments.failed() &&
       !this.sending(),
   );
 

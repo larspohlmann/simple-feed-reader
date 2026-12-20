@@ -87,6 +87,11 @@
     }}
   </p>
 }
+@if (attachments.failed()) {
+  <p class="media-note warning failed-note">
+    {{ 'social.composer.media.failedBlocks' | transloco }}
+  </p>
+}
 @for (warning of intake.warnings(); track warning.lane) {
   <p class="media-note warning">
     @if (intake.warnings().length > 1) {

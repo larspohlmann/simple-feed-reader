@@ -9,6 +9,7 @@ import { ComposeRequest } from './compose-request';
 import {
   ComposerContextDto,
   LemmyPostFieldsDto,
+  MediaLimitsDto,
   MastodonVisibility,
   PostDraftDto,
   PublishedPostDto,
@@ -192,6 +193,10 @@ export class ComposerLane {
     const limits = context.media;
     if (limits === null) return 'social.composer.media.none';
     if (attached.length > limits.maxAttachments) return 'social.composer.media.tooMany';
+    return this.findImageWarning(attached, limits);
+  }
+
+  private findImageWarning(attached: Attachment[], limits: MediaLimitsDto): string | null {
     const staged = attached.flatMap((item) => item.staged ?? []);
     if (staged.some((image) => !limits.mimeTypes.includes(image.mimeType))) {
       return 'social.composer.media.type';
@@ -201,6 +206,10 @@ export class ComposerLane {
     }
     if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxBytes))) {
       return 'social.composer.media.animatedTooLarge';
+    }
+    const maxAltText = limits.maxAltText;
+    if (maxAltText !== null && attached.some((item) => item.altText.length > maxAltText)) {
+      return 'social.composer.media.altTooLong';
     }
     return null;
   }

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
-import { AsyncSubject, Observable } from 'rxjs';
+import { AsyncSubject, Observable, Subscription, defer } from 'rxjs';
 import { parseProblem, problemText } from '../../../core/problem';
 import { randomUuid } from '../../../shared/random-uuid';
 import { ComposerMediaApi } from './composer-media-api';
@@ -20,7 +20,8 @@ export interface Attachment {
 
 type Settled = (accepted: boolean) => void;
 
-const NOT_AN_IMAGE = 'social_media_not_an_image';
+/** The staging endpoint's byte cap, checked here so a larger file is never sent. */
+export const MAX_STAGED_BYTES = 20_000_000;
 
 @Injectable()
 export class ComposerAttachments {
@@ -28,9 +29,11 @@ export class ComposerAttachments {
   private readonly i18n = inject(TranslocoService);
   private readonly destroyed = inject(DestroyRef);
   private readonly list = signal<readonly Attachment[]>([]);
+  private readonly inFlight = new Map<string, { staging: Subscription; settled?: Settled }>();
 
   readonly items = this.list.asReadonly();
   readonly uploading = computed(() => this.list().some((item) => item.status === 'uploading'));
+  readonly failed = computed(() => this.list().some((item) => item.status === 'failed'));
 
   addFiles(files: File[], limit: number): number {
     const room = Math.max(0, limit - this.list().length);
@@ -38,18 +41,24 @@ export class ComposerAttachments {
     return Math.max(0, files.length - room);
   }
 
-  /** Answers false, and adds nothing, when the address is not an image. */
+  /** Answers true once the address staged as an image; otherwise false, and it adds nothing. */
   addUrl(url: string): Observable<boolean> {
-    const answer = new AsyncSubject<boolean>();
-    this.stage(url, (accepted) => {
-      answer.next(accepted);
-      answer.complete();
+    return defer(() => {
+      const answer = new AsyncSubject<boolean>();
+      this.stage(url, (accepted) => {
+        answer.next(accepted);
+        answer.complete();
+      });
+      return answer;
     });
-    return answer.asObservable();
   }
 
   remove(key: string): void {
+    const pending = this.inFlight.get(key);
+    this.inFlight.delete(key);
+    pending?.staging.unsubscribe();
     this.drop(key);
+    pending?.settled?.(false);
   }
 
   retry(key: string): void {
@@ -90,24 +99,37 @@ export class ComposerAttachments {
   }
 
   private request(key: string, source: File | string, settled?: Settled): void {
-    const staging =
-      typeof source === 'string' ? this.api.stageUrl(source) : this.api.stageFile(source);
-    staging.pipe(takeUntilDestroyed(this.destroyed)).subscribe({
-      next: (staged) => {
-        this.update(key, { status: 'ready', staged, preview: staged.preview, error: null });
-        settled?.(true);
-      },
-      error: (error: HttpErrorResponse) => {
-        const problem = parseProblem(error);
-        if (typeof source === 'string' && problem.type === NOT_AN_IMAGE) {
-          this.drop(key);
-          settled?.(false);
-          return;
-        }
-        this.update(key, { status: 'failed', error: problemText(problem, this.i18n) });
-        settled?.(true);
-      },
-    });
+    if (source instanceof File && source.size > MAX_STAGED_BYTES) {
+      this.update(key, {
+        status: 'failed',
+        error: this.i18n.translate('problem.social_media_too_large'),
+      });
+      return;
+    }
+    const staging = (
+      typeof source === 'string' ? this.api.stageUrl(source) : this.api.stageFile(source)
+    )
+      .pipe(takeUntilDestroyed(this.destroyed))
+      .subscribe({
+        next: (staged) => {
+          this.inFlight.delete(key);
+          this.update(key, { status: 'ready', staged, preview: staged.preview, error: null });
+          settled?.(true);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.inFlight.delete(key);
+          if (settled !== undefined) {
+            this.drop(key);
+            settled?.(false);
+            return;
+          }
+          this.update(key, {
+            status: 'failed',
+            error: problemText(parseProblem(error), this.i18n),
+          });
+        },
+      });
+    if (!staging.closed) this.inFlight.set(key, { staging, settled });
   }
 
   private update(key: string, change: Partial<Attachment>): void {

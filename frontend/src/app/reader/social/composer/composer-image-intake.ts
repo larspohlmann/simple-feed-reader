@@ -31,21 +31,26 @@ export class ComposerImageIntake {
   );
 
   pick(files: File[]): void {
-    if (!this.takesMedia() || this.locked()) return;
+    if (!this.takesImagesNow()) return;
     const images = files.filter((file) => matchesAccept(file, ACCEPTED_IMAGE_TYPES));
     if (images.length === 0) return;
     this.leftOut.set(this.attachments.addFiles(images, this.lanes.attachLimit()));
   }
 
   enterDrag(event: DragEvent): void {
-    if (!this.dragsFiles(event)) return;
+    if (!this.carriesFiles(event)) return;
     event.preventDefault();
+    if (!this.takesImagesNow()) return;
     this.dragDepth += 1;
     this.dragging.set(true);
   }
 
+  /** Held even when not taken, or the browser opens the dropped file and the draft is lost. */
   overDrag(event: DragEvent): void {
-    if (this.dragsFiles(event)) event.preventDefault();
+    if (!this.carriesFiles(event)) return;
+    event.preventDefault();
+    if (this.takesImagesNow() || event.dataTransfer === null) return;
+    event.dataTransfer.dropEffect = 'none';
   }
 
   leaveDrag(): void {
@@ -54,7 +59,7 @@ export class ComposerImageIntake {
   }
 
   dropFiles(event: DragEvent): void {
-    if (!this.dragsFiles(event)) return;
+    if (!this.carriesFiles(event)) return;
     event.preventDefault();
     this.dragDepth = 0;
     this.dragging.set(false);
@@ -63,7 +68,7 @@ export class ComposerImageIntake {
 
   /** Emits the pasted text once it turned out to be an image address and became an attachment. */
   paste(event: ClipboardEvent): Observable<string> {
-    if (!this.takesMedia() || this.locked()) return EMPTY;
+    if (!this.takesImagesNow()) return EMPTY;
     const files = Array.from(event.clipboardData?.files ?? []);
     if (files.some((file) => matchesAccept(file, ACCEPTED_IMAGE_TYPES))) {
       event.preventDefault();
@@ -78,9 +83,11 @@ export class ComposerImageIntake {
     );
   }
 
-  private dragsFiles(event: DragEvent): boolean {
-    return (
-      this.takesMedia() && !this.locked() && event.dataTransfer?.types.includes('Files') === true
-    );
+  private takesImagesNow(): boolean {
+    return this.takesMedia() && !this.locked();
+  }
+
+  private carriesFiles(event: DragEvent): boolean {
+    return event.dataTransfer?.types.includes('Files') === true;
   }
 }

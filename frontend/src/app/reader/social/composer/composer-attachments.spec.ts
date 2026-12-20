@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
-import { ComposerAttachments } from './composer-attachments';
+import { ComposerAttachments, MAX_STAGED_BYTES } from './composer-attachments';
 import { StagedMediaDto } from './composer-dto';
 import { ComposerMediaApi } from './composer-media-api';
 
@@ -83,6 +83,55 @@ describe('ComposerAttachments', () => {
     expect(attachments.items()).toEqual([]);
   });
 
+  it.each([
+    [429, 'rate_limited'],
+    [415, 'social_media_unsupported'],
+    [502, 'about:blank'],
+  ])('a url whose staging fails with %s resolves false and adds nothing', (status, type) => {
+    api.stageUrl.mockReturnValue(throwError(() => problem(status, type)));
+    const answers: boolean[] = [];
+
+    attachments.addUrl('https://example.com/a.gif').subscribe((accepted) => answers.push(accepted));
+
+    expect(answers).toEqual([false]);
+    expect(attachments.items()).toEqual([]);
+  });
+
+  it('a url is staged only once its answer is subscribed to', () => {
+    api.stageUrl.mockReturnValue(of(staged('u')));
+
+    const answer = attachments.addUrl('https://example.com/a.png');
+    expect(api.stageUrl).not.toHaveBeenCalled();
+
+    answer.subscribe();
+    expect(api.stageUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('removing a url while it loads cancels the request and resolves false', () => {
+    const answer = new Subject<StagedMediaDto>();
+    api.stageUrl.mockReturnValue(answer);
+    const answers: boolean[] = [];
+    attachments.addUrl('https://example.com/a.png').subscribe((accepted) => answers.push(accepted));
+
+    attachments.remove(attachments.items()[0].key);
+
+    expect(answer.observed).toBe(false);
+    expect(answers).toEqual([false]);
+    expect(attachments.items()).toEqual([]);
+  });
+
+  it('a file over the staging limit fails without being sent', () => {
+    const large = new File(['x'], 'huge.png', { type: 'image/png' });
+    Object.defineProperty(large, 'size', { value: MAX_STAGED_BYTES + 1 });
+
+    attachments.addFiles([large], 4);
+
+    expect(api.stageFile).not.toHaveBeenCalled();
+    expect(attachments.items()[0]).toMatchObject({ status: 'failed' });
+    expect(attachments.items()[0].error).not.toBeNull();
+    expect(attachments.failed()).toBe(true);
+  });
+
   it('a url that is an image resolves true', () => {
     api.stageUrl.mockReturnValue(of(staged('u')));
     const answers: boolean[] = [];
@@ -125,6 +174,7 @@ describe('ComposerAttachments', () => {
     attachments.remove(attachments.items()[0].key);
     answer.next(staged('a'));
 
+    expect(answer.observed).toBe(false);
     expect(attachments.items()).toEqual([]);
   });
 });
