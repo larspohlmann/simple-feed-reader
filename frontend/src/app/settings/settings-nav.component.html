@@ -36,7 +36,7 @@
       type="button"
       class="group-head"
       [attr.aria-expanded]="g.toggle.expanded()"
-      [attr.aria-controls]="'settings-group-' + g.id"
+      [attr.aria-controls]="'settings-group-' + variant() + '-' + g.id"
       (click)="g.toggle.toggle()"
     >
       <span class="label">{{ g.labelKey | transloco }}</span>
@@ -48,7 +48,7 @@
       <app-icon class="expand" name="expand_more" size="sm" />
     </button>
     @if (g.toggle.expanded()) {
-      <ul [id]="'settings-group-' + g.id">
+      <ul [id]="'settings-group-' + variant() + '-' + g.id">
         @for (s of g.sections; track s.path) {
           <ng-container *ngTemplateOutlet="entry; context: { $implicit: s }" />
         }

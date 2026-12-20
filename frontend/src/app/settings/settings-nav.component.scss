@@ -21,9 +21,6 @@ a {
   white-space: nowrap;
 }
 
-/* Attention count: amber, matching the "Failing"
-   status pill, because the badge flags feeds that need attention rather than a
-   neutral count. */
 .badge {
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);

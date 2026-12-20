@@ -24,7 +24,7 @@ describe('SETTINGS_SECTIONS', () => {
     }
   });
 
-  it('lists no Profile section; the profile lives on the AI page (#1353)', () => {
+  it('lists no Profile section; the profile lives on the For you page (#1353)', () => {
     expect(SETTINGS_SECTIONS.map((section) => section.path)).not.toContain('profile');
   });
 

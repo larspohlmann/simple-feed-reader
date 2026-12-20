@@ -55,11 +55,11 @@ export class SettingsNavComponent {
   readonly variant = input.required<'rail' | 'hub'>();
   private readonly auth = inject(AuthService);
   private readonly mailHealth = inject(MailHealthStore);
-  readonly unhealthyCount = inject(SubscriptionsStore).unhealthyCount;
-  readonly mailFailureCount = this.mailHealth.failureCount;
+  private readonly unhealthyCount = inject(SubscriptionsStore).unhealthyCount;
+  private readonly mailFailureCount = this.mailHealth.failureCount;
   private readonly versions = inject(VersionService);
-  readonly updateAvailable = this.versions.updateAvailable;
-  readonly latestVersion = computed(() => this.versions.latest()?.version ?? '');
+  private readonly updateAvailable = this.versions.updateAvailable;
+  private readonly latestVersion = computed(() => this.versions.latest()?.version ?? '');
 
   private readonly expansion = inject(SettingsNavExpansion);
   private readonly router = inject(Router);

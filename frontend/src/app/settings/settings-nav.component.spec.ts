@@ -109,8 +109,15 @@ describe('SettingsNavComponent', () => {
 
     header(hub.nativeElement, 'Feeds').click();
     rail.detectChanges();
+    hub.detectChanges();
 
     expect(header(rail.nativeElement, 'Feeds').getAttribute('aria-expanded')).toBe('true');
+    const ids = [rail, hub].flatMap((each) =>
+      [...(each.nativeElement as HTMLElement).querySelectorAll('[id]')].map((node) => node.id),
+    );
+    expect(ids).toContain('settings-group-rail-feeds');
+    expect(ids).toContain('settings-group-hub-feeds');
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('opens the group of the page it lands on', async () => {
@@ -121,6 +128,23 @@ describe('SettingsNavComponent', () => {
     const root: HTMLElement = fixture.nativeElement;
     expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('true');
     expect(hrefs(root)).toContain('/settings/admin/mail');
+  });
+
+  it('keeps a group the reader closed on the current page closed until the next navigation', async () => {
+    const fixture = mount(['ROLE_USER', 'ROLE_ADMIN']);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/settings/admin/mail');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('true');
+
+    header(root, 'Admin').click();
+    fixture.detectChanges();
+    expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('false');
+
+    await router.navigateByUrl('/settings/admin/about');
+    fixture.detectChanges();
+    expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('true');
   });
 
   it('rolls the admin badges up onto the closed Admin header', () => {
