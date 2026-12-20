@@ -102,7 +102,7 @@ final class ComposerContextJson
             'maxAttachments' => $limits->maxAttachments,
             'mimeTypes' => $limits->mimeTypes,
             'maxBytes' => $limits->maxBytes,
-            'maxAnimatedBytes' => $limits->animatedByteCap(),
+            'maxAnimatedBytes' => $limits->maxAnimatedBytes,
             'maxPixels' => $limits->maxPixels,
             'maxAltText' => $limits->maxAltText,
             'takesAnimatedGif' => $limits->takesAnimatedGif,

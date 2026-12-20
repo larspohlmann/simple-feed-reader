@@ -17,7 +17,6 @@ final readonly class MediaLimitsModel
      * @param list<string> $mimeTypes
      * @param ?int         $maxPixels null when the network sets no pixel cap
      * @param ?int         $maxAltText null when the network sets no alt text limit
-     * @param ?int         $maxAnimatedBytes null when an animated GIF is held to the same byte cap as an image
      */
     public function __construct(
         public int $maxAttachments,
@@ -26,13 +25,8 @@ final readonly class MediaLimitsModel
         public ?int $maxPixels,
         public ?int $maxAltText,
         public bool $takesAnimatedGif,
-        public ?int $maxAnimatedBytes = null,
+        public int $maxAnimatedBytes,
     ) {
-    }
-
-    public function animatedByteCap(): int
-    {
-        return $this->maxAnimatedBytes ?? $this->maxBytes;
     }
 
     /**
@@ -80,19 +74,15 @@ final readonly class MediaLimitsModel
     /** @param list<MediaAttachmentModel> $media */
     private function assertAnimatedGifStandsAlone(array $media): void
     {
-        if (\count($media) < 2) {
-            return;
-        }
-        foreach ($media as $attachment) {
-            if ($attachment->media->animated) {
-                throw new SocialMediaRefusedException('An animated GIF is posted on its own, without other images.');
-            }
+        $isAnimated = static fn (MediaAttachmentModel $attachment): bool => $attachment->media->animated;
+        if (\count($media) > 1 && array_any($media, $isAnimated)) {
+            throw new SocialMediaRefusedException('An animated GIF is posted on its own, without other images.');
         }
     }
 
     private function exceedsCaps(StagedMediaModel $media): bool
     {
-        return \strlen($media->bytes) > $this->animatedByteCap()
+        return \strlen($media->bytes) > $this->maxAnimatedBytes
             || (null !== $this->maxPixels && $media->width * $media->height > $this->maxPixels);
     }
 }

@@ -136,7 +136,7 @@ final class MastodonComposerDefaultsTest extends TestCase
             ->resolveDefaults(SocialAccounts::mastodon(), self::standalone(), self::noThreadStarter());
 
         self::assertEquals(
-            new MediaLimitsModel(6, MediaStaging::ACCEPTED_TYPES, 10_485_760, 33_177_600, 10_000, true),
+            new MediaLimitsModel(6, MediaStaging::ACCEPTED_TYPES, 10_485_760, 33_177_600, 10_000, true, 10_485_760),
             $defaults->media,
         );
     }
@@ -178,7 +178,7 @@ final class MastodonComposerDefaultsTest extends TestCase
 
     private static function fallbackMedia(): MediaLimitsModel
     {
-        return new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 16_777_216, 33_177_600, 1500, true);
+        return new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 16_777_216, 33_177_600, 1500, true, 16_777_216);
     }
 
     private function answering(int $maxCharacters, string $privacy): RoutedHttpClient

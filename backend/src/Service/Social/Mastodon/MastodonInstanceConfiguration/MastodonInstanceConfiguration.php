@@ -48,14 +48,16 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
     private static function buildMediaLimits(JsonNodeModel $configuration, ?array $supportedTypes): MediaLimitsModel
     {
         $attachments = $configuration->node('media_attachments');
+        $maxBytes = $attachments->int('image_size_limit') ?? self::DEFAULT_MAX_BYTES;
 
         return new MediaLimitsModel(
             $configuration->node('statuses')->int('max_media_attachments') ?? self::DEFAULT_MAX_ATTACHMENTS,
             self::selectImageTypes($supportedTypes),
-            $attachments->int('image_size_limit') ?? self::DEFAULT_MAX_BYTES,
+            $maxBytes,
             $attachments->int('image_matrix_limit') ?? self::DEFAULT_MAX_PIXELS,
             $attachments->int('description_limit') ?? self::DEFAULT_MAX_ALT_TEXT,
             true,
+            $maxBytes,
         );
     }
 
