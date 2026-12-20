@@ -2,6 +2,7 @@ import { InjectionToken, Provider, computed, effect, inject, untracked } from '@
 import { ReaderRouteState } from '../shell/reader-route-state.service';
 import { trendingWindowOf } from '../query/query';
 import { TrendingBuiltAt } from './trending-built-at';
+import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from './trending-unread.store';
 
 /** Each Trending story's unread count, for its card on the reader's list (#3104). */
@@ -19,6 +20,7 @@ export function provideTrendingCardContext(): Provider {
     provide: TRENDING_CARD_CONTEXT,
     useFactory: (): TrendingCardContext => {
       const store = inject(TrendingUnreadStore);
+      const storyUnread = inject(StoryUnreadStore);
       const routeState = inject(ReaderRouteState);
       const builtAt = inject(TrendingBuiltAt);
       const window = computed(() => trendingWindowOf(routeState.selection()));
@@ -31,7 +33,7 @@ export function provideTrendingCardContext(): Provider {
         rebuiltAt();
         untracked(() => (shown === null ? store.leave() : store.load(shown)));
       });
-      return { countUnread: (storyId) => store.countUnread(storyId) };
+      return { countUnread: (storyId) => storyUnread.countUnread(storyId) };
     },
   };
 }

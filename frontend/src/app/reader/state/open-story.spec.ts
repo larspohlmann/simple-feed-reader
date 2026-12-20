@@ -58,12 +58,12 @@ describe('OpenStory (#2329)', () => {
     expect(open.cardOf(7)).toBeNull();
   });
 
-  it("keeps the tally the story's page carries", () => {
+  it("keeps the member count the story's page carries", () => {
     listLanded.next({ query: storyList(42), page: storyPage(null) });
 
-    expect(open.tallyOf(42)).toEqual({ memberCount: 31 });
+    expect(open.memberCountOf(42)).toBe(31);
     expect(TestBed.inject(StoryUnreadStore).countUnread(42)).toBe(2);
-    expect(open.tallyOf(7)).toBeNull();
+    expect(open.memberCountOf(7)).toBeNull();
   });
 
   it('counts a story followed when its page carries a last visit', () => {

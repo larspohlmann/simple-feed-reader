@@ -59,7 +59,7 @@ export class SavedSearchesStore {
     this.loads.run(this.api.savedSearches(), (response) => {
       this.loaded.set(response.savedSearches);
       this.storedIncludedNetworks.set(new Set(response.includedNetworks));
-      this.readSinceLoad.forget(readsWhenSent);
+      this.readSinceLoad.forgetWhere((id) => readsWhenSent.has(id));
     });
   }
 

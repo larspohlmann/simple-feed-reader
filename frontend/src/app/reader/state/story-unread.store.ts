@@ -17,30 +17,29 @@ interface StoryUnread {
 export class StoryUnreadStore {
   private readonly stories = accountSignal<ReadonlyMap<number, StoryUnread>>(new Map());
   private readonly readSinceLoad = new ReadSinceLoad();
-  private readonly confirmedReads = new ReadSinceLoad();
+  /** Reads the server has not saved yet: a load's answer cannot know of them, so none hands one back. */
+  private readonly saving = accountSignal<ReadonlySet<number>>(new Set());
   private lastSequence = 0;
 
   beginLoad(): StoryUnreadLoad {
-    return { sequence: ++this.lastSequence, readsWhenSent: this.confirmedReads.ids() };
+    const saving = this.saving();
+    const saved = [...this.readSinceLoad.ids()].filter((id) => !saving.has(id));
+    return { sequence: ++this.lastSequence, readsWhenSent: new Set(saved) };
   }
 
   adopt(load: StoryUnreadLoad, unreadByStory: ReadonlyMap<number, readonly number[]>): void {
-    const next = new Map(this.stories());
     const updated = new Set<number>();
+    const next = new Map(this.stories());
     for (const [storyId, entryIds] of unreadByStory) {
       if (load.sequence > (next.get(storyId)?.sequence ?? 0)) {
         next.set(storyId, { entryIds, sequence: load.sequence });
         updated.add(storyId);
       }
     }
-    this.stories.set(next);
-    const listedElsewhere = new Set(
-      [...next].filter(([storyId]) => !updated.has(storyId)).flatMap(([, story]) => story.entryIds),
-    );
-    const forgotten = (id: number): boolean =>
-      load.readsWhenSent.has(id) && !listedElsewhere.has(id);
-    this.readSinceLoad.forgetWhere(forgotten);
-    this.confirmedReads.forgetWhere(forgotten);
+    if (updated.size > 0) this.stories.set(next);
+    if (load.readsWhenSent.size === 0) return;
+    const listedElsewhere = this.collectListedOutside(updated);
+    this.readSinceLoad.forgetWhere((id) => load.readsWhenSent.has(id) && !listedElsewhere.has(id));
   }
 
   adoptListed(storyId: number, entryIds: readonly number[]): void {
@@ -58,22 +57,28 @@ export class StoryUnreadStore {
   }
 
   markEntriesRead(entryIds: readonly number[]): void {
-    entryIds.forEach((id) => this.readSinceLoad.mark(id));
+    this.readSinceLoad.markAll(entryIds);
+    this.saving.update((saving) => new Set([...saving, ...entryIds]));
   }
 
-  /** Only a read the server has saved may be handed back by a load's answer; one still saving may not. */
   confirmEntriesRead(entryIds: readonly number[]): void {
-    const read = this.readSinceLoad.ids();
-    entryIds.filter((id) => read.has(id)).forEach((id) => this.confirmedReads.mark(id));
+    this.saving.update((saving) => new Set([...saving].filter((id) => !entryIds.includes(id))));
   }
 
   markEntriesReadConfirmed(entryIds: readonly number[]): void {
-    this.markEntriesRead(entryIds);
-    this.confirmEntriesRead(entryIds);
+    this.readSinceLoad.markAll(entryIds);
   }
 
   markEntryUnread(entryId: number): void {
     this.readSinceLoad.unmark(entryId);
-    this.confirmedReads.unmark(entryId);
+    this.confirmEntriesRead([entryId]);
+  }
+
+  private collectListedOutside(updated: ReadonlySet<number>): ReadonlySet<number> {
+    const listed = new Set<number>();
+    for (const [storyId, story] of this.stories()) {
+      if (!updated.has(storyId)) story.entryIds.forEach((id) => listed.add(id));
+    }
+    return listed;
   }
 }

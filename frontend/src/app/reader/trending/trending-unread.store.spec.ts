@@ -45,9 +45,9 @@ describe('TrendingUnreadStore (#3104)', () => {
     store.load('week');
 
     expect(unread).toHaveBeenCalledWith('week');
-    expect(store.countUnread(3)).toBe(3);
-    expect(store.countUnread(5)).toBe(0);
-    expect(store.countUnread(9)).toBe(0);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(3)).toBe(3);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(5)).toBe(0);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(9)).toBe(0);
   });
 
   it('drops an entry the moment it is read here, and counts it again when the read is undone', () => {
@@ -55,10 +55,10 @@ describe('TrendingUnreadStore (#3104)', () => {
     store.load('day');
 
     storyUnread().markEntriesRead([31]);
-    expect(store.countUnread(3)).toBe(1);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(3)).toBe(1);
 
     storyUnread().markEntryUnread(31);
-    expect(store.countUnread(3)).toBe(2);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(3)).toBe(2);
   });
 
   it("keeps an entry read while a load was out, then takes the server's later word", () => {
@@ -69,11 +69,11 @@ describe('TrendingUnreadStore (#3104)', () => {
 
     storyUnread().markEntriesRead([31]);
     answer.next(reply({ 3: [31, 32] }));
-    expect(store.countUnread(3)).toBe(1);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(3)).toBe(1);
 
     unread.mockReturnValue(of(reply({ 3: [32] })) as unknown as Subject<TrendingUnreadResponseDto>);
     store.recountUnread();
-    expect(store.countUnread(3)).toBe(1);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(3)).toBe(1);
   });
 
   it('recounts the window it last loaded, after a bulk mark-read for instance', () => {
@@ -85,7 +85,7 @@ describe('TrendingUnreadStore (#3104)', () => {
     store.recountUnread();
 
     expect(unread).toHaveBeenLastCalledWith('week');
-    expect(store.countUnread(3)).toBe(0);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(3)).toBe(0);
   });
 
   it('asks no recount once the reader leaves the Trending list, and loads afresh on the next visit', () => {
@@ -105,13 +105,16 @@ describe('TrendingUnreadStore (#3104)', () => {
     const followed = jest.fn(() =>
       of({ stories: [aFollowedStoryWire({ id: 7, unreadEntryIds: [1, 2, 3] })] }),
     );
-    const store = setup(jest.fn(() => of(reply({ 7: [1, 2] }))), followed);
+    const store = setup(
+      jest.fn(() => of(reply({ 7: [1, 2] }))),
+      followed,
+    );
     store.load('day');
-    expect(store.countUnread(7)).toBe(2);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(7)).toBe(2);
 
     TestBed.inject(FollowedStoriesStore).load();
 
-    expect(store.countUnread(7)).toBe(3);
+    expect(TestBed.inject(StoryUnreadStore).countUnread(7)).toBe(3);
   });
 
   it('asks nothing on a recount before any window has loaded', () => {

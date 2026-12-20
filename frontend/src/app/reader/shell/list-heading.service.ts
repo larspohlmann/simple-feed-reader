@@ -275,12 +275,8 @@ export class ListHeading {
       return bySwitch(selection, saved?.unreadCount ?? 0, saved?.memberCount ?? 0);
     },
     'trending-story': (selection) => {
-      const tally = this.openStory.tallyOf(selection.id);
-      return bySwitch(
-        selection,
-        this.storyUnread.countUnread(selection.id),
-        tally?.memberCount ?? 0,
-      );
+      const memberCount = this.openStory.memberCountOf(selection.id) ?? 0;
+      return bySwitch(selection, this.storyUnread.countUnread(selection.id), memberCount);
     },
     search: () => items(0),
   };

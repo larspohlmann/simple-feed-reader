@@ -6,8 +6,8 @@ import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingApi } from './trending-api';
 import { TrendingWindow } from './trending.models';
 
-/** The unread count of each story a Trending window shows (#3104): counted from the shared story store,
- *  recounted after every read as the followed stories are. */
+/** Loads the unread members of each story a Trending window shows (#3104) into the shared story store,
+ *  again after every read as the followed stories are. */
 @Injectable({ providedIn: 'root' })
 export class TrendingUnreadStore {
   private readonly api = inject(TrendingApi);
@@ -19,10 +19,6 @@ export class TrendingUnreadStore {
 
   constructor() {
     onIdentityChange(() => this.leave());
-  }
-
-  countUnread(storyId: number): number {
-    return this.storyUnread.countUnread(storyId);
   }
 
   load(window: TrendingWindow): void {
