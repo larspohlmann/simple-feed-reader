@@ -188,10 +188,10 @@ final class EntryLabelScopeTest extends ApiTestCase
     {
         $state = new EntryState($user, $entry);
         if ($favorite) {
-            StateMarks::markFavorite($state);
+            StateMarks::markFavorite($state, $entry->getEffectiveDate());
         }
         if ($kept) {
-            StateMarks::markKept($state);
+            StateMarks::markKept($state, $entry->getEffectiveDate());
         }
         $this->entityManager()->persist($state);
         $this->entityManager()->flush();
