@@ -47,7 +47,7 @@ original. Switch to the feed's own version at any time.
 ### The Classic theme
 
 Warm ivory paper, a deep teal accent and the Literata serif on everything,
-in light and dark. Picked in Settings → Preferences next to the default
+in light and dark. Picked in Settings → Appearance next to the default
 Graphite theme.
 
 ![The magazine in the Classic theme, light](screenshots/magazine-classic-light.webp)

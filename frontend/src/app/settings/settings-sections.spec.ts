@@ -32,9 +32,9 @@ describe('SETTINGS_SECTIONS', () => {
     expect(SETTINGS_SECTIONS[0].path).toBe('preferences');
   });
 
-  it('pins Preferences then Organise, and nothing else', () => {
+  it('pins Preferences, Appearance then Organise, and nothing else', () => {
     const pinned = SETTINGS_SECTIONS.filter((section) => section.group === 'pinned');
-    expect(pinned.map((section) => section.path)).toEqual(['preferences', 'organise']);
+    expect(pinned.map((section) => section.path)).toEqual(['preferences', 'appearance', 'organise']);
   });
 
   it('lists each group as one run, in menu order', () => {

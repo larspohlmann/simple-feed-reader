@@ -340,6 +340,9 @@
         "category": "Muted category “{{term}}”"
       }
     },
+    "appearance": {
+      "title": "Appearance"
+    },
     "forYou": {
       "title": "For You",
       "needsConnection": "For You needs an AI connection with a chosen model.",

@@ -449,7 +449,7 @@ test.describe('switching and signing out', () => {
         await route.fulfill({ json: { ...ACCOUNT_PREFERENCES, theme: 'classic' } });
       },
     );
-    await page.goto('/settings/preferences');
+    await page.goto('/settings/appearance');
 
     await expect(page.locator('html')).not.toHaveAttribute('data-theme-name', /.*/);
     await page

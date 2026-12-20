@@ -340,6 +340,9 @@
         "category": "Categoría silenciada «{{term}}»"
       }
     },
+    "appearance": {
+      "title": "Apariencia"
+    },
     "forYou": {
       "title": "Para ti",
       "needsConnection": "Para ti necesita una conexión de IA con un modelo elegido.",

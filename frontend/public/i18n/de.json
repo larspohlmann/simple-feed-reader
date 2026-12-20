@@ -340,6 +340,9 @@
         "category": "Stummgeschaltete Kategorie „{{term}}“"
       }
     },
+    "appearance": {
+      "title": "Darstellung"
+    },
     "forYou": {
       "title": "Für dich",
       "needsConnection": "Für dich braucht eine KI-Verbindung mit gewähltem Modell.",

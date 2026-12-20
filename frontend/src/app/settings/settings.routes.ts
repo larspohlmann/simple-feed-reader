@@ -92,6 +92,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'appearance',
+        title: sectionLabelKey('appearance'),
+        loadComponent: () =>
+          import('./appearance/appearance-section.component').then(
+            (module) => module.AppearanceSectionComponent,
+          ),
+      },
+      {
         path: 'offline',
         title: sectionLabelKey('offline'),
         loadComponent: () =>

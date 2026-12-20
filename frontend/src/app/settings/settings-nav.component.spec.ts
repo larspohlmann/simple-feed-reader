@@ -82,7 +82,11 @@ describe('SettingsNavComponent', () => {
 
   it('shows the pinned entries and closed group headers for a plain user', () => {
     const root: HTMLElement = mount(['ROLE_USER']).nativeElement;
-    expect(hrefs(root)).toEqual(['/settings/preferences', '/settings/organise']);
+    expect(hrefs(root)).toEqual([
+      '/settings/preferences',
+      '/settings/appearance',
+      '/settings/organise',
+    ]);
     expect(headers(root).length).toBe(4);
     for (const button of headers(root)) expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(headers(root).some((button) => button.textContent?.includes('Admin'))).toBe(false);

@@ -68,7 +68,7 @@ discover panel and the auth card each arrived at 12px independently.
 | `--mini-card-thumb-w` | `104px` | the picture width of a "more sources" mini card, at a 104 / 68 aspect ratio (#2055) |
 | `--feed-logo-max-h` | `28px` | the ceiling for a feed's own logo in `<app-feed-intro>`; sized as a wordmark beside one line of text, not as a hero — a channel `<image>` is a brand logo on only about half the feeds that carry one, and the rest ship a favicon, a generic RSS glyph or an article photo |
 
-**Article width** (Settings → Preferences, per account) has three steps, set on
+**Article width** (Settings → Appearance, per account) has three steps, set on
 `<app-article-layer data-reading-width>` so the sheet behind the article follows the
 column: standard caps the column at `--reading-measure` (720px), wide at
 `--reading-measure-wide` (960px), and full fills the reader pane and keeps its side
@@ -2514,7 +2514,7 @@ the list's sidebar, the article's back).
   entries, not only once scrolled (at the top both are harmless no-ops). On touch the
   list's column keeps a row for each mark-read disc, so mark all read sits at one height
   in every list, also where mark above as read is not offered (Trending).
-- **Handedness** (Settings → Preferences, per account): right puts the stack in the
+- **Handedness** (Settings → Appearance, per account): right puts the stack in the
   bottom-right corner; left mirrors all of it, the outer disc on the left edge. A fine
   pointer ignores it.
 - Every disc is the same grey (`--text-muted`) at 35% over a frost, so the rows show
