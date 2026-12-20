@@ -57,7 +57,7 @@ final readonly class BlueskyImageEmbeds
         return ['$type' => self::IMAGES_EMBED, 'images' => $images];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array<mixed> */
     private function ensureUploaded(SocialAccount $account, MediaAttachmentModel $attachment): array
     {
         $upload = function () use ($account, $attachment): array {

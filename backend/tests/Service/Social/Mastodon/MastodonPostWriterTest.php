@@ -41,6 +41,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mime\MimeTypes;
 
 final class MastodonPostWriterTest extends TestCase
 {
@@ -660,7 +661,7 @@ final class MastodonPostWriterTest extends TestCase
             return self::mediaAnswer('m1');
         });
         $api = SocialApiWiring::mastodonAccountApi($client);
-        $uploads = new MastodonMediaUploads($api, $this->fitter, $this->uploads);
+        $uploads = new MastodonMediaUploads($api, $this->fitter, $this->uploads, new MimeTypes());
 
         $uploads->uploadAll(
             self::withId(SocialAccounts::mastodon(), 5),
@@ -808,6 +809,7 @@ final class MastodonPostWriterTest extends TestCase
                 SocialApiWiring::mastodonAccountApi($http->client()),
                 $this->fitter,
                 $this->uploads,
+                new MimeTypes(),
             ),
         );
     }

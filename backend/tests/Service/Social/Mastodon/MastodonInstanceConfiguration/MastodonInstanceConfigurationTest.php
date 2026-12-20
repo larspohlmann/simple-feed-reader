@@ -31,6 +31,7 @@ final class MastodonInstanceConfigurationTest extends TestCase
 
         self::assertSame(1000, $limits->maxCharacters);
         self::assertSame(1000, $limits->declaredMaxCharacters);
+        self::assertTrue($limits->answered);
         self::assertSame(6, $limits->media->maxAttachments);
         self::assertSame(['image/jpeg', 'image/gif'], $limits->media->mimeTypes);
         self::assertSame(10_485_760, $limits->media->maxBytes);
@@ -45,6 +46,7 @@ final class MastodonInstanceConfigurationTest extends TestCase
 
         self::assertSame(500, $limits->maxCharacters);
         self::assertNull($limits->declaredMaxCharacters);
+        self::assertTrue($limits->answered);
         self::assertSame(4, $limits->media->maxAttachments);
         self::assertSame(['image/jpeg', 'image/png', 'image/gif', 'image/webp'], $limits->media->mimeTypes);
         self::assertSame(16_777_216, $limits->media->maxBytes);
@@ -58,6 +60,7 @@ final class MastodonInstanceConfigurationTest extends TestCase
 
         self::assertSame(500, $limits->maxCharacters);
         self::assertNull($limits->declaredMaxCharacters);
+        self::assertFalse($limits->answered);
         self::assertSame(4, $limits->media->maxAttachments);
     }
 

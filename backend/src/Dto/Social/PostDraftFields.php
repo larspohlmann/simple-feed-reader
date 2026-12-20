@@ -31,10 +31,18 @@ trait PostDraftFields
     #[Assert\Unique(message: 'Each image can be attached once.', normalizer: [PostMediaItem::class, 'readId'])]
     public array $media = [];
 
-    private function buildDraft(string $text): PostDraftModel
+    #[Assert\IsTrue(message: 'Write some text or attach an image.')]
+    public function hasTextOrMedia(): bool
+    {
+        return '' !== trim($this->draftText()) || [] !== $this->media;
+    }
+
+    abstract private function draftText(): string;
+
+    private function buildDraft(): PostDraftModel
     {
         return new PostDraftModel(
-            $text,
+            $this->draftText(),
             $this->visibility,
             $this->contentWarning,
             $this->language,

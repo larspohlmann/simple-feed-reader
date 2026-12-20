@@ -15,6 +15,7 @@ use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
+use Symfony\Component\Mime\MimeTypesInterface;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
@@ -24,17 +25,12 @@ final readonly class MastodonMediaUploads
     private const string MEDIA = '/api/v2/media';
     private const int UNATTACHED_MEDIA_KEEP_SECONDS = 21600;
     private const float UPLOAD_TIMEOUT_SECONDS = 30.0;
-    private const array EXTENSIONS = [
-        'image/jpeg' => 'jpg',
-        'image/png' => 'png',
-        'image/gif' => 'gif',
-        'image/webp' => 'webp',
-    ];
 
     public function __construct(
         private MastodonAccountApi $mastodon,
         private ImageFitterInterface $fitter,
         private MediaUploadMemory $uploads,
+        private MimeTypesInterface $mimeTypes,
     ) {
     }
 
@@ -85,8 +81,9 @@ final readonly class MastodonMediaUploads
             throw new SocialMediaRefusedException('This image cannot be fitted for Mastodon.', 0, $exception);
         }
         $mimeType = ImageMagicBytes::detectType($fitted) ?? $attachment->media->mimeType;
+        $extension = $this->mimeTypes->getExtensions($mimeType)[0] ?? 'img';
         $fields = [
-            'file' => new DataPart($fitted, 'image.' . (self::EXTENSIONS[$mimeType] ?? 'img'), $mimeType),
+            'file' => new DataPart($fitted, 'image.' . $extension, $mimeType),
             ...('' === $attachment->altText ? [] : ['description' => $attachment->altText]),
         ];
         $request = ApiRequestModel::postForm($account->getServiceUrl() . self::MEDIA, new FormDataPart($fields))

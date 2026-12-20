@@ -25,14 +25,13 @@ final class TextPostDraftRequest
         return new TextPostTargetModel($this->network, $this->accountId);
     }
 
-    #[Assert\IsTrue(message: 'Write some text or attach an image.')]
-    public function hasTextOrMedia(): bool
-    {
-        return '' !== trim($this->text) || [] !== $this->media;
-    }
-
     public function toPublication(): PublicationModel
     {
-        return new PublicationModel($this->buildDraft($this->text));
+        return new PublicationModel($this->buildDraft());
+    }
+
+    private function draftText(): string
+    {
+        return $this->text;
     }
 }

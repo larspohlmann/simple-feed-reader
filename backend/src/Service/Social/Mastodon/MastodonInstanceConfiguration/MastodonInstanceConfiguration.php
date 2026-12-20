@@ -31,7 +31,8 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
 
     public function readLimits(SocialAccount $account): MastodonInstanceLimitsModel
     {
-        $instance = $this->fetchInstance($account);
+        $answer = $this->fetchInstance($account);
+        $instance = $answer ?? [];
         $configuration = JsonNodeModel::fromValue($instance)->node('configuration');
         $declaredMaxCharacters = $configuration->node('statuses')->int('max_characters');
 
@@ -39,6 +40,7 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
             $declaredMaxCharacters ?? self::DEFAULT_MAX_CHARACTERS,
             self::buildMediaLimits($configuration, self::readSupportedTypes($instance)),
             $declaredMaxCharacters,
+            null !== $answer,
         );
     }
 
@@ -88,15 +90,15 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
         ));
     }
 
-    /** @return array<mixed> */
-    private function fetchInstance(SocialAccount $account): array
+    /** @return array<mixed>|null null when the instance could not be asked */
+    private function fetchInstance(SocialAccount $account): ?array
     {
         try {
             $answer = $this->mastodon->answer($this->accountApi->authorizedGet($account, self::INSTANCE));
         } catch (SocialNetworkUnreachableException | SocialCredentialsRejectedException) {
-            return [];
+            return null;
         }
 
-        return $answer->isSuccessful() ? $answer->json() : [];
+        return $answer->isSuccessful() ? $answer->json() : null;
     }
 }

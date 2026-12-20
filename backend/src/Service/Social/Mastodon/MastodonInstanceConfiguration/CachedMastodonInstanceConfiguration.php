@@ -29,7 +29,7 @@ final readonly class CachedMastodonInstanceConfiguration implements MastodonInst
         }
 
         $limits = $this->inner->readLimits($account);
-        if (null !== $limits->declaredMaxCharacters) {
+        if ($limits->answered) {
             $this->pool->save($item->set($limits));
         }
 

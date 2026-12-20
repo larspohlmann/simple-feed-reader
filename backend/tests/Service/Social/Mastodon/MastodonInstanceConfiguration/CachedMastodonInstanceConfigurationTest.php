@@ -47,10 +47,20 @@ final class CachedMastodonInstanceConfigurationTest extends TestCase
         self::assertSame(['https://mastodon.example', 'https://other.example'], $asked);
     }
 
-    public function testAnAnswerThatDeclaredNothingIsAskedAgain(): void
+    public function testAnInstanceThatAnsweredWithoutMaxCharactersIsCached(): void
     {
         $inner = $this->createMock(MastodonInstanceConfigurationInterface::class);
-        $inner->expects($this->exactly(2))->method('readLimits')->willReturn(self::limits(declared: null));
+        $inner->expects($this->once())->method('readLimits')->willReturn(self::limits(declared: null));
+        $cached = new CachedMastodonInstanceConfiguration($inner, new ArrayAdapter());
+
+        $cached->readLimits(SocialAccounts::mastodon());
+        $cached->readLimits(SocialAccounts::mastodon());
+    }
+
+    public function testAFailedFetchIsAskedAgain(): void
+    {
+        $inner = $this->createMock(MastodonInstanceConfigurationInterface::class);
+        $inner->expects($this->exactly(2))->method('readLimits')->willReturn(self::unansweredLimits());
         $cached = new CachedMastodonInstanceConfiguration($inner, new ArrayAdapter());
 
         $cached->readLimits(SocialAccounts::mastodon());
@@ -59,10 +69,16 @@ final class CachedMastodonInstanceConfigurationTest extends TestCase
 
     private static function limits(?int $declared = 1000): MastodonInstanceLimitsModel
     {
-        return new MastodonInstanceLimitsModel(
-            1000,
-            new MediaLimitsModel(6, ['image/jpeg'], 1, 2, 3, true),
-            $declared,
-        );
+        return new MastodonInstanceLimitsModel(1000, self::mediaLimits(), $declared, true);
+    }
+
+    private static function unansweredLimits(): MastodonInstanceLimitsModel
+    {
+        return new MastodonInstanceLimitsModel(500, self::mediaLimits(), null, false);
+    }
+
+    private static function mediaLimits(): MediaLimitsModel
+    {
+        return new MediaLimitsModel(6, ['image/jpeg'], 1, 2, 3, true);
     }
 }

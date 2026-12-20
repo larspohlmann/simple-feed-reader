@@ -29,6 +29,12 @@ final class LinkPostDraftRequest
     ) {
     }
 
+    /** The link is the post, so its text may stay empty: this override drops the trait's constraint. */
+    public function hasTextOrMedia(): bool
+    {
+        return true;
+    }
+
     #[Assert\IsTrue(message: 'A link post takes no images.')]
     public function hasNoMedia(): bool
     {
@@ -42,11 +48,16 @@ final class LinkPostDraftRequest
 
     public function toPublication(): PublicationModel
     {
-        $publication = new PublicationModel($this->buildDraft($this->text));
+        $publication = new PublicationModel($this->buildDraft());
         if (null === $this->title && null === $this->communityId) {
             return $publication;
         }
 
         return $publication->withLemmy(new LemmyCommunityPostModel($this->communityId, $this->title));
+    }
+
+    private function draftText(): string
+    {
+        return $this->text;
     }
 }

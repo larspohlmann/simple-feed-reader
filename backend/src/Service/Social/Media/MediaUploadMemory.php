@@ -19,7 +19,7 @@ final readonly class MediaUploadMemory
 
     /**
      * @param \Closure(): array<string, mixed> $upload
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     public function ensureUploaded(
         SocialAccount $account,
@@ -30,7 +30,7 @@ final readonly class MediaUploadMemory
         $item = $this->uploads->getItem($this->buildCacheKey($account, $uploadKey));
         $remembered = $item->get();
         if (\is_array($remembered)) {
-            return array_filter($remembered, \is_string(...), ARRAY_FILTER_USE_KEY);
+            return $remembered;
         }
 
         $reference = $upload();

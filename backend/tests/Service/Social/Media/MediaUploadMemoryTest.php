@@ -40,7 +40,8 @@ final class MediaUploadMemoryTest extends TestCase
         $uploadKey = 'abc';
 
         try {
-            $memory->ensureUploaded($account, $uploadKey, static fn (): array => throw new \RuntimeException('down'), 600);
+            $failing = static fn (): array => throw new \RuntimeException('down');
+            $memory->ensureUploaded($account, $uploadKey, $failing, 600);
             self::fail('The upload failure should have propagated.');
         } catch (\RuntimeException) {
         }
