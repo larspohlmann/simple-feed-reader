@@ -20,7 +20,7 @@ import { SubscriptionRows } from '../state/subscription-rows';
 import { TagNode, countDescendants, tagNodesById } from '../state/subscription-derivations';
 import { NO_UNREAD_TOTALS, UnreadTotals } from '../state/unread-totals';
 import { aStory, aStoryArticle, aStoryCard } from '../../../testing/entry-testing';
-import { makeSubscription } from '../testing/subscription.factory';
+import { makeNetworkSavedFeed, makeSubscription } from '../testing/subscription.factory';
 import { TrendingBuiltAt } from '../trending/trending-built-at';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListHeading } from './list-heading.service';
@@ -689,5 +689,33 @@ describe("ListHeading over a Trending story's list (#2329)", () => {
     const heading = storyHeading(story(true), { cardOf: () => null, tallyOf: () => tally });
 
     expect(heading.titleCount()).toEqual({ value: 12, counts: 'unread' });
+  });
+});
+
+describe('ListHeading feed intro for Saved articles', () => {
+  const savedArticles = makeSubscription({ id: 9, title: 'Saved articles', sourceFormat: 'saved' });
+
+  it('explains the Saved articles feed although it has no image or site', () => {
+    const heading = listHeadingFor(savedArticles, []);
+
+    expect(heading.feedIntroSubscription()).toEqual(savedArticles);
+    expect(heading.feedIntroDescription()).toBe(
+      'Web pages you opened here and marked favourite or keep, and the favourite, kept and shared posts of feeds you unsubscribed from.',
+    );
+  });
+
+  it('leaves a Saved from Bluesky feed without an intro', () => {
+    const savedFromBluesky = makeNetworkSavedFeed('bluesky', { id: 10 });
+
+    const heading = listHeadingFor(savedFromBluesky, []);
+
+    expect(heading.feedIntroSubscription()).toBeNull();
+    expect(heading.feedIntroDescription()).toBeNull();
+  });
+
+  it('keeps the feed own description for an ordinary feed', () => {
+    const heading = listHeadingFor(makeSubscription({ description: 'About the feed' }), []);
+
+    expect(heading.feedIntroDescription()).toBe('About the feed');
   });
 });

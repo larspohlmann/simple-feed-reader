@@ -328,7 +328,7 @@
   @if (heading.feedIntroSubscription(); as sub) {
     <app-feed-intro
       [title]="heading.feedIntroTitle()"
-      [description]="sub.description"
+      [description]="heading.feedIntroDescription()"
       [imageUrl]="sub.imageUrl"
       [faviconUrl]="sub.faviconUrl"
       [siteUrl]="sub.siteUrl"

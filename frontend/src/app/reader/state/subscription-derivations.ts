@@ -1,4 +1,5 @@
 import { SubscriptionDto, TagDto } from '../models';
+import { isSavedArticlesFeed } from './social-sections';
 import { tagsById, withAncestors } from './tag-ancestry';
 import { VisibilitySwitches, isVisibleIn } from './visibility';
 
@@ -210,7 +211,11 @@ export function taggedSubscriptions(subscriptions: SubscriptionDto[]): Subscript
 export function untaggedSubscriptions(subscriptions: SubscriptionDto[]): SubscriptionDto[] {
   return subscriptions
     .filter((subscription) => subscription.tags.length === 0)
-    .sort((left, right) => left.position - right.position);
+    .sort(
+      (left, right) =>
+        Number(isSavedArticlesFeed(right)) - Number(isSavedArticlesFeed(left)) ||
+        left.position - right.position,
+    );
 }
 
 /** All-items list total: a feed All items leaves out, by its own flag, a tag or its network, contributes nothing. */
@@ -223,4 +228,13 @@ export function sumEntries(
       isVisibleIn(subscription, 'allItems', switches) ? total + subscription.entryCount : total,
     0,
   );
+}
+
+export function keepsSavedFirst(
+  untagged: readonly SubscriptionDto[],
+  moving: SubscriptionDto,
+  index: number,
+): boolean {
+  if (untagged.length === 0 || !isSavedArticlesFeed(untagged[0])) return true;
+  return isSavedArticlesFeed(moving) === (index === 0);
 }

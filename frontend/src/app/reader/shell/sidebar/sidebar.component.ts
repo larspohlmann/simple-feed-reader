@@ -41,9 +41,9 @@ import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarTagRowMenuComponent } from './sidebar-tag-row-menu.component';
 import { SidebarTagsHeadMenuComponent } from './sidebar-tags-head-menu.component';
 import { SidebarViewsComponent } from './sidebar-views.component';
-import { TagNode, tagNodesById } from '../../state/subscription-derivations';
+import { TagNode, keepsSavedFirst, tagNodesById } from '../../state/subscription-derivations';
 import { TagDragSession } from '../../tag-drag-session';
-import { SocialSection } from '../../state/social-sections';
+import { SocialSection, isSavedArticlesFeed } from '../../state/social-sections';
 import {
   Selection,
   searchTermOf,
@@ -196,6 +196,11 @@ export class SidebarComponent {
 
   /** Feed lists accept only feed drags. */
   readonly isFeedDrag = (drag: CdkDrag): boolean => isSubscriptionDrag(drag.data);
+
+  readonly isSavedArticlesFeed = isSavedArticlesFeed;
+
+  readonly keepsSavedFirst = (index: number, drag: CdkDrag): boolean =>
+    keepsSavedFirst(this.untagged(), drag.data, index);
 
   readonly refreshSvc = inject(RefreshService);
   protected readonly offline = injectOffline();

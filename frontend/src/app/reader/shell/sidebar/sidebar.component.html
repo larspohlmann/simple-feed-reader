@@ -175,6 +175,7 @@
         cdkDropList
         [cdkDropListData]="untaggedDrop"
         [cdkDropListEnterPredicate]="isFeedDrag"
+        [cdkDropListSortPredicate]="keepsSavedFirst"
         (cdkDropListDropped)="onDrop($event)"
       >
         @if (feedsExpanded() || dragging() || organising()) {
@@ -194,6 +195,9 @@
                 [organising]="organising()"
               />
             </div>
+            @if ($first && isSavedArticlesFeed(subscription) && !$last) {
+              <div class="pin-rule" aria-hidden="true"></div>
+            }
           }
         }
         @if (dragging() && untagged().length === 0) {

@@ -1971,6 +1971,7 @@
       "lemmy": "Enregistrés depuis Lemmy",
       "feeds": "Articles enregistrés"
     },
+    "savedArticlesIntro": "Pages web que vous avez ouvertes ici et mises en favori ou de côté, ainsi que les publications favorites, mises de côté et partagées des flux dont vous vous êtes désabonné.",
     "toggleSocialFeeds": "Afficher/masquer les flux {{network}}",
     "toggleLemmyCommunities": "Afficher/masquer les communautés {{network}}",
     "toggleSocialSearches": "Afficher/masquer les recherches {{network}}",

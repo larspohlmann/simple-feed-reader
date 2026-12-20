@@ -143,20 +143,21 @@
 
 .tags,
 .feedlist,
-.tagfeeds {
+.tagfeeds,
+.tag-child {
   display: flex;
   flex-direction: column;
   gap: var(--space-0);
 }
 
-.feedlist {
+.feedlist,
+.tag-group > .tagfeeds,
+.tag-child {
   --row-h: var(--sidebar-sub-row-h);
   --row-fs: var(--fs-dense);
 }
 
 .tag-group > .tagfeeds {
-  --row-h: var(--sidebar-sub-row-h);
-  --row-fs: var(--fs-dense);
   --row-inset: var(--sidebar-label-x);
 
   gap: 0;
@@ -165,16 +166,9 @@
 /* The child's own surface: its rows start at the box's edge again, so each chevron keeps its gap to it.
    The box steps in so the child's glyph starts at its parent's label. */
 .tag-child {
-  --row-h: var(--sidebar-sub-row-h);
-  --row-fs: var(--fs-dense);
-
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0);
   margin: var(--space-0) var(--sidebar-card-pad) var(--sidebar-card-pad)
     calc(var(--sidebar-label-x) - var(--space-0) - #{icon-lead.space(var(--row-box))});
   padding: var(--space-0);
-  border-radius: var(--radius);
   background: var(--surface-1);
   font-size: var(--row-fs);
 
@@ -210,7 +204,8 @@
 }
 
 .taghead,
-.feedlist {
+.feedlist,
+.tag-child {
   border-radius: var(--radius);
 }
 
@@ -285,6 +280,12 @@
   opacity: 1;
 
   @include row.drag-placeholder-line;
+}
+
+.pin-rule {
+  flex: none;
+  margin: var(--space-1) var(--space-3) var(--space-1) var(--sidebar-label-x);
+  border-top: 1px solid var(--airy-hrule, var(--border));
 }
 
 .tag.cdk-drag-placeholder {
