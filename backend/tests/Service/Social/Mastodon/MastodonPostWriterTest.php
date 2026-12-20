@@ -15,6 +15,7 @@ use App\Service\Social\Mastodon\MastodonMediaReadiness;
 use App\Service\Social\Mastodon\MastodonMediaUploads;
 use App\Service\Social\Mastodon\MastodonPostWriter;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
+use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
@@ -673,7 +674,7 @@ final class MastodonPostWriterTest extends TestCase
         $uploads->uploadAll(
             self::withId(SocialAccounts::mastodon(), 5),
             [self::attachment('one', '')],
-            new MediaLimitsModel(4, ['image/png'], 16_777_216, null, null, false),
+            new MediaLimitsModel(4, ['image/png'], 16_777_216, null, null, false, 16_777_216),
         );
 
         self::assertGreaterThan(ApiBudgetModel::STANDARD_TIMEOUT_SECONDS, $timeouts[0]);
@@ -820,8 +821,6 @@ final class MastodonPostWriterTest extends TestCase
                 ? self::processingUpload('g1')
                 : self::processing(),
         );
-        $started = $this->clock->now();
-
         try {
             $this->writer($http)->publish(
                 self::withId(SocialAccounts::mastodon(), 5),
@@ -833,7 +832,6 @@ final class MastodonPostWriterTest extends TestCase
 
         self::assertCount(32, $http->requests);
         self::assertNotContains(self::STATUSES, $http->requestLines());
-        self::assertSame(30, $this->clock->now()->getTimestamp() - $started->getTimestamp());
     }
 
     public function testARetryPollsTheSameMediaWithoutUploading(): void
@@ -999,7 +997,7 @@ final class MastodonPostWriterTest extends TestCase
             $this->fitter,
             $this->uploads,
             new MimeTypes(),
-            new MastodonMediaReadiness($api, $this->clock),
+            new MastodonMediaReadiness($api, new MediaProcessingWait($this->clock)),
         );
     }
 

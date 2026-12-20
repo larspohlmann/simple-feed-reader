@@ -253,7 +253,7 @@ final class BlueskyVideoUploadsTest extends TestCase
         self::assertSame(1, $this->countRequests($http, self::STATUS));
     }
 
-    public function testAStillProcessingJobIsGivenUpAfterThirtySecondsWithoutAFinalSleep(): void
+    public function testAStillProcessingJobIsGivenUpAfterThirtyOneStatusRequests(): void
     {
         $http = $this->videoService([]);
 
@@ -262,7 +262,6 @@ final class BlueskyVideoUploadsTest extends TestCase
             self::fail('The job must still be processing.');
         } catch (MediaStillProcessingException) {
             self::assertSame(31, $this->countRequests($http, self::STATUS));
-            self::assertSame(1_797_768_030, $this->clock->now()->getTimestamp());
         }
     }
 

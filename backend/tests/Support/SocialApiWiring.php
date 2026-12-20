@@ -47,6 +47,7 @@ use App\Service\Social\Mastodon\MastodonReplyParents;
 use App\Service\Social\Mastodon\MastodonSearchSource;
 use App\Service\Social\Mastodon\MastodonStatusLookup;
 use App\Service\Social\Mastodon\MastodonTimelineSource;
+use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Social\SearchAnswers;
 use App\Service\Social\Social\StoredCredential;
@@ -108,6 +109,7 @@ final class SocialApiWiring
             self::blueskyApi($http),
             new MediaUploadMemory($uploads ?? new ArrayAdapter()),
             $clock,
+            new MediaProcessingWait($clock),
         );
     }
 

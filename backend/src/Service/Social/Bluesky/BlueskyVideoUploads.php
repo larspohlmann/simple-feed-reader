@@ -10,7 +10,9 @@ use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Social\Bluesky\Exception\BlueskyVideoLimitReachedException;
 use App\Service\Social\Bluesky\Exception\BlueskyVideoRefusedException;
+use App\Service\Social\Bluesky\Support\BlueskyBlob;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
+use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
@@ -24,7 +26,6 @@ final readonly class BlueskyVideoUploads
     private const string UPLOAD_BLOB_METHOD = 'com.atproto.repo.uploadBlob';
     private const int SERVICE_TOKEN_SECONDS = 1800;
     private const int KEEP_SECONDS = 1800;
-    private const int SECONDS_BETWEEN_POLLS = 1;
     private const float PART_TIMEOUT_SECONDS = 30.0;
     private const string JOB_FAILED = 'JOB_STATE_FAILED';
     private const array LIMIT_ERRORS = ['DailyLimitExceeded', 'TooManyOpenUploads'];
@@ -42,6 +43,7 @@ final readonly class BlueskyVideoUploads
         private BlueskyApiClient $bluesky,
         private MediaUploadMemory $uploads,
         private ClockInterface $clock,
+        private MediaProcessingWait $wait,
     ) {
     }
 
@@ -74,13 +76,8 @@ final readonly class BlueskyVideoUploads
             self::KEEP_SECONDS,
         );
 
-        $jobId = $job['jobId'] ?? null;
-        if (!\is_string($jobId)) {
-            throw new SocialNetworkUnreachableException('Bluesky started no video job.');
-        }
-
         try {
-            return $this->pollBlob($token, $jobId);
+            return $this->pollBlob($token, self::requireJobId($job['jobId'] ?? null));
         } catch (BlueskyVideoRefusedException $exception) {
             $this->uploads->forget($account, $jobKey);
 
@@ -111,8 +108,8 @@ final readonly class BlueskyVideoUploads
             'width' => $gif->media->width,
             'height' => $gif->media->height,
         ]));
-        $job = JsonNodeModel::fromValue(self::requireAccepted($start));
-        $jobId = $job->string('jobId') ?? throw new SocialNetworkUnreachableException('Bluesky started no video job.');
+        $job = self::requireAccepted($start);
+        $jobId = self::requireJobId($job->string('jobId'));
         $partSize = max(1, $job->int('partSizeBytes') ?? \strlen($gif->media->bytes));
         $partCount = $job->int('partCount') ?? 1;
         for ($part = 1; $part <= $partCount; ++$part) {
@@ -135,7 +132,7 @@ final readonly class BlueskyVideoUploads
             ApiRequestModel::postJson(self::VIDEO_XRPC . 'finishUpload', ['jobId' => $jobId]),
         );
 
-        return JsonNodeModel::fromValue(self::requireAccepted($answer))->string('completedJobId') ?? $jobId;
+        return self::requireAccepted($answer)->string('completedJobId') ?? $jobId;
     }
 
     /**
@@ -147,19 +144,11 @@ final readonly class BlueskyVideoUploads
     private function pollBlob(string $token, string $jobId): array
     {
         $url = self::VIDEO_XRPC . 'getJobStatus?jobId=' . rawurlencode($jobId);
-        $deadline = $this->clock->now()->modify(sprintf('+%d seconds', MediaStillProcessingException::POLL_SECONDS));
-        do {
-            $blob = $this->findFinishedBlob($token, $url);
-            if (null !== $blob) {
-                return $blob;
-            }
-            $isLastPoll = $this->clock->now() >= $deadline;
-            if (!$isLastPoll) {
-                $this->clock->sleep(self::SECONDS_BETWEEN_POLLS);
-            }
-        } while (!$isLastPoll);
 
-        throw new MediaStillProcessingException('Bluesky is still processing the animation. Try again shortly.');
+        return $this->wait->awaitResult(
+            fn (): ?array => $this->findFinishedBlob($token, $url),
+            'Bluesky is still processing the animation. Try again shortly.',
+        );
     }
 
     /**
@@ -170,16 +159,15 @@ final readonly class BlueskyVideoUploads
     private function findFinishedBlob(string $token, string $url): ?array
     {
         $answer = $this->askVideoService($token, ApiRequestModel::get($url));
-        $body = self::requireAccepted($answer);
-        $jobStatus = $body['jobStatus'] ?? null;
-        $blob = \is_array($jobStatus) ? ($jobStatus['blob'] ?? null) : null;
-        if (\is_array($blob)) {
-            return array_filter($blob, \is_string(...), ARRAY_FILTER_USE_KEY);
+        $jobStatus = self::requireAccepted($answer)->node('jobStatus');
+        $rawStatus = $answer->json()['jobStatus'] ?? null;
+        $blob = BlueskyBlob::parse(\is_array($rawStatus) ? ($rawStatus['blob'] ?? null) : null);
+        if (null !== $blob) {
+            return $blob;
         }
-        $status = JsonNodeModel::fromValue($jobStatus);
-        if (self::JOB_FAILED === $status->string('state') || null !== $status->string('error')) {
+        if (self::JOB_FAILED === $jobStatus->string('state') || null !== $jobStatus->string('error')) {
             throw new BlueskyVideoRefusedException(
-                $status->string('message') ?? 'Bluesky could not make a video of this GIF.',
+                $jobStatus->string('message') ?? 'Bluesky could not make a video of this GIF.',
             );
         }
 
@@ -191,11 +179,16 @@ final readonly class BlueskyVideoUploads
         return $this->bluesky->answer($request->withHeaders(['Authorization' => 'Bearer ' . $token]));
     }
 
-    /** @return array<mixed> */
-    private static function requireAccepted(ApiResponseModel $answer): array
+    private static function requireJobId(mixed $jobId): string
     {
-        $json = $answer->json();
-        $body = JsonNodeModel::fromValue($json);
+        return \is_string($jobId)
+            ? $jobId
+            : throw new SocialNetworkUnreachableException('Bluesky started no video job.');
+    }
+
+    private static function requireAccepted(ApiResponseModel $answer): JsonNodeModel
+    {
+        $body = JsonNodeModel::fromValue($answer->json());
         $error = $body->string('error');
         if (\in_array($error, self::LIMIT_ERRORS, true)) {
             throw new BlueskyVideoLimitReachedException(
@@ -207,6 +200,6 @@ final readonly class BlueskyVideoUploads
         }
         BlueskyApiClient::accepted($answer);
 
-        return $json;
+        return $body;
     }
 }
