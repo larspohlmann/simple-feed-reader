@@ -1,5 +1,5 @@
 import { LinkCardDto } from '../link-card/link-card';
-import { entryDek, entryDisplayTitle, entryHeadline } from '../entry/entry-text';
+import { entryDek, entryDisplayTitle, entryHeadline, withoutLinkLines } from '../entry/entry-text';
 import { hostOf, parseUrl } from '../../shared/url-host';
 import { StoryArticleDto } from './trending.models';
 
@@ -11,8 +11,6 @@ export interface ArticleFace {
   site: string | null;
   card: LinkCardDto | null;
 }
-
-const BARE_URL = /^https?:\/\/\S+$/;
 
 /**
  * The card a Trending row stands for when it is a post sharing an article no followed outlet carries (#2229): an
@@ -36,15 +34,11 @@ export function articleFaceOf(article: StoryArticleDto): ArticleFace {
   }
   return {
     title: entryHeadline(article) || entryDisplayTitle(article),
-    dek: withoutBareUrl(entryDek(article)),
+    dek: withoutLinkLines(entryDek(article)),
     picture: article.imageUrl,
     site: null,
     card: null,
   };
-}
-
-function withoutBareUrl(dek: string): string {
-  return BARE_URL.test(dek.trim()) ? '' : dek;
 }
 
 function siteOf(url: string): string {

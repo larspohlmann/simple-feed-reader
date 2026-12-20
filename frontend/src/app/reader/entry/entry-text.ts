@@ -1,4 +1,4 @@
-import { isLink } from '../social-text/short-link';
+import { isLink } from '../../shared/short-link';
 import { EntryDto } from '../models';
 
 /** A post: an entry whose title the server derived from its text. */
