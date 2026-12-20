@@ -92,6 +92,9 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         if ($publication->embed instanceof QuotedPostEmbedModel) {
             throw new SocialMediaRefusedException('A post that quotes another takes no images.');
         }
+        if ($publication->embed instanceof LinkEmbedModel) {
+            throw new SocialMediaRefusedException('A post that shares a link takes no images.');
+        }
         $limits->requireAllows($publication->media);
     }
 
@@ -100,8 +103,7 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         SocialAccount $account,
         PublicationModel $publication,
         MediaLimitsModel $limits,
-    ): array
-    {
+    ): array {
         return [] === $publication->media
             ? []
             : ['media_ids' => $this->mediaUploads->uploadAll($account, $publication->media, $limits)];

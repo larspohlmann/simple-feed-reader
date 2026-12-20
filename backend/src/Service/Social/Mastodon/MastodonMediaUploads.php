@@ -46,20 +46,17 @@ final readonly class MastodonMediaUploads
      */
     public function uploadAll(SocialAccount $account, array $media, MediaLimitsModel $limits): array
     {
-        $ids = [];
+        $references = [];
         foreach ($media as $attachment) {
-            $reference = $this->uploads->ensureUploaded(
+            $references[] = $this->uploads->ensureUploaded(
                 $account,
                 $attachment->media,
                 fn (): array => $this->upload($account, $attachment, $limits),
                 self::UNATTACHED_MEDIA_KEEP_SECONDS,
             );
-            $ids[] = \is_string($reference['id'] ?? null)
-                ? $reference['id']
-                : throw new SocialNetworkUnreachableException('Mastodon gave no id for an uploaded image.');
         }
 
-        return $ids;
+        return array_values(array_filter(array_column($references, 'id'), \is_string(...)));
     }
 
     /** @return array<string, mixed> */

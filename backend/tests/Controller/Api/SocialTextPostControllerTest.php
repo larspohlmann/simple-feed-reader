@@ -116,7 +116,6 @@ final class SocialTextPostControllerTest extends ApiTestCase
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
             self::INSTANCE => new MockResponse('{}'),
-            self::MEDIA => new MockResponse('{"id":"m1"}'),
             self::STATUSES => self::published(),
         ]);
         $user = $this->signIn($client, 'text-post-mastodon@example.test');

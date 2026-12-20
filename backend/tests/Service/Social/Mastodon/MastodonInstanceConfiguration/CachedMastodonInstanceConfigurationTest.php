@@ -30,7 +30,7 @@ final class CachedMastodonInstanceConfigurationTest extends TestCase
     public function testAnotherInstanceIsAskedSeparately(): void
     {
         $asked = [];
-        $inner = $this->createMock(MastodonInstanceConfigurationInterface::class);
+        $inner = $this->createStub(MastodonInstanceConfigurationInterface::class);
         $inner->method('readLimits')->willReturnCallback(
             static function (SocialAccount $account) use (&$asked): MastodonInstanceLimitsModel {
                 $asked[] = $account->getServiceUrl();

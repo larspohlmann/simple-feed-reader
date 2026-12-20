@@ -27,8 +27,7 @@ final readonly class MediaUploadMemory
         StagedMediaModel $media,
         \Closure $upload,
         int $keepSeconds,
-    ): array
-    {
+    ): array {
         $item = $this->uploads->getItem(sprintf('%d.%s', $account->requireId(), hash('xxh128', $media->id)));
         $remembered = $item->get();
         if (\is_array($remembered)) {

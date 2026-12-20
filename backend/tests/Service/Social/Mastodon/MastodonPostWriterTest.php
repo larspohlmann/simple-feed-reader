@@ -44,6 +44,12 @@ final class MastodonPostWriterTest extends TestCase
     use AssignsEntityIds;
 
     private const string MEDIA = 'POST https://mastodon.example/api/v2/media';
+    private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
+    private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
+    private const int MAX_CHARACTERS = 500;
+    private const string REPLY_URI = 'https://mastodon.example/users/alice/statuses/120';
+    private const string REPLY_URL = 'https://mastodon.example/@alice/120';
+    private const string ENTRY_POST = 'https://mastodon.example/@bob/100';
 
     private ImageFitterInterface&Stub $fitter;
     private MediaUploadMemory $uploads;
@@ -54,13 +60,6 @@ final class MastodonPostWriterTest extends TestCase
         $this->fitter->method('fitWithin')->willReturnArgument(0);
         $this->uploads = new MediaUploadMemory(new ArrayAdapter());
     }
-
-    private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
-    private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
-    private const int MAX_CHARACTERS = 500;
-    private const string REPLY_URI = 'https://mastodon.example/users/alice/statuses/120';
-    private const string REPLY_URL = 'https://mastodon.example/@alice/120';
-    private const string ENTRY_POST = 'https://mastodon.example/@bob/100';
 
     public function testPublishesAStandaloneStatus(): void
     {
@@ -440,21 +439,6 @@ final class MastodonPostWriterTest extends TestCase
         return $status;
     }
 
-    private static function replying(SocialPostModel $post, PostDraftModel $draft): PublicationModel
-    {
-        return new PublicationModel($draft)->withReplyTo($post);
-    }
-
-    private static function quoting(SocialPostModel $post, PostDraftModel $draft): PublicationModel
-    {
-        return new PublicationModel($draft)->withEmbed(new QuotedPostEmbedModel($post));
-    }
-
-    private static function sharing(string $url, PostDraftModel $draft): PublicationModel
-    {
-        return new PublicationModel($draft)->withEmbed(new LinkEmbedModel($url, 'An article'));
-    }
-
     public function testEachImageIsUploadedWithItsDescription(): void
     {
         $http = new RoutedHttpClient([
@@ -643,6 +627,54 @@ final class MastodonPostWriterTest extends TestCase
             ['status' => 'Hi', 'media_ids' => ['m1']],
             json_decode($http->requests[2]['body'], true),
         );
+    }
+
+    public function testALinkPostWithMediaIsRefusedBeforeAnyUpload(): void
+    {
+        $http = new RoutedHttpClient([]);
+
+        $this->expectException(SocialMediaRefusedException::class);
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                self::sharing('https://example.test/a', new PostDraftModel('Link'))
+                    ->withMedia([self::attachment('one', '')]),
+            );
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    public function testAPostWithImagesStillSendsItsIdempotencyKey(): void
+    {
+        $http = new RoutedHttpClient([
+            self::MEDIA => self::mediaAnswer('m1'),
+            self::STATUSES => self::published(),
+        ]);
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Look', idempotencyKey: 'key-9'))
+                ->withMedia([self::attachment('one', '')]),
+        );
+
+        self::assertContains('Idempotency-Key: key-9', $http->requests[1]['headers']);
+        self::assertNotContains('Idempotency-Key: key-9', $http->requests[0]['headers']);
+    }
+
+    private static function replying(SocialPostModel $post, PostDraftModel $draft): PublicationModel
+    {
+        return new PublicationModel($draft)->withReplyTo($post);
+    }
+
+    private static function quoting(SocialPostModel $post, PostDraftModel $draft): PublicationModel
+    {
+        return new PublicationModel($draft)->withEmbed(new QuotedPostEmbedModel($post));
+    }
+
+    private static function sharing(string $url, PostDraftModel $draft): PublicationModel
+    {
+        return new PublicationModel($draft)->withEmbed(new LinkEmbedModel($url, 'An article'));
     }
 
     private static function mediaAnswer(string $id): MockResponse
