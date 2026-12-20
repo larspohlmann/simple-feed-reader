@@ -14,17 +14,19 @@ final readonly class GdImageFitter implements ImageFitterInterface
     private const int NORMALIZED_QUALITY = 90;
     private const int PREVIEW_QUALITY = 75;
     private const int MIN_EDGE = 16;
+    private const float BYTE_ESTIMATE_MARGIN = 0.9;
 
     /** @var list<int> */
     private const array QUALITY_STEPS = [85, 75, 65, 55];
 
-    public function __construct(private int $maxSourcePixels = 24_000_000)
+    public function __construct(private int $maxSourcePixels = self::MAX_SOURCE_PIXELS)
     {
     }
 
     public function normalizeJpeg(string $bytes): string
     {
-        $upright = $this->rotateUpright($this->decodeImage($bytes), $this->readOrientation($bytes));
+        $orientation = $this->readOrientation($bytes);
+        $upright = $this->rotateUpright($this->decodeImage($bytes), $orientation);
 
         return $this->encodeJpeg($upright, self::NORMALIZED_QUALITY);
     }
@@ -36,8 +38,12 @@ final readonly class GdImageFitter implements ImageFitterInterface
             return $bytes;
         }
 
-        $image = $this->scaleToPixelCap($this->decodeImage($bytes), $caps);
+        $image = $this->scaleToPixelCap($this->decodeImage($bytes), $caps->maxPixels);
         $keepsAlpha = !$this->isJpeg($bytes) && $this->hasAlpha($image);
+        // An opaque PNG, GIF or WebP turns into a JPEG, so its own byte count predicts nothing about the output.
+        if ($keepsAlpha || $this->isJpeg($bytes)) {
+            $image = $this->scaleToPixelCap($image, $this->estimateFittingPixels($dimensions, $bytes, $caps->maxBytes));
+        }
 
         while ($this->measureLongestEdge($image) >= self::MIN_EDGE) {
             $fitted = $keepsAlpha
@@ -65,17 +71,13 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     public function readDimensions(string $bytes): ImageDimensionsModel
     {
-        $dimensions = ImageDimensionsModel::fromBytes($bytes);
-        if ($dimensions === null) {
-            throw new ImageProcessingException('The image header is unreadable.');
-        }
-
-        return $dimensions;
+        return ImageDimensionsModel::fromBytes($bytes)
+            ?? throw new ImageProcessingException('The image header is unreadable.');
     }
 
     private function exceedsPixels(ImageDimensionsModel $dimensions, ImageCapsModel $caps): bool
     {
-        return $caps->maxPixels !== null && $dimensions->width * $dimensions->height > $caps->maxPixels;
+        return $dimensions->width * $dimensions->height > ($caps->maxPixels ?? PHP_INT_MAX);
     }
 
     private function decodeImage(string $bytes): \GdImage
@@ -89,18 +91,27 @@ final readonly class GdImageFitter implements ImageFitterInterface
         if ($image === false) {
             throw new ImageProcessingException('GD could not decode the source image.');
         }
-        if (!imageistruecolor($image)) {
-            imagepalettetotruecolor($image);
-        }
+        imagepalettetotruecolor($image);
 
         return $image;
     }
 
     private function readOrientation(string $bytes): int
     {
-        $exif = @exif_read_data('data://image/jpeg;base64,' . base64_encode($bytes));
+        $stream = fopen('php://memory', 'r+b');
+        if ($stream === false) {
+            return 1;
+        }
+        try {
+            fwrite($stream, $bytes);
+            rewind($stream);
+            $exif = @exif_read_data($stream);
+        } finally {
+            fclose($stream);
+        }
+        $orientation = ((array) $exif)['Orientation'] ?? 1;
 
-        return is_array($exif) && is_int($exif['Orientation'] ?? null) ? $exif['Orientation'] : 1;
+        return is_int($orientation) ? $orientation : 1;
     }
 
     private function rotateUpright(\GdImage $image, int $orientation): \GdImage
@@ -136,14 +147,24 @@ final readonly class GdImageFitter implements ImageFitterInterface
         return $rotated;
     }
 
-    private function scaleToPixelCap(\GdImage $image, ImageCapsModel $caps): \GdImage
+    private function estimateFittingPixels(ImageDimensionsModel $dimensions, string $bytes, int $maxBytes): ?int
+    {
+        if (strlen($bytes) <= $maxBytes) {
+            return null;
+        }
+        $linearFactor = sqrt($maxBytes / strlen($bytes)) * self::BYTE_ESTIMATE_MARGIN;
+
+        return max(1, (int) floor($dimensions->width * $dimensions->height * $linearFactor ** 2));
+    }
+
+    private function scaleToPixelCap(\GdImage $image, ?int $maxPixels): \GdImage
     {
         $pixels = imagesx($image) * imagesy($image);
-        if ($caps->maxPixels === null || $pixels <= $caps->maxPixels) {
+        if ($pixels <= ($maxPixels ?? PHP_INT_MAX)) {
             return $image;
         }
 
-        $factor = sqrt($caps->maxPixels / $pixels);
+        $factor = sqrt($maxPixels / $pixels);
 
         return $this->resizeImage(
             $image,

@@ -23,7 +23,6 @@ use Symfony\Component\Uid\Uuid;
 final readonly class MediaStaging
 {
     public const int MAX_BYTES = 20_000_000;
-    public const int MAX_PIXELS = 24_000_000;
     public const int PREVIEW_WIDTH = 200;
     public const array ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
@@ -122,8 +121,10 @@ final readonly class MediaStaging
     private function assertWithinPixels(string $bytes): void
     {
         $dimensions = $this->fitter->readDimensions($bytes);
-        if ($dimensions->width * $dimensions->height > self::MAX_PIXELS) {
-            throw new MediaTooLargeException('The image is larger than ' . self::MAX_PIXELS . ' pixels.');
+        if ($dimensions->width * $dimensions->height > ImageFitterInterface::MAX_SOURCE_PIXELS) {
+            throw new MediaTooLargeException(
+                'The image is larger than ' . ImageFitterInterface::MAX_SOURCE_PIXELS . ' pixels.',
+            );
         }
     }
 }

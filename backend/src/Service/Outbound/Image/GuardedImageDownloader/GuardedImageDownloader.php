@@ -108,9 +108,7 @@ final readonly class GuardedImageDownloader implements GuardedImageDownloaderInt
             // would otherwise decompress unbounded before the size check runs.
             'headers' => ['Accept-Encoding' => 'identity', 'User-Agent' => $this->userAgent],
             'on_progress' => static function (int $downloaded) use ($wireCap): void {
-                if ($downloaded > $wireCap) {
-                    throw new ResponseTooLargeException('the response is larger than ' . $wireCap . ' bytes');
-                }
+                ResponseTooLargeException::throwIfBytesExceeded($wireCap, $downloaded);
             },
         ];
     }

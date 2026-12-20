@@ -152,11 +152,19 @@ final class ImageMetadata
 
     private static function readBigEndian(string $bytes, int $position): int
     {
-        return (int) hexdec(bin2hex(substr($bytes, $position, 4)));
+        return self::readUnsigned('N', $bytes, $position);
     }
 
     private static function readLittleEndian(string $bytes, int $position): int
     {
-        return (int) hexdec(bin2hex(strrev(substr($bytes, $position, 4))));
+        return self::readUnsigned('V', $bytes, $position);
+    }
+
+    private static function readUnsigned(string $format, string $bytes, int $position): int
+    {
+        $unpacked = unpack($format, $bytes, $position);
+        $value = \is_array($unpacked) ? $unpacked[1] ?? null : null;
+
+        return \is_int($value) ? $value : 0;
     }
 }

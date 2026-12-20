@@ -10,6 +10,8 @@ use App\Service\Outbound\Image\Model\ImageDimensionsModel;
 
 interface ImageFitterInterface
 {
+    public const int MAX_SOURCE_PIXELS = 24_000_000;
+
     /** @throws ImageProcessingException */
     public function normalizeJpeg(string $bytes): string;
 

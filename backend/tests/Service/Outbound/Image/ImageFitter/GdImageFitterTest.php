@@ -37,8 +37,7 @@ final class GdImageFitterTest extends TestCase
         int $orientation,
         array $expectedSize,
         array $expectedCorners,
-    ): void
-    {
+    ): void {
         $normalized = (new GdImageFitter())->normalizeJpeg($this->quadrantJpeg($orientation));
 
         self::assertSame($expectedSize, $this->dimensionsOf($normalized));
@@ -133,6 +132,28 @@ final class GdImageFitterTest extends TestCase
         $fitted = (new GdImageFitter())->fitWithin($bytes, new ImageCapsModel(PHP_INT_MAX, 10_000));
 
         self::assertSame('image/jpeg', $this->mimeOf($fitted));
+    }
+
+    public function testAnOpaquePngThatFitsAsAJpegKeepsItsDimensions(): void
+    {
+        $bytes = $this->grainyGradientPng();
+        self::assertGreaterThan(400_000, strlen($bytes));
+
+        $fitted = (new GdImageFitter())->fitWithin($bytes, new ImageCapsModel(200_000, null));
+
+        self::assertSame('image/jpeg', $this->mimeOf($fitted));
+        self::assertSame([800, 800], $this->dimensionsOf($fitted));
+    }
+
+    public function testAnOversizedJpegIsScaledTowardTheByteCapBeforeEncoding(): void
+    {
+        $bytes = $this->noisyJpeg(3000, 2000);
+
+        $fitted = (new GdImageFitter())->fitWithin($bytes, new ImageCapsModel(2_000_000, null));
+
+        [$width] = $this->dimensionsOf($fitted);
+        self::assertLessThanOrEqual(2_000_000, strlen($fitted));
+        self::assertNotContains($width, [3000, 1500, 750, 375], 'a width on the halving rungs means no pre-scale ran');
     }
 
     public function testAnImpossibleByteCapThrows(): void
@@ -236,6 +257,25 @@ final class GdImageFitterTest extends TestCase
             $name(3, $height - 4),
             $name($width - 4, $height - 4),
         ];
+    }
+
+    private function grainyGradientPng(): string
+    {
+        $image = imagecreatetruecolor(800, 800);
+        mt_srand(7);
+        for ($row = 0; $row < 800; $row++) {
+            for ($column = 0; $column < 800; $column++) {
+                $grain = mt_rand(0, 6);
+                $red = intdiv($column, 4) + $grain;
+                $green = intdiv($row, 4) + $grain;
+                imagesetpixel($image, $column, $row, ($red << 16) | ($green << 8) | (100 + $grain));
+            }
+        }
+        mt_srand();
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
     }
 
     private function noisyJpeg(int $width, int $height): string

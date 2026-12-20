@@ -152,14 +152,6 @@ final class MediaStagingTest extends TestCase
         $this->staging($downloader)->stageUrl($this->user(), 'https://example.com/gone.png');
     }
 
-    public function testTheFitterDecodesEverythingStagingAccepts(): void
-    {
-        $default = (new \ReflectionMethod(GdImageFitter::class, '__construct'))
-            ->getParameters()[0]->getDefaultValue();
-
-        self::assertSame(MediaStaging::MAX_PIXELS, $default);
-    }
-
     public function testAStagedImageCanBeReadBackByItsOwner(): void
     {
         $store = new StagedMediaStore(new ArrayAdapter());
