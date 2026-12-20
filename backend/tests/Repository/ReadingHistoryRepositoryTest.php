@@ -92,11 +92,11 @@ final class ReadingHistoryRepositoryTest extends DbTestCase
 
     public function testFavoritesAndKeptComeBackMostRecentlyMarkedFirst(): void
     {
-        $olderPublishedLaterMarked = $this->persistEntry('a');
-        $newerPublishedEarlierMarked = $this->persistEntry('b');
+        $favoritedLater = $this->persistEntry('a');
+        $favoritedEarlier = $this->persistEntry('b');
         $states = fn (Entry $entry) => SavedPostFixtures::state($this->entityManager, $this->user, $entry);
-        StateMarks::markFavorite($states($olderPublishedLaterMarked), new \DateTimeImmutable('2026-10-02 12:00:00'));
-        StateMarks::markFavorite($states($newerPublishedEarlierMarked), new \DateTimeImmutable('2026-10-02 10:00:00'));
+        StateMarks::markFavorite($states($favoritedLater), new \DateTimeImmutable('2026-10-02 12:00:00'));
+        StateMarks::markFavorite($states($favoritedEarlier), new \DateTimeImmutable('2026-10-02 10:00:00'));
         $keptLater = $this->persistEntry('c');
         $keptEarlier = $this->persistEntry('d');
         StateMarks::markKept($states($keptLater), new \DateTimeImmutable('2026-10-02 12:00:00'));
@@ -105,7 +105,7 @@ final class ReadingHistoryRepositoryTest extends DbTestCase
         $userId = $this->user->requireId();
 
         self::assertSame(
-            [$olderPublishedLaterMarked->requireId(), $newerPublishedEarlierMarked->requireId()],
+            [$favoritedLater->requireId(), $favoritedEarlier->requireId()],
             $this->entryIds($this->history()->favorites($userId, 10)),
         );
         self::assertSame(

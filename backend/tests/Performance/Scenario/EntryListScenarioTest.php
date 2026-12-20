@@ -94,6 +94,18 @@ final class EntryListScenarioTest extends PerfTestCase
         );
     }
 
+    public function testListLikedSecondPage(): void
+    {
+        $lastRow = array_last($this->entries()->listForUser(new EntryQuery($this->mainUserId(), EntryView::Liked)));
+        self::assertInstanceOf(EntryListRow::class, $lastRow);
+        $cursor = new EntryCursor(
+            EntryListSort::forView(EntryView::Liked)->requireInstant($lastRow),
+            $lastRow->entry->requireId(),
+        );
+
+        $this->assertList(new EntryQuery($this->mainUserId(), EntryView::Liked, cursor: $cursor));
+    }
+
     public function testListMuted(): void
     {
         $query = new EntryQuery($this->mainUserId())->requireMutedListing();

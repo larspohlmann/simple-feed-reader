@@ -13,6 +13,8 @@ final readonly class ReadingStateSeeder implements AreaSeederInterface
 
     private const int DAY = 86_400;
 
+    private const int MINUTE = 60;
+
     public function seed(SeedContext $context): void
     {
         $mainUserRows = $this->buildStateRows($context, $context->mainUserId(), self::MAIN_USER_STATES);
@@ -44,8 +46,8 @@ final readonly class ReadingStateSeeder implements AreaSeederInterface
                 $entryId,
                 $isHidden ? 1 : 0,
                 $isHidden ? $context->formatSecondsAgo($random->pickInt(0, 30 * self::DAY)) : null,
-                $isFavorite ? $context->formatSecondsAgo(self::DAY) : null,
-                $isKept ? $context->formatSecondsAgo(self::DAY) : null,
+                $isFavorite ? $context->formatSecondsAgo(self::DAY + $entryId * self::MINUTE) : null,
+                $isKept ? $context->formatSecondsAgo(self::DAY + $entryId * self::MINUTE + self::MINUTE / 2) : null,
                 $isViewed ? 1 : 0,
                 $isViewed ? $context->formatSecondsAgo($random->pickInt(0, 30 * self::DAY)) : null,
                 $random->isChance(0.005) ? $context->formatSecondsAgo($random->pickInt(0, 7 * self::DAY)) : null,

@@ -153,8 +153,8 @@ final class LabelRepository extends ServiceEntityRepository
         );
     }
 
-    /** @param 'favoritedAt'|'keptAt' $flag */
-    private function countUnlabeled(int $userId, string $flag): int
+    /** @param 'favoritedAt'|'keptAt' $markField */
+    private function countUnlabeled(int $userId, string $markField): int
     {
         $query = $this->getEntityManager()->createQueryBuilder()
             ->select('COUNT(es.entry)')
@@ -162,7 +162,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->join('es.entry', 'e')
             ->join(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(es.user) = :user')
-            ->andWhere('es.' . $flag . ' IS NOT NULL')
+            ->andWhere('es.' . $markField . ' IS NOT NULL')
             ->andWhere($this->buildNoUserLabelPredicate('es'))
             ->setParameter('user', $userId);
 

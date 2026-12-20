@@ -46,7 +46,7 @@ final readonly class EntryListRowHydrator
                 isLiked: (bool) ($row['esLiked'] ?? false),
                 viewedAt: $row['esViewedAt'] instanceof \DateTimeImmutable ? $row['esViewedAt'] : null,
                 sharedAt: $row['eshSharedAt'] instanceof \DateTimeImmutable ? $row['eshSharedAt'] : null,
-                latestLikeAt: $this->rowSortInstant($row),
+                latestLikeAt: $this->parseSortInstant($row),
             ),
             markedReadUntil: $markedReadUntil,
         );
@@ -57,7 +57,7 @@ final readonly class EntryListRowHydrator
      *
      * @param array<array-key, mixed> $row
      */
-    private function rowSortInstant(array $row): ?\DateTimeImmutable
+    private function parseSortInstant(array $row): ?\DateTimeImmutable
     {
         $sortInstant = $row[EntryListSort::SORT_INSTANT] ?? null;
 

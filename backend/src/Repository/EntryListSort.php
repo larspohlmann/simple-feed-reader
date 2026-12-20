@@ -7,9 +7,9 @@ namespace App\Repository;
 use App\Enum\EntryView;
 
 /**
- * Which instant a keyset list orders by: effectiveDate, except "viewed", "shared", "favorites", "kept" and "liked",
- * ordered by when they happened. The ORDER BY column, the keyset predicate and the next cursor's instant all come
- * from here, or cursor and list drift.
+ * Which instant a keyset list orders by: effectiveDate, except histories and marks, ordered by when they happened.
+ * The ORDER BY column, the keyset predicate and the next cursor's instant all come from here, or cursor and list
+ * drift.
  */
 enum EntryListSort
 {

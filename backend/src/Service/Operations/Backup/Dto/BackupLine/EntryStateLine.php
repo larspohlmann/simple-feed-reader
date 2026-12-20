@@ -75,7 +75,7 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
         }
         foreach (['isFavorite' => 'legacyFavorite', 'isKept' => 'legacyKept'] as $flag => $legacy) {
             if (isset($decoded[$flag]) && !\is_bool($decoded[$flag])) {
-                throw new InvalidBackupException(sprintf('Field "%s" is not a boolean.', $flag));
+                throw new InvalidBackupException(\sprintf('Field "%s" is not a boolean.', $flag));
             }
             $marks[$legacy] ??= $decoded[$flag] ?? false;
             unset($decoded[$flag]);
