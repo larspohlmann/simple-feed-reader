@@ -85,10 +85,22 @@ describe('OfflineReading', () => {
       expect(await reading.buildKeptPage({ view: 'kept' })).toBeNull();
     });
 
-    it('lists every stored entry newest first by its effective date, with no next page', async () => {
+    it('lists every stored entry newest kept first, with no next page', async () => {
+      library.listItems.mockResolvedValue(
+        [
+          { ...older, keptAt: '2026-12-03T00:00:00Z' },
+          { ...newer, keptAt: '2026-12-01T00:00:00Z' },
+          { ...undated, keptAt: '2026-12-02T00:00:00Z' },
+        ].map(item),
+      );
+      const page = await reading.buildKeptPage({ view: 'kept' });
+      expect(idsOf(page)).toEqual([1, 3, 2]);
+      expect(page?.nextCursor).toBeNull();
+    });
+
+    it('sorts an entry stored before its kept time was sent by its effective date', async () => {
       const page = await reading.buildKeptPage({ view: 'kept' });
       expect(idsOf(page)).toEqual([2, 3, 1]);
-      expect(page?.nextCursor).toBeNull();
     });
 
     it('sorts a future-dated entry by its fetch time, as the server does', async () => {

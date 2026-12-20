@@ -14,7 +14,7 @@ import { SyncProgress } from '../sync/sync-progress.service';
 import { collectEntryImageUrls } from './entry-image-urls';
 import { ImageBytes, ImageCompressor } from './image-compressor.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
-import { entrySortTime } from '../entry-sort-time';
+import { entryEffectiveTime } from '../entry-sort-time';
 
 interface PlannedItem {
   item: OfflineItem;
@@ -249,7 +249,10 @@ function backoffKey(url: string): string {
 }
 
 function newestFirst(left: OfflineItem, right: OfflineItem): number {
-  return right.enteredAt - left.enteredAt || entrySortTime(right.entry) - entrySortTime(left.entry);
+  return (
+    right.enteredAt - left.enteredAt ||
+    entryEffectiveTime(right.entry) - entryEffectiveTime(left.entry)
+  );
 }
 
 function oldestGroupsOverCap(

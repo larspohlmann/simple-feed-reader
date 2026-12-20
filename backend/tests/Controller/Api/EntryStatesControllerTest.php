@@ -54,6 +54,8 @@ final class EntryStatesControllerTest extends ApiTestCase
         self::assertFalse($byId[$favorite->requireId()]['isKept']);
         self::assertTrue($byId[$kept->requireId()]['isKept']);
         self::assertFalse($byId[$kept->requireId()]['isFavorite']);
+        self::assertIsString($byId[$kept->requireId()]['keptAt']);
+        self::assertNull($byId[$favorite->requireId()]['keptAt']);
         self::assertSame(['Read later'], $this->labelNamesOf($byId[$labelled->requireId()]));
         self::assertSame([], $this->labelNamesOf($byId[$favorite->requireId()]));
     }

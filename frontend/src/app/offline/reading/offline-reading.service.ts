@@ -5,7 +5,7 @@ import { LabelFilter } from '../../reader/labels/labels.models';
 import { EntryDto, EntryQuery, ReaderArticle } from '../../reader/models';
 import { ListPage } from '../../reader/state/list-page';
 import { OfflineLibrary } from '../library/offline-library.service';
-import { entrySortTime } from '../entry-sort-time';
+import { entryKeptTime } from '../entry-sort-time';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { AccountIdentity } from '../../core/auth/account-identity';
 import { ConnectivityService } from '../connectivity.service';
@@ -27,7 +27,7 @@ export class OfflineReading {
     const entries = items
       .map((item) => item.entry)
       .filter((entry) => hasLabel(entry, query.label))
-      .sort((left, right) => direction * compareByEffectiveDate(left, right));
+      .sort((left, right) => direction * compareByKeptTime(left, right));
     return { items: entries, nextCursor: null };
   }
 
@@ -124,6 +124,6 @@ function hasLabel(entry: EntryDto, label: LabelFilter | undefined): boolean {
   return entry.labels.some((pill) => pill.id === label);
 }
 
-function compareByEffectiveDate(left: EntryDto, right: EntryDto): number {
-  return entrySortTime(left) - entrySortTime(right) || left.id - right.id;
+function compareByKeptTime(left: EntryDto, right: EntryDto): number {
+  return entryKeptTime(left) - entryKeptTime(right) || left.id - right.id;
 }
