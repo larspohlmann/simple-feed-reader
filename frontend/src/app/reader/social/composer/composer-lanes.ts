@@ -38,7 +38,6 @@ export class ComposerLanes {
     if (picked === undefined) throw new Error('ComposerLanes.init has not run');
     return picked;
   });
-  /** The most images the dialog's active lanes take at once: what the attach control offers, 0 hides it. */
   readonly attachLimit = computed(() =>
     Math.max(0, ...this.active().map((lane) => lane.context()?.media?.maxAttachments ?? 0)),
   );

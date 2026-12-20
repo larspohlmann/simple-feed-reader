@@ -14,7 +14,7 @@ import {
   PublishedPostDto,
 } from './composer-dto';
 import { ComposerApi } from './composer-api';
-import { ComposerAttachments } from './composer-attachments';
+import { Attachment, ComposerAttachments } from './composer-attachments';
 import { SentPost } from './composed-post';
 import { LemmyCommunityMemory } from './lemmy-community-memory';
 import { postLength } from './post-length';
@@ -105,8 +105,7 @@ export class ComposerLane {
     );
   });
 
-  /** The i18n key of what this lane's network refuses of the attached images, null when it takes them. */
-  readonly mediaWarning: Signal<string | null> = computed(() => this.warnAboutMedia());
+  readonly mediaWarning: Signal<string | null> = computed(() => this.findMediaWarning());
 
   constructor(
     readonly request: ComposeRequest,
@@ -186,7 +185,7 @@ export class ComposerLane {
     this.sendFailure.set(this.sendFailureMessage(error));
   }
 
-  private warnAboutMedia(): string | null {
+  private findMediaWarning(): string | null {
     const context = this.context();
     const attached = this.attachments.items().filter((item) => item.status !== 'failed');
     if (context === null || attached.length === 0) return null;
@@ -200,7 +199,16 @@ export class ComposerLane {
     if (!limits.takesAnimatedGif && staged.some((image) => image.animated)) {
       return 'social.composer.media.animated';
     }
+    if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxBytes))) {
+      return 'social.composer.media.animatedTooLarge';
+    }
     return null;
+  }
+
+  private isAnimatedFileOverCap(item: Attachment, maxBytes: number): boolean {
+    return (
+      item.staged?.animated === true && item.source instanceof File && item.source.size > maxBytes
+    );
   }
 
   private adopt(context: ComposerContextDto): void {

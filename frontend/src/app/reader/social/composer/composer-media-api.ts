@@ -4,7 +4,6 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
 import { StagedMediaDto } from './composer-dto';
 
-/** Where an image waits until the post goes out: the file the reader picked, or the address of one. */
 @Injectable({ providedIn: 'root' })
 export class ComposerMediaApi {
   private readonly http = inject(HttpClient);

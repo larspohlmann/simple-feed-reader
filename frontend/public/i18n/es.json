@@ -2433,6 +2433,7 @@
         "tooMany": "Esta red admite menos imágenes de las que has adjuntado.",
         "type": "Esta red no admite uno de los formatos de imagen adjuntos.",
         "animated": "Esta red no admite GIF animados.",
+        "animatedTooLarge": "Este GIF animado supera el tamaño que admite esta red.",
         "expired": "La imagen ya no está en el servidor: añádela de nuevo."
       },
       "reply": {

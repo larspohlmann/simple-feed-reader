@@ -39,7 +39,6 @@ export interface ComposerContextDto {
   text: string;
   subject: ComposerSubjectDto | null;
   lemmy: LemmyPostFieldsDto | null;
-  /** What the lane's network takes as images; null when it takes none (Lemmy, a link post, a Mastodon quote). */
   media: MediaLimitsDto | null;
 }
 
@@ -52,7 +51,6 @@ export interface MediaLimitsDto {
   takesAnimatedGif: boolean;
 }
 
-/** An image the server holds for the next post: its id to send, and a small preview to show. */
 export interface StagedMediaDto {
   id: string;
   mediaType: 'image';

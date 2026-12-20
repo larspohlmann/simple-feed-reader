@@ -2433,6 +2433,7 @@
         "tooMany": "Ce réseau accepte moins d'images que vous n'en avez jointes.",
         "type": "Ce réseau n'accepte pas l'un des formats d'image joints.",
         "animated": "Ce réseau n'accepte pas les GIF animés.",
+        "animatedTooLarge": "Ce GIF animé dépasse la taille que ce réseau accepte.",
         "expired": "L'image n'est plus sur le serveur : ajoutez-la à nouveau."
       },
       "reply": {

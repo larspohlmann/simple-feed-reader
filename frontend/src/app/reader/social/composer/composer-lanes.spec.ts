@@ -701,6 +701,32 @@ describe('ComposerLanes', () => {
       expect(attachments.items()[0].status).toBe('failed');
     });
 
+    it('warns on an animated gif file over the byte cap, not under it, not from a url', () => {
+      api.context.mockReturnValue(of(context({ media: { ...LIMITS, takesAnimatedGif: true } })));
+      const lanes = initialised();
+      const attachments = TestBed.inject(ComposerAttachments);
+      const gif = (size: number) => {
+        const file = new File(['x'], 'a.gif', { type: 'image/gif' });
+        Object.defineProperty(file, 'size', { value: size });
+        return file;
+      };
+      const animated = staged('g', { mimeType: 'image/png', animated: true });
+
+      mediaApi.stageFile.mockReturnValueOnce(of(animated));
+      attachments.addFiles([gif(LIMITS.maxBytes)], 9);
+      expect(lanes.primary().mediaWarning()).toBeNull();
+
+      attachments.remove(attachments.items()[0].key);
+      mediaApi.stageFile.mockReturnValueOnce(of(animated));
+      attachments.addFiles([gif(LIMITS.maxBytes + 1)], 9);
+      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.animatedTooLarge');
+
+      attachments.remove(attachments.items()[0].key);
+      mediaApi.stageUrl.mockReturnValueOnce(of(animated));
+      attachments.addUrl('https://example.com/a.gif').subscribe();
+      expect(lanes.primary().mediaWarning()).toBeNull();
+    });
+
     it('offers the largest limit among its active lanes', () => {
       api.context.mockReturnValue(of(context({ media: LIMITS })));
       expect(initialised().attachLimit()).toBe(2);

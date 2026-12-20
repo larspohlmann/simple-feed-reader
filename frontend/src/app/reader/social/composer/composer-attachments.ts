@@ -22,7 +22,6 @@ type Settled = (accepted: boolean) => void;
 
 const NOT_AN_IMAGE = 'social_media_not_an_image';
 
-/** The images of one open composer, shared by all its lanes; each is staged on the server as it is added. */
 @Injectable()
 export class ComposerAttachments {
   private readonly api = inject(ComposerMediaApi);
@@ -33,7 +32,6 @@ export class ComposerAttachments {
   readonly items = this.list.asReadonly();
   readonly uploading = computed(() => this.list().some((item) => item.status === 'uploading'));
 
-  /** Adds files up to the limit, in order; answers how many did not fit. */
   addFiles(files: File[], limit: number): number {
     const room = Math.max(0, limit - this.list().length);
     for (const file of files.slice(0, room)) this.stage(file);
@@ -65,7 +63,6 @@ export class ComposerAttachments {
     this.update(key, { altText: text });
   }
 
-  /** Marks the images whose staging the server no longer holds, so the reader can send them again. */
   markMissing(ids: string[]): void {
     const error = this.i18n.translate('social.composer.media.expired');
     for (const item of this.list()) {

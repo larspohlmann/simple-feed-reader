@@ -2433,6 +2433,7 @@
         "tooMany": "This network takes fewer images than you attached.",
         "type": "This network does not take one of the attached image types.",
         "animated": "This network does not take an animated GIF.",
+        "animatedTooLarge": "This animated GIF is larger than this network takes.",
         "expired": "The image is no longer on the server — add it again."
       },
       "reply": {
