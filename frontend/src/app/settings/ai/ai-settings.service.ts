@@ -101,6 +101,7 @@ export class AiSettingsService {
   readonly defaultMaxBatchSize = signal<number | null>(null);
   readonly choosingModelFor = signal<number | null>(null);
   readonly busy = signal(false);
+  readonly loaded = signal(false);
   readonly failure = signal<ScopedAiFailure | null>(null);
 
   /** Which row's parallel-requests dropdown most recently saved -- drives a
@@ -114,6 +115,7 @@ export class AiSettingsService {
     this.run({ action: 'load' }, this.http.get<AiConfigList>(`${this.base}/api/me/ai`), (list) => {
       this.configs.set(list.configs);
       this.defaultMaxBatchSize.set(list.defaultMaxBatchSize);
+      this.loaded.set(true);
       this.applyAvailability();
     });
   }

@@ -404,7 +404,7 @@
       "ready": "KI-Funktionen sind verfügbar und nutzen {{model}}.",
       "provider": {
         "title": "Anbieter",
-        "caption": "Das Modell, das deine Empfehlungen erzeugt.",
+        "caption": "Die Verbindung, die deine KI-Funktionen nutzen.",
         "connected": "verbunden und bereit",
         "manage": "Verwalten",
         "done": "Fertig"

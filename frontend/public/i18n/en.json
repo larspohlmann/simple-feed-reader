@@ -404,7 +404,7 @@
       "ready": "AI features are available and use {{model}}.",
       "provider": {
         "title": "Provider",
-        "caption": "The model that generates your recommendations.",
+        "caption": "The connection your AI features use.",
         "connected": "connected and ready",
         "manage": "Manage",
         "done": "Done"

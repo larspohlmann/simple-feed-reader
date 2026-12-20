@@ -21,7 +21,7 @@
         <app-recommendation-debug-log />
       </app-disclosure>
     </app-settings-group>
-  } @else {
+  } @else if (ai.loaded()) {
     <p class="for-you-needs-connection">
       {{ 'settings.forYou.needsConnection' | transloco }}
       <a routerLink="/settings/ai">{{ 'settings.forYou.setUpAi' | transloco }}</a>

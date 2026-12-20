@@ -65,13 +65,16 @@ describe('ForYouSectionComponent', () => {
   let http: HttpTestingController;
   let configs: ReturnType<typeof signal<readonly AiConfig[]>>;
   let load: jest.Mock;
+  let loaded: ReturnType<typeof signal<boolean>>;
 
   function mount(): ComponentFixture<ForYouSectionComponent> {
     configs = signal<readonly AiConfig[]>([]);
     load = jest.fn();
+    loaded = signal(true);
     const stub = {
       configs,
       load,
+      loaded,
       activeReady: () => configs().find((each) => each.active)?.ready ?? false,
     };
     TestBed.resetTestingModule();
@@ -124,6 +127,17 @@ describe('ForYouSectionComponent', () => {
 
     expect(hint.textContent).toContain('For You needs an AI connection');
     expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/ai');
+    expect(element.querySelector('app-profile-section')).toBeNull();
+    expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
+  });
+
+  it('shows neither the hint nor the For You content before the connections have loaded', () => {
+    const fixture = mount();
+    loaded.set(false);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.for-you-needs-connection')).toBeNull();
     expect(element.querySelector('app-profile-section')).toBeNull();
     expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
   });

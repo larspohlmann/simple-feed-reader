@@ -404,7 +404,7 @@
       "ready": "Las funciones de IA están disponibles y usan {{model}}.",
       "provider": {
         "title": "Proveedor",
-        "caption": "El modelo que genera tus recomendaciones.",
+        "caption": "La conexión que usan tus funciones de IA.",
         "connected": "conectado y listo",
         "manage": "Gestionar",
         "done": "Listo"
