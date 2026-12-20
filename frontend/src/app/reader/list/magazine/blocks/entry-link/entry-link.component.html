@@ -4,7 +4,7 @@
     <p class="title" [class.post]="isPost()"><app-social-text [text]="title()" /></p>
   }
   @if (dek() && !ledByItsCard()) {
-    <p class="dek">{{ dek() }}</p>
+    <p class="dek"><app-social-text [text]="dek()" /></p>
   }
   @if (entry().linkCards[0]; as shared) {
     <app-link-card
