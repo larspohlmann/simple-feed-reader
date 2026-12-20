@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { WritableSignal, signal } from '@angular/core';
+import { Signal, WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -14,17 +14,16 @@ import {
 import { NO_RECOMMENDATION_CAPABILITIES } from '../../core/ai-availability.service';
 import { API_BASE_URL } from '../../core/api';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
-import { profileRun, profileState } from '../../../testing/profile-settings';
 import { storiesState } from '../../../testing/stories-settings';
 import { summariesState } from '../../../testing/summaries-settings';
 import { AiFailure, ScopedAiFailure } from './ai-failure';
 import { AiSectionComponent } from './ai-section.component';
 import { AiConfig, AiModel, AiSettingsService } from './ai-settings.service';
-import { RecommendationSettingsState } from '../recommendations/recommendation-settings.service';
 
 interface AiSettingsStub {
   configs: WritableSignal<readonly AiConfig[]>;
   activeId: WritableSignal<number | null>;
+  activeReady: Signal<boolean>;
   models: WritableSignal<readonly AiModel[]>;
   defaultMaxBatchSize: WritableSignal<number | null>;
   choosingModelFor: WritableSignal<number | null>;
@@ -85,42 +84,12 @@ const rerankerModel = (id: string): AiModel =>
     capabilities: SCORING_RECOMMENDATION_CAPABILITIES,
   });
 
-const RECOMMENDATIONS: RecommendationSettingsState = {
-  guidancePrompt: null,
-  defaultGuidancePrompt: 'Prefer long-form articles.',
-  fixedPrompt: { role: 'role', outputContract: 'contract' },
-  expertDefaults: {
-    guidancePrompt: null,
-    favoritesCap: 40,
-    candidatePoolSize: 500,
-    picksLimit: 50,
-    batchSize: 'medium',
-    contextWindow: null,
-  },
-  expertBounds: {
-    favoritesCap: { min: 0, max: 500 },
-    candidatePoolSize: { min: 10, max: 5000 },
-    picksLimit: { min: 1, max: 500 },
-    contextWindow: { min: 4096, max: 2097152 },
-  },
-  favoritesCap: 50,
-  candidatePoolSize: 400,
-  lookbackDays: 2,
-  picksLimit: 20,
-  batchSize: 'medium',
-  contextWindow: 128000,
-  contextWindowOverride: null,
-  contextWindowSource: 'provider',
-  debugEnabled: false,
-  autoGenerateIntervalHours: null,
-  workerAlive: true,
-  showScoreAndReasons: false,
-};
-
 function createStub(): AiSettingsStub {
+  const configs = signal<readonly AiConfig[]>([]);
   return {
-    configs: signal<readonly AiConfig[]>([]),
+    configs,
     activeId: signal<number | null>(null),
+    activeReady: computed(() => configs().find((each) => each.active)?.ready ?? false),
     models: signal<readonly AiModel[]>([]),
     defaultMaxBatchSize: signal<number | null>(null),
     choosingModelFor: signal<number | null>(null),
@@ -239,9 +208,7 @@ describe('AiSectionComponent', () => {
     scope,
   });
 
-  const flushProfile = (): void => {
-    http.expectOne('/api/me/ai/profile').flush(profileState());
-    http.expectOne('/api/me/ai/profile/runs/current').flush(profileRun());
+  const flushReady = (): void => {
     http.expectOne('/api/me/ai/stories').flush(storiesState());
     http.expectOne('/api/me/ai/summaries').flush(summariesState());
   };
@@ -437,7 +404,7 @@ describe('AiSectionComponent', () => {
     fixture.detectChanges();
 
     expect(hints()).toEqual([
-      'scores articles, writes no reasons · takes its profile from Settings → AI',
+      'scores articles, writes no reasons · takes its profile from Settings → For You',
     ]);
   });
 
@@ -457,7 +424,7 @@ describe('AiSectionComponent', () => {
       'jev-latest · Decision model',
     );
     expect(picker.querySelector('app-field .hint')?.textContent?.trim()).toBe(
-      'scores articles, writes no reasons · takes its profile from Settings → AI',
+      'scores articles, writes no reasons · takes its profile from Settings → For You',
     );
 
     kindButtons(picker)[0].click();
@@ -978,19 +945,7 @@ describe('AiSectionComponent', () => {
     fixture.componentInstance.managing.set(true);
     fixture.detectChanges();
 
-    // Row 1 is the active, ready configuration, so it is the one the
-    // recommendation card now renders for — same as the dedicated card test
-    // below.
-    flushProfile();
-    http.expectOne('/api/me/ai/recommendations').flush(RECOMMENDATIONS);
-    http
-      .expectOne('/api/recommendations/runs/debug-log')
-      .flush({ run: null, runs: [], entries: [] });
-    // `tz` is a query param, so match the URL alone: `url` excludes the query
-    // string, unlike `urlWithParams`.
-    http
-      .expectOne((request) => request.url === '/api/recommendations/runs/history')
-      .flush({ totalCostNanoCredits: null, months: [], latest: null });
+    flushReady();
 
     (row(fixture, 0).querySelector('summary') as HTMLElement).click();
     (row(fixture, 1).querySelector('summary') as HTMLElement).click();
@@ -1250,69 +1205,22 @@ describe('AiSectionComponent', () => {
     expect(details.querySelector('summary')?.textContent).toContain('Add a configuration');
   });
 
-  it('shows the recommendation settings card once the active config is ready, and not before', () => {
-    const fixture = mount();
-    ai.configs.set([config({ id: 1, active: true, ready: false })]);
-    ai.activeId.set(1);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-recommendation-settings-card')).toBeNull();
-
-    ai.configs.set([config({ id: 1, active: true, ready: true, model: 'gpt-4o' })]);
-    fixture.detectChanges();
-
-    flushProfile();
-    http.expectOne('/api/me/ai/recommendations').flush(RECOMMENDATIONS);
-    http
-      .expectOne('/api/recommendations/runs/debug-log')
-      .flush({ run: null, runs: [], entries: [] });
-    // `tz` is a query param, so match the URL alone: `url` excludes the query
-    // string, unlike `urlWithParams`.
-    http
-      .expectOne((request) => request.url === '/api/recommendations/runs/history')
-      .flush({ totalCostNanoCredits: null, months: [], latest: null });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('app-recommendation-settings-card')).not.toBeNull();
-  });
-
-  // The recommendation card, run history and debug log all fetch on
-  // construction once the active config is ready; a ready-state test must drain
-  // those three requests before `http.verify()`.
-  const flushReady = (): void => {
-    flushProfile();
-    http.expectOne('/api/me/ai/recommendations').flush(RECOMMENDATIONS);
-    http
-      .expectOne('/api/recommendations/runs/debug-log')
-      .flush({ run: null, runs: [], entries: [] });
-    http
-      .expectOne((request) => request.url === '/api/recommendations/runs/history')
-      .flush({ totalCostNanoCredits: null, months: [], latest: null });
-  };
-
-  it('shows the profile group between the connections and the For You card', () => {
+  it('shows stories then summaries once a connection is ready, and no For You content', () => {
     const fixture = mount();
     ai.configs.set([config({ id: 1, active: true, ready: true })]);
     fixture.detectChanges();
     flushReady();
     fixture.detectChanges();
-    const html = (fixture.nativeElement as HTMLElement).innerHTML;
-    const profileAt = html.indexOf('data-testid="profile-text"');
+    const element = fixture.nativeElement as HTMLElement;
+    const html = element.innerHTML;
 
-    expect(profileAt).toBeGreaterThan(-1);
-    expect(profileAt).toBeLessThan(html.indexOf('app-recommendation-settings-card'));
-  });
-
-  it('shows the stories section next to the profile once a connection is ready', () => {
-    const fixture = mount();
-    ai.configs.set([config({ id: 1, active: true, ready: true })]);
-    fixture.detectChanges();
-    flushReady();
-    fixture.detectChanges();
-    const html = (fixture.nativeElement as HTMLElement).innerHTML;
-    const storiesAt = html.indexOf('data-testid="story-titles"');
-
-    expect(storiesAt).toBeGreaterThan(html.indexOf('data-testid="profile-text"'));
-    expect(storiesAt).toBeLessThan(html.indexOf('app-recommendation-settings-card'));
+    expect(html.indexOf('data-testid="story-titles"')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-testid="story-titles"')).toBeLessThan(
+      html.indexOf('app-summaries-section'),
+    );
+    expect(element.querySelector('app-profile-section')).toBeNull();
+    expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
+    expect(element.querySelector('app-recommendation-run-history')).toBeNull();
   });
 
   it('folds the provider group to a one-line summary when a ready active connection exists', () => {
@@ -1412,7 +1320,7 @@ describe('AiSectionComponent', () => {
     expect(scoringSteps[1]).toContain('https://openrouter.ai/api/v1');
     expect(scoringSteps[2]).toContain('“Scoring model”');
     expect(scoringSteps[2]).toContain('“Decision model”');
-    expect(scoringSteps[3]).toContain('Open Settings → AI');
+    expect(scoringSteps[3]).toContain('Open Settings → For You');
   });
 
   it('says in the add form that scoring models are supported alongside LLMs', () => {

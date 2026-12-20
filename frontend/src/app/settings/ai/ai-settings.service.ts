@@ -89,6 +89,9 @@ export class AiSettingsService {
   private readonly summaryAvailability = inject(SummaryAvailabilityService);
 
   readonly configs = signal<readonly AiConfig[]>([]);
+  readonly activeReady = computed(
+    () => this.configs().find((config) => config.active)?.ready ?? false,
+  );
   readonly activeId = computed<number | null>(
     () => this.configs().find((each) => each.active)?.id ?? null,
   );

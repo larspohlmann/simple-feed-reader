@@ -374,32 +374,8 @@
     }
   </app-settings-group>
 
-  <!-- The card owns its own "For You" and "Clear recommendations" groups, so it
-       is rendered directly here rather than wrapped in a second group -- one
-       group header per concern, no nesting. -->
   @if (activeReady()) {
-    <app-profile-section [connections]="ai.configs()" />
     <app-stories-section [connections]="ai.configs()" />
     <app-summaries-section [connections]="ai.configs()" />
-    <app-recommendation-settings-card />
-
-    <app-settings-group
-      icon="monitoring"
-      [title]="'settings.ai.diagnostics.title' | transloco"
-      [caption]="'settings.ai.diagnostics.caption' | transloco"
-    >
-      <app-disclosure
-        appearance="drill-in"
-        [label]="'settings.ai.recommendations.historyTitle' | transloco"
-      >
-        <app-recommendation-run-history />
-      </app-disclosure>
-      <app-disclosure
-        appearance="drill-in"
-        [label]="'settings.ai.recommendations.debugPanelTitle' | transloco"
-      >
-        <app-recommendation-debug-log />
-      </app-disclosure>
-    </app-settings-group>
   }
 </app-settings-stack>

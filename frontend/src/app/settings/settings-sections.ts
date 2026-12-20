@@ -59,6 +59,7 @@ export const SETTINGS_SECTIONS = [
     labelKey: 'settings.yourStream.title',
     group: 'general',
   },
+  { path: 'for-you', icon: 'auto_awesome', labelKey: 'settings.forYou.title', group: 'general' },
   { path: 'ai', icon: 'smart_toy', labelKey: 'settings.ai.title', group: 'general' },
   { path: 'social', icon: 'forum', labelKey: 'settings.social.title', group: 'general' },
   { path: 'statistics', icon: 'insights', labelKey: 'settings.statistics.title', group: 'general' },

@@ -37,9 +37,9 @@ describe('SETTINGS_SECTIONS', () => {
     expect(paths[paths.indexOf('visibility') + 1]).toBe('muted-terms');
   });
 
-  it('lists Your stream directly before AI', () => {
+  it('lists For you directly after Your stream', () => {
     const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    expect(paths[paths.indexOf('ai') - 1]).toBe('your-stream');
+    expect(paths[paths.indexOf('your-stream') + 1]).toBe('for-you');
   });
 
   it('lists Credits right after Statistics, for every user (#2731)', () => {

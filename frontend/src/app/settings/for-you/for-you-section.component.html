@@ -1,0 +1,30 @@
+<app-settings-stack>
+  @if (ai.activeReady()) {
+    <app-profile-section [connections]="ai.configs()" />
+    <app-recommendation-settings-card />
+
+    <app-settings-group
+      icon="monitoring"
+      [title]="'settings.ai.diagnostics.title' | transloco"
+      [caption]="'settings.ai.diagnostics.caption' | transloco"
+    >
+      <app-disclosure
+        appearance="drill-in"
+        [label]="'settings.ai.recommendations.historyTitle' | transloco"
+      >
+        <app-recommendation-run-history />
+      </app-disclosure>
+      <app-disclosure
+        appearance="drill-in"
+        [label]="'settings.ai.recommendations.debugPanelTitle' | transloco"
+      >
+        <app-recommendation-debug-log />
+      </app-disclosure>
+    </app-settings-group>
+  } @else {
+    <p class="for-you-needs-connection">
+      {{ 'settings.forYou.needsConnection' | transloco }}
+      <a routerLink="/settings/ai">{{ 'settings.forYou.setUpAi' | transloco }}</a>
+    </p>
+  }
+</app-settings-stack>

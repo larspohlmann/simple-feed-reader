@@ -32,7 +32,6 @@ import {
 import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { ProfileSectionComponent } from '../profile/profile-section.component';
 import { StoriesSectionComponent } from '../stories/stories-section.component';
 import { SummariesSectionComponent } from '../summaries/summaries-section.component';
 import { AiFailure, SERVER_TEXT_KINDS } from './ai-failure';
@@ -44,9 +43,6 @@ import {
   ModelKind,
   SCORING_FAMILIES,
 } from './ai-settings.service';
-import { RecommendationDebugLogComponent } from '../recommendations/recommendation-debug-log.component';
-import { RecommendationRunHistoryComponent } from '../recommendations/recommendation-run-history.component';
-import { RecommendationSettingsCardComponent } from '../recommendations/recommendation-settings-card.component';
 
 function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
   return MODEL_KINDS.filter((kind) => models.some((model) => model.kind === kind));
@@ -69,12 +65,8 @@ function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
     PasswordInputComponent,
     IconComponent,
     InfoTipComponent,
-    ProfileSectionComponent,
     StoriesSectionComponent,
     SummariesSectionComponent,
-    RecommendationDebugLogComponent,
-    RecommendationRunHistoryComponent,
-    RecommendationSettingsCardComponent,
     SearchableSelectComponent,
     SegmentedChoiceComponent,
     SettingsGroupComponent,
@@ -162,7 +154,7 @@ export class AiSectionComponent {
 
   readonly activeConfig = computed(() => this.ai.configs().find((config) => config.active));
 
-  readonly activeReady = computed(() => this.activeConfig()?.ready ?? false);
+  readonly activeReady = this.ai.activeReady;
   readonly activeModel = computed(() => this.activeConfig()?.model ?? null);
 
   /** Folds the provider group to a one-line summary once a ready active

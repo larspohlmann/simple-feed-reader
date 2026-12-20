@@ -124,12 +124,20 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'for-you',
+        title: sectionLabelKey('for-you'),
+        loadComponent: () =>
+          import('./for-you/for-you-section.component').then(
+            (module) => module.ForYouSectionComponent,
+          ),
+      },
+      {
         path: 'ai',
         title: sectionLabelKey('ai'),
         loadComponent: () =>
           import('./ai/ai-section.component').then((module) => module.AiSectionComponent),
       },
-      { path: 'profile', redirectTo: 'ai', pathMatch: 'full' },
+      { path: 'profile', redirectTo: 'for-you', pathMatch: 'full' },
       {
         path: 'social',
         title: sectionLabelKey('social'),

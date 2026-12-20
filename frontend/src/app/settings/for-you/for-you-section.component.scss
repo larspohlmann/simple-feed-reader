@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.for-you-needs-connection {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
