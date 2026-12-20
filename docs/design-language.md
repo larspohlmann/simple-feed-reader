@@ -2904,8 +2904,8 @@ Compose the `shared/settings/` primitives; do not restyle the look (see
 [§3 Settings](#settings-541)).
 
 1. **Name its menu group** in `SETTINGS_SECTIONS` (`settings-sections.ts`): `feeds`,
-   `recommendations`, `configure`, `info` or `admin`. `pinned` is only Preferences and
-   Organise.
+   `recommendations`, `configure`, `info` or `admin`. `pinned` is only Preferences,
+   Appearance and Organise.
 2. **One `<app-settings-group>` per concern** — an icon, a title, an optional
    caption, and the rows inside it.
 3. **One `<app-settings-row>` per control**, with the control projected on the

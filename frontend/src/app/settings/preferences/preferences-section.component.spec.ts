@@ -52,7 +52,7 @@ describe('PreferencesSectionComponent', () => {
     expect(labels).toEqual(['Language']);
   });
 
-  it('keeps language, scraping, mark-read confirmation and list autoplay, and no appearance row', () => {
+  it('keeps language, scraping, mark-read confirmation and list autoplay, and no Trending or appearance row', () => {
     const element = mount().nativeElement as HTMLElement;
     const toggleIds = Array.from(
       element.querySelectorAll('app-settings-stack > app-settings-group app-toggle input'),

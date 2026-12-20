@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
@@ -6,6 +6,7 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { ToggleComponent } from '../../shared/toggle/toggle.component';
+import { AiFailureText } from '../ai/ai-failure-text';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { StoriesSectionComponent } from '../stories/stories-section.component';
 
@@ -28,6 +29,8 @@ import { StoriesSectionComponent } from '../stories/stories-section.component';
 export class TrendingSectionComponent {
   readonly ai = inject(AiSettingsService);
   readonly preferences = inject(PreferencesService);
+  private readonly failureText = inject(AiFailureText);
+  readonly loadFailure = computed(() => this.failureText.forAction(this.ai.failure(), 'load'));
 
   constructor() {
     this.ai.load();

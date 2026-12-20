@@ -9,6 +9,7 @@ import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { PREFERENCES_WRITER } from '../../core/preferences/preferences-writer';
+import { ScopedAiFailure } from '../ai/ai-failure';
 import { AiConfig, AiSettingsService } from '../ai/ai-settings.service';
 import { TrendingSectionComponent } from './trending-section.component';
 import en from '../../../../public/i18n/en.json';
@@ -18,13 +19,16 @@ describe('TrendingSectionComponent', () => {
   let preferences: PreferencesService;
   let configs: ReturnType<typeof signal<readonly AiConfig[]>>;
   let load: jest.Mock;
+  let failure: ReturnType<typeof signal<ScopedAiFailure | null>>;
 
   function mount(): ComponentFixture<TrendingSectionComponent> {
     configs = signal<readonly AiConfig[]>([]);
     load = jest.fn();
+    failure = signal<ScopedAiFailure | null>(null);
     const stub = {
       configs,
       load,
+      failure,
       activeReady: () => configs().find((each) => each.active)?.ready ?? false,
     };
     localStorage.clear();
@@ -92,6 +96,32 @@ describe('TrendingSectionComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="story-titles"]')).not.toBeNull();
+  });
+
+  it('shows the load failure where the Trending stories settings would be', () => {
+    const fixture = mount();
+    failure.set({
+      failure: { kind: 'provider', detail: 'The connections could not be read.', fieldErrors: [] },
+      scope: { action: 'load' },
+    });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-error-banner')?.textContent).toContain(
+      'The connections could not be read.',
+    );
+    expect(element.querySelector('#trending-toggle')).not.toBeNull();
+  });
+
+  it('shows no banner for a failure scoped to another action', () => {
+    const fixture = mount();
+    failure.set({
+      failure: { kind: 'provider', detail: 'Nope.', fieldErrors: [] },
+      scope: { action: 'add' },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-error-banner')).toBeNull();
   });
 
   it('loads the connections on construction', () => {

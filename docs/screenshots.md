@@ -267,9 +267,9 @@ OPML in and out, and a full account backup you can restore on another instance.
 
 ![Import, export and backup](screenshots/settings-import-light.webp)
 
-### AI recommendations
+### AI connection
 
-Choose the provider and control how "For you" is built.
+Choose the AI provider that powers summaries and recommendations.
 
 ![AI recommendation settings, dark theme](screenshots/settings-ai-dark.webp)
 

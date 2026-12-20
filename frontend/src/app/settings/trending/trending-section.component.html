@@ -19,5 +19,7 @@
 
   @if (ai.activeReady()) {
     <app-stories-section [connections]="ai.configs()" />
+  } @else if (loadFailure(); as message) {
+    <app-error-banner [message]="message" />
   }
 </app-settings-stack>
