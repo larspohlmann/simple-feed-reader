@@ -182,7 +182,6 @@
           @for (subscription of untagged(); track subscription.id) {
             <div
               class="feedrow"
-              [class.pinned]="$first && isSavedFeed(subscription)"
               cdkDrag
               [cdkDragData]="subscription"
               [cdkDragDisabled]="dragLocked()"
@@ -196,7 +195,7 @@
                 [organising]="organising()"
               />
             </div>
-            @if ($first && isSavedFeed(subscription) && !$last) {
+            @if ($first && isSavedArticlesFeed(subscription) && !$last) {
               <div class="pin-rule"></div>
             }
           }

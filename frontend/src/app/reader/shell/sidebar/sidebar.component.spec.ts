@@ -258,16 +258,33 @@ describe('SidebarComponent', () => {
   describe('the pinned saved feed (#3114)', () => {
     const saved = { ...sub(9), sourceFormat: 'saved' };
 
-    it('marks a leading saved feed row as pinned', () => {
+    const savedFromBluesky = {
+      ...sub(8),
+      sourceFormat: 'saved',
+      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
+    } as SubscriptionDto;
+
+    it('draws the divider between Saved articles and the feed below it', () => {
       const fixture = mount({ untagged: [saved, sub(1)] });
-      const rows = fixture.nativeElement.querySelectorAll('.feedlist > .feedrow');
-      expect(rows[0].classList).toContain('pinned');
-      expect(rows[1].classList).not.toContain('pinned');
+      const children = [...fixture.nativeElement.querySelector('.feedlist').children];
+      const rule = fixture.nativeElement.querySelector('.pin-rule');
+      expect(fixture.nativeElement.querySelectorAll('.pin-rule').length).toBe(1);
+      expect(children.indexOf(rule)).toBe(1);
     });
 
-    it('marks no row as pinned without a saved feed', () => {
+    it('draws no divider under Saved articles alone', () => {
+      const fixture = mount({ untagged: [saved] });
+      expect(fixture.nativeElement.querySelector('.pin-rule')).toBeNull();
+    });
+
+    it('draws no divider without a saved feed', () => {
       const fixture = mount({ untagged: [sub(1), sub(2)] });
-      expect(fixture.nativeElement.querySelector('.feedrow.pinned')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.pin-rule')).toBeNull();
+    });
+
+    it('draws no divider under a network saved feed', () => {
+      const fixture = mount({ untagged: [savedFromBluesky, sub(1)] });
+      expect(fixture.nativeElement.querySelector('.pin-rule')).toBeNull();
     });
 
     it('refuses to sort another feed to the top while a saved feed leads', () => {

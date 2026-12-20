@@ -43,7 +43,7 @@ import { SidebarTagsHeadMenuComponent } from './sidebar-tags-head-menu.component
 import { SidebarViewsComponent } from './sidebar-views.component';
 import { TagNode, keepsSavedFirst, tagNodesById } from '../../state/subscription-derivations';
 import { TagDragSession } from '../../tag-drag-session';
-import { SocialSection } from '../../state/social-sections';
+import { SocialSection, isSavedArticlesFeed } from '../../state/social-sections';
 import {
   Selection,
   searchTermOf,
@@ -53,7 +53,6 @@ import {
 } from '../../query/query';
 import { selectionQueryParams } from '../../query/selection-params';
 import { FeedGroupName } from '../../../core/feed-group';
-import { isSavedFeed } from '../../state/social-sections';
 import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../models';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
 import { FollowedStoryDto } from '../../trending/trending.models';
@@ -198,7 +197,7 @@ export class SidebarComponent {
   /** Feed lists accept only feed drags. */
   readonly isFeedDrag = (drag: CdkDrag): boolean => isSubscriptionDrag(drag.data);
 
-  readonly isSavedFeed = isSavedFeed;
+  readonly isSavedArticlesFeed = isSavedArticlesFeed;
 
   readonly keepsSavedFirst = (index: number, drag: CdkDrag): boolean =>
     keepsSavedFirst(this.untagged(), drag.data, index);
