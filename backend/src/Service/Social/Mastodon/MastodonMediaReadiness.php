@@ -16,7 +16,6 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class MastodonMediaReadiness
 {
     private const string MEDIA = '/api/v1/media/';
-    private const int MAX_ATTEMPTS = 60;
     private const int SECONDS_BETWEEN_ATTEMPTS = 1;
 
     public function __construct(
@@ -31,12 +30,16 @@ final readonly class MastodonMediaReadiness
      */
     public function awaitReady(SocialAccount $account, string $mediaId): void
     {
-        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; ++$attempt) {
+        $deadline = $this->clock->now()->modify(sprintf('+%d seconds', MediaStillProcessingException::POLL_SECONDS));
+        do {
             if (Response::HTTP_PARTIAL_CONTENT !== $this->askStatus($account, $mediaId)) {
                 return;
             }
-            $this->clock->sleep(self::SECONDS_BETWEEN_ATTEMPTS);
-        }
+            $isLastAttempt = $this->clock->now() >= $deadline;
+            if (!$isLastAttempt) {
+                $this->clock->sleep(self::SECONDS_BETWEEN_ATTEMPTS);
+            }
+        } while (!$isLastAttempt);
 
         throw new MediaStillProcessingException('Mastodon is still processing the animation. Try again shortly.');
     }
