@@ -42,11 +42,9 @@
     [cdkDropListData]="tagDrop(node.tag)"
     [cdkDropListEnterPredicate]="isFeedDrag"
     [cdkDropListSortingDisabled]="true"
-    [class.drop-active]="
-      dropHover() === 'tag-' + node.tag.id || tagSession.cueFor(node.tag.id) === 'nest'
-    "
+    [class.drop-active]="dropHover() === node.tag.id || tagSession.cueFor(node.tag.id) === 'nest'"
     (cdkDropListDropped)="onTagHeadDrop($event)"
-    (cdkDropListEntered)="dropHover.set('tag-' + node.tag.id)"
+    (cdkDropListEntered)="dropHover.set(node.tag.id)"
     (cdkDropListExited)="dropHover.set(null)"
   >
     <div

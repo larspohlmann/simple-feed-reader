@@ -653,8 +653,7 @@
     cursor: grab;
   }
 
-  /* Drag visuals — the clone is appended to <body>, but Angular emulated
-     styles still match it via its retained content attribute. */
+  /* The preview is appended to <body>; it keeps its content attribute, so these styles still match. */
   .cdk-drag-preview {
     @include drag-preview('.rowmenu, .dots, .chevzone');
   }
@@ -669,9 +668,7 @@
     --row-h: var(--sidebar-leaf-row-h);
   }
 
-  /* Feed reorder insertion point: a straight signal-coloured line where the
-     dragged feed will land (it takes the row's slot). Square edges — a
-     rounded pill read as stray corners. */
+  /* Square-edged on purpose: a rounded insertion line read as stray corners. */
   .feedrow.cdk-drag-placeholder {
     margin: var(--feed-placeholder-margin, var(--space-0) 0);
     opacity: 1;

@@ -19,5 +19,4 @@ export const feedMove = (
   position,
 });
 
-/** Feed lists accept only feed drags. */
 export const isFeedDrag = (drag: CdkDrag): boolean => isSubscriptionDrag(drag.data);

@@ -87,7 +87,7 @@ export class SidebarTagTreeComponent {
   protected readonly activeTagId = computed(() => selectedTagIdOf(this.selection()));
   readonly isFeedDrag = isFeedDrag;
 
-  readonly tagGroups = computed<TagBranchView[]>(() => {
+  protected readonly tagGroups = computed<TagBranchView[]>(() => {
     const expanded = this.expanded();
     const branch = (node: TagNode, depth: number): TagBranchView => {
       const open = expanded.has(node.tag.id);
@@ -97,11 +97,10 @@ export class SidebarTagTreeComponent {
     return this.tagTree().map((root) => branch(root, 0));
   });
 
-  /** Key of the drop target currently under the pointer, for the hover outline. */
-  readonly dropHover = signal<string | null>(null);
+  protected readonly dropHover = signal<number | null>(null);
 
   /** Typed drop-target for a tag (a template literal wouldn't narrow to DropData). */
-  readonly tagDrop = (tag: TagDto): DropData => ({ kind: 'tag', tag });
+  protected readonly tagDrop = (tag: TagDto): DropData => ({ kind: 'tag', tag });
 
   toggle(tagId: number): void {
     this.expanded.update((set) => toggled(set, tagId));
