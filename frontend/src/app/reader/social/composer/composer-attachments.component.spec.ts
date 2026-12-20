@@ -141,4 +141,17 @@ describe('ComposerAttachmentsComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('.gif-badge')).toBeNull();
   });
+
+  it('a gif conflict offers remove, not retry', () => {
+    const { fixture, attachments, root } = mount();
+    api.stageFile
+      .mockReturnValueOnce(of(staged))
+      .mockReturnValueOnce(of({ ...staged, id: 'g', animated: true }));
+    attachments.addFiles([file, file], 4);
+    fixture.detectChanges();
+
+    expect(root.querySelector('.error')).not.toBeNull();
+    expect(root.querySelector('.details app-button')).toBeNull();
+    expect(root.querySelector('.remove')).not.toBeNull();
+  });
 });

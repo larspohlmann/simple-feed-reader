@@ -17,9 +17,11 @@
         <div class="details">
           @if (item.status === 'failed') {
             <p class="error" role="alert">{{ item.error }}</p>
-            <app-button size="sm" [disabled]="disabled()" (click)="attachments.retry(item.key)">
-              {{ 'social.composer.media.retry' | transloco }}
-            </app-button>
+            @if (item.retryable) {
+              <app-button size="sm" [disabled]="disabled()" (click)="attachments.retry(item.key)">
+                {{ 'social.composer.media.retry' | transloco }}
+              </app-button>
+            }
           } @else {
             <textarea
               rows="2"

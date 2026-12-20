@@ -15,6 +15,7 @@ export interface Attachment {
   altText: string;
   error: string | null;
   source: File | string;
+  retryable: boolean;
 }
 
 type Settled = (accepted: boolean) => void;
@@ -59,7 +60,7 @@ export class ComposerAttachments {
 
   retry(key: string): void {
     const item = this.list().find((candidate) => candidate.key === key);
-    if (item === undefined || item.status !== 'failed') return;
+    if (item === undefined || item.status !== 'failed' || !item.retryable) return;
     this.update(key, { status: 'uploading', error: null, staged: null });
     this.request(key, item.source);
   }
@@ -89,7 +90,7 @@ export class ComposerAttachments {
     const key = randomUuid();
     this.list.update((items) => [
       ...items,
-      { key, status: 'uploading', staged: null, altText: '', error: null, source },
+      { key, status: 'uploading', staged: null, altText: '', error: null, source, retryable: true },
     ]);
     this.request(key, source, settled);
   }
@@ -114,7 +115,7 @@ export class ComposerAttachments {
           this.inFlight.delete(key);
           const refusal = this.refusalFor(key, staged);
           if (refusal !== null) {
-            this.update(key, { status: 'failed', staged: null, error: refusal });
+            this.update(key, { status: 'failed', staged: null, error: refusal, retryable: false });
             return;
           }
           this.update(key, { status: 'ready', staged, error: null });
