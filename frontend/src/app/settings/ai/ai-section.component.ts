@@ -32,10 +32,8 @@ import {
 import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { ProfileSectionComponent } from '../profile/profile-section.component';
-import { StoriesSectionComponent } from '../stories/stories-section.component';
 import { SummariesSectionComponent } from '../summaries/summaries-section.component';
-import { AiFailure, SERVER_TEXT_KINDS } from './ai-failure';
+import { AiFailureText } from './ai-failure-text';
 import {
   AiConfig,
   AiModel,
@@ -44,9 +42,6 @@ import {
   ModelKind,
   SCORING_FAMILIES,
 } from './ai-settings.service';
-import { RecommendationDebugLogComponent } from '../recommendations/recommendation-debug-log.component';
-import { RecommendationRunHistoryComponent } from '../recommendations/recommendation-run-history.component';
-import { RecommendationSettingsCardComponent } from '../recommendations/recommendation-settings-card.component';
 
 function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
   return MODEL_KINDS.filter((kind) => models.some((model) => model.kind === kind));
@@ -69,12 +64,7 @@ function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
     PasswordInputComponent,
     IconComponent,
     InfoTipComponent,
-    ProfileSectionComponent,
-    StoriesSectionComponent,
     SummariesSectionComponent,
-    RecommendationDebugLogComponent,
-    RecommendationRunHistoryComponent,
-    RecommendationSettingsCardComponent,
     SearchableSelectComponent,
     SegmentedChoiceComponent,
     SettingsGroupComponent,
@@ -90,6 +80,7 @@ export class AiSectionComponent {
   readonly ai = inject(AiSettingsService);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(TranslocoService);
+  private readonly failureText = inject(AiFailureText);
   private readonly language = inject(LanguageService);
 
   readonly newName = signal('');
@@ -160,9 +151,9 @@ export class AiSectionComponent {
    *  address gates the button. */
   readonly canAdd = computed(() => this.newBaseUrl().trim().length > 0 && !this.ai.busy());
 
-  readonly activeConfig = computed(() => this.ai.configs().find((config) => config.active));
+  readonly activeConfig = this.ai.activeConfig;
 
-  readonly activeReady = computed(() => this.activeConfig()?.ready ?? false);
+  readonly activeReady = this.ai.activeReady;
   readonly activeModel = computed(() => this.activeConfig()?.model ?? null);
 
   /** Folds the provider group to a one-line summary once a ready active
@@ -175,8 +166,12 @@ export class AiSectionComponent {
   /** The list card answers for the initial load; a row's own write answers
    *  in the row, and the add form answers under itself. One shared banner
    *  could only ever be right for one of the three (#415). */
-  readonly listFailure: Signal<string | null> = computed(() => this.messageFor('load'));
-  readonly addFailure: Signal<string | null> = computed(() => this.messageFor('add'));
+  readonly listFailure: Signal<string | null> = computed(() =>
+    this.failureText.forAction(this.ai.failure(), 'load'),
+  );
+  readonly addFailure: Signal<string | null> = computed(() =>
+    this.failureText.forAction(this.ai.failure(), 'add'),
+  );
 
   private modelHint(capabilities: RecommendationCapabilities): string | undefined {
     const differences = [
@@ -217,44 +212,7 @@ export class AiSectionComponent {
     if (!scoped || scoped.scope.action !== 'row') return null;
     if (scoped.scope.configId !== configId) return null;
 
-    return this.message(scoped.failure);
-  }
-
-  private messageFor(action: 'load' | 'add'): string | null {
-    const scoped = this.ai.failure();
-    if (!scoped || scoped.scope.action !== action) return null;
-
-    return this.message(scoped.failure);
-  }
-
-  /** The server's own sentence for kinds whose next move is "correct the form
-   *  and retry"; the rest keep a translated message, since the backend's prose
-   *  doesn't say "enter the key again" -- and in German it wouldn't say it in
-   *  German. A production 500 or dead connection carries no sentence, which is
-   *  what the generic fallback is for. */
-  private message(failure: AiFailure): string {
-    if (!SERVER_TEXT_KINDS.has(failure.kind)) return this.errorText(failure.kind);
-    if (failure.fieldErrors.length) return this.fieldText(failure);
-
-    return failure.detail ?? this.errorText(failure.kind);
-  }
-
-  /** `apiKey` becomes "API key"; a path this build does not know keeps its
-   *  raw name, which is still more use than dropping the message. */
-  private fieldText(failure: AiFailure): string {
-    return failure.fieldErrors
-      .map((fieldError) => {
-        const key = `settings.ai.fields.${fieldError.field}`;
-        const label = this.i18n.translate(key);
-        const name = label === key ? fieldError.field : label;
-
-        return `${name}: ${fieldError.messages.join(' ')}`;
-      })
-      .join(' ');
-  }
-
-  private errorText(kind: AiFailure['kind']): string {
-    return this.i18n.translate(`settings.ai.errors.${kind}`);
+    return this.failureText.message(scoped.failure);
   }
 
   constructor() {

@@ -1,18 +1,19 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../testing/transloco-testing';
 import { AuthService } from '../core/auth/auth.service';
 import { VersionService } from '../core/version.service';
 import { SubscriptionsStore } from '../reader/state/subscriptions.store';
 import { MailHealthStore } from './admin/mail/mail-health.store';
 import { SettingsNavComponent } from './settings-nav.component';
-import { SETTINGS_SECTIONS } from './settings-sections';
 
 describe('SettingsNavComponent', () => {
   const versionLoad = jest.fn();
   const mailRefresh = jest.fn();
   const user = signal<{ roles: string[] } | null>(null);
+
+  afterEach(() => localStorage.clear());
 
   beforeEach(() => {
     versionLoad.mockReset();
@@ -32,7 +33,7 @@ describe('SettingsNavComponent', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', children: [] }]),
         {
           provide: AuthService,
           useValue: { user, isAdmin: () => user()?.roles.includes('ROLE_ADMIN') ?? false },
@@ -65,20 +66,106 @@ describe('SettingsNavComponent', () => {
     return fixture;
   }
 
-  it('renders a link per general section for a plain user, and no admin group', () => {
-    const fixture = mount(['ROLE_USER']);
-    const links = fixture.nativeElement.querySelectorAll('a');
-    const generalCount = SETTINGS_SECTIONS.filter((section) => section.group === 'general').length;
-    expect(links.length).toBe(generalCount);
+  function headers(root: HTMLElement): HTMLButtonElement[] {
+    return [...root.querySelectorAll<HTMLButtonElement>('button.group-head')];
+  }
+
+  function header(root: HTMLElement, label: string): HTMLButtonElement {
+    const found = headers(root).find((button) => button.textContent?.includes(label));
+    if (found === undefined) throw new Error(`No group header ${label}`);
+    return found;
+  }
+
+  function hrefs(root: HTMLElement): (string | null)[] {
+    return [...root.querySelectorAll('a')].map((anchor) => anchor.getAttribute('href'));
+  }
+
+  it('shows the pinned entries and closed group headers for a plain user', () => {
+    const root: HTMLElement = mount(['ROLE_USER']).nativeElement;
+    expect(hrefs(root)).toEqual([
+      '/settings/preferences',
+      '/settings/appearance',
+      '/settings/organise',
+    ]);
+    expect(headers(root).length).toBe(4);
+    for (const button of headers(root)) expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(headers(root).some((button) => button.textContent?.includes('Admin'))).toBe(false);
   });
 
-  it('renders the admin group for an admin', () => {
-    const fixture = mount(['ROLE_USER', 'ROLE_ADMIN']);
-    const links = [...fixture.nativeElement.querySelectorAll('a')] as HTMLAnchorElement[];
-    expect(links.length).toBe(SETTINGS_SECTIONS.length);
-    expect(links.some((anchor) => anchor.getAttribute('href') === '/settings/admin/catalog')).toBe(
-      true,
+  it('opens a group on its header and shows its entries', () => {
+    const fixture = mount(['ROLE_USER']);
+    const root: HTMLElement = fixture.nativeElement;
+    header(root, 'Feeds').click();
+    fixture.detectChanges();
+
+    const feeds = header(root, 'Feeds');
+    expect(feeds.getAttribute('aria-expanded')).toBe('true');
+    const list = root.querySelector(`#${feeds.getAttribute('aria-controls')}`);
+    expect(list?.querySelectorAll('a').length).toBe(5);
+  });
+
+  it("shares a group's state between the rail and the hub", () => {
+    user.set({ roles: ['ROLE_USER'] });
+    const rail = mount(['ROLE_USER']);
+    const hub = TestBed.createComponent(SettingsNavComponent);
+    hub.componentRef.setInput('variant', 'hub');
+    hub.detectChanges();
+
+    header(hub.nativeElement, 'Feeds').click();
+    rail.detectChanges();
+    hub.detectChanges();
+
+    expect(header(rail.nativeElement, 'Feeds').getAttribute('aria-expanded')).toBe('true');
+    const ids = [rail, hub].flatMap((each) =>
+      [...(each.nativeElement as HTMLElement).querySelectorAll('[id]')].map((node) => node.id),
     );
+    expect(ids).toContain('settings-group-rail-feeds');
+    expect(ids).toContain('settings-group-hub-feeds');
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('opens the group of the page it lands on', async () => {
+    const fixture = mount(['ROLE_USER', 'ROLE_ADMIN']);
+    await TestBed.inject(Router).navigateByUrl('/settings/admin/mail');
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('true');
+    expect(hrefs(root)).toContain('/settings/admin/mail');
+  });
+
+  it('keeps a group the reader closed on the current page closed until the next navigation', async () => {
+    const fixture = mount(['ROLE_USER', 'ROLE_ADMIN']);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/settings/admin/mail');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('true');
+
+    header(root, 'Admin').click();
+    fixture.detectChanges();
+    expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('false');
+
+    await router.navigateByUrl('/settings/admin/about');
+    fixture.detectChanges();
+    expect(header(root, 'Admin').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('rolls the admin badges up onto the closed Admin header', () => {
+    const fixture = mount(['ROLE_USER', 'ROLE_ADMIN'], {
+      mailFailureCount: 3,
+      updateAvailable: true,
+    });
+    const root: HTMLElement = fixture.nativeElement;
+    const admin = header(root, 'Admin');
+    expect(admin.querySelector('.badge:not(.update)')?.textContent?.trim()).toBe('3');
+    expect(admin.querySelector('.badge.update')?.textContent?.trim()).toBe('Update');
+
+    admin.click();
+    fixture.detectChanges();
+
+    expect(header(root, 'Admin').querySelector('.badge')).toBeNull();
+    expect(root.querySelector('a[href="/settings/admin/mail"] .badge')).not.toBeNull();
   });
 
   it('carries the variant as a host-level class', () => {
@@ -86,7 +173,7 @@ describe('SettingsNavComponent', () => {
     expect(fixture.nativeElement.querySelector('nav').classList).toContain('hub');
   });
 
-  it('badges the Organise entry with the unhealthy-feed count, and no other entry', () => {
+  it('keeps the Organise badge on the pinned entry', () => {
     const fixture = mount(['ROLE_USER'], { unhealthyCount: 2 });
     const links = [...fixture.nativeElement.querySelectorAll('a')] as HTMLAnchorElement[];
     const organise = links.find((anchor) => anchor.getAttribute('href') === '/settings/organise');
@@ -104,6 +191,8 @@ describe('SettingsNavComponent', () => {
 
   it('badges the admin Outgoing mail entry with the mail-failure count for an admin', () => {
     const fixture = mount(['ROLE_USER', 'ROLE_ADMIN'], { mailFailureCount: 3 });
+    header(fixture.nativeElement, 'Admin').click();
+    fixture.detectChanges();
     const links = [...fixture.nativeElement.querySelectorAll('a')] as HTMLAnchorElement[];
     const mail = links.find((anchor) => anchor.getAttribute('href') === '/settings/admin/mail');
     expect(mail?.querySelector('.badge')?.textContent?.trim()).toBe('3');
@@ -116,6 +205,8 @@ describe('SettingsNavComponent', () => {
 
   it('shows no mail badge for an admin with a zero failure count', () => {
     const fixture = mount(['ROLE_USER', 'ROLE_ADMIN'], { mailFailureCount: 0 });
+    header(fixture.nativeElement, 'Admin').click();
+    fixture.detectChanges();
     const links = [...fixture.nativeElement.querySelectorAll('a')] as HTMLAnchorElement[];
     const mail = links.find((anchor) => anchor.getAttribute('href') === '/settings/admin/mail');
     expect(mail?.querySelector('.badge')).toBeNull();
@@ -123,6 +214,8 @@ describe('SettingsNavComponent', () => {
 
   it('pills the About entry while an update is available', () => {
     const fixture = mount(['ROLE_USER', 'ROLE_ADMIN'], { updateAvailable: true });
+    header(fixture.nativeElement, 'Admin').click();
+    fixture.detectChanges();
     const about = (fixture.nativeElement as HTMLElement).querySelector(
       'a[href="/settings/admin/about"]',
     );
@@ -146,14 +239,14 @@ describe('SettingsNavComponent', () => {
 
   it('shows the admin group once a cold-loaded admin arrives', () => {
     const fixture = mount(null);
-    const adminLink = () =>
-      (fixture.nativeElement as HTMLElement).querySelector('a[href="/settings/admin/about"]');
-    expect(adminLink()).toBeNull();
+    const adminHeader = () =>
+      headers(fixture.nativeElement).find((button) => button.textContent?.includes('Admin'));
+    expect(adminHeader()).toBeUndefined();
 
     user.set({ roles: ['ROLE_USER', 'ROLE_ADMIN'] });
     fixture.detectChanges();
 
-    expect(adminLink()).not.toBeNull();
+    expect(adminHeader()).toBeDefined();
   });
 
   it('checks the version and mail health once, when the user turns out to be an admin', () => {

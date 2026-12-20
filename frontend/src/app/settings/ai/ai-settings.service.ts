@@ -89,15 +89,16 @@ export class AiSettingsService {
   private readonly summaryAvailability = inject(SummaryAvailabilityService);
 
   readonly configs = signal<readonly AiConfig[]>([]);
-  readonly activeId = computed<number | null>(
-    () => this.configs().find((each) => each.active)?.id ?? null,
-  );
+  readonly activeConfig = computed(() => this.configs().find((config) => config.active));
+  readonly activeReady = computed(() => this.activeConfig()?.ready ?? false);
+  readonly activeId = computed<number | null>(() => this.activeConfig()?.id ?? null);
   readonly models = signal<readonly AiModel[]>([]);
   /** The default batch-cap the backend reports, shown as the empty field's
    *  placeholder. Null until the list has loaded. */
   readonly defaultMaxBatchSize = signal<number | null>(null);
   readonly choosingModelFor = signal<number | null>(null);
   readonly busy = signal(false);
+  readonly loaded = signal(false);
   readonly failure = signal<ScopedAiFailure | null>(null);
 
   /** Which row's parallel-requests dropdown most recently saved -- drives a
@@ -111,6 +112,7 @@ export class AiSettingsService {
     this.run({ action: 'load' }, this.http.get<AiConfigList>(`${this.base}/api/me/ai`), (list) => {
       this.configs.set(list.configs);
       this.defaultMaxBatchSize.set(list.defaultMaxBatchSize);
+      this.loaded.set(true);
       this.applyAvailability();
     });
   }

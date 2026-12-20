@@ -10,6 +10,10 @@
     "title": "Einstellungen",
     "backReader": "Reader",
     "nav": {
+      "feeds": "Feeds",
+      "recommendations": "Empfehlungen",
+      "configure": "Einrichten",
+      "info": "Info",
       "admin": "Administration"
     },
     "preferences": "Voreinstellungen",
@@ -336,6 +340,22 @@
         "category": "Stummgeschaltete Kategorie „{{term}}“"
       }
     },
+    "appearance": {
+      "title": "Darstellung"
+    },
+    "forYou": {
+      "title": "Für dich",
+      "needsConnection": "Für dich braucht eine KI-Verbindung mit gewähltem Modell.",
+      "setUpAi": "KI einrichten",
+      "guide": {
+        "title": "Empfehlungen einstellen",
+        "step1": "Das sind die Einstellungen oben. Sie erscheinen, weil die aktive KI-Verbindung bereit ist und ein Modell gewählt ist.",
+        "step2": "Wähle auf der KI-Seite mit „Modell ändern“ ein leistungsfähiges Modell. qwen3.7-flash ist eine gute Voreinstellung — es bietet ein starkes Verhältnis von Qualität zu Preis.",
+        "step3": "Wähle einen Zeitplan für „Für dich“ oder belasse es bei „Nur manuell“. Ein Zeitplan braucht den Hintergrund-Worker oder den Wartungs-Cron.",
+        "step4": "Optional: Öffne die „Experteneinstellungen“, um Historien-Limits, Artikel- und Auswahl-Grenzen sowie den Leitprompt anzupassen.",
+        "step5": "Speichern. Schalte den Debug-Modus ein, um den nächsten Lauf im Debug-Protokoll zu untersuchen."
+      }
+    },
     "yourStream": {
       "title": "Dein Stream",
       "caption": "Einträge aus deinen Feeds, die zu dem passen, was du favorisierst, behältst, mit „Gefällt mir“ markierst und teilst, sobald sie ankommen.",
@@ -375,7 +395,7 @@
       "modelPlaceholder": "Modell auswählen",
       "modelHint": {
         "noReasons": "bewertet Artikel, schreibt keine Begründungen",
-        "borrowedProfile": "übernimmt das Profil aus Einstellungen → KI"
+        "borrowedProfile": "übernimmt das Profil aus Einstellungen → Für dich"
       },
       "modelKind": {
         "label": "Modelltyp",
@@ -399,7 +419,7 @@
       "ready": "KI-Funktionen sind verfügbar und nutzen {{model}}.",
       "provider": {
         "title": "Anbieter",
-        "caption": "Das Modell, das deine Empfehlungen erzeugt.",
+        "caption": "Die Verbindung, die deine KI-Funktionen nutzen.",
         "connected": "verbunden und bereit",
         "manage": "Verwalten",
         "done": "Fertig"
@@ -450,7 +470,7 @@
         "slowModel": "Gibt dieser Verbindung deutlich mehr Zeit zum Antworten: eine Stunde für eine ganze Antwort und fünfzehn Minuten bis zum ersten Token. Aktiviere es für einen lokalen Modell-Server, der minutenlang nachdenkt, bevor er antwortet. Lass es für einen gehosteten Anbieter aus — dort bedeutet lange Stille, dass die Verbindung tot ist und schnell scheitern soll. Die langen Limits gelten nur, wenn ein Worker die Empfehlungs-Ticks ausführt; eine Web-Anfrage wird vom Webserver lange vorher abgebrochen.",
         "maxBatchSize": "Wie viele Artikel eine Anfrage dem Modell höchstens zur Bewertung vorlegt. Eine kürzere Liste behält ein kleines Modell leichter im Überblick und begrenzt, was ein außer Kontrolle geratener Lauf kosten kann — ein lokales 4B-Modell bekam pro Batch 45 Artikel vorgelegt, beantwortete acht Batches korrekt und verlor dann beim neunten den Faden: Es erfand immer neue IDs, bis ihm für die Antwort der Platz ausging. Die Geschmacks-Historie wird aber bei jedem Batch erneut mitgeschickt — ein niedrigerer Wert bedeutet also auch mehr Anfragen und mehr Prompt-Tokens über den gesamten Lauf. Leer lassen, um den Standardwert von {{default}} zu verwenden.",
         "batchConcurrency": "Wie viele Batch-Anfragen ein Lauf gleichzeitig sendet (1–8). Ein gehosteter Anbieter verkraftet meist 4–8 und beendet den Lauf schneller; ein lokaler Modell-Server läuft oft am besten mit 1. Senke den Wert, wenn der Anbieter dich drosselt.",
-        "modelPicker": "Die Liste wird live vom Endpunkt dieser Konfiguration geladen. Wähle zuerst LLM oder Bewertungsmodell, dann das Modell, das die KI-Funktionen nutzen sollen — die Konfiguration ist einsatzbereit, sobald ein Modell gespeichert ist. Ein Bewertungsmodell bewertet jeden Artikel, ohne Begründungen zu schreiben, und übernimmt dein Leseprofil aus Einstellungen → KI.",
+        "modelPicker": "Die Liste wird live vom Endpunkt dieser Konfiguration geladen. Wähle zuerst LLM oder Bewertungsmodell, dann das Modell, das die KI-Funktionen nutzen sollen — die Konfiguration ist einsatzbereit, sobald ein Modell gespeichert ist. Ein Bewertungsmodell bewertet jeden Artikel, ohne Begründungen zu schreiben, und übernimmt dein Leseprofil aus Einstellungen → Für dich.",
         "name": "Ein freier Name für diese Konfiguration, nur in dieser Liste sichtbar. Leer lassen, um stattdessen den Host des Endpunkts anzuzeigen.",
         "baseUrl": "Die Basis-URL einer OpenAI-kompatiblen API, inklusive Versionspfad — zum Beispiel https://api.openai.com/v1 für OpenAI selbst oder die Adresse eines lokalen Servers wie LM Studio. Jeder Anbieter, der die OpenAI-Chat-API spricht, funktioniert.",
         "apiKey": "Optional — ein lokaler Modell-Server wie LM Studio oder Ollama braucht keinen Schlüssel, du kannst das Feld also leer lassen. Der Schlüssel wird einmal gesendet und verschlüsselt gespeichert; er wird nie wieder angezeigt. Danach zeigt die Liste nur seine letzten Zeichen, damit du Schlüssel unterscheiden kannst. Gib einen neuen Schlüssel ein, um den gespeicherten zu ersetzen.",
@@ -472,24 +492,18 @@
       },
       "guide": {
         "title": "Schritt-für-Schritt-Einrichtung",
-        "intro": "Drei kurze Anleitungen: einen KI-Endpunkt verbinden, die „Für dich“-Empfehlungen einstellen und sie optional von einem Bewertungsmodell bewerten lassen.",
+        "intro": "Zwei kurze Anleitungen: einen KI-Endpunkt verbinden und die Empfehlungen optional von einem Bewertungsmodell bewerten lassen.",
         "connectionTitle": "KI-Verbindung einrichten",
         "connectionStep1": "Öffne unten „Konfiguration hinzufügen“.",
         "connectionStep2": "Trage den Endpunkt einer OpenAI-kompatiblen API ein — zum Beispiel https://api.openai.com/v1.",
         "connectionStep3": "Trage den API-Schlüssel für diesen Endpunkt ein.",
         "connectionStep4": "Drücke „Konfiguration hinzufügen“, lade dann mit „Modell ändern“ die Modellliste und speichere ein Modell.",
         "connectionStep5": "Drücke „Diesen verwenden“, um die Konfiguration zu aktivieren.",
-        "recommendationsTitle": "Empfehlungen einstellen",
-        "recommendationsStep1": "Prüfe, ob die aktive Konfiguration bereit ist. Sie zeigt ein Modell, und die Karte „Empfehlungen“ unten meldet, dass KI-Funktionen verfügbar sind.",
-        "recommendationsStep2": "Wähle ein leistungsfähiges Modell. qwen3.7-flash ist eine gute Voreinstellung — es bietet ein starkes Verhältnis von Qualität zu Preis. Stelle es mit „Modell ändern“ auf der aktiven Konfiguration ein.",
-        "recommendationsStep3": "Wähle einen Zeitplan für „Für dich“ oder belasse es bei „Nur manuell“. Ein Zeitplan braucht den Hintergrund-Worker oder den Wartungs-Cron.",
-        "recommendationsStep4": "Optional: Öffne die „Experteneinstellungen“, um Historien-Limits, Artikel- und Auswahl-Grenzen sowie den Leitprompt anzupassen.",
-        "recommendationsStep5": "Speichern. Schalte den Debug-Modus ein, um den nächsten Lauf im Debug-Protokoll zu untersuchen.",
         "scoringTitle": "Ein Bewertungsmodell verwenden",
         "scoringStep1": "Ein Bewertungsmodell bewertet jeden Artikel für dich, statt eine Liste mit Begründungen zu schreiben. Für dein Leseprofil braucht es eine LLM-Verbindung — richte also zuerst wie oben eine ein.",
         "scoringStep2": "Öffne „Konfiguration hinzufügen“ und trage https://openrouter.ai/api/v1 mit deinem OpenRouter-Schlüssel ein oder den eigenen Endpunkt von TypeSafe mit einem TypeSafe-Schlüssel.",
         "scoringStep3": "Drücke „Konfiguration hinzufügen“, wähle über der Modellliste, die sich öffnet, „Bewertungsmodell“, wähle ein Modell mit dem Hinweis „Entscheidungsmodell“ (zum Beispiel ~typesafe/jev-latest) oder „Reranker“ (zum Beispiel cohere/rerank-4-fast) und speichere es.",
-        "scoringStep4": "Öffne Einstellungen → KI und wähle unter Profil deine LLM-Verbindung.",
+        "scoringStep4": "Öffne Einstellungen → Für dich und wähle unter Profil deine LLM-Verbindung.",
         "scoringStep5": "Drücke „Diesen verwenden“. Die Empfehlungen tragen dann eine Bewertung, aber keine Begründung."
       },
       "runKind": {

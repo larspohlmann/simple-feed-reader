@@ -20,6 +20,10 @@ test('settings shell navigates sections; admin pages live inside it', async ({ p
   await nav.getByRole('link', { name: 'Organise' }).click();
   await expect(page).toHaveURL(/\/settings\/organise$/);
   await expect(page.getByRole('heading', { name: 'Organise' })).toBeVisible();
+  const feedsGroup = nav.getByRole('button', { name: 'Feeds' });
+  await expect(feedsGroup).toHaveAttribute('aria-expanded', 'false');
+  await feedsGroup.click();
+  await expect(feedsGroup).toHaveAttribute('aria-expanded', 'true');
   await nav.getByRole('link', { name: 'Import & export' }).click();
   await expect(page).toHaveURL(/\/settings\/import$/);
   await expect(page.getByRole('heading', { name: 'Import & export' })).toBeVisible();
@@ -41,6 +45,11 @@ test('settings shell navigates sections; admin pages live inside it', async ({ p
   await expect(page).toHaveURL(/\/settings\/admin\/users$/);
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Filter by status' })).toBeVisible();
+
+  // Landing on an admin page opens the closed Admin group around it.
+  await page.goto('/settings/admin/mail');
+  await expect(nav.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'Outgoing mail' })).toBeVisible();
 
   // The catalog renders read-only rows and its category dialog opens (no write).
   await page.goto('/settings/admin/catalog');

@@ -47,7 +47,7 @@ original. Switch to the feed's own version at any time.
 ### The Classic theme
 
 Warm ivory paper, a deep teal accent and the Literata serif on everything,
-in light and dark. Picked in Settings → Preferences next to the default
+in light and dark. Picked in Settings → Appearance next to the default
 Graphite theme.
 
 ![The magazine in the Classic theme, light](screenshots/magazine-classic-light.webp)
@@ -267,9 +267,9 @@ OPML in and out, and a full account backup you can restore on another instance.
 
 ![Import, export and backup](screenshots/settings-import-light.webp)
 
-### AI recommendations
+### AI connection
 
-Choose the provider and control how "For you" is built.
+Choose the AI provider that powers summaries and recommendations.
 
 ![AI recommendation settings, dark theme](screenshots/settings-ai-dark.webp)
 

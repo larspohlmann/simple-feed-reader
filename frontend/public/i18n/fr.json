@@ -10,6 +10,10 @@
     "title": "Paramètres",
     "backReader": "Lecteur",
     "nav": {
+      "feeds": "Flux",
+      "recommendations": "Recommandations",
+      "configure": "Configurer",
+      "info": "Infos",
       "admin": "Administration"
     },
     "preferences": "Préférences",
@@ -336,6 +340,22 @@
         "category": "Catégorie masquée « {{term}} »"
       }
     },
+    "appearance": {
+      "title": "Apparence"
+    },
+    "forYou": {
+      "title": "Pour vous",
+      "needsConnection": "Pour vous a besoin d'une connexion IA avec un modèle choisi.",
+      "setUpAi": "Configurer l'IA",
+      "guide": {
+        "title": "Configurer les recommandations",
+        "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que la connexion IA active est prête et qu'un modèle est choisi.",
+        "step2": "Choisissez un modèle performant sur la page IA avec « Changer de modèle ». qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix.",
+        "step3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
+        "step4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
+        "step5": "Enregistrez. Activez le mode débogage pour examiner le prochain cycle dans le journal de débogage."
+      }
+    },
     "yourStream": {
       "title": "Votre fil",
       "caption": "Les articles de vos flux qui correspondent à ce que vous mettez en favori, conservez, aimez et partagez, dès leur arrivée.",
@@ -375,7 +395,7 @@
       "modelPlaceholder": "Choisir un modèle",
       "modelHint": {
         "noReasons": "note les articles, sans justification",
-        "borrowedProfile": "prend son profil dans Paramètres → IA"
+        "borrowedProfile": "prend son profil dans Paramètres → Pour vous"
       },
       "modelKind": {
         "label": "Type de modèle",
@@ -399,7 +419,7 @@
       "ready": "Les fonctions d'IA sont disponibles et utilisent {{model}}.",
       "provider": {
         "title": "Fournisseur",
-        "caption": "Le modèle qui génère vos recommandations.",
+        "caption": "La connexion qu'utilisent vos fonctions d'IA.",
         "connected": "connecté et prêt",
         "manage": "Gérer",
         "done": "Terminé"
@@ -450,7 +470,7 @@
         "slowModel": "Laisse beaucoup plus de temps à cette connexion pour répondre : une heure pour une réponse complète, et quinze minutes avant le premier jeton. Activez-le pour un serveur de modèles local qui réfléchit plusieurs minutes avant de répondre. Laissez-le désactivé pour un fournisseur hébergé, où un long silence signifie que la connexion est morte et doit échouer vite. Ces délais longs ne s'appliquent que lorsqu'un worker exécute les cycles de recommandations — une requête web est coupée par le serveur web bien avant.",
         "maxBatchSize": "Le nombre maximal d'articles qu'une requête peut demander au modèle de noter. Une liste plus courte est plus facile à suivre pour un petit modèle, et limite ce que peut coûter une réponse qui s'emballe — un modèle local de 4B recevant 45 articles par lot a répondu correctement à huit lots, puis s'est perdu au neuvième et a inventé des identifiants jusqu'à manquer de place pour répondre. L'historique de goûts est toutefois renvoyé avec chaque lot, donc un plafond plus bas implique aussi plus de requêtes et plus de jetons de prompt sur l'ensemble du cycle. Laissez vide pour utiliser la valeur par défaut de {{default}}.",
         "batchConcurrency": "Le nombre de requêtes de lots qu'un cycle envoie en même temps (1–8). Un fournisseur hébergé supporte généralement 4–8 et termine un cycle plus vite ; un serveur de modèles local fonctionne souvent mieux avec 1. Baissez cette valeur si le fournisseur vous limite.",
-        "modelPicker": "La liste est récupérée en direct auprès du point de terminaison de cette configuration. Choisissez d'abord LLM ou modèle de notation, puis le modèle que les fonctions d'IA doivent utiliser — la configuration est prête dès qu'un modèle est enregistré. Un modèle de notation évalue chaque article sans écrire de justification et prend votre profil de lecture dans Paramètres → IA.",
+        "modelPicker": "La liste est récupérée en direct auprès du point de terminaison de cette configuration. Choisissez d'abord LLM ou modèle de notation, puis le modèle que les fonctions d'IA doivent utiliser — la configuration est prête dès qu'un modèle est enregistré. Un modèle de notation évalue chaque article sans écrire de justification et prend votre profil de lecture dans Paramètres → Pour vous.",
         "name": "Un libellé libre pour cette configuration, affiché uniquement dans cette liste. Laissez vide pour afficher à la place l'hôte du point de terminaison.",
         "baseUrl": "L'URL racine d'une API compatible OpenAI, chemin de version compris — par exemple https://api.openai.com/v1 pour OpenAI, ou l'adresse d'un serveur local comme LM Studio. Tout fournisseur qui parle l'API de chat d'OpenAI fonctionne.",
         "apiKey": "Facultatif — un serveur de modèles local comme LM Studio ou Ollama n'a pas besoin de clé, vous pouvez donc laisser le champ vide. La clé est envoyée une seule fois au serveur et stockée chiffrée ; elle n'est plus jamais affichée. Ensuite, la liste n'en montre que les derniers caractères pour distinguer les clés. Saisissez une nouvelle clé pour remplacer celle enregistrée.",
@@ -472,24 +492,18 @@
       },
       "guide": {
         "title": "Configuration pas à pas",
-        "intro": "Trois courts tutoriels : connecter un point de terminaison d'IA, régler les recommandations « Pour vous » et, en option, les faire noter par un modèle de notation.",
+        "intro": "Deux courts tutoriels : connecter un point de terminaison d'IA et, en option, faire noter les recommandations par un modèle de notation.",
         "connectionTitle": "Configurer la connexion IA",
         "connectionStep1": "Ouvrez « Ajouter une configuration » ci-dessous.",
         "connectionStep2": "Saisissez le point de terminaison d'une API compatible OpenAI — par exemple https://api.openai.com/v1.",
         "connectionStep3": "Saisissez la clé d'API de ce point de terminaison.",
         "connectionStep4": "Appuyez sur « Ajouter la configuration », puis récupérez la liste des modèles avec « Changer de modèle » et enregistrez un modèle.",
         "connectionStep5": "Appuyez sur « Utiliser celle-ci » pour rendre la configuration active.",
-        "recommendationsTitle": "Configurer les recommandations",
-        "recommendationsStep1": "Vérifiez que la configuration active est prête. Elle affiche un modèle, et la carte « Recommandations » ci-dessous indique que les fonctions d'IA sont disponibles.",
-        "recommendationsStep2": "Choisissez un modèle performant. qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix. Définissez-le sur la configuration active avec « Changer de modèle ».",
-        "recommendationsStep3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
-        "recommendationsStep4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
-        "recommendationsStep5": "Enregistrez. Activez le mode débogage pour examiner le prochain cycle dans le journal de débogage.",
         "scoringTitle": "Utiliser un modèle de notation",
         "scoringStep1": "Un modèle de notation évalue chaque article pour vous au lieu de rédiger une liste justifiée. Il a besoin d'une connexion LLM pour votre profil de lecture : configurez-en d'abord une comme ci-dessus.",
         "scoringStep2": "Ouvrez « Ajouter une configuration » et saisissez https://openrouter.ai/api/v1 avec votre clé OpenRouter, ou le point de terminaison de TypeSafe avec une clé TypeSafe.",
         "scoringStep3": "Appuyez sur « Ajouter la configuration », choisissez « Modèle de notation » au-dessus de la liste de modèles qui s'ouvre, sélectionnez un modèle marqué « Modèle de décision » (par exemple ~typesafe/jev-latest) ou « Reclasseur » (par exemple cohere/rerank-4-fast), et enregistrez-le.",
-        "scoringStep4": "Ouvrez Paramètres → IA et choisissez votre connexion LLM sous Profil.",
+        "scoringStep4": "Ouvrez Paramètres → Pour vous et choisissez votre connexion LLM sous Profil.",
         "scoringStep5": "Appuyez sur « Utiliser celle-ci ». Les sélections portent alors une note mais pas de justification."
       },
       "runKind": {

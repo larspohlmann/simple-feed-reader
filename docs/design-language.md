@@ -68,7 +68,7 @@ discover panel and the auth card each arrived at 12px independently.
 | `--mini-card-thumb-w` | `104px` | the picture width of a "more sources" mini card, at a 104 / 68 aspect ratio (#2055) |
 | `--feed-logo-max-h` | `28px` | the ceiling for a feed's own logo in `<app-feed-intro>`; sized as a wordmark beside one line of text, not as a hero — a channel `<image>` is a brand logo on only about half the feeds that carry one, and the rest ship a favicon, a generic RSS glyph or an article photo |
 
-**Article width** (Settings → Preferences, per account) has three steps, set on
+**Article width** (Settings → Appearance, per account) has three steps, set on
 `<app-article-layer data-reading-width>` so the sheet behind the article follows the
 column: standard caps the column at `--reading-measure` (720px), wide at
 `--reading-measure-wide` (960px), and full fills the reader pane and keeps its side
@@ -2514,7 +2514,7 @@ the list's sidebar, the article's back).
   entries, not only once scrolled (at the top both are harmless no-ops). On touch the
   list's column keeps a row for each mark-read disc, so mark all read sits at one height
   in every list, also where mark above as read is not offered (Trending).
-- **Handedness** (Settings → Preferences, per account): right puts the stack in the
+- **Handedness** (Settings → Appearance, per account): right puts the stack in the
   bottom-right corner; left mirrors all of it, the outer disc on the left edge. A fine
   pointer ignores it.
 - Every disc is the same grey (`--text-muted`) at 35% over a frost, so the rows show
@@ -2903,15 +2903,18 @@ does not compile. So publisher FAQs are bare `<details>` that the FAQ pass (`rea
 Compose the `shared/settings/` primitives; do not restyle the look (see
 [§3 Settings](#settings-541)).
 
-1. **One `<app-settings-group>` per concern** — an icon, a title, an optional
+1. **Name its menu group** in `SETTINGS_SECTIONS` (`settings-sections.ts`): `feeds`,
+   `recommendations`, `configure`, `info` or `admin`. `pinned` is only Preferences,
+   Appearance and Organise.
+2. **One `<app-settings-group>` per concern** — an icon, a title, an optional
    caption, and the rows inside it.
-2. **One `<app-settings-row>` per control**, with the control projected on the
+3. **One `<app-settings-row>` per control**, with the control projected on the
    right. Add an `<app-info-tip rowTitleTip>` for help on the title.
-3. **`<app-disclosure appearance="drill-in">`** for an advanced or Expert
+4. **`<app-disclosure appearance="drill-in">`** for an advanced or Expert
    grouping that expands in place inside the group.
-4. **`<app-settings-save-bar>`** for the typed fields (text, number). Toggles
+5. **`<app-settings-save-bar>`** for the typed fields (text, number). Toggles
    and selects save on change instead — confirm those with the global toast.
-5. **Extend `DraftSettingsService`** (`shared/settings/draft-settings.service.ts`)
+6. **Extend `DraftSettingsService`** (`shared/settings/draft-settings.service.ts`)
    for the section's service: it owns `state`/`busy`/`failure`/`saved`, the
    typed-field `draft` with `dirty` and `pending()`, `load()`, `saveInstant()`
    for the on-change controls and `save()` for the bar. A subclass names its

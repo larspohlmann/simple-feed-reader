@@ -90,13 +90,13 @@ describe('SETTINGS_ROUTES', () => {
     expect(router.url).toBe('/organise');
   });
 
-  it('forwards the retired Profile path to AI, so an old link still lands', async () => {
+  it('forwards the retired Profile path to For you, so an old link still lands', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter(SETTINGS_ROUTES)] });
     const router = TestBed.inject(Router);
 
     await router.navigateByUrl('/profile');
 
-    expect(router.url).toBe('/ai');
+    expect(router.url).toBe('/for-you');
   });
 
   it('forwards the retired About path to Statistics, so an old link still lands', async () => {
