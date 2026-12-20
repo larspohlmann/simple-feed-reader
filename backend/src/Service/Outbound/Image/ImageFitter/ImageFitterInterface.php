@@ -10,32 +10,15 @@ use App\Service\Outbound\Image\Model\ImageDimensionsModel;
 
 interface ImageFitterInterface
 {
-    /**
-     * Applies the EXIF orientation and re-encodes as JPEG, keeping no metadata.
-     *
-     * @throws ImageProcessingException
-     */
+    /** @throws ImageProcessingException */
     public function normalizeJpeg(string $bytes): string;
 
-    /**
-     * Returns the bytes unchanged when they fit the caps, else a smaller image
-     * (JPEG, or PNG when it carries alpha).
-     *
-     * @throws ImageProcessingException
-     */
+    /** @throws ImageProcessingException */
     public function fitWithin(string $bytes, ImageCapsModel $caps): string;
 
-    /**
-     * A JPEG at most $maxWidth wide; the first frame of a GIF.
-     *
-     * @throws ImageProcessingException
-     */
+    /** @throws ImageProcessingException */
     public function buildPreview(string $bytes, int $maxWidth): string;
 
-    /**
-     * Read from the header, without decoding.
-     *
-     * @throws ImageProcessingException
-     */
+    /** @throws ImageProcessingException */
     public function readDimensions(string $bytes): ImageDimensionsModel;
 }

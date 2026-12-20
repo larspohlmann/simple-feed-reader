@@ -7,6 +7,7 @@ namespace App\Tests\Service\Outbound\Image\ImageFitter;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\GdImageFitter;
 use App\Service\Outbound\Image\Model\ImageCapsModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class GdImageFitterTest extends TestCase
@@ -25,6 +26,36 @@ final class GdImageFitterTest extends TestCase
         self::assertNotFalse($upright);
         self::assertGreaterThan(150, imagecolorat($upright, 10, 35) >> 16 & 0xFF);
         self::assertGreaterThan(150, imagecolorat($upright, 10, 5) & 0xFF);
+    }
+
+    /**
+     * @param array{int, int} $expectedSize
+     * @param array{string, string, string, string} $expectedCorners top-left, top-right, bottom-left, bottom-right
+     */
+    #[DataProvider('orientations')]
+    public function testEveryExifOrientationEndsUpright(
+        int $orientation,
+        array $expectedSize,
+        array $expectedCorners,
+    ): void
+    {
+        $normalized = (new GdImageFitter())->normalizeJpeg($this->quadrantJpeg($orientation));
+
+        self::assertSame($expectedSize, $this->dimensionsOf($normalized));
+        self::assertSame($expectedCorners, $this->cornersOf($normalized));
+    }
+
+    /** @return iterable<string, array{int, array{int, int}, array{string, string, string, string}}> */
+    public static function orientations(): iterable
+    {
+        yield 'upright' => [1, [32, 16], ['red', 'green', 'blue', 'yellow']];
+        yield 'mirrored horizontally' => [2, [32, 16], ['green', 'red', 'yellow', 'blue']];
+        yield 'turned 180' => [3, [32, 16], ['yellow', 'blue', 'green', 'red']];
+        yield 'mirrored vertically' => [4, [32, 16], ['blue', 'yellow', 'red', 'green']];
+        yield 'transposed' => [5, [16, 32], ['red', 'blue', 'green', 'yellow']];
+        yield 'turned 90 clockwise' => [6, [16, 32], ['blue', 'red', 'yellow', 'green']];
+        yield 'transversed' => [7, [16, 32], ['yellow', 'green', 'blue', 'red']];
+        yield 'turned 90 counter-clockwise' => [8, [16, 32], ['green', 'yellow', 'red', 'blue']];
     }
 
     public function testNormalizingBytesThatAreNoImageThrows(): void
@@ -72,6 +103,24 @@ final class GdImageFitterTest extends TestCase
         self::assertSame('image/png', $this->mimeOf($fitted));
         [$width, $height] = $this->dimensionsOf($fitted);
         self::assertLessThanOrEqual(160_000, $width * $height);
+    }
+
+    public function testATransparentPalettePngStaysPngWithTransparency(): void
+    {
+        $palette = imagecreate(600, 600);
+        $transparent = (int) imagecolorallocate($palette, 0, 0, 0);
+        imagecolortransparent($palette, $transparent);
+        imagefilledrectangle($palette, 300, 0, 599, 599, (int) imagecolorallocate($palette, 200, 30, 30));
+        ob_start();
+        imagepng($palette);
+        $bytes = (string) ob_get_clean();
+
+        $fitted = (new GdImageFitter())->fitWithin($bytes, new ImageCapsModel(PHP_INT_MAX, 90_000));
+
+        self::assertSame('image/png', $this->mimeOf($fitted));
+        $decoded = imagecreatefromstring($fitted);
+        self::assertNotFalse($decoded);
+        self::assertSame(127, imagecolorat($decoded, 2, 2) >> 24 & 0x7F);
     }
 
     public function testAnOpaquePngThatMustShrinkBecomesJpeg(): void
@@ -139,6 +188,54 @@ final class GdImageFitterTest extends TestCase
         self::assertNotFalse($size);
 
         return $size['mime'];
+    }
+
+    private function quadrantJpeg(int $orientation): string
+    {
+        $image = imagecreatetruecolor(32, 16);
+        imagefilledrectangle($image, 0, 0, 15, 7, 0xFF0000);
+        imagefilledrectangle($image, 16, 0, 31, 7, 0x00FF00);
+        imagefilledrectangle($image, 0, 8, 15, 15, 0x0000FF);
+        imagefilledrectangle($image, 16, 8, 31, 15, 0xFFFF00);
+        ob_start();
+        imagejpeg($image, null, 95);
+        $jpeg = (string) ob_get_clean();
+
+        $tiff = "MM\x00\x2A\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01"
+            . pack('n', $orientation) . "\x00\x00\x00\x00\x00\x00";
+        $app1 = "Exif\x00\x00" . $tiff;
+
+        return substr($jpeg, 0, 2) . "\xFF\xE1" . pack('n', strlen($app1) + 2) . $app1 . substr($jpeg, 2);
+    }
+
+    /** @return array{string, string, string, string} */
+    private function cornersOf(string $bytes): array
+    {
+        $image = imagecreatefromstring($bytes);
+        self::assertNotFalse($image);
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $name = static function (int $x, int $y) use ($image): string {
+            $color = imagecolorat($image, $x, $y);
+            $red = $color >> 16 & 0xFF;
+            $green = $color >> 8 & 0xFF;
+            $blue = $color & 0xFF;
+
+            return match (true) {
+                $red > 150 && $green > 150 && $blue < 100 => 'yellow',
+                $red > 150 && $green < 100 => 'red',
+                $green > 150 && $red < 100 => 'green',
+                $blue > 150 => 'blue',
+                default => 'unknown',
+            };
+        };
+
+        return [
+            $name(3, 3),
+            $name($width - 4, 3),
+            $name(3, $height - 4),
+            $name($width - 4, $height - 4),
+        ];
     }
 
     private function noisyJpeg(int $width, int $height): string

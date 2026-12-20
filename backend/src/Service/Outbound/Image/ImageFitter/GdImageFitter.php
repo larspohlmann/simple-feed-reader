@@ -23,9 +23,9 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     public function normalizeJpeg(string $bytes): string
     {
-        $image = $this->decode($bytes);
+        $upright = $this->rotateUpright($this->decodeImage($bytes), $this->readOrientation($bytes));
 
-        return $this->encodeJpeg($this->orient($image, $this->readOrientation($bytes)), self::NORMALIZED_QUALITY);
+        return $this->encodeJpeg($this->flattenOnWhite($upright), self::NORMALIZED_QUALITY);
     }
 
     public function fitWithin(string $bytes, ImageCapsModel $caps): string
@@ -35,15 +35,17 @@ final readonly class GdImageFitter implements ImageFitterInterface
             return $bytes;
         }
 
-        $image = $this->scaleToPixelCap($this->decode($bytes), $caps);
+        $image = $this->scaleToPixelCap($this->decodeImage($bytes), $caps);
         $keepsAlpha = $this->hasAlpha($image);
 
-        while ($this->longestEdge($image) >= self::MIN_EDGE) {
-            $fitted = $keepsAlpha ? $this->encodePng($image) : $this->findFittingJpeg($image, $caps->maxBytes);
+        while ($this->measureLongestEdge($image) >= self::MIN_EDGE) {
+            $fitted = $keepsAlpha
+                ? $this->encodePng($image)
+                : $this->findFittingJpeg($this->flattenOnWhite($image), $caps->maxBytes);
             if ($fitted !== null && strlen($fitted) <= $caps->maxBytes) {
                 return $fitted;
             }
-            $image = $this->halve($image);
+            $image = $this->halveImage($image);
         }
 
         throw new ImageProcessingException('The image cannot be shrunk under the byte cap.');
@@ -51,12 +53,13 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     public function buildPreview(string $bytes, int $maxWidth): string
     {
-        $image = $this->decode($bytes);
+        $image = $this->decodeImage($bytes);
         if (imagesx($image) > $maxWidth) {
-            $image = $this->resize($image, $maxWidth, max(1, intdiv(imagesy($image) * $maxWidth, imagesx($image))));
+            $height = max(1, intdiv(imagesy($image) * $maxWidth, imagesx($image)));
+            $image = $this->resizeImage($image, $maxWidth, $height);
         }
 
-        return $this->encodeJpeg($image, self::PREVIEW_QUALITY);
+        return $this->encodeJpeg($this->flattenOnWhite($image), self::PREVIEW_QUALITY);
     }
 
     public function readDimensions(string $bytes): ImageDimensionsModel
@@ -74,7 +77,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
         return $caps->maxPixels !== null && $dimensions->width * $dimensions->height > $caps->maxPixels;
     }
 
-    private function decode(string $bytes): \GdImage
+    private function decodeImage(string $bytes): \GdImage
     {
         $dimensions = $this->readDimensions($bytes);
         if ($dimensions->width * $dimensions->height > $this->maxSourcePixels) {
@@ -84,6 +87,9 @@ final readonly class GdImageFitter implements ImageFitterInterface
         $image = @imagecreatefromstring($bytes);
         if ($image === false) {
             throw new ImageProcessingException('GD could not decode the source image.');
+        }
+        if (!imageistruecolor($image)) {
+            imagepalettetotruecolor($image);
         }
 
         return $image;
@@ -96,29 +102,30 @@ final readonly class GdImageFitter implements ImageFitterInterface
         return is_array($exif) && is_int($exif['Orientation'] ?? null) ? $exif['Orientation'] : 1;
     }
 
-    private function orient(\GdImage $image, int $orientation): \GdImage
+    private function rotateUpright(\GdImage $image, int $orientation): \GdImage
     {
-        $flipped = match ($orientation) {
-            2, 4, 5, 7 => $this->flip($image, $orientation === 4 ? IMG_FLIP_VERTICAL : IMG_FLIP_HORIZONTAL),
+        $mirrored = match ($orientation) {
+            2, 5, 7 => $this->mirror($image, IMG_FLIP_HORIZONTAL),
+            4 => $this->mirror($image, IMG_FLIP_VERTICAL),
             default => $image,
         };
 
         return match ($orientation) {
-            3, 4 => $this->rotate($flipped, 180),
-            6, 7 => $this->rotate($flipped, 90),
-            5, 8 => $this->rotate($flipped, -90),
-            default => $flipped,
+            3 => $this->turnClockwise($mirrored, 180),
+            6, 7 => $this->turnClockwise($mirrored, 90),
+            5, 8 => $this->turnClockwise($mirrored, -90),
+            default => $mirrored,
         };
     }
 
-    private function flip(\GdImage $image, int $mode): \GdImage
+    private function mirror(\GdImage $image, int $mode): \GdImage
     {
         imageflip($image, $mode);
 
         return $image;
     }
 
-    private function rotate(\GdImage $image, int $degrees): \GdImage
+    private function turnClockwise(\GdImage $image, int $degrees): \GdImage
     {
         $rotated = imagerotate($image, -$degrees, 0);
         if ($rotated === false) {
@@ -137,19 +144,19 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
         $factor = sqrt($caps->maxPixels / $pixels);
 
-        return $this->resize(
+        return $this->resizeImage(
             $image,
             max(1, (int) floor(imagesx($image) * $factor)),
             max(1, (int) floor(imagesy($image) * $factor)),
         );
     }
 
-    private function halve(\GdImage $image): \GdImage
+    private function halveImage(\GdImage $image): \GdImage
     {
-        return $this->resize($image, max(1, intdiv(imagesx($image), 2)), max(1, intdiv(imagesy($image), 2)));
+        return $this->resizeImage($image, max(1, intdiv(imagesx($image), 2)), max(1, intdiv(imagesy($image), 2)));
     }
 
-    private function resize(\GdImage $image, int $width, int $height): \GdImage
+    private function resizeImage(\GdImage $image, int $width, int $height): \GdImage
     {
         if ($width < 1 || $height < 1) {
             throw new ImageProcessingException('Target dimensions must be positive.');
@@ -164,7 +171,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
         return $canvas;
     }
 
-    private function longestEdge(\GdImage $image): int
+    private function measureLongestEdge(\GdImage $image): int
     {
         return max(imagesx($image), imagesy($image));
     }
@@ -198,19 +205,17 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     private function encodeJpeg(\GdImage $image, int $quality): string
     {
-        $flat = $this->flatten($image);
-
-        return $this->capture(static fn (\GdImage $canvas): bool => imagejpeg($canvas, null, $quality), $flat);
+        return $this->captureEncoded(static fn (\GdImage $flat): bool => imagejpeg($flat, null, $quality), $image);
     }
 
     private function encodePng(\GdImage $image): string
     {
         imagesavealpha($image, true);
 
-        return $this->capture(static fn (\GdImage $source): bool => imagepng($source, null, 9), $image);
+        return $this->captureEncoded(static fn (\GdImage $source): bool => imagepng($source, null, 9), $image);
     }
 
-    private function flatten(\GdImage $image): \GdImage
+    private function flattenOnWhite(\GdImage $image): \GdImage
     {
         $canvas = imagecreatetruecolor(imagesx($image), imagesy($image));
         imagefill($canvas, 0, 0, (int) imagecolorallocate($canvas, 255, 255, 255));
@@ -220,7 +225,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
     }
 
     /** @param callable(\GdImage): bool $encode */
-    private function capture(callable $encode, \GdImage $image): string
+    private function captureEncoded(callable $encode, \GdImage $image): string
     {
         ob_start();
         $encoded = $encode($image);
