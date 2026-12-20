@@ -106,7 +106,7 @@ describe('FollowedStoriesStore (#2128)', () => {
     it("takes the server's word on an entry read before the load was sent", () => {
       const store = setup({ followed: answering([unread([10])]) });
       store.load();
-      readEntries([10]);
+      TestBed.inject(StoryUnreadStore).markEntriesReadConfirmed([10]);
 
       store.load();
 

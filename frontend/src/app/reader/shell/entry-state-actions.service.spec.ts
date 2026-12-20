@@ -92,6 +92,8 @@ function createActions(collaborators: Collaborators): EntryStateActions {
         provide: StoryUnreadStore,
         useValue: collaborators.storyUnread ?? {
           markEntriesRead: jest.fn(),
+          markEntriesReadConfirmed: jest.fn(),
+          confirmEntriesRead: jest.fn(),
           markEntryUnread: jest.fn(),
         },
       },
@@ -279,7 +281,12 @@ describe('EntryStateActions opening', () => {
 
 describe('EntryStateActions reading counts (#1679)', () => {
   const followedStories = { recountUnread: jest.fn() };
-  const storyUnread = { markEntriesRead: jest.fn(), markEntryUnread: jest.fn() };
+  const storyUnread = {
+    markEntriesRead: jest.fn(),
+    markEntriesReadConfirmed: jest.fn(),
+    confirmEntriesRead: jest.fn(),
+    markEntryUnread: jest.fn(),
+  };
   const markArticleRead = jest.fn();
   const markArticleUnread = jest.fn();
   const reloadCountsQuietly = jest.fn();
@@ -319,6 +326,14 @@ describe('EntryStateActions reading counts (#1679)', () => {
     expect(storyUnread.markEntryUnread).not.toHaveBeenCalled();
     outcome().onFailed?.(aProblem);
     expect(storyUnread.markEntryUnread).toHaveBeenCalledWith(41);
+  });
+
+  it('confirms the read only once it is saved, so a load sent meanwhile cannot hand it back (#3118)', () => {
+    actions.toggleRead(anEntry({ id: 41 }));
+
+    expect(storyUnread.confirmEntriesRead).not.toHaveBeenCalled();
+    outcome().onSaved?.();
+    expect(storyUnread.confirmEntriesRead).toHaveBeenCalledWith([41]);
   });
 
   it('recounts the Trending cards’ unread counts once the read is saved (#3104)', () => {
@@ -463,7 +478,12 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
 
   const unreadShare = anEntry({ id: 7 });
   const readShare = anEntry({ id: 8, isHidden: true });
-  const storyUnread = { markEntriesRead: jest.fn(), markEntryUnread: jest.fn() };
+  const storyUnread = {
+    markEntriesRead: jest.fn(),
+    markEntriesReadConfirmed: jest.fn(),
+    confirmEntriesRead: jest.fn(),
+    markEntryUnread: jest.fn(),
+  };
 
   beforeEach(() => {
     [markEntriesRead, markHiddenLocally, reloadCountsQuietly, showProblem, setState].forEach(
@@ -515,7 +535,7 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
     actions.toggleRead(anEntry({ id: 1, foldedShares: [unreadShare] }));
     rowSaved();
 
-    expect(storyUnread.markEntriesRead).toHaveBeenCalledWith([7]);
+    expect(storyUnread.markEntriesReadConfirmed).toHaveBeenCalledWith([7]);
   });
 
   it('recounts the Trending cards once the shares it read are saved (#3104)', () => {

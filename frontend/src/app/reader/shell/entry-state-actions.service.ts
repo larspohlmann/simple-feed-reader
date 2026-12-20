@@ -245,6 +245,7 @@ export class EntryStateActions implements EntryActionHandler {
     this.storyUnread.markEntriesRead([entry.id]);
     return {
       onSaved: () => {
+        this.storyUnread.confirmEntriesRead([entry.id]);
         this.subscriptions.reloadCountsQuietly();
         this.followedStories.recountUnread();
         this.trendingUnread.recountUnread();
@@ -304,7 +305,7 @@ export class EntryStateActions implements EntryActionHandler {
     if (ids.length === 0) return;
     this.api.markEntriesRead(ids).subscribe({
       next: () => {
-        this.storyUnread.markEntriesRead(ids);
+        this.storyUnread.markEntriesReadConfirmed(ids);
         this.rows.markHiddenLocally(ids);
         this.subscriptions.reloadCountsQuietly();
         this.followedStories.recountUnread();

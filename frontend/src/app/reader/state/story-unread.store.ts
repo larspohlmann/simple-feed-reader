@@ -17,10 +17,11 @@ interface StoryUnread {
 export class StoryUnreadStore {
   private readonly stories = accountSignal<ReadonlyMap<number, StoryUnread>>(new Map());
   private readonly readSinceLoad = new ReadSinceLoad();
+  private readonly confirmedReads = new ReadSinceLoad();
   private lastSequence = 0;
 
   beginLoad(): StoryUnreadLoad {
-    return { sequence: ++this.lastSequence, readsWhenSent: this.readSinceLoad.ids() };
+    return { sequence: ++this.lastSequence, readsWhenSent: this.confirmedReads.ids() };
   }
 
   adopt(load: StoryUnreadLoad, unreadByStory: ReadonlyMap<number, readonly number[]>): void {
@@ -36,7 +37,10 @@ export class StoryUnreadStore {
     const listedElsewhere = new Set(
       [...next].filter(([storyId]) => !updated.has(storyId)).flatMap(([, story]) => story.entryIds),
     );
-    this.readSinceLoad.forgetWhere((id) => load.readsWhenSent.has(id) && !listedElsewhere.has(id));
+    const forgotten = (id: number): boolean =>
+      load.readsWhenSent.has(id) && !listedElsewhere.has(id);
+    this.readSinceLoad.forgetWhere(forgotten);
+    this.confirmedReads.forgetWhere(forgotten);
   }
 
   adoptListed(storyId: number, entryIds: readonly number[]): void {
@@ -57,7 +61,19 @@ export class StoryUnreadStore {
     entryIds.forEach((id) => this.readSinceLoad.mark(id));
   }
 
+  /** Only a read the server has saved may be handed back by a load's answer; one still saving may not. */
+  confirmEntriesRead(entryIds: readonly number[]): void {
+    const read = this.readSinceLoad.ids();
+    entryIds.filter((id) => read.has(id)).forEach((id) => this.confirmedReads.mark(id));
+  }
+
+  markEntriesReadConfirmed(entryIds: readonly number[]): void {
+    this.markEntriesRead(entryIds);
+    this.confirmEntriesRead(entryIds);
+  }
+
   markEntryUnread(entryId: number): void {
     this.readSinceLoad.unmark(entryId);
+    this.confirmedReads.unmark(entryId);
   }
 }

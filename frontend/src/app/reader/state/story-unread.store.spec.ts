@@ -53,7 +53,7 @@ describe('StoryUnreadStore (#3118)', () => {
 
   it("an answer that still lists a read known when it was sent takes the server's word", () => {
     store.adopt(store.beginLoad(), unread({ 1: [10] }));
-    store.markEntriesRead([10]);
+    store.markEntriesReadConfirmed([10]);
     store.adopt(store.beginLoad(), unread({ 1: [10] }));
 
     expect(store.countUnread(1)).toBe(1);
@@ -61,11 +61,34 @@ describe('StoryUnreadStore (#3118)', () => {
 
   it('a read the server confirmed is forgotten', () => {
     store.adopt(store.beginLoad(), unread({ 1: [10] }));
-    store.markEntriesRead([10]);
+    store.markEntriesReadConfirmed([10]);
     store.adopt(store.beginLoad(), unread({ 1: [] }));
     store.adopt(store.beginLoad(), unread({ 1: [10] }));
 
     expect(store.countUnread(1)).toBe(1);
+  });
+
+  it('a load sent while a read is still saving never hands the read back', () => {
+    store.markEntriesRead([10]);
+    store.adopt(store.beginLoad(), unread({ 1: [10] }));
+
+    expect(store.countUnread(1)).toBe(0);
+  });
+
+  it("a confirmed read takes the server's word", () => {
+    store.markEntriesReadConfirmed([10]);
+    store.adopt(store.beginLoad(), unread({ 1: [10] }));
+
+    expect(store.countUnread(1)).toBe(1);
+  });
+
+  it('a read confirmed after the load was sent stays subtracted', () => {
+    store.markEntriesRead([10]);
+    const load = store.beginLoad();
+    store.confirmEntriesRead([10]);
+    store.adopt(load, unread({ 1: [10] }));
+
+    expect(store.countUnread(1)).toBe(0);
   });
 
   it('an older answer never overwrites a newer one', () => {

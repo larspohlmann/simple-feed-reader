@@ -84,7 +84,7 @@ export class MarkReadActions {
       : () => this.rows.markHiddenLocally(ids);
     list.entries.withMutatingCue(this.api.markEntriesRead(ids)).subscribe({
       next: () => {
-        this.storyUnread.markEntriesRead(ids);
+        this.storyUnread.markEntriesReadConfirmed(ids);
         hideLocally();
         this.recount();
       },
