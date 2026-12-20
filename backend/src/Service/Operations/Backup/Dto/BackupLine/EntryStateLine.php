@@ -7,6 +7,7 @@ namespace App\Service\Operations\Backup\Dto\BackupLine;
 use App\Entity\EntryState;
 use App\Entity\Label;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
+use App\Service\Operations\Backup\Exception\InvalidBackupException;
 
 /**
  * The account's per-entry state: read/viewed flags, the favourite/kept/liked/hidden/viewed
@@ -67,10 +68,15 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
      * @param array<string, mixed> $decoded
      *
      * @return array<string, mixed>
+     *
+     * @throws InvalidBackupException
      */
     public static function resolveWire(array $decoded): array
     {
         foreach (['isFavorite' => 'favoritedAt', 'isKept' => 'keptAt'] as $flag => $date) {
+            if (isset($decoded[$flag]) && !\is_bool($decoded[$flag])) {
+                throw new InvalidBackupException(sprintf('Field "%s" is not a boolean.', $flag));
+            }
             if (true === ($decoded[$flag] ?? null) && null === ($decoded[$date] ?? null)) {
                 $decoded[$date] = self::UNDATED_MARK;
             }

@@ -7,6 +7,7 @@ namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 use App\Entity\EntryState;
 use App\Entity\Label;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
+use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\Support\BackupLineRecords;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\StateMarks;
@@ -100,6 +101,14 @@ final class EntryStateLineTest extends KernelTestCase
 
         self::assertNull($line->favoritedAt);
         self::assertNull($line->keptAt);
+    }
+
+    public function testANonBooleanLegacyFlagIsRefused(): void
+    {
+        $this->expectException(InvalidBackupException::class);
+        $this->expectExceptionMessage('Field "isKept" is not a boolean.');
+
+        self::lines()->requireLine(EntryStateLine::class, self::lineWith(['isKept' => 'yes']));
     }
 
     public function testADatedMarkWinsOverALegacyFlag(): void
