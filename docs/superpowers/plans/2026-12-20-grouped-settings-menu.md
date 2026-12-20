@@ -166,3 +166,58 @@ On `http://localhost:4200/settings` in the built-in browser (desktop width, then
 git add frontend/src/app/settings frontend/public/i18n docs/design-language.md
 git commit -m "feat(#3127): group the settings menu into collapsible sections remembered on the device"
 ```
+
+---
+
+## Addendum (2026-12-20): Appearance and Trending pages
+
+The issue was extended: a pinned **Appearance** page takes the display rows out of Preferences, and a **Trending** page, first in Recommendations, takes the Trending switch from Preferences and the Trending stories group from the AI page. Rulings from Lars: Appearance holds Reading focus, Magazine style, Sidebar style, Sidebar counts, Theme, Handedness, Reading width; Language, Scrape websites, Confirm before marking read, Autoplay videos and Sharing stay in Preferences; pinned order Preferences, Appearance, Organise; Recommendations order Trending, Your stream, For you.
+
+### Task 3: Appearance page
+
+**Files:**
+- Create: `frontend/src/app/settings/appearance/appearance-section.component.{ts,html,scss,spec.ts}`
+- Modify: `frontend/src/app/settings/preferences/preferences-section.component.{ts,html,spec.ts}`
+- Modify: `frontend/src/app/settings/settings-sections.ts`, `settings-sections.spec.ts`, `settings.routes.ts`, `settings-nav.component.spec.ts` (pinned hrefs)
+- Modify: `frontend/public/i18n/{en,de,fr,es}.json`
+- Modify: `frontend/e2e/classic-theme.spec.ts:452` (theme picker now on `/settings/appearance`)
+- Modify: `docs/design-language.md:71,2517`, `docs/screenshots.md:50` ("Settings → Preferences" → "Settings → Appearance" where they name a moved row)
+
+**Interfaces:**
+- Produces: section `{ path: 'appearance', icon: 'palette', labelKey: 'settings.appearance.title', group: 'pinned' }` between `preferences` and `organise`; route `appearance` (lazy, `title: sectionLabelKey('appearance')`).
+
+- [ ] **Step 1: Write the failing tests**
+  - `appearance-section.component.spec.ts`: move from the Preferences spec every test about Reading focus, Magazine style, Sidebar style, Sidebar counts, Theme, Handedness and Reading width (with their banner tests), retargeted at `AppearanceSectionComponent`; add `it('renders the appearance rows in one settings group, in order')` — row titles, in order: Reading focus, Magazine style, Sidebar style, Sidebar counts, Theme, Handedness, Article width (en labels as rendered).
+  - Preferences spec: `it('keeps language, scraping, mark-read confirmation and list autoplay, and no appearance row')` — the segmented choice set is exactly the language one; no `#reading-focus-toggle`, `#sidebar-counts-toggle`; `app-sharing-settings` present. Rewrite `'offers a segmented choice for the language, …'` to the language alone. (Trending rows stay until Task 4.)
+  - `settings-sections.spec.ts`: pinned paths `['preferences', 'appearance', 'organise']`.
+  - `settings-nav.component.spec.ts`: pinned hrefs `['/settings/preferences', '/settings/appearance', '/settings/organise']`.
+- [ ] **Step 2: Run them to verify they fail** — `docker compose exec -T frontend npx jest src/app/settings/appearance src/app/settings/preferences src/app/settings/settings-` → FAIL (component missing).
+- [ ] **Step 3: Implement** — `AppearanceSectionComponent` (`app-appearance-section`) with one `<app-settings-group icon="palette" [title]="'settings.appearance.title' | transloco">` holding the seven rows and their banners moved verbatim from Preferences, with the services and option constants they need; Preferences loses them (and the now-unused injections/imports). i18n `settings.appearance.title`: Appearance / Darstellung / Apparence / Apariencia. Update the e2e spec and the three doc lines.
+- [ ] **Step 4: Run them to verify they pass** — Step 2's command → PASS. Then from `frontend/`: `npx playwright test e2e/classic-theme.spec.ts --trace off` → passes.
+- [ ] **Step 5: Commit** — `feat(#3127): move the display preferences to their own appearance settings page`.
+
+### Task 4: Trending page
+
+**Files:**
+- Create: `frontend/src/app/settings/trending/trending-section.component.{ts,html,scss,spec.ts}`
+- Modify: `frontend/src/app/settings/preferences/preferences-section.component.{html,spec.ts}` (Trending row and banner leave)
+- Modify: `frontend/src/app/settings/ai/ai-section.component.{ts,html,spec.ts}` (Trending stories leaves; Provider + Summaries stay)
+- Modify: `frontend/src/app/settings/settings-sections.ts`, `settings-sections.spec.ts`, `settings.routes.ts`
+- Modify: `docs/features.md:176` ("turn Trending off in Settings → Preferences" → Settings → Trending)
+
+**Interfaces:**
+- Consumes: `AiSettingsService` (`load()`, `configs`, `activeReady`), `PreferencesService` (`trendingEnabled`, `setTrendingEnabled`, `trendingSaveFailed`), `StoriesSectionComponent` (`[connections]`).
+- Produces: section `{ path: 'trending', icon: 'trending_up', labelKey: 'settings.trending', group: 'recommendations' }` first in Recommendations; route `trending`.
+
+- [ ] **Step 1: Write the failing tests**
+  - `trending-section.component.spec.ts` (stub `AiSettingsService` as in `for-you-section.component.spec.ts`, real or stubbed `PreferencesService` as the Preferences spec does):
+    - `it('offers the Trending switch, shown by default, with or without an AI connection')` — moved from the Preferences spec's Trending tests (`'offers Trending, shown by default…'`, `'writes the Trending preference when toggled'`, `'surfaces a banner when the Trending write failed'`), no AI connection configured.
+    - `it('shows the Trending stories settings only while an AI connection is ready')` — not ready: no `app-stories-section`, no `/api/me/ai/stories` request; ready: `data-testid="story-titles"` present after flushing `/api/me/ai/stories`.
+    - `it('loads the connections on construction')`.
+  - AI spec: `'shows stories then summaries once a connection is ready, …'` becomes `'shows summaries and no Trending stories once a connection is ready'`; every ready-state flush drops `/api/me/ai/stories`.
+  - Preferences spec: no `#trending-toggle`.
+  - `settings-sections.spec.ts`: recommendations paths `['trending', 'your-stream', 'for-you']`.
+- [ ] **Step 2: Run them to verify they fail** — `docker compose exec -T frontend npx jest src/app/settings/trending src/app/settings/ai src/app/settings/preferences src/app/settings/settings-sections` → FAIL.
+- [ ] **Step 3: Implement** — `TrendingSectionComponent` (`app-trending-section`, `providers: [AiSettingsService]`, `ai.load()` in the constructor): `<app-settings-stack>` with an `<app-settings-group icon="trending_up" [title]="'settings.trending' | transloco">` holding the Trending row and its banner moved verbatim from Preferences, then `@if (ai.activeReady()) { <app-stories-section [connections]="ai.configs()" /> }`. Remove the row from Preferences and the stories section from the AI page (and its import). Update the doc line. No new i18n keys.
+- [ ] **Step 4: Run them to verify they pass** — Step 2's command → PASS.
+- [ ] **Step 5: Commit** — `feat(#3127): give trending its own settings page with the switch and the story settings`.
