@@ -30,6 +30,7 @@ import { ComposeRequest, ComposerKind } from './compose-request';
 import { ComposerContextDto, MASTODON_VISIBILITIES, MastodonVisibility } from './composer-dto';
 import { SentPost } from './composed-post';
 import { ComposerLane, SharedDraft } from './composer-lane';
+import { ComposerAttachments } from './composer-attachments';
 import { ComposerLanes } from './composer-lanes';
 import { ComposerSubjectComponent } from './composer-subject.component';
 import { LemmyPostFieldsComponent } from './lemmy-post-fields.component';
@@ -66,7 +67,7 @@ import { postLength } from './post-length';
   templateUrl: './composer-dialog.component.html',
   styleUrl: './composer-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ComposerLanes],
+  providers: [ComposerLanes, ComposerAttachments],
 })
 export class ComposerDialogComponent {
   protected readonly ref = inject<DialogRef<SentPost[]>>(DialogRef);

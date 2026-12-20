@@ -35,6 +35,7 @@ function postContext(network: 'bluesky' | 'mastodon'): ComposerContextDto {
     text: '',
     subject: null,
     lemmy: null,
+    media: null,
   };
 }
 

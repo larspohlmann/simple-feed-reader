@@ -39,6 +39,33 @@ export interface ComposerContextDto {
   text: string;
   subject: ComposerSubjectDto | null;
   lemmy: LemmyPostFieldsDto | null;
+  /** What the lane's network takes as images; null when it takes none (Lemmy, a link post, a Mastodon quote). */
+  media: MediaLimitsDto | null;
+}
+
+export interface MediaLimitsDto {
+  maxAttachments: number;
+  mimeTypes: string[];
+  maxBytes: number;
+  maxPixels: number | null;
+  maxAltText: number | null;
+  takesAnimatedGif: boolean;
+}
+
+/** An image the server holds for the next post: its id to send, and a small preview to show. */
+export interface StagedMediaDto {
+  id: string;
+  mediaType: 'image';
+  mimeType: string;
+  width: number;
+  height: number;
+  animated: boolean;
+  preview: string;
+}
+
+export interface MediaReferenceDto {
+  id: string;
+  altText: string;
 }
 
 /** What a Lemmy post chooses from: the communities it may go to and the title it starts with. */
@@ -62,6 +89,7 @@ export interface PostDraftDto {
   contentWarning?: string;
   title?: string;
   communityId?: number;
+  media?: MediaReferenceDto[];
 }
 
 /** A post the network took: its address in the thread and where a browser shows it. */

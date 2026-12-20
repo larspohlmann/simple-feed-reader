@@ -14,6 +14,7 @@ import {
   PublishedPostDto,
 } from './composer-dto';
 import { ComposerApi } from './composer-api';
+import { ComposerAttachments } from './composer-attachments';
 import { SentPost } from './composed-post';
 import { LemmyCommunityMemory } from './lemmy-community-memory';
 import { postLength } from './post-length';
@@ -22,6 +23,8 @@ const SEND_FAILURE_KEYS: Readonly<Record<string, string | undefined>> = {
   social_network_unavailable: 'social.composer.notSent',
   social_write_outcome_unknown: 'social.composer.mayHaveSent',
 };
+
+const STAGED_MEDIA_NOT_FOUND = 'staged_media_not_found';
 
 type ContextState =
   | { status: 'idle' }
@@ -34,7 +37,13 @@ type LemmyChoice = Required<Pick<PostDraftDto, 'title' | 'communityId'>>;
 /** What the dialog's shared fields contribute to a lane's post. */
 export type SharedDraft = Omit<
   PostDraftDto,
-  'accountId' | 'idempotencyKey' | 'visibility' | 'contentWarning' | 'title' | 'communityId'
+  | 'accountId'
+  | 'idempotencyKey'
+  | 'visibility'
+  | 'contentWarning'
+  | 'title'
+  | 'communityId'
+  | 'media'
 >;
 
 /**
@@ -96,7 +105,13 @@ export class ComposerLane {
     );
   });
 
-  constructor(readonly request: ComposeRequest) {
+  /** The i18n key of what this lane's network refuses of the attached images, null when it takes them. */
+  readonly mediaWarning: Signal<string | null> = computed(() => this.warnAboutMedia());
+
+  constructor(
+    readonly request: ComposeRequest,
+    private readonly attachments: ComposerAttachments,
+  ) {
     this.network = request.network;
   }
 
@@ -154,7 +169,7 @@ export class ComposerLane {
           this.sentPost.set(sent);
           this.rememberCommunity(context);
         },
-        error: (error: HttpErrorResponse) => this.sendFailure.set(this.sendFailureMessage(error)),
+        error: (error: HttpErrorResponse) => this.failSend(error),
       }),
     );
   }
@@ -162,6 +177,30 @@ export class ComposerLane {
   dispose(): void {
     this.loading.unsubscribe();
     this.loadFailure.complete();
+  }
+
+  private failSend(error: HttpErrorResponse): void {
+    if (parseProblem(error).type === STAGED_MEDIA_NOT_FOUND) {
+      this.attachments.markMissing(this.attachments.references().map(({ id }) => id));
+    }
+    this.sendFailure.set(this.sendFailureMessage(error));
+  }
+
+  private warnAboutMedia(): string | null {
+    const context = this.context();
+    const attached = this.attachments.items().filter((item) => item.status !== 'failed');
+    if (context === null || attached.length === 0) return null;
+    const limits = context.media;
+    if (limits === null) return 'social.composer.media.none';
+    if (attached.length > limits.maxAttachments) return 'social.composer.media.tooMany';
+    const staged = attached.flatMap((item) => item.staged ?? []);
+    if (staged.some((image) => !limits.mimeTypes.includes(image.mimeType))) {
+      return 'social.composer.media.type';
+    }
+    if (!limits.takesAnimatedGif && staged.some((image) => image.animated)) {
+      return 'social.composer.media.animated';
+    }
+    return null;
   }
 
   private adopt(context: ComposerContextDto): void {
@@ -189,10 +228,12 @@ export class ComposerLane {
   }
 
   private draftFor(draft: SharedDraft, context: ComposerContextDto): PostDraftDto {
+    const media = this.attachments.references();
     return {
       ...draft,
       accountId: context.accountId,
       idempotencyKey: this.idempotencyKey,
+      ...(media.length === 0 ? {} : { media }),
       ...this.mastodonFields(),
       ...(this.lemmyChoice(context) ?? {}),
     };

@@ -37,6 +37,7 @@ const CONTEXT: ComposerContextDto = {
     card: null,
   },
   lemmy: null,
+  media: null,
 };
 
 async function lineCount(element: Locator): Promise<number> {

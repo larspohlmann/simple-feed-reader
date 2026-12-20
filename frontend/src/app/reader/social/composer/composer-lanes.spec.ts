@@ -9,6 +9,9 @@ import { ComposerContextDto, PostComposerSubjectDto, PublishedPostDto } from './
 import { ComposerApi } from './composer-api';
 import { PostNetwork, PostNetworks } from '../post-networks.service';
 import { ComposerLanes } from './composer-lanes';
+import { ComposerAttachments } from './composer-attachments';
+import { ComposerMediaApi } from './composer-media-api';
+import { MediaLimitsDto, StagedMediaDto } from './composer-dto';
 import { SentPost } from './composed-post';
 import { LemmyCommunityMemory } from './lemmy-community-memory';
 
@@ -44,6 +47,7 @@ const DRAFT = { text: 'Hi', language: 'en' };
 
 describe('ComposerLanes', () => {
   let api: { context: jest.Mock; send: jest.Mock };
+  let mediaApi: { stageFile: jest.Mock; stageUrl: jest.Mock };
   let memory: { recall: jest.Mock; remember: jest.Mock };
 
   const context = (overrides: Partial<ComposerContextDto> = {}): ComposerContextDto => ({
@@ -59,6 +63,7 @@ describe('ComposerLanes', () => {
     text: '@ann@hachyderm.io ',
     subject: QUOTED,
     lemmy: null,
+    media: null,
     ...overrides,
   });
 
@@ -76,6 +81,8 @@ describe('ComposerLanes', () => {
       imports: [provideTranslocoTesting()],
       providers: [
         ComposerLanes,
+        ComposerAttachments,
+        { provide: ComposerMediaApi, useValue: mediaApi },
         { provide: ComposerApi, useValue: api },
         { provide: PostNetworks, useValue: { connected: signal(connected) } },
         { provide: LemmyCommunityMemory, useValue: memory },
@@ -95,6 +102,7 @@ describe('ComposerLanes', () => {
       context: jest.fn(() => of(context())),
       send: jest.fn(() => of<PublishedPostDto>({ address: 'https://x/1', url: null })),
     };
+    mediaApi = { stageFile: jest.fn(), stageUrl: jest.fn() };
     memory = { recall: jest.fn(() => null), remember: jest.fn() };
   });
 
@@ -607,6 +615,95 @@ describe('ComposerLanes', () => {
       expect(api.send.mock.calls[0][1]).not.toHaveProperty('communityId');
       expect(memory.recall).not.toHaveBeenCalled();
       expect(memory.remember).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('images', () => {
+    const LIMITS: MediaLimitsDto = {
+      maxAttachments: 2,
+      mimeTypes: ['image/jpeg', 'image/png'],
+      maxBytes: 1_000_000,
+      maxPixels: null,
+      maxAltText: null,
+      takesAnimatedGif: false,
+    };
+    const staged = (id: string, overrides: Partial<StagedMediaDto> = {}): StagedMediaDto => ({
+      id,
+      mediaType: 'image',
+      mimeType: 'image/png',
+      width: 10,
+      height: 10,
+      animated: false,
+      preview: 'data:image/jpeg;base64,AA',
+      ...overrides,
+    });
+    const attach = (lanes: ComposerLanes, ...images: StagedMediaDto[]) => {
+      const attachments = TestBed.inject(ComposerAttachments);
+      for (const image of images) {
+        mediaApi.stageFile.mockReturnValueOnce(of(image));
+        attachments.addFiles([new File(['x'], 'a.png', { type: image.mimeType })], 9);
+      }
+      return attachments;
+    };
+
+    it('warns when a lane allows fewer images than attached', () => {
+      api.context.mockReturnValue(of(context({ media: { ...LIMITS, maxAttachments: 1 } })));
+      const lanes = initialised();
+      expect(lanes.primary().mediaWarning()).toBeNull();
+
+      attach(lanes, staged('a'), staged('b'));
+
+      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.tooMany');
+    });
+
+    it('warns on a lane without media', () => {
+      const lanes = initialised();
+
+      attach(lanes, staged('a'));
+
+      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.none');
+    });
+
+    it('warns on a type the lane refuses and on an animated GIF it cannot take', () => {
+      api.context.mockReturnValue(of(context({ media: LIMITS })));
+      const lanes = initialised();
+      const attachments = attach(lanes, staged('a', { mimeType: 'image/webp' }));
+      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.type');
+
+      attachments.remove(attachments.items()[0].key);
+      attach(lanes, staged('b', { animated: true }));
+      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.animated');
+    });
+
+    it('sends no images field without images', () => {
+      initialised().sendAll(DRAFT, 'Hi').subscribe();
+
+      expect(api.send.mock.calls[0][1]).not.toHaveProperty('media');
+    });
+
+    it('sends the images with their alt text, and marks them missing when the server lost them', () => {
+      api.context.mockReturnValue(of(context({ media: LIMITS })));
+      const lanes = initialised();
+      const attachments = attach(lanes, staged('a'));
+      attachments.writeAlt(attachments.items()[0].key, 'A cat');
+      api.send.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 404,
+              error: { type: 'staged_media_not_found', title: 'Gone' },
+            }),
+        ),
+      );
+      lanes.sendAll(DRAFT, 'Hi').subscribe();
+
+      expect(api.send.mock.calls[0][1].media).toEqual([{ id: 'a', altText: 'A cat' }]);
+      expect(attachments.items()[0].status).toBe('failed');
+    });
+
+    it('offers the largest limit among its active lanes', () => {
+      api.context.mockReturnValue(of(context({ media: LIMITS })));
+      expect(initialised().attachLimit()).toBe(2);
     });
   });
 });

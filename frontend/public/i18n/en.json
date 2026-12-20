@@ -1490,6 +1490,11 @@
     }
   },
   "problem": {
+    "social_media_too_large": "That file is too large.",
+    "social_media_unsupported": "That image type is not supported.",
+    "social_media_not_an_image": "That address is not an image.",
+    "staged_media_not_found": "Some images are no longer on the server — add them again.",
+    "social_media_refused": "The network refused an image.",
     "muted_term_taken": "That term is already muted.",
     "muted_term_limit_reached": "You can mute up to 100 terms.",
     "muted_term_not_a_handle": "That is not an account handle, like name@mastodon.social.",
@@ -2423,6 +2428,13 @@
       "chooseCommunity": "Choose a community",
       "title": "Title",
       "noCommunities": "Subscribe to a community on Lemmy first",
+      "media": {
+        "none": "This network takes no images — remove them or turn it off.",
+        "tooMany": "This network takes fewer images than you attached.",
+        "type": "This network does not take one of the attached image types.",
+        "animated": "This network does not take an animated GIF.",
+        "expired": "The image is no longer on the server — add it again."
+      },
       "reply": {
         "loading": "Getting the reply ready",
         "account": "Reply as",

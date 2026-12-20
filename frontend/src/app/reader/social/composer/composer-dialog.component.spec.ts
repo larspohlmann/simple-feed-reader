@@ -14,6 +14,7 @@ import {
   PublishedPostDto,
 } from './composer-dto';
 import { ComposerApi } from './composer-api';
+import { ComposerMediaApi } from './composer-media-api';
 import { PostNetwork, PostNetworks } from '../post-networks.service';
 import { ComposerDialogComponent } from './composer-dialog.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
@@ -52,6 +53,7 @@ describe('ComposerDialogComponent', () => {
     text: '@ann@hachyderm.io ',
     subject: QUOTED,
     lemmy: null,
+    media: null,
     ...overrides,
   });
 
@@ -80,6 +82,7 @@ describe('ComposerDialogComponent', () => {
         { provide: DialogRef, useValue: { close, backdropClick, keydownEvents } },
         { provide: DIALOG_DATA, useValue: replyTarget },
         { provide: ComposerApi, useValue: api },
+        { provide: ComposerMediaApi, useValue: { stageFile: jest.fn(), stageUrl: jest.fn() } },
         { provide: PostNetworks, useValue: { connected } },
         provideAccountIdentity(),
       ],
