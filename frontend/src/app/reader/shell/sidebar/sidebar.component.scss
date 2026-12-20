@@ -226,6 +226,8 @@
 .organising .feedlist {
   --row-fs: var(--fs-base);
   --row-inset: 0px;
+
+  @include row.organise-placeholder-margin;
 }
 
 .organising .tags-head {

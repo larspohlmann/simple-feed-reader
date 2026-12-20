@@ -5,7 +5,7 @@
 @include row.dots;
 @include row.drag-handle;
 @include row.group;
-@include row.feed-drag(':host-context(.organising)');
+@include row.feed-drag;
 
 :host,
 .tagfeeds,
@@ -47,6 +47,14 @@
 .tag-child .tagfeeds {
   --row-h: var(--sidebar-leaf-row-h);
   --row-inset: var(--sidebar-label-x);
+}
+
+:host-context(.sidebar-airy) .tag-child {
+  margin-block: 0;
+  margin-right: 0;
+  padding-block: 0;
+  padding-right: 0;
+  background: none;
 }
 
 /* An open tag hangs its children on a hairline instead of a recessed box; a drop cue keeps the pseudo-element. */
@@ -114,11 +122,15 @@
 :host-context(.organising) .tag-child {
   --row-fs: var(--fs-base);
   --row-inset: 0px;
+
+  @include row.organise-placeholder-margin;
 }
 
 :host-context(.organising) .tag-group > .tagfeeds,
 :host-context(.organising) .tag-child .tagfeeds {
   --row-inset: var(--space-5);
+
+  @include row.organise-placeholder-margin;
 }
 
 :host-context(.organising) .tag-group.open {
@@ -153,13 +165,4 @@
 
 .rowbody > .lead {
   margin-inline-end: icon-lead.lead-gap(var(--space-3));
-}
-
-/* Last, so the airy sidebar's tag-child surface outranks Organise mode's margin-bottom on a tie (#3116). */
-:host-context(.sidebar-airy) .tag-child {
-  margin-block: 0;
-  margin-right: 0;
-  padding-block: 0;
-  padding-right: 0;
-  background: none;
 }

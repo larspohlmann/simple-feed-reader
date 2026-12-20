@@ -638,9 +638,17 @@
   transition: transform var(--spring-duration) var(--spring);
 }
 
-// The feed rows' drag visuals, shared by the Feeds list and the tag tree. `$organising` names the ancestor
-// class that marks Organise mode: the tree sits in its own component, so it passes a `:host-context(…)`.
-@mixin feed-drag($organising: '.organising') {
+// In Organise mode a list hands its feed placeholders the inset that clears the handle and the lead. A CDK
+// placeholder keeps its source component's attribute, so the list carries the margin instead of a selector.
+@mixin organise-placeholder-margin {
+  $name-x: calc(var(--row-inset) + var(--sidebar-handle-w) + var(--icon-md));
+
+  --feed-placeholder-margin: calc(var(--space-0) / 2) var(--space-3) calc(var(--space-0) / 2)
+    calc(#{$name-x} + #{icon-lead.space(var(--tap-target))});
+}
+
+// The feed rows' drag visuals, shared by the Feeds list and the tag tree.
+@mixin feed-drag {
   .feedrow.cdk-drag {
     cursor: grab;
   }
@@ -665,7 +673,7 @@
      dragged feed will land (it takes the row's slot). Square edges — a
      rounded pill read as stray corners. */
   .feedrow.cdk-drag-placeholder {
-    margin: var(--space-0) 0;
+    margin: var(--feed-placeholder-margin, var(--space-0) 0);
     opacity: 1;
 
     @include drag-placeholder-line;
@@ -673,13 +681,6 @@
 
   .cdk-drag-animating {
     @include drag-settle;
-  }
-
-  #{$organising} .feedrow.cdk-drag-placeholder {
-    --name-x: calc(var(--row-inset) + var(--sidebar-handle-w) + var(--icon-md));
-
-    margin: calc(var(--space-0) / 2) var(--space-3) calc(var(--space-0) / 2)
-      calc(var(--name-x) + #{icon-lead.space(var(--tap-target))});
   }
 }
 
