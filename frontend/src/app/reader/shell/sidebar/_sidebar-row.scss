@@ -226,15 +226,6 @@
     font-weight: 600;
   }
 
-  // Zero-width, not display:none: its auto margin keeps the slot, ⋯ and chevron in the right-hand columns.
-  :host-context(.sidebar-no-counts) :is(.count, .section-count) {
-    visibility: hidden;
-    width: 0;
-    min-width: 0;
-    padding: 0;
-    overflow: hidden;
-  }
-
   .active .count,
   .active > app-icon,
   .folder-head.current .section-count,

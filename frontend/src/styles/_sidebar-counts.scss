@@ -1,0 +1,9 @@
+// Global, not in the row mixin: a copy per sidebar component broke the component-style budget.
+// Zero-width, not display:none: its auto margin keeps the slot, ⋯ and chevron in the right-hand columns.
+app-sidebar.sidebar-no-counts :is(.count, .section-count) {
+  visibility: hidden;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
