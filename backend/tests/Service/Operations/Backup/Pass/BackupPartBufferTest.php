@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup\Pass;
 
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
@@ -180,7 +181,7 @@ final class BackupPartBufferTest extends KernelTestCase
             null,
             false,
             null,
-            null,
+            new BackedUpMarks(),
             [],
         );
     }

@@ -6,7 +6,6 @@ namespace App\Service\Operations\Backup\Factory;
 
 use App\Entity\BackedUpReadMark;
 use App\Entity\Entry;
-use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\User;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
@@ -22,21 +21,12 @@ final readonly class RestoredEntryStateFactory
     {
         $state = new EntryState($user, $entry);
         $state->restoreReadMark(new BackedUpReadMark($line->isHidden, $line->hiddenAt));
-        $state->replaceMarks(new EntryMarks(
-            $this->resolveMarkDate($line->favoritedAt, $entry),
-            $this->resolveMarkDate($line->keptAt, $entry),
-            $line->likedAt,
-        ));
+        $state->replaceMarks($line->marks->toEntryMarks($entry->getEffectiveDate()));
         if ($line->isViewed) {
             // A "viewed" line without its timestamp keeps the flag and takes the restore's own time.
             $state->markViewed($line->viewedAt ?? $this->clock->now());
         }
 
         return $state;
-    }
-
-    private function resolveMarkDate(?\DateTimeImmutable $markedAt, Entry $entry): ?\DateTimeImmutable
-    {
-        return null !== $markedAt && EntryStateLine::isUndatedMark($markedAt) ? $entry->getEffectiveDate() : $markedAt;
     }
 }

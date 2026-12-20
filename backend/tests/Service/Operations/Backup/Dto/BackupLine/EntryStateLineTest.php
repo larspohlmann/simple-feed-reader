@@ -28,8 +28,8 @@ final class EntryStateLineTest extends KernelTestCase
             sprintf(
                 '{"kind":"entryState","feedUrl":"https://one.example/rss","guidHash":"%s","isHidden":true,'
                 . '"hiddenAt":"2026-08-04T08:00:00+00:00","isViewed":true,'
-                . '"viewedAt":"2026-08-04T08:30:00+00:00","likedAt":null,"labels":["Read later","Work"],'
-                . '"favoritedAt":"2026-08-05T10:00:00+00:00","keptAt":null}',
+                . '"viewedAt":"2026-08-04T08:30:00+00:00","marks":{"favoritedAt":"2026-08-05T10:00:00+00:00",'
+                . '"keptAt":null,"likedAt":null},"labels":["Read later","Work"]}',
                 $state->getEntry()->getGuidHash(),
             ),
             self::lines()->formatLine(
@@ -46,8 +46,8 @@ final class EntryStateLineTest extends KernelTestCase
         self::assertSame(
             sprintf(
                 '{"kind":"entryState","feedUrl":"https://one.example/rss","guidHash":"%s","isHidden":false,'
-                . '"hiddenAt":null,"isViewed":false,"viewedAt":null,"likedAt":null,"labels":[],'
-                . '"favoritedAt":null,"keptAt":"2026-08-06T09:00:00+00:00"}',
+                . '"hiddenAt":null,"isViewed":false,"viewedAt":null,'
+                . '"marks":{"favoritedAt":null,"keptAt":"2026-08-06T09:00:00+00:00","likedAt":null},"labels":[]}',
                 $state->getEntry()->getGuidHash(),
             ),
             self::lines()->formatLine(EntryStateLine::fromState($state, 'https://one.example/rss', [])),
@@ -65,7 +65,7 @@ final class EntryStateLineTest extends KernelTestCase
         $line = self::lines()->requireLine(EntryStateLine::class, $decoded);
 
         self::assertStringContainsString('"likedAt":"2026-11-27T09:00:00+00:00"', $written);
-        self::assertEquals(new \DateTimeImmutable('2026-11-27T09:00:00Z'), $line->likedAt);
+        self::assertEquals(new \DateTimeImmutable('2026-11-27T09:00:00Z'), $line->marks->likedAt);
     }
 
     public function testAFavouritedAndKeptStateRoundTripsBothDates(): void
@@ -79,28 +79,37 @@ final class EntryStateLineTest extends KernelTestCase
         $decoded = json_decode($written, true, flags: JSON_THROW_ON_ERROR);
         $line = self::lines()->requireLine(EntryStateLine::class, $decoded);
 
-        self::assertEquals(new \DateTimeImmutable('2026-08-05T10:00:00Z'), $line->favoritedAt);
-        self::assertEquals(new \DateTimeImmutable('2026-08-06T09:00:00Z'), $line->keptAt);
+        self::assertEquals(new \DateTimeImmutable('2026-08-05T10:00:00Z'), $line->marks->favoritedAt);
+        self::assertEquals(new \DateTimeImmutable('2026-08-06T09:00:00Z'), $line->marks->keptAt);
         self::assertStringNotContainsString('isFavorite', $written);
-        self::assertStringNotContainsString('isKept', $written);
+        self::assertStringNotContainsString('legacy', $written);
     }
 
-    public function testALegacyFlagReadsAsAnUndatedMark(): void
+    public function testALegacyFlagReadsIntoTheMarks(): void
     {
         $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith(['isKept' => true]));
 
-        self::assertNotNull($line->favoritedAt);
-        self::assertTrue(EntryStateLine::isUndatedMark($line->favoritedAt));
-        self::assertNotNull($line->keptAt);
-        self::assertTrue(EntryStateLine::isUndatedMark($line->keptAt));
+        self::assertTrue($line->marks->legacyFavorite);
+        self::assertTrue($line->marks->legacyKept);
+        self::assertNull($line->marks->favoritedAt);
     }
 
     public function testAFalseLegacyFlagReadsAsNoMark(): void
     {
         $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith(['isFavorite' => false]));
 
-        self::assertNull($line->favoritedAt);
-        self::assertNull($line->keptAt);
+        self::assertFalse($line->marks->legacyFavorite);
+        self::assertFalse($line->marks->legacyKept);
+    }
+
+    public function testALineWithTheNestedMarksReadsThem(): void
+    {
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'marks' => ['favoritedAt' => '2026-08-05T10:00:00+00:00', 'keptAt' => null, 'likedAt' => null],
+        ]));
+
+        self::assertEquals(new \DateTimeImmutable('2026-08-05T10:00:00Z'), $line->marks->favoritedAt);
+        self::assertNull($line->marks->keptAt);
     }
 
     public function testANonBooleanLegacyFlagIsRefused(): void
@@ -117,12 +126,13 @@ final class EntryStateLineTest extends KernelTestCase
             'favoritedAt' => '2026-08-05T10:00:00+00:00',
         ]));
 
-        self::assertEquals(new \DateTimeImmutable('2026-08-05T10:00:00Z'), $line->favoritedAt);
+        self::assertEquals(new \DateTimeImmutable('2026-08-05T10:00:00Z'), $line->marks->favoritedAt);
+        self::assertTrue($line->marks->legacyFavorite);
     }
 
     public function testALineWrittenBeforeLikesHaveNoLikedAt(): void
     {
-        self::assertNull(self::lines()->requireLine(EntryStateLine::class, self::lineWith([]))->likedAt);
+        self::assertNull(self::lines()->requireLine(EntryStateLine::class, self::lineWith([]))->marks->likedAt);
     }
 
     public function testLineWithoutLabelsRestores(): void

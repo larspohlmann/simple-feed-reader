@@ -182,7 +182,8 @@ final class AccountBackupExporterTest extends DbTestCase
         self::assertSame('guid-1', $entriesPart[1]['guid']);
         self::assertSame(hash('sha256', 'guid-1'), $entriesPart[1]['guidHash']);
         self::assertSame('<p>body</p>', $entriesPart[1]['contentHtml']);
-        self::assertNotNull($entriesPart[2]['favoritedAt']);
+        self::assertIsArray($entriesPart[2]['marks']);
+        self::assertNotNull($entriesPart[2]['marks']['favoritedAt']);
         self::assertArrayNotHasKey('isFavorite', $entriesPart[2]);
         self::assertTrue($entriesPart[2]['isViewed']);
         self::assertSame(hash('sha256', 'guid-1'), $entriesPart[3]['guidHash']);

@@ -126,6 +126,10 @@ final readonly class BackupLineSerializer
             return InclusionSwitchWire::flattenSwitches($fields, $line->inclusions);
         }
 
+        if ($line instanceof EntryStateLine && \is_array($fields['marks'] ?? null)) {
+            unset($fields['marks']['legacyFavorite'], $fields['marks']['legacyKept']);
+        }
+
         return $fields;
     }
 

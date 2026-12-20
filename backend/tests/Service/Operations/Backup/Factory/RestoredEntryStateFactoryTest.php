@@ -7,6 +7,7 @@ namespace App\Tests\Service\Operations\Backup\Factory;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\User;
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Factory\RestoredEntryStateFactory;
 use PHPUnit\Framework\TestCase;
@@ -48,7 +49,7 @@ final class RestoredEntryStateFactoryTest extends TestCase
         self::assertEquals($keptAt, $state->getKeptAt());
     }
 
-    public function testAnUndatedMarkRestoresWithTheEntryPublishDate(): void
+    public function testALegacyFlagRestoresWithTheEntryPublishDate(): void
     {
         $entry = $this->entry();
 
@@ -140,10 +141,8 @@ final class RestoredEntryStateFactoryTest extends TestCase
             hiddenAt: null,
             isViewed: $viewed,
             viewedAt: $viewedAt,
-            likedAt: $likedAt,
+            marks: new BackedUpMarks($favoritedAt, $keptAt, $likedAt, $favorite, $kept),
             labels: [],
-            favoritedAt: $favoritedAt ?? ($favorite ? new \DateTimeImmutable('@0') : null),
-            keptAt: $keptAt ?? ($kept ? new \DateTimeImmutable('@0') : null),
         );
     }
 }
