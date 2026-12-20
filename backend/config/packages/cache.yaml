@@ -130,8 +130,8 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 86400
 
-            # What a Mastodon instance takes in a post, per instance host (#2475): limits change rarely, and an instance
-            # that cannot be asked holds the defaults for the hour too.
+            # What a Mastodon instance takes in a post, per instance host (#2475): limits change rarely. An answer that
+            # declared no limit (an instance that could not be asked) is not kept.
             social.mastodon_instance.cache:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 3600

@@ -141,6 +141,21 @@ final class MastodonComposerDefaultsTest extends TestCase
         );
     }
 
+    public function testAnInstanceTakingNoneOfOurImageTypesOffersNoMedia(): void
+    {
+        $http = new RoutedHttpClient([
+            self::INSTANCE => new MockResponse(json_encode(['configuration' => [
+                'media_attachments' => ['supported_mime_types' => ['video/mp4']],
+            ]], \JSON_THROW_ON_ERROR)),
+            self::OWN_ACCOUNT => new MockResponse('{}'),
+        ]);
+
+        $defaults = $this->defaults($http)
+            ->resolveDefaults(SocialAccounts::mastodon(), self::standalone(), self::noThreadStarter());
+
+        self::assertNull($defaults->media);
+    }
+
     public function testMastodonQuotesOfferNoMedia(): void
     {
         $quote = self::standalone()->withEmbed(new QuotedPostEmbedModel(self::post(new PostContextModel())));

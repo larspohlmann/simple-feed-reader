@@ -53,6 +53,7 @@ final readonly class MastodonComposerDefaults implements ComposerDefaultsInterfa
             $publication->embed instanceof LinkEmbedModel => $defaults
                 ->withMaxCharacters($defaults->maxCharacters - MastodonPostWriter::LINK_ROOM),
             $publication->embed instanceof QuotedPostEmbedModel => $defaults,
+            [] === $limits->media->mimeTypes => $defaults,
             default => $defaults->withMedia($limits->media),
         };
     }
