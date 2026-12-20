@@ -37,6 +37,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
 {
     public const int MAX_GRAPHEMES = 300;
     private const string QUOTE_EMBED = 'app.bsky.embed.record';
+    private const string VIDEO_EMBED = 'app.bsky.embed.video';
     private const string RECORD_WITH_MEDIA_EMBED = 'app.bsky.embed.recordWithMedia';
 
     public function __construct(
@@ -44,6 +45,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         private BlueskyFacets $facets,
         private BlueskyExternalEmbeds $externalEmbeds,
         private BlueskyImageEmbeds $imageEmbeds,
+        private BlueskyVideoUploads $videoUploads,
         private BlueskyPostKeys $postKeys,
         private BlueskyPublishedReplies $publishedReplies,
     ) {
@@ -163,11 +165,29 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
      */
     private function buildMediaEmbed(SocialAccount $account, array $media, ?PostEmbedModelInterface $embed): array
     {
-        $images = $this->imageEmbeds->prepareImages($account, $media);
+        $mediaEmbed = $media[0]->media->animated
+            ? $this->buildGifEmbed($account, $media[0])
+            : $this->imageEmbeds->prepareImages($account, $media);
 
         return $embed instanceof QuotedPostEmbedModel
-            ? ['$type' => self::RECORD_WITH_MEDIA_EMBED, 'record' => self::buildQuoteEmbed($embed), 'media' => $images]
-            : $images;
+            ? [
+                '$type' => self::RECORD_WITH_MEDIA_EMBED,
+                'record' => self::buildQuoteEmbed($embed),
+                'media' => $mediaEmbed,
+            ]
+            : $mediaEmbed;
+    }
+
+    /** @return array<string, mixed> */
+    private function buildGifEmbed(SocialAccount $account, MediaAttachmentModel $gif): array
+    {
+        return [
+            '$type' => self::VIDEO_EMBED,
+            'video' => $this->videoUploads->uploadGif($account, $gif),
+            'alt' => $gif->altText,
+            'aspectRatio' => ['width' => $gif->media->width, 'height' => $gif->media->height],
+            'presentation' => 'gif',
+        ];
     }
 
     /** @return array{'$type': string, record: array{uri: string, cid: ?string}} */

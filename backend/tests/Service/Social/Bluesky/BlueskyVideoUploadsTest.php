@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Social\Bluesky;
+
+use App\Entity\SocialAccount;
+use App\Service\Social\Bluesky\BlueskyVideoUploads;
+use App\Service\Social\Bluesky\Exception\BlueskyVideoLimitReachedException;
+use App\Service\Social\Bluesky\Exception\BlueskyVideoRefusedException;
+use App\Service\Social\Media\Exception\MediaStillProcessingException;
+use App\Service\Social\Media\Model\MediaType;
+use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Publishing\Model\MediaAttachmentModel;
+use App\Tests\Support\AssignsEntityIds;
+use App\Tests\Support\RoutedHttpClient;
+use App\Tests\Support\SocialApiWiring;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Response;
+
+final class BlueskyVideoUploadsTest extends TestCase
+{
+    use AssignsEntityIds;
+
+    private const string SERVICE_AUTH = 'GET https://pds.example.test/xrpc/com.atproto.server.getServiceAuth'
+        . '?aud=did:web:pds.example.test&lxm=com.atproto.repo.uploadBlob&exp=1797769800';
+    private const string VIDEO = 'https://video.bsky.app/xrpc/app.bsky.video.';
+    private const string START = 'POST ' . self::VIDEO . 'startUpload';
+    private const string FINISH = 'POST ' . self::VIDEO . 'finishUpload';
+    private const string STATUS = 'GET ' . self::VIDEO . 'getJobStatus?jobId=job-1';
+    private const array BLOB = ['$type' => 'blob', 'ref' => ['$link' => 'bafkrei-gif'], 'mimeType' => 'video/mp4'];
+
+    private MockClock $clock;
+
+    protected function setUp(): void
+    {
+        $this->clock = new MockClock('2026-12-20 12:00:00 UTC');
+    }
+
+    public function testAGifGoesThroughTheVideoServiceInParts(): void
+    {
+        $http = $this->videoService([self::completed()]);
+
+        $blob = $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+
+        self::assertSame(self::BLOB, $blob);
+        self::assertSame([
+            'POST https://pds.example.test/xrpc/com.atproto.server.createSession',
+            self::SERVICE_AUTH,
+            self::START,
+            'POST ' . self::VIDEO . 'uploadPart?jobId=job-1&partNumber=1',
+            'POST ' . self::VIDEO . 'uploadPart?jobId=job-1&partNumber=2',
+            self::FINISH,
+            self::STATUS,
+        ], $http->requestLines());
+        $requests = array_slice($http->requests, 2);
+        self::assertContains('Authorization: Bearer service-token', $requests[0]['headers']);
+        self::assertContains('Authorization: Bearer service-token', $requests[4]['headers']);
+        self::assertSame([
+            'sizeBytes' => 16,
+            'mimeType' => 'image/gif',
+            'name' => 'gif.gif',
+            'width' => 4,
+            'height' => 3,
+        ], json_decode($requests[0]['body'], true));
+        self::assertSame(['GIF89a0123', '456789'], [$requests[1]['body'], $requests[2]['body']]);
+        self::assertContains('Content-Type: application/octet-stream', $requests[1]['headers']);
+        self::assertSame(['jobId' => 'job-1'], json_decode($requests[3]['body'], true));
+    }
+
+    public function testTheJobIsPolledUntilItHasABlob(): void
+    {
+        $http = $this->videoService([self::processing(), self::processing(), self::completed()]);
+
+        $blob = $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+
+        self::assertSame(self::BLOB, $blob);
+        self::assertSame(3, $this->countRequests($http, self::STATUS));
+        self::assertSame(1_797_768_002, $this->clock->now()->getTimestamp());
+    }
+
+    public function testAlreadyExistsStillYieldsTheBlob(): void
+    {
+        $http = $this->videoService(
+            [self::completed()],
+            new MockResponse(
+                json_encode(['error' => 'already_exists', 'jobId' => 'job-1'], \JSON_THROW_ON_ERROR),
+                ['http_code' => Response::HTTP_CONFLICT],
+            ),
+        );
+
+        $blob = $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+
+        self::assertSame(self::BLOB, $blob);
+        self::assertSame(0, $this->countRequests($http, self::FINISH));
+        self::assertSame(1, $this->countRequests($http, self::STATUS));
+    }
+
+    public function testTheDailyLimitIsItsOwnProblem(): void
+    {
+        $http = $this->videoService([], new MockResponse(
+            json_encode(['error' => 'DailyLimitExceeded', 'message' => 'Too many'], \JSON_THROW_ON_ERROR),
+            ['http_code' => Response::HTTP_TOO_MANY_REQUESTS],
+        ));
+
+        $this->expectException(BlueskyVideoLimitReachedException::class);
+        $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+    }
+
+    public function testUploadForbiddenCarriesBlueskysMessage(): void
+    {
+        $http = $this->videoService([], new MockResponse(
+            json_encode(
+                ['error' => 'UploadForbidden', 'message' => 'Verify your email to upload videos.'],
+                \JSON_THROW_ON_ERROR,
+            ),
+            ['http_code' => Response::HTTP_FORBIDDEN],
+        ));
+
+        try {
+            $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+            self::fail('The upload must be refused.');
+        } catch (BlueskyVideoRefusedException $exception) {
+            self::assertSame('Verify your email to upload videos.', $exception->getMessage());
+        }
+    }
+
+    public function testAFailedJobIsRefused(): void
+    {
+        $failed = new MockResponse(json_encode(
+            ['jobStatus' => [
+                'jobId' => 'job-1',
+                'state' => 'JOB_STATE_FAILED',
+                'error' => 'VideoTooLong',
+                'message' => 'Too long',
+            ]],
+            \JSON_THROW_ON_ERROR,
+        ));
+
+        $this->expectException(BlueskyVideoRefusedException::class);
+        $this->expectExceptionMessage('Too long');
+        $this->uploads($this->videoService([$failed]))->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+    }
+
+    public function testARetryResumesTheJob(): void
+    {
+        $http = $this->videoService([...array_fill(0, 60, self::processing()), self::completed()]);
+        $uploads = $this->uploads($http);
+        $gif = self::gif('GIF89a0123456789');
+
+        try {
+            $uploads->uploadGif(self::account(), $gif);
+            self::fail('The job must still be processing.');
+        } catch (MediaStillProcessingException) {
+            self::assertSame(60, $this->countRequests($http, self::STATUS));
+            self::assertSame(1_797_768_059, $this->clock->now()->getTimestamp());
+        }
+
+        $blob = $uploads->uploadGif(self::account(), $gif);
+
+        self::assertSame(self::BLOB, $blob);
+        self::assertSame(1, $this->countRequests($http, self::START));
+        self::assertSame(61, $this->countRequests($http, self::STATUS));
+        self::assertSame(1, $this->countRequests($http, self::FINISH));
+        $uploads->uploadGif(self::account(), $gif);
+        self::assertSame(61, $this->countRequests($http, self::STATUS));
+    }
+
+    /**
+     * @param list<MockResponse> $statuses answered in turn to getJobStatus
+     * @param MockResponse|null $start answer to startUpload; a two-part job when null
+     */
+    private function videoService(array $statuses, ?MockResponse $start = null): RoutedHttpClient
+    {
+        $polled = 0;
+
+        return RoutedHttpClient::answering(
+            function (string $method, string $url) use ($statuses, $start, &$polled): MockResponse {
+                $line = $method . ' ' . $url;
+
+                return match (true) {
+                    str_ends_with($line, 'createSession') => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+                    str_contains($line, 'getServiceAuth') => self::json(['token' => 'service-token']),
+                    self::START === $line => $start ?? self::json(
+                        ['jobId' => 'job-1', 'partSizeBytes' => 10, 'partCount' => 2],
+                    ),
+                    str_contains($line, 'uploadPart') => self::json([]),
+                    self::FINISH === $line => self::json(['completedJobId' => 'job-1']),
+                    self::STATUS === $line => $statuses[$polled++] ?? self::processing(),
+                    default => self::fail('Unrouted request: ' . $line),
+                };
+            },
+        );
+    }
+
+    private function uploads(RoutedHttpClient $http): BlueskyVideoUploads
+    {
+        return SocialApiWiring::blueskyVideoUploads($http->client(), $this->clock, new ArrayAdapter());
+    }
+
+    private function countRequests(RoutedHttpClient $http, string $line): int
+    {
+        return \count(array_filter($http->requestLines(), static fn (string $candidate): bool => $candidate === $line));
+    }
+
+    private static function completed(): MockResponse
+    {
+        return self::json([
+            'jobStatus' => ['jobId' => 'job-1', 'state' => 'JOB_STATE_COMPLETED', 'blob' => self::BLOB],
+        ]);
+    }
+
+    private static function processing(): MockResponse
+    {
+        return self::json(['jobStatus' => ['jobId' => 'job-1', 'state' => 'JOB_STATE_PROCESSING']]);
+    }
+
+    /** @param array<string, mixed> $body */
+    private static function json(array $body): MockResponse
+    {
+        return new MockResponse(json_encode($body, \JSON_THROW_ON_ERROR));
+    }
+
+    private static function account(): SocialAccount
+    {
+        return self::withId(SocialApiWiring::blueskyAccount(), 7);
+    }
+
+    private static function gif(string $bytes): MediaAttachmentModel
+    {
+        return new MediaAttachmentModel(new StagedMediaModel(
+            'gif',
+            1,
+            MediaType::Image,
+            'image/gif',
+            $bytes,
+            4,
+            3,
+            true,
+            'data:image/jpeg;base64,',
+        ), 'A loop');
+    }
+}

@@ -30,6 +30,7 @@ use App\Service\Social\Bluesky\BlueskySessionOpener;
 use App\Service\Social\Bluesky\BlueskySessions;
 use App\Service\Social\Bluesky\BlueskyThreadReplies;
 use App\Service\Social\Bluesky\BlueskyTimelineSource;
+use App\Service\Social\Bluesky\BlueskyVideoUploads;
 use App\Service\Social\BlueskyPost\AppViewClient;
 use App\Service\Social\BlueskyPost\PostEmbedRenderer;
 use App\Service\Social\Lemmy\LemmyAccountApi;
@@ -46,12 +47,14 @@ use App\Service\Social\Mastodon\MastodonReplyParents;
 use App\Service\Social\Mastodon\MastodonSearchSource;
 use App\Service\Social\Mastodon\MastodonStatusLookup;
 use App\Service\Social\Mastodon\MastodonTimelineSource;
+use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Social\SearchAnswers;
 use App\Service\Social\Social\StoredCredential;
 use App\Service\Social\Social\TimelineRounds;
 use App\Service\Social\Social\TimelineSources;
 use League\CommonMark\CommonMarkConverter;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -64,6 +67,7 @@ final class SocialApiWiring
     public const string RSS_HOST = 'news.example';
 
     private const string BLUESKY_HOST = 'pds.example.test';
+    private const string VIDEO_HOST = 'video.bsky.app';
     private const string APP_VIEW_HOST = 'public.api.bsky.app';
     private const string MASTODON_HOST = 'mastodon.example';
     private const string OTHER_MASTODON_HOST = 'other.example';
@@ -78,12 +82,32 @@ final class SocialApiWiring
 
     public static function blueskySessions(HttpClientInterface $http, ?ArrayAdapter $cache = null): BlueskySessions
     {
-        $api = new BlueskyApiClient(FetchWiring::patientApiClient($http, self::guardFor(self::BLUESKY_HOST)));
+        $api = self::blueskyApi($http);
 
         return new BlueskySessions(
             $api,
             new BlueskySessionOpener($api, new StoredCredential(SocialAccounts::cipher())),
             self::blueskySessionCache($cache ?? new ArrayAdapter()),
+        );
+    }
+
+    public static function blueskyApi(HttpClientInterface $http): BlueskyApiClient
+    {
+        return new BlueskyApiClient(
+            FetchWiring::patientApiClient($http, self::guardFor(self::BLUESKY_HOST, self::VIDEO_HOST)),
+        );
+    }
+
+    public static function blueskyVideoUploads(
+        HttpClientInterface $http,
+        ClockInterface $clock,
+        ?ArrayAdapter $uploads = null,
+    ): BlueskyVideoUploads {
+        return new BlueskyVideoUploads(
+            self::blueskySessions($http),
+            self::blueskyApi($http),
+            new MediaUploadMemory($uploads ?? new ArrayAdapter()),
+            $clock,
         );
     }
 

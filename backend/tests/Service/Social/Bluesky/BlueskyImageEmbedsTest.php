@@ -45,28 +45,6 @@ final class BlueskyImageEmbedsTest extends TestCase
         self::assertSame(self::BLOB, $embed['images'][0]['image']);
     }
 
-    public function testAnAnimatedGifGoesOutUnfitted(): void
-    {
-        $fitter = $this->createMock(ImageFitterInterface::class);
-        $fitter->expects($this->never())->method('fitWithin');
-        $http = $this->uploading();
-        $gif = new MediaAttachmentModel(new StagedMediaModel(
-            'gif',
-            1,
-            MediaType::Image,
-            'image/gif',
-            'GIF89aframes',
-            4,
-            3,
-            true,
-            'data:image/jpeg;base64,',
-        ), '');
-
-        $this->embeds($http, $fitter)->prepareImages(self::withId(SocialApiWiring::blueskyAccount(), 7), [$gif]);
-
-        self::assertSame('GIF89aframes', $http->requests[1]['body']);
-    }
-
     public function testASecondPostWithTheSameImageUploadsItOnlyOnce(): void
     {
         $fitter = $this->createStub(ImageFitterInterface::class);

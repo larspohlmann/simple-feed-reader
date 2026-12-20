@@ -43,6 +43,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -758,6 +759,43 @@ final class BlueskyPostWriterTest extends TestCase
         self::assertSame('app.bsky.embed.images', $embed['media']['$type']);
     }
 
+    public function testAGifPostIsAVideoEmbedPresentedAsGif(): void
+    {
+        $http = $this->creatingWithVideo();
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            new PublicationModel(new PostDraftModel('Loop'))->withMedia([self::animatedGif('A loop')]),
+        );
+
+        self::assertSame([
+            '$type' => 'app.bsky.embed.video',
+            'video' => self::VIDEO_BLOB,
+            'alt' => 'A loop',
+            'aspectRatio' => ['width' => 4, 'height' => 3],
+            'presentation' => 'gif',
+        ], self::recordSent($http)['embed']);
+        self::assertNotContains(self::UPLOAD_BLOB, $http->requestLines());
+    }
+
+    public function testAQuoteWithAGifBecomesRecordWithMediaHoldingTheVideo(): void
+    {
+        $http = $this->creatingWithVideo();
+        $quoted = SocialPostModel::onBluesky(SocialApiWiring::blueskyAccount(), self::ROOT_URI, 'bafy-root');
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::quoting($quoted, new PostDraftModel('Both'))->withMedia([self::animatedGif('')]),
+        );
+
+        $embed = self::recordSent($http)['embed'];
+        self::assertIsArray($embed);
+        self::assertSame('app.bsky.embed.recordWithMedia', $embed['$type']);
+        self::assertIsArray($embed['media']);
+        self::assertSame('app.bsky.embed.video', $embed['media']['$type']);
+        self::assertSame('gif', $embed['media']['presentation']);
+    }
+
     public function testAnOversizedImageIsFittedUnderTwoMegabytes(): void
     {
         $http = $this->creatingWithUploads();
@@ -855,6 +893,47 @@ final class BlueskyPostWriterTest extends TestCase
         ]);
     }
 
+    private const array VIDEO_BLOB = [
+        '$type' => 'blob',
+        'ref' => ['$link' => 'bafkrei-gif'],
+        'mimeType' => 'video/mp4',
+    ];
+
+    private function creatingWithVideo(): RoutedHttpClient
+    {
+        $video = static fn (array $body): MockResponse => new MockResponse(json_encode($body, \JSON_THROW_ON_ERROR));
+
+        return RoutedHttpClient::answering(static fn (string $method, string $url): MockResponse => match (true) {
+            self::SESSION === $method . ' ' . $url => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            str_contains($url, 'getServiceAuth') => $video(['token' => 'service-token']),
+            str_contains($url, 'startUpload') => $video(
+                ['jobId' => 'job-1', 'partSizeBytes' => 100, 'partCount' => 1],
+            ),
+            str_contains($url, 'uploadPart') => $video([]),
+            str_contains($url, 'finishUpload') => $video(['completedJobId' => 'job-1']),
+            str_contains($url, 'getJobStatus') => $video(
+                ['jobStatus' => ['state' => 'JOB_STATE_COMPLETED', 'blob' => self::VIDEO_BLOB]],
+            ),
+            self::CREATE_RECORD === $method . ' ' . $url => self::created(),
+            default => self::fail('Unrouted request: ' . $method . ' ' . $url),
+        });
+    }
+
+    private static function animatedGif(string $altText): MediaAttachmentModel
+    {
+        return new MediaAttachmentModel(new StagedMediaModel(
+            'gif',
+            1,
+            MediaType::Image,
+            'image/gif',
+            'GIF89aframes',
+            4,
+            3,
+            true,
+            'data:image/jpeg;base64,',
+        ), $altText);
+    }
+
     private static function attachment(string $id, string $altText): MediaAttachmentModel
     {
         return new MediaAttachmentModel(new StagedMediaModel(
@@ -900,6 +979,7 @@ final class BlueskyPostWriterTest extends TestCase
                 $this->fitter,
                 new MediaUploadMemory(new ArrayAdapter()),
             ),
+            SocialApiWiring::blueskyVideoUploads($http->client(), new MockClock('2026-12-20 12:00:00')),
             SocialApiWiring::blueskyPostKeys($this->postKeyCache),
             SocialApiWiring::blueskyPublishedReplies($http->client(), $this->appView),
         );

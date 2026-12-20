@@ -6,6 +6,8 @@ namespace App\Tests\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ExceptionProblems\BlueskyProblems;
 use App\Service\Social\Bluesky\Exception\BlueskyProfileHiddenException;
+use App\Service\Social\Bluesky\Exception\BlueskyVideoLimitReachedException;
+use App\Service\Social\Bluesky\Exception\BlueskyVideoRefusedException;
 use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,6 +24,28 @@ final class BlueskyProblemsTest extends TestCase
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);
         self::assertSame('Profile hidden from logged-out readers', $resolved->problem->title);
         self::assertSame('Connect a Bluesky account.', $resolved->problem->detail);
+    }
+
+    public function testTheDailyVideoLimitIsATooManyRequestsProblem(): void
+    {
+        $resolved = SingleMapperCatalog::resolve(
+            new BlueskyProblems(),
+            new BlueskyVideoLimitReachedException('Bluesky takes no more videos today.'),
+        );
+        self::assertSame('bluesky_video_limit', $resolved->problem->type);
+        self::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $resolved->problem->status);
+        self::assertSame('Bluesky takes no more videos today.', $resolved->problem->detail);
+    }
+
+    public function testARefusedVideoCarriesBlueskysMessage(): void
+    {
+        $resolved = SingleMapperCatalog::resolve(
+            new BlueskyProblems(),
+            new BlueskyVideoRefusedException('Verify your email to upload videos.'),
+        );
+        self::assertSame('bluesky_video_refused', $resolved->problem->type);
+        self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);
+        self::assertSame('Verify your email to upload videos.', $resolved->problem->detail);
     }
 
     public function testAnotherExceptionBelongsToAnotherModule(): void
