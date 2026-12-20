@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release lets you attach images and animated GIFs to your Bluesky and Mastodon posts.
+
+**Images and GIFs in your posts.** Attach, drop or paste up to four images into a new post, reply or quote, each with its own alt text. An animated GIF goes out as a real GIF on both networks. Location and camera data are stripped first. Mastodon needs reconnecting with the new write:media permission.
+
+**A quieter sidebar.** A new switch in Preferences hides the unread numbers in the sidebar; the notification bells keep theirs.
+
 ## [v1.14.3] - 2026-12-19
 
 ## What's Changed
