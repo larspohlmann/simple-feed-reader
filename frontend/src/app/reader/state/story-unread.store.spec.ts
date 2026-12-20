@@ -34,6 +34,15 @@ describe('StoryUnreadStore (#3118)', () => {
     expect(store.countUnread(1)).toBe(1);
   });
 
+  it('a read made while the load was out survives an answer that does not list it', () => {
+    const load = store.beginLoad();
+    store.markEntriesRead([10]);
+    store.adopt(load, unread({ 1: [11] }));
+    store.adopt(store.beginLoad(), unread({ 1: [10, 11] }));
+
+    expect(store.countUnread(1)).toBe(1);
+  });
+
   it('an answer that covers other stories keeps a read their ids still list', () => {
     store.adopt(store.beginLoad(), unread({ 1: [10] }));
     store.markEntriesRead([10]);
