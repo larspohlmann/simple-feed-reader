@@ -4,31 +4,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { EVERY_RECOMMENDATION_CAPABILITY } from '../../../testing/recommendation-capabilities';
 import { profileRun, profileState } from '../../../testing/profile-settings';
 import { API_BASE_URL } from '../../core/api';
 import { ScopedAiFailure } from '../ai/ai-failure';
 import { AiConfig, AiSettingsService } from '../ai/ai-settings.service';
 import { RecommendationSettingsState } from '../recommendations/recommendation-settings.service';
 import { ForYouSectionComponent } from './for-you-section.component';
-
-const config = (over: Partial<AiConfig> = {}): AiConfig => ({
-  id: 1,
-  name: null,
-  baseUrl: 'https://api.example.test/v1',
-  apiKeyHint: '1234',
-  model: null,
-  kind: 'llm',
-  ready: false,
-  active: false,
-  suppressReasoning: true,
-  suppressionRefused: false,
-  batchConcurrency: 1,
-  slowModel: false,
-  maxBatchSize: null,
-  capabilities: EVERY_RECOMMENDATION_CAPABILITY,
-  ...over,
-});
+import { aiConfig } from '../../../testing/ai-config-testing';
 
 const RECOMMENDATIONS: RecommendationSettingsState = {
   guidancePrompt: null,
@@ -124,7 +106,7 @@ describe('ForYouSectionComponent', () => {
 
   it('shows the setup hint linking to AI while no active connection is ready, and fetches nothing', () => {
     const fixture = mount();
-    configs.set([config({ id: 1, active: true, ready: false })]);
+    configs.set([aiConfig({ id: 1, active: true, ready: false })]);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const hint = element.querySelector('.for-you-needs-connection') as HTMLElement;
@@ -177,7 +159,7 @@ describe('ForYouSectionComponent', () => {
     const fixture = mount();
     expect(fixture.nativeElement.querySelector('.guide')).toBeNull();
 
-    configs.set([config({ id: 1, active: true, ready: true })]);
+    configs.set([aiConfig({ id: 1, active: true, ready: true })]);
     fixture.detectChanges();
     flushReady();
     fixture.detectChanges();
@@ -192,11 +174,11 @@ describe('ForYouSectionComponent', () => {
 
   it('shows the recommendation settings card once the active config is ready, and not before', () => {
     const fixture = mount();
-    configs.set([config({ id: 1, active: true, ready: false })]);
+    configs.set([aiConfig({ id: 1, active: true, ready: false })]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-recommendation-settings-card')).toBeNull();
 
-    configs.set([config({ id: 1, active: true, ready: true, model: 'gpt-4o' })]);
+    configs.set([aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' })]);
     fixture.detectChanges();
     flushReady();
     fixture.detectChanges();
@@ -206,7 +188,7 @@ describe('ForYouSectionComponent', () => {
 
   it('shows the profile group before the For You card', () => {
     const fixture = mount();
-    configs.set([config({ id: 1, active: true, ready: true })]);
+    configs.set([aiConfig({ id: 1, active: true, ready: true })]);
     fixture.detectChanges();
     flushReady();
     fixture.detectChanges();
@@ -219,7 +201,7 @@ describe('ForYouSectionComponent', () => {
 
   it('renders the diagnostics group after the For You card', () => {
     const fixture = mount();
-    configs.set([config({ id: 1, active: true, ready: true })]);
+    configs.set([aiConfig({ id: 1, active: true, ready: true })]);
     fixture.detectChanges();
     flushReady();
     fixture.detectChanges();

@@ -12,12 +12,12 @@
   }
 </ng-template>
 
-<ng-template #entry let-s>
+<ng-template #entry let-section>
   <li>
-    <a [routerLink]="'/settings/' + s.path" routerLinkActive="active">
-      <app-icon [name]="s.icon" size="sm" />
-      <span class="label">{{ s.labelKey | transloco }}</span>
-      @if (badges().get(s.path); as entryBadge) {
+    <a [routerLink]="'/settings/' + section.path" routerLinkActive="active">
+      <app-icon [name]="section.icon" size="sm" />
+      <span class="label">{{ section.labelKey | transloco }}</span>
+      @if (badges().get(section.path); as entryBadge) {
         <ng-container *ngTemplateOutlet="badge; context: { $implicit: entryBadge }" />
       }
       <app-icon class="chev" name="chevron_right" size="sm" />
@@ -27,30 +27,30 @@
 
 <nav [class]="variant()" [attr.aria-label]="'settings.title' | transloco">
   <ul>
-    @for (s of pinned; track s.path) {
-      <ng-container *ngTemplateOutlet="entry; context: { $implicit: s }" />
+    @for (section of pinned; track section.path) {
+      <ng-container *ngTemplateOutlet="entry; context: { $implicit: section }" />
     }
   </ul>
-  @for (g of groups(); track g.id) {
+  @for (group of groups(); track group.id) {
     <button
       type="button"
       class="group-head"
-      [attr.aria-expanded]="g.toggle.expanded()"
-      [attr.aria-controls]="'settings-group-' + variant() + '-' + g.id"
-      (click)="g.toggle.toggle()"
+      [attr.aria-expanded]="group.toggle.expanded()"
+      [attr.aria-controls]="'settings-group-' + variant() + '-' + group.id"
+      (click)="group.toggle.toggle()"
     >
-      <span class="label">{{ g.labelKey | transloco }}</span>
-      @if (!g.toggle.expanded()) {
-        @for (groupBadge of g.badges; track $index) {
+      <span class="label">{{ group.labelKey | transloco }}</span>
+      @if (!group.toggle.expanded()) {
+        @for (groupBadge of group.badges; track $index) {
           <ng-container *ngTemplateOutlet="badge; context: { $implicit: groupBadge }" />
         }
       }
       <app-icon class="expand" name="expand_more" size="sm" />
     </button>
-    @if (g.toggle.expanded()) {
-      <ul [id]="'settings-group-' + variant() + '-' + g.id">
-        @for (s of g.sections; track s.path) {
-          <ng-container *ngTemplateOutlet="entry; context: { $implicit: s }" />
+    @if (group.toggle.expanded()) {
+      <ul [id]="'settings-group-' + variant() + '-' + group.id">
+        @for (section of group.sections; track section.path) {
+          <ng-container *ngTemplateOutlet="entry; context: { $implicit: section }" />
         }
       </ul>
     }

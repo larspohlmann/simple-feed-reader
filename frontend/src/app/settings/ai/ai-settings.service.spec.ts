@@ -16,27 +16,10 @@ import {
 } from '../../core/summary-availability.service';
 import { EVERY_RECOMMENDATION_CAPABILITY } from '../../../testing/recommendation-capabilities';
 import { API_BASE_URL } from '../../core/api';
-import { AiConfig, AiConfigList, AiModel, AiSettingsService } from './ai-settings.service';
+import { AiConfigList, AiModel, AiSettingsService } from './ai-settings.service';
+import { aiConfig } from '../../../testing/ai-config-testing';
 
 const base = 'https://api.test';
-
-const config = (over: Partial<AiConfig> = {}): AiConfig => ({
-  id: 1,
-  name: null,
-  baseUrl: 'https://api.example.test/v1',
-  apiKeyHint: '1234',
-  model: null,
-  kind: 'llm',
-  ready: false,
-  active: false,
-  suppressReasoning: true,
-  suppressionRefused: false,
-  batchConcurrency: 1,
-  slowModel: false,
-  maxBatchSize: null,
-  capabilities: EVERY_RECOMMENDATION_CAPABILITY,
-  ...over,
-});
 
 const offered = (id: string): AiModel => ({
   id,
@@ -80,7 +63,10 @@ describe('AiSettingsService', () => {
     expect(request.request.method).toBe('GET');
 
     const list: AiConfigList = {
-      configs: [config({ id: 1 }), config({ id: 2, active: true, ready: true, model: 'gpt-4o' })],
+      configs: [
+        aiConfig({ id: 1 }),
+        aiConfig({ id: 2, active: true, ready: true, model: 'gpt-4o' }),
+      ],
       activeId: 2,
       defaultMaxBatchSize: 140,
     };
@@ -100,7 +86,7 @@ describe('AiSettingsService', () => {
     };
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
-      configs: [config({ id: 1, active: true, ready: true, model: 'gpt-4o', capabilities })],
+      configs: [aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o', capabilities })],
       activeId: 1,
       defaultMaxBatchSize: 140,
     });
@@ -115,7 +101,7 @@ describe('AiSettingsService', () => {
     service.load();
     ctrl
       .expectOne(`${base}/api/me/ai`)
-      .flush({ configs: [config()], activeId: null, defaultMaxBatchSize: 100 });
+      .flush({ configs: [aiConfig()], activeId: null, defaultMaxBatchSize: 100 });
 
     expect(availability.ready()).toBe(false);
     expect(availability.model()).toBeNull();
@@ -132,11 +118,11 @@ describe('AiSettingsService', () => {
     });
 
     request.flush({
-      ...config({ id: 7, name: 'My provider' }),
+      ...aiConfig({ id: 7, name: 'My provider' }),
       models: [offered('gpt-4o'), offered('gpt-4o-mini')],
     });
 
-    expect(service.configs()).toEqual([config({ id: 7, name: 'My provider' })]);
+    expect(service.configs()).toEqual([aiConfig({ id: 7, name: 'My provider' })]);
     expect(service.models()).toEqual([offered('gpt-4o'), offered('gpt-4o-mini')]);
     expect(service.choosingModelFor()).toBe(7);
   });
@@ -146,14 +132,14 @@ describe('AiSettingsService', () => {
   it('does not change availability when a second, non-active config is added', () => {
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
-      configs: [config({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
+      configs: [aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
       activeId: 1,
     });
 
     service.add({ name: null, baseUrl: 'https://other.test/v1', apiKey: 'sk-other' }, jest.fn());
     ctrl
       .expectOne(`${base}/api/me/ai/configs`)
-      .flush({ ...config({ id: 2 }), models: [offered('claude')] });
+      .flush({ ...aiConfig({ id: 2 }), models: [offered('claude')] });
 
     expect(availability.ready()).toBe(true);
     expect(availability.model()).toBe('gpt-4o');
@@ -173,17 +159,17 @@ describe('AiSettingsService', () => {
 
   it('chooses a model and upserts the returned configuration', () => {
     service.load();
-    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [config({ id: 5 })], activeId: null });
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig({ id: 5 })], activeId: null });
 
     service.chooseModel(5, 'gpt-4o');
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/5/model`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ model: 'gpt-4o' });
 
-    request.flush(config({ id: 5, model: 'gpt-4o', ready: true, active: true }));
+    request.flush(aiConfig({ id: 5, model: 'gpt-4o', ready: true, active: true }));
 
     expect(service.configs()).toEqual([
-      config({ id: 5, model: 'gpt-4o', ready: true, active: true }),
+      aiConfig({ id: 5, model: 'gpt-4o', ready: true, active: true }),
     ]);
     expect(service.activeId()).toBe(5);
     expect(availability.ready()).toBe(true);
@@ -192,53 +178,53 @@ describe('AiSettingsService', () => {
 
   it('renames a configuration in place', () => {
     service.load();
-    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [config({ id: 5 })], activeId: null });
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig({ id: 5 })], activeId: null });
 
     service.rename(5, 'New name');
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/5/name`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ name: 'New name' });
 
-    request.flush(config({ id: 5, name: 'New name' }));
+    request.flush(aiConfig({ id: 5, name: 'New name' }));
 
-    expect(service.configs()).toEqual([config({ id: 5, name: 'New name' })]);
+    expect(service.configs()).toEqual([aiConfig({ id: 5, name: 'New name' })]);
   });
 
   it('sets the reasoning preference in place', () => {
     service.load();
-    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [config({ id: 5 })], activeId: null });
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig({ id: 5 })], activeId: null });
 
     service.setReasoning(5, false);
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/5/reasoning`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ suppressReasoning: false });
-    request.flush(config({ id: 5, suppressReasoning: false }));
+    request.flush(aiConfig({ id: 5, suppressReasoning: false }));
 
     expect(service.configs()[0].suppressReasoning).toBe(false);
   });
 
   it('sets the slow-model preference in place', () => {
     service.load();
-    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [config({ id: 5 })], activeId: null });
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig({ id: 5 })], activeId: null });
 
     service.setSlowModel(5, true);
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/5/slow-model`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ slowModel: true });
-    request.flush(config({ id: 5, slowModel: true }));
+    request.flush(aiConfig({ id: 5, slowModel: true }));
 
     expect(service.configs()[0].slowModel).toBe(true);
   });
 
   it('sets the batch cap in place', () => {
     service.load();
-    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [config({ id: 5 })], activeId: null });
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig({ id: 5 })], activeId: null });
 
     service.setMaxBatchSize(5, 30);
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/5/max-batch-size`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ maxBatchSize: 30 });
-    request.flush(config({ id: 5, maxBatchSize: 30 }));
+    request.flush(aiConfig({ id: 5, maxBatchSize: 30 }));
 
     expect(service.configs()[0].maxBatchSize).toBe(30);
   });
@@ -246,14 +232,14 @@ describe('AiSettingsService', () => {
   it('clears the batch cap by sending null', () => {
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
-      configs: [config({ id: 5, maxBatchSize: 30 })],
+      configs: [aiConfig({ id: 5, maxBatchSize: 30 })],
       activeId: null,
     });
 
     service.setMaxBatchSize(5, null);
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/5/max-batch-size`);
     expect(request.request.body).toEqual({ maxBatchSize: null });
-    request.flush(config({ id: 5, maxBatchSize: null }));
+    request.flush(aiConfig({ id: 5, maxBatchSize: null }));
 
     expect(service.configs()[0].maxBatchSize).toBeNull();
   });
@@ -263,7 +249,7 @@ describe('AiSettingsService', () => {
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/7/batch-concurrency`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ batchConcurrency: 3 });
-    request.flush(config({ id: 7, batchConcurrency: 3 }));
+    request.flush(aiConfig({ id: 7, batchConcurrency: 3 }));
 
     expect(service.configs().find((each) => each.id === 7)?.batchConcurrency).toBe(3);
   });
@@ -276,7 +262,7 @@ describe('AiSettingsService', () => {
 
     ctrl
       .expectOne(`${base}/api/me/ai/configs/7/batch-concurrency`)
-      .flush(config({ id: 7, batchConcurrency: 3 }));
+      .flush(aiConfig({ id: 7, batchConcurrency: 3 }));
     expect(service.savedConcurrencyId()).toBe(7);
 
     jest.advanceTimersByTime(2500);
@@ -290,7 +276,7 @@ describe('AiSettingsService', () => {
     service.setBatchConcurrency(7, 3);
     ctrl
       .expectOne(`${base}/api/me/ai/configs/7/batch-concurrency`)
-      .flush(config({ id: 7, batchConcurrency: 3 }));
+      .flush(aiConfig({ id: 7, batchConcurrency: 3 }));
     expect(service.savedConcurrencyId()).toBe(7);
 
     // Row 8 saves at t=2000, well before row 7's timer would fire. Its own
@@ -299,7 +285,7 @@ describe('AiSettingsService', () => {
     service.setBatchConcurrency(8, 2);
     ctrl
       .expectOne(`${base}/api/me/ai/configs/8/batch-concurrency`)
-      .flush(config({ id: 8, batchConcurrency: 2 }));
+      .flush(aiConfig({ id: 8, batchConcurrency: 2 }));
     expect(service.savedConcurrencyId()).toBe(8);
 
     // t=2500: row 7's original timer would fire here if it survived —
@@ -325,8 +311,8 @@ describe('AiSettingsService', () => {
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
       configs: [
-        config({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
-        config({ id: 2, ready: true, model: 'claude' }),
+        aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
+        aiConfig({ id: 2, ready: true, model: 'claude' }),
       ],
       activeId: 1,
     });
@@ -336,11 +322,11 @@ describe('AiSettingsService', () => {
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({});
 
-    request.flush(config({ id: 2, active: true, ready: true, model: 'claude' }));
+    request.flush(aiConfig({ id: 2, active: true, ready: true, model: 'claude' }));
 
     expect(service.configs()).toEqual([
-      config({ id: 1, active: false, ready: true, model: 'gpt-4o' }),
-      config({ id: 2, active: true, ready: true, model: 'claude' }),
+      aiConfig({ id: 1, active: false, ready: true, model: 'gpt-4o' }),
+      aiConfig({ id: 2, active: true, ready: true, model: 'claude' }),
     ]);
     expect(service.activeId()).toBe(2);
     expect(availability.model()).toBe('claude');
@@ -348,14 +334,14 @@ describe('AiSettingsService', () => {
 
   it('duplicates a configuration and adds the copy to the list', () => {
     service.configs.set([
-      config({ id: 1, name: 'Work OpenAI', active: true, ready: true, model: 'gpt-4o' }),
+      aiConfig({ id: 1, name: 'Work OpenAI', active: true, ready: true, model: 'gpt-4o' }),
     ]);
 
     service.duplicate(1);
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`);
     expect(request.request.method).toBe('POST');
 
-    request.flush(config({ id: 2, name: 'Copy of Work OpenAI' }));
+    request.flush(aiConfig({ id: 2, name: 'Copy of Work OpenAI' }));
 
     expect(service.configs().map((each) => each.id)).toEqual([1, 2]);
     expect(service.configs()[1].name).toBe('Copy of Work OpenAI');
@@ -365,7 +351,7 @@ describe('AiSettingsService', () => {
   it('drops a configuration and resets availability when the active one is removed', () => {
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
-      configs: [config({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
+      configs: [aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
       activeId: 1,
     });
 
@@ -393,7 +379,7 @@ describe('AiSettingsService', () => {
     summaryAvailability.apply({ available: true, model: 'gpt-4o' });
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
-      configs: [config({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
+      configs: [aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
       activeId: 1,
     });
 
@@ -413,8 +399,8 @@ describe('AiSettingsService', () => {
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
       configs: [
-        config({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
-        config({ id: 2, ready: true, model: 'claude' }),
+        aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
+        aiConfig({ id: 2, ready: true, model: 'claude' }),
       ],
       activeId: 1,
     });
@@ -425,7 +411,7 @@ describe('AiSettingsService', () => {
       .flush(null, { status: 204, statusText: 'No Content' });
 
     expect(service.configs()).toEqual([
-      config({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
+      aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
     ]);
     expect(service.activeId()).toBe(1);
     expect(availability.ready()).toBe(true);
@@ -494,7 +480,7 @@ describe('AiSettingsService', () => {
 
     ctrl
       .expectOne(`${base}/api/me/ai/configs`)
-      .flush({ ...config({ id: 4 }), models: [offered('gpt-4o')] });
+      .flush({ ...aiConfig({ id: 4 }), models: [offered('gpt-4o')] });
 
     expect(onAdded).toHaveBeenCalledTimes(1);
     expect(service.failure()).toBeNull();
@@ -502,7 +488,7 @@ describe('AiSettingsService', () => {
 
   it('scopes a failed row write to that row', () => {
     service.load();
-    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [config({ id: 9 })], activeId: null });
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig({ id: 9 })], activeId: null });
 
     service.loadModels(9);
     reject(ctrl.expectOne(`${base}/api/me/ai/configs/9/models`), {
@@ -530,6 +516,6 @@ describe('AiSettingsService', () => {
 
     service.activate(3);
     expect(service.failure()).toBeNull();
-    ctrl.expectOne(`${base}/api/me/ai/configs/3/active`).flush(config({ id: 3, active: true }));
+    ctrl.expectOne(`${base}/api/me/ai/configs/3/active`).flush(aiConfig({ id: 3, active: true }));
   });
 });

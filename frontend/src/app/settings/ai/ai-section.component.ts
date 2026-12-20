@@ -153,7 +153,7 @@ export class AiSectionComponent {
    *  address gates the button. */
   readonly canAdd = computed(() => this.newBaseUrl().trim().length > 0 && !this.ai.busy());
 
-  readonly activeConfig = computed(() => this.ai.configs().find((config) => config.active));
+  readonly activeConfig = this.ai.activeConfig;
 
   readonly activeReady = this.ai.activeReady;
   readonly activeModel = computed(() => this.activeConfig()?.model ?? null);

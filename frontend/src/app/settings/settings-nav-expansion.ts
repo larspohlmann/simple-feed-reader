@@ -5,16 +5,14 @@ import { COLLAPSIBLE_SETTINGS_GROUPS, CollapsibleSettingsGroup } from './setting
 /** Held at the root so the rail and the hub, both mounted on a phone-width /settings, agree. */
 @Injectable({ providedIn: 'root' })
 export class SettingsNavExpansion {
-  private readonly toggles = new Map<CollapsibleSettingsGroup, PersistedToggle>(
+  private readonly toggles = Object.fromEntries(
     COLLAPSIBLE_SETTINGS_GROUPS.map((group) => [
       group,
       persistedToggle(() => `sfr.settings.nav.${group}.collapsed`, 'collapsed'),
     ]),
-  );
+  ) as Readonly<Record<CollapsibleSettingsGroup, PersistedToggle>>;
 
   toggleFor(group: CollapsibleSettingsGroup): PersistedToggle {
-    const toggle = this.toggles.get(group);
-    if (toggle === undefined) throw new Error(`No settings group ${group}`);
-    return toggle;
+    return this.toggles[group];
   }
 }

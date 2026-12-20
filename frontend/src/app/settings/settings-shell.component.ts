@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { filter, map } from 'rxjs';
 import { ReaderLocationService } from '../core/auth/reader-location.service';
 import { injectOffline } from '../offline/connectivity.service';
 import { LayoutService } from '../reader/layout.service';
@@ -11,6 +9,7 @@ import { DEFAULT_TRENDING_WINDOW } from '../reader/trending/trending-window';
 import { IconComponent } from '../shared/icon/icon.component';
 import { SettingsNavComponent } from './settings-nav.component';
 import { SettingsSection, findSectionForUrl } from './settings-sections';
+import { injectSettingsUrl } from './settings-url';
 
 const OFFLINE_READER_URL = '/?view=kept';
 
@@ -30,13 +29,7 @@ export class SettingsShellComponent {
   private readonly router = inject(Router);
   private readonly offline = injectOffline();
 
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly url = injectSettingsUrl();
 
   private readonly section = computed<SettingsSection | null>(() => findSectionForUrl(this.url()));
 

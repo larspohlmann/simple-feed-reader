@@ -89,12 +89,9 @@ export class AiSettingsService {
   private readonly summaryAvailability = inject(SummaryAvailabilityService);
 
   readonly configs = signal<readonly AiConfig[]>([]);
-  readonly activeReady = computed(
-    () => this.configs().find((config) => config.active)?.ready ?? false,
-  );
-  readonly activeId = computed<number | null>(
-    () => this.configs().find((each) => each.active)?.id ?? null,
-  );
+  readonly activeConfig = computed(() => this.configs().find((config) => config.active));
+  readonly activeReady = computed(() => this.activeConfig()?.ready ?? false);
+  readonly activeId = computed<number | null>(() => this.activeConfig()?.id ?? null);
   readonly models = signal<readonly AiModel[]>([]);
   /** The default batch-cap the backend reports, shown as the empty field's
    *  placeholder. Null until the list has loaded. */

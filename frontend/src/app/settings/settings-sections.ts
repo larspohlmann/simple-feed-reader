@@ -23,12 +23,7 @@ export interface SettingsSection {
  *  means one entry here plus one route in settings.routes.ts — the shell stays
  *  untouched (#180's extensibility criterion). */
 export const SETTINGS_SECTIONS = [
-  {
-    path: 'preferences',
-    icon: 'tune',
-    labelKey: 'settings.preferences',
-    group: 'pinned',
-  },
+  { path: 'preferences', icon: 'tune', labelKey: 'settings.preferences', group: 'pinned' },
   {
     path: 'organise',
     icon: 'rss_feed',
@@ -56,18 +51,8 @@ export const SETTINGS_SECTIONS = [
     group: 'feeds',
     wide: true,
   },
-  {
-    path: 'import',
-    icon: 'import_export',
-    labelKey: 'settings.opml.title',
-    group: 'feeds',
-  },
-  {
-    path: 'send-to-reader',
-    icon: 'send',
-    labelKey: 'settings.sendToReader.title',
-    group: 'feeds',
-  },
+  { path: 'import', icon: 'import_export', labelKey: 'settings.opml.title', group: 'feeds' },
+  { path: 'send-to-reader', icon: 'send', labelKey: 'settings.sendToReader.title', group: 'feeds' },
   {
     path: 'your-stream',
     icon: 'stream',
@@ -80,48 +65,13 @@ export const SETTINGS_SECTIONS = [
     labelKey: 'settings.forYou.title',
     group: 'recommendations',
   },
-  {
-    path: 'offline',
-    icon: 'cloud_off',
-    labelKey: 'settings.offline.title',
-    group: 'configure',
-  },
-  {
-    path: 'social',
-    icon: 'forum',
-    labelKey: 'settings.social.title',
-    group: 'configure',
-  },
-  {
-    path: 'email',
-    icon: 'mail',
-    labelKey: 'settings.email.title',
-    group: 'configure',
-  },
-  {
-    path: 'ai',
-    icon: 'smart_toy',
-    labelKey: 'settings.ai.title',
-    group: 'configure',
-  },
-  {
-    path: 'account',
-    icon: 'person',
-    labelKey: 'settings.account.title',
-    group: 'info',
-  },
-  {
-    path: 'statistics',
-    icon: 'insights',
-    labelKey: 'settings.statistics.title',
-    group: 'info',
-  },
-  {
-    path: 'credits',
-    icon: 'license',
-    labelKey: 'settings.credits.title',
-    group: 'info',
-  },
+  { path: 'offline', icon: 'cloud_off', labelKey: 'settings.offline.title', group: 'configure' },
+  { path: 'social', icon: 'forum', labelKey: 'settings.social.title', group: 'configure' },
+  { path: 'email', icon: 'mail', labelKey: 'settings.email.title', group: 'configure' },
+  { path: 'ai', icon: 'smart_toy', labelKey: 'settings.ai.title', group: 'configure' },
+  { path: 'account', icon: 'person', labelKey: 'settings.account.title', group: 'info' },
+  { path: 'statistics', icon: 'insights', labelKey: 'settings.statistics.title', group: 'info' },
+  { path: 'credits', icon: 'license', labelKey: 'settings.credits.title', group: 'info' },
   { path: 'admin/users', icon: 'shield_person', labelKey: 'admin.title', group: 'admin' },
   {
     path: 'admin/catalog',
@@ -148,6 +98,10 @@ export const SETTINGS_SECTIONS = [
   { path: 'admin/tasks', icon: 'stacks', labelKey: 'settings.tasks.title', group: 'admin' },
   { path: 'admin/about', icon: 'info', labelKey: 'settings.about.title', group: 'admin' },
 ] as const satisfies readonly SettingsSection[];
+
+export const PINNED_SETTINGS_SECTIONS = SETTINGS_SECTIONS.filter(
+  (section) => section.group === 'pinned',
+);
 
 /** The path of a section that exists. A typo in a caller is a compile error,
  *  not a settings area that throws on load. */

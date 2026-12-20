@@ -8,10 +8,8 @@ import {
   untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { filter, map } from 'rxjs';
 import { AuthService } from '../core/auth/auth.service';
 import { PersistedToggle } from '../core/preferences/persisted-toggle';
 import { VersionService } from '../core/version.service';
@@ -22,11 +20,13 @@ import { SettingsNavExpansion } from './settings-nav-expansion';
 import {
   COLLAPSIBLE_SETTINGS_GROUPS,
   CollapsibleSettingsGroup,
+  PINNED_SETTINGS_SECTIONS,
   SETTINGS_SECTIONS,
   SettingsSection,
   SettingsSectionPath,
   findSectionForUrl,
 } from './settings-sections';
+import { injectSettingsUrl } from './settings-url';
 
 type NavBadge =
   | { readonly kind: 'count'; readonly count: number; readonly labelKey: string }
@@ -62,15 +62,7 @@ export class SettingsNavComponent {
   private readonly latestVersion = computed(() => this.versions.latest()?.version ?? '');
 
   private readonly expansion = inject(SettingsNavExpansion);
-  private readonly router = inject(Router);
-
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly url = injectSettingsUrl();
 
   readonly badges = computed<ReadonlyMap<SettingsSectionPath, NavBadge>>(() => {
     const badges = new Map<SettingsSectionPath, NavBadge>();
@@ -94,7 +86,7 @@ export class SettingsNavComponent {
     return badges;
   });
 
-  readonly pinned = SETTINGS_SECTIONS.filter((section) => section.group === 'pinned');
+  readonly pinned = PINNED_SETTINGS_SECTIONS;
 
   readonly groups = computed<readonly NavGroup[]>(() => {
     const visible = this.auth.isAdmin()
