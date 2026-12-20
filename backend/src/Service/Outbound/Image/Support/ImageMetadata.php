@@ -20,22 +20,9 @@ final class ImageMetadata
     private const int WEBP_FLAGS_OFFSET = 8;
     private const int WEBP_METADATA_FLAGS = 0x0C;
 
-    private const int GIF_HEADER_LENGTH = 13;
-    private const int GIF_SCREEN_FLAGS_OFFSET = 10;
-    private const int GIF_EXTENSION_INTRODUCER = 0x21;
-    private const int GIF_COMMENT_LABEL = 0xFE;
-    private const int GIF_APPLICATION_LABEL = 0xFF;
-    private const int GIF_IMAGE_DESCRIPTOR = 0x2C;
-    private const int GIF_TRAILER = 0x3B;
-    private const int GIF_EXTENSION_HEADER_LENGTH = 2;
-    private const int GIF_DESCRIPTOR_LENGTH = 10;
-    private const int GIF_DESCRIPTOR_FLAGS_OFFSET = 9;
     private const int GIF_APPLICATION_ID_OFFSET = 3;
     private const int GIF_APPLICATION_ID_LENGTH = 11;
     private const string GIF_ANIMATION_LOOP = 'NETSCAPE2.0';
-    private const int GIF_COLOR_TABLE_PRESENT = 0x80;
-    private const int GIF_COLOR_TABLE_SIZE_MASK = 0x07;
-    private const int GIF_COLOR_TABLE_ENTRY_BYTES = 3;
 
     private function __construct()
     {
@@ -129,83 +116,38 @@ final class ImageMetadata
 
     private static function stripGif(string $bytes): ?string
     {
-        if (!str_starts_with($bytes, 'GIF8') || \strlen($bytes) < self::GIF_HEADER_LENGTH) {
+        if (!str_starts_with($bytes, 'GIF8')) {
             return null;
         }
-        $position = self::GIF_HEADER_LENGTH + self::colorTableLength(\ord($bytes[self::GIF_SCREEN_FLAGS_OFFSET]));
-        $kept = substr($bytes, 0, $position);
-        $length = \strlen($bytes);
-
-        while ($position < $length) {
-            $block = \ord($bytes[$position]);
-            if (self::GIF_TRAILER === $block) {
-                return $kept . substr($bytes, $position);
+        $blocks = GifBlocks::split($bytes);
+        $last = $blocks[\count($blocks) - 1];
+        if (GifBlocks::TRAILER !== $last['kind'] || $last['end'] > \strlen($bytes)) {
+            return null;
+        }
+        $kept = '';
+        foreach ($blocks as $block) {
+            if (!self::isGifMetadata($bytes, $block)) {
+                $kept .= substr($bytes, $block['start'], $block['end'] - $block['start']);
             }
-            $end = match ($block) {
-                self::GIF_EXTENSION_INTRODUCER => self::skipSubBlocks(
-                    $bytes,
-                    $position + self::GIF_EXTENSION_HEADER_LENGTH,
-                ),
-                self::GIF_IMAGE_DESCRIPTOR => self::findImageEnd($bytes, $position),
-                default => null,
-            };
-            if (null === $end) {
-                return null;
-            }
-            if (!self::isGifMetadata($bytes, $position)) {
-                $kept .= substr($bytes, $position, $end - $position);
-            }
-            $position = $end;
         }
 
-        return null;
+        return $kept . substr($bytes, $last['end']);
     }
 
-    private static function isGifMetadata(string $bytes, int $position): bool
+    /** @param array{kind: int, start: int, end: int} $block */
+    private static function isGifMetadata(string $bytes, array $block): bool
     {
-        if (self::GIF_EXTENSION_INTRODUCER !== \ord($bytes[$position])) {
+        if (GifBlocks::EXTENSION_INTRODUCER !== $block['kind']) {
             return false;
         }
-        $label = \ord($bytes[$position + 1] ?? "\0");
-        if (self::GIF_COMMENT_LABEL === $label) {
+        $label = \ord($bytes[$block['start'] + 1] ?? "\0");
+        if (GifBlocks::COMMENT_LABEL === $label) {
             return true;
         }
+        $idStart = $block['start'] + self::GIF_APPLICATION_ID_OFFSET;
+        $applicationId = substr($bytes, $idStart, self::GIF_APPLICATION_ID_LENGTH);
 
-        $applicationId = substr($bytes, $position + self::GIF_APPLICATION_ID_OFFSET, self::GIF_APPLICATION_ID_LENGTH);
-
-        return self::GIF_APPLICATION_LABEL === $label && self::GIF_ANIMATION_LOOP !== $applicationId;
-    }
-
-    private static function findImageEnd(string $bytes, int $position): ?int
-    {
-        if (!isset($bytes[$position + self::GIF_DESCRIPTOR_FLAGS_OFFSET])) {
-            return null;
-        }
-        $flags = \ord($bytes[$position + self::GIF_DESCRIPTOR_FLAGS_OFFSET]);
-        $dataStart = $position + self::GIF_DESCRIPTOR_LENGTH + self::colorTableLength($flags);
-
-        return self::skipSubBlocks($bytes, $dataStart + 1);
-    }
-
-    private static function skipSubBlocks(string $bytes, int $position): ?int
-    {
-        $length = \strlen($bytes);
-        while ($position < $length) {
-            $size = \ord($bytes[$position]);
-            $position += $size + 1;
-            if (0 === $size) {
-                return $position <= $length ? $position : null;
-            }
-        }
-
-        return null;
-    }
-
-    private static function colorTableLength(int $flags): int
-    {
-        return ($flags & self::GIF_COLOR_TABLE_PRESENT) === 0
-            ? 0
-            : self::GIF_COLOR_TABLE_ENTRY_BYTES * (2 ** (($flags & self::GIF_COLOR_TABLE_SIZE_MASK) + 1));
+        return GifBlocks::APPLICATION_LABEL === $label && self::GIF_ANIMATION_LOOP !== $applicationId;
     }
 
     private static function readBigEndian(string $bytes, int $position): int
