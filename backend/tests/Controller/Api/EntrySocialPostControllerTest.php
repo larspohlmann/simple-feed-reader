@@ -997,7 +997,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         return sprintf('/api/entries/%d/social/quotes', $entryId);
     }
 
-    /** @param array<string, string> $body */
+    /** @param array<string, mixed> $body */
     private function send(KernelBrowser $client, string $method, string $path, array $body): void
     {
         $client->request(
