@@ -1,4 +1,5 @@
 @use '../../../theme/glass-rim';
+@use '../../../theme/media-badge';
 @use 'composer-notes' as notes;
 
 :host {
@@ -46,12 +47,9 @@
   inset-block-end: var(--space-1);
   inset-inline-start: var(--space-1);
   padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--media-scrim);
-  color: var(--on-media-scrim);
-  font-size: var(--fs-xs);
-  font-weight: 600;
   line-height: 1.4;
+
+  @include media-badge.media-badge;
 }
 
 .details {

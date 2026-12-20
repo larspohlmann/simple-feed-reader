@@ -194,6 +194,7 @@ describe('ComposerAttachments', () => {
     expect(answer.observed).toBe(false);
     expect(attachments.items()).toEqual([]);
   });
+
   it('an animated gif cannot join other images', () => {
     api.stageFile
       .mockReturnValueOnce(of(staged('a')))
@@ -222,5 +223,18 @@ describe('ComposerAttachments', () => {
       status: 'failed',
       error: 'An animated GIF is attached, so no other image can join it.',
     });
+  });
+
+  it('retry ignores an attachment a conflict refused', () => {
+    api.stageFile
+      .mockReturnValueOnce(of(staged('a')))
+      .mockReturnValueOnce(of({ ...staged('g'), animated: true }));
+    attachments.addFiles([file('a'), file('g')], 4);
+    const refused = attachments.items()[1];
+
+    attachments.retry(refused.key);
+
+    expect(api.stageFile).toHaveBeenCalledTimes(2);
+    expect(attachments.items()[1]).toMatchObject({ status: 'failed', error: refused.error });
   });
 });

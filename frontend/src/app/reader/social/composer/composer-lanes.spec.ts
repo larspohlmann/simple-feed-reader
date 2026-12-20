@@ -224,7 +224,7 @@ describe('ComposerLanes', () => {
     [
       429,
       'bluesky_video_limit',
-      'Bluesky takes no more video uploads for now, a daily limit. Try again later.',
+      'Bluesky takes no more video uploads for now because of its daily limit. Try again later.',
     ],
     [422, 'bluesky_video_refused', 'Verify your email first.'],
   ])('a send failing with %s %s reads as a lane message', (status, type, message) => {
