@@ -1,12 +1,5 @@
 <!-- The form wraps the panel so the footer's Send submits it, as in passkey-name-dialog. -->
-<form
-  (submit)="send($event)"
-  (dragenter)="intake.enterDrag($event)"
-  (dragover)="intake.overDrag($event)"
-  (dragleave)="intake.leaveDrag()"
-  (drop)="intake.dropFiles($event)"
-  cdkTrapFocus
->
+<form (submit)="send($event)" cdkTrapFocus>
   <app-overlay-panel fillOnMobile [heading]="heading().key | transloco: heading().params">
     @if (lanes.showsPills()) {
       <app-network-pills

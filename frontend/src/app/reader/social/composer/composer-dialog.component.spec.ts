@@ -1628,7 +1628,7 @@ describe('ComposerDialogComponent', () => {
       return event;
     };
     const drop = (fixture: ReturnType<typeof mount>, files: File[]) => {
-      const event = new Event('drop', { cancelable: true });
+      const event = new Event('drop', { bubbles: true, cancelable: true });
       Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } });
       element(fixture).querySelector('form')!.dispatchEvent(event);
       fixture.detectChanges();
@@ -1667,14 +1667,16 @@ describe('ComposerDialogComponent', () => {
     it('shows an overlay while files are dragged over the dialog', () => {
       withMedia();
       const fixture = mount();
-      const enter = new Event('dragenter', { cancelable: true });
+      const enter = new Event('dragenter', { bubbles: true, cancelable: true });
       Object.defineProperty(enter, 'dataTransfer', { value: { types: ['Files'] } });
 
       element(fixture).querySelector('form')!.dispatchEvent(enter);
       fixture.detectChanges();
       expect(element(fixture).querySelector('.drop-overlay')).not.toBeNull();
 
-      element(fixture).querySelector('form')!.dispatchEvent(new Event('dragleave'));
+      element(fixture)
+        .querySelector('form')!
+        .dispatchEvent(new Event('dragleave', { bubbles: true }));
       fixture.detectChanges();
       expect(element(fixture).querySelector('.drop-overlay')).toBeNull();
     });
@@ -1877,10 +1879,10 @@ describe('ComposerDialogComponent', () => {
     it('a file drop no lane takes is held, so the page never opens the file', () => {
       const fixture = mount();
 
-      const event = new Event('drop', { cancelable: true });
+      const event = new Event('drop', { bubbles: true, cancelable: true });
       Object.defineProperty(event, 'dataTransfer', { value: { files: [png()], types: ['Files'] } });
       element(fixture).querySelector('form')!.dispatchEvent(event);
-      const over = new Event('dragover', { cancelable: true });
+      const over = new Event('dragover', { bubbles: true, cancelable: true });
       Object.defineProperty(over, 'dataTransfer', {
         value: { types: ['Files'], dropEffect: 'copy' },
       });
@@ -1891,6 +1893,34 @@ describe('ComposerDialogComponent', () => {
       expect(mediaApi.stageFile).not.toHaveBeenCalled();
     });
 
+    it('a file dropped beside the dialog is taken while it is open, and left alone once it closes', () => {
+      withMedia();
+      mediaApi.stageFile.mockReturnValue(of(staged('one')));
+      const fixture = mount();
+      const dropOnPage = () => {
+        const event = new Event('drop', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'dataTransfer', {
+          value: { files: [png()], types: ['Files'] },
+        });
+        document.body.dispatchEvent(event);
+        fixture.detectChanges();
+        return event;
+      };
+      const enter = new Event('dragenter', { bubbles: true, cancelable: true });
+      Object.defineProperty(enter, 'dataTransfer', { value: { types: ['Files'] } });
+      document.body.dispatchEvent(enter);
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('.drop-overlay')).not.toBeNull();
+
+      expect(dropOnPage().defaultPrevented).toBe(true);
+      expect(mediaApi.stageFile).toHaveBeenCalledTimes(1);
+      expect(element(fixture).querySelector('.drop-overlay')).toBeNull();
+
+      fixture.destroy();
+      expect(dropOnPage().defaultPrevented).toBe(false);
+      expect(mediaApi.stageFile).toHaveBeenCalledTimes(1);
+    });
+
     it('a file dropped while sending is held and not attached', () => {
       withMedia();
       api.send.mockReturnValue(new Subject<PublishedPostDto>());
@@ -1898,7 +1928,7 @@ describe('ComposerDialogComponent', () => {
       type(fixture, 'Hello');
       submit(fixture);
 
-      const event = new Event('drop', { cancelable: true });
+      const event = new Event('drop', { bubbles: true, cancelable: true });
       Object.defineProperty(event, 'dataTransfer', { value: { files: [png()], types: ['Files'] } });
       element(fixture).querySelector('form')!.dispatchEvent(event);
 
