@@ -69,8 +69,8 @@ enum EntryListSort
     }
 
     /**
-     * The row's instant for this sort, which becomes the next cursor. A null viewedAt, sharedAt, favoritedAt, keptAt or
-     * latestLikeAt means the projection and the view's filter disagree: a fault, never a case to paper over.
+     * The row's instant for this sort, which becomes the next cursor. A null instant means the projection and the
+     * view's filter disagree: a fault, never a case to paper over.
      */
     public function requireInstant(EntryListRow $row): \DateTimeImmutable
     {

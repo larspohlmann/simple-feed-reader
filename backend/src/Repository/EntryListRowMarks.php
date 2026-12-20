@@ -17,7 +17,7 @@ final readonly class EntryListRowMarks
         public bool $isLiked,
         public ?\DateTimeImmutable $viewedAt,
         public ?\DateTimeImmutable $sharedAt,
-        public ?\DateTimeImmutable $latestLikeAt = null,
+        public ?\DateTimeImmutable $latestLikeAt,
     ) {
     }
 

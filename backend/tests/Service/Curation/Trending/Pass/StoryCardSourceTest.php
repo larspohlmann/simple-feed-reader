@@ -32,6 +32,7 @@ final class StoryCardSourceTest extends DbTestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
         );
@@ -77,6 +78,7 @@ final class StoryCardSourceTest extends DbTestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
         );

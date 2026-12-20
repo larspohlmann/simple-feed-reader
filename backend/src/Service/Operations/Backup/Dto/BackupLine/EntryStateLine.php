@@ -66,6 +66,23 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
      */
     public static function resolveWire(array $decoded): array
     {
+        $decoded = self::nestLegacyMarks($decoded);
+        if (null === ($decoded['labels'] ?? null)) {
+            unset($decoded['labels']);
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @return array<string, mixed>
+     *
+     * @throws InvalidBackupException
+     */
+    private static function nestLegacyMarks(array $decoded): array
+    {
         $marks = \is_array($decoded['marks'] ?? null) ? $decoded['marks'] : [];
         foreach (['favoritedAt', 'keptAt', 'likedAt'] as $date) {
             if (\array_key_exists($date, $decoded)) {
@@ -81,9 +98,6 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
             unset($decoded[$flag]);
         }
         $decoded['marks'] = $marks;
-        if (null === ($decoded['labels'] ?? null)) {
-            unset($decoded['labels']);
-        }
 
         return $decoded;
     }

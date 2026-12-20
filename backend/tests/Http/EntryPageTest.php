@@ -285,6 +285,7 @@ final class EntryPageTest extends TestCase
                 isLiked: false,
                 viewedAt: $viewedAt,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             markedReadUntil: null,
         );

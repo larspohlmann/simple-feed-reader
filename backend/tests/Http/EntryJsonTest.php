@@ -696,6 +696,7 @@ final class EntryJsonTest extends TestCase
                 isLiked: true,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
         );
@@ -716,6 +717,7 @@ final class EntryJsonTest extends TestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
         );
@@ -739,6 +741,7 @@ final class EntryJsonTest extends TestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
             enrichment: new EntryListRowEnrichment(
@@ -1185,6 +1188,7 @@ final class EntryJsonTest extends TestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
             enrichment: $enrichment,

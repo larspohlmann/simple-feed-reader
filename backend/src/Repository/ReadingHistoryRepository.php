@@ -186,11 +186,7 @@ final readonly class ReadingHistoryRepository
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'copy',
                 'liking.canonicalItem',
-                self::buildCopyStateCondition(
-                    'copy',
-                    static fn (string $state): string => "$state.favoritedAt IS NOT NULL",
-                )
-                    . ' OR ' . EntryShareDql::buildSharedCondition('copy'),
+                self::buildFavoritedOrSharedCopyCondition(),
             ))
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'lowerCopy',
@@ -211,11 +207,7 @@ final readonly class ReadingHistoryRepository
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'copy',
                 'e.canonicalItem',
-                self::buildCopyStateCondition(
-                    'copy',
-                    static fn (string $state): string => "$state.favoritedAt IS NOT NULL",
-                )
-                    . ' OR ' . EntryShareDql::buildSharedCondition('copy'),
+                self::buildFavoritedOrSharedCopyCondition(),
             ))
             ->orderBy('es.likedAt', 'DESC')
             ->addOrderBy('e.id', 'DESC');
@@ -267,6 +259,14 @@ final readonly class ReadingHistoryRepository
             $itemExpression,
             $copyCondition,
         );
+    }
+
+    private static function buildFavoritedOrSharedCopyCondition(): string
+    {
+        return self::buildCopyStateCondition(
+            'copy',
+            static fn (string $state): string => "$state.favoritedAt IS NOT NULL",
+        ) . ' OR ' . EntryShareDql::buildSharedCondition('copy');
     }
 
     /** @param \Closure(string): string $stateCondition takes the state's alias */

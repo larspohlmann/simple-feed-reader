@@ -133,6 +133,7 @@ final class SearchPageTest extends TestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             markedReadUntil: null,
         );

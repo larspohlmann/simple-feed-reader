@@ -111,6 +111,7 @@ final class SavedBlueskyPostInteractionTest extends DbTestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
         );
