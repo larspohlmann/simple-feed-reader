@@ -45,6 +45,8 @@ done
 # the calm filter, 4 sources on the lead, a synopsis on those four) the list is too thin to show. A rebuild runs
 # on the worker's schedule and titles follow within five minutes;
 # `docker compose exec php bin/console app:trending:rebuild --user=<id> day` builds at once.
+# When the day's news is too grim to clear the floor, TRENDING_WINDOW=week shoots (and checks) the
+# week window instead; give it to setup, status, the shots and tour.mjs alike.
 node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs
 node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs status
 node --env-file=.env.screenshots scripts/screenshots/shots.mjs trending

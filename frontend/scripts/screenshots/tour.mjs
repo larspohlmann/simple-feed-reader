@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  apiGet,
   articles,
   BASE,
   isCalmEntry,
@@ -29,7 +30,7 @@ import {
   signIn,
   stubAiryStyle,
 } from './lib.mjs';
-import { BELOW_FLOOR } from './trending-feeds.mjs';
+import { BELOW_FLOOR, TRENDING_WINDOW } from './trending-feeds.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(process.env.TOUR_OUT ?? join(HERE, '..', '..', '..', 'docs', 'homepage'));
@@ -501,6 +502,15 @@ const SCENES = [
   ['theme', themeScene],
 ];
 
+// The app keeps the Trending window per account on the device; the storage state carries it.
+async function rememberTrendingWindow(page) {
+  const { id } = await apiGet(page, '/api/me');
+  await page.evaluate(
+    ([key, window]) => localStorage.setItem(key, window),
+    [`sfr.user.${id}.trending-window`, TRENDING_WINDOW],
+  );
+}
+
 // Signs in and finds the readable articles once, off camera; neither depends on the theme.
 async function prepare(browser) {
   const session = await browser.newContext(TOUR_PHONE);
@@ -508,6 +518,7 @@ async function prepare(browser) {
   await leaveOutDistressingNews(session, { arrange: withMixedSources });
   const page = await session.newPage();
   await signIn(page);
+  await rememberTrendingWindow(page);
   const readable = await warmReadableTitles(page);
   const videoPost = (await findVideoPosts(page)).find(isCalmEntry);
   if (!videoPost) throw new Error('No followed account has posted a video lately');

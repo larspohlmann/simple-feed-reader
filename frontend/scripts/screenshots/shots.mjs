@@ -22,6 +22,7 @@ import {
   signIn,
   stubPreferences,
 } from './lib.mjs';
+import { TRENDING_WINDOW } from './trending-feeds.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DOCS = join(HERE, '..', '..', '..', 'docs', 'screenshots');
@@ -323,7 +324,7 @@ async function lemmyCommentVotes(page) {
   return { ...clip, y: clip.y + CLIP_PADDING, height: clip.height - CLIP_PADDING };
 }
 async function openLeadStory(page) {
-  const { stories } = await apiGet(page, '/api/trending?window=day');
+  const { stories } = await apiGet(page, `/api/trending?window=${TRENDING_WINDOW}`);
   if (stories.length === 0) throw new Error('Trending has no story to open');
   await page.goto(`${BASE}/trending/stories/${stories[0].id}`);
   await settle(page, 2500);
@@ -604,9 +605,12 @@ const SETS = {
   },
   // Shot with the Trending feeds borrowed (trending-setup.mjs); they crowd every other list.
   trending: [
-    desktop('trending-light', '/?view=trending&window=day', magazine),
-    desktop('story-light', '/?view=trending&window=day', { ...magazine, before: openLeadStory }),
-    phone('mobile-trending-light', '/?view=trending&window=day', magazine),
+    desktop('trending-light', `/?view=trending&window=${TRENDING_WINDOW}`, magazine),
+    desktop('story-light', `/?view=trending&window=${TRENDING_WINDOW}`, {
+      ...magazine,
+      before: openLeadStory,
+    }),
+    phone('mobile-trending-light', `/?view=trending&window=${TRENDING_WINDOW}`, magazine),
   ],
   social: [
     desktop('settings-social-light', '/settings/social'),
