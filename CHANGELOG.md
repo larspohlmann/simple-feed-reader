@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.15.0] - 2026-12-20
+
 ### Highlights
 
 This release lets you attach images and animated GIFs to your Bluesky and Mastodon posts.
@@ -17,6 +19,21 @@ This release lets you attach images and animated GIFs to your Bluesky and Mastod
 **Images and GIFs in your posts.** Attach, drop or paste up to four images into a new post, reply or quote, each with its own alt text. An animated GIF goes out as a real GIF on both networks. Location and camera data are stripped first. Mastodon needs reconnecting with the new write:media permission.
 
 **A quieter sidebar.** A new switch in Preferences hides the unread numbers in the sidebar; the notification bells keep theirs.
+
+## What's Changed
+* Settings: hide the unread counts in the sidebar by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3109
+* test(#3110): read the network head's visible count in the e2e specs by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3112
+* fix(#3113): post links show short and muted in the list by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3115
+* Pin Saved articles to the top of the Feeds section and explain it by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3117
+* Split the sidebar tag tree into its own component (#3116) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3119
+* Trending story: one unread count for sidebar, card and header by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3120
+* Images in new social posts: attach, drop and paste (part of #2475) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3121
+* Animated GIFs in new social posts (closes #2475) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3122
+* docs(#3124): highlights for v1.15.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3125
+* Retake the screenshots and tour videos (closes #3123) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3126
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.14.3...v1.15.0
 
 ## [v1.14.3] - 2026-12-19
 
