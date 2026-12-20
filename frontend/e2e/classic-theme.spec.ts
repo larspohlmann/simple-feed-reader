@@ -460,6 +460,10 @@ test.describe('switching and signing out', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme-name', 'classic');
     expect(patches).toEqual([{ theme: 'classic' }]);
 
+    await page
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('button', { name: 'Info' })
+      .click();
     await page.getByRole('link', { name: 'Account' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
