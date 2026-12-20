@@ -101,7 +101,8 @@ The homepage's phone tour (`docs/homepage/tour-*`) is recorded by `tour.mjs`, bo
 run; it borrows and returns the podcasts and the Trending feeds itself, and waits until Trending
 is above its floor. Its video scene needs a followed account that has posted a video without a link. The demo
 keeps Merrymac Farm Sanctuary on Bluesky for that, through every teardown; run `social-setup.mjs`
-first all the same, as other hosts' videos may refuse a headless browser (sfba.social does):
+first all the same, as other hosts' videos may refuse a headless browser (sfba.social does).
+`TOUR_VIDEO='title words'` picks the post; otherwise the newest one plays:
 
 ```bash
 node --env-file=.env.screenshots scripts/screenshots/tour.mjs          # or: … tour.mjs light

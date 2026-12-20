@@ -520,7 +520,9 @@ async function prepare(browser) {
   await signIn(page);
   await rememberTrendingWindow(page);
   const readable = await warmReadableTitles(page);
-  const videoPost = (await findVideoPosts(page)).find(isCalmEntry);
+  const videoPost = (await findVideoPosts(page))
+    .filter(isCalmEntry)
+    .find((post) => post.title.includes(process.env.TOUR_VIDEO ?? ''));
   if (!videoPost) throw new Error('No followed account has posted a video lately');
   console.log(`  video post: ${videoPost.source} — ${videoPost.title.slice(0, 70)}`);
   const storageState = await session.storageState();
