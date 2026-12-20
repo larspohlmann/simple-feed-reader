@@ -110,9 +110,9 @@ Expected: FAIL, classes missing.
 - Produces:
   - `enum MediaType: string { case Image = 'image'; }` (video joins in #3111)
   - `StagedMediaModel(string $id, int $ownerId, MediaType $type, string $mimeType, string $bytes, int $width, int $height, bool $animated, string $preview)` — `$preview` a `data:image/jpeg;base64,…` URI; `toCacheEntry()`/`fromCacheEntry()` if the pool needs a plain array.
-  - `StagedMediaStore::store(StagedMediaModel $media): void`, `StagedMediaStore::requireOwned(int $ownerId, string $id): StagedMediaModel` (throws `StagedMediaNotFoundException` for an unknown, expired or foreign id).
+  - `StagedMediaStore::saveMedia(StagedMediaModel $media): void`, `StagedMediaStore::requireOwned(int $ownerId, string $id): StagedMediaModel` (throws `StagedMediaNotFoundException` for an unknown, expired or foreign id).
   - `MediaStaging::stageBytes(User $user, string $bytes): StagedMediaModel`, `MediaStaging::stageUrl(User $user, string $url): StagedMediaModel`.
-  - Constants on `MediaStaging`: `MAX_BYTES = 20_000_000`, `MAX_PIXELS = 50_000_000`, `PREVIEW_WIDTH = 200`, `ACCEPTED_TYPES`.
+  - Constants on `MediaStaging`: `MAX_BYTES = 20_000_000`, `MAX_PIXELS = 24_000_000`, `PREVIEW_WIDTH = 200`, `ACCEPTED_TYPES`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -125,7 +125,7 @@ public function testTheTypeComesFromTheBytesNotFromAClaim(): void
 // PNG bytes → mimeType 'image/png'; random bytes → MediaTypeUnsupportedException; AVIF/HEIC → MediaTypeUnsupportedException
 
 public function testOverTwentyMegabytesIsRefused(): void          // MediaTooLargeException
-public function testOverFiftyMegapixelsIsRefusedBeforeDecoding(): void // header-only bomb fixture → MediaTooLargeException
+public function testOverTwentyFourMegapixelsIsRefusedBeforeDecoding(): void // header-only bomb fixture → MediaTooLargeException
 public function testAnAnimatedGifIsRefusedUntilGifsArrive(): void  // MediaTypeUnsupportedException (lifted in Task 13)
 
 public function testAUrlIsFetchedThroughTheGuardedDownloader(): void
@@ -152,9 +152,9 @@ public function testAnUnknownIdReadsAsAbsent(): void
 
 **Interfaces:**
 - Consumes: Task 2 `MediaStaging`.
-- Produces: two routes on one path, chosen by `Content-Type`:
-  - `api_social_media_bytes` — `POST /api/social/media`, `condition: "request.headers.get('Content-Type') matches '#^image/#'"`, body `$request->getContent()`.
-  - `api_social_media_url` — `POST /api/social/media`, `#[MapRequestPayload] StageMediaUrlRequest` (`#[Assert\NotBlank] #[Assert\Url] string $url`).
+- Produces: two routes on two paths:
+  - `api_social_media_bytes` — `POST /api/social/media`, the raw image bytes as the body (`Content-Type: image/*`), read with `$request->getContent()`.
+  - `api_social_media_url` — `POST /api/social/media/url`, JSON `{url}` through `#[MapRequestPayload] StageMediaUrlRequest` (`#[Assert\NotBlank] #[Assert\Url] string $url`).
   - Both `201` with `StagedMediaJson::from(StagedMediaModel)`: `{id, mediaType, mimeType, width, height, animated, preview}`.
   - Problems: `MediaTooLargeException` → `social_media_too_large` 413; `MediaTypeUnsupportedException` → `social_media_unsupported` 415; `NotAnImageUrlException` → `social_media_not_an_image` 422; `StagedMediaNotFoundException` → `staged_media_not_found` 404 (all `MessageProblem`).
 
@@ -202,7 +202,7 @@ public function testUploadsAreRateLimited(): void             // the 61st within
 
 **Interfaces:**
 - Produces:
-  - `MediaLimitsModel(int $maxAttachments, list<string> $mimeTypes, int $maxBytes, ?int $maxPixels, ?int $maxAltText, bool $takesAnimatedGif)`; `requireAllows(list<MediaAttachmentModel> $media): void` throws `SocialMediaRefusedException` (too many, a type not taken, alt text over `$maxAltText`, an animated GIF when `!$takesAnimatedGif`); `capsFor(): ImageCapsModel`.
+  - `MediaLimitsModel(int $maxAttachments, list<string> $mimeTypes, int $maxBytes, ?int $maxPixels, ?int $maxAltText, bool $takesAnimatedGif)`; `assertAllowsMedia(list<MediaAttachmentModel> $media): void` throws `SocialMediaRefusedException` (too many, a type not taken, alt text over `$maxAltText`, an animated GIF when `!$takesAnimatedGif`); `toImageCaps(): ImageCapsModel`.
   - `MastodonInstanceLimitsModel(int $maxCharacters, MediaLimitsModel $media)`; `MastodonInstanceConfigurationInterface::readLimits(SocialAccount $account): MastodonInstanceLimitsModel` — never fails, falls back per Global Constraints; `findMaxCharacters` semantics of the old class (null = instance did not say) kept as `?int $declaredMaxCharacters` on the model for the writer's guard.
   - Cache key per instance host (`$account->getServiceUrl()`), lifetime 3600; decorator registered with `#[AsDecorator]`.
   - `ComposerContextJson` `media`: `null | {maxAttachments, mimeTypes, maxBytes, maxPixels, maxAltText, takesAnimatedGif}`.
@@ -275,7 +275,7 @@ public function testLemmyRefusesMedia(): void                 // SocialMediaRefu
 - Test: `backend/tests/Service/Social/Media/MediaUploadMemoryTest.php`
 
 **Interfaces:**
-- Produces: `MediaUploadMemory::ensureUploaded(SocialAccount $account, StagedMediaModel $media, \Closure $upload): array` — `$upload(): array<string, mixed>` runs only when no reference is remembered for `account id + staged id`; the reference (Bluesky blob JSON, `['id' => mastodonMediaId]`) is returned and kept 24 h; a thrown upload remembers nothing.
+- Produces: `MediaUploadMemory::ensureUploaded(SocialAccount $account, string $uploadKey, \Closure $upload, int $keepSeconds): array` — `$upload(): array<string, mixed>` runs only when no reference is remembered for `account id + MediaAttachmentModel::uploadKey()` (staged id and alt text); `forget()` drops one once a Mastodon status holds it; the reference (Bluesky blob JSON, `['id' => mastodonMediaId]`) is returned and kept 24 h; a thrown upload remembers nothing.
 
 - [ ] **Step 1: Failing tests** — `testASecondCallReusesTheReference()` (closure counter = 1), `testAFailedUploadIsTriedAgain()`, `testAnotherAccountUploadsItsOwn()`.
 - [ ] **Step 2–4:** run FAIL, implement, run PASS; cs + stan.
@@ -290,7 +290,7 @@ public function testLemmyRefusesMedia(): void                 // SocialMediaRefu
 
 **Interfaces:**
 - Consumes: Tasks 1, 5, 6, 7; `BlueskySessions::uploadAs`.
-- Produces: `BlueskyImageEmbeds::prepareImages(SocialAccount $account, list<MediaAttachmentModel> $media): array` → `['$type' => 'app.bsky.embed.images', 'images' => [['image' => blob, 'alt' => alt, 'aspectRatio' => ['width' => w, 'height' => h]], …]]`. Each image `fitWithin($bytes, $limits->capsFor())` then `uploadAs(…, '/xrpc/com.atproto.repo.uploadBlob', $fitted, mime of the fitted bytes)` inside `MediaUploadMemory::ensureUploaded`. With a quote: `['$type' => 'app.bsky.embed.recordWithMedia', 'record' => ['$type' => 'app.bsky.embed.record', 'record' => strongRef], 'media' => images]`.
+- Produces: `BlueskyImageEmbeds::prepareImages(SocialAccount $account, list<MediaAttachmentModel> $media): array` → `['$type' => 'app.bsky.embed.images', 'images' => [['image' => blob, 'alt' => alt, 'aspectRatio' => ['width' => w, 'height' => h]], …]]`. Each image `fitWithin($bytes, $limits->toImageCaps())` then `uploadAs(…, '/xrpc/com.atproto.repo.uploadBlob', $fitted, mime of the fitted bytes)` inside `MediaUploadMemory::ensureUploaded`. With a quote: `['$type' => 'app.bsky.embed.recordWithMedia', 'record' => ['$type' => 'app.bsky.embed.record', 'record' => strongRef], 'media' => images]`.
 
 - [ ] **Step 1: Failing tests**
 
@@ -381,7 +381,7 @@ Starts after PR 1 merges: a new branch `feature/2475-animated-gifs` from a fresh
 ### Task 12: Staging takes animated GIFs; the only-attachment rule
 
 **Files:**
-- Modify: `MediaStaging` (accept animated GIF, `animated: true`), `MediaLimitsModel::requireAllows` (an animated GIF beside anything → `SocialMediaRefusedException`), Bluesky and Mastodon defaults `takesAnimatedGif: true`, `ImageFitterInterface` users (an animated GIF is never fitted: over the byte cap → `SocialMediaRefusedException`)
+- Modify: `MediaStaging` (accept animated GIF, `animated: true`), `MediaLimitsModel::assertAllowsMedia` (an animated GIF beside anything → `SocialMediaRefusedException`), Bluesky and Mastodon defaults `takesAnimatedGif: true`, `ImageFitterInterface` users (an animated GIF is never fitted: over the byte cap → `SocialMediaRefusedException`)
 - Test: the Task 2 animated case flips to staged; `MediaLimitsModelTest`
 
 - [ ] **Step 1: Failing tests** — `testAnAnimatedGifIsStagedAsAnimated()`, `testAnAnimatedGifBesideAnImageIsRefused()`, `testAnAnimatedGifOverTheCapIsRefusedNotShrunk()`.

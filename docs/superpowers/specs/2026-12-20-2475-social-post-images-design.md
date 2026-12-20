@@ -46,7 +46,7 @@ networks' own apps let them.
 | Q13 | One cached Mastodon instance-configuration reader serves both the character and the media limits. |
 | Q14 | The composer allows the largest limit among active lanes; an over-limit lane warns like the length counter. |
 | Q15 | `MediaAttachmentModel` carries a media type; only images accepted now. |
-| Q17 | Staged media is owner-bound, 24 h, 20 MB and 50 MP max, type by magic bytes, own rate limiter. |
+| Q17 | Staged media is owner-bound, 24 h, 20 MB and 24 MP max, type by magic bytes, own rate limiter. |
 | Q18 | Only a paste whose whole text is one URL is checked. |
 | Q19 | The per-network upload reference is cached per account and staged media. |
 | Q20 | The staging response carries a small preview data URI. |
@@ -63,12 +63,14 @@ networks' own apps let them.
 
 ### Staging endpoint (iOS-friendly)
 
-- `POST /api/social/media`, bearer auth, two bodies:
-  - raw bytes with `Content-Type: image/*` (no multipart, no form fields);
-  - `application/json` `{ "url": "…" }`, fetched through `GuardedImageDownloaderInterface` (the SSRF
-    boundary; no new fetch path).
+- Two paths, bearer auth, both answering the same shape:
+  - `POST /api/social/media` takes the raw image bytes as the body, with `Content-Type: image/*`
+    (no multipart, no form fields);
+  - `POST /api/social/media/url` takes `application/json` `{ "url": "…" }`, fetched through
+    `GuardedImageDownloaderInterface` (the SSRF boundary; no new fetch path).
 - The type is decided by `ImageMagicBytes`, never by the header. Accepted: JPEG, PNG, WebP, GIF.
-  Over 20 MB or 50 MP → a typed exception and a problem type.
+  Over 20 MB or 24 MP → a typed exception and a problem type. 24 MP keeps the GD bitmap of the
+  largest image inside prod Docker's 256M `memory_limit`.
 - A JPEG is re-encoded once (orientation from EXIF applied, metadata dropped). PNG/WebP/GIF keep
   their pixels; metadata chunks are dropped where that is possible without re-encoding — the plan
   names what GD can and cannot do here.
