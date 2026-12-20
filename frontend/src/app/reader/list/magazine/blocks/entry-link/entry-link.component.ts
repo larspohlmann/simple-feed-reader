@@ -9,7 +9,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
 import { injectStory } from '../../../../trending/story-context';
 import { sharedArticleCard } from '../../../../trending/shared-article-card';
 import { leadOf } from '../../../../state/list-item';
-import { withoutLinks } from '../../../../entry/entry-text';
+import { withoutLinkLines } from '../../../../entry/entry-text';
 import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
@@ -34,10 +34,10 @@ export class EntryLinkComponent extends EntryBlockBase {
     const story = this.story();
     return story ? sharedArticleCard(leadOf(story)) !== null : false;
   });
-  protected readonly title = computed(() => this.withoutLinksBesideCard(this.headline()));
-  protected readonly dek = computed(() => this.withoutLinksBesideCard(this.snippet()));
+  protected readonly title = computed(() => this.withoutLinkLinesBesideCard(this.headline()));
+  protected readonly dek = computed(() => this.withoutLinkLinesBesideCard(this.snippet()));
 
-  private withoutLinksBesideCard(text: string): string {
-    return this.entry().linkCards.length > 0 ? withoutLinks(text) : text;
+  private withoutLinkLinesBesideCard(text: string): string {
+    return this.entry().linkCards.length > 0 ? withoutLinkLines(text) : text;
   }
 }

@@ -77,7 +77,7 @@
     </span>
     <span class="title">{{ source.title }}</span>
     @if (source.dek) {
-      <span class="dek">{{ source.dek }}</span>
+      <span class="dek"><app-social-text [text]="source.dek" /></span>
     }
   </span>
 </ng-template>

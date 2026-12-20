@@ -35,6 +35,7 @@ const sameArticles = (
   left: readonly StoryArticleDto[],
   right: readonly StoryArticleDto[],
 ): boolean => sameMembers(new Set(left), new Set(right));
+import { SocialTextComponent } from '../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-story-sources',
@@ -48,6 +49,7 @@ const sameArticles = (
     RenditionsDirective,
     StorySharersComponent,
     OpenInReaderComponent,
+    SocialTextComponent,
   ],
   templateUrl: './story-sources.component.html',
   styleUrl: './story-sources.component.scss',

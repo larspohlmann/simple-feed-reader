@@ -99,18 +99,21 @@ describe('EntryLinkComponent', () => {
     expect(element.querySelector('.dek')).toBeNull();
   });
 
-  it('drops the link a post ends in when its card shows it', () => {
-    const element = mount(entry({ excerpt: 'Worth a read https://news.test/story' }))
+  it('shows a link inside a post’s text short and muted beside its card', () => {
+    const element = mount(entry({ excerpt: 'I really enjoy https://news.test/story #News' }))
+      .nativeElement as HTMLElement;
+
+    expect(element.querySelector('.title')!.textContent!.trim()).toBe(
+      'I really enjoy news.test/story #News',
+    );
+    expect(element.querySelector('.title .link')!.textContent).toBe('news.test/story');
+  });
+
+  it('drops a line that is only links when the card shows it', () => {
+    const element = mount(entry({ excerpt: 'Worth a read\nhttps://news.test/story' }))
       .nativeElement as HTMLElement;
 
     expect(element.querySelector('.title')!.textContent!.trim()).toBe('Worth a read');
-  });
-
-  it('drops a link inside a post’s text when its card shows it', () => {
-    const element = mount(entry({ excerpt: 'Read https://news.test/story #News' }))
-      .nativeElement as HTMLElement;
-
-    expect(element.querySelector('.title')!.textContent!.trim()).toBe('Read #News');
   });
 
   it('shows no headline for a post that is only its link: the card heads the block', () => {
@@ -121,21 +124,21 @@ describe('EntryLinkComponent', () => {
     expect(element.querySelector('app-link-card')).not.toBeNull();
   });
 
-  it('drops the link a titled share’s text ends in when its card shows it', () => {
+  it('shows the link in a titled share’s text short', () => {
     const element = mount(
-      entry({ titleDerived: false, title: 'A headline', excerpt: 'Summary politi.co/4kVc0CX' }),
+      entry({ titleDerived: false, title: 'A headline', excerpt: 'Summary at politi.co/4kVc0CX' }),
     ).nativeElement as HTMLElement;
 
-    expect(element.querySelector('.dek')!.textContent!.trim()).toBe('Summary');
+    expect(element.querySelector('.dek .link')!.textContent).toBe('politi.co/4kVc0CX');
   });
 
-  it('keeps the link while the card is still being completed', () => {
+  it('keeps a line of links while the card is still being completed', () => {
     const element = mount(
-      entry({ excerpt: 'Worth a read https://news.test/story', linkCards: [], pending: true }),
+      entry({ excerpt: 'Worth a read\nhttps://news.test/story', linkCards: [], pending: true }),
     ).nativeElement as HTMLElement;
 
     expect(element.querySelector('.title')!.textContent!.trim()).toBe(
-      'Worth a read https://news.test/story',
+      'Worth a read\nnews.test/story',
     );
   });
 
