@@ -1,14 +1,11 @@
 @use '../../../theme/glass-rim';
-@use '../../../theme/icon-lead';
 @use '../../../theme/busy';
 @use 'sidebar-row' as row;
 @include row.card;
-@include row.row-parts;
+@include row.row-slot;
 @include row.section-head;
-@include row.chevron('.section-chevron, .chevzone');
-@include row.dots;
-@include row.drag-handle;
-@include row.group;
+@include row.chevron('.section-chevron');
+@include row.feed-drag;
 
 .sidebar {
   // The top-level lead's centre: half its label x, for the rails that hang under it.
@@ -141,109 +138,14 @@
   margin-top: calc(var(--space-0) * -1);
 }
 
-.tags,
-.feedlist,
-.tagfeeds,
-.tag-child {
+.feedlist {
+  --row-h: var(--sidebar-sub-row-h);
+  --row-fs: var(--fs-dense);
+
   display: flex;
   flex-direction: column;
   gap: var(--space-0);
-}
-
-.feedlist,
-.tag-group > .tagfeeds,
-.tag-child {
-  --row-h: var(--sidebar-sub-row-h);
-  --row-fs: var(--fs-dense);
-}
-
-.tag-group > .tagfeeds {
-  --row-inset: var(--sidebar-label-x);
-
-  gap: 0;
-}
-
-/* The child's own surface: its rows start at the box's edge again, so each chevron keeps its gap to it.
-   The box steps in so the child's glyph starts at its parent's label. */
-.tag-child {
-  margin: var(--space-0) var(--sidebar-card-pad) var(--sidebar-card-pad)
-    calc(var(--sidebar-label-x) - var(--space-0) - #{icon-lead.space(var(--row-box))});
-  padding: var(--space-0);
-  background: var(--surface-1);
-  font-size: var(--row-fs);
-
-  @include row.row-box(var(--row-h));
-}
-
-.tag-child > .tagfeeds,
-.tag-child > .tag-child {
-  @include row.label-x(var(--sidebar-sub-row-h), var(--icon-dense));
-}
-
-.tag-child .tagfeeds {
-  --row-h: var(--sidebar-leaf-row-h);
-  --row-inset: var(--sidebar-label-x);
-}
-
-:host-context(.sidebar-airy) .tag-child {
-  margin-block: 0;
-  margin-right: 0;
-  padding-block: 0;
-  padding-right: 0;
-  background: none;
-}
-
-/* An open tag hangs its children on a hairline instead of a recessed box; a drop cue keeps the pseudo-element. */
-:host-context(.sidebar-airy) .tag-group.open:not(.drop-after)::after {
-  @include row.rail(calc(var(--sidebar-row-h) + var(--space-0)));
-}
-
-.feedrow.cdk-drag,
-.tag.cdk-drag {
-  cursor: grab;
-}
-
-.taghead,
-.feedlist,
-.tag-child {
   border-radius: var(--radius);
-}
-
-.taghead {
-  position: relative;
-}
-
-.tag-group,
-.tag-child {
-  position: relative;
-}
-
-/* A dragged tag's landing spot: a signal-coloured line above or below the block.
-   A pseudo-element, not an inset shadow, keeps it square against the rounded
-   corners, sitting in the gap so nothing shifts. */
-.drop-before::before,
-.drop-after::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: var(--space-0);
-  background: var(--accent);
-}
-
-.drop-before::before {
-  top: calc(var(--space-0) * -1);
-}
-
-.drop-after::after {
-  bottom: calc(var(--space-0) * -1);
-}
-
-/* A feed dragged over a tag header: highlight the whole target container. */
-.drop-active {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  background: var(--accent-soft);
 }
 
 .dropzone-hint {
@@ -256,55 +158,17 @@
   border-radius: var(--radius);
 }
 
-/* Drag visuals — the clone is appended to <body>, but Angular emulated
-   styles still match it via its retained content attribute. */
-.cdk-drag-preview {
-  @include row.drag-preview('.rowmenu, .dots, .chevzone');
-}
-
-/* Out of its list, a feed's preview restates the list's row, so its lead keeps its space. */
-.feedrow.cdk-drag-preview {
-  --row-h: var(--sidebar-sub-row-h);
-  --row-fs: var(--fs-dense);
-}
-
-.feedrow.cdk-drag-preview.leaf-preview {
-  --row-h: var(--sidebar-leaf-row-h);
-}
-
-/* Feed reorder insertion point: a straight signal-coloured line where the
-   dragged feed will land (it takes the row's slot). Square edges — a
-   rounded pill read as stray corners. */
-.feedrow.cdk-drag-placeholder {
-  margin: var(--space-0) 0;
-  opacity: 1;
-
-  @include row.drag-placeholder-line;
-}
-
 .pin-rule {
   flex: none;
   margin: var(--space-1) var(--space-3) var(--space-1) var(--sidebar-label-x);
   border-top: 1px solid var(--airy-hrule, var(--border));
 }
 
-.tag.cdk-drag-placeholder {
-  opacity: 0.4;
-}
-
-/* A tag reorder reloads from the server on drop, so skip CDK's settle
-   animation for tags — otherwise the row slides across for no reason. */
-.tag.cdk-drag-animating {
-  transition: none;
-}
-
-.cdk-drag-animating {
-  @include row.drag-settle;
-}
-
 .sidebar.organising {
   --row-inset: 0px;
   --row-fs: var(--fs-base);
+
+  @include row.organise-placeholder-margin;
 
   gap: var(--space-2);
 }
@@ -361,61 +225,13 @@
   line-height: var(--lh-normal);
 }
 
-.organising .feedlist,
-.organising .tagfeeds,
-.organising .tag-child {
+.organising .feedlist {
   --row-fs: var(--fs-base);
   --row-inset: 0px;
 }
 
-.organising .tag-group > .tagfeeds,
-.organising .tag-child .tagfeeds {
-  --row-inset: var(--space-5);
-}
-
-.organising .tag-group.open {
-  margin: 0 var(--space-1);
-  padding-bottom: var(--space-1);
-}
-
-.organising .tag-child {
-  margin-bottom: var(--space-1);
-}
-
-.organising .tag {
-  @include icon-lead.fixed-lead-space(var(--tap-target));
-
-  display: flex;
-  align-items: center;
-  height: var(--tap-target);
-  padding-left: var(--row-inset, 0);
-  border-radius: var(--radius);
-  font-size: var(--row-fs, var(--fs-base));
-}
-
 .organising .tags-head {
   padding-right: 0;
-}
-
-.rowbody {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-right: var(--space-1);
-  color: var(--text-primary);
-}
-
-.rowbody > .lead {
-  margin-inline-end: icon-lead.lead-gap(var(--space-3));
-}
-
-.organising .feedrow.cdk-drag-placeholder {
-  --name-x: calc(var(--row-inset) + var(--sidebar-handle-w) + var(--icon-md));
-
-  margin: calc(var(--space-0) / 2) var(--space-3) calc(var(--space-0) / 2)
-    calc(var(--name-x) + #{icon-lead.space(var(--tap-target))});
 }
 
 .organising .card.collections-card {
