@@ -20,6 +20,7 @@ import { SocialPostApi } from '../social-post-api';
 import { Selection } from '../query/query';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
+import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { LabelsStore } from '../labels/labels.store';
@@ -51,6 +52,7 @@ interface Collaborators {
   routeState: object;
   savedSearches?: object;
   followedStories?: object;
+  storyUnread?: object;
   toast?: object;
   rows?: object;
   socialActs?: object;
@@ -83,18 +85,14 @@ function createActions(collaborators: Collaborators): EntryStateActions {
       { provide: SavedSearchesStore, useValue: collaborators.savedSearches ?? {} },
       {
         provide: FollowedStoriesStore,
-        useValue: collaborators.followedStories ?? {
-          markEntryRead: jest.fn(),
-          markEntryUnread: jest.fn(),
-          recountUnread: jest.fn(),
-        },
+        useValue: collaborators.followedStories ?? { recountUnread: jest.fn() },
       },
+      { provide: TrendingUnreadStore, useValue: { recountUnread: jest.fn() } },
       {
-        provide: TrendingUnreadStore,
-        useValue: {
-          markEntryRead: jest.fn(),
+        provide: StoryUnreadStore,
+        useValue: collaborators.storyUnread ?? {
+          markEntriesRead: jest.fn(),
           markEntryUnread: jest.fn(),
-          recountUnread: jest.fn(),
         },
       },
       { provide: ReaderRouteState, useValue: collaborators.routeState },
@@ -280,11 +278,8 @@ describe('EntryStateActions opening', () => {
 });
 
 describe('EntryStateActions reading counts (#1679)', () => {
-  const followedStories = {
-    markEntryRead: jest.fn(),
-    markEntryUnread: jest.fn(),
-    recountUnread: jest.fn(),
-  };
+  const followedStories = { recountUnread: jest.fn() };
+  const storyUnread = { markEntriesRead: jest.fn(), markEntryUnread: jest.fn() };
   const markArticleRead = jest.fn();
   const markArticleUnread = jest.fn();
   const reloadCountsQuietly = jest.fn();
@@ -310,32 +305,30 @@ describe('EntryStateActions reading counts (#1679)', () => {
       },
       savedSearches: { markEntryRead: jest.fn(), markEntryUnread: jest.fn() },
       followedStories,
+      storyUnread,
       routeState: { openEntryId, openEntry, selection: () => ({ kind: 'all' }) },
     });
   });
 
   const outcome = (call = 0): StateSaveOutcome => setState.mock.calls[call][2] ?? {};
 
-  it('takes a read entry out of the followed stories’ unread counts, and a failed save puts it back (#2982)', () => {
+  it('takes a read entry out of every story’s unread count, and a failed save puts it back (#2982, #3118)', () => {
     actions.toggleRead(anEntry({ id: 41 }));
 
-    expect(followedStories.markEntryRead).toHaveBeenCalledWith(41);
-    expect(followedStories.markEntryUnread).not.toHaveBeenCalled();
+    expect(storyUnread.markEntriesRead).toHaveBeenCalledWith([41]);
+    expect(storyUnread.markEntryUnread).not.toHaveBeenCalled();
     outcome().onFailed?.(aProblem);
-    expect(followedStories.markEntryUnread).toHaveBeenCalledWith(41);
+    expect(storyUnread.markEntryUnread).toHaveBeenCalledWith(41);
   });
 
-  it('takes a read entry out of the Trending cards’ unread counts, recounts once saved, and puts it back when the save fails (#3104)', () => {
+  it('recounts the Trending cards’ unread counts once the read is saved (#3104)', () => {
     const trendingUnread = TestBed.inject(TrendingUnreadStore);
 
     actions.toggleRead(anEntry({ id: 41 }));
 
-    expect(trendingUnread.markEntryRead).toHaveBeenCalledWith(41);
     expect(trendingUnread.recountUnread).not.toHaveBeenCalled();
     outcome().onSaved?.();
     expect(trendingUnread.recountUnread).toHaveBeenCalledTimes(1);
-    outcome().onFailed?.(aProblem);
-    expect(trendingUnread.markEntryUnread).toHaveBeenCalledWith(41);
   });
 
   it('recounts the followed stories once the read is saved, for a copy they hold (#2982)', () => {

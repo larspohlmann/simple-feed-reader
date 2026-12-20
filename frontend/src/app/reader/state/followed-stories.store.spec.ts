@@ -7,6 +7,7 @@ import { PreferencesService } from '../../core/preferences/preferences.service';
 import { aFollowedStoryWire, aStory } from '../../../testing/entry-testing';
 import { FollowedStoriesStore } from './followed-stories.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
+import { StoryUnreadStore } from './story-unread.store';
 
 describe('FollowedStoriesStore (#2128)', () => {
   const story = (id: number, newCount = 0): FollowedStoryWire => {
@@ -35,6 +36,9 @@ describe('FollowedStoriesStore (#2128)', () => {
     });
     return TestBed.inject(FollowedStoriesStore);
   }
+
+  const readEntries = (entryIds: number[]) =>
+    TestBed.inject(StoryUnreadStore).markEntriesRead(entryIds);
 
   const ids = (store: FollowedStoriesStore) => store.stories().map(({ id }) => id);
 
@@ -66,10 +70,10 @@ describe('FollowedStoriesStore (#2128)', () => {
       });
       store.load();
 
-      store.markEntryRead(10);
+      readEntries([10]);
       expect([store.byId(3)?.unreadCount, store.byId(3)?.newCount]).toEqual([2, 2]);
 
-      store.markEntryRead(11);
+      readEntries([11]);
       expect([store.byId(3)?.unreadCount, store.byId(3)?.newCount]).toEqual([1, 1]);
     });
 
@@ -81,10 +85,10 @@ describe('FollowedStoriesStore (#2128)', () => {
       store.load();
       expect(counts()).toEqual([2, 1]);
 
-      store.markEntryRead(11);
+      readEntries([11]);
       expect(counts()).toEqual([1, 0]);
 
-      store.markEntryUnread(11);
+      TestBed.inject(StoryUnreadStore).markEntryUnread(11);
       expect(counts()).toEqual([2, 1]);
     });
 
@@ -93,20 +97,26 @@ describe('FollowedStoriesStore (#2128)', () => {
       const store = setup({ followed: () => pending });
       store.load();
 
-      store.markEntryRead(10);
+      readEntries([10]);
       pending.next(reply([unread([10, 11])]));
 
       expect(store.byId(3)?.unreadCount).toBe(1);
     });
 
-    it("takes the server's word on an entry read before the load was sent", () => {
-      const store = setup({ followed: answering([unread([10])]) });
+    it('counts an entry again once the server confirmed its read and later lists it unread', () => {
+      const followed = jest.fn();
+      const store = setup({ followed });
+      followed.mockReturnValue(of(reply([unread([10, 11])])));
       store.load();
-      store.markEntryRead(10);
+      readEntries([10]);
 
+      followed.mockReturnValue(of(reply([unread([11])])));
       store.load();
-
       expect(store.byId(3)?.unreadCount).toBe(1);
+
+      followed.mockReturnValue(of(reply([unread([10, 11])])));
+      store.load();
+      expect(store.byId(3)?.unreadCount).toBe(2);
     });
   });
 
