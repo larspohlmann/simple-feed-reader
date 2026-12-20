@@ -761,19 +761,21 @@ final class MastodonPostWriterTest extends TestCase
         self::assertNotContains(self::STATUSES, $http->requestLines());
     }
 
-    private static function replying(SocialPostModel $post, PostDraftModel $draft): PublicationModel
+    public function testARememberedReferenceWithoutAProcessingFlagIsNotPolled(): void
     {
-        return new PublicationModel($draft)->withReplyTo($post);
-    }
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $cache = new ArrayAdapter();
+        $key = '5.' . hash('xxh128', self::animatedAttachment('gif')->uploadKey());
+        $cache->save($cache->getItem($key)->set(['id' => 'g1']));
+        $this->uploads = new MediaUploadMemory($cache);
+        $http = new RoutedHttpClient([self::STATUSES => self::published()]);
 
-    private static function quoting(SocialPostModel $post, PostDraftModel $draft): PublicationModel
-    {
-        return new PublicationModel($draft)->withEmbed(new QuotedPostEmbedModel($post));
-    }
+        $this->writer($http)->publish(
+            $account,
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]),
+        );
 
-    private static function sharing(string $url, PostDraftModel $draft): PublicationModel
-    {
-        return new PublicationModel($draft)->withEmbed(new LinkEmbedModel($url, 'An article'));
+        self::assertSame([self::STATUSES], $http->requestLines());
     }
 
     public function testAGifIsPolledUntilReady(): void
@@ -811,7 +813,7 @@ final class MastodonPostWriterTest extends TestCase
         );
     }
 
-    public function testStillProcessingAfterSixtySecondsFailsTheLane(): void
+    public function testStillProcessingAfterThirtySecondsFailsTheLane(): void
     {
         $http = RoutedHttpClient::answering(
             static fn (string $method, string $url): MockResponse => str_ends_with($url, '/api/v2/media')
@@ -829,14 +831,14 @@ final class MastodonPostWriterTest extends TestCase
         } catch (MediaStillProcessingException) {
         }
 
-        self::assertCount(61, $http->requests);
+        self::assertCount(32, $http->requests);
         self::assertNotContains(self::STATUSES, $http->requestLines());
-        self::assertSame(60, $this->clock->now()->getTimestamp() - $started->getTimestamp());
+        self::assertSame(30, $this->clock->now()->getTimestamp() - $started->getTimestamp());
     }
 
     public function testARetryPollsTheSameMediaWithoutUploading(): void
     {
-        $polls = [...array_fill(0, 60, self::processing()), self::ready('g1')];
+        $polls = [...array_fill(0, 31, self::processing()), self::ready('g1')];
         $http = RoutedHttpClient::answering(
             static function (string $method, string $url) use (&$polls): MockResponse {
                 return match (true) {
@@ -900,6 +902,21 @@ final class MastodonPostWriterTest extends TestCase
         self::assertStringContainsString('Content-Type: image/gif', $http->requests[0]['body']);
         self::assertStringContainsString(self::GIF_BYTES, $http->requests[0]['body']);
         self::assertCount(2, $http->requests);
+    }
+
+    private static function replying(SocialPostModel $post, PostDraftModel $draft): PublicationModel
+    {
+        return new PublicationModel($draft)->withReplyTo($post);
+    }
+
+    private static function quoting(SocialPostModel $post, PostDraftModel $draft): PublicationModel
+    {
+        return new PublicationModel($draft)->withEmbed(new QuotedPostEmbedModel($post));
+    }
+
+    private static function sharing(string $url, PostDraftModel $draft): PublicationModel
+    {
+        return new PublicationModel($draft)->withEmbed(new LinkEmbedModel($url, 'An article'));
     }
 
     private static function processingUpload(string $id): MockResponse
