@@ -3,12 +3,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { accountSignal } from '../../core/auth/session-identity';
 import { ListContext } from './list-context';
 import { LandedList } from './landed-list';
+import { StoryUnreadStore } from './story-unread.store';
 import { StoryCard } from '../trending/trending.models';
 
 /** How many rows a story's list holds, and how many of them are unread. */
 export interface StoryTally {
   readonly memberCount: number;
-  readonly unreadCount: number;
 }
 
 interface LandedStory {
@@ -22,6 +22,7 @@ interface LandedStory {
  *  and whether the reader follows it. */
 @Injectable()
 export class OpenStory {
+  private readonly storyUnread = inject(StoryUnreadStore);
   private readonly landedStory = accountSignal<LandedStory | null>(null);
 
   constructor() {
@@ -52,11 +53,12 @@ export class OpenStory {
       this.landedStory.set(null);
       return;
     }
+    this.storyUnread.adoptListed(query.storyId, page.unreadEntryIds ?? []);
     this.landedStory.set({
       id: query.storyId,
       card: page.story ?? null,
       followed: typeof page.lastOpenedAt === 'string',
-      tally: { memberCount: page.memberCount ?? 0, unreadCount: page.unreadCount ?? 0 },
+      tally: { memberCount: page.memberCount ?? 0 },
     });
   }
 }

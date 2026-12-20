@@ -304,6 +304,7 @@ export class EntryStateActions implements EntryActionHandler {
     if (ids.length === 0) return;
     this.api.markEntriesRead(ids).subscribe({
       next: () => {
+        this.storyUnread.markEntriesRead(ids);
         this.rows.markHiddenLocally(ids);
         this.subscriptions.reloadCountsQuietly();
         this.followedStories.recountUnread();

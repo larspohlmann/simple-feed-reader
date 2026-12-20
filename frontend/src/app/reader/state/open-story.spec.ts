@@ -8,6 +8,7 @@ import { ListContext } from './list-context';
 import { LandedList } from './landed-list';
 import { ListPage } from './list-page';
 import { OpenStory } from './open-story';
+import { StoryUnreadStore } from './story-unread.store';
 import { StoryCard } from '../trending/trending.models';
 
 describe('OpenStory (#2329)', () => {
@@ -24,6 +25,7 @@ describe('OpenStory (#2329)', () => {
     nextCursor: null,
     memberCount: 31,
     unreadCount: 12,
+    unreadEntryIds: [1, 2],
     story: aCard,
     lastOpenedAt,
     newEntryIds: [],
@@ -60,7 +62,8 @@ describe('OpenStory (#2329)', () => {
   it("keeps the tally the story's page carries", () => {
     listLanded.next({ query: storyList(42), page: storyPage(null) });
 
-    expect(open.tallyOf(42)).toEqual({ memberCount: 31, unreadCount: 12 });
+    expect(open.tallyOf(42)).toEqual({ memberCount: 31 });
+    expect(TestBed.inject(StoryUnreadStore).countUnread(42)).toBe(2);
     expect(open.tallyOf(7)).toBeNull();
   });
 

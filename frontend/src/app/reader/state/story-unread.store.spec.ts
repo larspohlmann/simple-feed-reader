@@ -77,6 +77,22 @@ describe('StoryUnreadStore (#3118)', () => {
     expect(store.countUnread(1)).toBe(1);
   });
 
+  it("a landed page replaces its story's ids but keeps every read", () => {
+    store.adopt(store.beginLoad(), unread({ 1: [10] }));
+    store.markEntriesRead([10]);
+    store.adoptListed(1, [10, 11]);
+
+    expect(store.countUnread(1)).toBe(1);
+  });
+
+  it('a landed page outranks an earlier load', () => {
+    const earlier = store.beginLoad();
+    store.adoptListed(1, [10]);
+    store.adopt(earlier, unread({ 1: [10, 11] }));
+
+    expect(store.countUnread(1)).toBe(1);
+  });
+
   it('a story never adopted counts zero', () => {
     expect(store.countUnread(99)).toBe(0);
   });

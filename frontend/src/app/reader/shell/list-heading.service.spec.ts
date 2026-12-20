@@ -25,6 +25,7 @@ import { TrendingBuiltAt } from '../trending/trending-built-at';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListHeading } from './list-heading.service';
 import { ListContext } from '../state/list-context';
+import { StoryUnreadStore } from '../state/story-unread.store';
 import { OpenStory } from '../state/open-story';
 import { StoryCard } from '../trending/trending.models';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
@@ -655,7 +656,7 @@ describe("ListHeading over a Trending story's list (#2329)", () => {
     return TestBed.inject(ListHeading);
   }
 
-  const tally = { memberCount: 31, unreadCount: 12 };
+  const tally = { memberCount: 31 };
   const aCard = (title: string): StoryCard => aStoryCard({ id: 42, title, outletCount: 1 });
 
   it("titles the list with the story's page title, else its followed headline, else Story", () => {
@@ -687,8 +688,21 @@ describe("ListHeading over a Trending story's list (#2329)", () => {
 
   it('counts the unread rows under Only unread', () => {
     const heading = storyHeading(story(true), { cardOf: () => null, tallyOf: () => tally });
+    TestBed.inject(StoryUnreadStore).adoptListed(
+      42,
+      Array.from({ length: 12 }, (_, index) => index + 1),
+    );
 
     expect(heading.titleCount()).toEqual({ value: 12, counts: 'unread' });
+  });
+
+  it("the story header's unread count drops when an entry of the story is read", () => {
+    const heading = storyHeading(story(true), { cardOf: () => null, tallyOf: () => tally });
+    const storyUnread = TestBed.inject(StoryUnreadStore);
+    storyUnread.adoptListed(42, [1, 2]);
+    storyUnread.markEntriesRead([1]);
+
+    expect(heading.titleCount()).toEqual({ value: 1, counts: 'unread' });
   });
 });
 

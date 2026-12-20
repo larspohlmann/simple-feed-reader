@@ -463,6 +463,7 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
 
   const unreadShare = anEntry({ id: 7 });
   const readShare = anEntry({ id: 8, isHidden: true });
+  const storyUnread = { markEntriesRead: jest.fn(), markEntryUnread: jest.fn() };
 
   beforeEach(() => {
     [markEntriesRead, markHiddenLocally, reloadCountsQuietly, showProblem, setState].forEach(
@@ -480,6 +481,7 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
         reloadCountsQuietly,
       },
       savedSearches: { markEntryRead: jest.fn(), markEntryUnread: jest.fn() },
+      storyUnread,
       routeState: { openEntryId, openEntry, selection: () => ({ kind: 'all' }) },
       rows: { markHiddenLocally },
       api: { markEntriesRead },
@@ -507,6 +509,13 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
     );
     expect(reloadCountsQuietly).toHaveBeenCalled();
     expect(TestBed.inject(FollowedStoriesStore).recountUnread).toHaveBeenCalledTimes(2);
+  });
+
+  it('reading folded shares lowers the story counts', () => {
+    actions.toggleRead(anEntry({ id: 1, foldedShares: [unreadShare] }));
+    rowSaved();
+
+    expect(storyUnread.markEntriesRead).toHaveBeenCalledWith([7]);
   });
 
   it('recounts the Trending cards once the shares it read are saved (#3104)', () => {

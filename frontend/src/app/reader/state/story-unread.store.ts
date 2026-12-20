@@ -39,6 +39,12 @@ export class StoryUnreadStore {
     this.readSinceLoad.forgetWhere((id) => load.readsWhenSent.has(id) && !listedElsewhere.has(id));
   }
 
+  adoptListed(storyId: number, entryIds: readonly number[]): void {
+    this.stories.update((stories) =>
+      new Map(stories).set(storyId, { entryIds, sequence: ++this.lastSequence }),
+    );
+  }
+
   countUnread(storyId: number): number {
     return this.countUnreadAmong(this.stories().get(storyId)?.entryIds ?? []);
   }

@@ -3,6 +3,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
+import { StoryUnreadStore } from '../state/story-unread.store';
 import { OpenStory } from '../state/open-story';
 import { RecommendationsService } from '../state/recommendations.service';
 import { SavedSearchesStore } from '../state/saved-searches.store';
@@ -11,7 +12,6 @@ import { sumEntries } from '../state/subscription-derivations';
 import { ReadingLayoutService } from '../reading-layout.service';
 import {
   BySelectionKind,
-  FilteredSelection,
   SelectionOf,
   bySelectionKind,
   searchTermOf,
@@ -19,6 +19,7 @@ import {
   visibleSearchTerm,
 } from '../query/query';
 import { TitleCount } from '../list/list-header/list-header.component';
+import { bySwitch, items } from './title-count';
 import { isUnrenamedTimeline } from '../feeds/display-title';
 import { SubscriptionDto } from '../models';
 import { FeedGroupName } from '../../core/feed-group';
@@ -44,6 +45,7 @@ export class ListHeading {
   private readonly entries = this.list.entries;
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly openStory = inject(OpenStory);
+  private readonly storyUnread = inject(StoryUnreadStore);
   private readonly followedStories = inject(FollowedStoriesStore);
   private readonly recommendations = inject(RecommendationsService);
   private readonly savedSearches = inject(SavedSearchesStore);
@@ -274,7 +276,11 @@ export class ListHeading {
     },
     'trending-story': (selection) => {
       const tally = this.openStory.tallyOf(selection.id);
-      return bySwitch(selection, tally?.unreadCount ?? 0, tally?.memberCount ?? 0);
+      return bySwitch(
+        selection,
+        this.storyUnread.countUnread(selection.id),
+        tally?.memberCount ?? 0,
+      );
     },
     search: () => items(0),
   };
@@ -339,16 +345,3 @@ const GROUP_TITLE_KEY: Record<FeedGroupName, string> = {
   tags: 'reader.tags',
   feeds: 'reader.feeds',
 };
-
-function unread(value: number): TitleCount {
-  return { value, counts: 'unread' };
-}
-
-function items(value: number): TitleCount {
-  return { value, counts: 'items' };
-}
-
-/** The unread count under "Only unread", every post under "All posts". */
-function bySwitch(selection: FilteredSelection, unreadCount: number, allCount: number): TitleCount {
-  return selection.unread ? unread(unreadCount) : items(allCount);
-}
