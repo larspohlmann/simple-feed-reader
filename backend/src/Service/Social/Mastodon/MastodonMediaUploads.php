@@ -46,17 +46,25 @@ final readonly class MastodonMediaUploads
      */
     public function uploadAll(SocialAccount $account, array $media, MediaLimitsModel $limits): array
     {
-        $references = [];
+        $ids = [];
         foreach ($media as $attachment) {
-            $references[] = $this->uploads->ensureUploaded(
+            $reference = $this->uploads->ensureUploaded(
                 $account,
                 $attachment->media,
                 fn (): array => $this->upload($account, $attachment, $limits),
                 self::UNATTACHED_MEDIA_KEEP_SECONDS,
             );
+            $ids[] = self::requireId($reference['id'] ?? null);
         }
 
-        return array_values(array_filter(array_column($references, 'id'), \is_string(...)));
+        return $ids;
+    }
+
+    private static function requireId(mixed $id): string
+    {
+        return \is_string($id) ? $id : throw new SocialNetworkUnreachableException(
+            'Mastodon gave no id for an uploaded image.',
+        );
     }
 
     /** @return array<string, mixed> */
@@ -76,8 +84,6 @@ final readonly class MastodonMediaUploads
         $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE);
         $id = JsonNodeModel::fromValue($answer->json())->string('id');
 
-        return null === $id
-            ? throw new SocialNetworkUnreachableException('Mastodon gave no id for an uploaded image.')
-            : ['id' => $id];
+        return ['id' => self::requireId($id)];
     }
 }

@@ -662,6 +662,27 @@ final class MastodonPostWriterTest extends TestCase
         self::assertNotContains('Idempotency-Key: key-9', $http->requests[0]['headers']);
     }
 
+    public function testAReferenceWithoutAnIdStopsThePostBeforeTheStatus(): void
+    {
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $cache = new ArrayAdapter();
+        $cache->save($cache->getItem('5.' . hash('xxh128', 'two'))->set(['unknown' => 'x']));
+        $this->uploads = new MediaUploadMemory($cache);
+        $http = new RoutedHttpClient([self::MEDIA => self::mediaAnswer('m1')]);
+
+        try {
+            $this->writer($http)->publish(
+                $account,
+                new PublicationModel(new PostDraftModel('Two'))
+                    ->withMedia([self::attachment('one', ''), self::attachment('two', '')]),
+            );
+            self::fail('A remembered reference without an id must stop the post.');
+        } catch (SocialNetworkUnreachableException) {
+        }
+
+        self::assertNotContains(self::STATUSES, $http->requestLines());
+    }
+
     private static function replying(SocialPostModel $post, PostDraftModel $draft): PublicationModel
     {
         return new PublicationModel($draft)->withReplyTo($post);
