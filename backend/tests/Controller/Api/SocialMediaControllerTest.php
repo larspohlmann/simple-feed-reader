@@ -16,6 +16,7 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 final class SocialMediaControllerTest extends ApiTestCase
 {
     private const string MEDIA = '/api/social/media';
+    private const string MEDIA_URL = '/api/social/media/url';
     private const string IMAGE_URL = 'https://images.example.test/cat.png';
 
     protected function setUp(): void
@@ -53,7 +54,7 @@ final class SocialMediaControllerTest extends ApiTestCase
         $downloader->willReturnBytes(self::IMAGE_URL, $this->png());
         self::getContainer()->set(GuardedImageDownloaderInterface::class, $downloader);
 
-        $client->request('POST', self::MEDIA, [], [], $this->jsonBearerFor($user), $this->urlBody());
+        $client->request('POST', self::MEDIA_URL, [], [], $this->jsonBearerFor($user), $this->urlBody());
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $payload = $this->payload($client);
@@ -69,10 +70,30 @@ final class SocialMediaControllerTest extends ApiTestCase
         $downloader->willFail(self::IMAGE_URL, new GuardedImageUnavailableException('not an image'));
         self::getContainer()->set(GuardedImageDownloaderInterface::class, $downloader);
 
-        $client->request('POST', self::MEDIA, [], [], $this->jsonBearerFor($user), $this->urlBody());
+        $client->request('POST', self::MEDIA_URL, [], [], $this->jsonBearerFor($user), $this->urlBody());
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('social_media_not_an_image', $this->payload($client)['type']);
+    }
+
+    public function testAnInvalidUrlFailsValidation(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-bad-url@example.test');
+
+        $client->request('POST', self::MEDIA_URL, [], [], $this->jsonBearerFor($user), '{"url":"not a url"}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testAJsonBodyOnTheBytesPathAnswers415(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-json-bytes@example.test');
+
+        $client->request('POST', self::MEDIA, [], [], $this->jsonBearerFor($user), $this->urlBody());
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNSUPPORTED_MEDIA_TYPE);
     }
 
     public function testATooLargeBodyAnswers413(): void
