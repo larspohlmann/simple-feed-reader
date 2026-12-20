@@ -3,7 +3,7 @@
     @for (item of attachments.items(); track item.key; let index = $index) {
       <li class="attachment" [class.failed]="item.status === 'failed'">
         <div class="thumb">
-          @if (item.preview; as preview) {
+          @if (item.staged?.preview; as preview) {
             <img [src]="preview" alt="" />
           } @else if (item.status === 'uploading') {
             <app-spinner [size]="20" />

@@ -48,13 +48,13 @@ describe('ComposerAttachments', () => {
     api.stageFile.mockReturnValue(answer);
 
     attachments.addFiles([file('a')], 4);
-    expect(attachments.items()[0]).toMatchObject({ status: 'uploading', preview: null });
+    expect(attachments.items()[0]).toMatchObject({ status: 'uploading', staged: null });
     expect(attachments.uploading()).toBe(true);
 
     answer.next(staged('a'));
     expect(attachments.items()[0]).toMatchObject({
       status: 'ready',
-      preview: 'data:image/jpeg;base64,a',
+      staged: { preview: 'data:image/jpeg;base64,a' },
     });
     expect(attachments.uploading()).toBe(false);
   });
@@ -118,6 +118,23 @@ describe('ComposerAttachments', () => {
     expect(answer.observed).toBe(false);
     expect(answers).toEqual([false]);
     expect(attachments.items()).toEqual([]);
+  });
+
+  it('closing the composer while a url loads completes its answer with false', () => {
+    const answer = new Subject<StagedMediaDto>();
+    api.stageUrl.mockReturnValue(answer);
+    const answers: boolean[] = [];
+    let completed = false;
+    attachments.addUrl('https://example.com/a.png').subscribe({
+      next: (accepted) => answers.push(accepted),
+      complete: () => (completed = true),
+    });
+
+    TestBed.resetTestingModule();
+
+    expect(answer.observed).toBe(false);
+    expect(answers).toEqual([false]);
+    expect(completed).toBe(true);
   });
 
   it('a file over the staging limit fails without being sent', () => {
