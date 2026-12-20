@@ -41,7 +41,7 @@ final readonly class BlueskyComposerDefaults implements ComposerDefaultsInterfac
             maxBytes: self::MAX_IMAGE_BYTES,
             maxPixels: null,
             maxAltText: null,
-            takesAnimatedGif: false,
+            takesAnimatedGif: true,
         );
     }
 }

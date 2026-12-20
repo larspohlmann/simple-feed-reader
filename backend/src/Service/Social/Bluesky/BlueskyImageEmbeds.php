@@ -62,10 +62,12 @@ final readonly class BlueskyImageEmbeds
     {
         $upload = function () use ($account, $attachment): array {
             try {
-                $fitted = $this->fitter->fitWithin(
-                    $attachment->media->bytes,
-                    BlueskyComposerDefaults::buildMediaLimits()->toImageCaps(),
-                );
+                $fitted = $attachment->media->animated
+                    ? $attachment->media->bytes
+                    : $this->fitter->fitWithin(
+                        $attachment->media->bytes,
+                        BlueskyComposerDefaults::buildMediaLimits()->toImageCaps(),
+                    );
             } catch (ImageProcessingException $exception) {
                 throw new SocialMediaRefusedException('This image cannot be fitted for Bluesky.', 0, $exception);
             }

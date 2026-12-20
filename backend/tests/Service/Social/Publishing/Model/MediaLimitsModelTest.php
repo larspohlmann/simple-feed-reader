@@ -87,6 +87,27 @@ final class MediaLimitsModelTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function testAnAnimatedGifBesideAnImageIsRefused(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif', 'image/png'], 2_000_000, null, null, true);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $limits->assertAllowsMedia([
+            self::attachment(mimeType: 'image/png'),
+            self::attachment(mimeType: 'image/gif', animated: true),
+        ]);
+    }
+
+    public function testAnAnimatedGifOverTheCapIsRefusedNotShrunk(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 3, null, null, true);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
+    }
+
     public function testTheCapsAreTheByteAndPixelLimits(): void
     {
         $caps = (new MediaLimitsModel(4, self::TYPES, 2_000_000, 33_177_600, null, false))->toImageCaps();

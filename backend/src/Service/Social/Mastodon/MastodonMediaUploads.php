@@ -76,7 +76,9 @@ final readonly class MastodonMediaUploads
     private function upload(SocialAccount $account, MediaAttachmentModel $attachment, MediaLimitsModel $limits): array
     {
         try {
-            $fitted = $this->fitter->fitWithin($attachment->media->bytes, $limits->toImageCaps());
+            $fitted = $attachment->media->animated
+                ? $attachment->media->bytes
+                : $this->fitter->fitWithin($attachment->media->bytes, $limits->toImageCaps());
         } catch (ImageProcessingException $exception) {
             throw new SocialMediaRefusedException('This image cannot be fitted for Mastodon.', 0, $exception);
         }

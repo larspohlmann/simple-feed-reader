@@ -47,7 +47,7 @@ final class BlueskyComposerDefaultsTest extends TestCase
         );
 
         self::assertEquals(
-            new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 2_000_000, null, null, false),
+            new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 2_000_000, null, null, true),
             $defaults->media,
         );
     }
