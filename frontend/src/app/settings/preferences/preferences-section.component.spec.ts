@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { LanguageService } from '../../core/i18n/language.service';
 import { HandednessService } from '../../core/preferences/handedness.service';
 import { ListAutoplayService } from '../../core/preferences/list-autoplay.service';
+import { SidebarCountsService } from '../../core/preferences/sidebar-counts.service';
 import { ReadingWidthService } from '../../core/preferences/reading-width.service';
 import { SidebarStyleService } from '../../core/preferences/sidebar-style.service';
 import { ThemeNameService } from '../../core/preferences/theme-name.service';
@@ -295,5 +296,27 @@ describe('PreferencesSectionComponent', () => {
     fixture.detectChanges();
 
     expect(TestBed.inject(ListAutoplayService).enabled()).toBe(false);
+  });
+
+  it('offers sidebar counts, shown by default', () => {
+    const fixture = mount();
+    const toggle = fixture.nativeElement.querySelector(
+      '#sidebar-counts-toggle',
+    ) as HTMLInputElement;
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.sidebarCounts);
+    expect(toggle.checked).toBe(true);
+  });
+
+  it('hides sidebar counts through its toggle', () => {
+    const fixture = mount();
+    const toggle = fixture.nativeElement.querySelector(
+      '#sidebar-counts-toggle',
+    ) as HTMLInputElement;
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(SidebarCountsService).visible()).toBe(false);
   });
 });

@@ -32,6 +32,8 @@
     "magazineStyleHint": "How the magazine view draws an entry.",
     "magazineStyleSaveFailed": "The magazine style could not be saved to your account.",
     "sidebarStyle": "Sidebar style",
+    "sidebarCounts": "Unread counts in the sidebar",
+    "sidebarCountsHint": "Numbers beside rows and section headers. Bells keep theirs. Saved on this device.",
     "sidebarStyleHint": "How the sidebar is drawn.",
     "sidebarStyleSaveFailed": "The sidebar style could not be saved to your account.",
     "theme": "Theme",

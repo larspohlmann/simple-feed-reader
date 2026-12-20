@@ -32,6 +32,8 @@
     "magazineStyleHint": "Wie die Magazinansicht einen Eintrag darstellt.",
     "magazineStyleSaveFailed": "Der Magazin-Stil konnte nicht in deinem Konto gespeichert werden.",
     "sidebarStyle": "Seitenleisten-Stil",
+    "sidebarCounts": "Ungelesen-Zähler in der Seitenleiste",
+    "sidebarCountsHint": "Zahlen neben Zeilen und Abschnittsköpfen. Glocken behalten ihre. Gilt für dieses Gerät.",
     "sidebarStyleHint": "Wie die Seitenleiste dargestellt wird.",
     "sidebarStyleSaveFailed": "Der Seitenleisten-Stil konnte nicht in deinem Konto gespeichert werden.",
     "theme": "Design",

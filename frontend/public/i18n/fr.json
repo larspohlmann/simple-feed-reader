@@ -32,6 +32,8 @@
     "magazineStyleHint": "Comment la vue magazine affiche un article.",
     "magazineStyleSaveFailed": "Le style magazine n'a pas pu être enregistré dans votre compte.",
     "sidebarStyle": "Style de la barre latérale",
+    "sidebarCounts": "Compteurs de non lus dans la barre latérale",
+    "sidebarCountsHint": "Les nombres à côté des lignes et des en-têtes de section. Les cloches gardent le leur. Enregistré sur cet appareil.",
     "sidebarStyleHint": "Comment la barre latérale est affichée.",
     "sidebarStyleSaveFailed": "Le style de la barre latérale n'a pas pu être enregistré dans votre compte.",
     "theme": "Thème",

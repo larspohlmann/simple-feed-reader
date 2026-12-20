@@ -32,6 +32,8 @@
     "magazineStyleHint": "Cómo dibuja la vista de revista cada entrada.",
     "magazineStyleSaveFailed": "No se pudo guardar el estilo de revista en tu cuenta.",
     "sidebarStyle": "Estilo de la barra lateral",
+    "sidebarCounts": "Contadores de no leídos en la barra lateral",
+    "sidebarCountsHint": "Los números junto a las filas y los encabezados de sección. Las campanas conservan el suyo. Se guarda en este dispositivo.",
     "sidebarStyleHint": "Cómo se dibuja la barra lateral.",
     "sidebarStyleSaveFailed": "No se pudo guardar el estilo de la barra lateral en tu cuenta.",
     "theme": "Tema",
