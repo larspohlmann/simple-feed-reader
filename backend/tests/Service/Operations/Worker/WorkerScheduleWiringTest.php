@@ -10,6 +10,7 @@ use App\Service\Operations\Worker\CleanUpEntries;
 use App\Service\Operations\Worker\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\PollSocialNotifications;
+use App\Service\Operations\Worker\PruneSocialCaches;
 use App\Service\Operations\Worker\PurgeFailedMessages;
 use App\Service\Operations\Worker\RebuildDueTrendingStories;
 use App\Service\Operations\Worker\RebuildListPages;
@@ -44,7 +45,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
         self::bootKernel();
         $recurringMessages = self::workerSchedule()->getRecurringMessages();
 
-        self::assertCount(23, $recurringMessages);
+        self::assertCount(24, $recurringMessages);
         $cadences = [];
         foreach ($recurringMessages as $recurring) {
             $cadences[self::taskOf($recurring)] = (string) $recurring->getTrigger();
@@ -57,6 +58,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
             CompleteQueuedLinkCards::class => 'every 1 minute',
             CompleteQueuedTranscripts::class => 'every 1 minute',
             PollSocialNotifications::class => 'every 5 minutes',
+            PruneSocialCaches::class => 'every 1 hour',
             PurgeFailedMessages::class => 'every 1 day',
             RebuildDueTrendingStories::class => 'every 5 minutes',
             RebuildListPages::class => 'every 1 minute',

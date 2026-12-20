@@ -21,7 +21,7 @@ final class ScheduledPlannedTasksTest extends TestCase
             $tasks[] = $task;
         }
 
-        self::assertCount(23, $tasks);
+        self::assertCount(24, $tasks);
         self::assertSame($tasks, array_values(array_unique($tasks, SORT_REGULAR)));
     }
 
