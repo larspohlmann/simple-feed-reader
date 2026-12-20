@@ -280,8 +280,8 @@ final class EntryPageTest extends TestCase
             subscription: new EntryListRowSubscription(1, 'Example'),
             marks: new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: false,
                 viewedAt: $viewedAt,
                 sharedAt: null,

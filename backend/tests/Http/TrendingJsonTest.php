@@ -145,8 +145,8 @@ final class TrendingJsonTest extends TestCase
             new EntryListRowSubscription(1, 'Source'),
             new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,

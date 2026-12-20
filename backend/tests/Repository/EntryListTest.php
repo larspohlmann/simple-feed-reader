@@ -27,6 +27,7 @@ use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowHydrator;
+use App\Repository\EntryListSort;
 use App\Repository\EntryProjection;
 use App\Repository\EntryQuery;
 use App\Repository\EntryScopePredicates;
@@ -527,13 +528,93 @@ final class EntryListTest extends DbTestCase
         ));
         self::assertCount(1, $favorites);
         self::assertSame('fav', $favorites[0]->entry->getGuid());
-        self::assertTrue($favorites[0]->marks->isFavorite);
+        self::assertTrue($favorites[0]->marks->isFavorite());
 
         $kepts = $this->repository()->listForUser(new EntryQuery($this->user->requireId(), view: EntryView::Kept));
         self::assertCount(1, $kepts);
         self::assertSame('kept', $kepts[0]->entry->getGuid());
-        self::assertTrue($kepts[0]->marks->isKept);
-        self::assertFalse($kepts[0]->marks->isFavorite);
+        self::assertTrue($kepts[0]->marks->isKept());
+        self::assertFalse($kepts[0]->marks->isFavorite());
+    }
+
+    public function testFavoritesListByTheDateFavoritedNewestFirst(): void
+    {
+        $oldest = $this->entry('oldest', '2026-07-01T00:00:00Z');
+        $middle = $this->entry('middle', '2026-07-02T00:00:00Z');
+        $newest = $this->entry('newest', '2026-07-03T00:00:00Z');
+        $this->markFavorites([
+            [$newest, '2026-08-01T00:00:00Z'],
+            [$middle, '2026-08-02T00:00:00Z'],
+            [$oldest, '2026-08-03T00:00:00Z'],
+        ]);
+        $userId = $this->user->requireId();
+
+        $recentFirst = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Favorites));
+        $oldestFirst = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Favorites, order: ListOrder::OldestFirst),
+        );
+
+        self::assertSame(['oldest', 'middle', 'newest'], $this->guids($recentFirst));
+        self::assertSame(['newest', 'middle', 'oldest'], $this->guids($oldestFirst));
+        self::assertEquals(new \DateTimeImmutable('2026-08-03T00:00:00Z'), $recentFirst[0]->marks->favoritedAt);
+    }
+
+    public function testKeptListByTheDateKeptNewestFirst(): void
+    {
+        $oldest = $this->entry('oldest', '2026-07-01T00:00:00Z');
+        $newest = $this->entry('newest', '2026-07-03T00:00:00Z');
+        foreach ([[$newest, '2026-08-01T00:00:00Z'], [$oldest, '2026-08-03T00:00:00Z']] as [$entry, $keptAt]) {
+            $state = new EntryState($this->user, $entry);
+            StateMarks::markKept($state, new \DateTimeImmutable($keptAt));
+            $this->entityManager->persist($state);
+        }
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $rows = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Kept));
+
+        self::assertSame(['oldest', 'newest'], $this->guids($rows));
+        self::assertEquals(new \DateTimeImmutable('2026-08-03T00:00:00Z'), $rows[0]->marks->keptAt);
+    }
+
+    public function testFavoritesPagingAcrossEqualDatesSkipsNothing(): void
+    {
+        $first = $this->entry('first', '2026-07-01T00:00:00Z');
+        $second = $this->entry('second', '2026-07-02T00:00:00Z');
+        $third = $this->entry('third', '2026-07-03T00:00:00Z');
+        $sameInstant = '2026-08-01T00:00:00Z';
+        $this->markFavorites([[$first, $sameInstant], [$second, $sameInstant], [$third, $sameInstant]]);
+        $userId = $this->user->requireId();
+
+        $page1 = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Favorites, limit: 2));
+        $cursor = new EntryCursor(
+            EntryListSort::FavoritedAt->requireInstant($page1[1]),
+            $page1[1]->entry->requireId(),
+        );
+        $page2 = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Favorites, cursor: $cursor, limit: 2),
+        );
+
+        self::assertCount(2, $page1);
+        self::assertCount(1, $page2);
+        self::assertSame(
+            [$third->requireId(), $second->requireId(), $first->requireId()],
+            [
+                ...array_map(static fn (EntryListRow $row): int => $row->entry->requireId(), $page1),
+                $page2[0]->entry->requireId(),
+            ],
+        );
+    }
+
+    /** @param list<array{Entry, string}> $marks */
+    private function markFavorites(array $marks): void
+    {
+        foreach ($marks as [$entry, $favoritedAt]) {
+            $state = new EntryState($this->user, $entry);
+            StateMarks::markFavorite($state, new \DateTimeImmutable($favoritedAt));
+            $this->entityManager->persist($state);
+        }
+        $this->entityManager->flush();
     }
 
     public function testALocallyLikedEntryCarriesTheLikeMark(): void
@@ -752,8 +833,8 @@ final class EntryListTest extends DbTestCase
         $rows = $this->repository()->listForUser(new EntryQuery($this->user->requireId()));
 
         self::assertCount(1, $rows);
-        self::assertFalse($rows[0]->marks->isFavorite);
-        self::assertFalse($rows[0]->marks->isKept);
+        self::assertFalse($rows[0]->marks->isFavorite());
+        self::assertFalse($rows[0]->marks->isKept());
     }
 
     public function testViewedViewOrdersByViewTimeNotPublishDate(): void
@@ -1230,7 +1311,7 @@ final class EntryListTest extends DbTestCase
         self::assertCount(1, $rows);
         self::assertSame('shared', $rows[0]->entry->getGuid());
         self::assertFalse($rows[0]->marks->isHidden, 'must not inherit the stranger\'s read flag');
-        self::assertFalse($rows[0]->marks->isFavorite, 'must not inherit the stranger\'s favorite flag');
+        self::assertFalse($rows[0]->marks->isFavorite(), 'must not inherit the stranger\'s favorite flag');
     }
 
     public function testASurvivorNeverListsItselfAndAnInScopeHiddenCopyAppearsAsADuplicate(): void

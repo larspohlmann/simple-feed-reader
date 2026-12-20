@@ -235,15 +235,15 @@ final class RecommendationFeedTest extends DbTestCase
             $byGuid['old']->row->markedReadUntil?->getTimestamp(),
         );
         self::assertSame('reason old', $byGuid['old']->reason);
-        self::assertFalse($byGuid['old']->row->marks->isFavorite);
-        self::assertFalse($byGuid['old']->row->marks->isKept);
+        self::assertFalse($byGuid['old']->row->marks->isFavorite());
+        self::assertFalse($byGuid['old']->row->marks->isKept());
         self::assertFalse($byGuid['old']->row->marks->isViewed());
 
-        self::assertTrue($byGuid['fav']->row->marks->isFavorite);
-        self::assertFalse($byGuid['fav']->row->marks->isKept);
+        self::assertTrue($byGuid['fav']->row->marks->isFavorite());
+        self::assertFalse($byGuid['fav']->row->marks->isKept());
 
-        self::assertTrue($byGuid['kept']->row->marks->isKept);
-        self::assertFalse($byGuid['kept']->row->marks->isFavorite);
+        self::assertTrue($byGuid['kept']->row->marks->isKept());
+        self::assertFalse($byGuid['kept']->row->marks->isFavorite());
 
         self::assertTrue($byGuid['viewed']->row->marks->isViewed());
         self::assertFalse($byGuid['old']->row->marks->isViewed());

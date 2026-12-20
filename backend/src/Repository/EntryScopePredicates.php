@@ -151,10 +151,10 @@ final readonly class EntryScopePredicates
                 $this->unread($qb, $aliases);
                 break;
             case EntryView::Favorites:
-                $this->stateFlagIsSet($qb, $aliases, 'isFavorite');
+                $qb->andWhere($aliases->state . '.favoritedAt IS NOT NULL');
                 break;
             case EntryView::Kept:
-                $this->stateFlagIsSet($qb, $aliases, 'isKept');
+                $qb->andWhere($aliases->state . '.keptAt IS NOT NULL');
                 break;
             case EntryView::Shared:
                 $qb->andWhere($aliases->share . '.sharedAt IS NOT NULL');

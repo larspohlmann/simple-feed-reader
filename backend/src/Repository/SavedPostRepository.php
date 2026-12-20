@@ -13,7 +13,6 @@ use App\Entity\EntryState;
 use App\Entity\Subscription;
 use App\Service\Library\SavedPosts\Model\SavedCopyModel;
 use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -32,8 +31,7 @@ final readonly class SavedPostRepository
     public function findFlagged(int $userId, int $feedId): array
     {
         $flaggedStates = $this->buildMarkedEntriesQuery($userId, $feedId, EntryState::class, 'mark')
-            ->andWhere('mark.isFavorite = :flagged OR mark.isKept = :flagged')
-            ->setParameter('flagged', true, Types::BOOLEAN);
+            ->andWhere('mark.favoritedAt IS NOT NULL OR mark.keptAt IS NOT NULL');
         $flagged = $this->urlHashesById($flaggedStates) + $this->urlHashesById(
             $this->buildMarkedEntriesQuery($userId, $feedId, EntryShare::class, 'mark'),
         );

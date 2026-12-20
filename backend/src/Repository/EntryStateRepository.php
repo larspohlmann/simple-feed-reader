@@ -50,18 +50,16 @@ final class EntryStateRepository extends ServiceEntityRepository implements Rest
         $connection->executeStatement(
             sprintf(
                 'INSERT %s INTO entry_state'
-                . ' (user_id, entry_id, is_hidden, hidden_at, is_favorite, is_kept, is_viewed, viewed_at)'
-                . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                . ' (user_id, entry_id, is_hidden, hidden_at, is_viewed, viewed_at)'
+                . ' VALUES (?, ?, ?, ?, ?, ?)',
                 $conflictClause,
             ),
-            [$userId, $entryId, null !== $hiddenSince, $hiddenSince, false, false, false, null],
+            [$userId, $entryId, null !== $hiddenSince, $hiddenSince, false, null],
             [
                 Types::INTEGER,
                 Types::INTEGER,
                 Types::BOOLEAN,
                 Types::DATETIME_IMMUTABLE,
-                Types::BOOLEAN,
-                Types::BOOLEAN,
                 Types::BOOLEAN,
                 Types::DATETIME_IMMUTABLE,
             ],
@@ -198,8 +196,8 @@ final class EntryStateRepository extends ServiceEntityRepository implements Rest
     private function stateCountsQuery(int $userId): QueryBuilder
     {
         return $this->createQueryBuilder('es')
-            ->select('SUM(CASE WHEN es.isFavorite = :true THEN 1 ELSE 0 END) AS favorites')
-            ->addSelect('SUM(CASE WHEN es.isKept = :true THEN 1 ELSE 0 END) AS kept')
+            ->select('SUM(CASE WHEN es.favoritedAt IS NOT NULL THEN 1 ELSE 0 END) AS favorites')
+            ->addSelect('SUM(CASE WHEN es.keptAt IS NOT NULL THEN 1 ELSE 0 END) AS kept')
             ->addSelect('SUM(CASE WHEN es.isViewed = :true THEN 1 ELSE 0 END) AS viewed')
             ->join('es.entry', 'e')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')

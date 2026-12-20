@@ -6,6 +6,7 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
+use App\Enum\EntryView;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
@@ -28,6 +29,44 @@ final class EntryListSortTest extends TestCase
         self::assertSame($sharedAt, EntryListSort::SharedAt->requireInstant($this->row(sharedAt: $sharedAt)));
     }
 
+    public function testTheFavoritedSortReadsTheFavoritedInstant(): void
+    {
+        $favoritedAt = new \DateTimeImmutable('2026-11-09T12:00:00Z');
+
+        $row = $this->row(favoritedAt: $favoritedAt);
+
+        self::assertSame($favoritedAt, EntryListSort::FavoritedAt->requireInstant($row));
+    }
+
+    public function testTheKeptSortReadsTheKeptInstant(): void
+    {
+        $keptAt = new \DateTimeImmutable('2026-11-09T13:00:00Z');
+
+        self::assertSame($keptAt, EntryListSort::KeptAt->requireInstant($this->row(keptAt: $keptAt)));
+    }
+
+    public function testTheFavoritedSortRejectsARowThatWasNeverFavorited(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        EntryListSort::FavoritedAt->requireInstant($this->row());
+    }
+
+    public function testTheKeptSortRejectsARowThatWasNeverKept(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        EntryListSort::KeptAt->requireInstant($this->row());
+    }
+
+    public function testTheFavoritesAndKeptViewsSortByTheirMarkInstants(): void
+    {
+        self::assertSame(EntryListSort::FavoritedAt, EntryListSort::forView(EntryView::Favorites));
+        self::assertSame(EntryListSort::KeptAt, EntryListSort::forView(EntryView::Kept));
+        self::assertSame('es.favoritedAt', EntryListSort::FavoritedAt->orderColumn());
+        self::assertSame('es.keptAt', EntryListSort::KeptAt->orderColumn());
+    }
+
     public function testTheViewedSortRejectsARowThatWasNeverViewed(): void
     {
         $this->expectException(\LogicException::class);
@@ -42,8 +81,12 @@ final class EntryListSortTest extends TestCase
         EntryListSort::SharedAt->requireInstant($this->row());
     }
 
-    private function row(?\DateTimeImmutable $viewedAt = null, ?\DateTimeImmutable $sharedAt = null): EntryListRow
-    {
+    private function row(
+        ?\DateTimeImmutable $viewedAt = null,
+        ?\DateTimeImmutable $sharedAt = null,
+        ?\DateTimeImmutable $favoritedAt = null,
+        ?\DateTimeImmutable $keptAt = null,
+    ): EntryListRow {
         $publishedAt = new \DateTimeImmutable('2026-07-01T00:00:00Z');
 
         return new EntryListRow(
@@ -58,8 +101,8 @@ final class EntryListSortTest extends TestCase
             subscription: new EntryListRowSubscription(1, 'Example'),
             marks: new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: $favoritedAt,
+                keptAt: $keptAt,
                 isLiked: false,
                 viewedAt: $viewedAt,
                 sharedAt: $sharedAt,

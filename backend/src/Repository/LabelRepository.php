@@ -15,7 +15,6 @@ use App\Service\Library\Label\Model\LabelTalliesModel;
 use App\Service\Library\Label\Model\LabelTallyModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\LockMode;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -112,8 +111,8 @@ final class LabelRepository extends ServiceEntityRepository
     {
         return new LabelTalliesModel(
             $this->tallyLabels($userId),
-            $this->countUnlabeled($userId, 'isFavorite'),
-            $this->countUnlabeled($userId, 'isKept'),
+            $this->countUnlabeled($userId, 'favoritedAt'),
+            $this->countUnlabeled($userId, 'keptAt'),
         );
     }
 
@@ -123,11 +122,11 @@ final class LabelRepository extends ServiceEntityRepository
         /** @var list<array{id: int|string, name: string, color: ?string, icon: ?string, favorites: int|string|null, kept: int|string|null, articles: int|string|null}> $rows */
         $rows = $this->createQueryBuilder('l')
             ->select('l.id AS id', 'l.name AS name', 'l.color AS color', 'l.icon AS icon')
-            ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.isFavorite = :true THEN 1 ELSE 0 END) AS favorites')
-            ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.isKept = :true THEN 1 ELSE 0 END) AS kept')
+            ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.favoritedAt IS NOT NULL THEN 1 ELSE 0 END) AS favorites')
+            ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.keptAt IS NOT NULL THEN 1 ELSE 0 END) AS kept')
             ->addSelect(
-                'COUNT(DISTINCT NULLIF(CASE WHEN s.id IS NOT NULL AND (es.isFavorite = :true OR es.isKept = :true) '
-                . 'THEN e.id ELSE 0 END, 0)) AS articles',
+                'COUNT(DISTINCT NULLIF(CASE WHEN s.id IS NOT NULL'
+                . ' AND (es.favoritedAt IS NOT NULL OR es.keptAt IS NOT NULL) THEN e.id ELSE 0 END, 0)) AS articles',
             )
             ->leftJoin(EntryLabel::class, 'el', Join::ON, 'el.label = l')
             ->leftJoin('el.entry', 'e')
@@ -135,7 +134,6 @@ final class LabelRepository extends ServiceEntityRepository
             ->leftJoin(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(l.user) = :user')
             ->setParameter('user', $userId)
-            ->setParameter('true', true, Types::BOOLEAN)
             ->groupBy('l.id', 'l.name', 'l.color', 'l.icon', 'l.position')
             ->orderBy('l.position', 'ASC')
             ->addOrderBy('l.id', 'ASC')
@@ -155,7 +153,7 @@ final class LabelRepository extends ServiceEntityRepository
         );
     }
 
-    /** @param 'isFavorite'|'isKept' $flag */
+    /** @param 'favoritedAt'|'keptAt' $flag */
     private function countUnlabeled(int $userId, string $flag): int
     {
         $query = $this->getEntityManager()->createQueryBuilder()
@@ -164,10 +162,9 @@ final class LabelRepository extends ServiceEntityRepository
             ->join('es.entry', 'e')
             ->join(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(es.user) = :user')
-            ->andWhere('es.' . $flag . ' = :true')
+            ->andWhere('es.' . $flag . ' IS NOT NULL')
             ->andWhere($this->buildNoUserLabelPredicate('es'))
-            ->setParameter('user', $userId)
-            ->setParameter('true', true, Types::BOOLEAN);
+            ->setParameter('user', $userId);
 
         return (int) $query->getQuery()->getSingleScalarResult();
     }

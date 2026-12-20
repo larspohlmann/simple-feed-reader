@@ -139,8 +139,8 @@ final readonly class EntryJson
     {
         return [
             'id' => $row->entry->getId(),
-            'isFavorite' => $row->marks->isFavorite,
-            'isKept' => $row->marks->isKept,
+            'isFavorite' => $row->marks->isFavorite(),
+            'isKept' => $row->marks->isKept(),
             'isLiked' => $row->marks->isLiked,
             'isShared' => $row->marks->isShared(),
             'savedSearches' => $row->enrichment->groupings->savedSearches,

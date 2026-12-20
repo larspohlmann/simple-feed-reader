@@ -41,8 +41,8 @@ final readonly class EntryListRowHydrator
             subscription: new EntryListRowSubscription(self::toInt($row['subscriptionId']), $this->rowTitle($row)),
             marks: new EntryListRowMarks(
                 isHidden: $this->rowIsHidden($row, $entry, $markedReadUntil),
-                isFavorite: (bool) ($row['esFavorite'] ?? false),
-                isKept: (bool) ($row['esKept'] ?? false),
+                favoritedAt: $row['esFavoritedAt'] instanceof \DateTimeImmutable ? $row['esFavoritedAt'] : null,
+                keptAt: $row['esKeptAt'] instanceof \DateTimeImmutable ? $row['esKeptAt'] : null,
                 isLiked: (bool) ($row['esLiked'] ?? false),
                 viewedAt: $row['esViewedAt'] instanceof \DateTimeImmutable ? $row['esViewedAt'] : null,
                 sharedAt: $row['eshSharedAt'] instanceof \DateTimeImmutable ? $row['eshSharedAt'] : null,

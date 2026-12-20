@@ -27,8 +27,8 @@ final class StoryCardSourceTest extends DbTestCase
             new EntryListRowSubscription(1, 'Alpha'),
             new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
@@ -72,8 +72,8 @@ final class StoryCardSourceTest extends DbTestCase
             new EntryListRowSubscription(1, 'Alpha'),
             new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,

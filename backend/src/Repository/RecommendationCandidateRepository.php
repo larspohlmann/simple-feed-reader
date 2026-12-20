@@ -95,8 +95,7 @@ final readonly class RecommendationCandidateRepository
     {
         InclusionScopeDql::restrict($inner, $aliases->subscription, InclusionSurface::ForYou);
         $inner->andWhere(\sprintf(
-            '(%1$s.isFavorite = :notInteracted OR %1$s.isFavorite IS NULL)'
-            . ' AND (%1$s.isKept = :notInteracted OR %1$s.isKept IS NULL)'
+            '%1$s.favoritedAt IS NULL AND %1$s.keptAt IS NULL'
             . ' AND (%1$s.isViewed = :notInteracted OR %1$s.isViewed IS NULL)'
             . ' AND NOT %2$s AND NOT %3$s',
             $aliases->state,

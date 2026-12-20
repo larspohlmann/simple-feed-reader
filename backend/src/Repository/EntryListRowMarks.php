@@ -9,12 +9,22 @@ final readonly class EntryListRowMarks
 {
     public function __construct(
         public bool $isHidden,
-        public bool $isFavorite,
-        public bool $isKept,
+        public ?\DateTimeImmutable $favoritedAt,
+        public ?\DateTimeImmutable $keptAt,
         public bool $isLiked,
         public ?\DateTimeImmutable $viewedAt,
         public ?\DateTimeImmutable $sharedAt,
     ) {
+    }
+
+    public function isFavorite(): bool
+    {
+        return null !== $this->favoritedAt;
+    }
+
+    public function isKept(): bool
+    {
+        return null !== $this->keptAt;
     }
 
     public function isViewed(): bool

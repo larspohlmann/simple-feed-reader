@@ -133,11 +133,11 @@ final class SeedMarkerTest extends DbTestCase
         );
         $inserter->insertRows(
             'entry_state',
-            ['user_id', 'entry_id', 'is_hidden', 'is_favorite', 'is_kept', 'is_viewed'],
+            ['user_id', 'entry_id', 'is_hidden', 'favorited_at', 'kept_at', 'is_viewed'],
             [
-                [PerfDataset::MAIN_USER_ID, 1, 1, 0, 0, 0],
-                [PerfDataset::MAIN_USER_ID, 2, 0, 1, 0, 0],
-                [2, 3, 1, 0, 0, 0],
+                [PerfDataset::MAIN_USER_ID, 1, 1, null, null, 0],
+                [PerfDataset::MAIN_USER_ID, 2, 0, '2026-12-01 00:00:00', null, 0],
+                [2, 3, 1, null, null, 0],
             ],
         );
     }
