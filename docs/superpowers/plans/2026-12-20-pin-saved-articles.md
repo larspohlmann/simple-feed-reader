@@ -68,11 +68,12 @@ it('orders by position when no saved feed is untagged', () => {
 
 **Files:**
 - Modify: `frontend/src/app/reader/shell/sidebar/sidebar.component.ts`, `.html` (untagged `@for`, ~line 176-197), `.scss`
-- Test: `frontend/src/app/reader/shell/sidebar/sidebar.component.spec.ts`
+- Modify: `frontend/src/app/reader/state/subscription-derivations.ts` (helper)
+- Test: `frontend/src/app/reader/shell/sidebar/sidebar.component.spec.ts`, `frontend/src/app/reader/state/subscription-derivations.spec.ts`
 
 **Interfaces:**
 - Consumes: `untagged()` (now saved-first), `isSavedFeed`.
-- Produces: `readonly keepsSavedFirst = (index: number, drag: CdkDrag): boolean` on `SidebarComponent`, bound as `[cdkDropListSortPredicate]="keepsSavedFirst"` on the untagged `.feedlist`. True when the list does not start with a saved feed, or the dragged item is that saved feed and `index === 0`, or the dragged item is another feed and `index > 0`.
+- Produces: in `reader/state/subscription-derivations.ts`, `keepsSavedFirst(untagged: readonly SubscriptionDto[], moving: SubscriptionDto, index: number): boolean` — true when `untagged[0]` is not a saved feed, or `moving` is that saved feed and `index === 0`, or `moving` is another feed and `index > 0`. Task 3 reuses it. The sidebar binds `[cdkDropListSortPredicate]="keepsSavedFirst"` on the untagged `.feedlist`, a component field `(index: number, drag: CdkDrag) => boolean` that calls the helper with `this.untagged()` and `drag.data`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -84,12 +85,13 @@ it('marks a leading saved feed row as pinned', () => {
   expect(rows[1].classList).not.toContain('pinned');
 });
 
-describe('keepsSavedFirst', () => {
-  // saved = { ...sub(9), sourceFormat: 'saved' }; drag(x) = { data: x } as CdkDrag
-  it('keeps another feed off index 0 while a saved feed leads', ...);   // (0, drag(sub(1))) → false; (1, drag(sub(1))) → true
-  it('keeps the saved feed at index 0', ...);                           // (0, drag(saved)) → true; (1, drag(saved)) → false
-  it('allows any index without a saved feed', ...);                     // untagged [sub(1), sub(2)]: (0, drag(sub(2))) → true
-});
+// subscription-derivations.spec.ts, describe('keepsSavedFirst'); saved = makeSubscription({ id: 9, sourceFormat: 'saved' })
+it('keeps another feed off index 0 while a saved feed leads', ...);   // ([saved, one], one, 0) → false; (…, one, 1) → true
+it('keeps the saved feed at index 0', ...);                           // ([saved, one], saved, 0) → true; (…, saved, 1) → false
+it('allows any index without a saved feed', ...);                     // ([one, two], two, 0) → true
+
+// sidebar.component.spec.ts: the component predicate delegates — mount with [saved, sub(1)],
+// keepsSavedFirst(0, { data: sub(1) } as CdkDrag) → false
 ```
 
 - [ ] **Step 2: Run, expect FAIL** — the worktree Jest command with `src/app/reader/shell/sidebar/sidebar.component.spec.ts`.
@@ -105,6 +107,24 @@ Draw it with `::after` or `border-bottom` + `padding-bottom`, `1px solid var(--b
 - [ ] **Step 4: Run, expect PASS**
 
 - [ ] **Step 5: Commit** — `feat(#3114): divider under pinned saved articles, keep it first on drop`
+
+### Task 3: Organise keeps Saved articles first
+
+Settings → Organise lists the untagged group through the same helper and lets feeds be reordered by drag and by up/down arrows; without a guard an arrow or drop above the pinned row persists a position the list then ignores (the move looks dead).
+
+**Files:**
+- Modify: `frontend/src/app/settings/organise/organise-tag-group.component.ts`, `.html`
+- Test: `frontend/src/app/settings/organise/organise-tag-group.component.spec.ts`
+
+**Interfaces:**
+- Consumes: `keepsSavedFirst(untagged, moving, index)` from Task 2.
+- Produces: in the untagged group only (`group().tag === null`): `[cdkDropListSortPredicate]` on the `.feeds` list calling the helper with `group().subscriptions`; `canMoveUp`/`canMoveDown` per row false whenever the move would break the helper (the saved row gets neither arrow; the row right below it gets no up arrow). Tag groups unchanged.
+
+- [ ] **Step 1: Failing tests** — untagged group `[saved, one, two]`: saved row `canMoveUp` false and `canMoveDown` false; `one` `canMoveUp` false, `canMoveDown` true; `two` `canMoveUp` true. A tag group holding a saved feed first keeps today's arrows. The sort predicate rejects `one` at index 0.
+- [ ] **Step 2: Run, expect FAIL** (worktree Jest command, `src/app/settings/organise/organise-tag-group.component.spec.ts`)
+- [ ] **Step 3: Implement** with a component method that answers both arrows from the helper (`index ± 1`); no new state.
+- [ ] **Step 4: Run, expect PASS**
+- [ ] **Step 5: Commit** — `feat(#3114): organise keeps saved articles first`
 
 ### Worktree note
 
