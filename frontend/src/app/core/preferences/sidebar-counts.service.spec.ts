@@ -42,5 +42,9 @@ describe('SidebarCountsService', () => {
     userId.set(8);
 
     expect(service.visible()).toBe(true);
+
+    userId.set(7);
+
+    expect(service.visible()).toBe(false);
   });
 });

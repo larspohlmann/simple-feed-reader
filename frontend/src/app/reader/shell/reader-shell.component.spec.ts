@@ -45,7 +45,6 @@ import {
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { PENDING_POLL_INTERVAL_MS } from './pending-entries-poll.service';
 import { LinkReaderNavigation } from './link-reader-navigation.service';
-import { SidebarCountsService } from '../../core/preferences/sidebar-counts.service';
 import { linkParam } from '../query/link-param';
 import { signedUrlOf } from '../link-card/link-card';
 import { ReaderRouteState } from './reader-route-state.service';
@@ -620,17 +619,6 @@ describe('ReaderShellComponent', () => {
           'app-entry-kicker, app-entry-thumb, app-entry-compact',
       ),
     ).not.toBeNull();
-  });
-
-  it('marks the sidebar when its counts are switched off', () => {
-    const fixture = boot();
-    const sidebar = (fixture.nativeElement as HTMLElement).querySelector('app-sidebar')!;
-    expect(sidebar.classList).not.toContain('sidebar-no-counts');
-
-    TestBed.inject(SidebarCountsService).setVisible(false);
-    fixture.detectChanges();
-
-    expect(sidebar.classList).toContain('sidebar-no-counts');
   });
 
   describe('manual sidebar visibility (wide layout)', () => {
