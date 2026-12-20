@@ -10,12 +10,11 @@ import { MediaReferenceDto, StagedMediaDto } from './composer-dto';
 
 export interface Attachment {
   key: string;
-  status: 'uploading' | 'ready' | 'failed';
+  status: 'uploading' | 'ready' | 'failed' | 'refused';
   staged: StagedMediaDto | null;
   altText: string;
   error: string | null;
   source: File | string;
-  retryable: boolean;
 }
 
 type Settled = (accepted: boolean) => void;
@@ -33,7 +32,9 @@ export class ComposerAttachments {
 
   readonly items = this.list.asReadonly();
   readonly uploading = computed(() => this.list().some((item) => item.status === 'uploading'));
-  readonly failed = computed(() => this.list().some((item) => item.status === 'failed'));
+  readonly failed = computed(() =>
+    this.list().some((item) => item.status === 'failed' || item.status === 'refused'),
+  );
 
   addFiles(files: File[], limit: number): number {
     const room = Math.max(0, limit - this.list().length);
@@ -60,7 +61,7 @@ export class ComposerAttachments {
 
   retry(key: string): void {
     const item = this.list().find((candidate) => candidate.key === key);
-    if (item === undefined || item.status !== 'failed' || !item.retryable) return;
+    if (item === undefined || item.status !== 'failed') return;
     this.update(key, { status: 'uploading', error: null, staged: null });
     this.request(key, item.source);
   }
@@ -90,7 +91,7 @@ export class ComposerAttachments {
     const key = randomUuid();
     this.list.update((items) => [
       ...items,
-      { key, status: 'uploading', staged: null, altText: '', error: null, source, retryable: true },
+      { key, status: 'uploading', staged: null, altText: '', error: null, source },
     ]);
     this.request(key, source, settled);
   }
@@ -115,7 +116,7 @@ export class ComposerAttachments {
           this.inFlight.delete(key);
           const refusal = this.refusalFor(key, staged);
           if (refusal !== null) {
-            this.update(key, { status: 'failed', staged: null, error: refusal, retryable: false });
+            this.update(key, { status: 'refused', staged: null, error: refusal });
             return;
           }
           this.update(key, { status: 'ready', staged, error: null });

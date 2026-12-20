@@ -204,7 +204,7 @@ describe('ComposerAttachments', () => {
 
     expect(attachments.items()[0]).toMatchObject({ status: 'ready' });
     expect(attachments.items()[1]).toMatchObject({
-      status: 'failed',
+      status: 'refused',
       staged: null,
       error: 'An animated GIF can only be posted on its own.',
     });
@@ -220,7 +220,7 @@ describe('ComposerAttachments', () => {
 
     expect(attachments.items()[0]).toMatchObject({ status: 'ready' });
     expect(attachments.items()[1]).toMatchObject({
-      status: 'failed',
+      status: 'refused',
       error: 'An animated GIF is attached, so no other image can join it.',
     });
   });
@@ -235,6 +235,7 @@ describe('ComposerAttachments', () => {
     attachments.retry(refused.key);
 
     expect(api.stageFile).toHaveBeenCalledTimes(2);
-    expect(attachments.items()[1]).toMatchObject({ status: 'failed', error: refused.error });
+    expect(attachments.items()[1]).toMatchObject({ status: 'refused', error: refused.error });
+    expect(attachments.failed()).toBe(true);
   });
 });

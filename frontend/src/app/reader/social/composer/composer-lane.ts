@@ -188,7 +188,9 @@ export class ComposerLane {
 
   private findMediaWarning(): string | null {
     const context = this.context();
-    const attached = this.attachments.items().filter((item) => item.status !== 'failed');
+    const attached = this.attachments
+      .items()
+      .filter((item) => item.status !== 'failed' && item.status !== 'refused');
     if (context === null || attached.length === 0) return null;
     const limits = context.media;
     if (limits === null) return 'social.composer.media.none';
