@@ -8,6 +8,7 @@ use App\Entity\SocialAccount;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Support\ImageMagicBytes;
+use App\Service\Social\Bluesky\Support\BlueskyBlob;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
@@ -75,11 +76,9 @@ final readonly class BlueskyImageEmbeds
                 $fitted,
                 ImageMagicBytes::detectType($fitted) ?? $attachment->media->mimeType,
             );
-            $blob = $answer->json()['blob'] ?? null;
 
-            return \is_array($blob)
-                ? array_filter($blob, \is_string(...), ARRAY_FILTER_USE_KEY)
-                : throw new SocialNetworkUnreachableException('Bluesky gave no blob for an uploaded image.');
+            return BlueskyBlob::parse($answer->json()['blob'] ?? null)
+                ?? throw new SocialNetworkUnreachableException('Bluesky gave no blob for an uploaded image.');
         };
 
         return $this->uploads->ensureUploaded(

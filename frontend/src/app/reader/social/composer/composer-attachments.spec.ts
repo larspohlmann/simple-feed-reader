@@ -194,4 +194,48 @@ describe('ComposerAttachments', () => {
     expect(answer.observed).toBe(false);
     expect(attachments.items()).toEqual([]);
   });
+
+  it('an animated gif cannot join other images', () => {
+    api.stageFile
+      .mockReturnValueOnce(of(staged('a')))
+      .mockReturnValueOnce(of({ ...staged('g'), animated: true }));
+
+    attachments.addFiles([file('a'), file('g')], 4);
+
+    expect(attachments.items()[0]).toMatchObject({ status: 'ready' });
+    expect(attachments.items()[1]).toMatchObject({
+      status: 'refused',
+      staged: null,
+      error: 'An animated GIF can only be posted on its own.',
+    });
+    expect(attachments.references()).toEqual([{ id: 'a', altText: '' }]);
+  });
+
+  it('an image cannot join an animated gif', () => {
+    api.stageFile
+      .mockReturnValueOnce(of({ ...staged('g'), animated: true }))
+      .mockReturnValueOnce(of(staged('a')));
+
+    attachments.addFiles([file('g'), file('a')], 4);
+
+    expect(attachments.items()[0]).toMatchObject({ status: 'ready' });
+    expect(attachments.items()[1]).toMatchObject({
+      status: 'refused',
+      error: 'An animated GIF is attached, so no other image can join it.',
+    });
+  });
+
+  it('retry ignores an attachment a conflict refused', () => {
+    api.stageFile
+      .mockReturnValueOnce(of(staged('a')))
+      .mockReturnValueOnce(of({ ...staged('g'), animated: true }));
+    attachments.addFiles([file('a'), file('g')], 4);
+    const refused = attachments.items()[1];
+
+    attachments.retry(refused.key);
+
+    expect(api.stageFile).toHaveBeenCalledTimes(2);
+    expect(attachments.items()[1]).toMatchObject({ status: 'refused', error: refused.error });
+    expect(attachments.failed()).toBe(true);
+  });
 });

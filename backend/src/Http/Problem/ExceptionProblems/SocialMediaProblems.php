@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Problem\ExceptionProblems;
 
+use App\Http\Problem\ApiProblem;
 use App\Http\Problem\MessageProblem;
+use App\Http\Problem\ResolvedProblem;
+use App\Service\Social\Media\Exception\MediaStillProcessingException;
 use App\Service\Social\Media\Exception\MediaTooLargeException;
 use App\Service\Social\Media\Exception\MediaTypeUnsupportedException;
 use App\Service\Social\Media\Exception\NotAnImageUrlException;
@@ -36,6 +39,17 @@ final readonly class SocialMediaProblems implements ExceptionProblemsInterface
                 'social_media_refused',
                 'This network does not take these images',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
+            ),
+            MediaStillProcessingException::class => static fn (
+                MediaStillProcessingException $exception,
+            ): ResolvedProblem => ResolvedProblem::expected(
+                new ApiProblem(
+                    'social_media_processing',
+                    'The network is still processing the image',
+                    Response::HTTP_SERVICE_UNAVAILABLE,
+                    $exception->getMessage(),
+                ),
+                ['Retry-After' => '30'],
             ),
             StagedMediaNotFoundException::class => new MessageProblem(
                 'staged_media_not_found',

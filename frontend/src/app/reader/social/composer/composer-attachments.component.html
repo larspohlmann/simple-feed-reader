@@ -1,7 +1,7 @@
 @if (attachments.items().length > 0) {
   <ul class="attachments">
     @for (item of attachments.items(); track item.key; let index = $index) {
-      <li class="attachment" [class.failed]="item.status === 'failed'">
+      <li class="attachment" [class.failed]="item.status === 'failed' || item.status === 'refused'">
         <div class="thumb">
           @if (item.staged?.preview; as preview) {
             <img [src]="preview" alt="" />
@@ -10,13 +10,18 @@
           } @else {
             <app-icon name="broken_image" size="lg" />
           }
+          @if (item.staged?.animated) {
+            <span class="gif-badge">GIF</span>
+          }
         </div>
         <div class="details">
-          @if (item.status === 'failed') {
+          @if (item.status === 'failed' || item.status === 'refused') {
             <p class="error" role="alert">{{ item.error }}</p>
-            <app-button size="sm" [disabled]="disabled()" (click)="attachments.retry(item.key)">
-              {{ 'social.composer.media.retry' | transloco }}
-            </app-button>
+            @if (item.status === 'failed') {
+              <app-button size="sm" [disabled]="disabled()" (click)="attachments.retry(item.key)">
+                {{ 'social.composer.media.retry' | transloco }}
+              </app-button>
+            }
           } @else {
             <textarea
               rows="2"

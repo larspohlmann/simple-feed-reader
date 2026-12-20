@@ -24,7 +24,7 @@ use App\Service\Social\Social\Model\PostPreviewModel;
  * }
  * @phpstan-type LinkSubjectRow array{kind: 'link', card: LinkCardFields}
  * @phpstan-type MediaLimitsRow array{
- *     maxAttachments: int, mimeTypes: list<string>, maxBytes: int, maxPixels: int|null,
+ *     maxAttachments: int, mimeTypes: list<string>, maxBytes: int, maxAnimatedBytes: int, maxPixels: int|null,
  *     maxAltText: int|null, takesAnimatedGif: bool
  * }
  */
@@ -102,6 +102,7 @@ final class ComposerContextJson
             'maxAttachments' => $limits->maxAttachments,
             'mimeTypes' => $limits->mimeTypes,
             'maxBytes' => $limits->maxBytes,
+            'maxAnimatedBytes' => $limits->maxAnimatedBytes,
             'maxPixels' => $limits->maxPixels,
             'maxAltText' => $limits->maxAltText,
             'takesAnimatedGif' => $limits->takesAnimatedGif,

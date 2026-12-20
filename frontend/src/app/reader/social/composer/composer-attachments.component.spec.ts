@@ -127,4 +127,31 @@ describe('ComposerAttachmentsComponent', () => {
 
     expect(root.querySelectorAll('.attachment')).toHaveLength(0);
   });
+
+  it('an animated gif shows its badge', () => {
+    const { fixture, attachments, root } = mount();
+    api.stageFile.mockReturnValue(of({ ...staged, animated: true }));
+    attachments.addFiles([file], 4);
+    fixture.detectChanges();
+    expect(root.querySelector('.gif-badge')?.textContent?.trim()).toBe('GIF');
+
+    api.stageFile.mockReturnValue(of(staged));
+    attachments.remove(attachments.items()[0].key);
+    attachments.addFiles([file], 4);
+    fixture.detectChanges();
+    expect(root.querySelector('.gif-badge')).toBeNull();
+  });
+
+  it('a gif conflict offers remove, not retry', () => {
+    const { fixture, attachments, root } = mount();
+    api.stageFile
+      .mockReturnValueOnce(of(staged))
+      .mockReturnValueOnce(of({ ...staged, id: 'g', animated: true }));
+    attachments.addFiles([file, file], 4);
+    fixture.detectChanges();
+
+    expect(root.querySelector('.error')).not.toBeNull();
+    expect(root.querySelector('.details app-button')).toBeNull();
+    expect(root.querySelector('.remove')).not.toBeNull();
+  });
 });

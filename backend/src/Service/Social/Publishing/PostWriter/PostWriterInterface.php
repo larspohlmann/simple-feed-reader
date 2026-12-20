@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Social\Publishing\PostWriter;
 
 use App\Entity\SocialAccount;
+use App\Service\Social\Media\Exception\MediaStillProcessingException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
@@ -27,6 +28,7 @@ interface PostWriterInterface
      * @throws SocialPostRefusedException
      * @throws SocialNetworkThrottledException
      * @throws SocialNetworkUnreachableException
+     * @throws MediaStillProcessingException
      */
     public function publish(SocialAccount $account, PublicationModel $publication): PublishedPostModel;
 }

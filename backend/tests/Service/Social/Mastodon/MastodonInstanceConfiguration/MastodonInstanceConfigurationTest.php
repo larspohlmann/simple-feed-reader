@@ -37,7 +37,7 @@ final class MastodonInstanceConfigurationTest extends TestCase
         self::assertSame(10_485_760, $limits->media->maxBytes);
         self::assertSame(16_777_216, $limits->media->maxPixels);
         self::assertSame(10_000, $limits->media->maxAltText);
-        self::assertFalse($limits->media->takesAnimatedGif);
+        self::assertTrue($limits->media->takesAnimatedGif);
     }
 
     public function testAMissingFieldFallsBack(): void

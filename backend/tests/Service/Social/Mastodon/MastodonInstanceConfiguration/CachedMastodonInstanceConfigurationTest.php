@@ -79,6 +79,6 @@ final class CachedMastodonInstanceConfigurationTest extends TestCase
 
     private static function mediaLimits(): MediaLimitsModel
     {
-        return new MediaLimitsModel(6, ['image/jpeg'], 1, 2, 3, true);
+        return new MediaLimitsModel(6, ['image/jpeg'], 1, 2, 3, true, 1);
     }
 }

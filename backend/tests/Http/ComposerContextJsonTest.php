@@ -77,7 +77,7 @@ final class ComposerContextJsonTest extends TestCase
 
     public function testMediaLimitsAreCarried(): void
     {
-        $media = new MediaLimitsModel(4, ['image/png'], 2_000_000, null, 1500, true);
+        $media = new MediaLimitsModel(4, ['image/png'], 2_000_000, null, 1500, true, 20_000_000);
 
         $row = ComposerContextJson::from(
             self::context((new ComposerDefaultsModel(300))->withMedia($media), self::card()),
@@ -88,6 +88,7 @@ final class ComposerContextJsonTest extends TestCase
                 'maxAttachments' => 4,
                 'mimeTypes' => ['image/png'],
                 'maxBytes' => 2_000_000,
+                'maxAnimatedBytes' => 20_000_000,
                 'maxPixels' => null,
                 'maxAltText' => 1500,
                 'takesAnimatedGif' => true,

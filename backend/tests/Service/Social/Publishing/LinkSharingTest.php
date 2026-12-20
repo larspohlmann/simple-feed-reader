@@ -60,6 +60,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -494,6 +495,7 @@ final class LinkSharingTest extends DbTestCase
                 $this->createStub(ImageFitterInterface::class),
                 new MediaUploadMemory(new ArrayAdapter()),
             ),
+            SocialApiWiring::blueskyVideoUploads($client, new MockClock('2026-12-20 12:00:00')),
             SocialApiWiring::blueskyPostKeys(new ArrayAdapter()),
             SocialApiWiring::blueskyPublishedReplies($client, new StubFeedFetcher()),
         );

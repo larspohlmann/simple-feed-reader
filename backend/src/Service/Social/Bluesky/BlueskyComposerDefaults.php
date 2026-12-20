@@ -20,6 +20,7 @@ final readonly class BlueskyComposerDefaults implements ComposerDefaultsInterfac
 {
     private const int MAX_IMAGES = 4;
     private const int MAX_IMAGE_BYTES = 2_000_000;
+    private const int MAX_ANIMATED_BYTES = 20_000_000;
 
     public function resolveDefaults(
         SocialAccount $account,
@@ -41,7 +42,8 @@ final readonly class BlueskyComposerDefaults implements ComposerDefaultsInterfac
             maxBytes: self::MAX_IMAGE_BYTES,
             maxPixels: null,
             maxAltText: null,
-            takesAnimatedGif: false,
+            takesAnimatedGif: true,
+            maxAnimatedBytes: self::MAX_ANIMATED_BYTES,
         );
     }
 }

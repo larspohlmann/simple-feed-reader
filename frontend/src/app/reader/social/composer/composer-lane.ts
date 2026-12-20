@@ -188,7 +188,9 @@ export class ComposerLane {
 
   private findMediaWarning(): string | null {
     const context = this.context();
-    const attached = this.attachments.items().filter((item) => item.status !== 'failed');
+    const attached = this.attachments
+      .items()
+      .filter((item) => item.status !== 'failed' && item.status !== 'refused');
     if (context === null || attached.length === 0) return null;
     const limits = context.media;
     if (limits === null) return 'social.composer.media.none';
@@ -204,7 +206,7 @@ export class ComposerLane {
     if (!limits.takesAnimatedGif && staged.some((image) => image.animated)) {
       return 'social.composer.media.animated';
     }
-    if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxBytes))) {
+    if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxAnimatedBytes))) {
       return 'social.composer.media.animatedTooLarge';
     }
     const maxAltText = limits.maxAltText;
@@ -214,9 +216,11 @@ export class ComposerLane {
     return null;
   }
 
-  private isAnimatedFileOverCap(item: Attachment, maxBytes: number): boolean {
+  private isAnimatedFileOverCap(item: Attachment, maxAnimatedBytes: number): boolean {
     return (
-      item.staged?.animated === true && item.source instanceof File && item.source.size > maxBytes
+      item.staged?.animated === true &&
+      item.source instanceof File &&
+      item.source.size > maxAnimatedBytes
     );
   }
 

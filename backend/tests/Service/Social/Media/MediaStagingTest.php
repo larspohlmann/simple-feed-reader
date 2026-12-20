@@ -104,17 +104,19 @@ final class MediaStagingTest extends TestCase
             ->stageBytes($this->user(), $header);
     }
 
-    public function testAnAnimatedGifIsRefusedUntilGifsArrive(): void
+    public function testAnAnimatedGifIsStagedAsAnimated(): void
     {
         $gif = "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xFF\xFF\xFF";
         for ($frame = 0; $frame < 2; $frame++) {
             $gif .= "\x21\xF9\x04\x00\x0A\x00\x00\x00\x2C\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00";
         }
 
-        $this->expectException(MediaTypeUnsupportedException::class);
-
-        $this->staging($this->createStub(GuardedImageDownloaderInterface::class))
+        $staged = $this->staging($this->createStub(GuardedImageDownloaderInterface::class))
             ->stageBytes($this->user(), $gif . "\x3B");
+
+        self::assertTrue($staged->animated);
+        self::assertSame('image/gif', $staged->mimeType);
+        self::assertSame($gif . "\x3B", $staged->bytes);
     }
 
     public function testAUrlIsFetchedThroughTheGuardedDownloader(): void

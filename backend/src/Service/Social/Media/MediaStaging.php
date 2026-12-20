@@ -43,7 +43,6 @@ final readonly class MediaStaging
     {
         $mimeType = $this->requireAcceptedType($bytes);
         $this->assertWithinBytes($bytes);
-        $this->assertNotAnimated($bytes);
 
         try {
             $media = $this->buildMedia($user->requireId(), $mimeType, $bytes);
@@ -107,13 +106,6 @@ final readonly class MediaStaging
     {
         if (\strlen($bytes) > self::MAX_BYTES) {
             throw new MediaTooLargeException('The image is larger than ' . self::MAX_BYTES . ' bytes.');
-        }
-    }
-
-    private function assertNotAnimated(string $bytes): void
-    {
-        if (GifFrames::isAnimated($bytes)) {
-            throw new MediaTypeUnsupportedException('Animated GIFs cannot be posted yet.');
         }
     }
 

@@ -17,7 +17,7 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testFiveImagesAreTooManyForFour(): void
     {
-        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false);
+        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false, 2_000_000);
 
         $this->expectException(SocialMediaRefusedException::class);
 
@@ -26,7 +26,7 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testFourImagesPass(): void
     {
-        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false);
+        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false, 2_000_000);
 
         $limits->assertAllowsMedia(array_fill(0, 4, self::attachment()));
 
@@ -35,7 +35,7 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testATypeThePlatformDoesNotTakeIsRefused(): void
     {
-        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, true);
+        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, true, 2_000_000);
 
         $this->expectException(SocialMediaRefusedException::class);
 
@@ -44,7 +44,7 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testAnAltTextOverTheLimitIsRefused(): void
     {
-        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, 5, false);
+        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, 5, false, 2_000_000);
 
         $this->expectException(SocialMediaRefusedException::class);
 
@@ -53,7 +53,7 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testAnAltTextAtTheLimitPasses(): void
     {
-        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, 5, false);
+        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, 5, false, 2_000_000);
 
         $limits->assertAllowsMedia([self::attachment(altText: 'äöüäö')]);
 
@@ -62,7 +62,7 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testNoAltLimitTakesAnyLength(): void
     {
-        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false);
+        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false, 2_000_000);
 
         $limits->assertAllowsMedia([self::attachment(altText: str_repeat('a', 100_000))]);
 
@@ -71,7 +71,7 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testAnAnimatedGifIsRefusedWhereGifsDoNotMove(): void
     {
-        $limits = new MediaLimitsModel(4, ['image/gif'], 2_000_000, null, null, false);
+        $limits = new MediaLimitsModel(4, ['image/gif'], 2_000_000, null, null, false, 2_000_000);
 
         $this->expectException(SocialMediaRefusedException::class);
 
@@ -80,16 +80,76 @@ final class MediaLimitsModelTest extends TestCase
 
     public function testAnAnimatedGifPassesWhereGifsMove(): void
     {
-        $limits = new MediaLimitsModel(4, ['image/gif'], 2_000_000, null, null, true);
+        $limits = new MediaLimitsModel(4, ['image/gif'], 2_000_000, null, null, true, 2_000_000);
 
         $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
 
         $this->addToAssertionCount(1);
     }
 
+    public function testAnAnimatedGifBesideAnImageIsRefused(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif', 'image/png'], 2_000_000, null, null, true, 2_000_000);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $limits->assertAllowsMedia([
+            self::attachment(mimeType: 'image/png'),
+            self::attachment(mimeType: 'image/gif', animated: true),
+        ]);
+    }
+
+    public function testAnAnimatedGifOverTheCapIsRefusedNotShrunk(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 3, null, null, true, 3);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
+    }
+
+    public function testAnAnimatedGifExactlyAtTheByteCapPasses(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 5, null, null, true, 5);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true, bytes: '12345')]);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true, bytes: '123456')]);
+    }
+
+    public function testAnAnimatedGifOverThePixelCapIsRefused(): void
+    {
+        $this->expectException(SocialMediaRefusedException::class);
+
+        (new MediaLimitsModel(4, ['image/gif'], 2_000_000, 99, null, true, 2_000_000))
+            ->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
+    }
+
+    public function testAnAnimatedGifExactlyAtThePixelCapPasses(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 2_000_000, 100, null, true, 2_000_000);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true)]);
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testAnAnimatedGifHasItsOwnByteCap(): void
+    {
+        $limits = new MediaLimitsModel(4, ['image/gif'], 2, null, null, true, 10);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true, bytes: '1234567890')]);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $limits->assertAllowsMedia([self::attachment(mimeType: 'image/gif', animated: true, bytes: '12345678901')]);
+    }
+
     public function testTheCapsAreTheByteAndPixelLimits(): void
     {
-        $caps = (new MediaLimitsModel(4, self::TYPES, 2_000_000, 33_177_600, null, false))->toImageCaps();
+        $caps = (new MediaLimitsModel(4, self::TYPES, 2_000_000, 33_177_600, null, false, 2_000_000))->toImageCaps();
 
         self::assertSame([2_000_000, 33_177_600], [$caps->maxBytes, $caps->maxPixels]);
     }
@@ -98,9 +158,10 @@ final class MediaLimitsModelTest extends TestCase
         string $mimeType = 'image/jpeg',
         string $altText = '',
         bool $animated = false,
+        string $bytes = 'bytes',
     ): MediaAttachmentModel {
         return new MediaAttachmentModel(
-            new StagedMediaModel('id', 1, MediaType::Image, $mimeType, 'bytes', 10, 10, $animated, 'data:'),
+            new StagedMediaModel('id', 1, MediaType::Image, $mimeType, $bytes, 10, 10, $animated, 'data:'),
             $altText,
         );
     }

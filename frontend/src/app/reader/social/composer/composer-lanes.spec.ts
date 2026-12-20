@@ -215,6 +215,48 @@ describe('ComposerLanes', () => {
     expect(lane.sendError()).toBe(message);
   });
 
+  it.each([
+    [
+      503,
+      'social_media_processing',
+      'The video service is still processing the GIF. Try again shortly.',
+    ],
+    [429, 'bluesky_video_limit', 'Bluesky takes no more video uploads right now. Try again later.'],
+    [422, 'bluesky_video_refused', 'Verify your email first.'],
+  ])('a send failing with %s %s reads as a lane message', (status, type, message) => {
+    api.send.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status,
+            error: { type, title: 'x', status, detail: 'Verify your email first.' },
+          }),
+      ),
+    );
+    const lane = initialised().primary();
+
+    lane.send(DRAFT, 'Hi').subscribe({ error: () => undefined });
+
+    expect(lane.sendError()).toBe(message);
+  });
+
+  it('still processing reads as retry later', () => {
+    api.send.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { type: 'social_media_processing', title: 'x', status: 503, detail: 'raw' },
+          }),
+      ),
+    );
+    const lane = initialised().primary();
+
+    lane.send(DRAFT, 'Hi').subscribe({ error: () => undefined });
+
+    expect(lane.sendError()).toContain('Try again shortly');
+  });
+
   it('a social_network_unavailable send without a service name shows the problem detail', () => {
     api.send.mockReturnValue(
       throwError(
@@ -623,6 +665,7 @@ describe('ComposerLanes', () => {
       maxAttachments: 2,
       mimeTypes: ['image/jpeg', 'image/png'],
       maxBytes: 1_000_000,
+      maxAnimatedBytes: 5_000_000,
       maxPixels: null,
       maxAltText: null,
       takesAnimatedGif: false,
@@ -713,12 +756,12 @@ describe('ComposerLanes', () => {
       const animated = staged('g', { mimeType: 'image/png', animated: true });
 
       mediaApi.stageFile.mockReturnValueOnce(of(animated));
-      attachments.addFiles([gif(LIMITS.maxBytes)], 9);
+      attachments.addFiles([gif(LIMITS.maxAnimatedBytes)], 9);
       expect(lanes.primary().mediaWarning()).toBeNull();
 
       attachments.remove(attachments.items()[0].key);
       mediaApi.stageFile.mockReturnValueOnce(of(animated));
-      attachments.addFiles([gif(LIMITS.maxBytes + 1)], 9);
+      attachments.addFiles([gif(LIMITS.maxAnimatedBytes + 1)], 9);
       expect(lanes.primary().mediaWarning()).toBe('social.composer.media.animatedTooLarge');
 
       attachments.remove(attachments.items()[0].key);

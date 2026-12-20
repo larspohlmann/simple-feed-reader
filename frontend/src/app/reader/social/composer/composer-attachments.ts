@@ -10,7 +10,7 @@ import { MediaReferenceDto, StagedMediaDto } from './composer-dto';
 
 export interface Attachment {
   key: string;
-  status: 'uploading' | 'ready' | 'failed';
+  status: 'uploading' | 'ready' | 'failed' | 'refused';
   staged: StagedMediaDto | null;
   altText: string;
   error: string | null;
@@ -32,7 +32,9 @@ export class ComposerAttachments {
 
   readonly items = this.list.asReadonly();
   readonly uploading = computed(() => this.list().some((item) => item.status === 'uploading'));
-  readonly failed = computed(() => this.list().some((item) => item.status === 'failed'));
+  readonly failed = computed(() =>
+    this.list().some((item) => item.status === 'failed' || item.status === 'refused'),
+  );
 
   addFiles(files: File[], limit: number): number {
     const room = Math.max(0, limit - this.list().length);
@@ -112,6 +114,11 @@ export class ComposerAttachments {
       .subscribe({
         next: (staged) => {
           this.inFlight.delete(key);
+          const refusal = this.refusalFor(key, staged);
+          if (refusal !== null) {
+            this.update(key, { status: 'refused', staged: null, error: refusal });
+            return;
+          }
           this.update(key, { status: 'ready', staged, error: null });
         },
         error: (error: HttpErrorResponse) => {
@@ -127,6 +134,15 @@ export class ComposerAttachments {
         },
       });
     if (!staging.closed) this.inFlight.set(key, staging);
+  }
+
+  private refusalFor(key: string, staged: StagedMediaDto): string | null {
+    const others = this.list().filter((item) => item.key !== key && item.staged !== null);
+    if (others.length === 0) return null;
+    if (staged.animated) return this.i18n.translate('social.composer.media.animatedAlone');
+    return others.some((item) => item.staged?.animated === true)
+      ? this.i18n.translate('social.composer.media.besideAnimated')
+      : null;
   }
 
   private isReady(key: string): boolean {

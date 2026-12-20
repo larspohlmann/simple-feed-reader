@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Social\Publishing\Model;
 
 use App\Service\Outbound\Image\Model\ImageCapsModel;
+use App\Service\Social\Media\Model\StagedMediaModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 
 /** What a network takes in one post: how many images, which types, how big, and how long their alt text may be. */
@@ -24,6 +25,7 @@ final readonly class MediaLimitsModel
         public ?int $maxPixels,
         public ?int $maxAltText,
         public bool $takesAnimatedGif,
+        public int $maxAnimatedBytes,
     ) {
     }
 
@@ -42,6 +44,7 @@ final readonly class MediaLimitsModel
         foreach ($media as $attachment) {
             $this->assertAllowsAttachment($attachment);
         }
+        $this->assertAnimatedGifStandsAlone($media);
     }
 
     public function toImageCaps(): ImageCapsModel
@@ -58,10 +61,28 @@ final readonly class MediaLimitsModel
         if (self::GIF === $mimeType && $attachment->media->animated && !$this->takesAnimatedGif) {
             throw new SocialMediaRefusedException('This network does not take animated GIFs.');
         }
+        if ($attachment->media->animated && $this->exceedsCaps($attachment->media)) {
+            throw new SocialMediaRefusedException('This animated GIF is too large for this network.');
+        }
         if (null !== $this->maxAltText && mb_strlen($attachment->altText) > $this->maxAltText) {
             throw new SocialMediaRefusedException(
                 sprintf('An image description holds %d characters on this network.', $this->maxAltText),
             );
         }
+    }
+
+    /** @param list<MediaAttachmentModel> $media */
+    private function assertAnimatedGifStandsAlone(array $media): void
+    {
+        $isAnimated = static fn (MediaAttachmentModel $attachment): bool => $attachment->media->animated;
+        if (\count($media) > 1 && array_any($media, $isAnimated)) {
+            throw new SocialMediaRefusedException('An animated GIF is posted on its own, without other images.');
+        }
+    }
+
+    private function exceedsCaps(StagedMediaModel $media): bool
+    {
+        return \strlen($media->bytes) > $this->maxAnimatedBytes
+            || (null !== $this->maxPixels && $media->width * $media->height > $this->maxPixels);
     }
 }

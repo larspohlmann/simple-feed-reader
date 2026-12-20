@@ -9,9 +9,13 @@ use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Model\ImageCapsModel;
+use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonContextReplies;
+use App\Service\Social\Mastodon\MastodonMediaReadiness;
 use App\Service\Social\Mastodon\MastodonMediaUploads;
 use App\Service\Social\Mastodon\MastodonPostWriter;
+use App\Service\Social\Media\Exception\MediaStillProcessingException;
+use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
@@ -38,6 +42,7 @@ use App\Tests\Support\SocialApiWiring;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,18 +56,21 @@ final class MastodonPostWriterTest extends TestCase
     private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
     private const string INSTANCE = 'GET https://mastodon.example/api/v2/instance';
     private const int MAX_CHARACTERS = 500;
+    private const string GIF_BYTES = "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff;";
     private const string REPLY_URI = 'https://mastodon.example/users/alice/statuses/120';
     private const string REPLY_URL = 'https://mastodon.example/@alice/120';
     private const string ENTRY_POST = 'https://mastodon.example/@bob/100';
 
     private ImageFitterInterface&Stub $fitter;
     private MediaUploadMemory $uploads;
+    private MockClock $clock;
 
     protected function setUp(): void
     {
         $this->fitter = $this->createStub(ImageFitterInterface::class);
         $this->fitter->method('fitWithin')->willReturnArgument(0);
         $this->uploads = new MediaUploadMemory(new ArrayAdapter());
+        $this->clock = new MockClock();
     }
 
     public function testPublishesAStandaloneStatus(): void
@@ -661,12 +669,12 @@ final class MastodonPostWriterTest extends TestCase
             return self::mediaAnswer('m1');
         });
         $api = SocialApiWiring::mastodonAccountApi($client);
-        $uploads = new MastodonMediaUploads($api, $this->fitter, $this->uploads, new MimeTypes());
+        $uploads = $this->mediaUploads($api);
 
         $uploads->uploadAll(
             self::withId(SocialAccounts::mastodon(), 5),
             [self::attachment('one', '')],
-            new MediaLimitsModel(4, ['image/png'], 16_777_216, null, null, false),
+            new MediaLimitsModel(4, ['image/png'], 16_777_216, null, null, false, 16_777_216),
         );
 
         self::assertGreaterThan(ApiBudgetModel::STANDARD_TIMEOUT_SECONDS, $timeouts[0]);
@@ -754,6 +762,146 @@ final class MastodonPostWriterTest extends TestCase
         self::assertNotContains(self::STATUSES, $http->requestLines());
     }
 
+    public function testARememberedReferenceWithoutAProcessingFlagIsNotPolled(): void
+    {
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $cache = new ArrayAdapter();
+        $key = '5.' . hash('xxh128', self::animatedAttachment('gif')->uploadKey());
+        $cache->save($cache->getItem($key)->set(['id' => 'g1']));
+        $this->uploads = new MediaUploadMemory($cache);
+        $http = new RoutedHttpClient([self::STATUSES => self::published()]);
+
+        $this->writer($http)->publish(
+            $account,
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]),
+        );
+
+        self::assertSame([self::STATUSES], $http->requestLines());
+    }
+
+    public function testAGifIsPolledUntilReady(): void
+    {
+        $polls = [self::processing(), self::processing(), self::ready('g1')];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$polls): MockResponse {
+                return match (true) {
+                    str_ends_with($url, '/api/v2/media') => self::processingUpload('g1'),
+                    str_ends_with($url, '/api/v1/media/g1') => array_shift($polls)
+                        ?? throw new \LogicException('Too many polls.'),
+                    default => self::published(),
+                };
+            },
+        );
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]),
+        );
+
+        self::assertSame(
+            [
+                self::MEDIA,
+                'GET https://mastodon.example/api/v1/media/g1',
+                'GET https://mastodon.example/api/v1/media/g1',
+                'GET https://mastodon.example/api/v1/media/g1',
+                self::STATUSES,
+            ],
+            $http->requestLines(),
+        );
+        self::assertSame(
+            ['status' => 'Look', 'media_ids' => ['g1']],
+            json_decode($http->requests[4]['body'], true),
+        );
+    }
+
+    public function testStillProcessingAfterThirtySecondsFailsTheLane(): void
+    {
+        $http = RoutedHttpClient::answering(
+            static fn (string $method, string $url): MockResponse => str_ends_with($url, '/api/v2/media')
+                ? self::processingUpload('g1')
+                : self::processing(),
+        );
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]),
+            );
+            self::fail('A gif that never finishes must fail the lane.');
+        } catch (MediaStillProcessingException) {
+        }
+
+        self::assertCount(32, $http->requests);
+        self::assertNotContains(self::STATUSES, $http->requestLines());
+    }
+
+    public function testARetryPollsTheSameMediaWithoutUploading(): void
+    {
+        $polls = [...array_fill(0, 31, self::processing()), self::ready('g1')];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$polls): MockResponse {
+                return match (true) {
+                    str_ends_with($url, '/api/v2/media') => self::processingUpload('g1'),
+                    str_ends_with($url, '/api/v1/media/g1') => array_shift($polls)
+                        ?? throw new \LogicException('Too many polls.'),
+                    default => self::published(),
+                };
+            },
+        );
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $publication = new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]);
+
+        try {
+            $writer->publish($account, $publication);
+            self::fail('The first attempt should time out.');
+        } catch (MediaStillProcessingException) {
+        }
+        $writer->publish($account, $publication);
+
+        self::assertCount(1, array_keys($http->requestLines(), self::MEDIA, true));
+        self::assertSame(
+            ['status' => 'Look', 'media_ids' => ['g1']],
+            json_decode($http->requests[\count($http->requests) - 1]['body'], true),
+        );
+    }
+
+    public function testAGifTheInstanceRefusesWhileProcessingIsARefusedMedia(): void
+    {
+        $http = RoutedHttpClient::answering(
+            static fn (string $method, string $url): MockResponse => str_ends_with($url, '/api/v2/media')
+                ? self::processingUpload('g1')
+                : new MockResponse('{"error":"Bad"}', ['http_code' => Response::HTTP_UNPROCESSABLE_ENTITY]),
+        );
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]),
+        );
+    }
+
+    public function testAnAnimatedGifIsUploadedUnchangedAndNeverFitted(): void
+    {
+        $fitter = $this->createMock(ImageFitterInterface::class);
+        $fitter->expects($this->never())->method('fitWithin');
+        $this->fitter = $fitter;
+        $http = new RoutedHttpClient([
+            self::MEDIA => self::mediaAnswer('g1'),
+            self::STATUSES => self::published(),
+        ]);
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]),
+        );
+
+        self::assertStringContainsString('name="file"; filename="image.gif"', $http->requests[0]['body']);
+        self::assertStringContainsString('Content-Type: image/gif', $http->requests[0]['body']);
+        self::assertStringContainsString(self::GIF_BYTES, $http->requests[0]['body']);
+        self::assertCount(2, $http->requests);
+    }
+
     private static function replying(SocialPostModel $post, PostDraftModel $draft): PublicationModel
     {
         return new PublicationModel($draft)->withReplyTo($post);
@@ -767,6 +915,39 @@ final class MastodonPostWriterTest extends TestCase
     private static function sharing(string $url, PostDraftModel $draft): PublicationModel
     {
         return new PublicationModel($draft)->withEmbed(new LinkEmbedModel($url, 'An article'));
+    }
+
+    private static function processingUpload(string $id): MockResponse
+    {
+        return new MockResponse(
+            json_encode(['id' => $id, 'url' => null], \JSON_THROW_ON_ERROR),
+            ['http_code' => Response::HTTP_ACCEPTED],
+        );
+    }
+
+    private static function processing(): MockResponse
+    {
+        return new MockResponse('{"id":"g1","url":null}', ['http_code' => Response::HTTP_PARTIAL_CONTENT]);
+    }
+
+    private static function ready(string $id): MockResponse
+    {
+        return new MockResponse(json_encode(['id' => $id, 'url' => 'https://x.test/g.mp4'], \JSON_THROW_ON_ERROR));
+    }
+
+    private static function animatedAttachment(string $id): MediaAttachmentModel
+    {
+        return new MediaAttachmentModel(new StagedMediaModel(
+            $id,
+            1,
+            MediaType::Image,
+            'image/gif',
+            self::GIF_BYTES,
+            4,
+            3,
+            true,
+            'data:image/gif;base64,',
+        ), '');
     }
 
     private static function mediaAnswer(string $id): MockResponse
@@ -805,12 +986,18 @@ final class MastodonPostWriterTest extends TestCase
                 (new RoutedHttpClient([self::INSTANCE => $instance]))->client(),
             ),
             new MastodonContextReplies(SocialApiWiring::commentBodyRenderer()),
-            new MastodonMediaUploads(
-                SocialApiWiring::mastodonAccountApi($http->client()),
-                $this->fitter,
-                $this->uploads,
-                new MimeTypes(),
-            ),
+            $this->mediaUploads(SocialApiWiring::mastodonAccountApi($http->client())),
+        );
+    }
+
+    private function mediaUploads(MastodonAccountApi $api): MastodonMediaUploads
+    {
+        return new MastodonMediaUploads(
+            $api,
+            $this->fitter,
+            $this->uploads,
+            new MimeTypes(),
+            new MastodonMediaReadiness($api, new MediaProcessingWait($this->clock)),
         );
     }
 
