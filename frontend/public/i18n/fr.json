@@ -34,6 +34,8 @@
     "sidebarStyle": "Style de la barre latérale",
     "sidebarStyleHint": "Comment la barre latérale est affichée.",
     "sidebarStyleSaveFailed": "Le style de la barre latérale n'a pas pu être enregistré dans votre compte.",
+    "sidebarCounts": "Compteurs de non lus dans la barre latérale",
+    "sidebarCountsHint": "Les nombres à côté des lignes et des en-têtes de section. Les cloches gardent le leur. Enregistré sur cet appareil.",
     "theme": "Thème",
     "themeHint": "Couleurs et police de toute l'application.",
     "themeSaveFailed": "Le thème n'a pas pu être enregistré dans votre compte.",

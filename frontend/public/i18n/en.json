@@ -34,6 +34,8 @@
     "sidebarStyle": "Sidebar style",
     "sidebarStyleHint": "How the sidebar is drawn.",
     "sidebarStyleSaveFailed": "The sidebar style could not be saved to your account.",
+    "sidebarCounts": "Unread counts in the sidebar",
+    "sidebarCountsHint": "Numbers beside rows and section headers. Bells keep theirs. Saved on this device.",
     "theme": "Theme",
     "themeHint": "Colours and typeface of the whole app.",
     "themeSaveFailed": "The theme could not be saved to your account.",

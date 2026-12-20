@@ -126,6 +126,19 @@
     }
 
     <app-settings-row
+      [title]="'settings.sidebarCounts' | transloco"
+      [description]="'settings.sidebarCountsHint' | transloco"
+      labelFor="sidebar-counts-toggle"
+    >
+      <app-toggle
+        inputId="sidebar-counts-toggle"
+        [checked]="sidebarCounts.visible()"
+        [label]="'settings.sidebarCounts' | transloco"
+        (toggled)="sidebarCounts.setVisible($event)"
+      />
+    </app-settings-row>
+
+    <app-settings-row
       [title]="'settings.theme' | transloco"
       [description]="'settings.themeHint' | transloco"
       [stackable]="true"

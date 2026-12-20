@@ -13,6 +13,7 @@ import { SidebarStyleService } from '../../core/preferences/sidebar-style.servic
 import { ThemeNameService } from '../../core/preferences/theme-name.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ListAutoplayService } from '../../core/preferences/list-autoplay.service';
+import { SidebarCountsService } from '../../core/preferences/sidebar-counts.service';
 import { ReadingFocusService } from '../../core/preferences/reading-focus.service';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
@@ -43,6 +44,7 @@ export class PreferencesSectionComponent {
   readonly language = inject(LanguageService);
   readonly magazineStyle = inject(MagazineStyleService);
   readonly sidebarStyle = inject(SidebarStyleService);
+  readonly sidebarCounts = inject(SidebarCountsService);
   readonly themeName = inject(ThemeNameService);
   readonly preferences = inject(PreferencesService);
   readonly readingFocus = inject(ReadingFocusService);

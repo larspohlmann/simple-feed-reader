@@ -9,6 +9,7 @@ import { API_BASE_URL } from '../../../core/api';
 import { AuthService, CurrentUser } from '../../../core/auth/auth.service';
 import { AiAvailabilityService } from '../../../core/ai-availability.service';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
+import { SidebarCountsService } from '../../../core/preferences/sidebar-counts.service';
 import { RefreshService } from '../../state/refresh.service';
 import { RecommendationsService } from '../../state/recommendations.service';
 import { CdkDrag, CdkDragDrop } from '@angular/cdk/drag-drop';
@@ -254,6 +255,22 @@ const tagNodeFixture: TagNode = {
 };
 
 describe('SidebarComponent', () => {
+  describe('the unread counts switch (#3108)', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    it('marks the sidebar when its counts are switched off', () => {
+      const fixture = mount();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.classList).not.toContain('sidebar-no-counts');
+
+      TestBed.inject(SidebarCountsService).setVisible(false);
+      fixture.detectChanges();
+
+      expect(host.classList).toContain('sidebar-no-counts');
+    });
+  });
+
   describe('the views groups (#2593)', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());

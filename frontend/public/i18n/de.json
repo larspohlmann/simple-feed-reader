@@ -34,6 +34,8 @@
     "sidebarStyle": "Seitenleisten-Stil",
     "sidebarStyleHint": "Wie die Seitenleiste dargestellt wird.",
     "sidebarStyleSaveFailed": "Der Seitenleisten-Stil konnte nicht in deinem Konto gespeichert werden.",
+    "sidebarCounts": "Ungelesen-Zähler in der Seitenleiste",
+    "sidebarCountsHint": "Zahlen neben Zeilen und Abschnittsköpfen. Glocken behalten ihre. Gilt für dieses Gerät.",
     "theme": "Design",
     "themeHint": "Farben und Schrift der gesamten App.",
     "themeSaveFailed": "Das Design konnte nicht in deinem Konto gespeichert werden.",

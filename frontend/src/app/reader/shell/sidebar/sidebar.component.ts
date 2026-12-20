@@ -64,6 +64,7 @@ import { focusCollapseButtonOnReturn } from '../show-sidebar-focus';
 import { ManageActions } from '../../feeds/manage/manage-actions.service';
 import { TagActions } from '../../feeds/manage/tag-actions.service';
 import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
+import { SidebarCountsService } from '../../../core/preferences/sidebar-counts.service';
 import { persistedToggle } from '../../../core/preferences/persisted-toggle';
 import { sameIds } from '../../../core/same-ids';
 import { TagsStore } from '../../state/tags.store';
@@ -125,6 +126,7 @@ const FEEDS_COLLAPSED_KEY = 'sfr.feeds.collapsed';
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
   providers: [SidebarRowActions, TagDragSession],
+  host: { '[class.sidebar-no-counts]': '!counts.visible()' },
 })
 export class SidebarComponent {
   protected readonly selectionQueryParams = selectionQueryParams;
@@ -200,6 +202,7 @@ export class SidebarComponent {
   protected readonly offlineInert = computed(() => (this.offline() ? '' : null));
   readonly screen = inject(LayoutService);
   readonly visibility = inject(SidebarVisibilityService);
+  protected readonly counts = inject(SidebarCountsService);
   private readonly tagsStore = inject(TagsStore);
   readonly organising = model(false);
 

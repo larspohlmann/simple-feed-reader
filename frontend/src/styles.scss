@@ -20,6 +20,7 @@
 @use './styles/text-size';
 @use './styles/hidden-playback';
 @use './styles/lightbox';
+@use './styles/sidebar-counts';
 @include icon-lead.register;
 
 // Every dialog.open() lands on the CDK's .cdk-overlay-pane; the frame is

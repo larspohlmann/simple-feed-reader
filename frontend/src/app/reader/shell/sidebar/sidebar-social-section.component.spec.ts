@@ -165,7 +165,7 @@ describe('SidebarSocialSectionComponent', () => {
       const head = headOf(element(mount(ONE_ACCOUNT)));
       const label = head.querySelector('.label') as HTMLElement;
       const bell = head.querySelector('app-sidebar-notifications-bell') as HTMLElement;
-      const count = head.querySelector('.section-count') as HTMLElement;
+      const count = head.querySelector('.section-rest .section-count') as HTMLElement;
 
       expect(label.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(bell.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
