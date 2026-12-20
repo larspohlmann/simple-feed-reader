@@ -84,7 +84,7 @@ final readonly class BlueskyImageEmbeds
 
         return $this->uploads->ensureUploaded(
             $account,
-            $attachment->media,
+            $attachment->uploadKey(),
             $upload,
             self::UNREFERENCED_BLOB_KEEP_SECONDS,
         );

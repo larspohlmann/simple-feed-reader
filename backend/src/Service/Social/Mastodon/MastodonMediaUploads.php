@@ -23,6 +23,7 @@ final readonly class MastodonMediaUploads
 {
     private const string MEDIA = '/api/v2/media';
     private const int UNATTACHED_MEDIA_KEEP_SECONDS = 21600;
+    private const float UPLOAD_TIMEOUT_SECONDS = 30.0;
     private const array EXTENSIONS = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
@@ -50,7 +51,7 @@ final readonly class MastodonMediaUploads
         foreach ($media as $attachment) {
             $reference = $this->uploads->ensureUploaded(
                 $account,
-                $attachment->media,
+                $attachment->uploadKey(),
                 fn (): array => $this->upload($account, $attachment, $limits),
                 self::UNATTACHED_MEDIA_KEEP_SECONDS,
             );
@@ -58,6 +59,14 @@ final readonly class MastodonMediaUploads
         }
 
         return $ids;
+    }
+
+    /** @param list<MediaAttachmentModel> $media */
+    public function forgetAll(SocialAccount $account, array $media): void
+    {
+        foreach ($media as $attachment) {
+            $this->uploads->forget($account, $attachment->uploadKey());
+        }
     }
 
     private static function requireId(mixed $id): string
@@ -80,7 +89,8 @@ final readonly class MastodonMediaUploads
             'file' => new DataPart($fitted, 'image.' . (self::EXTENSIONS[$mimeType] ?? 'img'), $mimeType),
             ...('' === $attachment->altText ? [] : ['description' => $attachment->altText]),
         ];
-        $request = ApiRequestModel::postForm($account->getServiceUrl() . self::MEDIA, new FormDataPart($fields));
+        $request = ApiRequestModel::postForm($account->getServiceUrl() . self::MEDIA, new FormDataPart($fields))
+            ->waitingUpTo(self::UPLOAD_TIMEOUT_SECONDS);
         $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE);
         $id = JsonNodeModel::fromValue($answer->json())->string('id');
 

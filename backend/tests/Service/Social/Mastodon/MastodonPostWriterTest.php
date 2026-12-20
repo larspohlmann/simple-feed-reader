@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Mastodon;
 
 use App\Service\Foundation\Json\Model\JsonNodeModel;
+use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Model\ImageCapsModel;
@@ -18,6 +19,7 @@ use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\EntryThreadModel;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
+use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -36,6 +38,7 @@ use App\Tests\Support\SocialApiWiring;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -602,6 +605,72 @@ final class MastodonPostWriterTest extends TestCase
         self::assertCount(1, $uploads);
     }
 
+    public function testARetryWithChangedAltTextUploadsTheImageAgainWithTheNewDescription(): void
+    {
+        $statusAnswers = [new MockResponse('', ['http_code' => Response::HTTP_BAD_GATEWAY]), self::published()];
+        $mediaIds = ['m1', 'm2'];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$statusAnswers, &$mediaIds): MockResponse {
+                return str_ends_with($url, '/api/v2/media')
+                    ? self::mediaAnswer(array_shift($mediaIds) ?? throw new \LogicException('Too many uploads.'))
+                    : (array_shift($statusAnswers) ?? throw new \LogicException('Too many statuses.'));
+            },
+        );
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $draft = new PostDraftModel('Retry');
+
+        try {
+            $writer->publish($account, new PublicationModel($draft)->withMedia([self::attachment('one', 'A dog')]));
+            self::fail('The first status should fail.');
+        } catch (SocialNetworkUnreachableException) {
+        }
+        $writer->publish($account, new PublicationModel($draft)->withMedia([self::attachment('one', 'A cat')]));
+
+        self::assertStringContainsString("\r\n\r\nA cat\r\n", $http->requests[2]['body']);
+        self::assertSame(['status' => 'Retry', 'media_ids' => ['m2']], json_decode($http->requests[3]['body'], true));
+    }
+
+    public function testASecondPostOfTheSameImageUploadsItAgain(): void
+    {
+        $mediaIds = ['m1', 'm2'];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$mediaIds): MockResponse {
+                return str_ends_with($url, '/api/v2/media')
+                    ? self::mediaAnswer(array_shift($mediaIds) ?? throw new \LogicException('Too many uploads.'))
+                    : self::published();
+            },
+        );
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $publication = new PublicationModel(new PostDraftModel('Again'))->withMedia([self::attachment('one', '')]);
+
+        $writer->publish($account, $publication);
+        $writer->publish($account, $publication);
+
+        self::assertSame(['status' => 'Again', 'media_ids' => ['m2']], json_decode($http->requests[3]['body'], true));
+    }
+
+    public function testAnUploadWaitsLongerThanAStandardRequest(): void
+    {
+        $timeouts = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return self::mediaAnswer('m1');
+        });
+        $api = SocialApiWiring::mastodonAccountApi($client);
+        $uploads = new MastodonMediaUploads($api, $this->fitter, $this->uploads);
+
+        $uploads->uploadAll(
+            self::withId(SocialAccounts::mastodon(), 5),
+            [self::attachment('one', '')],
+            new MediaLimitsModel(4, ['image/png'], 16_777_216, null, null, false),
+        );
+
+        self::assertGreaterThan(ApiBudgetModel::STANDARD_TIMEOUT_SECONDS, $timeouts[0]);
+    }
+
     public function testAnUploadAnswerWithoutAnIdIsNotRemembered(): void
     {
         $answers = [new MockResponse('{}'), self::mediaAnswer('m1')];
@@ -666,7 +735,8 @@ final class MastodonPostWriterTest extends TestCase
     {
         $account = self::withId(SocialAccounts::mastodon(), 5);
         $cache = new ArrayAdapter();
-        $cache->save($cache->getItem('5.' . hash('xxh128', 'two'))->set(['unknown' => 'x']));
+        $key = '5.' . hash('xxh128', self::attachment('two', '')->uploadKey());
+        $cache->save($cache->getItem($key)->set(['unknown' => 'x']));
         $this->uploads = new MediaUploadMemory($cache);
         $http = new RoutedHttpClient([self::MEDIA => self::mediaAnswer('m1')]);
 

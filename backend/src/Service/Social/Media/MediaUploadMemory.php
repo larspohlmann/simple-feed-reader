@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Social\Media;
 
 use App\Entity\SocialAccount;
-use App\Service\Social\Media\Model\StagedMediaModel;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 
@@ -24,11 +23,11 @@ final readonly class MediaUploadMemory
      */
     public function ensureUploaded(
         SocialAccount $account,
-        StagedMediaModel $media,
+        string $uploadKey,
         \Closure $upload,
         int $keepSeconds,
     ): array {
-        $item = $this->uploads->getItem(sprintf('%d.%s', $account->requireId(), hash('xxh128', $media->id)));
+        $item = $this->uploads->getItem($this->buildCacheKey($account, $uploadKey));
         $remembered = $item->get();
         if (\is_array($remembered)) {
             return array_filter($remembered, \is_string(...), ARRAY_FILTER_USE_KEY);
@@ -38,5 +37,15 @@ final readonly class MediaUploadMemory
         $this->uploads->save($item->set($reference)->expiresAfter($keepSeconds));
 
         return $reference;
+    }
+
+    public function forget(SocialAccount $account, string $uploadKey): void
+    {
+        $this->uploads->deleteItem($this->buildCacheKey($account, $uploadKey));
+    }
+
+    private function buildCacheKey(SocialAccount $account, string $uploadKey): string
+    {
+        return sprintf('%d.%s', $account->requireId(), hash('xxh128', $uploadKey));
     }
 }
