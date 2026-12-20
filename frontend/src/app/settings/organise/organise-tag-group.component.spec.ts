@@ -18,7 +18,7 @@ import { LayoutService } from '../../reader/layout.service';
 import { ActionSheet } from '../../shared/action-sheet/action-sheet.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionDto, TagDto } from '../../reader/models';
-import { makeSubscription } from '../../reader/testing/subscription.factory';
+import { makeNetworkSavedFeed, makeSubscription } from '../../reader/testing/subscription.factory';
 import { INCLUDED_EVERYWHERE } from '../../reader/tag-inclusion';
 import { OrganiseFeedRowComponent } from './organise-feed-row.component';
 
@@ -410,24 +410,20 @@ describe('OrganiseTagGroupComponent', () => {
         .queryAll(By.directive(OrganiseFeedRowComponent))
         .map((row) => row.componentInstance as OrganiseFeedRowComponent)
         .map((row) => [row.canMoveUp(), row.canMoveDown()]);
+    const pinnedArrows = [
+      [false, false],
+      [false, true],
+      [true, false],
+    ];
+    const dropList = () => fixture.debugElement.query(By.css('.feeds')).injector.get(CdkDropList);
 
     it('gives the saved row no arrows and the row below it no up arrow', async () => {
       await render(groupOf(null));
-      expect(arrows()).toEqual([
-        [false, false],
-        [false, true],
-        [true, false],
-      ]);
+      expect(arrows()).toEqual(pinnedArrows);
     });
 
     it('leaves a network saved feed below Saved articles free to move', async () => {
-      const savedFromBluesky = makeSubscription({
-        id: 91,
-        feedId: 91,
-        sourceFormat: 'saved',
-        position: 0,
-        social: { network: 'bluesky', accountId: 4, kind: 'trending' },
-      });
+      const savedFromBluesky = makeNetworkSavedFeed('bluesky', { id: 91, feedId: 91 });
       await render({
         key: 'untagged',
         tag: null,
@@ -435,11 +431,7 @@ describe('OrganiseTagGroupComponent', () => {
         subscriptions: [SAVED, savedFromBluesky, SUB_A],
         totalCount: 3,
       });
-      expect(arrows()).toEqual([
-        [false, false],
-        [false, true],
-        [true, false],
-      ]);
+      expect(arrows()).toEqual(pinnedArrows);
     });
 
     it('keeps the arrows of a tag group that holds a saved feed first', async () => {
@@ -453,14 +445,14 @@ describe('OrganiseTagGroupComponent', () => {
 
     it('refuses to sort another feed to the top of the untagged list', async () => {
       await render(groupOf(null));
-      const list = fixture.debugElement.query(By.css('.feeds')).injector.get(CdkDropList);
+      const list = dropList();
       expect(list.sortPredicate(0, { data: SUB_A } as CdkDrag, list)).toBe(false);
       expect(list.sortPredicate(1, { data: SUB_A } as CdkDrag, list)).toBe(true);
     });
 
     it('lets a tag group sort any feed to the top', async () => {
       await render(groupOf(TECH));
-      const list = fixture.debugElement.query(By.css('.feeds')).injector.get(CdkDropList);
+      const list = dropList();
       expect(list.sortPredicate(0, { data: SUB_A } as CdkDrag, list)).toBe(true);
     });
   });

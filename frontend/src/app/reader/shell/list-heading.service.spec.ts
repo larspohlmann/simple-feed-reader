@@ -20,7 +20,7 @@ import { SubscriptionRows } from '../state/subscription-rows';
 import { TagNode, countDescendants, tagNodesById } from '../state/subscription-derivations';
 import { NO_UNREAD_TOTALS, UnreadTotals } from '../state/unread-totals';
 import { aStory, aStoryArticle, aStoryCard } from '../../../testing/entry-testing';
-import { makeSubscription } from '../testing/subscription.factory';
+import { makeNetworkSavedFeed, makeSubscription } from '../testing/subscription.factory';
 import { TrendingBuiltAt } from '../trending/trending-built-at';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListHeading } from './list-heading.service';
@@ -705,11 +705,7 @@ describe('ListHeading feed intro for Saved articles', () => {
   });
 
   it('leaves a Saved from Bluesky feed without an intro', () => {
-    const savedFromBluesky = makeSubscription({
-      id: 10,
-      sourceFormat: 'saved',
-      social: { network: 'bluesky', accountId: 1, kind: 'home' },
-    });
+    const savedFromBluesky = makeNetworkSavedFeed('bluesky', { id: 10 });
 
     const heading = listHeadingFor(savedFromBluesky, []);
 

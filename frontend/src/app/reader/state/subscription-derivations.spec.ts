@@ -1,5 +1,5 @@
 import { TagDto } from '../models';
-import { makeSubscription } from '../testing/subscription.factory';
+import { makeNetworkSavedFeed, makeSubscription } from '../testing/subscription.factory';
 import { makeTag } from '../testing/tag.factory';
 import {
   keepsSavedFirst,
@@ -129,12 +129,7 @@ describe('untaggedSubscriptions', () => {
 
   it('pins Saved articles only, not a network saved feed', () => {
     const savedArticles = makeSubscription({ id: 9, sourceFormat: 'saved', position: 5 });
-    const savedFromBluesky = makeSubscription({
-      id: 8,
-      sourceFormat: 'saved',
-      position: 0,
-      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
-    });
+    const savedFromBluesky = makeNetworkSavedFeed('bluesky', { id: 8, position: 0 });
     const one = makeSubscription({ id: 1, position: 1 });
     expect(
       untaggedSubscriptions([savedFromBluesky, one, savedArticles]).map(
@@ -158,6 +153,7 @@ describe('keepsSavedFirst', () => {
   const saved = makeSubscription({ id: 9, sourceFormat: 'saved' });
   const one = makeSubscription({ id: 1 });
   const two = makeSubscription({ id: 2 });
+  const savedFromBluesky = makeNetworkSavedFeed('bluesky', { id: 8 });
 
   it('keeps another feed off index 0 while a saved feed leads', () => {
     expect(keepsSavedFirst([saved, one], one, 0)).toBe(false);
@@ -170,11 +166,6 @@ describe('keepsSavedFirst', () => {
   });
 
   it('lets a network saved feed and another feed move freely below Saved articles', () => {
-    const savedFromBluesky = makeSubscription({
-      id: 8,
-      sourceFormat: 'saved',
-      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
-    });
     const list = [saved, savedFromBluesky, one];
     expect(keepsSavedFirst(list, savedFromBluesky, 1)).toBe(true);
     expect(keepsSavedFirst(list, one, 1)).toBe(true);
@@ -182,11 +173,6 @@ describe('keepsSavedFirst', () => {
   });
 
   it('allows any index when only a network saved feed leads', () => {
-    const savedFromBluesky = makeSubscription({
-      id: 8,
-      sourceFormat: 'saved',
-      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
-    });
     expect(keepsSavedFirst([savedFromBluesky, one], one, 0)).toBe(true);
   });
 

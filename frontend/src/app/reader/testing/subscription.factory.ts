@@ -1,3 +1,4 @@
+import { SocialNetworkName } from '../../core/social-network';
 import { SubscriptionDto } from '../models';
 
 /**
@@ -38,4 +39,16 @@ export function makeSubscription(partial: Partial<SubscriptionDto> = {}): Subscr
     social: null,
     ...partial,
   };
+}
+
+/** A "Saved from <network>" feed, shaped as the API sends it. */
+export function makeNetworkSavedFeed(
+  network: SocialNetworkName,
+  partial: Partial<SubscriptionDto> = {},
+): SubscriptionDto {
+  return makeSubscription({
+    sourceFormat: 'saved',
+    social: { network, accountId: null, kind: 'saved' },
+    ...partial,
+  });
 }

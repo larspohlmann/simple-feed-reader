@@ -26,6 +26,7 @@ import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { aFollowedStory } from '../../../../testing/entry-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { makeNetworkSavedFeed } from '../../testing/subscription.factory';
 import { LayoutService } from '../../layout.service';
 import { SidebarVisibilityService } from '../sidebar-visibility.service';
 import {
@@ -258,11 +259,7 @@ describe('SidebarComponent', () => {
   describe('the pinned saved feed (#3114)', () => {
     const saved = { ...sub(9), sourceFormat: 'saved' };
 
-    const savedFromBluesky = {
-      ...sub(8),
-      sourceFormat: 'saved',
-      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
-    } as SubscriptionDto;
+    const savedFromBluesky = makeNetworkSavedFeed('bluesky', { id: 8 });
 
     it('draws the divider between Saved articles and the feed below it', () => {
       const fixture = mount({ untagged: [saved, sub(1)] });
@@ -272,18 +269,12 @@ describe('SidebarComponent', () => {
       expect(children.indexOf(rule)).toBe(1);
     });
 
-    it('draws no divider under Saved articles alone', () => {
-      const fixture = mount({ untagged: [saved] });
-      expect(fixture.nativeElement.querySelector('.pin-rule')).toBeNull();
-    });
-
-    it('draws no divider without a saved feed', () => {
-      const fixture = mount({ untagged: [sub(1), sub(2)] });
-      expect(fixture.nativeElement.querySelector('.pin-rule')).toBeNull();
-    });
-
-    it('draws no divider under a network saved feed', () => {
-      const fixture = mount({ untagged: [savedFromBluesky, sub(1)] });
+    it.each([
+      ['Saved articles alone', () => [saved]],
+      ['no saved feed', () => [sub(1), sub(2)]],
+      ['a network saved feed first', () => [savedFromBluesky, sub(1)]],
+    ])('draws no divider with %s', (_case, untagged) => {
+      const fixture = mount({ untagged: untagged() });
       expect(fixture.nativeElement.querySelector('.pin-rule')).toBeNull();
     });
 
