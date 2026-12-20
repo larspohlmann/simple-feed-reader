@@ -17,7 +17,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
     /** @var list<int> */
     private const array QUALITY_STEPS = [85, 75, 65, 55];
 
-    public function __construct(private int $maxSourcePixels = 25_000_000)
+    public function __construct(private int $maxSourcePixels = 50_000_000)
     {
     }
 

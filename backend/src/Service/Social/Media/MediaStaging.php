@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Social\Media;
 
 use App\Entity\User;
-use App\Service\Outbound\Image\Exception\GuardedImageRejectedException;
+use App\Service\Outbound\Image\Exception\GuardedImageUnavailableException;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInterface;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
@@ -64,8 +64,8 @@ final readonly class MediaStaging
     {
         try {
             $downloaded = $this->downloader->downloadUpTo($url, self::MAX_BYTES);
-        } catch (GuardedImageRejectedException $exception) {
-            throw new NotAnImageUrlException('The address does not serve a usable image.', 0, $exception);
+        } catch (GuardedImageUnavailableException $exception) {
+            throw new NotAnImageUrlException('The address cannot be fetched as an image.', 0, $exception);
         }
 
         return $this->stageBytes($user, $downloaded->bytes);

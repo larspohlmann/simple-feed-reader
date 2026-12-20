@@ -6,6 +6,7 @@ namespace App\Tests\Service\Social\Media;
 
 use App\Entity\User;
 use App\Service\Outbound\Image\Exception\GuardedImageRejectedException;
+use App\Service\Outbound\Image\Exception\GuardedImageUnavailableException;
 use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInterface;
 use App\Service\Outbound\Image\ImageFitter\GdImageFitter;
 use App\Service\Outbound\Image\Model\DownloadedImageModel;
@@ -126,6 +127,24 @@ final class MediaStagingTest extends TestCase
         $this->expectException(NotAnImageUrlException::class);
 
         $this->staging($downloader)->stageUrl($this->user(), 'https://example.com/page');
+    }
+
+    public function testAUrlThatCannotBeFetchedStaysText(): void
+    {
+        $downloader = $this->createStub(GuardedImageDownloaderInterface::class);
+        $downloader->method('downloadUpTo')->willThrowException(new GuardedImageUnavailableException('gone'));
+
+        $this->expectException(NotAnImageUrlException::class);
+
+        $this->staging($downloader)->stageUrl($this->user(), 'https://example.com/gone.png');
+    }
+
+    public function testTheFitterDecodesEverythingStagingAccepts(): void
+    {
+        $default = (new \ReflectionMethod(GdImageFitter::class, '__construct'))
+            ->getParameters()[0]->getDefaultValue();
+
+        self::assertSame(MediaStaging::MAX_PIXELS, $default);
     }
 
     public function testAStagedImageCanBeReadBackByItsOwner(): void
