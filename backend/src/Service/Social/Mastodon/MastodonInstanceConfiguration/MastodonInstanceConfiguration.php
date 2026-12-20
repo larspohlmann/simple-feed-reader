@@ -53,7 +53,7 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
             $attachments->int('image_size_limit') ?? self::DEFAULT_MAX_BYTES,
             $attachments->int('image_matrix_limit') ?? self::DEFAULT_MAX_PIXELS,
             $attachments->int('description_limit') ?? self::DEFAULT_MAX_ALT_TEXT,
-            true,
+            false,
         );
     }
 

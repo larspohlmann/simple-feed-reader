@@ -79,7 +79,7 @@ final class SocialTextPostControllerTest extends ApiTestCase
                 'maxBytes' => 16_777_216,
                 'maxPixels' => 33_177_600,
                 'maxAltText' => 1500,
-                'takesAnimatedGif' => true,
+                'takesAnimatedGif' => false,
             ],
             'kind' => 'post',
             'text' => '',
