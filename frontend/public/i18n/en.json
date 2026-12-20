@@ -343,7 +343,15 @@
     "forYou": {
       "title": "For You",
       "needsConnection": "For You needs an AI connection with a chosen model.",
-      "setUpAi": "Set up AI"
+      "setUpAi": "Set up AI",
+      "guide": {
+        "title": "Configure the recommendations",
+        "step1": "Check that this page shows the settings below. They appear once the active AI connection is ready, with a model chosen. If they do not, finish the setup on the AI page first.",
+        "step2": "Choose a capable model on the AI page with “Change model”. qwen3.7-flash is a good default — it gives a strong quality-to-price ratio.",
+        "step3": "Pick an auto-generate schedule, or keep “Only manually”. A schedule needs the background worker or the maintenance cron.",
+        "step4": "Optional: open “Expert settings” to adjust the history caps, the article and pick limits, and the guidance prompt.",
+        "step5": "Save. Turn on Debug mode to inspect the next run in the debug log."
+      }
     },
     "yourStream": {
       "title": "Your stream",
@@ -481,19 +489,13 @@
       },
       "guide": {
         "title": "Step-by-step setup",
-        "intro": "Three short walkthroughs: connect an AI endpoint, tune the “For you” recommendations, and optionally let a scoring model rate them.",
+        "intro": "Two short walkthroughs: connect an AI endpoint, and optionally let a scoring model rate the recommendations.",
         "connectionTitle": "Configure the AI connection",
         "connectionStep1": "Open “Add a configuration” below.",
         "connectionStep2": "Enter the endpoint of an OpenAI-compatible API — for example https://api.openai.com/v1.",
         "connectionStep3": "Enter the API key for that endpoint.",
         "connectionStep4": "Press “Add configuration”, then fetch the model list with “Change model” and save a model.",
         "connectionStep5": "Press “Use this one” to make the configuration active.",
-        "recommendationsTitle": "Configure the recommendations",
-        "recommendationsStep1": "Confirm the active configuration is ready. It shows a model, and the “Recommendations” card below reports that AI features are available.",
-        "recommendationsStep2": "Choose a capable model. qwen3.7-flash is a good default — it gives a strong quality-to-price ratio. Set it on the active configuration with “Change model”.",
-        "recommendationsStep3": "Pick an auto-generate schedule, or keep “Only manually”. A schedule needs the background worker or the maintenance cron.",
-        "recommendationsStep4": "Optional: open “Expert settings” to adjust the history caps, the article and pick limits, and the guidance prompt.",
-        "recommendationsStep5": "Save. Turn on Debug mode to inspect the next run in the debug log.",
         "scoringTitle": "Use a scoring model",
         "scoringStep1": "A scoring model rates every article for you instead of writing a list with reasons. It needs an LLM connection for your reading profile, so set one up first as above.",
         "scoringStep2": "Open “Add a configuration” and enter https://openrouter.ai/api/v1 with your OpenRouter key, or TypeSafe's own endpoint with a TypeSafe key.",

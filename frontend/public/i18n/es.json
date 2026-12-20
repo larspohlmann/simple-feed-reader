@@ -343,7 +343,15 @@
     "forYou": {
       "title": "Para ti",
       "needsConnection": "Para ti necesita una conexión de IA con un modelo elegido.",
-      "setUpAi": "Configurar la IA"
+      "setUpAi": "Configurar la IA",
+      "guide": {
+        "title": "Configurar las recomendaciones",
+        "step1": "Comprueba que esta página muestra los ajustes de abajo. Aparecen cuando la conexión de IA activa está lista y hay un modelo elegido. Si no, termina primero la configuración en la página de IA.",
+        "step2": "Elige un modelo capaz en la página de IA con “Cambiar modelo”. qwen3.7-flash es una buena opción por defecto: ofrece una muy buena relación calidad-precio.",
+        "step3": "Elige una programación de generación automática, o deja “Solo manualmente”. Una programación necesita el worker en segundo plano o el cron de mantenimiento.",
+        "step4": "Opcional: abre “Configuración avanzada” para ajustar los límites del historial, los límites de artículos y selecciones, y el prompt de orientación.",
+        "step5": "Guarda. Activa el modo de depuración para examinar la próxima ejecución en el registro de depuración."
+      }
     },
     "yourStream": {
       "title": "Tu flujo",
@@ -481,19 +489,13 @@
       },
       "guide": {
         "title": "Configuración paso a paso",
-        "intro": "Tres guías breves: conectar un endpoint de IA, ajustar las recomendaciones de “Para ti” y, si quieres, dejar que un modelo de puntuación las valore.",
+        "intro": "Dos guías breves: conectar un endpoint de IA y, si quieres, dejar que un modelo de puntuación valore las recomendaciones.",
         "connectionTitle": "Configurar la conexión de IA",
         "connectionStep1": "Abre “Añadir una configuración” más abajo.",
         "connectionStep2": "Introduce el endpoint de una API compatible con OpenAI; por ejemplo, https://api.openai.com/v1.",
         "connectionStep3": "Introduce la clave de API de ese endpoint.",
         "connectionStep4": "Pulsa “Añadir configuración”, obtén la lista de modelos con “Cambiar modelo” y guarda un modelo.",
         "connectionStep5": "Pulsa “Usar esta” para activar la configuración.",
-        "recommendationsTitle": "Configurar las recomendaciones",
-        "recommendationsStep1": "Comprueba que la configuración activa está lista: muestra un modelo, y la tarjeta “Recomendaciones” de abajo indica que las funciones de IA están disponibles.",
-        "recommendationsStep2": "Elige un modelo capaz. qwen3.7-flash es una buena opción por defecto: ofrece una muy buena relación calidad-precio. Asígnalo a la configuración activa con “Cambiar modelo”.",
-        "recommendationsStep3": "Elige una programación de generación automática, o deja “Solo manualmente”. Una programación necesita el worker en segundo plano o el cron de mantenimiento.",
-        "recommendationsStep4": "Opcional: abre “Configuración avanzada” para ajustar los límites del historial, los límites de artículos y selecciones, y el prompt de orientación.",
-        "recommendationsStep5": "Guarda. Activa el modo de depuración para examinar la próxima ejecución en el registro de depuración.",
         "scoringTitle": "Usar un modelo de puntuación",
         "scoringStep1": "Un modelo de puntuación valora cada artículo para ti en lugar de escribir una lista con motivos. Necesita una conexión LLM para tu perfil de lectura, así que configura antes una como se indica arriba.",
         "scoringStep2": "Abre “Añadir una configuración” e introduce https://openrouter.ai/api/v1 con tu clave de OpenRouter, o el endpoint propio de TypeSafe con una clave de TypeSafe.",

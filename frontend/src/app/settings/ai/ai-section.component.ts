@@ -34,7 +34,7 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { StoriesSectionComponent } from '../stories/stories-section.component';
 import { SummariesSectionComponent } from '../summaries/summaries-section.component';
-import { AiFailure, SERVER_TEXT_KINDS } from './ai-failure';
+import { AiFailureText } from './ai-failure-text';
 import {
   AiConfig,
   AiModel,
@@ -82,6 +82,7 @@ export class AiSectionComponent {
   readonly ai = inject(AiSettingsService);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(TranslocoService);
+  private readonly failureText = inject(AiFailureText);
   private readonly language = inject(LanguageService);
 
   readonly newName = signal('');
@@ -167,8 +168,12 @@ export class AiSectionComponent {
   /** The list card answers for the initial load; a row's own write answers
    *  in the row, and the add form answers under itself. One shared banner
    *  could only ever be right for one of the three (#415). */
-  readonly listFailure: Signal<string | null> = computed(() => this.messageFor('load'));
-  readonly addFailure: Signal<string | null> = computed(() => this.messageFor('add'));
+  readonly listFailure: Signal<string | null> = computed(() =>
+    this.failureText.forAction(this.ai.failure(), 'load'),
+  );
+  readonly addFailure: Signal<string | null> = computed(() =>
+    this.failureText.forAction(this.ai.failure(), 'add'),
+  );
 
   private modelHint(capabilities: RecommendationCapabilities): string | undefined {
     const differences = [
@@ -209,44 +214,7 @@ export class AiSectionComponent {
     if (!scoped || scoped.scope.action !== 'row') return null;
     if (scoped.scope.configId !== configId) return null;
 
-    return this.message(scoped.failure);
-  }
-
-  private messageFor(action: 'load' | 'add'): string | null {
-    const scoped = this.ai.failure();
-    if (!scoped || scoped.scope.action !== action) return null;
-
-    return this.message(scoped.failure);
-  }
-
-  /** The server's own sentence for kinds whose next move is "correct the form
-   *  and retry"; the rest keep a translated message, since the backend's prose
-   *  doesn't say "enter the key again" -- and in German it wouldn't say it in
-   *  German. A production 500 or dead connection carries no sentence, which is
-   *  what the generic fallback is for. */
-  private message(failure: AiFailure): string {
-    if (!SERVER_TEXT_KINDS.has(failure.kind)) return this.errorText(failure.kind);
-    if (failure.fieldErrors.length) return this.fieldText(failure);
-
-    return failure.detail ?? this.errorText(failure.kind);
-  }
-
-  /** `apiKey` becomes "API key"; a path this build does not know keeps its
-   *  raw name, which is still more use than dropping the message. */
-  private fieldText(failure: AiFailure): string {
-    return failure.fieldErrors
-      .map((fieldError) => {
-        const key = `settings.ai.fields.${fieldError.field}`;
-        const label = this.i18n.translate(key);
-        const name = label === key ? fieldError.field : label;
-
-        return `${name}: ${fieldError.messages.join(' ')}`;
-      })
-      .join(' ');
-  }
-
-  private errorText(kind: AiFailure['kind']): string {
-    return this.i18n.translate(`settings.ai.errors.${kind}`);
+    return this.failureText.message(scoped.failure);
   }
 
   constructor() {

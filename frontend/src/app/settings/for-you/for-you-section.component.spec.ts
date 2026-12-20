@@ -7,6 +7,7 @@ import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { EVERY_RECOMMENDATION_CAPABILITY } from '../../../testing/recommendation-capabilities';
 import { profileRun, profileState } from '../../../testing/profile-settings';
 import { API_BASE_URL } from '../../core/api';
+import { ScopedAiFailure } from '../ai/ai-failure';
 import { AiConfig, AiSettingsService } from '../ai/ai-settings.service';
 import { RecommendationSettingsState } from '../recommendations/recommendation-settings.service';
 import { ForYouSectionComponent } from './for-you-section.component';
@@ -66,15 +67,18 @@ describe('ForYouSectionComponent', () => {
   let configs: ReturnType<typeof signal<readonly AiConfig[]>>;
   let load: jest.Mock;
   let loaded: ReturnType<typeof signal<boolean>>;
+  let failure: ReturnType<typeof signal<ScopedAiFailure | null>>;
 
   function mount(): ComponentFixture<ForYouSectionComponent> {
     configs = signal<readonly AiConfig[]>([]);
     load = jest.fn();
     loaded = signal(true);
+    failure = signal<ScopedAiFailure | null>(null);
     const stub = {
       configs,
       load,
       loaded,
+      failure,
       activeReady: () => configs().find((each) => each.active)?.ready ?? false,
     };
     TestBed.resetTestingModule();
@@ -140,6 +144,48 @@ describe('ForYouSectionComponent', () => {
     expect(element.querySelector('.for-you-needs-connection')).toBeNull();
     expect(element.querySelector('app-profile-section')).toBeNull();
     expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
+  });
+
+  it('shows the load failure instead of a blank page', () => {
+    const fixture = mount();
+    loaded.set(true);
+    failure.set({
+      failure: { kind: 'provider', detail: 'The connections could not be read.', fieldErrors: [] },
+      scope: { action: 'load' },
+    });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-error-banner')?.textContent).toContain(
+      'The connections could not be read.',
+    );
+    expect(element.querySelector('.for-you-needs-connection')).toBeNull();
+  });
+
+  it('shows no banner for a failure scoped to another action', () => {
+    const fixture = mount();
+    failure.set({
+      failure: { kind: 'provider', detail: 'Nope.', fieldErrors: [] },
+      scope: { action: 'add' },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-error-banner')).toBeNull();
+  });
+
+  it('walks through configuring the recommendations once a connection is ready', () => {
+    const fixture = mount();
+    expect(fixture.nativeElement.querySelector('.guide')).toBeNull();
+
+    configs.set([config({ id: 1, active: true, ready: true })]);
+    fixture.detectChanges();
+    flushReady();
+    fixture.detectChanges();
+
+    const steps = fixture.nativeElement.querySelectorAll('.guide li');
+    expect(steps).toHaveLength(5);
+    expect(steps[1].textContent).toContain('on the AI page');
+    expect(fixture.nativeElement.textContent).not.toContain('below reports');
   });
 
   it('shows the recommendation settings card once the active config is ready, and not before', () => {

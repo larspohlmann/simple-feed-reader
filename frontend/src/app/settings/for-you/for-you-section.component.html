@@ -21,6 +21,20 @@
         <app-recommendation-debug-log />
       </app-disclosure>
     </app-settings-group>
+
+    <app-settings-group icon="menu_book" [title]="'settings.forYou.guide.title' | transloco">
+      <app-disclosure appearance="drill-in" [label]="'settings.ai.guide.title' | transloco">
+        <ol class="guide">
+          <li>{{ 'settings.forYou.guide.step1' | transloco }}</li>
+          <li>{{ 'settings.forYou.guide.step2' | transloco }}</li>
+          <li>{{ 'settings.forYou.guide.step3' | transloco }}</li>
+          <li>{{ 'settings.forYou.guide.step4' | transloco }}</li>
+          <li>{{ 'settings.forYou.guide.step5' | transloco }}</li>
+        </ol>
+      </app-disclosure>
+    </app-settings-group>
+  } @else if (loadFailure(); as message) {
+    <app-error-banner [message]="message" />
   } @else if (ai.loaded()) {
     <p class="for-you-needs-connection">
       {{ 'settings.forYou.needsConnection' | transloco }}

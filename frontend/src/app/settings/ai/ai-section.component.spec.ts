@@ -1301,7 +1301,7 @@ describe('AiSectionComponent', () => {
     expect(guideDetails.open).toBe(false);
 
     const steps = guideDetails.querySelectorAll('.guide ol li');
-    expect(steps.length).toBe(15);
+    expect(steps.length).toBe(10);
   });
 
   it('walks through setting up a scoring model in the guide', () => {
@@ -1312,6 +1312,7 @@ describe('AiSectionComponent', () => {
       title.textContent?.trim(),
     );
     expect(titles).toContain('Use a scoring model');
+    expect(titles).not.toContain('Configure the recommendations');
 
     const scoringSteps = Array.from(guide.querySelectorAll('.guide-scoring li')).map((step) =>
       step.textContent?.trim(),

@@ -343,7 +343,15 @@
     "forYou": {
       "title": "Pour vous",
       "needsConnection": "Pour vous a besoin d'une connexion IA avec un modèle choisi.",
-      "setUpAi": "Configurer l'IA"
+      "setUpAi": "Configurer l'IA",
+      "guide": {
+        "title": "Configurer les recommandations",
+        "step1": "Vérifiez que cette page affiche les paramètres ci-dessous. Ils apparaissent dès que la connexion IA active est prête et qu'un modèle est choisi. Sinon, terminez d'abord la configuration sur la page IA.",
+        "step2": "Choisissez un modèle performant sur la page IA avec « Changer de modèle ». qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix.",
+        "step3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
+        "step4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
+        "step5": "Enregistrez. Activez le mode débogage pour examiner le prochain cycle dans le journal de débogage."
+      }
     },
     "yourStream": {
       "title": "Votre fil",
@@ -481,19 +489,13 @@
       },
       "guide": {
         "title": "Configuration pas à pas",
-        "intro": "Trois courts tutoriels : connecter un point de terminaison d'IA, régler les recommandations « Pour vous » et, en option, les faire noter par un modèle de notation.",
+        "intro": "Deux courts tutoriels : connecter un point de terminaison d'IA et, en option, faire noter les recommandations par un modèle de notation.",
         "connectionTitle": "Configurer la connexion IA",
         "connectionStep1": "Ouvrez « Ajouter une configuration » ci-dessous.",
         "connectionStep2": "Saisissez le point de terminaison d'une API compatible OpenAI — par exemple https://api.openai.com/v1.",
         "connectionStep3": "Saisissez la clé d'API de ce point de terminaison.",
         "connectionStep4": "Appuyez sur « Ajouter la configuration », puis récupérez la liste des modèles avec « Changer de modèle » et enregistrez un modèle.",
         "connectionStep5": "Appuyez sur « Utiliser celle-ci » pour rendre la configuration active.",
-        "recommendationsTitle": "Configurer les recommandations",
-        "recommendationsStep1": "Vérifiez que la configuration active est prête. Elle affiche un modèle, et la carte « Recommandations » ci-dessous indique que les fonctions d'IA sont disponibles.",
-        "recommendationsStep2": "Choisissez un modèle performant. qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix. Définissez-le sur la configuration active avec « Changer de modèle ».",
-        "recommendationsStep3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
-        "recommendationsStep4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
-        "recommendationsStep5": "Enregistrez. Activez le mode débogage pour examiner le prochain cycle dans le journal de débogage.",
         "scoringTitle": "Utiliser un modèle de notation",
         "scoringStep1": "Un modèle de notation évalue chaque article pour vous au lieu de rédiger une liste justifiée. Il a besoin d'une connexion LLM pour votre profil de lecture : configurez-en d'abord une comme ci-dessus.",
         "scoringStep2": "Ouvrez « Ajouter une configuration » et saisissez https://openrouter.ai/api/v1 avec votre clé OpenRouter, ou le point de terminaison de TypeSafe avec une clé TypeSafe.",

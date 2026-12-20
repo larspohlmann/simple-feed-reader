@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
+import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
+import { AiFailureText } from '../ai/ai-failure-text';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { ProfileSectionComponent } from '../profile/profile-section.component';
 import { RecommendationDebugLogComponent } from '../recommendations/recommendation-debug-log.component';
@@ -14,6 +16,7 @@ import { RecommendationSettingsCardComponent } from '../recommendations/recommen
   selector: 'app-for-you-section',
   imports: [
     DisclosureComponent,
+    ErrorBannerComponent,
     ProfileSectionComponent,
     RecommendationDebugLogComponent,
     RecommendationRunHistoryComponent,
@@ -30,6 +33,8 @@ import { RecommendationSettingsCardComponent } from '../recommendations/recommen
 })
 export class ForYouSectionComponent {
   readonly ai = inject(AiSettingsService);
+  private readonly failureText = inject(AiFailureText);
+  readonly loadFailure = computed(() => this.failureText.forAction(this.ai.failure(), 'load'));
 
   constructor() {
     this.ai.load();
