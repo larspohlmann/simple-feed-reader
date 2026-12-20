@@ -11,8 +11,12 @@ use Doctrine\Migrations\AbstractMigration;
 
 final class Version20261220120000 extends AbstractMigration
 {
-    private const string FAVORITED_INDEX = 'idx_entry_state_user_favorited_at';
-    private const string KEPT_INDEX = 'idx_entry_state_user_kept_at';
+    private const array FLAGS = ['is_favorite', 'is_kept'];
+    private const array DATES = ['favorited_at', 'kept_at'];
+    private const array INDEXES = [
+        'idx_entry_state_user_favorited_at' => 'favorited_at',
+        'idx_entry_state_user_kept_at' => 'kept_at',
+    ];
 
     public function getDescription(): string
     {
@@ -21,27 +25,36 @@ final class Version20261220120000 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        // Not $schema: reading it makes the executor diff the SQLite inline FKs and rebuild the tables.
-        $columns = $this->columnNames();
-        $this->skipIf(!\in_array('is_favorite', $columns, true), 'Already applied.');
+        $existing = $this->listColumnAndIndexNames();
+        $this->skipIf(
+            [] === array_intersect(self::FLAGS, $existing) && [] === $this->absent(array_keys(self::INDEXES), $existing),
+            'Already applied.',
+        );
 
-        $missing = array_values(array_diff(['favorited_at', 'kept_at'], $columns));
-        if ($this->isMySql()) {
-            $this->upMySql($missing);
-        } else {
-            $this->upSqlite($missing);
+        $this->addDateColumns($this->absent(self::DATES, $existing));
+        if ($this->hasAll(self::FLAGS, $existing)) {
+            $this->addSql($this->isMySql() ? $this->fillDatesJoinSql() : $this->fillDatesSubquerySql());
         }
+        $this->dropFlags(array_values(array_intersect(self::FLAGS, $existing)));
+        $this->addIndexes($this->absent(array_keys(self::INDEXES), $existing));
     }
 
     public function down(Schema $schema): void
     {
-        $this->skipIf(\in_array('is_favorite', $this->columnNames(), true), 'Not applied.');
+        $existing = $this->listColumnAndIndexNames();
+        $this->skipIf([] === array_intersect(self::DATES, $existing), 'Not applied.');
 
-        if ($this->isMySql()) {
-            $this->downMySql();
-        } else {
-            $this->downSqlite();
+        $this->addFlagColumns($this->absent(self::FLAGS, $existing));
+        if ($this->hasAll(self::DATES, $existing)) {
+            $this->addSql(
+                'UPDATE entry_state SET is_favorite = favorited_at IS NOT NULL, is_kept = kept_at IS NOT NULL'
+                . ' WHERE favorited_at IS NOT NULL OR kept_at IS NOT NULL',
+            );
         }
+        $this->dropIndexesAndDates(
+            array_values(array_intersect(array_keys(self::INDEXES), $existing)),
+            array_values(array_intersect(self::DATES, $existing)),
+        );
     }
 
     /** MySQL commits each DDL statement, so a transaction would protect nothing there. */
@@ -51,86 +64,156 @@ final class Version20261220120000 extends AbstractMigration
     }
 
     /** @param list<string> $missing */
-    private function upMySql(array $missing): void
+    private function addDateColumns(array $missing): void
     {
-        if ([] !== $missing) {
-            $this->addSql('ALTER TABLE entry_state ' . implode(', ', array_map(
+        if ($this->isMySql()) {
+            $this->addSqlWhenNotEmpty('ALTER TABLE entry_state ', array_map(
                 static fn (string $column): string => \sprintf('ADD %s DATETIME DEFAULT NULL', $column),
                 $missing,
-            )));
-        }
-        $this->addSql(
-            'UPDATE entry_state es JOIN entry e ON e.id = es.entry_id'
-            . ' SET es.favorited_at = CASE WHEN es.is_favorite = 1 THEN e.effective_date END,'
-            . ' es.kept_at = CASE WHEN es.is_kept = 1 THEN e.effective_date END'
-            . ' WHERE es.is_favorite = 1 OR es.is_kept = 1',
-        );
-        $this->addSql('ALTER TABLE entry_state DROP is_favorite, DROP is_kept');
-        $this->addSql('ALTER TABLE entry_state'
-            . ' ADD INDEX ' . self::FAVORITED_INDEX . ' (user_id, favorited_at),'
-            . ' ADD INDEX ' . self::KEPT_INDEX . ' (user_id, kept_at)');
-    }
+            ));
 
-    /** @param list<string> $missing */
-    private function upSqlite(array $missing): void
-    {
+            return;
+        }
         foreach ($missing as $column) {
             $this->addSql(\sprintf('ALTER TABLE entry_state ADD COLUMN %s DATETIME DEFAULT NULL', $column));
         }
+    }
+
+    /** @param list<string> $existingFlags */
+    private function dropFlags(array $existingFlags): void
+    {
+        if ($this->isMySql()) {
+            $this->addSqlWhenNotEmpty('ALTER TABLE entry_state ', array_map(
+                static fn (string $flag): string => 'DROP ' . $flag,
+                $existingFlags,
+            ));
+
+            return;
+        }
+        foreach ($existingFlags as $flag) {
+            $this->addSql('ALTER TABLE entry_state DROP COLUMN ' . $flag);
+        }
+    }
+
+    /** @param list<string> $missing */
+    private function addIndexes(array $missing): void
+    {
+        if ($this->isMySql()) {
+            $this->addSqlWhenNotEmpty('ALTER TABLE entry_state ', array_map(
+                static fn (string $index): string => \sprintf('ADD INDEX %s (user_id, %s)', $index, self::INDEXES[$index]),
+                $missing,
+            ));
+
+            return;
+        }
+        foreach ($missing as $index) {
+            $this->addSql(\sprintf('CREATE INDEX %s ON entry_state (user_id, %s)', $index, self::INDEXES[$index]));
+        }
+    }
+
+    /** @param list<string> $missing */
+    private function addFlagColumns(array $missing): void
+    {
+        if ($this->isMySql()) {
+            $this->addSqlWhenNotEmpty('ALTER TABLE entry_state ', array_map(
+                static fn (string $flag): string => \sprintf('ADD %s TINYINT DEFAULT 0 NOT NULL', $flag),
+                $missing,
+            ));
+
+            return;
+        }
+        foreach ($missing as $flag) {
+            $this->addSql(\sprintf('ALTER TABLE entry_state ADD COLUMN %s BOOLEAN DEFAULT 0 NOT NULL', $flag));
+        }
+    }
+
+    /**
+     * @param list<string> $indexes
+     * @param list<string> $dates
+     */
+    private function dropIndexesAndDates(array $indexes, array $dates): void
+    {
+        if ($this->isMySql()) {
+            $this->addSqlWhenNotEmpty('ALTER TABLE entry_state ', [
+                ...array_map(static fn (string $index): string => 'DROP INDEX ' . $index, $indexes),
+                ...array_map(static fn (string $date): string => 'DROP ' . $date, $dates),
+                ...array_map(static fn (string $flag): string => 'ALTER ' . $flag . ' DROP DEFAULT', self::FLAGS),
+            ]);
+
+            return;
+        }
+        foreach ($indexes as $index) {
+            $this->addSql('DROP INDEX ' . $index);
+        }
+        foreach ($dates as $date) {
+            $this->addSql('ALTER TABLE entry_state DROP COLUMN ' . $date);
+        }
+    }
+
+    /** @param list<string> $clauses */
+    private function addSqlWhenNotEmpty(string $prefix, array $clauses): void
+    {
+        if ([] !== $clauses) {
+            $this->addSql($prefix . implode(', ', $clauses));
+        }
+    }
+
+    private function fillDatesJoinSql(): string
+    {
+        return 'UPDATE entry_state es JOIN entry e ON e.id = es.entry_id'
+            . ' SET es.favorited_at = CASE WHEN es.is_favorite = 1 THEN e.effective_date END,'
+            . ' es.kept_at = CASE WHEN es.is_kept = 1 THEN e.effective_date END'
+            . ' WHERE es.is_favorite = 1 OR es.is_kept = 1';
+    }
+
+    private function fillDatesSubquerySql(): string
+    {
         $effectiveDate = '(SELECT e.effective_date FROM entry e WHERE e.id = entry_state.entry_id)';
-        $this->addSql(
-            'UPDATE entry_state SET'
+
+        return 'UPDATE entry_state SET'
             . ' favorited_at = CASE WHEN is_favorite = 1 THEN ' . $effectiveDate . ' END,'
             . ' kept_at = CASE WHEN is_kept = 1 THEN ' . $effectiveDate . ' END'
-            . ' WHERE is_favorite = 1 OR is_kept = 1',
-        );
-        $this->addSql('ALTER TABLE entry_state DROP COLUMN is_favorite');
-        $this->addSql('ALTER TABLE entry_state DROP COLUMN is_kept');
-        $this->addSql('CREATE INDEX ' . self::FAVORITED_INDEX . ' ON entry_state (user_id, favorited_at)');
-        $this->addSql('CREATE INDEX ' . self::KEPT_INDEX . ' ON entry_state (user_id, kept_at)');
+            . ' WHERE is_favorite = 1 OR is_kept = 1';
     }
 
-    private function downMySql(): void
+    /**
+     * @param list<string> $names
+     * @param list<string> $existing
+     *
+     * @return list<string>
+     */
+    private function absent(array $names, array $existing): array
     {
-        $this->addSql('ALTER TABLE entry_state ADD is_favorite TINYINT DEFAULT 0 NOT NULL,'
-            . ' ADD is_kept TINYINT DEFAULT 0 NOT NULL');
-        $this->addSql(
-            'UPDATE entry_state SET is_favorite = favorited_at IS NOT NULL, is_kept = kept_at IS NOT NULL'
-            . ' WHERE favorited_at IS NOT NULL OR kept_at IS NOT NULL',
-        );
-        $this->addSql('ALTER TABLE entry_state DROP INDEX ' . self::FAVORITED_INDEX
-            . ', DROP INDEX ' . self::KEPT_INDEX
-            . ', DROP favorited_at, DROP kept_at,'
-            . ' ALTER is_favorite DROP DEFAULT, ALTER is_kept DROP DEFAULT');
+        return array_values(array_diff($names, $existing));
     }
 
-    private function downSqlite(): void
+    /**
+     * @param list<string> $names
+     * @param list<string> $existing
+     */
+    private function hasAll(array $names, array $existing): bool
     {
-        $this->addSql('ALTER TABLE entry_state ADD COLUMN is_favorite BOOLEAN DEFAULT 0 NOT NULL');
-        $this->addSql('ALTER TABLE entry_state ADD COLUMN is_kept BOOLEAN DEFAULT 0 NOT NULL');
-        $this->addSql(
-            'UPDATE entry_state SET is_favorite = favorited_at IS NOT NULL, is_kept = kept_at IS NOT NULL'
-            . ' WHERE favorited_at IS NOT NULL OR kept_at IS NOT NULL',
-        );
-        $this->addSql('DROP INDEX ' . self::FAVORITED_INDEX);
-        $this->addSql('DROP INDEX ' . self::KEPT_INDEX);
-        $this->addSql('ALTER TABLE entry_state DROP COLUMN favorited_at');
-        $this->addSql('ALTER TABLE entry_state DROP COLUMN kept_at');
+        return [] === $this->absent($names, $existing);
     }
 
-    /** @return list<string> */
-    private function columnNames(): array
+    /**
+     * Not $schema: reading it makes the executor diff the SQLite inline FKs and rebuild the tables.
+     *
+     * @return list<string>
+     */
+    private function listColumnAndIndexNames(): array
     {
         $platform = $this->connection->getDatabasePlatform();
         $this->abortIf(
             !$platform instanceof AbstractMySQLPlatform && !$platform instanceof SQLitePlatform,
             \sprintf('No DDL defined for platform %s; only MySQL and SQLite are supported.', $platform::class),
         );
+        $table = $this->connection->createSchemaManager()->introspectTable('entry_state');
 
-        return array_map(
-            static fn ($column): string => $column->getName(),
-            $this->connection->createSchemaManager()->listTableColumns('entry_state'),
-        );
+        return [
+            ...array_map(static fn ($column): string => $column->getName(), $table->getColumns()),
+            ...array_map(static fn ($index): string => $index->getName(), $table->getIndexes()),
+        ];
     }
 
     private function isMySql(): bool
