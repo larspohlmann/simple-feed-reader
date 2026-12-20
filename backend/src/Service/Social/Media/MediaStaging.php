@@ -11,6 +11,7 @@ use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInte
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Support\GifFrames;
 use App\Service\Outbound\Image\Support\ImageMagicBytes;
+use App\Service\Outbound\Image\Support\ImageMetadata;
 use App\Service\Social\Media\Exception\MediaTooLargeException;
 use App\Service\Social\Media\Exception\MediaTypeUnsupportedException;
 use App\Service\Social\Media\Exception\NotAnImageUrlException;
@@ -75,7 +76,9 @@ final readonly class MediaStaging
     private function buildMedia(int $ownerId, string $mimeType, string $bytes): StagedMediaModel
     {
         $this->assertWithinPixels($bytes);
-        $upright = self::JPEG === $mimeType ? $this->fitter->normalizeJpeg($bytes) : $bytes;
+        $upright = self::JPEG === $mimeType
+            ? $this->fitter->normalizeJpeg($bytes)
+            : ImageMetadata::stripMetadata($bytes, $mimeType);
         $dimensions = $this->fitter->readDimensions($upright);
 
         return new StagedMediaModel(

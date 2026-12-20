@@ -44,6 +44,19 @@ final class MediaStagingTest extends TestCase
         self::assertArrayNotHasKey('GPSLatitude', \is_array($exif) ? $exif : []);
     }
 
+    public function testAStagedPngCarriesNoExif(): void
+    {
+        $png = PngImageFactory::bytes(4, 4);
+        $exif = pack('N', 4) . 'eXIf' . 'GPS!' . pack('N', crc32('eXIfGPS!'));
+        $tagged = substr($png, 0, 33) . $exif . substr($png, 33);
+
+        $staged = $this->staging($this->createStub(GuardedImageDownloaderInterface::class))
+            ->stageBytes($this->user(), $tagged);
+
+        self::assertStringNotContainsString('eXIf', $staged->bytes);
+        self::assertSame([4, 4], [$staged->width, $staged->height]);
+    }
+
     public function testTheTypeComesFromTheBytesNotFromAClaim(): void
     {
         $staging = $this->staging($this->createStub(GuardedImageDownloaderInterface::class));
