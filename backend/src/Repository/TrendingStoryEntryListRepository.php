@@ -5,19 +5,16 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryState;
 use App\Entity\Subscription;
 use App\Entity\TrendingStoryEntry;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryLifespanModel;
 use App\Service\Curation\Trending\Model\StorySourcesModel;
-use App\Service\Curation\Trending\Model\TrendingStoryTallyModel;
 use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -95,26 +92,23 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         return array_map(fn (array $row): EntryListRow => $this->rowHydrator->hydrate($row), $rows);
     }
 
-    public function countMembersAndUnread(TrendingStoryListQuery $query): TrendingStoryTallyModel
+    public function countMembers(TrendingStoryListQuery $query): int
     {
         $qb = $this->createQueryBuilder('e')
-            ->select('COUNT(e.id) AS memberCount')
-            ->addSelect(\sprintf('SUM(CASE WHEN %s THEN 1 ELSE 0 END) AS unreadCount', UnreadDql::predicate()))
+            ->select('COUNT(e.id)')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
-            ->leftJoin(EntryState::class, 'es', 'ON', 'es.entry = e AND es.user = :user')
-            ->setParameter('notHidden', false, Types::BOOLEAN)
             ->setParameter('story', $query->storyId);
         $this->restrictToRootMembers($qb);
         $this->collapse->apply($qb, CollapseScope::fromScope($this->applyMembership(...)), $query->userId);
 
-        /** @var array{memberCount: int|string, unreadCount: int|string|null} $row */
-        $row = $qb->getQuery()->getSingleResult();
+        /** @var int|string $count */
+        $count = $qb->getQuery()->getSingleScalarResult();
 
-        return new TrendingStoryTallyModel((int) $row['memberCount'], (int) $row['unreadCount']);
+        return (int) $count;
     }
 
     /**
-     * The unread ones among the members countMembersAndUnread() counts, for several stories at once.
+     * The unread ones among the members countMembers() counts, for several stories at once.
      *
      * @param list<int> $storyIds
      *

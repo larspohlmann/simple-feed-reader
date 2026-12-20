@@ -8,7 +8,7 @@ use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Service\Curation\Trending\Model\TrendingStoryEntriesModel;
 
-/** A story's page of entries, its tally and its sources and shares; `lastOpenedAt` is null for a story the reader does not follow. */
+/** A story's page of entries, its counts, its unread members and its sources and shares; `lastOpenedAt` is null for a story the reader does not follow. */
 final readonly class TrendingStoryPage
 {
     public function __construct(
@@ -35,6 +35,7 @@ final readonly class TrendingStoryPage
      *   synopsis: string|null,
      *   memberCount: int,
      *   unreadCount: int,
+     *   unreadEntryIds: list<int>,
      *   outletCount: int,
      *   shareCount: int,
      *   lastOpenedAt: string|null,
@@ -58,8 +59,9 @@ final readonly class TrendingStoryPage
             'story' => $face === null ? null : $this->storyCardJson->from($face),
             'title' => $result->heading?->title,
             'synopsis' => $result->heading?->synopsis,
-            'memberCount' => $result->tally->memberCount,
-            'unreadCount' => $result->tally->unreadCount,
+            'memberCount' => $result->memberCount,
+            'unreadCount' => \count($result->unreadEntryIds),
+            'unreadEntryIds' => $result->unreadEntryIds,
             'outletCount' => $result->sources->outletCount,
             'shareCount' => $result->sources->shareCount,
             'lastOpenedAt' => $result->lastOpenedAt?->format(\DateTimeInterface::ATOM),

@@ -61,6 +61,7 @@ function storyPage(id: number): StoryPageDto {
     },
     memberCount: 1,
     unreadCount: 1,
+    unreadEntryIds: [leadOf(id).id],
     outletCount: TYPICAL_COUNTS.outletCount,
     shareCount: TYPICAL_COUNTS.shareCount,
     lastOpenedAt: null,

@@ -21,7 +21,7 @@ describe('provideTrendingCardContext (#3104)', () => {
       providers: [
         provideTrendingCardContext(),
         { provide: ReaderRouteState, useValue: { selection } },
-        { provide: TrendingUnreadStore, useValue: { load, leave, countUnread: () => 0 } },
+        { provide: TrendingUnreadStore, useValue: { load, leave } },
       ],
     });
     context();

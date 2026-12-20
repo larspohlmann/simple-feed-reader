@@ -79,6 +79,7 @@ export interface StoryPageDto extends EntriesPage {
   /** The rows the story's list holds whichever page it is, and the unread ones among them (#2329). */
   memberCount: number;
   unreadCount: number;
+  unreadEntryIds: number[];
   /** As a Trending card counts them, over all the story's members (#2442). */
   outletCount: number;
   shareCount: number;

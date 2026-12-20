@@ -25,6 +25,7 @@ import { TrendingBuiltAt } from '../trending/trending-built-at';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListHeading } from './list-heading.service';
 import { ListContext } from '../state/list-context';
+import { StoryUnreadStore } from '../state/story-unread.store';
 import { OpenStory } from '../state/open-story';
 import { StoryCard } from '../trending/trending.models';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
@@ -655,40 +656,52 @@ describe("ListHeading over a Trending story's list (#2329)", () => {
     return TestBed.inject(ListHeading);
   }
 
-  const tally = { memberCount: 31, unreadCount: 12 };
   const aCard = (title: string): StoryCard => aStoryCard({ id: 42, title, outletCount: 1 });
 
   it("titles the list with the story's page title, else its followed headline, else Story", () => {
     expect(
       storyHeading(story(false), {
         cardOf: () => aCard('Harbour strike'),
-        tallyOf: () => tally,
+        memberCountOf: () => 31,
       }).title(),
     ).toBe('Harbour strike');
     TestBed.resetTestingModule();
     expect(
       storyHeading(
         story(false),
-        { cardOf: () => null, tallyOf: () => tally },
+        { cardOf: () => null, memberCountOf: () => 31 },
         { headline: 'Port closed' },
       ).title(),
     ).toBe('Port closed');
     TestBed.resetTestingModule();
-    expect(storyHeading(story(false), { cardOf: () => null, tallyOf: () => null }).title()).toBe(
-      'Story',
-    );
+    expect(
+      storyHeading(story(false), { cardOf: () => null, memberCountOf: () => null }).title(),
+    ).toBe('Story');
   });
 
-  it("counts every row of the story from the server's tally, not the page loaded", () => {
-    const heading = storyHeading(story(false), { cardOf: () => null, tallyOf: () => tally });
+  it("counts every row of the story from the server's member count, not the page loaded", () => {
+    const heading = storyHeading(story(false), { cardOf: () => null, memberCountOf: () => 31 });
 
     expect(heading.titleCount()).toEqual({ value: 31, counts: 'items' });
   });
 
   it('counts the unread rows under Only unread', () => {
-    const heading = storyHeading(story(true), { cardOf: () => null, tallyOf: () => tally });
+    const heading = storyHeading(story(true), { cardOf: () => null, memberCountOf: () => 31 });
+    TestBed.inject(StoryUnreadStore).adoptListed(
+      42,
+      Array.from({ length: 12 }, (_, index) => index + 1),
+    );
 
     expect(heading.titleCount()).toEqual({ value: 12, counts: 'unread' });
+  });
+
+  it("the story header's unread count drops when an entry of the story is read", () => {
+    const heading = storyHeading(story(true), { cardOf: () => null, memberCountOf: () => 31 });
+    const storyUnread = TestBed.inject(StoryUnreadStore);
+    storyUnread.adoptListed(42, [1, 2]);
+    storyUnread.markEntriesRead([1]);
+
+    expect(heading.titleCount()).toEqual({ value: 1, counts: 'unread' });
   });
 });
 

@@ -17,6 +17,7 @@ import { EntryRowCache } from '../state/entry-row-cache';
 import { ListContext } from '../state/list-context';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
+import { StoryUnreadStore } from '../state/story-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { makeSubscription } from '../testing/subscription.factory';
@@ -189,6 +190,16 @@ describe('MarkReadActions recounting after a mark-read', () => {
 
     expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
     expect(fullLoad).not.toHaveBeenCalled();
+  });
+
+  it('mark above read lowers the story counts at once', () => {
+    const storyUnread = TestBed.inject(StoryUnreadStore);
+    storyUnread.adoptListed(42, [1, 2, 3]);
+    currentSelection.set({ kind: 'all', unread: false });
+
+    actions.confirmMarkAboveRead([1, 2], jest.fn());
+
+    expect(storyUnread.countUnread(42)).toBe(1);
   });
 
   it("shows the reader's rows read at once, then reloads its list", () => {

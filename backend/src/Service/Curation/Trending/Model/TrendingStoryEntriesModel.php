@@ -6,18 +6,20 @@ namespace App\Service\Curation\Trending\Model;
 
 use App\Repository\EntryListRow;
 
-/** A page of a story's entries, its title and synopsis, its tally, its sources and shares, the reader's last visit if they follow it, when each row joined, and its lifespan. */
+/** A page of a story's entries, its title and synopsis, its member count and unread members, its sources and shares, the reader's last visit if they follow it, when each row joined, and its lifespan. */
 final readonly class TrendingStoryEntriesModel
 {
     /**
      * @param list<EntryListRow>             $rows
+     * @param list<int>                      $unreadEntryIds every unread member of the story, ascending
      * @param array<int, \DateTimeImmutable> $joinedAtByEntry one for every row
      */
     public function __construct(
         public int $storyId,
         public array $rows,
         public ?StoryHeadingModel $heading,
-        public TrendingStoryTallyModel $tally,
+        public int $memberCount,
+        public array $unreadEntryIds,
         public StorySourcesModel $sources,
         public ?\DateTimeImmutable $lastOpenedAt,
         public array $joinedAtByEntry,

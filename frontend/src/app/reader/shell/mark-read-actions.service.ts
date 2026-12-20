@@ -10,6 +10,7 @@ import { ToastService } from '../../shared/toast/toast.service';
 import { ReaderApi } from '../reader-api';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
+import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { MarkReadTarget, markReadTarget } from '../query/mark-read-target';
@@ -30,6 +31,7 @@ export class MarkReadActions {
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
   private readonly trendingUnread = inject(TrendingUnreadStore);
+  private readonly storyUnread = inject(StoryUnreadStore);
   private readonly list = injectListOnScreen();
   private readonly rows = inject(EntryRowCache);
 
@@ -82,6 +84,7 @@ export class MarkReadActions {
       : () => this.rows.markHiddenLocally(ids);
     list.entries.withMutatingCue(this.api.markEntriesRead(ids)).subscribe({
       next: () => {
+        this.storyUnread.markEntriesReadConfirmed(ids);
         hideLocally();
         this.recount();
       },

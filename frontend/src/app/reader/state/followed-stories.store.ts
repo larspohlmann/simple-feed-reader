@@ -5,8 +5,8 @@ import { PreferencesService } from '../../core/preferences/preferences.service';
 import { FollowedStoryDto, FollowedStoryWire, TrendingStoryDto } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
 import { onTrendingSwitch } from '../trending/trending-switch';
-import { ReadSinceLoad } from './read-since-load';
 import { StaleGatedLoad } from './stale-gated-load';
+import { StoryUnreadStore } from './story-unread.store';
 
 /** The Trending stories the reader follows (#2128), in the order the server ranks them. Asks nothing while the
  *  reader has Trending switched off (#2913). */
@@ -14,15 +14,15 @@ import { StaleGatedLoad } from './stale-gated-load';
 export class FollowedStoriesStore {
   private readonly api = inject(TrendingApi);
   private readonly preferences = inject(PreferencesService);
+  private readonly storyUnread = inject(StoryUnreadStore);
 
   private readonly followed = accountSignal<FollowedStoryWire[]>([]);
-  private readonly readSinceLoad = new ReadSinceLoad();
   readonly stories = computed<FollowedStoryDto[]>(
     () =>
-      this.followed().map(({ unreadEntryIds, newEntryIds, ...story }) => ({
+      this.followed().map(({ unreadEntryIds: _unread, newEntryIds, ...story }) => ({
         ...story,
-        unreadCount: this.readSinceLoad.countUnread(unreadEntryIds),
-        newCount: this.readSinceLoad.countUnread(newEntryIds),
+        unreadCount: this.storyUnread.countUnread(story.id),
+        newCount: this.storyUnread.countUnreadAmong(newEntryIds),
       })),
     { equal: sameFollowedStories },
   );
@@ -58,14 +58,17 @@ export class FollowedStoriesStore {
   load(): void {
     if (!this.preferences.trendingEnabled()) return;
     const changesWhenSent = this.localChanges;
-    const readsWhenSent = this.readSinceLoad.ids();
+    const unreadLoad = this.storyUnread.beginLoad();
     this.loads.run(this.api.followed(), (response) => {
       if (this.localChanges !== changesWhenSent) {
         this.load();
         return;
       }
       this.followed.set(response.stories);
-      this.readSinceLoad.forget(readsWhenSent);
+      this.storyUnread.adopt(
+        unreadLoad,
+        new Map(response.stories.map((story) => [story.id, story.unreadEntryIds])),
+      );
       this.answered.set(true);
       this.intents.update((intents) => {
         const sent = new Map([...intents].filter(([id]) => this.sending.has(id)));
@@ -131,14 +134,6 @@ export class FollowedStoriesStore {
       remaining.delete(storyId);
       return remaining;
     });
-  }
-
-  markEntryRead(entryId: number): void {
-    this.readSinceLoad.mark(entryId);
-  }
-
-  markEntryUnread(entryId: number): void {
-    this.readSinceLoad.unmark(entryId);
   }
 
   /** Zero at once; a failed POST keeps the zero and the next load puts the server's count back. The caller has

@@ -498,6 +498,29 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         self::assertSame(2, $page['unreadCount']);
     }
 
+    public function testThePageNamesItsUnreadMembersAndCountsThem(): void
+    {
+        $reader = $this->signInAsOwner('story-list-unread-ids@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $viewed = $this->fixtures->entry($alpha, 'Viewed', '2031-05-14 09:00:00');
+        $unread = $this->fixtures->entry($beta, 'Unread', '2031-05-14 08:00:00');
+        $alsoUnread = $this->fixtures->entry($gamma, 'Also unread', '2031-05-14 07:00:00');
+        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $viewed, $unread, $alsoUnread);
+        $this->follow($story);
+        $this->client->request(
+            'PATCH',
+            \sprintf('/api/entries/%d/state', $viewed->requireId()),
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '{"isViewed":true}',
+        );
+        self::assertResponseIsSuccessful();
+
+        $page = $this->page($story, ['limit' => 1]);
+
+        self::assertSame([$unread->requireId(), $alsoUnread->requireId()], $page['unreadEntryIds']);
+        self::assertSame(2, $page['unreadCount']);
+    }
+
     public function testThePageCountsTheStorysSourcesAndShares(): void
     {
         $reader = $this->signInAsOwner('story-list-sources@example.com');

@@ -23,8 +23,16 @@ export class ReadSinceLoad {
     });
   }
 
-  /** Reads made while the load was out are not in the server's answer, so only those known when it was sent go (#708). */
-  forget(knownWhenSent: ReadonlySet<number>): void {
-    this.readIds.update((read) => new Set([...read].filter((id) => !knownWhenSent.has(id))));
+  markAll(entryIds: readonly number[]): void {
+    this.readIds.update((read) => new Set([...read, ...entryIds]));
+  }
+
+  /** Reads made while a load was out are not in the server's answer, so a caller forgets only those it knew when
+   *  it sent the load (#708). */
+  forgetWhere(isForgotten: (entryId: number) => boolean): void {
+    this.readIds.update((read) => {
+      const kept = new Set([...read].filter((id) => !isForgotten(id)));
+      return kept.size === read.size ? read : kept;
+    });
   }
 }
