@@ -196,6 +196,9 @@
                 [organising]="organising()"
               />
             </div>
+            @if ($first && isSavedFeed(subscription) && !$last) {
+              <div class="pin-rule"></div>
+            }
           }
         }
         @if (dragging() && untagged().length === 0) {
