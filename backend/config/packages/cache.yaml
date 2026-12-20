@@ -141,6 +141,12 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 86400
 
+            # The reference each network gave an uploaded staged image, per account and image (#2475), so a retried
+            # post never uploads it twice. A failed upload is not kept.
+            social.media_uploads.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 86400
+
             # When the maintenance tick last refreshed SQLite's planner statistics, so it does so once a day.
             planner_statistics.cache:
                 adapter: cache.adapter.filesystem
@@ -169,6 +175,8 @@ when@test:
                 social.bluesky_post_keys.cache:
                     adapter: cache.adapter.array
                 social.staged_media.cache:
+                    adapter: cache.adapter.array
+                social.media_uploads.cache:
                     adapter: cache.adapter.array
                 social.mastodon_instance.cache:
                     adapter: cache.adapter.array

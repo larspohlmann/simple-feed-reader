@@ -12,7 +12,7 @@ use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
-/** A filesystem pool never drops an expired item by itself, so staged images, post keys and instance limits would pile up. */
+/** A filesystem pool never drops an expired item by itself, so staged images, post keys, upload references and instance limits would pile up. */
 #[AsPeriodicTask(frequency: '1 hour', schedule: 'worker')]
 final readonly class PruneSocialCaches
 {
@@ -26,12 +26,15 @@ final readonly class PruneSocialCaches
         CacheItemPoolInterface $blueskyPostKeys,
         #[Target('social.mastodon_instance.cache')]
         CacheItemPoolInterface $mastodonInstances,
+        #[Target('social.media_uploads.cache')]
+        CacheItemPoolInterface $mediaUploads,
         private LoggerInterface $logger,
     ) {
         $this->pools = [
             'social.staged_media.cache' => $stagedMedia,
             'social.bluesky_post_keys.cache' => $blueskyPostKeys,
             'social.mastodon_instance.cache' => $mastodonInstances,
+            'social.media_uploads.cache' => $mediaUploads,
         ];
     }
 
