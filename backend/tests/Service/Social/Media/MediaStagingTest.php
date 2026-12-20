@@ -93,9 +93,9 @@ final class MediaStagingTest extends TestCase
             ->stageBytes($this->user(), PngImageFactory::bytes(2, 2) . str_repeat("\0", MediaStaging::MAX_BYTES));
     }
 
-    public function testOverFiftyMegapixelsIsRefusedBeforeDecoding(): void
+    public function testOverTwentyFourMegapixelsIsRefusedBeforeDecoding(): void
     {
-        $dimensions = pack('NN', 10_000, 10_000) . "\x08\x02\x00\x00\x00";
+        $dimensions = pack('NN', 6_001, 4_000) . "\x08\x02\x00\x00\x00";
         $header = "\x89PNG\r\n\x1a\n" . pack('N', 13) . 'IHDR' . $dimensions . "\0\0\0\0";
 
         $this->expectException(MediaTooLargeException::class);

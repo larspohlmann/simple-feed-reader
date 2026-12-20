@@ -7,6 +7,7 @@ namespace App\Service\Outbound\Image\ImageFitter;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\Model\ImageCapsModel;
 use App\Service\Outbound\Image\Model\ImageDimensionsModel;
+use App\Service\Outbound\Image\Support\ImageMagicBytes;
 
 final readonly class GdImageFitter implements ImageFitterInterface
 {
@@ -17,7 +18,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
     /** @var list<int> */
     private const array QUALITY_STEPS = [85, 75, 65, 55];
 
-    public function __construct(private int $maxSourcePixels = 50_000_000)
+    public function __construct(private int $maxSourcePixels = 24_000_000)
     {
     }
 
@@ -25,7 +26,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
     {
         $upright = $this->rotateUpright($this->decodeImage($bytes), $this->readOrientation($bytes));
 
-        return $this->encodeJpeg($this->flattenOnWhite($upright), self::NORMALIZED_QUALITY);
+        return $this->encodeJpeg($upright, self::NORMALIZED_QUALITY);
     }
 
     public function fitWithin(string $bytes, ImageCapsModel $caps): string
@@ -36,12 +37,12 @@ final readonly class GdImageFitter implements ImageFitterInterface
         }
 
         $image = $this->scaleToPixelCap($this->decodeImage($bytes), $caps);
-        $keepsAlpha = $this->hasAlpha($image);
+        $keepsAlpha = !$this->isJpeg($bytes) && $this->hasAlpha($image);
 
         while ($this->measureLongestEdge($image) >= self::MIN_EDGE) {
             $fitted = $keepsAlpha
                 ? $this->encodePng($image)
-                : $this->findFittingJpeg($this->flattenOnWhite($image), $caps->maxBytes);
+                : $this->findFittingJpeg($image, $caps->maxBytes);
             if ($fitted !== null && strlen($fitted) <= $caps->maxBytes) {
                 return $fitted;
             }
@@ -174,6 +175,11 @@ final readonly class GdImageFitter implements ImageFitterInterface
     private function measureLongestEdge(\GdImage $image): int
     {
         return max(imagesx($image), imagesy($image));
+    }
+
+    private function isJpeg(string $bytes): bool
+    {
+        return ImageMagicBytes::detectType($bytes) === 'image/jpeg';
     }
 
     private function hasAlpha(\GdImage $image): bool

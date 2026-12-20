@@ -23,7 +23,7 @@ use Symfony\Component\Uid\Uuid;
 final readonly class MediaStaging
 {
     public const int MAX_BYTES = 20_000_000;
-    public const int MAX_PIXELS = 50_000_000;
+    public const int MAX_PIXELS = 24_000_000;
     public const int PREVIEW_WIDTH = 200;
     public const array ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
