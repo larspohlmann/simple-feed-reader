@@ -1971,6 +1971,7 @@
       "lemmy": "Guardado de Lemmy",
       "feeds": "Artículos guardados"
     },
+    "savedArticlesIntro": "Páginas web que abriste aquí y marcaste como favoritas o conservadas, y las publicaciones favoritas, conservadas y compartidas de los feeds de los que cancelaste la suscripción.",
     "toggleSocialFeeds": "Mostrar u ocultar feeds de {{network}}",
     "toggleLemmyCommunities": "Mostrar u ocultar comunidades de {{network}}",
     "toggleSocialSearches": "Mostrar u ocultar búsquedas de {{network}}",

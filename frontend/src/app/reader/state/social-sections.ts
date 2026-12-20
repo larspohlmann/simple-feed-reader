@@ -132,6 +132,11 @@ export function isEmptySavedFeed(subscription: SubscriptionDto): boolean {
   return isSavedFeed(subscription) && subscription.entryCount === 0;
 }
 
+/** The one "Saved articles" feed, the saved feed that belongs to no network. */
+export function isSavedArticlesFeed(subscription: SubscriptionDto): boolean {
+  return isSavedFeed(subscription) && networkOf(subscription) === null;
+}
+
 export function networkOf(subscription: SubscriptionDto): SocialNetworkName | null {
   return subscription.social?.network ?? null;
 }

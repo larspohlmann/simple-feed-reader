@@ -26,7 +26,12 @@ import { SocialNetworkName } from '../../core/social-network';
 import { TrendingBuiltAt } from '../trending/trending-built-at';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListContext } from '../state/list-context';
-import { networkFeedKindLabels, SocialSection, feedAvatarUrl } from '../state/social-sections';
+import {
+  networkFeedKindLabels,
+  SocialSection,
+  feedAvatarUrl,
+  isSavedArticlesFeed,
+} from '../state/social-sections';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelCollection } from '../labels/labels.models';
 import { findLabelFolder } from '../labels/label-folder';
@@ -94,18 +99,24 @@ export class ListHeading {
     const subscription = this.selectedSubscription();
     if (subscription === null) return null;
     const hasIntro =
-      subscription.description !== null ||
+      this.feedIntroDescription() !== null ||
       subscription.imageUrl !== null ||
       subscription.siteUrl !== null;
     return hasIntro ? subscription : null;
   });
 
+  readonly feedIntroDescription = computed(() => {
+    const subscription = this.selectedSubscription();
+    if (subscription === null) return null;
+    if (subscription.description !== null) return subscription.description;
+    if (!isSavedArticlesFeed(subscription)) return null;
+    this.language.lang();
+    return this.i18n.translate('reader.savedArticlesIntro');
+  });
+
   readonly feedLanguage = computed(() => this.selectedSubscription()?.language ?? null);
 
-  readonly feedIntroTitle = computed(() => {
-    const subscription = this.feedIntroSubscription();
-    return subscription?.title ?? null;
-  });
+  readonly feedIntroTitle = computed(() => this.feedIntroSubscription()?.title ?? null);
 
   readonly hasMore = computed(() => this.entries.nextCursor() !== null);
 
