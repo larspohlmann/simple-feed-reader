@@ -1971,7 +1971,7 @@
       "lemmy": "Gespeichert aus Lemmy",
       "feeds": "Gespeicherte Artikel"
     },
-    "savedArticlesIntro": "Webseiten, die du hier geöffnet und als Favorit oder gemerkt markiert hast, sowie die favorisierten, gemerkten und geteilten Beiträge von Feeds, die du abbestellt hast.",
+    "savedArticlesIntro": "Webseiten, die du hier geöffnet und favorisiert oder gemerkt hast, sowie die favorisierten, gemerkten und geteilten Beiträge von Feeds, die du abbestellt hast.",
     "toggleSocialFeeds": "{{network}}-Feeds ein-/ausklappen",
     "toggleLemmyCommunities": "{{network}}-Communities ein-/ausklappen",
     "toggleSocialSearches": "{{network}}-Suchen ein-/ausklappen",
