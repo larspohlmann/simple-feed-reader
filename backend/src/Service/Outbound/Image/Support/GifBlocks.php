@@ -27,7 +27,7 @@ final class GifBlocks
     {
     }
 
-    /** @return list<array{kind: int, start: int, end: int}> the header first; a trailer or an unknown byte ends it */
+    /** @return list<array{kind: int, start: int, end: int}> the header first; the trailer or an unknown byte ends it; bytes after the trailer are not blocks */
     public static function split(string $bytes): array
     {
         $length = \strlen($bytes);
@@ -48,6 +48,9 @@ final class GifBlocks
             }
             $end = min($end, $length);
             $blocks[] = ['kind' => $kind, 'start' => $position, 'end' => $end];
+            if (self::TRAILER === $kind) {
+                break;
+            }
             $position = $end;
         }
 

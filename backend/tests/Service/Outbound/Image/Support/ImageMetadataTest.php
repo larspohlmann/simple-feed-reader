@@ -67,6 +67,28 @@ final class ImageMetadataTest extends TestCase
         self::assertSame('garbage', ImageMetadata::stripMetadata('garbage', 'image/jpeg'));
     }
 
+    public function testGarbageAfterAGifTrailerIsKeptWhileMetadataGoes(): void
+    {
+        $gif = $this->gifWithBlocks() . 'garbage';
+
+        $stripped = ImageMetadata::stripMetadata($gif, 'image/gif');
+
+        self::assertStringNotContainsString('secret-comment', $stripped);
+        self::assertStringEndsWith(";garbage", $stripped);
+    }
+
+    public function testImpossibleChunkSizesComeBackUnchanged(): void
+    {
+        $png = substr($this->pngBytes(), 0, 33) . "\xFF\xFF\xFF\xFFtEXtabc";
+        $webp = $this->webpWithMetadata();
+        $oversized = substr($webp, 0, 12) . 'EXIF' . pack('V', 1000) . 'abc';
+        $unpadded = substr($webp, 0, 12) . 'EXIF' . pack('V', 3) . 'abc';
+
+        self::assertSame($png, ImageMetadata::stripMetadata($png, 'image/png'));
+        self::assertSame($oversized, ImageMetadata::stripMetadata($oversized, 'image/webp'));
+        self::assertSame($unpadded, ImageMetadata::stripMetadata($unpadded, 'image/webp'));
+    }
+
     private function pngBytes(): string
     {
         $image = imagecreatetruecolor(4, 4);

@@ -76,21 +76,21 @@ final readonly class MediaStaging
     private function buildMedia(int $ownerId, string $mimeType, string $bytes): StagedMediaModel
     {
         $this->assertWithinPixels($bytes);
-        $upright = self::JPEG === $mimeType
+        $normalised = self::JPEG === $mimeType
             ? $this->fitter->normalizeJpeg($bytes)
             : ImageMetadata::stripMetadata($bytes, $mimeType);
-        $dimensions = $this->fitter->readDimensions($upright);
+        $dimensions = $this->fitter->readDimensions($normalised);
 
         return new StagedMediaModel(
             Uuid::v7()->toRfc4122(),
             $ownerId,
             MediaType::Image,
             $mimeType,
-            $upright,
+            $normalised,
             $dimensions->width,
             $dimensions->height,
-            GifFrames::isAnimated($upright),
-            'data:image/jpeg;base64,' . base64_encode($this->fitter->buildPreview($upright, self::PREVIEW_WIDTH)),
+            GifFrames::isAnimated($normalised),
+            'data:image/jpeg;base64,' . base64_encode($this->fitter->buildPreview($normalised, self::PREVIEW_WIDTH)),
         );
     }
 

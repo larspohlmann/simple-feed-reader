@@ -35,7 +35,7 @@ final class GifFramesTest extends TestCase
         self::assertTrue(GifFrames::isAnimated(substr($this->gif(2), 0, $cut)));
     }
 
-    public function testRealLzwDataIsWalkedToTheRightFrameCount(): void
+    public function testAGdEncodedGifWithMultiBlockLzwDataKeepsItsFrameCount(): void
     {
         $single = $this->gdGif();
         $frameStart = 13 + 3 * 2 ** ((\ord($single[10]) & 7) + 1);
@@ -47,19 +47,26 @@ final class GifFramesTest extends TestCase
         self::assertTrue(GifFrames::isAnimated($double));
     }
 
+    public function testAnImageDescriptorAfterTheTrailerIsNoFrame(): void
+    {
+        $gif = $this->gif(1);
+        $afterTrailer = "\x2C\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x01\x44\x00";
+
+        self::assertFalse(GifFrames::isAnimated($gif . $afterTrailer));
+    }
+
     private function gdGif(): string
     {
-        mt_srand(7);
         $image = imagecreate(100, 100);
         $colors = [];
         for ($index = 0; $index < 64; $index++) {
-            $color = imagecolorallocate($image, $index * 4, mt_rand(0, 255), mt_rand(0, 255));
+            $color = imagecolorallocate($image, $index * 4, ($index * 91) % 256, ($index * 37) % 256);
             self::assertIsInt($color);
             $colors[] = $color;
         }
         for ($x = 0; $x < 100; $x++) {
             for ($y = 0; $y < 100; $y++) {
-                imagesetpixel($image, $x, $y, $colors[mt_rand(0, 63)]);
+                imagesetpixel($image, $x, $y, $colors[($x * 31 + $y * 17 + $x * $y) % 64]);
             }
         }
         ob_start();
