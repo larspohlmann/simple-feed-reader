@@ -28,6 +28,7 @@ trait PostDraftFields
     /** @var list<PostMediaItem> */
     #[Assert\Valid]
     #[Assert\Count(max: 10)]
+    #[Assert\Unique(message: 'Each image can be attached once.', normalizer: [PostMediaItem::class, 'identify'])]
     public array $media = [];
 
     private function buildDraft(string $text): PostDraftModel

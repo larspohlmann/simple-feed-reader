@@ -18,6 +18,11 @@ final readonly class PostMediaItem
     ) {
     }
 
+    public static function identify(self $item): string
+    {
+        return $item->id;
+    }
+
     public function toReference(): MediaReferenceModel
     {
         return new MediaReferenceModel($this->id, $this->altText);
