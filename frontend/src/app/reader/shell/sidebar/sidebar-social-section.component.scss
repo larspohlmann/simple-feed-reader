@@ -1,7 +1,7 @@
 @use '../../../theme/busy';
 @use 'sidebar-row' as row;
 @include row.card;
-@include row.row-parts;
+@include row.row-slot;
 @include row.section-head;
 @include row.chevron('.section-chevron');
 @include row.dots;
