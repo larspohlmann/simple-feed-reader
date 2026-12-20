@@ -1,7 +1,7 @@
 import { TitleCount } from '../list/list-header/list-header.component';
 import { FilteredSelection } from '../query/query';
 
-export function unread(value: number): TitleCount {
+function unread(value: number): TitleCount {
   return { value, counts: 'unread' };
 }
 

@@ -6,7 +6,7 @@ import { LandedList } from './landed-list';
 import { StoryUnreadStore } from './story-unread.store';
 import { StoryCard } from '../trending/trending.models';
 
-/** How many rows a story's list holds, and how many of them are unread. */
+/** How many rows a story's list holds. */
 export interface StoryTally {
   readonly memberCount: number;
 }

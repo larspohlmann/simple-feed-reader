@@ -24,7 +24,6 @@ describe('OpenStory (#2329)', () => {
     items: [],
     nextCursor: null,
     memberCount: 31,
-    unreadCount: 12,
     unreadEntryIds: [1, 2],
     story: aCard,
     lastOpenedAt,

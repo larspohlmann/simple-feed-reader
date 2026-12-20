@@ -4,10 +4,7 @@ import { ListItem } from './list-item';
 import { ListDebug } from './list-debug';
 
 export interface ListPage extends Partial<
-  Pick<
-    StoryPageDto,
-    'story' | 'memberCount' | 'unreadCount' | 'unreadEntryIds' | 'lastOpenedAt' | 'newEntryIds'
-  >
+  Pick<StoryPageDto, 'story' | 'memberCount' | 'unreadEntryIds' | 'lastOpenedAt' | 'newEntryIds'>
 > {
   items: ListItem[];
   nextCursor: string | null;
