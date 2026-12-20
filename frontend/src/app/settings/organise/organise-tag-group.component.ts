@@ -21,6 +21,7 @@ import { LayoutService } from '../../reader/layout.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionDto } from '../../reader/models';
 import { isSubscriptionDrag } from '../../reader/drag-payload';
+import { keepsSavedFirst } from '../../reader/state/subscription-derivations';
 
 /** One tag panel: a header row, its child panels (projected), and -- when open -- its feeds.
  *
@@ -90,6 +91,11 @@ export class OrganiseTagGroupComponent {
 
   protected readonly acceptsFeeds = (drag: CdkDrag): boolean => isSubscriptionDrag(drag.data);
 
+  protected readonly allowsSortAt = (index: number, drag: CdkDrag): boolean =>
+    this.group().tag !== null ||
+    !isSubscriptionDrag(drag.data) ||
+    keepsSavedFirst(this.group().subscriptions, drag.data, index);
+
   protected readonly expanded = computed(() => this.store.isExpanded(this.group().key));
   protected readonly state = computed(() => this.store.groupState(this.group()));
 
@@ -107,6 +113,13 @@ export class OrganiseTagGroupComponent {
 
   protected onGroupSelect(selected: boolean): void {
     this.store.setGroupSelected(this.group(), selected);
+  }
+
+  protected canMoveFeed(index: number, offset: number): boolean {
+    const members = this.group().subscriptions;
+    const target = index + offset;
+    if (target < 0 || target >= members.length) return false;
+    return this.group().tag !== null || keepsSavedFirst(members, members[index], target);
   }
 
   protected moveFeed(subscription: SubscriptionDto, offset: number): void {

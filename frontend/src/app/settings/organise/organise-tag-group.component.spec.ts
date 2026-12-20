@@ -20,6 +20,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionDto, TagDto } from '../../reader/models';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { INCLUDED_EVERYWHERE } from '../../reader/tag-inclusion';
+import { OrganiseFeedRowComponent } from './organise-feed-row.component';
 
 const TECH: TagDto = {
   id: 2,
@@ -392,6 +393,53 @@ describe('OrganiseTagGroupComponent', () => {
         expect(list.enterPredicate(tagDrag, list)).toBe(false);
       }
       expect(listsOf()).toHaveLength(2);
+    });
+  });
+
+  describe('saved articles pinned first', () => {
+    const SAVED = makeSubscription({ id: 90, feedId: 90, sourceFormat: 'saved', position: 9 });
+    const groupOf = (tag: TagDto | null): OrganiseGroup => ({
+      key: tag?.id ?? 'untagged',
+      tag,
+      depth: 0,
+      subscriptions: [SAVED, SUB_A, SUB_B],
+      totalCount: 3,
+    });
+    const arrows = () =>
+      fixture.debugElement
+        .queryAll(By.directive(OrganiseFeedRowComponent))
+        .map((row) => row.componentInstance as OrganiseFeedRowComponent)
+        .map((row) => [row.canMoveUp(), row.canMoveDown()]);
+
+    it('gives the saved row no arrows and the row below it no up arrow', async () => {
+      await render(groupOf(null));
+      expect(arrows()).toEqual([
+        [false, false],
+        [false, true],
+        [true, false],
+      ]);
+    });
+
+    it('keeps the arrows of a tag group that holds a saved feed first', async () => {
+      await render(groupOf(TECH));
+      expect(arrows()).toEqual([
+        [false, true],
+        [true, true],
+        [true, false],
+      ]);
+    });
+
+    it('refuses to sort another feed to the top of the untagged list', async () => {
+      await render(groupOf(null));
+      const list = fixture.debugElement.query(By.css('.feeds')).injector.get(CdkDropList);
+      expect(list.sortPredicate(0, { data: SUB_A } as CdkDrag, list)).toBe(false);
+      expect(list.sortPredicate(1, { data: SUB_A } as CdkDrag, list)).toBe(true);
+    });
+
+    it('lets a tag group sort any feed to the top', async () => {
+      await render(groupOf(TECH));
+      const list = fixture.debugElement.query(By.css('.feeds')).injector.get(CdkDropList);
+      expect(list.sortPredicate(0, { data: SUB_A } as CdkDrag, list)).toBe(true);
     });
   });
 

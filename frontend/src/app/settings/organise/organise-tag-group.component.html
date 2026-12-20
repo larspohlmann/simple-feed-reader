@@ -105,9 +105,10 @@
       cdkDropList
       [cdkDropListData]="group()"
       [cdkDropListEnterPredicate]="acceptsFeeds"
+      [cdkDropListSortPredicate]="allowsSortAt"
       (cdkDropListDropped)="onFeedDropped($event)"
     >
-      @for (s of group().subscriptions; track s.id; let i = $index, last = $last) {
+      @for (s of group().subscriptions; track s.id; let i = $index) {
         <div cdkDrag [cdkDragData]="s" [cdkDragDisabled]="dragDisabled()">
           <app-organise-feed-row
             [subscription]="s"
@@ -116,8 +117,8 @@
             [hideTagId]="group().tag?.id ?? null"
             [attr.data-test]="dragDisabled() ? 'arrows-only' : null"
             [selected]="store.selectedIds().has(s.id)"
-            [canMoveUp]="i > 0"
-            [canMoveDown]="!last"
+            [canMoveUp]="canMoveFeed(i, -1)"
+            [canMoveDown]="canMoveFeed(i, 1)"
             (selectedChange)="store.toggleFeed(s.id)"
             (moveUp)="moveFeed(s, -1)"
             (moveDown)="moveFeed(s, 1)"
