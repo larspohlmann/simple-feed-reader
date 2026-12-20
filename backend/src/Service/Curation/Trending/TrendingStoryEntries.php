@@ -10,6 +10,7 @@ use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryListQuery;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\TrendingStoryEntriesModel;
+use App\Service\Curation\Trending\Model\UnreadMemberModel;
 
 /** Lists the entries of a story the reader owns, followed or not. */
 final readonly class TrendingStoryEntries
@@ -33,7 +34,10 @@ final readonly class TrendingStoryEntries
             $query->storyId,
             $rows,
             $heading,
-            $this->entries->countMembersAndUnread($query),
+            $this->entries->countMembers($query),
+            UnreadMemberModel::collectEntryIds(
+                $this->entries->findUnreadMembersByStory($query->userId, [$query->storyId])[$query->storyId] ?? [],
+            ),
             $this->entries->countSourcesAndShares($query),
             $lastOpenedAt,
             $this->entries->joinedAtByEntry($query, $rowIds),

@@ -48,7 +48,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $localCopy, $allCopy);
         $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
 
-        self::assertSame(1, $this->entries->countMembersAndUnread($query)->memberCount);
+        self::assertSame(1, $this->entries->countMembers($query));
         self::assertSame(
             [$localCopy->getId()],
             array_map(static fn (EntryListRow $row): ?int => $row->entry->getId(), $this->entries->listMembers($query)),
@@ -64,7 +64,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $leader, $member);
         $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
 
-        self::assertSame(1, $this->entries->countMembersAndUnread($query)->memberCount);
+        self::assertSame(1, $this->entries->countMembers($query));
         self::assertSame(
             [$leader->getId()],
             array_map(static fn (EntryListRow $row): ?int => $row->entry->getId(), $this->entries->listMembers($query)),
@@ -138,7 +138,6 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
             [$story->requireId() => [$leader->requireId()]],
             $this->unreadMemberIdsByStory($reader->requireId(), [$story->requireId()]),
         );
-        self::assertSame(1, $this->entries->countMembersAndUnread($query)->unreadCount);
     }
 
     public function testUnreadMembersOfNoStoriesAreNone(): void
