@@ -22,7 +22,7 @@ final readonly class BlueskyProblems implements ExceptionProblemsInterface
             ),
             BlueskyVideoLimitReachedException::class => new MessageProblem(
                 'bluesky_video_limit',
-                'Bluesky takes no more videos today',
+                'Bluesky takes no more video uploads right now',
                 Response::HTTP_TOO_MANY_REQUESTS,
             ),
             BlueskyVideoRefusedException::class => new MessageProblem(

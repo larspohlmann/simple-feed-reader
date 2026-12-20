@@ -24,8 +24,8 @@ final readonly class BlueskyVideoUploads
     private const string UPLOAD_BLOB_METHOD = 'com.atproto.repo.uploadBlob';
     private const int SERVICE_TOKEN_SECONDS = 1800;
     private const int KEEP_SECONDS = 1800;
-    private const int MAX_POLLS = 60;
     private const int SECONDS_BETWEEN_POLLS = 1;
+    private const float PART_TIMEOUT_SECONDS = 30.0;
     private const string JOB_FAILED = 'JOB_STATE_FAILED';
     private const array LIMIT_ERRORS = ['DailyLimitExceeded', 'TooManyOpenUploads'];
     private const array REFUSAL_ERRORS = [
@@ -50,7 +50,7 @@ final readonly class BlueskyVideoUploads
      *
      * @throws BlueskyVideoLimitReachedException
      * @throws BlueskyVideoRefusedException
-     * @throws MediaStillProcessingException when the job is not done after a minute; a retry resumes it
+     * @throws MediaStillProcessingException when the job is not done after 30 seconds; a retry resumes it
      */
     public function uploadGif(SocialAccount $account, MediaAttachmentModel $gif): array
     {
@@ -66,18 +66,26 @@ final readonly class BlueskyVideoUploads
     private function awaitBlob(SocialAccount $account, MediaAttachmentModel $gif): array
     {
         $token = $this->fetchServiceToken($account);
+        $jobKey = $gif->uploadKey() . "\nvideo-job";
         $job = $this->uploads->ensureUploaded(
             $account,
-            $gif->uploadKey() . "\nvideo-job",
+            $jobKey,
             fn (): array => ['jobId' => $this->sendGifInParts($token, $gif)],
             self::KEEP_SECONDS,
         );
 
         $jobId = $job['jobId'] ?? null;
+        if (!\is_string($jobId)) {
+            throw new SocialNetworkUnreachableException('Bluesky started no video job.');
+        }
 
-        return \is_string($jobId)
-            ? $this->pollBlob($token, $jobId)
-            : throw new SocialNetworkUnreachableException('Bluesky started no video job.');
+        try {
+            return $this->pollBlob($token, $jobId);
+        } catch (BlueskyVideoRefusedException $exception) {
+            $this->uploads->forget($account, $jobKey);
+
+            throw $exception;
+        }
     }
 
     private function fetchServiceToken(SocialAccount $account): string
@@ -114,7 +122,7 @@ final readonly class BlueskyVideoUploads
                 $url,
                 $bytes,
                 'application/octet-stream',
-            )));
+            )->waitingUpTo(self::PART_TIMEOUT_SECONDS)));
         }
 
         return $this->finishUpload($token, $jobId);
@@ -139,15 +147,17 @@ final readonly class BlueskyVideoUploads
     private function pollBlob(string $token, string $jobId): array
     {
         $url = self::VIDEO_XRPC . 'getJobStatus?jobId=' . rawurlencode($jobId);
-        for ($poll = 1; $poll <= self::MAX_POLLS; ++$poll) {
+        $deadline = $this->clock->now()->modify(sprintf('+%d seconds', MediaStillProcessingException::POLL_SECONDS));
+        do {
             $blob = $this->findFinishedBlob($token, $url);
             if (null !== $blob) {
                 return $blob;
             }
-            if ($poll < self::MAX_POLLS) {
+            $isLastPoll = $this->clock->now() >= $deadline;
+            if (!$isLastPoll) {
                 $this->clock->sleep(self::SECONDS_BETWEEN_POLLS);
             }
-        }
+        } while (!$isLastPoll);
 
         throw new MediaStillProcessingException('Bluesky is still processing the animation. Try again shortly.');
     }
@@ -189,7 +199,7 @@ final readonly class BlueskyVideoUploads
         $error = $body->string('error');
         if (\in_array($error, self::LIMIT_ERRORS, true)) {
             throw new BlueskyVideoLimitReachedException(
-                $body->string('message') ?? 'Bluesky takes no more videos from this account today.',
+                $body->string('message') ?? 'Bluesky takes no more video uploads from this account right now.',
             );
         }
         if (\in_array($error, self::REFUSAL_ERRORS, true)) {

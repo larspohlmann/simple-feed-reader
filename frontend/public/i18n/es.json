@@ -1495,7 +1495,7 @@
     "social_media_not_an_image": "Esa dirección no es una imagen.",
     "staged_media_not_found": "Algunas imágenes ya no están en el servidor: añádelas de nuevo.",
     "social_media_processing": "El servicio de vídeo sigue procesando el GIF. Inténtalo de nuevo en un momento.",
-    "bluesky_video_limit": "Bluesky no admite más subidas de vídeo por ahora (límite diario). Inténtalo más tarde.",
+    "bluesky_video_limit": "Bluesky no admite más subidas de vídeo en este momento. Inténtalo más tarde.",
     "social_media_refused": "La red rechazó una imagen.",
     "muted_term_taken": "Ese término ya está silenciado.",
     "muted_term_limit_reached": "Puedes silenciar hasta 100 términos.",

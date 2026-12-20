@@ -26,15 +26,15 @@ final class BlueskyProblemsTest extends TestCase
         self::assertSame('Connect a Bluesky account.', $resolved->problem->detail);
     }
 
-    public function testTheDailyVideoLimitIsATooManyRequestsProblem(): void
+    public function testTheVideoLimitIsATooManyRequestsProblem(): void
     {
         $resolved = SingleMapperCatalog::resolve(
             new BlueskyProblems(),
-            new BlueskyVideoLimitReachedException('Bluesky takes no more videos today.'),
+            new BlueskyVideoLimitReachedException('Bluesky takes no more video uploads right now.'),
         );
         self::assertSame('bluesky_video_limit', $resolved->problem->type);
         self::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $resolved->problem->status);
-        self::assertSame('Bluesky takes no more videos today.', $resolved->problem->detail);
+        self::assertSame('Bluesky takes no more video uploads right now.', $resolved->problem->detail);
     }
 
     public function testARefusedVideoCarriesBlueskysMessage(): void

@@ -171,26 +171,104 @@ final class BlueskyVideoUploadsTest extends TestCase
         }
     }
 
-    public function testAFailedJobIsRefused(): void
+    /** @return iterable<string, array{array<string, string>, string}> */
+    public static function failedJobs(): iterable
     {
-        $failed = new MockResponse(json_encode(
-            ['jobStatus' => [
-                'jobId' => 'job-1',
-                'state' => 'JOB_STATE_FAILED',
-                'error' => 'VideoTooLong',
-                'message' => 'Too long',
-            ]],
-            \JSON_THROW_ON_ERROR,
-        ));
+        yield 'error and state' => [
+            ['state' => 'JOB_STATE_FAILED', 'error' => 'VideoTooLong', 'message' => 'Too long'],
+            'Too long',
+        ];
+        yield 'state only' => [['state' => 'JOB_STATE_FAILED'], 'Bluesky could not make a video of this GIF.'];
+        yield 'error only' => [['error' => 'VideoTooLong'], 'Bluesky could not make a video of this GIF.'];
+    }
+
+    /** @param array<string, string> $status */
+    #[DataProvider('failedJobs')]
+    public function testAFailedJobIsRefused(array $status, string $message): void
+    {
+        $failed = self::json(['jobStatus' => ['jobId' => 'job-1', ...$status]]);
 
         $this->expectException(BlueskyVideoRefusedException::class);
-        $this->expectExceptionMessage('Too long');
+        $this->expectExceptionMessage($message);
         $this->uploads($this->videoService([$failed]))->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+    }
+
+    public function testARefusedJobIsForgottenSoARetryStartsFresh(): void
+    {
+        $failed = self::json(['jobStatus' => ['jobId' => 'job-1', 'state' => 'JOB_STATE_FAILED']]);
+        $http = $this->videoService([$failed, self::completed()]);
+        $uploads = $this->uploads($http);
+        $gif = self::gif('GIF89a0123456789');
+
+        try {
+            $uploads->uploadGif(self::account(), $gif);
+            self::fail('The job must be refused.');
+        } catch (BlueskyVideoRefusedException) {
+            self::assertSame(1, $this->countRequests($http, self::START));
+        }
+
+        self::assertSame(self::BLOB, $uploads->uploadGif(self::account(), $gif));
+        self::assertSame(2, $this->countRequests($http, self::START));
+        self::assertSame(2, $this->countRequests($http, self::STATUS));
+    }
+
+    public function testAJobWithoutPartSizesIsSentInOnePart(): void
+    {
+        $http = $this->videoService([self::completed()], self::json(['jobId' => 'job-1']));
+
+        $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+
+        $parts = array_values(array_filter(
+            $http->requests,
+            static fn (array $request): bool => str_contains($request['url'], 'uploadPart'),
+        ));
+        self::assertCount(1, $parts);
+        self::assertSame('GIF89a0123456789', $parts[0]['body']);
+    }
+
+    public function testAZeroPartSizeStillMakesProgress(): void
+    {
+        $http = $this->videoService(
+            [self::completed()],
+            self::json(['jobId' => 'job-1', 'partSizeBytes' => 0, 'partCount' => 2]),
+        );
+
+        $this->uploads($http)->uploadGif(self::account(), self::gif('GI'));
+
+        $parts = array_values(array_filter(
+            $http->requests,
+            static fn (array $request): bool => str_contains($request['url'], 'uploadPart'),
+        ));
+        self::assertSame(['G', 'I'], array_column($parts, 'body'));
+    }
+
+    public function testAFinishWithoutACompletedJobPollsTheStartedJob(): void
+    {
+        $http = $this->videoService([self::completed()], null, self::json([]));
+
+        self::assertSame(
+            self::BLOB,
+            $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789')),
+        );
+        self::assertSame(1, $this->countRequests($http, self::STATUS));
+    }
+
+    public function testAStillProcessingJobIsGivenUpAfterThirtySecondsWithoutAFinalSleep(): void
+    {
+        $http = $this->videoService([]);
+
+        try {
+            $this->uploads($http)->uploadGif(self::account(), self::gif('GIF89a0123456789'));
+            self::fail('The job must still be processing.');
+        } catch (MediaStillProcessingException) {
+            self::assertSame(31, $this->countRequests($http, self::STATUS));
+            self::assertSame(1_797_768_030, $this->clock->now()->getTimestamp());
+        }
     }
 
     public function testARetryResumesTheJob(): void
     {
-        $http = $this->videoService([...array_fill(0, 60, self::processing()), self::completed()]);
+        $http = $this->videoService([...array_fill(0, 31, self::processing()), self::completed()]);
         $uploads = $this->uploads($http);
         $gif = self::gif('GIF89a0123456789');
 
@@ -198,18 +276,17 @@ final class BlueskyVideoUploadsTest extends TestCase
             $uploads->uploadGif(self::account(), $gif);
             self::fail('The job must still be processing.');
         } catch (MediaStillProcessingException) {
-            self::assertSame(60, $this->countRequests($http, self::STATUS));
-            self::assertSame(1_797_768_059, $this->clock->now()->getTimestamp());
+            self::assertSame(31, $this->countRequests($http, self::STATUS));
         }
 
         $blob = $uploads->uploadGif(self::account(), $gif);
 
         self::assertSame(self::BLOB, $blob);
         self::assertSame(1, $this->countRequests($http, self::START));
-        self::assertSame(61, $this->countRequests($http, self::STATUS));
+        self::assertSame(32, $this->countRequests($http, self::STATUS));
         self::assertSame(1, $this->countRequests($http, self::FINISH));
         $uploads->uploadGif(self::account(), $gif);
-        self::assertSame(61, $this->countRequests($http, self::STATUS));
+        self::assertSame(32, $this->countRequests($http, self::STATUS));
     }
 
     /**

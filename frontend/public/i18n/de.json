@@ -1495,7 +1495,7 @@
     "social_media_not_an_image": "Diese Adresse ist kein Bild.",
     "staged_media_not_found": "Einige Bilder liegen nicht mehr auf dem Server — füge sie erneut hinzu.",
     "social_media_processing": "Der Videodienst verarbeitet das GIF noch. Versuche es gleich noch einmal.",
-    "bluesky_video_limit": "Bluesky nimmt vorerst keine Video-Uploads mehr an (Tageslimit). Versuche es später noch einmal.",
+    "bluesky_video_limit": "Bluesky nimmt im Moment keine Video-Uploads mehr an. Versuche es später noch einmal.",
     "social_media_refused": "Das Netzwerk hat ein Bild abgelehnt.",
     "muted_term_taken": "Dieser Begriff ist schon stummgeschaltet.",
     "muted_term_limit_reached": "Du kannst bis zu 100 Begriffe stummschalten.",
