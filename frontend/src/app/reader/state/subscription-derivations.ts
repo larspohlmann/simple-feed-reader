@@ -228,3 +228,12 @@ export function sumEntries(
     0,
   );
 }
+
+export function keepsSavedFirst(
+  untagged: readonly SubscriptionDto[],
+  moving: SubscriptionDto,
+  index: number,
+): boolean {
+  if (untagged.length === 0 || !isSavedFeed(untagged[0])) return true;
+  return isSavedFeed(moving) === (index === 0);
+}

@@ -175,12 +175,14 @@
         cdkDropList
         [cdkDropListData]="untaggedDrop"
         [cdkDropListEnterPredicate]="isFeedDrag"
+        [cdkDropListSortPredicate]="keepsSavedFirst"
         (cdkDropListDropped)="onDrop($event)"
       >
         @if (feedsExpanded() || dragging() || organising()) {
           @for (subscription of untagged(); track subscription.id) {
             <div
               class="feedrow"
+              [class.pinned]="$first && isSavedFeed(subscription)"
               cdkDrag
               [cdkDragData]="subscription"
               [cdkDragDisabled]="dragLocked()"

@@ -1,7 +1,12 @@
 import { TagDto } from '../models';
 import { makeSubscription } from '../testing/subscription.factory';
 import { makeTag } from '../testing/tag.factory';
-import { sumEntries, suggestedTags, untaggedSubscriptions } from './subscription-derivations';
+import {
+  keepsSavedFirst,
+  sumEntries,
+  suggestedTags,
+  untaggedSubscriptions,
+} from './subscription-derivations';
 import { VisibilitySwitches } from './visibility';
 import { tagsById } from './tag-ancestry';
 
@@ -130,5 +135,25 @@ describe('untaggedSubscriptions', () => {
       tagged,
     ];
     expect(untaggedSubscriptions(untagged).map((subscription) => subscription.id)).toEqual([1, 2]);
+  });
+});
+
+describe('keepsSavedFirst', () => {
+  const saved = makeSubscription({ id: 9, sourceFormat: 'saved' });
+  const one = makeSubscription({ id: 1 });
+  const two = makeSubscription({ id: 2 });
+
+  it('keeps another feed off index 0 while a saved feed leads', () => {
+    expect(keepsSavedFirst([saved, one], one, 0)).toBe(false);
+    expect(keepsSavedFirst([saved, one], one, 1)).toBe(true);
+  });
+
+  it('keeps the saved feed at index 0', () => {
+    expect(keepsSavedFirst([saved, one], saved, 0)).toBe(true);
+    expect(keepsSavedFirst([saved, one], saved, 1)).toBe(false);
+  });
+
+  it('allows any index without a saved feed', () => {
+    expect(keepsSavedFirst([one, two], two, 0)).toBe(true);
   });
 });

@@ -255,6 +255,28 @@ const tagNodeFixture: TagNode = {
 };
 
 describe('SidebarComponent', () => {
+  describe('the pinned saved feed (#3114)', () => {
+    const saved = { ...sub(9), sourceFormat: 'saved' };
+
+    it('marks a leading saved feed row as pinned', () => {
+      const fixture = mount({ untagged: [saved, sub(1)] });
+      const rows = fixture.nativeElement.querySelectorAll('.feedlist > .feedrow');
+      expect(rows[0].classList).toContain('pinned');
+      expect(rows[1].classList).not.toContain('pinned');
+    });
+
+    it('marks no row as pinned without a saved feed', () => {
+      const fixture = mount({ untagged: [sub(1), sub(2)] });
+      expect(fixture.nativeElement.querySelector('.feedrow.pinned')).toBeNull();
+    });
+
+    it('refuses to sort another feed to the top while a saved feed leads', () => {
+      const { keepsSavedFirst } = mount({ untagged: [saved, sub(1)] }).componentInstance;
+      expect(keepsSavedFirst(0, { data: sub(1) } as CdkDrag)).toBe(false);
+      expect(keepsSavedFirst(1, { data: sub(1) } as CdkDrag)).toBe(true);
+    });
+  });
+
   describe('the unread counts switch (#3108)', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());

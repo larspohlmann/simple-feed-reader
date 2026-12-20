@@ -287,6 +287,25 @@
   @include row.drag-placeholder-line;
 }
 
+/* Saved articles leads the feeds; a hairline sets it off from the rest. */
+.feedrow.pinned:not(:last-child, .cdk-drag-placeholder, .cdk-drag-preview) {
+  position: relative;
+  margin-bottom: var(--space-2);
+}
+
+.feedrow.pinned:not(:last-child, .cdk-drag-placeholder, .cdk-drag-preview)::after {
+  content: '';
+  position: absolute;
+  left: var(--sidebar-label-x);
+  right: var(--space-3);
+  bottom: calc(var(--space-1) * -1);
+  border-top: 1px solid var(--border);
+}
+
+:host-context(.sidebar-airy) .feedrow.pinned:not(:last-child)::after {
+  border-top-color: var(--airy-hrule);
+}
+
 .tag.cdk-drag-placeholder {
   opacity: 0.4;
 }
