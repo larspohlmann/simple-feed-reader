@@ -233,6 +233,11 @@
     color: var(--accent);
   }
 
+  @include row-slot;
+}
+
+// The ⋯ and chevron columns of a row, and the empty slot that keeps a row without ⋯ in line.
+@mixin row-slot {
   .slot,
   .trail {
     flex: none;
@@ -631,6 +636,49 @@
 
 @mixin drag-settle {
   transition: transform var(--spring-duration) var(--spring);
+}
+
+// In Organise mode a list hands its feed placeholders the inset that clears the handle and the lead. A CDK
+// placeholder keeps its source component's attribute, so the list carries the margin instead of a selector.
+@mixin organise-placeholder-margin {
+  $name-x: calc(var(--row-inset) + var(--sidebar-handle-w) + var(--icon-md));
+
+  --feed-placeholder-margin: calc(var(--space-0) / 2) var(--space-3) calc(var(--space-0) / 2)
+    calc(#{$name-x} + #{icon-lead.space(var(--tap-target))});
+}
+
+// The feed rows' drag visuals, shared by the Feeds list and the tag tree.
+@mixin feed-drag {
+  .feedrow.cdk-drag {
+    cursor: grab;
+  }
+
+  /* The preview is appended to <body>; it keeps its content attribute, so these styles still match. */
+  .cdk-drag-preview {
+    @include drag-preview('.rowmenu, .dots, .chevzone');
+  }
+
+  /* Out of its list, a feed's preview restates the list's row, so its lead keeps its space. */
+  .feedrow.cdk-drag-preview {
+    --row-h: var(--sidebar-sub-row-h);
+    --row-fs: var(--fs-dense);
+  }
+
+  .feedrow.cdk-drag-preview.leaf-preview {
+    --row-h: var(--sidebar-leaf-row-h);
+  }
+
+  /* Square-edged on purpose: a rounded insertion line read as stray corners. */
+  .feedrow.cdk-drag-placeholder {
+    margin: var(--feed-placeholder-margin, var(--space-0) 0);
+    opacity: 1;
+
+    @include drag-placeholder-line;
+  }
+
+  .cdk-drag-animating {
+    @include drag-settle;
+  }
 }
 
 /* An open group — a tag, or a network's people — on the recessed surface; its rows step in with it. */
