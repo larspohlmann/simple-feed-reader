@@ -27,6 +27,7 @@
   justify-content: center;
   width: 5rem;
   height: 5rem;
+  position: relative;
   overflow: hidden;
   border-radius: var(--radius);
   color: var(--text-muted);
@@ -38,6 +39,19 @@
     height: 100%;
     object-fit: cover;
   }
+}
+
+.gif-badge {
+  position: absolute;
+  inset-block-end: var(--space-1);
+  inset-inline-start: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--media-scrim);
+  color: var(--on-media-scrim);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .details {

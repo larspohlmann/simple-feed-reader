@@ -10,6 +10,9 @@
           } @else {
             <app-icon name="broken_image" size="lg" />
           }
+          @if (item.staged?.animated) {
+            <span class="gif-badge">GIF</span>
+          }
         </div>
         <div class="details">
           @if (item.status === 'failed') {

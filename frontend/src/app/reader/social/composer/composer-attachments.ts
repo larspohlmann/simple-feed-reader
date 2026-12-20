@@ -112,6 +112,11 @@ export class ComposerAttachments {
       .subscribe({
         next: (staged) => {
           this.inFlight.delete(key);
+          const refusal = this.refusalFor(key, staged);
+          if (refusal !== null) {
+            this.update(key, { status: 'failed', staged: null, error: refusal });
+            return;
+          }
           this.update(key, { status: 'ready', staged, error: null });
         },
         error: (error: HttpErrorResponse) => {
@@ -127,6 +132,15 @@ export class ComposerAttachments {
         },
       });
     if (!staging.closed) this.inFlight.set(key, staging);
+  }
+
+  private refusalFor(key: string, staged: StagedMediaDto): string | null {
+    const others = this.list().filter((item) => item.key !== key && item.staged !== null);
+    if (others.length === 0) return null;
+    if (staged.animated) return this.i18n.translate('social.composer.media.animatedAlone');
+    return others.some((item) => item.staged?.animated === true)
+      ? this.i18n.translate('social.composer.media.besideAnimated')
+      : null;
   }
 
   private isReady(key: string): boolean {

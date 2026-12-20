@@ -194,4 +194,33 @@ describe('ComposerAttachments', () => {
     expect(answer.observed).toBe(false);
     expect(attachments.items()).toEqual([]);
   });
+  it('an animated gif cannot join other images', () => {
+    api.stageFile
+      .mockReturnValueOnce(of(staged('a')))
+      .mockReturnValueOnce(of({ ...staged('g'), animated: true }));
+
+    attachments.addFiles([file('a'), file('g')], 4);
+
+    expect(attachments.items()[0]).toMatchObject({ status: 'ready' });
+    expect(attachments.items()[1]).toMatchObject({
+      status: 'failed',
+      staged: null,
+      error: 'An animated GIF can only be posted on its own.',
+    });
+    expect(attachments.references()).toEqual([{ id: 'a', altText: '' }]);
+  });
+
+  it('an image cannot join an animated gif', () => {
+    api.stageFile
+      .mockReturnValueOnce(of({ ...staged('g'), animated: true }))
+      .mockReturnValueOnce(of(staged('a')));
+
+    attachments.addFiles([file('g'), file('a')], 4);
+
+    expect(attachments.items()[0]).toMatchObject({ status: 'ready' });
+    expect(attachments.items()[1]).toMatchObject({
+      status: 'failed',
+      error: 'An animated GIF is attached, so no other image can join it.',
+    });
+  });
 });
