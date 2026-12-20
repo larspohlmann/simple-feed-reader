@@ -10,11 +10,13 @@ use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Support\ImageMagicBytes;
+use App\Service\Social\Media\Exception\MediaStillProcessingException;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\MimeTypesInterface;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
@@ -31,6 +33,7 @@ final readonly class MastodonMediaUploads
         private ImageFitterInterface $fitter,
         private MediaUploadMemory $uploads,
         private MimeTypesInterface $mimeTypes,
+        private MastodonMediaReadiness $readiness,
     ) {
     }
 
@@ -40,6 +43,7 @@ final readonly class MastodonMediaUploads
      * @return list<string> the instance's media ids, in the order of $media
      *
      * @throws SocialMediaRefusedException
+     * @throws MediaStillProcessingException
      */
     public function uploadAll(SocialAccount $account, array $media, MediaLimitsModel $limits): array
     {
@@ -51,7 +55,11 @@ final readonly class MastodonMediaUploads
                 fn (): array => $this->upload($account, $attachment, $limits),
                 self::UNATTACHED_MEDIA_KEEP_SECONDS,
             );
-            $ids[] = self::requireId($reference['id'] ?? null);
+            $id = self::requireId($reference['id'] ?? null);
+            if (true === ($reference['processing'] ?? false)) {
+                $this->readiness->awaitReady($account, $id);
+            }
+            $ids[] = $id;
         }
 
         return $ids;
@@ -93,6 +101,9 @@ final readonly class MastodonMediaUploads
         $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE);
         $id = JsonNodeModel::fromValue($answer->json())->string('id');
 
-        return ['id' => self::requireId($id)];
+        return [
+            'id' => self::requireId($id),
+            'processing' => Response::HTTP_ACCEPTED === $answer->status,
+        ];
     }
 }
