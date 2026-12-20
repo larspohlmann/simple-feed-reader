@@ -127,6 +127,22 @@ describe('untaggedSubscriptions', () => {
     ).toEqual([9, 1, 2]);
   });
 
+  it('pins Saved articles only, not a network saved feed', () => {
+    const savedArticles = makeSubscription({ id: 9, sourceFormat: 'saved', position: 5 });
+    const savedFromBluesky = makeSubscription({
+      id: 8,
+      sourceFormat: 'saved',
+      position: 0,
+      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
+    });
+    const one = makeSubscription({ id: 1, position: 1 });
+    expect(
+      untaggedSubscriptions([savedFromBluesky, one, savedArticles]).map(
+        (subscription) => subscription.id,
+      ),
+    ).toEqual([9, 8, 1]);
+  });
+
   it('orders by position when no saved feed is untagged', () => {
     const tagged = makeSubscription({ id: 3, sourceFormat: 'saved', tags: [news] });
     const untagged = [
@@ -151,6 +167,27 @@ describe('keepsSavedFirst', () => {
   it('keeps the saved feed at index 0', () => {
     expect(keepsSavedFirst([saved, one], saved, 0)).toBe(true);
     expect(keepsSavedFirst([saved, one], saved, 1)).toBe(false);
+  });
+
+  it('lets a network saved feed and another feed move freely below Saved articles', () => {
+    const savedFromBluesky = makeSubscription({
+      id: 8,
+      sourceFormat: 'saved',
+      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
+    });
+    const list = [saved, savedFromBluesky, one];
+    expect(keepsSavedFirst(list, savedFromBluesky, 1)).toBe(true);
+    expect(keepsSavedFirst(list, one, 1)).toBe(true);
+    expect(keepsSavedFirst(list, one, 2)).toBe(true);
+  });
+
+  it('allows any index when only a network saved feed leads', () => {
+    const savedFromBluesky = makeSubscription({
+      id: 8,
+      sourceFormat: 'saved',
+      social: { network: 'bluesky', accountId: 4, kind: 'trending' },
+    });
+    expect(keepsSavedFirst([savedFromBluesky, one], one, 0)).toBe(true);
   });
 
   it('allows any index without a saved feed', () => {

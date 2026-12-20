@@ -1,5 +1,5 @@
 import { SubscriptionDto, TagDto } from '../models';
-import { isSavedFeed } from './social-sections';
+import { isSavedArticlesFeed } from './social-sections';
 import { tagsById, withAncestors } from './tag-ancestry';
 import { VisibilitySwitches, isVisibleIn } from './visibility';
 
@@ -213,7 +213,8 @@ export function untaggedSubscriptions(subscriptions: SubscriptionDto[]): Subscri
     .filter((subscription) => subscription.tags.length === 0)
     .sort(
       (left, right) =>
-        Number(isSavedFeed(right)) - Number(isSavedFeed(left)) || left.position - right.position,
+        Number(isSavedArticlesFeed(right)) - Number(isSavedArticlesFeed(left)) ||
+        left.position - right.position,
     );
 }
 
@@ -234,6 +235,6 @@ export function keepsSavedFirst(
   moving: SubscriptionDto,
   index: number,
 ): boolean {
-  if (untagged.length === 0 || !isSavedFeed(untagged[0])) return true;
-  return isSavedFeed(moving) === (index === 0);
+  if (untagged.length === 0 || !isSavedArticlesFeed(untagged[0])) return true;
+  return isSavedArticlesFeed(moving) === (index === 0);
 }

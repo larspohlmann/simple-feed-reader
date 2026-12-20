@@ -420,6 +420,28 @@ describe('OrganiseTagGroupComponent', () => {
       ]);
     });
 
+    it('leaves a network saved feed below Saved articles free to move', async () => {
+      const savedFromBluesky = makeSubscription({
+        id: 91,
+        feedId: 91,
+        sourceFormat: 'saved',
+        position: 0,
+        social: { network: 'bluesky', accountId: 4, kind: 'trending' },
+      });
+      await render({
+        key: 'untagged',
+        tag: null,
+        depth: 0,
+        subscriptions: [SAVED, savedFromBluesky, SUB_A],
+        totalCount: 3,
+      });
+      expect(arrows()).toEqual([
+        [false, false],
+        [false, true],
+        [true, false],
+      ]);
+    });
+
     it('keeps the arrows of a tag group that holds a saved feed first', async () => {
       await render(groupOf(TECH));
       expect(arrows()).toEqual([
