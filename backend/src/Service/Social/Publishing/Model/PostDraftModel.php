@@ -13,6 +13,7 @@ final readonly class PostDraftModel
     /**
      * @param string|null $language       a language code such as "de"
      * @param string|null $idempotencyKey minted when the composer opened, so a resent post is published once
+     * @param list<MediaReferenceModel> $media
      */
     public function __construct(
         public string $text,
@@ -20,6 +21,7 @@ final readonly class PostDraftModel
         public ?string $contentWarning = null,
         public ?string $language = null,
         public ?string $idempotencyKey = null,
+        public array $media = [],
     ) {
     }
 

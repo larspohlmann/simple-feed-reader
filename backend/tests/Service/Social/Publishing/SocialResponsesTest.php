@@ -21,6 +21,7 @@ use App\Service\Content\Comments\Model\CommentViewerModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
+use App\Service\Social\Media\StagedMediaStore;
 use App\Service\Social\Publishing\ComposerContexts;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
 use App\Service\Social\Publishing\Model\ComposerKind;
@@ -558,7 +559,7 @@ final class SocialResponsesTest extends DbTestCase
                 new ServiceLocator(['mastodon' => static fn (): FakeComposerDefaults => new FakeComposerDefaults()]),
                 SocialRuleWiring::postAddresses(),
             ),
-            new PostWriting($guard, $network),
+            new PostWriting($guard, $network, new StagedMediaStore(new ArrayAdapter())),
             $this->countsCache,
             $this->comments,
             $shareRecorder ?? $this->shareRecorder(),

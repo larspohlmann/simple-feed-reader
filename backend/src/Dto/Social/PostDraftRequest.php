@@ -14,10 +14,15 @@ final class PostDraftRequest
     use PostDraftFields;
 
     public function __construct(
-        #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: 10000)]
         public readonly string $text,
     ) {
+    }
+
+    #[Assert\IsTrue(message: 'Write some text or attach an image.')]
+    public function hasTextOrMedia(): bool
+    {
+        return '' !== trim($this->text) || [] !== $this->media;
     }
 
     public function toPublication(): PublicationModel

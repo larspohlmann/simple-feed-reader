@@ -14,6 +14,7 @@ use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\LemmyPostUrl;
 use App\Service\Social\Lemmy\Model\LemmyPostAttemptModel;
 use App\Service\Social\Lemmy\Support\LemmyPostLimits;
+use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
 use App\Service\Social\Publishing\Exception\SocialPostTitleTooShortException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
@@ -38,6 +39,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleterInterface
 {
     private const string NO_QUOTES = 'Lemmy takes no quotes.';
+    private const string NO_MEDIA = 'Lemmy takes no images here.';
     private const string UNREADABLE_DELETION = 'This is not a Lemmy post or comment this reader can delete.';
     private const int LANDING_WAIT_SECONDS = 30;
     private const int LANDING_POLL_SECONDS = 4;
@@ -53,6 +55,9 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
 
     public function publish(SocialAccount $account, PublicationModel $publication): PublishedPostModel
     {
+        if ([] !== $publication->draft->media) {
+            throw new SocialMediaRefusedException(self::NO_MEDIA);
+        }
         if ($publication->embed instanceof QuotedPostEmbedModel) {
             throw new SocialPostRefusedException(self::NO_QUOTES);
         }

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Entity\User;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
+use App\Service\Social\Media\Model\MediaType;
+use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Media\StagedMediaStore;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SocialApiWiring;
@@ -162,6 +166,65 @@ final class SocialTextPostControllerTest extends ApiTestCase
         self::assertSame([], $this->http->requests);
     }
 
+    public function testAnImageOnlyPostIsAccepted(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, [
+            self::INSTANCE => new MockResponse('{}'),
+            self::STATUSES => self::published(),
+        ]);
+        $user = $this->signIn($client, 'text-post-image-only@example.test');
+        $this->mastodonAccountOf($user);
+        $stagedId = $this->stageImageFor($client, $user);
+
+        $this->send($client, [
+            'network' => 'mastodon',
+            'text' => '',
+            'media' => [['id' => $stagedId, 'altText' => 'A cat']],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    public function testABlankPostWithoutMediaIsStillRefused(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, 'text-post-blank-media@example.test');
+        $this->mastodonAccountOf($user);
+
+        $this->send($client, ['network' => 'mastodon', 'text' => ' ', 'media' => []]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([], $this->http->requests);
+    }
+
+    public function testAnUnknownStagedImageIsNotFound(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, 'text-post-unknown-media@example.test');
+        $this->mastodonAccountOf($user);
+
+        $this->send($client, [
+            'network' => 'mastodon',
+            'text' => 'Hi',
+            'media' => [['id' => '9b2f6c1e-4a7d-4c1b-8f3e-2d5a6b7c8d9e']],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame('staged_media_not_found', $this->payload($client)['type']);
+    }
+
+    public function testMoreThanTenImagesAreRefused(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, 'text-post-many-media@example.test');
+        $this->mastodonAccountOf($user);
+        $media = array_fill(0, 11, ['id' => '9b2f6c1e-4a7d-4c1b-8f3e-2d5a6b7c8d9e']);
+
+        $this->send($client, ['network' => 'mastodon', 'text' => 'Hi', 'media' => $media]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
     public function testATextPostOnLemmyIsRefusedBeforeAnyCall(): void
     {
         $client = $this->clientRouting(['lemmy.example'], []);
@@ -187,7 +250,20 @@ final class SocialTextPostControllerTest extends ApiTestCase
         self::assertSame([], $this->http->requests);
     }
 
-    /** @param array<string, string> $body */
+    private function stageImageFor(KernelBrowser $client, User $user): string
+    {
+        $stagedId = '9b2f6c1e-4a7d-4c1b-8f3e-2d5a6b7c8d9e';
+        $store = $client->getContainer()->get(StagedMediaStore::class);
+        self::assertInstanceOf(StagedMediaStore::class, $store);
+        $ownerId = $user->requireId();
+        $store->store(
+            new StagedMediaModel($stagedId, $ownerId, MediaType::Image, 'image/png', 'bytes', 10, 10, false, 'data:'),
+        );
+
+        return $stagedId;
+    }
+
+    /** @param array<string, mixed> $body */
     private function send(KernelBrowser $client, array $body): void
     {
         $client->request(

@@ -10,11 +10,13 @@ use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Social\Lemmy\LemmyOwnPosts;
 use App\Service\Social\Lemmy\LemmyPosts;
 use App\Service\Social\Lemmy\LemmyPostWriter;
+use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
 use App\Service\Social\Publishing\Exception\SocialPostTitleTooShortException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\EntryThreadModel;
 use App\Service\Social\Publishing\Model\LemmyCommunityPostModel;
+use App\Service\Social\Publishing\Model\MediaReferenceModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -300,6 +302,19 @@ final class LemmyPostWriterTest extends TestCase
             $this->account(),
             self::quoting(SocialPostModel::onLemmy($this->account(), '42', null), new PostDraftModel('Hi')),
         );
+    }
+
+    public function testLemmyRefusesMedia(): void
+    {
+        $draft = new PostDraftModel('Hi', media: [new MediaReferenceModel('staged-1', 'A cat')]);
+        $http = new RoutedHttpClient([]);
+
+        try {
+            $this->writer($http)->publish($this->account(), new PublicationModel($draft));
+            self::fail('Lemmy must refuse media.');
+        } catch (SocialMediaRefusedException) {
+            self::assertSame([], $http->requests);
+        }
     }
 
     public function testALinkIsALinkPostInTheChosenCommunity(): void

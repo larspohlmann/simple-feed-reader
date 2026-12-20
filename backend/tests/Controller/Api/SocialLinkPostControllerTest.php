@@ -507,6 +507,21 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         self::assertSame('social_post_text_missing', $this->payload($client)['type']);
     }
 
+    public function testALinkPostRefusesMedia(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, 'link-media@example.test');
+        $this->mastodonAccountOf($user);
+
+        $this->sendLink($client, 'mastodon', self::ARTICLE_URL, [
+            'text' => 'Hi',
+            'media' => [['id' => '9b2f6c1e-4a7d-4c1b-8f3e-2d5a6b7c8d9e']],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([], $this->http->requests);
+    }
+
     /** @param array<string, string> $url */
     #[DataProvider('invalidLinkPosts')]
     public function testALinkPostWithoutASharableUrlIsRejectedBeforeAnyCall(array $url, string $text): void
@@ -758,13 +773,13 @@ final class SocialLinkPostControllerTest extends ApiTestCase
         ));
     }
 
-    /** @param array<string, int|string> $body */
+    /** @param array<string, mixed> $body */
     private function sendLink(KernelBrowser $client, string $network, string $url, array $body): void
     {
         $this->send($client, self::LINKS, ['network' => $network, 'url' => $url] + $body);
     }
 
-    /** @param array<string, int|string> $body */
+    /** @param array<string, mixed> $body */
     private function send(KernelBrowser $client, string $path, array $body): void
     {
         $client->request(

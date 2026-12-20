@@ -29,6 +29,12 @@ final class LinkPostDraftRequest
     ) {
     }
 
+    #[Assert\IsTrue(message: 'A link post takes no images.')]
+    public function hasNoMedia(): bool
+    {
+        return [] === $this->media;
+    }
+
     public function toLinkTarget(): LinkTargetModel
     {
         return new LinkTargetModel($this->network, $this->accountId, $this->url);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto\Social;
 
+use App\Service\Social\Publishing\Model\MediaReferenceModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -24,6 +25,11 @@ trait PostDraftFields
     #[Assert\Positive]
     public ?int $accountId = null;
 
+    /** @var list<PostMediaItem> */
+    #[Assert\Valid]
+    #[Assert\Count(max: 10)]
+    public array $media = [];
+
     private function buildDraft(string $text): PostDraftModel
     {
         return new PostDraftModel(
@@ -32,6 +38,7 @@ trait PostDraftFields
             $this->contentWarning,
             $this->language,
             $this->idempotencyKey,
+            array_map(static fn (PostMediaItem $item): MediaReferenceModel => $item->toReference(), $this->media),
         );
     }
 }

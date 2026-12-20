@@ -15,7 +15,6 @@ final class TextPostDraftRequest
 
     public function __construct(
         public readonly SocialNetwork $network,
-        #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: 10000)]
         public readonly string $text,
     ) {
@@ -24,6 +23,12 @@ final class TextPostDraftRequest
     public function toTarget(): TextPostTargetModel
     {
         return new TextPostTargetModel($this->network, $this->accountId);
+    }
+
+    #[Assert\IsTrue(message: 'Write some text or attach an image.')]
+    public function hasTextOrMedia(): bool
+    {
+        return '' !== trim($this->text) || [] !== $this->media;
     }
 
     public function toPublication(): PublicationModel
