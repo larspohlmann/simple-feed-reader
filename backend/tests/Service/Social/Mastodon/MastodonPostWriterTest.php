@@ -618,6 +618,33 @@ final class MastodonPostWriterTest extends TestCase
         self::assertCount(1, $uploads);
     }
 
+    public function testAnUploadAnswerWithoutAnIdIsNotRemembered(): void
+    {
+        $answers = [new MockResponse('{}'), self::mediaAnswer('m1')];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$answers): MockResponse {
+                return str_ends_with($url, '/api/v2/media')
+                    ? (array_shift($answers) ?? throw new \LogicException('Too many uploads.'))
+                    : self::published();
+            },
+        );
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $publication = new PublicationModel(new PostDraftModel('Hi'))->withMedia([self::attachment('one', '')]);
+
+        try {
+            $writer->publish($account, $publication);
+            self::fail('An upload without an id should fail.');
+        } catch (SocialNetworkUnreachableException) {
+        }
+        $writer->publish($account, $publication);
+
+        self::assertSame(
+            ['status' => 'Hi', 'media_ids' => ['m1']],
+            json_decode($http->requests[2]['body'], true),
+        );
+    }
+
     private static function mediaAnswer(string $id): MockResponse
     {
         return new MockResponse(json_encode(['id' => $id], \JSON_THROW_ON_ERROR));

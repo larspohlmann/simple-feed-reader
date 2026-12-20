@@ -23,7 +23,12 @@ final readonly class MastodonMediaUploads
 {
     private const string MEDIA = '/api/v2/media';
     private const int UNATTACHED_MEDIA_KEEP_SECONDS = 21600;
-    private const array EXTENSIONS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    private const array EXTENSIONS = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
 
     public function __construct(
         private MastodonAccountApi $mastodon,
@@ -74,6 +79,8 @@ final readonly class MastodonMediaUploads
         $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE);
         $id = JsonNodeModel::fromValue($answer->json())->string('id');
 
-        return null === $id ? [] : ['id' => $id];
+        return null === $id
+            ? throw new SocialNetworkUnreachableException('Mastodon gave no id for an uploaded image.')
+            : ['id' => $id];
     }
 }
