@@ -126,6 +126,26 @@ Settings → Organise lists the untagged group through the same helper and lets 
 - [ ] **Step 4: Run, expect PASS**
 - [ ] **Step 5: Commit** — `feat(#3114): organise keeps saved articles first`
 
+### Task 4: Saved articles explains itself in the feed intro
+
+Lars picked option 2: the intro block above the first entry, **the same `app-feed-intro` element every subscription uses** — so it appears where any feed's intro appears (magazine; the intro is magazine-only by design) and nowhere new.
+
+**Files:**
+- Modify: `frontend/src/app/reader/shell/list-heading.service.ts` (`feedIntroSubscription`, new `feedIntroDescription`), `frontend/src/app/reader/shell/reader-shell.component.html` (`#feedIntro` template binds the description from the service)
+- Modify: `frontend/public/i18n/{en,de,fr,es}.json` — key `reader.savedArticlesIntro`, next to `reader.savedFrom`
+- Test: `frontend/src/app/reader/shell/list-heading.service.spec.ts`
+
+**Interfaces:**
+- Produces: `readonly feedIntroDescription: Signal<string | null>` on `ListHeadingService` — the feed's own `description` when it has one; otherwise, for the Saved articles feed (`isSavedFeed` and `networkOf(...) === null`), `translate('reader.savedArticlesIntro')`; otherwise null. `feedIntroSubscription` counts that explanation as an intro, so Saved articles shows the block even with no image or site URL. "Saved from <network>" feeds unchanged (scope: the named case).
+
+Copy (en, verbatim): `"Web pages you opened here and marked favourite or keep, and the favourite, kept and shared posts of feeds you unsubscribed from."` de/fr/es: real translations following the existing terms in each file for favourite / keep / unsubscribe; French *vous*, Spanish *tú*, German as the file already addresses the reader. Check the glossary `docs/superpowers/plans/2026-11-13-2205-french-spanish-translations.md`.
+
+- [ ] **Step 1: Failing tests** — magazine layout, selected Saved articles feed (`sourceFormat: 'saved'`, no social, description/imageUrl/siteUrl null): `feedIntroSubscription()` is that feed and `feedIntroDescription()` is the en string; a "Saved from Bluesky" feed (saved, social network bluesky) with nothing else → `feedIntroSubscription()` null; an ordinary feed with a description → `feedIntroDescription()` is that description.
+- [ ] **Step 2: Run, expect FAIL** (worktree Jest command, `src/app/reader/shell/list-heading.service.spec.ts`)
+- [ ] **Step 3: Implement**; template binds `[description]="heading.feedIntroDescription()"`.
+- [ ] **Step 4: Run, expect PASS**, plus `feed-intro.component.spec.ts` and the reader-shell spec's intro cases
+- [ ] **Step 5: Commit** — `feat(#3114): saved articles explains itself in the feed intro`
+
 ### Worktree note
 
 The stack's `frontend` container bind-mounts the main checkout, and `docker compose` run from the worktree rebinds it for every session, so never use it here. Run Jest in a throwaway container on the worktree, with its own node_modules volume (first run does `npm ci`):
