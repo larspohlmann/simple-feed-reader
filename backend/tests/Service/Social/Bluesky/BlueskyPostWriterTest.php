@@ -7,12 +7,20 @@ namespace App\Tests\Service\Social\Bluesky;
 use App\Entity\LinkCardContent;
 use App\Service\Content\LinkCard\Model\PageCardModel;
 use App\Service\Content\LinkCard\PageCardReader\PageCardReaderInterface;
+use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
+use App\Service\Outbound\Image\Model\ImageCapsModel;
 use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
 use App\Service\Social\Bluesky\BlueskyFacets;
+use App\Service\Social\Bluesky\BlueskyImageEmbeds;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
+use App\Service\Social\Media\MediaUploadMemory;
+use App\Service\Social\Media\Model\MediaType;
+use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\EntryThreadModel;
+use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -26,6 +34,7 @@ use App\Service\Social\Social\Model\PostDeletion;
 use App\Service\Social\Social\Model\PostReferenceModel;
 use App\Service\Social\Social\Model\SocialPostModel;
 use App\Service\Social\Social\SharedPageCards;
+use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialApiWiring;
 use App\Tests\Support\StubFeedFetcher;
@@ -48,6 +57,7 @@ final class BlueskyPostWriterTest extends TestCase
     private const string GET_RECORD = 'GET https://pds.example.test/xrpc/com.atproto.repo.getRecord';
     private const string ARTICLE_URL = 'https://example.com/article';
     private const string IDEMPOTENCY_KEY = 'composer-key-1';
+    private const string UPLOAD_BLOB = 'POST https://pds.example.test/xrpc/com.atproto.repo.uploadBlob';
     private const string GET_POSTS = 'GET https://pds.example.test/xrpc/app.bsky.feed.getPosts';
     private const string GET_PROFILES
         = 'https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?actors=did%3Aplc%3Aalice';
@@ -56,11 +66,14 @@ final class BlueskyPostWriterTest extends TestCase
 
     private ArrayAdapter $postKeyCache;
     private StubFeedFetcher $appView;
+    private ImageFitterInterface $fitter;
 
     protected function setUp(): void
     {
         $this->postKeyCache = new ArrayAdapter();
         $this->appView = new StubFeedFetcher();
+        $this->fitter = $this->createStub(ImageFitterInterface::class);
+        $this->fitter->method('fitWithin')->willReturnArgument(0);
         $this->appView->willReturnBody(self::GET_PROFILES, (string) json_encode(['profiles' => [[
             'did' => 'did:plc:alice',
             'handle' => 'alice.test',
@@ -177,7 +190,7 @@ final class BlueskyPostWriterTest extends TestCase
                 self::replying(self::post(), new PostDraftModel(str_repeat($family, 301))),
             );
         } finally {
-            self::assertCount(2, $http->requests);
+            self::assertSame([self::SESSION, self::CREATE_RECORD], $http->requestLines());
         }
     }
 
@@ -684,7 +697,7 @@ final class BlueskyPostWriterTest extends TestCase
     /** @return array<mixed> */
     private static function recordSent(RoutedHttpClient $http): array
     {
-        $body = json_decode($http->requests[1]['body'], true);
+        $body = json_decode(array_last($http->requests)['body'] ?? '', true);
         self::assertIsArray($body);
         self::assertIsArray($body['record']);
 
@@ -702,6 +715,159 @@ final class BlueskyPostWriterTest extends TestCase
     private static function created(): MockResponse
     {
         return new MockResponse(json_encode(['uri' => self::REPLY_URI, 'cid' => 'bafy-rep'], \JSON_THROW_ON_ERROR));
+    }
+
+    public function testImagesBecomeAnImagesEmbedWithAltAndAspectRatio(): void
+    {
+        $http = $this->creatingWithUploads();
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::attachment('a', 'A cat')]),
+        );
+
+        $record = self::recordSent($http);
+        self::assertSame([
+            '$type' => 'app.bsky.embed.images',
+            'images' => [[
+                'image' => self::BLOB,
+                'alt' => 'A cat',
+                'aspectRatio' => ['width' => 4, 'height' => 3],
+            ]],
+        ], $record['embed']);
+    }
+
+    public function testAQuoteWithImagesBecomesRecordWithMedia(): void
+    {
+        $http = $this->creatingWithUploads();
+        $quoted = SocialPostModel::onBluesky(SocialApiWiring::blueskyAccount(), self::ROOT_URI, 'bafy-root');
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::quoting($quoted, new PostDraftModel('Both'))->withMedia([self::attachment('a', 'A cat')]),
+        );
+
+        $embed = self::recordSent($http)['embed'];
+        self::assertIsArray($embed);
+        self::assertSame('app.bsky.embed.recordWithMedia', $embed['$type']);
+        self::assertSame(
+            ['$type' => 'app.bsky.embed.record', 'record' => ['uri' => self::ROOT_URI, 'cid' => 'bafy-root']],
+            $embed['record'],
+        );
+        self::assertIsArray($embed['media']);
+        self::assertSame('app.bsky.embed.images', $embed['media']['$type']);
+    }
+
+    public function testAnOversizedImageIsFittedUnderTwoMegabytes(): void
+    {
+        $http = $this->creatingWithUploads();
+        $fitter = $this->createMock(ImageFitterInterface::class);
+        $fitter->expects($this->once())->method('fitWithin')
+            ->with($this->anything(), $this->callback(
+                static fn (ImageCapsModel $caps): bool => 2_000_000 === $caps->maxBytes,
+            ))
+            ->willReturn(PngImageFactory::bytes(2, 2));
+        $this->fitter = $fitter;
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::attachment('a', '')]),
+        );
+
+        self::assertSame(PngImageFactory::bytes(2, 2), $http->requests[1]['body']);
+    }
+
+    public function testAResendThatFindsItsPostUploadsNothing(): void
+    {
+        $recordKey = $this->rememberedRecordKey();
+        $http = new RoutedHttpClient([
+            self::SESSION => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            self::getRecordLine($recordKey) => self::recordFound($recordKey),
+        ]);
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            new PublicationModel(self::keyedDraft())->withMedia([self::attachment('a', '')]),
+        );
+
+        self::assertSame([self::SESSION, self::getRecordLine($recordKey)], $http->requestLines());
+    }
+
+    public function testFiveImagesAreRefusedBeforeAnyUpload(): void
+    {
+        $http = new RoutedHttpClient([]);
+        $media = array_map(
+            static fn (int $index): MediaAttachmentModel => self::attachment((string) $index, ''),
+            range(1, 5),
+        );
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            new PublicationModel(new PostDraftModel('Too many'))->withMedia($media),
+        );
+    }
+
+    public function testALinkPostWithImagesIsRefusedInsteadOfDroppingTheCard(): void
+    {
+        $http = new RoutedHttpClient([]);
+
+        $this->expectException(SocialMediaRefusedException::class);
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::sharing(self::ARTICLE_URL, new PostDraftModel('Link'))->withMedia([self::attachment('a', '')]),
+        );
+    }
+
+    public function testAFailedUploadFailsThePost(): void
+    {
+        $http = new RoutedHttpClient([
+            self::SESSION => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            self::UPLOAD_BLOB => new MockResponse('', ['http_code' => Response::HTTP_INTERNAL_SERVER_ERROR]),
+        ]);
+
+        try {
+            $this->writer($http)->publish(
+                SocialApiWiring::blueskyAccount(),
+                new PublicationModel(new PostDraftModel('Look'))->withMedia([self::attachment('a', '')]),
+            );
+            self::fail('The post must fail.');
+        } catch (SocialNetworkUnreachableException) {
+            self::assertSame([self::SESSION, self::UPLOAD_BLOB], $http->requestLines());
+        }
+    }
+
+    private const array BLOB = [
+        '$type' => 'blob',
+        'ref' => ['$link' => 'bafkrei-image'],
+        'mimeType' => 'image/png',
+        'size' => 321,
+    ];
+
+    private function creatingWithUploads(): RoutedHttpClient
+    {
+        return new RoutedHttpClient([
+            self::SESSION => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            self::UPLOAD_BLOB => new MockResponse(json_encode(['blob' => self::BLOB], \JSON_THROW_ON_ERROR)),
+            self::CREATE_RECORD => self::created(),
+        ]);
+    }
+
+    private static function attachment(string $id, string $altText): MediaAttachmentModel
+    {
+        return new MediaAttachmentModel(new StagedMediaModel(
+            $id,
+            1,
+            MediaType::Image,
+            'image/png',
+            PngImageFactory::bytes(4, 3),
+            4,
+            3,
+            false,
+            'data:image/png;base64,',
+        ), $altText);
     }
 
     private function writer(RoutedHttpClient $http): BlueskyPostWriter
@@ -728,6 +894,11 @@ final class BlueskyPostWriterTest extends TestCase
                 $this->createStub(ImageResizerInterface::class),
                 SocialApiWiring::blueskySessions($http->client()),
                 new NullLogger(),
+            ),
+            new BlueskyImageEmbeds(
+                SocialApiWiring::blueskySessions($http->client()),
+                $this->fitter,
+                new MediaUploadMemory(new ArrayAdapter()),
             ),
             SocialApiWiring::blueskyPostKeys($this->postKeyCache),
             SocialApiWiring::blueskyPublishedReplies($http->client(), $this->appView),

@@ -30,13 +30,18 @@ final readonly class BlueskyComposerDefaults implements ComposerDefaultsInterfac
 
         return $publication->embed instanceof LinkEmbedModel
             ? $defaults
-            : $defaults->withMedia(new MediaLimitsModel(
-                maxAttachments: self::MAX_IMAGES,
-                mimeTypes: MediaStaging::ACCEPTED_TYPES,
-                maxBytes: self::MAX_IMAGE_BYTES,
-                maxPixels: null,
-                maxAltText: null,
-                takesAnimatedGif: false,
-            ));
+            : $defaults->withMedia(self::buildMediaLimits());
+    }
+
+    public static function buildMediaLimits(): MediaLimitsModel
+    {
+        return new MediaLimitsModel(
+            maxAttachments: self::MAX_IMAGES,
+            mimeTypes: MediaStaging::ACCEPTED_TYPES,
+            maxBytes: self::MAX_IMAGE_BYTES,
+            maxPixels: null,
+            maxAltText: null,
+            takesAnimatedGif: false,
+        );
     }
 }
