@@ -1,7 +1,7 @@
 import { TagDto } from '../models';
 import { makeSubscription } from '../testing/subscription.factory';
 import { makeTag } from '../testing/tag.factory';
-import { sumEntries, suggestedTags } from './subscription-derivations';
+import { sumEntries, suggestedTags, untaggedSubscriptions } from './subscription-derivations';
 import { VisibilitySwitches } from './visibility';
 import { tagsById } from './tag-ancestry';
 
@@ -109,5 +109,26 @@ describe('sumEntries', () => {
     });
 
     expect(sumEntries([plain, social], switchesWith([], ['mastodon']))).toBe(5);
+  });
+});
+
+describe('untaggedSubscriptions', () => {
+  it('puts the saved feed first, the others by position', () => {
+    const saved = makeSubscription({ id: 9, sourceFormat: 'saved', position: 5 });
+    const first = makeSubscription({ id: 1, position: 0 });
+    const second = makeSubscription({ id: 2, position: 7 });
+    expect(
+      untaggedSubscriptions([second, saved, first]).map((subscription) => subscription.id),
+    ).toEqual([9, 1, 2]);
+  });
+
+  it('orders by position when no saved feed is untagged', () => {
+    const tagged = makeSubscription({ id: 3, sourceFormat: 'saved', tags: [news] });
+    const untagged = [
+      makeSubscription({ id: 2, position: 1 }),
+      makeSubscription({ id: 1, position: 0 }),
+      tagged,
+    ];
+    expect(untaggedSubscriptions(untagged).map((subscription) => subscription.id)).toEqual([1, 2]);
   });
 });
