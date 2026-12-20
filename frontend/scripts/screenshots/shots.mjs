@@ -583,8 +583,8 @@ const SETS = {
     phone('mobile-reader-dark', '/', {
       ...magazine,
       theme: 'dark',
-      tag: 'Science',
-      before: openArticleFrom('Science News'),
+      tag: 'Tech',
+      before: openArticleFrom('Ars Technica'),
     }),
     phone('mobile-for-you-light', '/?view=for-you', magazine),
     desktop('your-stream-light', '/?view=your-stream', magazine),
