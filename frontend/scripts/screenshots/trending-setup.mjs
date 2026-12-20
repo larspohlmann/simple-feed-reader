@@ -10,7 +10,7 @@
 //   node --env-file=.env.screenshots trending-setup.mjs teardown   # unsubscribe them again
 import { chromium } from '@playwright/test';
 import { isCalmStory, openApiSession } from './lib.mjs';
-import { BELOW_FLOOR, TRENDING_FEEDS, TRENDING_FLOOR } from './trending-feeds.mjs';
+import { BELOW_FLOOR, TRENDING_FEEDS, TRENDING_FLOOR, TRENDING_WINDOW } from './trending-feeds.mjs';
 
 const TAG_NAME = 'News';
 const TRENDING_ONLY = {
@@ -100,14 +100,14 @@ async function reportWindow(window) {
   return { stories: stories.length, leadSources, titled };
 }
 
-// Whether the day window clears the floor; prints both windows either way.
+// Whether the shown window clears the floor; prints both windows either way.
 async function isWorthShowing() {
-  const day = await reportWindow('day');
-  await reportWindow('week');
+  const reports = { day: await reportWindow('day'), week: await reportWindow('week') };
+  const shown = reports[TRENDING_WINDOW];
   return (
-    day.stories >= TRENDING_FLOOR.stories &&
-    day.leadSources >= TRENDING_FLOOR.leadSources &&
-    day.titled >= TRENDING_FLOOR.titledOnFirstScreen
+    shown.stories >= TRENDING_FLOOR.stories &&
+    shown.leadSources >= TRENDING_FLOOR.leadSources &&
+    shown.titled >= TRENDING_FLOOR.titledOnFirstScreen
   );
 }
 
@@ -120,7 +120,7 @@ if (mode === 'teardown') {
   }
   if (!(await isWorthShowing())) {
     console.log(
-      `below the floor: ${TRENDING_FLOOR.stories} stories, ${TRENDING_FLOOR.leadSources} sources ` +
+      `${TRENDING_WINDOW} below the floor: ${TRENDING_FLOOR.stories} stories, ${TRENDING_FLOOR.leadSources} sources ` +
         'on the lead, a synopsis on every first-screen story',
     );
     process.exitCode = BELOW_FLOOR;

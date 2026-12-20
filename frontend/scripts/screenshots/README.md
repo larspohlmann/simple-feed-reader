@@ -45,6 +45,8 @@ done
 # the calm filter, 4 sources on the lead, a synopsis on those four) the list is too thin to show. A rebuild runs
 # on the worker's schedule and titles follow within five minutes;
 # `docker compose exec php bin/console app:trending:rebuild --user=<id> day` builds at once.
+# When the day's news is too grim to clear the floor, TRENDING_WINDOW=week shoots (and checks) the
+# week window instead; give it to setup, status, the shots and tour.mjs alike.
 node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs
 node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs status
 node --env-file=.env.screenshots scripts/screenshots/shots.mjs trending
@@ -97,8 +99,10 @@ and pass through `frame.mjs`, which wraps them in a phone frame with a transpare
 
 The homepage's phone tour (`docs/homepage/tour-*`) is recorded by `tour.mjs`, both themes in one
 run; it borrows and returns the podcasts and the Trending feeds itself, and waits until Trending
-is above its floor. Its video scene needs a connected network whose followed accounts have posted
-a video (run `social-setup.mjs` first):
+is above its floor. Its video scene needs a followed account that has posted a video without a link. The demo
+keeps Merrymac Farm Sanctuary on Bluesky for that, through every teardown; run `social-setup.mjs`
+first all the same, as other hosts' videos may refuse a headless browser (sfba.social does).
+`TOUR_VIDEO='title words'` picks the post; otherwise the newest one plays:
 
 ```bash
 node --env-file=.env.screenshots scripts/screenshots/tour.mjs          # or: … tour.mjs light
