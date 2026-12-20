@@ -10,6 +10,10 @@
     "title": "Paramètres",
     "backReader": "Lecteur",
     "nav": {
+      "feeds": "Flux",
+      "recommendations": "Recommandations",
+      "configure": "Configurer",
+      "info": "Infos",
       "admin": "Administration"
     },
     "preferences": "Préférences",

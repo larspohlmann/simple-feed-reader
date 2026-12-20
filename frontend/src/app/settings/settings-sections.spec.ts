@@ -1,4 +1,9 @@
-import { SETTINGS_SECTIONS, SettingsSectionPath, sectionLabelKey } from './settings-sections';
+import {
+  SETTINGS_SECTIONS,
+  SettingsSectionPath,
+  findSectionForUrl,
+  sectionLabelKey,
+} from './settings-sections';
 
 describe('SETTINGS_SECTIONS', () => {
   it('has unique paths', () => {
@@ -27,35 +32,42 @@ describe('SETTINGS_SECTIONS', () => {
     expect(SETTINGS_SECTIONS[0].path).toBe('preferences');
   });
 
-  it('lists Visibility right after Organise', () => {
-    const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    expect(paths[paths.indexOf('organise') + 1]).toBe('visibility');
+  it('pins Preferences then Organise, and nothing else', () => {
+    const pinned = SETTINGS_SECTIONS.filter((section) => section.group === 'pinned');
+    expect(pinned.map((section) => section.path)).toEqual(['preferences', 'organise']);
   });
 
-  it('lists Muted terms right after Visibility', () => {
-    const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    expect(paths[paths.indexOf('visibility') + 1]).toBe('muted-terms');
+  it('lists each group as one run, in menu order', () => {
+    const runs = SETTINGS_SECTIONS.map((section) => section.group).filter(
+      (group, index, groups) => index === 0 || group !== groups[index - 1],
+    );
+    expect(runs).toEqual(['pinned', 'feeds', 'recommendations', 'configure', 'info', 'admin']);
   });
 
-  it('lists For you directly after Your stream', () => {
-    const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    expect(paths[paths.indexOf('your-stream') + 1]).toBe('for-you');
+  it('puts each entry in the group #3127 names', () => {
+    const pathsIn = (group: string) =>
+      SETTINGS_SECTIONS.filter((section) => section.group === group).map((section) => section.path);
+    expect(pathsIn('feeds')).toEqual([
+      'visibility',
+      'muted-terms',
+      'feed-directory',
+      'import',
+      'send-to-reader',
+    ]);
+    expect(pathsIn('recommendations')).toEqual(['your-stream', 'for-you']);
+    expect(pathsIn('configure')).toEqual(['offline', 'social', 'email', 'ai']);
+    expect(pathsIn('info')).toEqual(['account', 'statistics', 'credits']);
   });
 
-  it('lists Credits right after Statistics, for every user (#2731)', () => {
-    const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    const credits = SETTINGS_SECTIONS[paths.indexOf('statistics') + 1];
-    expect(credits.path).toBe('credits');
-    expect(credits.group).toBe('general');
+  it('keeps the Send to reader icon and label', () => {
+    const sendToReader = SETTINGS_SECTIONS.find((section) => section.path === 'send-to-reader');
+    expect(sendToReader?.icon).toBe('send');
+    expect(sendToReader?.labelKey).toBe('settings.sendToReader.title');
   });
 
-  it('lists Send to reader right after Import', () => {
-    const paths = SETTINGS_SECTIONS.map((section) => section.path);
-    const sendToReader = SETTINGS_SECTIONS[paths.indexOf('import') + 1];
-    expect(sendToReader.path).toBe('send-to-reader');
-    expect(sendToReader.icon).toBe('send');
-    expect(sendToReader.labelKey).toBe('settings.sendToReader.title');
-    expect(sendToReader.group).toBe('general');
+  it('finds the section for a nested url', () => {
+    expect(findSectionForUrl('/settings/muted-terms/hidden/4')?.path).toBe('muted-terms');
+    expect(findSectionForUrl('/settings')).toBeNull();
   });
 
   it('rejects a path no section owns rather than titling a page with nothing', () => {

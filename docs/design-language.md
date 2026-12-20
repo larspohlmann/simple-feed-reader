@@ -2903,6 +2903,9 @@ does not compile. So publisher FAQs are bare `<details>` that the FAQ pass (`rea
 Compose the `shared/settings/` primitives; do not restyle the look (see
 [§3 Settings](#settings-541)).
 
+0. **Name its menu group** in `SETTINGS_SECTIONS` (`settings-sections.ts`): `feeds`,
+   `recommendations`, `configure`, `info` or `admin`. `pinned` is only Preferences and
+   Organise.
 1. **One `<app-settings-group>` per concern** — an icon, a title, an optional
    caption, and the rows inside it.
 2. **One `<app-settings-row>` per control**, with the control projected on the

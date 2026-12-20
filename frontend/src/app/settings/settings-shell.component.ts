@@ -10,7 +10,7 @@ import { selectionFromParams } from '../reader/query/selection-params';
 import { DEFAULT_TRENDING_WINDOW } from '../reader/trending/trending-window';
 import { IconComponent } from '../shared/icon/icon.component';
 import { SettingsNavComponent } from './settings-nav.component';
-import { SETTINGS_SECTIONS, SettingsSection } from './settings-sections';
+import { SettingsSection, findSectionForUrl } from './settings-sections';
 
 const OFFLINE_READER_URL = '/?view=kept';
 
@@ -38,11 +38,7 @@ export class SettingsShellComponent {
     { initialValue: this.router.url },
   );
 
-  private readonly section = computed<SettingsSection | null>(
-    () =>
-      SETTINGS_SECTIONS.find((section) => this.url().startsWith(`/settings/${section.path}`)) ??
-      null,
-  );
+  private readonly section = computed<SettingsSection | null>(() => findSectionForUrl(this.url()));
 
   readonly wideSection = computed(() => this.section()?.wide === true);
 

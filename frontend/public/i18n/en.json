@@ -10,6 +10,10 @@
     "title": "Settings",
     "backReader": "Reader",
     "nav": {
+      "feeds": "Feeds",
+      "recommendations": "Recommendations",
+      "configure": "Configure",
+      "info": "Info",
       "admin": "Admin"
     },
     "preferences": "Preferences",

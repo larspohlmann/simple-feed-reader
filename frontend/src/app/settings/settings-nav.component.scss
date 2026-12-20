@@ -21,7 +21,7 @@ a {
   white-space: nowrap;
 }
 
-/* Unhealthy-feed count on the Organise entry: amber, matching the "Failing"
+/* Attention count: amber, matching the "Failing"
    status pill, because the badge flags feeds that need attention rather than a
    neutral count. */
 .badge {
@@ -40,13 +40,39 @@ a {
   font-weight: 600;
 }
 
-.group {
-  margin: var(--space-4) 0 var(--space-1);
-  padding: 0 var(--row-pad-x);
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin: var(--space-3) 0 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
+  text-align: start;
+  cursor: pointer;
+}
+
+.group-head .expand {
+  transition: transform var(--spring-duration) var(--spring);
+}
+
+.group-head[aria-expanded='true'] .expand {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-head .expand {
+    transition: none;
+  }
+}
+
+.rail .group-head {
+  padding: var(--row-pad-y) var(--row-pad-x);
 }
 
 /* rail: compact rows, active section highlighted, no chevrons */
@@ -81,6 +107,8 @@ a {
   color: var(--text-muted);
 }
 
-.hub .group {
-  padding: 0 var(--row-pad-comfy-x);
+.hub .group-head {
+  padding: var(--row-pad-comfy-y) var(--row-pad-comfy-x);
+  border-bottom: 1px solid var(--border);
+  min-height: var(--tap-target);
 }
