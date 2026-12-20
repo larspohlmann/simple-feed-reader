@@ -32,7 +32,6 @@ import {
 import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { StoriesSectionComponent } from '../stories/stories-section.component';
 import { SummariesSectionComponent } from '../summaries/summaries-section.component';
 import { AiFailureText } from './ai-failure-text';
 import {
@@ -65,7 +64,6 @@ function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
     PasswordInputComponent,
     IconComponent,
     InfoTipComponent,
-    StoriesSectionComponent,
     SummariesSectionComponent,
     SearchableSelectComponent,
     SegmentedChoiceComponent,

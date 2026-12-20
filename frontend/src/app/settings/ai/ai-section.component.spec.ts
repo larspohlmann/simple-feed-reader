@@ -14,7 +14,6 @@ import {
 import { NO_RECOMMENDATION_CAPABILITIES } from '../../core/ai-availability.service';
 import { API_BASE_URL } from '../../core/api';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
-import { storiesState } from '../../../testing/stories-settings';
 import { summariesState } from '../../../testing/summaries-settings';
 import { AiFailure, ScopedAiFailure } from './ai-failure';
 import { AiSectionComponent } from './ai-section.component';
@@ -195,7 +194,6 @@ describe('AiSectionComponent', () => {
   });
 
   const flushReady = (): void => {
-    http.expectOne('/api/me/ai/stories').flush(storiesState());
     http.expectOne('/api/me/ai/summaries').flush(summariesState());
   };
 
@@ -1196,19 +1194,16 @@ describe('AiSectionComponent', () => {
     expect(details.querySelector('summary')?.textContent).toContain('Add a configuration');
   });
 
-  it('shows stories then summaries once a connection is ready, and no For You content', () => {
+  it('shows summaries and no Trending stories once a connection is ready', () => {
     const fixture = mount();
     ai.configs.set([aiConfig({ id: 1, active: true, ready: true })]);
     fixture.detectChanges();
     flushReady();
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    const html = element.innerHTML;
 
-    expect(html.indexOf('data-testid="story-titles"')).toBeGreaterThan(-1);
-    expect(html.indexOf('data-testid="story-titles"')).toBeLessThan(
-      html.indexOf('app-summaries-section'),
-    );
+    expect(element.querySelector('app-summaries-section')).not.toBeNull();
+    expect(element.querySelector('app-stories-section')).toBeNull();
     expect(element.querySelector('app-profile-section')).toBeNull();
     expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
     expect(element.querySelector('app-recommendation-run-history')).toBeNull();

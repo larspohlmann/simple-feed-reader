@@ -60,10 +60,10 @@ describe('PreferencesSectionComponent', () => {
 
     expect(toggleIds).toEqual([
       'scrape-fallback-toggle',
-      'trending-toggle',
       'confirm-mark-read-toggle',
       'list-autoplay-toggle',
     ]);
+    expect(element.querySelector('#trending-toggle')).toBeNull();
     expect(element.querySelector('#reading-focus-toggle')).toBeNull();
     expect(element.querySelector('#sidebar-counts-toggle')).toBeNull();
     expect(element.querySelector('app-sharing-settings')).not.toBeNull();
@@ -115,35 +115,6 @@ describe('PreferencesSectionComponent', () => {
     fixture.detectChanges();
 
     expect(preferences.scrapeFallbackEnabled()).toBe(true);
-  });
-
-  it('offers Trending, shown by default', () => {
-    const fixture = mount();
-    const element = fixture.nativeElement as HTMLElement;
-    const toggle = element.querySelector('#trending-toggle') as HTMLInputElement;
-
-    expect(element.textContent).toContain(en.settings.trendingHint);
-    expect(toggle.checked).toBe(true);
-  });
-
-  it('writes the Trending preference when toggled', () => {
-    const fixture = mount();
-    const write = jest.spyOn(TestBed.inject(PREFERENCES_WRITER), 'write');
-    const toggle = fixture.nativeElement.querySelector('#trending-toggle') as HTMLInputElement;
-
-    toggle.click();
-    fixture.detectChanges();
-
-    expect(preferences.trendingEnabled()).toBe(false);
-    expect(write).toHaveBeenCalledWith({ trendingEnabled: false });
-  });
-
-  it('surfaces a banner when the Trending write failed', () => {
-    const fixture = mount();
-    preferences.trendingSaveFailed.set(true);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain(en.settings.trendingSaveFailed);
   });
 
   it('surfaces a banner when the mark-read confirmation write failed', () => {

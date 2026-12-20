@@ -124,6 +124,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'trending',
+        title: sectionLabelKey('trending'),
+        loadComponent: () =>
+          import('./trending/trending-section.component').then(
+            (module) => module.TrendingSectionComponent,
+          ),
+      },
+      {
         path: 'your-stream',
         title: sectionLabelKey('your-stream'),
         loadComponent: () =>

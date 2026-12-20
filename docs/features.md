@@ -173,7 +173,7 @@ screenshots; the [gallery](screenshots.md) has more.
 - With an LLM connection, each story gets its own headline and a short
   synopsis; without one, its most representative headline stands.
 - Follow a story to keep it in the sidebar, hide one you don't care about, or
-  turn Trending off in Settings → Preferences.
+  turn Trending off in Settings → Trending.
 
 ## Your stream
 

@@ -54,7 +54,7 @@ describe('SETTINGS_SECTIONS', () => {
       'import',
       'send-to-reader',
     ]);
-    expect(pathsIn('recommendations')).toEqual(['your-stream', 'for-you']);
+    expect(pathsIn('recommendations')).toEqual(['trending', 'your-stream', 'for-you']);
     expect(pathsIn('configure')).toEqual(['offline', 'social', 'email', 'ai']);
     expect(pathsIn('info')).toEqual(['account', 'statistics', 'credits']);
   });

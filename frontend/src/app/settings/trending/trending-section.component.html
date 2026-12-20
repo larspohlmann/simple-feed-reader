@@ -1,0 +1,23 @@
+<app-settings-stack>
+  <app-settings-group icon="trending_up" [title]="'settings.trending' | transloco">
+    <app-settings-row
+      [title]="'settings.trending' | transloco"
+      [description]="'settings.trendingHint' | transloco"
+      labelFor="trending-toggle"
+    >
+      <app-toggle
+        inputId="trending-toggle"
+        [checked]="preferences.trendingEnabled()"
+        [label]="'settings.trending' | transloco"
+        (toggled)="preferences.setTrendingEnabled($event)"
+      />
+    </app-settings-row>
+    @if (preferences.trendingSaveFailed()) {
+      <app-error-banner class="state" [message]="'settings.trendingSaveFailed' | transloco" />
+    }
+  </app-settings-group>
+
+  @if (ai.activeReady()) {
+    <app-stories-section [connections]="ai.configs()" />
+  }
+</app-settings-stack>
