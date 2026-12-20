@@ -10,35 +10,31 @@ import {
   signal,
   untracked,
   viewChild,
-  viewChildren,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   CdkDrag,
   CdkDragDrop,
-  CdkDragHandle,
   CdkDropList,
   CdkDropListGroup,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
-import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { SectionHeadTemplateDirective, SectionHeadView } from './section-head-template.directive';
 import { SearchFieldComponent } from '../search-field/search-field.component';
 import { ScrollOutsideZoneDirective } from '../../scroll/scroll-outside-zone.directive';
 import { atTop } from '../../reader-gestures';
 import { SidebarFootComponent } from './sidebar-foot.component';
 import { SidebarFeedRowComponent } from './sidebar-feed-row.component';
-import { SidebarGroupRowComponent } from './sidebar-group-row.component';
+import { DropData, feedMove, isFeedDrag } from './sidebar-drops';
 import { SidebarFollowedStoriesComponent } from './sidebar-followed-stories.component';
 import { SidebarCollectionComponent } from './sidebar-collection.component';
 import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
 import { SidebarSocialSectionComponent } from './sidebar-social-section.component';
-import { SidebarSubtagBadgeComponent } from './sidebar-subtag-badge.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
-import { SidebarTagRowMenuComponent } from './sidebar-tag-row-menu.component';
+import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { SidebarTagsHeadMenuComponent } from './sidebar-tags-head-menu.component';
 import { SidebarViewsComponent } from './sidebar-views.component';
 import { TagNode, keepsSavedFirst, tagNodesById } from '../../state/subscription-derivations';
@@ -53,7 +49,7 @@ import {
 } from '../../query/query';
 import { selectionQueryParams } from '../../query/selection-params';
 import { FeedGroupName } from '../../../core/feed-group';
-import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../models';
+import { SavedSearchDto, SubscriptionDto } from '../../models';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
 import { FollowedStoryDto } from '../../trending/trending.models';
 import { isSubscriptionDrag } from '../../drag-payload';
@@ -62,34 +58,12 @@ import { LayoutService } from '../../layout.service';
 import { SidebarVisibilityService } from '../sidebar-visibility.service';
 import { focusCollapseButtonOnReturn } from '../show-sidebar-focus';
 import { ManageActions } from '../../feeds/manage/manage-actions.service';
-import { TagActions } from '../../feeds/manage/tag-actions.service';
 import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
 import { SidebarCountsService } from '../../../core/preferences/sidebar-counts.service';
 import { persistedToggle } from '../../../core/preferences/persisted-toggle';
 import { sameIds } from '../../../core/same-ids';
 import { TagsStore } from '../../state/tags.store';
-import { toggled } from '../../../core/toggled-set';
 import { injectOffline } from '../../../offline/connectivity.service';
-
-/** What a sidebar drop source or target represents: a tag, or the untagged bucket. */
-export type DropData = { kind: 'tag'; tag: TagDto } | { kind: 'untagged' };
-
-export interface TagBranchView {
-  readonly node: TagNode;
-  readonly open: boolean;
-  readonly depth: number;
-  readonly children: readonly TagBranchView[];
-}
-
-const tagIdOf = (data: DropData): number | null => (data.kind === 'tag' ? data.tag.id : null);
-
-/** A feed dragged from one list to another at a dropped position. A drop back
- *  onto the list it came from is a reorder, handled before this. */
-const feedMove = (source: DropData, target: DropData, position: number | null): MoveFeedToTag => ({
-  fromTagId: tagIdOf(source),
-  toTagId: tagIdOf(target),
-  position,
-});
 
 /** localStorage keys holding whether each sidebar section is collapsed.
  *  Namespaced under `sfr.*` like the other persisted UI preferences. */
@@ -101,23 +75,19 @@ const FEEDS_COLLAPSED_KEY = 'sfr.feeds.collapsed';
   imports: [
     RouterLink,
     IconComponent,
-    TagGlyphComponent,
     SectionHeadTemplateDirective,
     SearchFieldComponent,
     SidebarFootComponent,
     SidebarFeedRowComponent,
-    SidebarGroupRowComponent,
     SidebarCollectionComponent,
     SidebarFollowedStoriesComponent,
     SidebarSavedSearchesComponent,
     SidebarSocialSectionComponent,
-    SidebarSubtagBadgeComponent,
     TranslocoPipe,
     CdkDropListGroup,
     CdkDropList,
     CdkDrag,
-    CdkDragHandle,
-    SidebarTagRowMenuComponent,
+    SidebarTagTreeComponent,
     SidebarTagsHeadMenuComponent,
     SidebarViewsComponent,
     NgTemplateOutlet,
@@ -131,11 +101,6 @@ const FEEDS_COLLAPSED_KEY = 'sfr.feeds.collapsed';
 export class SidebarComponent {
   protected readonly selectionQueryParams = selectionQueryParams;
   protected readonly manage = inject(ManageActions);
-  private readonly tagActions = inject(TagActions);
-  protected readonly rows = inject(SidebarRowActions);
-  protected readonly tagSession = inject(TagDragSession);
-  private readonly tagList = viewChild<ElementRef<HTMLElement>>('tagList');
-  private readonly tagHeadRows = viewChildren<ElementRef<HTMLElement>>('tagHeadRow');
 
   readonly tagTree = input.required<TagNode[]>();
   private readonly tagNodeById = computed(() => tagNodesById(this.tagTree()));
@@ -172,7 +137,7 @@ export class SidebarComponent {
   readonly selection = input.required<Selection>();
   protected readonly activeGroup = computed(() => selectedGroupOf(this.selection()));
   protected readonly searchTerm = computed(() => searchTermOf(this.selection()));
-  protected readonly activeTagId = computed(() => selectedTagIdOf(this.selection()));
+  private readonly activeTagId = computed(() => selectedTagIdOf(this.selection()));
   protected readonly activeSavedSearchId = computed(() =>
     selectedSavedSearchIdOf(this.selection()),
   );
@@ -194,8 +159,7 @@ export class SidebarComponent {
    *  flips `includeInDigest`. */
   readonly toggleDigest = output<SavedSearchDto>();
 
-  /** Feed lists accept only feed drags. */
-  readonly isFeedDrag = (drag: CdkDrag): boolean => isSubscriptionDrag(drag.data);
+  readonly isFeedDrag = isFeedDrag;
 
   readonly isSavedArticlesFeed = isSavedArticlesFeed;
 
@@ -225,16 +189,6 @@ export class SidebarComponent {
     if (!this.screen.isCoarse()) untracked(() => this.organising.set(false));
   });
   readonly expanded = signal<ReadonlySet<number>>(new Set());
-
-  readonly tagGroups = computed<TagBranchView[]>(() => {
-    const expanded = this.expanded();
-    const branch = (node: TagNode, depth: number): TagBranchView => {
-      const open = expanded.has(node.tag.id);
-      const children = open ? node.children.map((child) => branch(child, depth + 1)) : [];
-      return { node, open, depth, children };
-    };
-    return this.tagTree().map((root) => branch(root, 0));
-  });
 
   /** Unlike the in-memory Saved-searches and per-tag toggles, the Tags section persists across reloads. */
   private readonly tagsSection = persistedToggle(() => TAGS_COLLAPSED_KEY);
@@ -287,8 +241,6 @@ export class SidebarComponent {
   protected readonly feedsSectionShown = computed(
     () => this.untagged().length > 0 || this.dragging() || this.organising(),
   );
-  /** Key of the drop target currently under the pointer, for the hover outline. */
-  readonly dropHover = signal<string | null>(null);
   /** Hold-to-drag on touch so a normal swipe still scrolls the sidebar. Desktop
    *  keeps the long-press guard; while organising, drags start from the explicit
    *  handle so no guard is needed. */
@@ -299,8 +251,6 @@ export class SidebarComponent {
 
   /** Stable drop-target for the untagged bucket. */
   readonly untaggedDrop: DropData = { kind: 'untagged' };
-  /** Typed drop-target for a tag (a template literal wouldn't narrow to DropData). */
-  readonly tagDrop = (tag: TagDto): DropData => ({ kind: 'tag', tag });
 
   onFeedDragStart(): void {
     this.dragging.set(true);
@@ -308,45 +258,11 @@ export class SidebarComponent {
 
   onDragEnd(): void {
     this.dragging.set(false);
-    this.dropHover.set(null);
-  }
-
-  startTagDrag(tag: TagDto): void {
-    const list = this.tagList()?.nativeElement;
-    if (list === undefined) return;
-    const headers = this.tagHeadRows().map(({ nativeElement }) => ({
-      tagId: Number(nativeElement.dataset['tagId']),
-      element: nativeElement,
-    }));
-    this.tagSession.start(tag, { headers, listEnd: list, origin: list });
-  }
-
-  moveTagDrag(clientY: number): void {
-    this.tagSession.move(clientY);
-  }
-
-  endTagDrag(): void {
-    const ended = this.tagSession.end();
-    if (ended === null) return;
-    this.tagActions.moveTag(ended.tag, ended.drop);
-    const parentId = ended.drop.parentId;
-    if (parentId !== null) this.expanded.update((open) => new Set(open).add(parentId));
-  }
-
-  onTagHeadDrop(event: CdkDragDrop<DropData>): void {
-    this.dropHover.set(null);
-    if (!isSubscriptionDrag(event.item.data)) return;
-    // A tag header shows no feed list, so a feed dropped on it appends.
-    this.manage.moveFeedToTag(
-      event.item.data,
-      feedMove(event.previousContainer.data, event.container.data, null),
-    );
   }
 
   /** A drop on a feed list: reorder within it (same list) or move the feed's
    *  tags (from another list). */
   onDrop(event: CdkDragDrop<DropData>): void {
-    this.dropHover.set(null);
     const target = event.container.data;
 
     if (event.previousContainer === event.container) {
@@ -371,9 +287,5 @@ export class SidebarComponent {
         feedMove(event.previousContainer.data, target, event.currentIndex),
       );
     }
-  }
-
-  toggle(tagId: number): void {
-    this.expanded.update((set) => toggled(set, tagId));
   }
 }

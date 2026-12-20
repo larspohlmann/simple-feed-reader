@@ -13,7 +13,9 @@ import { SidebarCountsService } from '../../../core/preferences/sidebar-counts.s
 import { RefreshService } from '../../state/refresh.service';
 import { RecommendationsService } from '../../state/recommendations.service';
 import { CdkDrag, CdkDragDrop } from '@angular/cdk/drag-drop';
-import { DropData, SidebarComponent } from './sidebar.component';
+import { SidebarComponent } from './sidebar.component';
+import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
+import { DropData } from './sidebar-drops';
 import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { TagNode, countDescendants, flattenTagTree } from '../../state/subscription-derivations';
@@ -146,6 +148,9 @@ const savedSearchesOf = (
   fixture: ComponentFixture<SidebarComponent>,
 ): SidebarSavedSearchesComponent =>
   fixture.debugElement.query(By.directive(SidebarSavedSearchesComponent)).componentInstance;
+
+const treeOf = (fixture: ComponentFixture<SidebarComponent>): SidebarTagTreeComponent =>
+  fixture.debugElement.query(By.directive(SidebarTagTreeComponent)).componentInstance;
 
 function inputDefaults() {
   return {
@@ -298,6 +303,76 @@ describe('SidebarComponent', () => {
       fixture.detectChanges();
 
       expect(host.classList).toContain('sidebar-no-counts');
+    });
+  });
+
+  describe('the tag tree (#3116)', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    const treeTag = (id: number): TagNode => ({
+      ...tagNodeFixture,
+      tag: { ...tagNodeFixture.tag, id },
+    });
+
+    it("renders the tree as the Tags card's .tags list", () => {
+      const fixture = mount({ tagTree: [treeTag(10)] });
+      expect(
+        fixture.nativeElement.querySelector('.card > app-sidebar-tag-tree.tags'),
+      ).not.toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('.tags .taghead').length).toBe(1);
+    });
+
+    it('hands a feed dropped in a tag list to the sidebar', () => {
+      const fixture = mount({ tagTree: [treeTag(10)] });
+      const container = { data: { kind: 'tag', tag: treeTag(10).tag } };
+      const event = {
+        previousContainer: container,
+        container,
+        previousIndex: 0,
+        currentIndex: 2,
+        item: { data: null },
+      } as unknown as CdkDragDrop<DropData>;
+      treeOf(fixture).feedDropped.emit(event);
+      expect(manageActions.reorderTagFeeds).toHaveBeenCalledWith(10, [1]);
+    });
+
+    it('shows the Feeds drop target while a feed drags out of a tag', () => {
+      const fixture = mount({ tagTree: [treeTag(10)] });
+      expect(fixture.nativeElement.querySelector('.feedlist .dropzone-hint')).toBeNull();
+
+      treeOf(fixture).feedDragStarted.emit();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.dragging()).toBe(true);
+      expect(fixture.nativeElement.querySelector('.feedlist .dropzone-hint')).not.toBeNull();
+
+      treeOf(fixture).feedDragEnded.emit();
+      expect(fixture.componentInstance.dragging()).toBe(false);
+    });
+
+    it('keeps open tags across collapsing the Tags section', () => {
+      const fixture = mount({ tagTree: [{ ...treeTag(10), children: [treeTag(11)] }] });
+      treeOf(fixture).toggle(10);
+      fixture.detectChanges();
+
+      clickSectionChevron(fixture, '.tags-head');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-sidebar-tag-tree')).toBeNull();
+      clickSectionChevron(fixture, '.tags-head');
+      fixture.detectChanges();
+
+      expect([...fixture.componentInstance.expanded()]).toEqual([10]);
+      expect(fixture.nativeElement.querySelector('.tag-child')).not.toBeNull();
+    });
+
+    it('lays the Organise tag row out with handle, glyph, name, dots and chevron', () => {
+      const fixture = mount({ tagTree: [treeTag(10)], coarse: true, organising: true });
+      const row = fixture.nativeElement.querySelector('.tags .tag') as HTMLElement;
+      expect(
+        [...row.children].map((child) =>
+          [...child.classList].find((name) => !name.startsWith('cdk-')),
+        ),
+      ).toEqual(['handle', 'rowbody', 'dots', 'chevzone']);
     });
   });
 
@@ -964,12 +1039,12 @@ describe('SidebarComponent', () => {
 
     it('appends when a feed is dropped on a tag header', () => {
       const subscription = withTags(sub(1), [tag(3)]);
-      const fixture = mount();
+      const fixture = mount({ tagTree: [tagNodeFixture] });
       const spy = jest.fn();
       manageActions.moveFeedToTag.mockImplementation((sub: SubscriptionDto, move: MoveFeedToTag) =>
         spy({ sub, ...move }),
       );
-      fixture.componentInstance.onTagHeadDrop(drop(subscription, onTag(7), { source: onTag(3) }));
+      treeOf(fixture).onTagHeadDrop(drop(subscription, onTag(7), { source: onTag(3) }));
       expect(spy).toHaveBeenCalledWith({
         sub: subscription,
         fromTagId: 3,
@@ -1028,7 +1103,7 @@ describe('SidebarComponent', () => {
         spy({ sub, ...move }),
       );
       const subscription = sub(1);
-      fixture.componentInstance.onTagHeadDrop({
+      treeOf(fixture).onTagHeadDrop({
         previousContainer: { data: { kind: 'untagged' } },
         container: { data: { kind: 'tag', tag: tagNode(10).tag } },
         item: { data: subscription },
@@ -1089,7 +1164,7 @@ describe('SidebarComponent', () => {
         const fixture = mount({ tagTree: tree() });
         expect(heads(fixture).map((head) => head.name)).toEqual(['t10', 't20']);
 
-        fixture.componentInstance.toggle(10);
+        treeOf(fixture).toggle(10);
         fixture.detectChanges();
 
         expect(heads(fixture)).toEqual([
@@ -1104,8 +1179,8 @@ describe('SidebarComponent', () => {
         const fixture = mount({
           tagTree: [{ ...parentNode(10, [tagNode(11, [sub(2)], 10)]), subscriptions: [sub(1)] }],
         });
-        fixture.componentInstance.toggle(10);
-        fixture.componentInstance.toggle(11);
+        treeOf(fixture).toggle(10);
+        treeOf(fixture).toggle(11);
         fixture.detectChanges();
 
         const group = (fixture.nativeElement as HTMLElement).querySelector('.tags > .tag-group')!;
@@ -1124,9 +1199,9 @@ describe('SidebarComponent', () => {
             ]),
           ],
         });
-        fixture.componentInstance.toggle(10);
-        fixture.componentInstance.toggle(11);
-        fixture.componentInstance.toggle(12);
+        treeOf(fixture).toggle(10);
+        treeOf(fixture).toggle(11);
+        treeOf(fixture).toggle(12);
         fixture.detectChanges();
 
         const childBox = (fixture.nativeElement as HTMLElement).querySelector(
@@ -1145,7 +1220,7 @@ describe('SidebarComponent', () => {
         const fixture = mount({
           tagTree: [parentNode(10, [parentNode(11, [tagNode(12, [], 11)]), tagNode(13, [], 10)])],
         });
-        fixture.componentInstance.toggle(10);
+        treeOf(fixture).toggle(10);
         fixture.detectChanges();
 
         const pills = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.taghead')].map(
@@ -1165,18 +1240,18 @@ describe('SidebarComponent', () => {
         const fixture = mount({
           tagTree: [parentNode(10, [parentNode(11, [tagNode(12, [], 11)])])],
         });
-        fixture.componentInstance.toggle(10);
+        treeOf(fixture).toggle(10);
         fixture.detectChanges();
         expect(heads(fixture).map((head) => head.name)).toEqual(['t10', 't11']);
 
-        fixture.componentInstance.toggle(11);
+        treeOf(fixture).toggle(11);
         fixture.detectChanges();
         expect(heads(fixture).map((head) => head.name)).toEqual(['t10', 't11', 't12']);
       });
 
       it('shows a closed child as a box with its head only', () => {
         const fixture = mount({ tagTree: [parentNode(10, [tagNode(11, [sub(2)], 10)])] });
-        fixture.componentInstance.toggle(10);
+        treeOf(fixture).toggle(10);
         fixture.detectChanges();
 
         const box = (fixture.nativeElement as HTMLElement).querySelector('.tag-child')!;
@@ -1195,8 +1270,8 @@ describe('SidebarComponent', () => {
         const fixture = mount({
           tagTree: [{ ...parentNode(10, [tagNode(11, [sub(2)], 10)]), subscriptions: [sub(1)] }],
         });
-        fixture.componentInstance.toggle(10);
-        fixture.componentInstance.toggle(11);
+        treeOf(fixture).toggle(10);
+        treeOf(fixture).toggle(11);
         fixture.detectChanges();
         const element = fixture.nativeElement as HTMLElement;
 
@@ -1471,7 +1546,7 @@ describe('SidebarComponent', () => {
 
     it('keeps a parent collapsed by hand while the list stays open', () => {
       const fixture = mount({ tagTree: tree(), selection: tagSelection(3) });
-      fixture.componentInstance.toggle(1);
+      treeOf(fixture).toggle(1);
       fixture.detectChanges();
 
       TestBed.inject(TagsStore).tags.set(flattenTagTree(tree()).map((node) => node.tag));
@@ -1532,8 +1607,8 @@ describe('SidebarComponent', () => {
     }
 
     function dragTo(fixture: ComponentFixture<SidebarComponent>, dragged: TagDto, y: number): void {
-      fixture.componentInstance.startTagDrag(dragged);
-      fixture.componentInstance.moveTagDrag(y);
+      treeOf(fixture).startTagDrag(dragged);
+      treeOf(fixture).moveTagDrag(y);
       fixture.detectChanges();
     }
 
@@ -1543,7 +1618,7 @@ describe('SidebarComponent', () => {
       dragTo(fixture, second, 20);
       expect(fixture.debugElement.query(By.css('.taghead.drop-active'))).not.toBeNull();
 
-      fixture.componentInstance.endTagDrag();
+      treeOf(fixture).endTagDrag();
 
       expect(tagActions.moveTag).toHaveBeenCalledWith(second, {
         parentId: 1,
@@ -1569,7 +1644,7 @@ describe('SidebarComponent', () => {
       const nested = child(21, 2, 0);
       const fixture = mountTree([node(first), node(second, [node(nested)])], [2]);
       dragTo(fixture, nested, 2);
-      fixture.componentInstance.endTagDrag();
+      treeOf(fixture).endTagDrag();
       expect(tagActions.moveTag).toHaveBeenCalledWith(
         nested,
         expect.objectContaining({ parentId: null, order: [21, 1, 2] }),
@@ -1581,7 +1656,7 @@ describe('SidebarComponent', () => {
       const nested = child(11, 1, 0);
       const fixture = mountTree([node(parent, [node(nested)]), node(other), node(dragged)], [1]);
       dragTo(fixture, dragged, 38);
-      fixture.componentInstance.endTagDrag();
+      treeOf(fixture).endTagDrag();
       expect(tagActions.moveTag).toHaveBeenCalledWith(
         dragged,
         expect.objectContaining({ parentId: 1, order: [2, 11] }),
@@ -1592,7 +1667,7 @@ describe('SidebarComponent', () => {
       const [first, second] = [root(1, 0), root(2, 1)];
       const fixture = mountTree([node(first), node(second)]);
       dragTo(fixture, first, 2);
-      fixture.componentInstance.endTagDrag();
+      treeOf(fixture).endTagDrag();
       expect(tagActions.moveTag).not.toHaveBeenCalled();
     });
 
