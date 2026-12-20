@@ -194,7 +194,7 @@ screenshots; the [gallery](screenshots.md) has more.
   every unread article: one yes/no judgement per article, ranked by
   probability, built on your reading profile.
 - The reading profile is built by an LLM connection of your choice in
-  Settings → AI, by hand or on its own schedule.
+  Settings → For You, by hand or on its own schedule.
 - A free-text guidance prompt steers the picks (topics to prefer or avoid);
   runs start manually or on a schedule.
 - Runs execute on the server: close the tab and come back later, stop a run,

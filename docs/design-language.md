@@ -2903,18 +2903,18 @@ does not compile. So publisher FAQs are bare `<details>` that the FAQ pass (`rea
 Compose the `shared/settings/` primitives; do not restyle the look (see
 [§3 Settings](#settings-541)).
 
-0. **Name its menu group** in `SETTINGS_SECTIONS` (`settings-sections.ts`): `feeds`,
+1. **Name its menu group** in `SETTINGS_SECTIONS` (`settings-sections.ts`): `feeds`,
    `recommendations`, `configure`, `info` or `admin`. `pinned` is only Preferences and
    Organise.
-1. **One `<app-settings-group>` per concern** — an icon, a title, an optional
+2. **One `<app-settings-group>` per concern** — an icon, a title, an optional
    caption, and the rows inside it.
-2. **One `<app-settings-row>` per control**, with the control projected on the
+3. **One `<app-settings-row>` per control**, with the control projected on the
    right. Add an `<app-info-tip rowTitleTip>` for help on the title.
-3. **`<app-disclosure appearance="drill-in">`** for an advanced or Expert
+4. **`<app-disclosure appearance="drill-in">`** for an advanced or Expert
    grouping that expands in place inside the group.
-4. **`<app-settings-save-bar>`** for the typed fields (text, number). Toggles
+5. **`<app-settings-save-bar>`** for the typed fields (text, number). Toggles
    and selects save on change instead — confirm those with the global toast.
-5. **Extend `DraftSettingsService`** (`shared/settings/draft-settings.service.ts`)
+6. **Extend `DraftSettingsService`** (`shared/settings/draft-settings.service.ts`)
    for the section's service: it owns `state`/`busy`/`failure`/`saved`, the
    typed-field `draft` with `dirty` and `pending()`, `load()`, `saveInstant()`
    for the on-change controls and `save()` for the bar. A subclass names its

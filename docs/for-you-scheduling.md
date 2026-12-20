@@ -1,11 +1,11 @@
 # Scheduling "For You" generation
 
 Each account can have its "For You" recommendations generated on a schedule.
-The cadence lives in **Settings → AI → Recommendations → Auto-generate**: *only
+The cadence lives in **Settings → For You → Auto-generate**: *only
 manually* (default), or every 1, 3, 6, 12, or 24 hours. A run is due when the
 account's newest run is at least one interval old.
 
-The interest profile has its own schedule in **Settings → AI**: *only
+The interest profile has its own schedule in **Settings → For You**: *only
 manually*, or every 6, 12 or 24 hours, every 2 days or weekly. A profile run is
 due one interval after the account's newest profile run, whatever its outcome,
 and a due account without a connection that can build the profile is skipped.

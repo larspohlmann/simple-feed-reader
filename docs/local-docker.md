@@ -82,7 +82,7 @@ docker compose exec php bin/console app:search:reindex
 > [recommendations-runs.md](recommendations-runs.md)), so the app stays fully
 > usable without it. That graceful
 > degradation is also why a stopped worker is easy to miss: the app keeps
-> working, and only a note in Settings → AI → Recommendations says that no
+> working, and only a note in Settings → For You says that no
 > background worker is running.
 >
 > **Check that it is actually sweeping**, not merely up:
