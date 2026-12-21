@@ -2413,7 +2413,7 @@
       "retry": "Reintentar",
       "problem": {
         "summaries_unavailable": "Los resúmenes están desactivados, o ninguna conexión puede escribirlos.",
-        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en Ajustes → Resúmenes de artículos.",
+        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en Configuración → Resúmenes de artículos.",
         "summary_in_progress": "Este resumen ya se está escribiendo. Vuelve a intentarlo en un momento.",
         "summary_source_too_short": "El artículo es demasiado corto para resumirlo.",
         "summary_empty": "El modelo no escribió ningún resumen.",

@@ -88,6 +88,7 @@ describe('TrendingSectionComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-stories-section')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.needs-connection')).toBeNull();
     http.expectNone('/api/me/ai/stories');
 
     configs.set([aiConfig({ id: 1, active: true, ready: true })]);
