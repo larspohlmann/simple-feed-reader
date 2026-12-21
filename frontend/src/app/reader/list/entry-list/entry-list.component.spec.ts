@@ -770,8 +770,7 @@ describe('EntryListComponent', () => {
   // the list a reader lands in is recognisably the tag they clicked.
   describe('the tag heading', () => {
     const tag = { id: 4, name: 'Wissenschaft', color: '#c2410c', icon: 'science', position: 0 };
-    // The same colour as the DOM reports it back: a style binding is normalised.
-    const TAG_RGB = 'rgb(194, 65, 12)';
+    const TAG_TINT = 'var(--glyph-tint, #c2410c)';
 
     it('shows the tag glyph in the tag colour beside the name', () => {
       const element = mount({ title: tag.name, titleTag: tag }).nativeElement as HTMLElement;
@@ -780,7 +779,7 @@ describe('EntryListComponent', () => {
 
       const icon = heading.querySelector<HTMLElement>('app-tag-glyph app-icon')!;
       expect(icon.textContent!.trim()).toBe('science');
-      expect(icon.style.color).toBe(TAG_RGB);
+      expect(icon.style.color).toBe(TAG_TINT);
     });
 
     it('falls back to the colour dot for a tag with no glyph of its own', () => {
@@ -789,7 +788,7 @@ describe('EntryListComponent', () => {
       const heading = element.querySelector('.list-header h2')!;
       expect(heading.querySelector('app-tag-glyph app-icon')).toBeNull();
       expect(heading.querySelector<HTMLElement>('app-tag-glyph .dot')!.style.background).toBe(
-        TAG_RGB,
+        TAG_TINT,
       );
     });
 

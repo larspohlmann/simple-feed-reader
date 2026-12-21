@@ -13,6 +13,9 @@
   @case ('hero') {
     <app-entry-hero [entry]="card.entry" [tags]="tagsFor(card.entry.subscriptionId)" />
   }
+  @case ('backdrop') {
+    <app-entry-backdrop [entry]="card.entry" [tags]="tagsFor(card.entry.subscriptionId)" />
+  }
   @case ('thread') {
     <app-entry-thread [entry]="card.entry" [tags]="tagsFor(card.entry.subscriptionId)" />
   }

@@ -186,7 +186,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       dot: nav.querySelector('.dot') !== null,
     }));
     expect(glyphs.map((glyph) => glyph.icon)).toEqual(['restaurant', 'label', 'label_off']);
-    expect(glyphs[0].color).toBe('rgb(255, 136, 0)');
+    expect(glyphs[0].color).toBe('var(--glyph-tint, #ff8800)');
     expect(glyphs[1].color).toBe('');
     expect(glyphs[1].dot).toBe(false);
   });

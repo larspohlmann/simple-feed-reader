@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { SubscriptionTagDto } from '../../models';
 import { BlockCard, MagazineBlock } from './magazine-block';
 import { EntryHeroComponent } from './blocks/entry-hero/entry-hero.component';
+import { EntryBackdropComponent } from './blocks/entry-backdrop/entry-backdrop.component';
 import { EntryCompactComponent } from './blocks/entry-compact/entry-compact.component';
 import { EntrySplitComponent } from './blocks/entry-split/entry-split.component';
 import { EntryWideComponent } from './blocks/entry-wide/entry-wide.component';
@@ -27,6 +28,7 @@ export const NO_TAGS: SubscriptionTagDto[] = [];
   selector: 'app-magazine-block',
   imports: [
     EntryHeroComponent,
+    EntryBackdropComponent,
     EntryCompactComponent,
     EntrySplitComponent,
     EntryWideComponent,

@@ -43,7 +43,7 @@ describe('LabelGlyphComponent', () => {
     fixture.detectChanges();
 
     expect(icon(fixture.nativeElement).textContent?.trim()).toBe('label');
-    expect(icon(fixture.nativeElement).style.color).toBe('rgb(255, 136, 0)');
+    expect(icon(fixture.nativeElement).style.color).toBe('var(--glyph-tint, #ff8800)');
     expect(fixture.nativeElement.querySelector('.dot')).toBeNull();
   });
 });

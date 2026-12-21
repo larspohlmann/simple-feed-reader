@@ -26,7 +26,7 @@ const NARROWEST_PORTRAIT = 9 / 16;
 
 /** The shown picture's width / height: the server's when the file letterboxes it, else the
  *  declared dimensions; null when unknown. */
-function coverAspectRatio(entry: EntryDto): number | null {
+export function coverAspectRatio(entry: EntryDto): number | null {
   if (entry.imageAspectRatio != null) return entry.imageAspectRatio;
   return entry.imageWidth && entry.imageHeight ? entry.imageWidth / entry.imageHeight : null;
 }

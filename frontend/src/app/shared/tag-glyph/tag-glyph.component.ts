@@ -29,7 +29,7 @@ export class TagGlyphComponent {
   readonly size = input<IconSize>('md');
 
   protected tint(): string {
-    return this.color() ?? 'var(--text-muted)';
+    return `var(--glyph-tint, ${this.color() ?? 'var(--text-muted)'})`;
   }
 
   protected box(): string {

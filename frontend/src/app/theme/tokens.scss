@@ -90,6 +90,7 @@
   --read-heading-weight: 650;
   --app-name-weight: 700;
   --app-name-size: 1.2em;
+  --photo-ink: rgb(30 25 21);
 }
 
 @include brightness.theme-steps('light', graphite.$light);
@@ -183,6 +184,7 @@
   --media-scrim: rgb(0 0 0 / 55%);
   --lightbox-scrim: rgb(0 0 0 / 92%);
   --media-scrim-strong: rgb(0 0 0 / 80%);
+  --photo-ink: rgb(21 28 27);
   --on-media-scrim: rgb(255 255 255 / 92%);
 
   /* Row density, two named steps: every list/rail/picker row derives its
