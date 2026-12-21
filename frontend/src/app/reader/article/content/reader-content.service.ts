@@ -51,7 +51,6 @@ export class ReaderContentService {
     );
   }
 
-  /** Gives the entry saved from a link page that page's text, unless it has one. */
   handToEntry(target: SignedUrl, entryId: number): Observable<void> {
     return from(this.copyToEntry(target, entryId)).pipe(
       timeout({ first: ReaderContentService.CACHE_WAIT_MS, with: () => of(undefined) }),

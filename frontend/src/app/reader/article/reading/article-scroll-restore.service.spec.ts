@@ -38,25 +38,10 @@ describe('ArticleScrollRestore', () => {
     restore.remember(120);
     expect(saveArticle).toHaveBeenCalledWith('entry:7', 120);
   });
-});
 
-describe('ArticleScrollRestore releasing the seat', () => {
-  it.each(['wheel', 'touchstart'])('releases the connected layer on %s (#3139)', (type) => {
-    const host = document.createElement('div');
-    const page = new StubArticlePageSource();
-    page.key.set('entry:7');
-    TestBed.configureTestingModule({
-      providers: [
-        ArticleScrollRestore,
-        { provide: ElementRef, useValue: new ElementRef(host) },
-        { provide: ListScrollMemory, useValue: { readArticle: () => 400, saveArticle: jest.fn() } },
-        { provide: ARTICLE_PAGE_SOURCE, useValue: page },
-      ],
-    });
-    const restore = TestBed.inject(ArticleScrollRestore);
+  it.each(['wheel', 'touchstart'])('releases the seat of its layer on %s (#3139)', (type) => {
     const releaseSeat = jest.fn();
     restore.connect(signal({ scroller: signal(undefined), seatAt: jest.fn(), releaseSeat }));
-    TestBed.tick();
 
     host.dispatchEvent(new Event(type));
 

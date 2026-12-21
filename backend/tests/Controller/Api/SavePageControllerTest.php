@@ -351,11 +351,10 @@ final class SavePageControllerTest extends ApiTestCase
 
     private function requestOpen(User $reader): void
     {
-        $this->postJsonBody(
+        $this->postToReader(
             $this->client,
-            '/api/reader',
-            ['url' => self::URL, 'token' => $this->userTokenFor($reader, self::URL)],
             $this->bearerFor($reader),
+            ['url' => self::URL, 'token' => $this->userTokenFor($reader, self::URL)],
         );
         self::assertResponseIsSuccessful();
     }

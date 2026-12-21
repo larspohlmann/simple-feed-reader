@@ -39,8 +39,6 @@ final class CachedLinkArticleReaderTest extends DbTestCase
 
         self::assertSame(1, $this->inner->reads);
         self::assertEquals($opened, $recent);
-        self::assertEquals($opened->publishedAt, $recent->publishedAt);
-        self::assertEquals($opened->preview, $recent->preview);
     }
 
     public function testOpeningAlwaysReadsThePage(): void

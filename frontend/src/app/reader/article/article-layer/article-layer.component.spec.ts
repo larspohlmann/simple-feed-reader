@@ -326,13 +326,23 @@ describe('ArticleLayerComponent', () => {
     expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
   });
 
+  it('retracts the toolbar on the next page after a seat (#3139)', () => {
+    goFullscreen();
+    layerOf().seatAt(400);
+
+    fixture.componentInstance.page.set('entry:2');
+    fixture.detectChanges();
+    scrollTo(400);
+
+    expect(element.querySelector('.bar')!.classList).toContain('hidden');
+  });
+
   it('jumps to the top and lands focus on the heading it is given', () => {
     const springJump = spyOnSpringJump();
     const heading = document.createElement('h1');
     heading.tabIndex = -1;
     document.body.appendChild(heading);
-    const layer = fixture.debugElement.query(By.directive(ArticleLayerComponent))
-      .componentInstance as ArticleLayerComponent;
+    const layer = layerOf();
 
     layer.scrollToTop(heading);
 

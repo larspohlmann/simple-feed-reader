@@ -215,9 +215,6 @@ describe('PageArticleSwap', () => {
     });
 
     it('says why a saved article could not be opened', () => {
-      const handed = new Subject<void>();
-      handToEntry.mockReturnValue(handed);
-
       swap.save(LINK, 'kept');
       saved.next({ entryId: 12 });
       held.error(REFUSED);

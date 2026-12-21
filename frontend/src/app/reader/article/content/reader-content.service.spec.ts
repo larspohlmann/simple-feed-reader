@@ -310,7 +310,7 @@ describe('ReaderContentService', () => {
       cacheGet.mockImplementation((key: string | number) => Promise.resolve(answers[key] ?? null));
     }
 
-    it('hands a link page’s text to the entry saved from it', async () => {
+    it('stores the text under the entry', async () => {
       answerCache({ [LINK_KEY]: ARTICLE });
 
       await firstValueFrom(TestBed.inject(ReaderContentService).handToEntry(LINK, 12));
