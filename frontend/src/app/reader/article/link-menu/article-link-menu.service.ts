@@ -1,7 +1,7 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { injectOffline } from '../../../offline/connectivity.service';
 import { ActionSheetAction } from '../../../shared/action-sheet/action-sheet.component';
@@ -11,7 +11,10 @@ import { CopyConfirmation } from '../../../shared/toast/copy-confirmation.servic
 import { ToastService } from '../../../shared/toast/toast.service';
 import { hostOf } from '../../../shared/url-host';
 import { UrlOpener } from '../../shell/url-opener.service';
+import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
+import { originalHrefOf } from '../decorators/own-instance-body-links';
 import { SHARE_GLYPH } from '../share/share-targets';
+import { leadsToReadablePage } from './inline-link';
 
 /** What an article page offers for the links in its text and comments, once the user has asked for it. */
 @Injectable()
@@ -23,22 +26,30 @@ export class ArticleLinkMenu {
   private readonly i18n = inject(TranslocoService);
   private readonly offline = injectOffline();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly page = inject(ARTICLE_PAGE_SOURCE);
   private readonly openingState = signal(false);
+  private request = Subscription.EMPTY;
 
   readonly enabled = inject(PreferencesService).articleLinkMenu;
   readonly opening = this.openingState.asReadonly();
 
+  constructor() {
+    effect(() => {
+      this.page.key();
+      untracked(() => this.request.unsubscribe());
+    });
+  }
+
   openSheet(link: HTMLAnchorElement): void {
-    const url = link.href;
     this.sheet
-      .open({ title: hostOf(new URL(url)), actions: this.sheetActions() })
-      .subscribe((choice) => this.choose(choice, url));
+      .open({ title: hostOf(new URL(originalHrefOf(link))), actions: this.sheetActions(link) })
+      .subscribe((choice) => this.choose(choice, link));
   }
 
   openInReader(url: string): void {
     if (this.opening()) return;
     this.openingState.set(true);
-    this.opener
+    this.request = this.opener
       .openFromArticle(url)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -47,11 +58,11 @@ export class ArticleLinkMenu {
       .subscribe();
   }
 
-  private sheetActions(): ActionSheetAction[] {
+  private sheetActions(link: HTMLAnchorElement): ActionSheetAction[] {
     return [
-      ...(this.offline()
-        ? []
-        : [this.sheetAction('reader', 'reader.openInReader', 'chrome_reader_mode')]),
+      ...(!this.offline() && leadsToReadablePage(link)
+        ? [this.sheetAction('reader', 'reader.openInReader', 'chrome_reader_mode')]
+        : []),
       this.sheetAction('original', 'reader.openOriginal', 'open_in_new'),
       this.sheetAction('copy', 'reader.share.copyLink', 'link'),
       ...(typeof navigator.share === 'function'
@@ -65,9 +76,10 @@ export class ArticleLinkMenu {
   }
 
   /** Runs inside the sheet's answer, so Safari still sees the tap that share needs. */
-  private choose(choice: string | undefined, url: string): void {
+  private choose(choice: string | undefined, link: HTMLAnchorElement): void {
+    const url = originalHrefOf(link);
     if (choice === 'reader') this.openInReader(url);
-    if (choice === 'original') openExternal(url);
+    if (choice === 'original') openExternal(link.href);
     if (choice === 'copy') this.copy(url);
     if (choice === 'share') this.shareThroughSystem(url);
   }

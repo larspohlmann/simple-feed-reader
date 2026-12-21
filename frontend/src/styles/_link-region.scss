@@ -1,10 +1,13 @@
+// The links that `findInlineLink` gives a sheet; every other link keeps the phone's own menu.
+$held-link: "a:is([href^='http:' i], [href^='https:' i]):not(:has(img), .reader-island *)";
+
 @media (pointer: coarse) {
-  .link-region a[href] {
+  .link-region #{$held-link} {
     -webkit-touch-callout: none;
     -webkit-user-drag: none;
   }
 
-  .link-region:not(.selecting) a[href] {
+  .link-region:not(.selecting) #{$held-link} {
     user-select: none;
   }
 }

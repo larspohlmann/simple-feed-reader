@@ -62,7 +62,7 @@ export class LinkHold {
   private followPress(): AbortController {
     const listeners = new AbortController();
     const options = { signal: listeners.signal, capture: true };
-    this.document.addEventListener('pointerdown', () => this.giveUp(), options);
+    this.document.addEventListener('pointerdown', (event) => this.onNextPointer(event), options);
     this.document.addEventListener('pointermove', (event) => this.onMove(event), options);
     this.document.addEventListener('pointerup', (event) => this.onLift(event), options);
     this.document.addEventListener('pointercancel', (event) => this.onLift(event), options);
@@ -73,9 +73,21 @@ export class LinkHold {
 
   private hold(link: HTMLAnchorElement): void {
     if (this.press === null) return;
+    if (!link.isConnected) {
+      this.endPress();
+      return;
+    }
     this.press.held = true;
     this.blockSelection();
     this.onHeld(link);
+  }
+
+  /** A lift is lost when the page replaces the held link; the next touch proves the finger is gone. */
+  private onNextPointer({ isPrimary }: PointerEvent): void {
+    this.giveUp();
+    if (this.press === null || !isPrimary) return;
+    this.endPress();
+    this.allowSelection();
   }
 
   private onMove({ clientX, clientY }: PointerEvent): void {

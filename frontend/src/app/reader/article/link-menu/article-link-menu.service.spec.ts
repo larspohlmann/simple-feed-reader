@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
+import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
@@ -12,6 +13,8 @@ import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { CopyConfirmation } from '../../../shared/toast/copy-confirmation.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { UrlOpener } from '../../shell/url-opener.service';
+import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
+import { rewriteLinks } from '../decorators/own-instance-body-links';
 import { SHARE_GLYPH } from '../share/share-targets';
 import { ArticleLinkMenu } from './article-link-menu.service';
 
@@ -26,10 +29,12 @@ describe('ArticleLinkMenu', () => {
   const copies = { copy: jest.fn() };
   const toast = { show: jest.fn() };
   let menu: ArticleLinkMenu;
+  let page: StubArticlePageSource;
 
   beforeEach(() => {
     jest.resetAllMocks();
     offline.set(false);
+    page = new StubArticlePageSource();
     chosen = new Subject();
     opened = new Subject();
     sheet.open.mockReturnValue(chosen);
@@ -39,6 +44,7 @@ describe('ArticleLinkMenu', () => {
       imports: [provideTranslocoTesting()],
       providers: [
         ArticleLinkMenu,
+        { provide: ARTICLE_PAGE_SOURCE, useValue: page },
         ...provideConnectivityForTest(offline),
         { provide: PreferencesService, useValue: { articleLinkMenu: enabled } },
         { provide: ActionSheet, useValue: sheet },
@@ -59,15 +65,20 @@ describe('ArticleLinkMenu', () => {
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
   }
 
-  function openSheet(): ActionSheetData {
+  function aLink(text = 'text'): HTMLAnchorElement {
     const link = document.createElement('a');
     link.href = HREF;
+    link.textContent = text;
+    return link;
+  }
+
+  function openSheet(link = aLink()): ActionSheetData {
     menu.openSheet(link);
     return (sheet.open.mock.calls as [ActionSheetData][])[0][0];
   }
 
-  function choose(id: string | undefined): void {
-    openSheet();
+  function choose(id: string | undefined, link = aLink()): void {
+    openSheet(link);
     chosen.next(id);
     chosen.complete();
   }
@@ -106,6 +117,51 @@ describe('ArticleLinkMenu', () => {
     expect(idsOf(openSheet())).toEqual(['original', 'copy', 'share']);
   });
 
+  it.each(['#rust', '@alice'])('offers no reader for %s', (text) => {
+    expect(idsOf(openSheet(aLink(text)))).toEqual(['original', 'copy', 'share']);
+  });
+
+  describe("on a link rewritten to the user's instance", () => {
+    const REWRITTEN = 'https://home.example/authorize_interaction?uri=story';
+
+    function aRewrittenLink(): HTMLAnchorElement {
+      const link = aLink();
+      const host = document.createElement('div');
+      host.append(link);
+      rewriteLinks(host, () => REWRITTEN);
+      return link;
+    }
+
+    it("names the article's own address in the title", () => {
+      expect(openSheet(aRewrittenLink()).title).toBe('news.test');
+    });
+
+    it("opens the article's own address in the reader", () => {
+      choose('reader', aRewrittenLink());
+
+      expect(opener.openFromArticle).toHaveBeenCalledWith(HREF);
+    });
+
+    it("copies the article's own address", () => {
+      choose('copy', aRewrittenLink());
+
+      expect(copies.copy).toHaveBeenCalledWith(HREF, expect.anything());
+    });
+
+    it("shares the article's own address", () => {
+      choose('share', aRewrittenLink());
+
+      expect(navigator.share).toHaveBeenCalledWith({ url: HREF });
+    });
+
+    it('opens the original where a tap goes', () => {
+      const open = jest.spyOn(window, 'open').mockReturnValue(null);
+      choose('original', aRewrittenLink());
+
+      expect(open).toHaveBeenCalledWith(REWRITTEN, '_blank', 'noopener,noreferrer');
+    });
+  });
+
   it('opens the link in the reader and says so until it is done', () => {
     choose('reader');
 
@@ -122,6 +178,30 @@ describe('ArticleLinkMenu', () => {
 
     expect(menu.opening()).toBe(false);
     expect(opened.observed).toBe(false);
+  });
+
+  it('stops opening when the page moves to another article', () => {
+    TestBed.tick();
+    menu.openInReader(HREF);
+    page.key.set('entry:2');
+    TestBed.tick();
+
+    expect(menu.opening()).toBe(false);
+    expect(opened.observed).toBe(false);
+  });
+
+  it("keeps a newer request's state when the earlier one answers", () => {
+    TestBed.tick();
+    menu.openInReader(HREF);
+    page.key.set('entry:2');
+    TestBed.tick();
+    opener.openFromArticle.mockReturnValue(new Subject<void>());
+    menu.openInReader('https://other.test/');
+    opened.next();
+    opened.complete();
+
+    expect(opener.openFromArticle).toHaveBeenCalledTimes(2);
+    expect(menu.opening()).toBe(true);
   });
 
   it('opens one address at a time', () => {

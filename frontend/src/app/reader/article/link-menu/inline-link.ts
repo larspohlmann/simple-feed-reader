@@ -11,13 +11,16 @@ export function findInlineLink(
   if (!(target instanceof Element)) return null;
   const link = target.closest<HTMLAnchorElement>('a[href]');
   if (link === null || !region.contains(link) || isInIsland(link)) return null;
-  return leadsToPage(link) ? link : null;
+  return isPlainWebLink(link) ? link : null;
 }
 
-function leadsToPage(link: HTMLAnchorElement): boolean {
+/** Hashtags and mentions lead to tag and profile pages, which the reader cannot show. */
+export function leadsToReadablePage(link: HTMLAnchorElement): boolean {
+  return !HASHTAG_OR_MENTION.test(link.textContent);
+}
+
+function isPlainWebLink(link: HTMLAnchorElement): boolean {
   return (
-    parseHttpUrl(link.getAttribute('href') ?? '') !== null &&
-    link.querySelector('img') === null &&
-    !HASHTAG_OR_MENTION.test(link.textContent)
+    parseHttpUrl(link.getAttribute('href') ?? '') !== null && link.querySelector('img') === null
   );
 }

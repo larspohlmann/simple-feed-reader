@@ -18,7 +18,9 @@ export class LinkRegionDirective {
   private readonly selection = inject(ArticleSelection, { optional: true });
 
   protected readonly enabled = computed(() => this.menu?.enabled() ?? false);
-  protected readonly selecting = computed(() => (this.selection?.offer() ?? null) !== null);
+  protected readonly selecting = computed(
+    () => this.enabled() && (this.selection?.offer() ?? null) !== null,
+  );
 
   constructor() {
     effect((onCleanup) => {

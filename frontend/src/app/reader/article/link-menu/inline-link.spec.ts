@@ -1,4 +1,4 @@
-import { findInlineLink } from './inline-link';
+import { findInlineLink, leadsToReadablePage } from './inline-link';
 
 describe('findInlineLink', () => {
   let region: HTMLElement;
@@ -18,6 +18,8 @@ describe('findInlineLink', () => {
     ['the link itself', '<a class="hit" href="https://a.test/x">text</a>'],
     ['emphasis inside a link', '<a href="https://a.test/x">a <em class="hit">text</em></a>'],
     ['code inside a link', '<a href="http://a.test/x"><code class="hit">text</code></a>'],
+    ['a hashtag', '<a class="hit" href="https://a.test/tags/rust">#rust</a>'],
+    ['a mention in parts', '<a href="https://a.test/@alice">@<span class="hit">alice</span></a>'],
   ])('finds the link from %s', (_, html) => {
     render(html);
 
@@ -29,10 +31,6 @@ describe('findInlineLink', () => {
     ['a mail address', '<a class="hit" href="mailto:a@b.test">text</a>'],
     ['a phone number', '<a class="hit" href="tel:1">text</a>'],
     ['a script', '<a class="hit" href="javascript:void 0">text</a>'],
-    ['a hashtag', '<a class="hit" href="https://a.test/tags/rust">#rust</a>'],
-    ['a hashtag in parts', '<a href="https://a.test/tags/rust">#<span class="hit">rust</span></a>'],
-    ['a mention', '<a class="hit" href="https://a.test/@alice">@alice</a>'],
-    ['a padded mention', '<a class="hit" href="https://a.test/@alice"> @alice@m.test </a>'],
     ['a picture', '<a href="https://a.test"><img class="hit"></a>'],
     [
       'a link inside an island',
@@ -55,5 +53,20 @@ describe('findInlineLink', () => {
 
   it('finds nothing without a target', () => {
     expect(findInlineLink(null, region)).toBeNull();
+  });
+});
+
+describe('leadsToReadablePage', () => {
+  it.each([
+    ['text', true],
+    ['issue #12 by @alice', true],
+    ['#rust', false],
+    ['@alice', false],
+    [' @alice@m.test ', false],
+  ])('reads “%s” as %s', (text, readable) => {
+    const link = document.createElement('a');
+    link.textContent = text;
+
+    expect(leadsToReadablePage(link)).toBe(readable);
   });
 });

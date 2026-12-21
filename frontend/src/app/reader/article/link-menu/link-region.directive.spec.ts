@@ -126,6 +126,14 @@ describe('LinkRegionDirective', () => {
     expect(region.classList).not.toContain('selecting');
   });
 
+  it('marks no selection while the preference is off', () => {
+    mount();
+    offer.set({ quote: null, search: null });
+    fixture.detectChanges();
+
+    expect(region.classList).not.toContain('selecting');
+  });
+
   it('does nothing outside an article page', () => {
     mount([]);
 

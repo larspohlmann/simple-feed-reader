@@ -30,9 +30,9 @@ describe('LinkHold', () => {
     return dispatchPointer(target, type, init);
   }
 
-  function dispatch(type: string): Event {
+  function dispatch(type: string, target: Element = link): Event {
     const event = new Event(type, { bubbles: true, cancelable: true });
-    link.dispatchEvent(event);
+    target.dispatchEvent(event);
     return event;
   }
 
@@ -228,6 +228,59 @@ describe('LinkHold', () => {
     jest.advanceTimersByTime(SELECTION_BLOCK_MS);
 
     expect(selectionBlocked()).toBe(true);
+  });
+
+  describe('when the lift never arrives', () => {
+    function tapElsewhere(): jest.Mock {
+      const onClick = jest.fn((event: Event) => event.defaultPrevented);
+      document.body.addEventListener('click', onClick, { once: true });
+      point('pointerdown', { pointerId: 2 }, document.body);
+      expect(selectionBlocked()).toBe(false);
+      point('pointerup', { pointerId: 2 }, document.body);
+      document.body.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }));
+      return onClick;
+    }
+
+    it('ends the hold with the next touch, whose tap works', () => {
+      holdLink();
+
+      expect(tapElsewhere()).toHaveReturnedWith(false);
+    });
+
+    it('ends it after the region was replaced under the finger', () => {
+      holdLink();
+      region.innerHTML = '<p>Other words</p>';
+
+      expect(tapElsewhere()).toHaveReturnedWith(false);
+    });
+
+    it('keeps the hold while a second finger joins it', () => {
+      holdLink();
+      point('pointerdown', { pointerId: 2, isPrimary: false }, document.body);
+
+      expect(selectionBlocked()).toBe(true);
+    });
+
+    it('can hold the next link right away', () => {
+      holdLink();
+      point('pointerdown', { pointerId: 2 });
+      jest.advanceTimersByTime(LINK_HOLD_MS);
+
+      expect(onHeld).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it.each([
+    ['the link is removed', () => link.remove()],
+    ['the region is replaced', () => (region.innerHTML = '<p>Other words</p>')],
+  ])('reports nothing when %s before 500 ms', (_, change) => {
+    point('pointerdown');
+    change();
+    jest.advanceTimersByTime(LINK_HOLD_MS);
+
+    expect(onHeld).not.toHaveBeenCalled();
+    expect(selectionBlocked()).toBe(false);
+    expect(dispatch('click', region).defaultPrevented).toBe(false);
   });
 
   it('releases its listeners and its timer', () => {
