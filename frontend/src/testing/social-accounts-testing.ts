@@ -15,6 +15,10 @@ export function aMastodonAccount(serviceUrl = 'https://home.example'): SocialAcc
 export function provideSocialAccounts(accounts: SocialAccountRefDto[] = []) {
   return {
     provide: SubscriptionsStore,
-    useValue: { lemmyHosts: signal([]), socialAccounts: signal(accounts) },
+    useValue: {
+      lemmyHosts: signal([]),
+      socialAccounts: signal(accounts),
+      awaitingFirstRows: signal(false),
+    },
   };
 }

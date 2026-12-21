@@ -180,6 +180,10 @@ export class ReaderViewComponent implements OnChanges {
   protected readonly audio = this.entryPage.audio;
   private readonly autoplay = inject(ListAutoplayCoordinator);
   protected readonly related = inject(RelatedArticles);
+  /** The tag pills above the text need the subscriptions. */
+  protected readonly partsPending = computed(
+    () => this.related.answerPending() || this.subscriptions.awaitingFirstRows(),
+  );
 
   readonly mode = this.readerMode.mode;
   private readonly openId = computed(() => this.entry().id);
