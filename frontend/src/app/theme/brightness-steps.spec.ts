@@ -155,12 +155,12 @@ const linear = (channel: number): number => {
 };
 const luminance = ([red, green, blue]: Rgb): number =>
   0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-const contrast = (foreground: string, background: string): number => {
-  const [high, low] = [luminance(rgb(foreground)), luminance(rgb(background))].sort(
-    (x, y) => y - x,
-  );
+const contrastBetween = (foreground: Rgb, background: Rgb): number => {
+  const [high, low] = [luminance(foreground), luminance(background)].sort((x, y) => y - x);
   return (high + 0.05) / (low + 0.05);
 };
+const contrast = (foreground: string, background: string): number =>
+  contrastBetween(rgb(foreground), rgb(background));
 const weakest = (token: string, palette: Palette): number =>
   Math.min(...SURFACES.map((surface) => contrast(palette[token], palette[surface])));
 
@@ -186,7 +186,9 @@ describe.each(['light', 'dark'] as const)('%s brightness steps', (theme) => {
 
   it.each(STEPS[theme])('step %i redefines every colour token and nothing else', (step) => {
     const mediaToken =
-      step < 0 ? ['media-brightness', 'on-media-scrim', 'user-colour-brightness'] : [];
+      step < 0
+        ? ['media-brightness', 'on-media-scrim', 'on-photo-ink', 'user-colour-brightness']
+        : [];
     expect(Object.keys(paletteAt(theme, step)).sort()).toEqual(
       [...SCALED, ...BRAND_MARKS, 'rim-light', ...mediaToken].sort(),
     );
@@ -352,4 +354,51 @@ it('emits the network brand marks unscaled outside the steps', () => {
     (block) => block.selector === ':root' && 'brand-bluesky' in block.tokens,
   );
   for (const token of BRAND_MARKS) expect(invariant?.tokens[token]).toBe(BRAND_MARKS_TODAY[token]);
+});
+
+describe('text on the photo ink', () => {
+  const SCRIM_AT_FIRST_LINE = 0.82;
+  const READABLE_CONTRAST = 4.5;
+
+  const channels = (value: string): number[] => (value.match(/[\d.]+/g) ?? []).map(Number);
+  const mix = (top: number[], alpha: number, bottom: number[]): Rgb =>
+    [0, 1, 2].map((index) => top[index] * alpha + bottom[index] * (1 - alpha)) as Rgb;
+  const invariantToken = (selector: string, token: string): string => {
+    const block = ALL_BLOCKS.find(
+      (candidate) => candidate.selector === selector && token in candidate.tokens,
+    );
+    if (!block) throw new Error(`No ${token} in ${selector}`);
+    return block.tokens[token];
+  };
+
+  const themes = [
+    { name: 'graphite', blocks: BLOCKS, inkSelector: ':root' },
+    { name: 'classic', blocks: CLASSIC_BLOCKS, inkSelector: ':root[data-theme-name=classic]' },
+  ];
+  const cases = themes.flatMap(({ name, blocks, inkSelector }) =>
+    (['light', 'dark'] as const).flatMap((mode) =>
+      [0, ...STEPS[mode]].map((step) => ({ name, mode, step, blocks, inkSelector })),
+    ),
+  );
+
+  it.each(cases)(
+    'stays readable over a white picture in $name $mode step $step',
+    ({ mode, step, blocks, inkSelector }) => {
+      const tokens = findBlock(blocks, mode, step)?.tokens ?? {};
+      const media = Number(tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1);
+      const [red, green, blue, percent] = channels(invariantToken(':root', 'on-photo-ink'));
+      const [stepRed, stepGreen, stepBlue, alpha] = tokens['on-photo-ink']
+        ? channels(tokens['on-photo-ink'])
+        : [red, green, blue, percent / 100];
+      const white = Array<number>(3).fill(255 * media);
+      const backdrop = mix(
+        channels(invariantToken(inkSelector, 'photo-ink')),
+        SCRIM_AT_FIRST_LINE,
+        white,
+      );
+      const text = mix([stepRed, stepGreen, stepBlue], alpha, backdrop);
+
+      expect(contrastBetween(text, backdrop)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
+    },
+  );
 });

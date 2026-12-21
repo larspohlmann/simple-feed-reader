@@ -106,9 +106,11 @@ $text: text-primary, text-secondary, text-muted;
   @if $step < 0 {
     $media: map.get($range, media-rest) - map.get($range, media-dim) * math.abs($step);
     $label: math.round(255 * $media);
+    $ink-label: math.round(255 * (0.5 + 0.5 * $media));
 
     --media-brightness: #{$media};
     --on-media-scrim: #{rgb($label, $label, $label, 0.92)};
+    --on-photo-ink: #{rgb($ink-label, $ink-label, $ink-label, 0.92)};
     --user-colour-brightness: #{1 - $user-colour-dim * math.abs($step)};
   }
 }

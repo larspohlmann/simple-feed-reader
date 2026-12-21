@@ -57,12 +57,12 @@
 }
 
 .body {
-  --text-primary: var(--on-media-scrim);
-  --text-secondary: var(--on-media-scrim);
-  --text-muted: var(--on-media-scrim);
-  --accent: var(--on-media-scrim);
+  --text-primary: var(--on-photo-ink);
+  --text-secondary: var(--on-photo-ink);
+  --text-muted: var(--on-photo-ink);
+  --accent: var(--on-photo-ink);
   --border-strong: rgb(255 255 255 / 32%);
-  --glyph-tint: var(--on-media-scrim);
+  --glyph-tint: var(--on-photo-ink);
   --surface-1: transparent;
   --border: rgb(255 255 255 / 16%);
 
