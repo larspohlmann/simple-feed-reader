@@ -61,10 +61,10 @@
   --text-secondary: var(--on-photo-ink);
   --text-muted: var(--on-photo-ink);
   --accent: var(--on-photo-ink);
-  --border-strong: rgb(255 255 255 / 32%);
+  --border-strong: color-mix(in srgb, var(--on-photo-ink) 24%, transparent);
   --glyph-tint: var(--on-photo-ink);
   --surface-1: transparent;
-  --border: rgb(255 255 255 / 16%);
+  --border: color-mix(in srgb, var(--on-photo-ink) 12%, transparent);
 
   position: relative;
   isolation: isolate;

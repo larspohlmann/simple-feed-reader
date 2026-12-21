@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { BRIGHTNESS_MAX, BRIGHTNESS_MIN } from './brightness';
-import { compileScssFile, cssRules } from './sass-testing';
+import { compileScssFile, cssRules, declarationsMatching } from './sass-testing';
 
 type Palette = Record<string, string>;
 type Rgb = [number, number, number];
@@ -371,6 +371,16 @@ describe('text on the photo ink', () => {
     return block.tokens[token];
   };
 
+  const backdropCard = compileScssFile(
+    join(__dirname, '../reader/list/magazine/blocks/entry-backdrop/entry-backdrop.component.scss'),
+  );
+  const pillFillShare = (token: string): number => {
+    const fill = declarationsMatching(backdropCard, '.body')[0][token];
+    const share = /^color-mix\(in srgb, var\(--on-photo-ink\) (\d+)%, transparent\)$/.exec(fill);
+    if (!share) throw new Error(`${token} is not a share of the text colour: ${fill}`);
+    return Number(share[1]) / 100;
+  };
+
   const themes = [
     { name: 'graphite', blocks: BLOCKS, inkSelector: ':root' },
     { name: 'classic', blocks: CLASSIC_BLOCKS, inkSelector: ':root[data-theme-name=classic]' },
@@ -381,24 +391,41 @@ describe('text on the photo ink', () => {
     ),
   );
 
+  const labelAt = (
+    blocks: Block[],
+    mode: Theme,
+    step: number,
+  ): { color: number[]; alpha: number } => {
+    const dimmed = findBlock(blocks, mode, step)?.tokens['on-photo-ink'];
+    const [red, green, blue, alpha] = channels(dimmed ?? invariantToken(':root', 'on-photo-ink'));
+    return { color: [red, green, blue], alpha: dimmed ? alpha : alpha / 100 };
+  };
+
   it.each(cases)(
     'stays readable over a white picture in $name $mode step $step',
     ({ mode, step, blocks, inkSelector }) => {
-      const tokens = findBlock(blocks, mode, step)?.tokens ?? {};
-      const media = Number(tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1);
-      const [red, green, blue, percent] = channels(invariantToken(':root', 'on-photo-ink'));
-      const [stepRed, stepGreen, stepBlue, alpha] = tokens['on-photo-ink']
-        ? channels(tokens['on-photo-ink'])
-        : [red, green, blue, percent / 100];
-      const white = Array<number>(3).fill(255 * media);
-      const backdrop = mix(
-        channels(invariantToken(inkSelector, 'photo-ink')),
-        SCRIM_AT_FIRST_LINE,
-        white,
+      const media = Number(
+        findBlock(blocks, mode, step)?.tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1,
       );
-      const text = mix([stepRed, stepGreen, stepBlue], alpha, backdrop);
+      const white = Array<number>(3).fill(255 * media);
+      const ink = channels(invariantToken(inkSelector, 'photo-ink'));
+      const backdrop = mix(ink, SCRIM_AT_FIRST_LINE, white);
+      const label = labelAt(blocks, mode, step);
+      const text = mix(label.color, label.alpha, backdrop);
 
       expect(contrastBetween(text, backdrop)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
+    },
+  );
+
+  it.each(cases)(
+    'stays readable on a resting pill in $name $mode step $step',
+    ({ mode, step, blocks, inkSelector }) => {
+      const label = labelAt(blocks, mode, step);
+      const ink = channels(invariantToken(inkSelector, 'photo-ink'));
+      const pill = mix(label.color, label.alpha * pillFillShare('--border'), ink);
+      const text = mix(label.color, label.alpha, pill);
+
+      expect(contrastBetween(text, pill)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
     },
   );
 });
