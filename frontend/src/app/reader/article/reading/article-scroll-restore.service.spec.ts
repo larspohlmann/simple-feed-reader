@@ -61,7 +61,10 @@ describe('ArticleScrollRestore when a page opens again', () => {
     });
     const restore = TestBed.inject(ArticleScrollRestore);
     const scroller = { scrollTop: 0, scrollHeight: 2000 } as ScrollHost;
-    restore.connect(signal(scroller));
+    const seatAt = jest.fn((top: number) => {
+      scroller.scrollTop = top;
+    });
+    restore.connect(signal({ scroller: signal(scroller), seatAt }));
     TestBed.tick();
     restore.remember(640);
     page.key.set('entry:99');
@@ -71,6 +74,7 @@ describe('ArticleScrollRestore when a page opens again', () => {
     TestBed.tick();
     restore.reseat();
 
+    expect(seatAt).toHaveBeenCalledWith(640);
     expect(scroller.scrollTop).toBe(640);
   });
 });

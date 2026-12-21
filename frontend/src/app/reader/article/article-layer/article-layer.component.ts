@@ -125,6 +125,13 @@ export class ArticleLayerComponent {
     if (scroller && reader) this.springJump.start(scroller, reader, top);
   }
 
+  seatAt(top: number): void {
+    const scroller = this.scroller();
+    if (!scroller) return;
+    scroller.scrollTop = top;
+    this.lastToolbarScrollTop = scroller.scrollTop;
+  }
+
   private onScroll(scrollTop: number): void {
     this.showToTop.set(scrollTop > BACK_TO_TOP_AFTER_PX);
     if (this.fullscreen()) {

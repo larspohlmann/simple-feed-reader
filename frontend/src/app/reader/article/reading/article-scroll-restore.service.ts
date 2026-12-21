@@ -17,6 +17,11 @@ import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 const ARTICLE_SETTLE_FRAMES = 60;
 const ARTICLE_SETTLE_STABLE = 4;
 
+export interface SeatedLayer {
+  readonly scroller: Signal<ScrollHost | undefined>;
+  seatAt(top: number): void;
+}
+
 /** Article scroll restore: a resume-reload reopens the page at the top; this
  *  re-seats it where the user was. The pending target holds until it lands
  *  (re-asserted across the content swap/image loads) or the user scrolls. */
@@ -25,7 +30,7 @@ export class ArticleScrollRestore {
   private readonly layer = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly scroll = inject(ListScrollMemory);
   private readonly pageKey = inject(ARTICLE_PAGE_SOURCE).key;
-  private scroller: Signal<ScrollHost | undefined> = signal(undefined);
+  private layerSource: Signal<SeatedLayer | undefined> = signal(undefined);
 
   private pendingRestore: { key: string; top: number } | null = null;
   private restoreRaf = 0;
@@ -47,8 +52,8 @@ export class ArticleScrollRestore {
     });
   }
 
-  connect(scroller: Signal<ScrollHost | undefined>): void {
-    this.scroller = scroller;
+  connect(layer: Signal<SeatedLayer | undefined>): void {
+    this.layerSource = layer;
   }
 
   /** Content just (re-)rendered — re-seat a pending restore for the open page. */
@@ -84,11 +89,12 @@ export class ArticleScrollRestore {
   private startRestore(): void {
     this.cancelRestore();
     const pending = this.pendingRestore;
-    const scroller = this.scroller();
-    if (!pending || !scroller) return;
+    const layer = this.layerSource();
+    const scroller = layer?.scroller();
+    if (!pending || !layer || !scroller) return;
     // Rough landing right away so the restore holds even where rAF is throttled
     // (e.g. a backgrounded tab); the loop below then refines it as height settles.
-    scroller.scrollTop = pending.top;
+    layer.seatAt(pending.top);
     if (typeof requestAnimationFrame === 'undefined') return;
     let frames = 0;
     let stable = 0;
@@ -96,7 +102,7 @@ export class ArticleScrollRestore {
     const step = (): void => {
       const pending = this.pendingRestore;
       if (!pending || pending.key !== this.pageKey()) return; // aborted or page changed
-      scroller.scrollTop = pending.top;
+      layer.seatAt(pending.top);
       const height = scroller.scrollHeight;
       stable = height === lastHeight ? stable + 1 : 0;
       lastHeight = height;

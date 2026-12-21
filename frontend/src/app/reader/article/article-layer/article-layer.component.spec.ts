@@ -269,6 +269,53 @@ describe('ArticleLayerComponent', () => {
     expect(element.querySelector('app-to-top-button')).toBeNull();
   });
 
+  function layerOf(): ArticleLayerComponent {
+    return fixture.debugElement.query(By.directive(ArticleLayerComponent))
+      .componentInstance as ArticleLayerComponent;
+  }
+
+  it('keeps the toolbar and the corner actions when seated at a remembered position (#3139)', () => {
+    goFullscreen();
+
+    layerOf().seatAt(400);
+    scrollerOf(fixture).dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
+    expect(element.querySelector('.corner-actions')!.classList).not.toContain('hidden');
+    expect(scrollerOf(fixture).scrollTop).toBe(400);
+  });
+
+  it('keeps the toolbar when a clamped seat is repeated on grown content (#3139)', () => {
+    goFullscreen();
+    const scroller = scrollerOf(fixture);
+    let position = 0;
+    let ceiling = 200;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => position,
+      set: (top: number) => (position = Math.min(top, ceiling)),
+    });
+
+    layerOf().seatAt(400);
+    scroller.dispatchEvent(new Event('scroll'));
+    ceiling = 400;
+    layerOf().seatAt(400);
+    scroller.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
+  });
+
+  it('still retracts the toolbar when the user scrolls on from a seat (#3139)', () => {
+    goFullscreen();
+
+    layerOf().seatAt(400);
+    scrollTo(500);
+
+    expect(element.querySelector('.bar')!.classList).toContain('hidden');
+  });
+
   it('jumps to the top and lands focus on the heading it is given', () => {
     const springJump = spyOnSpringJump();
     const heading = document.createElement('h1');
