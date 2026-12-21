@@ -4,7 +4,6 @@ import {
   Observable,
   catchError,
   from,
-  map,
   of,
   switchMap,
   tap,
@@ -52,12 +51,11 @@ export class ReaderContentService {
     );
   }
 
-  /** Gives the entry saved from a link page that page's text unless it has one; never waits past the cache bound. */
+  /** Gives the entry saved from a link page that page's text, unless it has one. */
   handToEntry(target: SignedUrl, entryId: number): Observable<void> {
     return from(this.copyToEntry(target, entryId)).pipe(
       timeout({ first: ReaderContentService.CACHE_WAIT_MS, with: () => of(undefined) }),
       catchError(() => of(undefined)),
-      map(() => undefined),
     );
   }
 

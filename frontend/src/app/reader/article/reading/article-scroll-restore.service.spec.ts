@@ -40,6 +40,30 @@ describe('ArticleScrollRestore', () => {
   });
 });
 
+describe('ArticleScrollRestore releasing the seat', () => {
+  it.each(['wheel', 'touchstart'])('releases the connected layer on %s (#3139)', (type) => {
+    const host = document.createElement('div');
+    const page = new StubArticlePageSource();
+    page.key.set('entry:7');
+    TestBed.configureTestingModule({
+      providers: [
+        ArticleScrollRestore,
+        { provide: ElementRef, useValue: new ElementRef(host) },
+        { provide: ListScrollMemory, useValue: { readArticle: () => 400, saveArticle: jest.fn() } },
+        { provide: ARTICLE_PAGE_SOURCE, useValue: page },
+      ],
+    });
+    const restore = TestBed.inject(ArticleScrollRestore);
+    const releaseSeat = jest.fn();
+    restore.connect(signal({ scroller: signal(undefined), seatAt: jest.fn(), releaseSeat }));
+    TestBed.tick();
+
+    host.dispatchEvent(new Event(type));
+
+    expect(releaseSeat).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('ArticleScrollRestore when a page opens again', () => {
   it('returns a reopened page to the spot it was left at', () => {
     const savedTops = new Map<string, number>();
@@ -64,7 +88,7 @@ describe('ArticleScrollRestore when a page opens again', () => {
     const seatAt = jest.fn((top: number) => {
       scroller.scrollTop = top;
     });
-    restore.connect(signal({ scroller: signal(scroller), seatAt }));
+    restore.connect(signal({ scroller: signal(scroller), seatAt, releaseSeat: jest.fn() }));
     TestBed.tick();
     restore.remember(640);
     page.key.set('entry:99');

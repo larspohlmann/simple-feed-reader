@@ -20,6 +20,7 @@ const ARTICLE_SETTLE_STABLE = 4;
 export interface SeatedLayer {
   readonly scroller: Signal<ScrollHost | undefined>;
   seatAt(top: number): void;
+  releaseSeat(): void;
 }
 
 /** Article scroll restore: a resume-reload reopens the page at the top; this
@@ -64,6 +65,7 @@ export class ArticleScrollRestore {
   /** The user (or a jump) takes over; stop restoring. */
   abort(): void {
     this.pendingRestore = null;
+    this.layerSource()?.releaseSeat();
   }
 
   /** Remember the reading position so a resume-reload can restore it. Skipped

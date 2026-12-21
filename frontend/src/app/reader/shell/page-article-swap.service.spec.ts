@@ -214,6 +214,19 @@ describe('PageArticleSwap', () => {
       expect(replaceTop).not.toHaveBeenCalled();
     });
 
+    it('says why a saved article could not be opened', () => {
+      const handed = new Subject<void>();
+      handToEntry.mockReturnValue(handed);
+
+      swap.save(LINK, 'kept');
+      saved.next({ entryId: 12 });
+      held.error(REFUSED);
+
+      expect(showProblem).toHaveBeenCalledTimes(1);
+      expect(swap.saving()).toBeNull();
+      expect(replaceTop).not.toHaveBeenCalled();
+    });
+
     it('says why a page could not be saved and lets the user try again', () => {
       swap.save(LINK, 'kept');
       saved.error(REFUSED);

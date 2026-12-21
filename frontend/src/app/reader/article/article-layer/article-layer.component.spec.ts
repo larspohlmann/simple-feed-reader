@@ -102,6 +102,11 @@ describe('ArticleLayerComponent', () => {
     fixture.detectChanges();
   }
 
+  function layerOf(): ArticleLayerComponent {
+    return fixture.debugElement.query(By.directive(ArticleLayerComponent))
+      .componentInstance as ArticleLayerComponent;
+  }
+
   function goFullscreen(): void {
     fixture.componentInstance.fullscreen.set(true);
     fixture.detectChanges();
@@ -269,11 +274,6 @@ describe('ArticleLayerComponent', () => {
     expect(element.querySelector('app-to-top-button')).toBeNull();
   });
 
-  function layerOf(): ArticleLayerComponent {
-    return fixture.debugElement.query(By.directive(ArticleLayerComponent))
-      .componentInstance as ArticleLayerComponent;
-  }
-
   it('keeps the toolbar and the corner actions when seated at a remembered position (#3139)', () => {
     goFullscreen();
 
@@ -311,9 +311,19 @@ describe('ArticleLayerComponent', () => {
     goFullscreen();
 
     layerOf().seatAt(400);
+    layerOf().releaseSeat();
     scrollTo(500);
 
     expect(element.querySelector('.bar')!.classList).toContain('hidden');
+  });
+
+  it('keeps the toolbar when a late picture moves a seated page (#3139)', () => {
+    goFullscreen();
+
+    layerOf().seatAt(400);
+    scrollTo(700);
+
+    expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
   });
 
   it('jumps to the top and lands focus on the heading it is given', () => {
