@@ -390,8 +390,9 @@ describe('ReaderViewComponent', () => {
 
     describe('the reply button before the pill (#2218, #2309)', () => {
       const lemmyAccount = (status: 'connected' | 'needs_reconnect') =>
-        TestBed.overrideProvider(SubscriptionsStore, {
-          useValue: provideSocialAccounts([
+        TestBed.overrideProvider(
+          SubscriptionsStore,
+          provideSocialAccounts([
             {
               id: 1,
               network: 'lemmy',
@@ -399,8 +400,8 @@ describe('ReaderViewComponent', () => {
               status,
               serviceUrl: 'https://lemmy.example',
             },
-          ]).useValue,
-        });
+          ]),
+        );
       const replyButton = (fixture: ComponentFixture<ReaderViewComponent>) =>
         fixture.nativeElement.querySelector(
           'app-social-counts-row button.reply',

@@ -78,7 +78,6 @@ export class SubscriptionsStore {
    *  fire against an empty list the server has not answered on yet. */
   readonly resolved = signal(false);
 
-  /** A reload over rows already held is not awaited. */
   readonly awaitingFirstRows = computed(
     () => this.loading() && this.storedSubscriptions().length === 0,
   );
