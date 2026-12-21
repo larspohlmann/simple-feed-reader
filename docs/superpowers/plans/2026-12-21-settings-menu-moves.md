@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give the digest's saved searches and Sharing their own pages under Configure, move Diagnostics from For you to AI, and pin Account below Organise.
+**Goal:** Give the digest's saved searches and Sharing their own pages under Configure, move Diagnostics and its Debug mode switch from For you to AI, and pin Account below Organise.
 
 **Architecture:** Existing components move; nothing is redesigned. The one new unit is a root `DigestAvailabilityService` holding the "can this user get a digest" state that the Email and Saved searches pages both need (`DigestService` cannot hold it: `AuthService` injects it).
 
@@ -25,7 +25,7 @@
 1. **Mail off or address unverified, opening Saved searches** — the reason shows and no switches do. Test in Task 1.
 2. **Email page before the saved searches have loaded** — the "none included" note must not flash. Test in Task 1.
 3. **No saved searches at all, on the Email page** — the note shows and "Send test" is disabled. Test in Task 1.
-4. **AI page without a ready connection** — no Diagnostics, and neither of its requests is sent. Test in Task 3.
+4. **AI page without a ready connection** — no Diagnostics or Debug mode, and none of their requests is sent. Test in Task 3.
 5. **Account open on a fresh device** — reachable without opening a group; the Info group stays closed. Test in Task 4.
 
 ---
@@ -84,22 +84,27 @@
 - [ ] **Step 4: Run them again; expect PASS.**
 - [ ] **Step 5: Commit** `feat(#3131): move sharing to its own settings page`
 
-### Task 3: Diagnostics on the AI page
+### Task 3: Diagnostics and Debug mode on the AI page
 
-**Files:** Modify `frontend/src/app/settings/for-you/for-you-section.component.{ts,html,spec.ts}`, `frontend/src/app/settings/ai/ai-section.component.{ts,html,spec.ts}`, the docblock in `recommendations/recommendation-debug-log.component.ts` if it no longer matches, the four i18n files.
+**Files:**
+- Create: `frontend/src/app/settings/recommendations/recommendation-debug-toggle.component.{ts,html,spec.ts}` (`.scss` only if it needs one)
+- Modify: `frontend/src/app/settings/recommendations/recommendation-settings-card.component.{ts,html,spec.ts}`, `frontend/src/app/settings/for-you/for-you-section.component.{ts,html,spec.ts}`, `frontend/src/app/settings/ai/ai-section.component.{ts,html,spec.ts}`, the docblock in `recommendations/recommendation-debug-log.component.ts` if it no longer matches, the four i18n files.
 
-**Copy:**
+**Interfaces (produced):** `RecommendationDebugToggleComponent`, selector `app-recommendation-debug-toggle`, no inputs, providing its own `RecommendationSettingsService`: loads on construction, renders the row moved from the card (id `rec-debug-toggle`, info tip, hint, copy keys unchanged) once `svc.state()` is set, saves with `svc.saveInstant({ debugEnabled })`, shows `failureMessage()` in an `app-error-banner`, and confirms a save the way the settings card does. On a failed save the switch returns to the stored value.
+
+**Copy** (`settings.ai.info.debug` stays as it is: the switch is above the log again):
 
 | Key | en | de | fr | es |
 |---|---|---|---|---|
-| `settings.forYou.guide.step5` | Save. Turn on Debug mode to inspect the next run in the debug log on the AI page. | Speichern. Schalte den Debug-Modus ein, um den nächsten Lauf im Debug-Protokoll auf der KI-Seite zu untersuchen. | Enregistrez. Activez le mode débogage pour examiner le prochain cycle dans le journal de débogage de la page IA. | Guarda. Activa el modo de depuración para examinar la próxima ejecución en el registro de depuración de la página de IA. |
-| `settings.ai.info.debug`, second sentence only | The log appears under “Debug log” on the AI page once a run has produced entries. | Das Protokoll erscheint auf der KI-Seite unter „Debug-Protokoll“, sobald ein Lauf Einträge erzeugt hat. | Le journal apparaît sous « Journal de débogage » sur la page IA dès qu'un cycle a produit des entrées. | El registro aparece en “Registro de depuración”, en la página de IA, en cuanto una ejecución ha generado entradas. |
+| `settings.forYou.guide.step5` | Save. To inspect the next run, turn on Debug mode on the AI page. | Speichern. Um den nächsten Lauf zu untersuchen, schalte auf der KI-Seite den Debug-Modus ein. | Enregistrez. Pour examiner le prochain cycle, activez le mode débogage sur la page IA. | Guarda. Para examinar la próxima ejecución, activa el modo de depuración en la página de IA. |
 
-- [ ] **Step 1: Write the failing tests.** For you: with a ready connection `app-recommendation-run-history` and `app-recommendation-debug-log` are null; `flushReady` drops both `/api/recommendations/runs/*` requests; delete `'renders the diagnostics group after the For You card'`. AI: `flushReady` gains those two flushes; `'shows summaries and no Trending stories…'` asserts run history and debug log present, after `app-summaries-section` in document order; a not-ready connection shows neither, with `http.verify()` and no flush.
-- [ ] **Step 2: Run both specs; expect FAIL.**
-- [ ] **Step 3: Move the group** unchanged, below `<app-summaries-section>` inside the same `@if (activeReady())`; remove the imports For you no longer uses.
-- [ ] **Step 4: Run both specs plus `src/app/settings/recommendations`; expect PASS.**
-- [ ] **Step 5: Commit** `feat(#3131): move the run diagnostics to the ai page`
+`settings.ai.recommendations.expertDesc`: drop the mention of debug in every locale (en: `Prompt, caps and context window.`).
+
+- [ ] **Step 1: Write the failing tests.** Toggle spec: loads once and reflects `debugEnabled`; a click sends one PUT to `/api/me/ai/recommendations` whose body is the loaded state's writable fields with `debugEnabled: true`; a failed PUT shows the banner and the switch is off again; a failed GET shows the banner and no switch. Card spec: `#rec-debug-toggle` is null, delete `the debug switch (instant)`. For you: with a ready connection `app-recommendation-run-history`, `app-recommendation-debug-log` and `app-recommendation-debug-toggle` are null; `flushReady` drops both `/api/recommendations/runs/*` requests; delete `'renders the diagnostics group after the For You card'`. AI: `flushReady` gains those two flushes and the GET of `/api/me/ai/recommendations`; `'shows summaries and no Trending stories…'` asserts, in document order, `app-summaries-section`, `app-recommendation-debug-toggle`, `app-recommendation-run-history`, `app-recommendation-debug-log`; a not-ready connection shows none of the three, with `http.verify()` and no flush.
+- [ ] **Step 2: Run the four specs; expect FAIL.**
+- [ ] **Step 3: Implement.** Move the group below `<app-summaries-section>` inside the same `@if (activeReady())`, the toggle its first child. Remove `debugEnabled` and `onDebug` from the card, and every import nothing uses any more.
+- [ ] **Step 4: Run them plus `src/app/settings/recommendations`; expect PASS.**
+- [ ] **Step 5: Commit** `feat(#3131): move debug mode and the run diagnostics to the ai page`
 
 ### Task 4: Account pinned, e2e and docs
 
