@@ -25,6 +25,7 @@ import { RecommendationSettingsService } from './recommendation-settings.service
   ],
   providers: [RecommendationSettingsService],
   templateUrl: './recommendation-debug-toggle.component.html',
+  styleUrl: './recommendation-debug-toggle.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecommendationDebugToggleComponent {
