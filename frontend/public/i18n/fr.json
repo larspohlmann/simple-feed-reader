@@ -382,6 +382,7 @@
         "widest": "La plus large"
       },
       "words": "Vos mots",
+      "wordsHint": "Ces mots ressortent dans les articles que vous mettez en favori, conservez, aimez et partagez, ainsi que dans vos recherches enregistrées, par rapport à tout ce qu'apportent vos flux. Le nombre indique le poids d'un mot : 1,0 pour le plus fort de sa langue, 0,1 pour le plus faible. La liste se met à jour toute seule.",
       "wordsEmpty": "Pas encore de liste de mots. Mettez en favori, conservez, aimez ou partagez des articles pour remplir votre fil.",
       "noLanguage": "Flux sans langue",
       "info": "Votre fil retient les mots qui ressortent dans les articles que vous mettez en favori, conservez, aimez et partagez, ainsi que dans vos recherches enregistrées. Le titre et le texte de chaque nouvel article sont comparés à ces mots, et si assez d'entre eux apparaissent, l'article arrive dans votre fil. Les mots rares dans vos flux comptent davantage que les courants. La précision règle la proximité exigée : étroite ne laisse passer que les correspondances fortes, large en laisse passer davantage. Les modifications n'affectent que les nouveaux articles.",

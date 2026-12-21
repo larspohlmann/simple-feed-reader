@@ -215,6 +215,18 @@ describe('YourStreamSectionComponent', () => {
     expect(queryIn(fixture, '[data-testid="your-stream-words-clip"]')).toBeNull();
   });
 
+  it('explains the words and their numbers once there are any', () => {
+    const words = [{ language: 'de', words: [{ word: 'Netz', weight: 1 }] }];
+
+    expect(queryIn(mount(aState({ words })), '.stream-words-hint')?.textContent?.trim()).toContain(
+      '1.0 is the strongest in its language',
+    );
+  });
+
+  it('leaves the explanation out while the list is empty', () => {
+    expect(queryIn(mount(aState({ words: [] })), '.stream-words-hint')).toBeNull();
+  });
+
   it('labels the cut-form group as feeds without a language', () => {
     const fixture = mount(
       aState({ words: [{ language: null, words: [{ word: 'Bundesliga', weight: 0.5 }] }] }),

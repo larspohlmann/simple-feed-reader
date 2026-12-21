@@ -26,13 +26,19 @@
 }
 
 .stream-language-name,
+.stream-words-hint,
 .stream-words-empty {
   color: var(--text-muted);
 }
 
+.stream-words-hint,
 .stream-words-empty {
   margin: 0;
   font-size: var(--fs-sm);
+}
+
+.stream-words-hint {
+  line-height: 1.45;
 }
 
 .stream-word-clip {
