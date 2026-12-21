@@ -1,4 +1,4 @@
-@if (menu.pointed(); as pointed) {
+@if (menu.bubble.pointed(); as pointed) {
   <ng-template
     cdkConnectedOverlay
     [cdkConnectedOverlayOrigin]="pointed.line"
@@ -11,9 +11,9 @@
       #bubble
       class="link-bubble"
       appKeepSelection
-      (pointerenter)="menu.stay()"
-      (pointerleave)="menu.leave()"
-      (focusin)="menu.holdFocus(button)"
+      (pointerenter)="menu.bubble.stay()"
+      (pointerleave)="menu.bubble.leave()"
+      (focusin)="menu.bubble.holdFocus(button)"
       (focusout)="onFocusOut(bubble)"
     >
       <button #button appIconButton class="open" type="button" (click)="open(pointed)">

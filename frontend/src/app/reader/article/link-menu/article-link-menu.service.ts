@@ -32,46 +32,26 @@ export class ArticleLinkMenu {
   private readonly page = inject(ARTICLE_PAGE_SOURCE);
   private readonly covered = injectCovered();
   private readonly selection = inject(ArticleSelection);
-  private readonly selecting = computed(() => this.selection.offer() !== null);
   private readonly openingState = signal(false);
   private request = Subscription.EMPTY;
 
   readonly enabled = inject(PreferencesService).articleLinkMenu;
+  /** Whether the page has a selection to act on. */
+  readonly selecting = computed(() => this.selection.offer() !== null);
   readonly opening = this.openingState.asReadonly();
-  private readonly bubble = new BubbleLifetime(
+  /** The "Open in reader" bubble beside a pointed link. */
+  readonly bubble = new BubbleLifetime(
     computed(() => this.enabled() && !this.offline() && !this.covered() && !this.selecting()),
   );
-  /** The link the "Open in reader" bubble stands beside. */
-  readonly pointed = this.bubble.pointed;
 
   constructor() {
     effect(() => {
       this.page.key();
       untracked(() => {
         this.request.unsubscribe();
-        this.dismiss();
+        this.bubble.dismiss();
       });
     });
-  }
-
-  point(link: HTMLAnchorElement, lineIndex: number): void {
-    if (leadsToReadablePage(link)) this.bubble.point({ link, lineIndex });
-  }
-
-  leave(): void {
-    this.bubble.leave();
-  }
-
-  stay(): void {
-    this.bubble.stay();
-  }
-
-  holdFocus(button: HTMLElement): void {
-    this.bubble.holdFocus(button);
-  }
-
-  dismiss(): void {
-    this.bubble.dismiss();
   }
 
   openSheet(link: HTMLAnchorElement): void {

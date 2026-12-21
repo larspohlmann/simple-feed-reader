@@ -46,7 +46,7 @@ export class LinkBubbleComponent {
 
   constructor() {
     effect((onCleanup) => {
-      if (this.menu.pointed() === null) return;
+      if (this.menu.bubble.pointed() === null) return;
       // Capturing, so that a key meant for the bubble closes no menu and no overlay as well.
       const onKeydown = (event: KeyboardEvent): void => this.onKeydown(event);
       this.document.addEventListener('keydown', onKeydown, { capture: true });
@@ -55,41 +55,40 @@ export class LinkBubbleComponent {
   }
 
   protected open({ link }: PointedLink): void {
-    this.menu.dismiss();
+    this.menu.bubble.dismiss();
     this.menu.openInReader(originalHrefOf(link));
   }
 
   protected onFocusOut(bubble: HTMLElement): void {
-    if (!bubble.matches(':hover')) this.menu.leave();
+    if (!bubble.matches(':hover')) this.menu.bubble.leave();
   }
 
   private onKeydown(event: KeyboardEvent): void {
-    const pointed = this.menu.pointed();
+    const pointed = this.menu.bubble.pointed();
     if (pointed === null || hasModifierKey(event, 'ctrlKey', 'metaKey')) return;
-    if (!this.consumesKey(event, pointed.link)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
-  private consumesKey(event: KeyboardEvent, link: HTMLAnchorElement): boolean {
-    if (event.key === 'Escape') return this.closeOnEscape(event.target, link);
-    return event.key === 'Tab' && this.moveOnTab(event, link);
+    if (event.key === 'Escape') this.closeOnEscape(event, pointed.link);
+    if (event.key === 'Tab') this.moveOnTab(event, pointed.link);
   }
 
   /** An Escape pressed elsewhere is meant for something else as well. */
-  private closeOnEscape(target: EventTarget | null, link: HTMLAnchorElement): boolean {
-    this.menu.dismiss();
-    return target === link || target === this.button()?.nativeElement;
+  private closeOnEscape(event: KeyboardEvent, link: HTMLAnchorElement): void {
+    this.menu.bubble.dismiss();
+    if (event.target === link || event.target === this.button()?.nativeElement) consume(event);
   }
 
-  private moveOnTab({ target, shiftKey }: KeyboardEvent, link: HTMLAnchorElement): boolean {
+  private moveOnTab(event: KeyboardEvent, link: HTMLAnchorElement): void {
     const button = this.button()?.nativeElement;
-    if (target === button) {
-      this.menu.dismiss();
-      return true;
+    if (event.target === button) {
+      this.menu.bubble.dismiss();
+      consume(event);
+    } else if (event.target === link && !event.shiftKey) {
+      button?.focus();
+      consume(event);
     }
-    if (target !== link || shiftKey) return false;
-    button?.focus();
-    return true;
   }
+}
+
+function consume(event: KeyboardEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
 }

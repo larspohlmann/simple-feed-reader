@@ -23,7 +23,7 @@ function mount(testEntry: EntryDto): HTMLElement {
       provideConnectivityForTest(),
       provideSocialAccounts(),
       { provide: LinkReaderNavigation, useValue: navigation },
-      { provide: ArticleLinkMenu, useValue: { enabled: signal(true) } },
+      { provide: ArticleLinkMenu, useValue: { enabled: signal(true), selecting: signal(false) } },
       { provide: ImageProxyService, useValue: neverRecoveringImageProxy() },
     ],
   });

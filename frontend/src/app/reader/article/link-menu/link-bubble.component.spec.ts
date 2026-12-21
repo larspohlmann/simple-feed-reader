@@ -255,7 +255,7 @@ describe('LinkBubbleComponent', () => {
 
     it.each(['Tab', 'Escape'])('leaves %s alone once the bubble has gone', (key) => {
       pointAt(link);
-      menu.dismiss();
+      menu.bubble.dismiss();
 
       expectUntouched(press(link, key));
     });
@@ -304,7 +304,7 @@ describe('LinkBubbleComponent', () => {
       dispatchPointer(other, 'pointerout', { pointerType: 'mouse' });
       wait(BUBBLE_HIDE_MS);
 
-      expect(menu.pointed()?.link).toBe(link);
+      expect(menu.bubble.pointed()?.link).toBe(link);
       expect(document.activeElement).toBe(button());
     });
 

@@ -283,6 +283,14 @@ describe('LinkHold', () => {
     expect(dispatch('click', region).defaultPrevented).toBe(false);
   });
 
+  it('leaves the hold of another region alone when it is released', () => {
+    const other = new LinkHold(document.createElement('div'), jest.fn());
+    holdLink();
+    other.release();
+
+    expect(selectionBlocked()).toBe(true);
+  });
+
   it('releases its listeners and its timer', () => {
     point('pointerdown');
     hold.release();

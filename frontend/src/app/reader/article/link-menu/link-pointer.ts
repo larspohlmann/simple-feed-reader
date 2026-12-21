@@ -1,16 +1,13 @@
-import type { ArticleLinkMenu } from './article-link-menu.service';
-import { LAST_LINE } from './bubble-lifetime';
+import { BubbleLifetime, LAST_LINE } from './bubble-lifetime';
 import { findInlineLink } from './inline-link';
 
-type PointedLinkMenu = Pick<ArticleLinkMenu, 'point' | 'leave'>;
-
-/** Tells the menu which link in `region` a mouse or the keyboard is on. */
+/** Tells the bubble which link in `region` a mouse or the keyboard is on. */
 export class LinkPointer {
   private readonly listeners = new AbortController();
 
   constructor(
     private readonly region: HTMLElement,
-    private readonly menu: PointedLinkMenu,
+    private readonly bubble: Pick<BubbleLifetime, 'point' | 'leave'>,
   ) {
     const { signal } = this.listeners;
     region.addEventListener('pointerover', (event) => this.onPointerOver(event), { signal });
@@ -26,20 +23,20 @@ export class LinkPointer {
   private onPointerOver(event: PointerEvent): void {
     if (event.buttons !== 0) return;
     const link = this.findCrossedLink(event);
-    if (link !== null) this.menu.point(link, lineIndexAt(link, event));
+    if (link !== null) this.bubble.point(link, lineIndexAt(link, event));
   }
 
   private onPointerOut(event: PointerEvent): void {
-    if (this.findCrossedLink(event) !== null) this.menu.leave();
+    if (this.findCrossedLink(event) !== null) this.bubble.leave();
   }
 
   private onFocusIn({ target }: FocusEvent): void {
     const link = findInlineLink(target, this.region);
-    if (link?.matches(':focus-visible')) this.menu.point(link, LAST_LINE);
+    if (link?.matches(':focus-visible')) this.bubble.point(link, LAST_LINE);
   }
 
   private onFocusOut({ target }: FocusEvent): void {
-    if (findInlineLink(target, this.region) !== null) this.menu.leave();
+    if (findInlineLink(target, this.region) !== null) this.bubble.leave();
   }
 
   /** The link whose edge a mouse crosses; a move between the parts of one link crosses none. */
@@ -51,9 +48,8 @@ export class LinkPointer {
 }
 
 function lineIndexAt(link: HTMLAnchorElement, { clientX, clientY }: PointerEvent): number {
-  const index = Array.from(link.getClientRects()).findIndex(
+  return Array.from(link.getClientRects()).findIndex(
     ({ left, right, top, bottom }) =>
       clientX >= left && clientX <= right && clientY >= top && clientY <= bottom,
   );
-  return index === -1 ? LAST_LINE : index;
 }

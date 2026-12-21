@@ -87,24 +87,11 @@ export class UrlOpener {
     return top !== undefined && sameStop(top, stop);
   }
 
-  private navigateFromArticle(asked: TrailStop, { entryId, link }: OpenedUrl): void {
-    if (entryId !== null && entryId === entryIdFromParam(asked.entry)) {
-      if (asked.link !== null) this.navigate({ link: null });
-      return;
-    }
-    if (entryId !== null) {
-      this.trail.record();
-      this.navigate({ entry: String(entryId), link: null });
-      return;
-    }
-    if (link === null || showsPage(asked, link.url)) return;
-    const param = linkParam({ url: link.url, token: link.readerToken });
-    if (asked.link === null) {
-      this.navigate({ link: param });
-      return;
-    }
+  private navigateFromArticle(asked: TrailStop, opened: OpenedUrl): void {
+    const next = resolveNextStop(asked, opened);
+    if (sameStop(next, asked)) return;
     this.trail.record();
-    this.navigate({ entry: null, link: param });
+    this.navigate({ entry: next.entry, link: next.link });
   }
 
   private openRequested(url: string): Subscription {
@@ -148,6 +135,19 @@ export class UrlOpener {
       queryParamsHandling: 'merge',
     });
   }
+}
+
+/** Where `asked` leads once it opens the page; `asked` itself when it already shows it. */
+function resolveNextStop(asked: TrailStop, { entryId, link }: OpenedUrl): TrailStop {
+  if (entryId !== null) {
+    const isBeneath = entryId === entryIdFromParam(asked.entry);
+    return { entry: isBeneath ? asked.entry : String(entryId), link: null };
+  }
+  if (link === null || showsPage(asked, link.url)) return asked;
+  return {
+    entry: asked.link === null ? asked.entry : null,
+    link: linkParam({ url: link.url, token: link.readerToken }),
+  };
 }
 
 /** A link to another section of the open page names the same page. */

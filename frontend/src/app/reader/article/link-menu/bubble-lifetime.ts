@@ -1,10 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { NgZone, Signal, computed, effect, inject, signal } from '@angular/core';
+import { isOnScreen } from '../../../shared/is-on-screen';
+import { leadsToReadablePage } from './inline-link';
 
 export const BUBBLE_SHOW_MS = 300;
 /** Long enough to cross the gap between a link and its bubble. */
 export const BUBBLE_HIDE_MS = 400;
-/** Stands for the index of a link's last line. */
+/** A link's last line, for `at()`; also what `findIndex` answers for a pointer on none of its lines. */
 export const LAST_LINE = -1;
 
 export interface PointedLink {
@@ -40,10 +42,10 @@ export class BubbleLifetime {
     });
   }
 
-  point(target: Target): void {
-    if (!this.allowed() || this.hasFocus()) return;
+  point(link: HTMLAnchorElement, lineIndex: number): void {
+    if (!this.allowed() || this.hasFocus() || !leadsToReadablePage(link)) return;
     this.stay();
-    if (this.shown()?.link !== target.link) this.awaitRest(target);
+    if (this.shown()?.link !== link) this.awaitRest({ link, lineIndex });
   }
 
   leave(): void {
@@ -107,8 +109,4 @@ export class BubbleLifetime {
   private dismissOrphan(): void {
     if (this.shown()?.link.isConnected === false) this.dismiss();
   }
-}
-
-function isOnScreen({ top, bottom }: DOMRect): boolean {
-  return bottom > 0 && top < window.innerHeight;
 }

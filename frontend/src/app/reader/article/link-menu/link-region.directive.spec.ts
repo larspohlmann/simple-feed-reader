@@ -1,8 +1,6 @@
 import { Component, Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { dispatchPointer } from '../../../../testing/pointer-testing';
-import { ArticleSelection } from '../selection-share/article-selection.service';
-import { SelectionOffer } from '../selection-share/selection-offer';
 import { ArticleLinkMenu } from './article-link-menu.service';
 import { LAST_LINE } from './bubble-lifetime';
 import { LINK_HOLD_MS } from './link-hold';
@@ -16,12 +14,12 @@ class HostComponent {}
 
 describe('LinkRegionDirective', () => {
   const enabled = signal(false);
-  const offer = signal<SelectionOffer | null>(null);
+  const selecting = signal(false);
   const menu = {
     enabled,
     openSheet: jest.fn(),
-    point: jest.fn(),
-    leave: jest.fn(),
+    bubble: { point: jest.fn(), leave: jest.fn() },
+    selecting,
   };
   let fixture: ComponentFixture<HostComponent>;
   let region: HTMLElement;
@@ -29,7 +27,7 @@ describe('LinkRegionDirective', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     enabled.set(false);
-    offer.set(null);
+    selecting.set(false);
     jest.clearAllMocks();
   });
 
@@ -38,12 +36,7 @@ describe('LinkRegionDirective', () => {
     jest.useRealTimers();
   });
 
-  function mount(
-    providers: Provider[] = [
-      { provide: ArticleLinkMenu, useValue: menu },
-      { provide: ArticleSelection, useValue: { offer } },
-    ],
-  ): void {
+  function mount(providers: Provider[] = [{ provide: ArticleLinkMenu, useValue: menu }]): void {
     TestBed.configureTestingModule({ imports: [HostComponent], providers });
     fixture = TestBed.createComponent(HostComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
@@ -123,18 +116,18 @@ describe('LinkRegionDirective', () => {
     prefer(true);
     expect(region.classList).not.toContain('selecting');
 
-    offer.set({ quote: null, search: null });
+    selecting.set(true);
     fixture.detectChanges();
     expect(region.classList).toContain('selecting');
 
-    offer.set(null);
+    selecting.set(false);
     fixture.detectChanges();
     expect(region.classList).not.toContain('selecting');
   });
 
   it('marks no selection while the preference is off', () => {
     mount();
-    offer.set({ quote: null, search: null });
+    selecting.set(true);
     fixture.detectChanges();
 
     expect(region.classList).not.toContain('selecting');
@@ -175,39 +168,39 @@ describe('LinkRegionDirective', () => {
     ])('points a mouse at the %s line of a wrapped link', (_, over, line) => {
       dispatchPointer(link, 'pointerover', over);
 
-      expect(menu.point).toHaveBeenCalledWith(link, line);
+      expect(menu.bubble.point).toHaveBeenCalledWith(link, line);
     });
 
     it('takes the last line when the mouse is on none', () => {
       dispatchPointer(link, 'pointerover', { pointerType: 'mouse', clientX: 500, clientY: 500 });
 
-      expect(menu.point).toHaveBeenCalledWith(link, LAST_LINE);
+      expect(menu.bubble.point).toHaveBeenCalledWith(link, LAST_LINE);
     });
 
     it('ignores a finger', () => {
       dispatchPointer(link, 'pointerover', { ...OVER_SECOND, pointerType: 'touch' });
       dispatchPointer(link, 'pointerout', { ...OVER_SECOND, pointerType: 'touch' });
 
-      expect(menu.point).not.toHaveBeenCalled();
-      expect(menu.leave).not.toHaveBeenCalled();
+      expect(menu.bubble.point).not.toHaveBeenCalled();
+      expect(menu.bubble.leave).not.toHaveBeenCalled();
     });
 
     it('ignores a mouse that is selecting text', () => {
       dispatchPointer(link, 'pointerover', { ...OVER_FIRST, buttons: 1 });
 
-      expect(menu.point).not.toHaveBeenCalled();
+      expect(menu.bubble.point).not.toHaveBeenCalled();
     });
 
     it('ignores a link without a menu', () => {
       dispatchPointer(region.querySelectorAll('a')[1], 'pointerover', OVER_SECOND);
 
-      expect(menu.point).not.toHaveBeenCalled();
+      expect(menu.bubble.point).not.toHaveBeenCalled();
     });
 
     it('leaves with the mouse', () => {
       dispatchPointer(link, 'pointerout', { pointerType: 'mouse', relatedTarget: region });
 
-      expect(menu.leave).toHaveBeenCalledTimes(1);
+      expect(menu.bubble.leave).toHaveBeenCalledTimes(1);
     });
 
     it('ignores a mouse that moves within the link', () => {
@@ -215,28 +208,28 @@ describe('LinkRegionDirective', () => {
       dispatchPointer(link, 'pointerout', { ...OVER_FIRST, relatedTarget: word });
       dispatchPointer(word, 'pointerover', { ...OVER_FIRST, relatedTarget: link });
 
-      expect(menu.leave).not.toHaveBeenCalled();
-      expect(menu.point).not.toHaveBeenCalled();
+      expect(menu.bubble.leave).not.toHaveBeenCalled();
+      expect(menu.bubble.point).not.toHaveBeenCalled();
     });
 
     it('points at the last line of a link the keyboard reaches', () => {
       link.focus();
 
-      expect(menu.point).toHaveBeenCalledWith(link, LAST_LINE);
+      expect(menu.bubble.point).toHaveBeenCalledWith(link, LAST_LINE);
     });
 
     it('ignores a link focused by a click', () => {
       focusVisible = false;
       link.focus();
 
-      expect(menu.point).not.toHaveBeenCalled();
+      expect(menu.bubble.point).not.toHaveBeenCalled();
     });
 
     it('leaves with the focus', () => {
       link.focus();
       link.blur();
 
-      expect(menu.leave).toHaveBeenCalledTimes(1);
+      expect(menu.bubble.leave).toHaveBeenCalledTimes(1);
     });
 
     it.each([
@@ -248,8 +241,8 @@ describe('LinkRegionDirective', () => {
       dispatchPointer(link, 'pointerover', OVER_SECOND);
       dispatchPointer(link, 'pointerout', { pointerType: 'mouse' });
 
-      expect(menu.point).not.toHaveBeenCalled();
-      expect(menu.leave).not.toHaveBeenCalled();
+      expect(menu.bubble.point).not.toHaveBeenCalled();
+      expect(menu.bubble.leave).not.toHaveBeenCalled();
     });
   });
 });

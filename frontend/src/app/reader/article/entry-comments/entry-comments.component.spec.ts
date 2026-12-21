@@ -65,7 +65,7 @@ describe('EntryCommentsComponent', () => {
         { provide: CommentsService, useValue: service },
         { provide: ArticlePostActions, useValue: responses },
         { provide: LinkReaderNavigation, useValue: navigation },
-        { provide: ArticleLinkMenu, useValue: { enabled: signal(true) } },
+        { provide: ArticleLinkMenu, useValue: { enabled: signal(true), selecting: signal(false) } },
         provideSocialAccounts([aMastodonAccount()]),
         { provide: ImageProxyService, useValue: { recover: () => Promise.resolve('failed') } },
       ],
