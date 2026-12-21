@@ -32,13 +32,13 @@ describe('AppearanceSectionComponent', () => {
 
     expect(element.querySelectorAll('app-settings-group')).toHaveLength(1);
     expect(titles).toEqual([
-      'Reading focus',
       'Magazine style',
       'Sidebar style',
       'Unread counts in the sidebar',
       'Theme',
       'Handedness',
       'Article width',
+      'Reading focus',
     ]);
   });
 
