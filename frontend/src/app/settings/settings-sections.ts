@@ -32,6 +32,7 @@ export const SETTINGS_SECTIONS = [
     group: 'pinned',
     wide: true,
   },
+  { path: 'account', icon: 'person', labelKey: 'settings.account.title', group: 'pinned' },
   {
     path: 'visibility',
     icon: 'visibility',
@@ -84,7 +85,6 @@ export const SETTINGS_SECTIONS = [
     group: 'configure',
   },
   { path: 'ai', icon: 'smart_toy', labelKey: 'settings.ai.title', group: 'configure' },
-  { path: 'account', icon: 'person', labelKey: 'settings.account.title', group: 'info' },
   { path: 'statistics', icon: 'insights', labelKey: 'settings.statistics.title', group: 'info' },
   { path: 'credits', icon: 'license', labelKey: 'settings.credits.title', group: 'info' },
   { path: 'admin/users', icon: 'shield_person', labelKey: 'admin.title', group: 'admin' },

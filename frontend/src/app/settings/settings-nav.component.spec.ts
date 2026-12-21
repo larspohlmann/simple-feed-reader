@@ -86,10 +86,19 @@ describe('SettingsNavComponent', () => {
       '/settings/preferences',
       '/settings/appearance',
       '/settings/organise',
+      '/settings/account',
     ]);
     expect(headers(root).length).toBe(4);
     for (const button of headers(root)) expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(headers(root).some((button) => button.textContent?.includes('Admin'))).toBe(false);
+  });
+
+  it('keeps Info closed on the pinned Account page (#3131)', async () => {
+    const fixture = mount(['ROLE_USER']);
+    await TestBed.inject(Router).navigateByUrl('/settings/account');
+    fixture.detectChanges();
+
+    expect(header(fixture.nativeElement, 'Info').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('opens a group on its header and shows its entries', () => {
