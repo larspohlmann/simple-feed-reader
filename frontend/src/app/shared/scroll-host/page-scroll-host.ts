@@ -49,7 +49,7 @@ export class PageScrollHost implements ScrollHost {
   }
 
   toContentY(viewportY: number): number {
-    return viewportY + this.scrollTop;
+    return viewportY + this.pageTop - this.lead;
   }
 
   scrollPaddingTop(): number {
