@@ -111,10 +111,12 @@ Rules, once the answer is in:
 
 | Answer | Page on top | Navigation |
 |---|---|---|
-| any | not the stop that was on top when asked | none |
+| any, a refusal included | not the stop that was on top when asked, or the reader was left | none, and no toast |
+| `entryId` of the article on top (ids compared, the address may carry a slug) | that article | none |
+| the same | a link page over that article | `{ link: null }` merged, no `record()`: back to the article |
 | `link` | an article without a link page | `{ link }` merged, `entry` kept: a layer over the article |
 | `link` | a link page | `trail.record()`, then `{ entry: null, link }` |
-| `entryId` | any | `trail.record()`, then `{ entry, link: null }` |
+| another `entryId` | any | `trail.record()`, then `{ entry, link: null }` |
 
 `record()` runs right before `navigate`, never before the request: a route change in between would use it up.
 
