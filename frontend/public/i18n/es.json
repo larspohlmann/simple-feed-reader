@@ -771,10 +771,10 @@
     "stories": {
       "title": "Noticias en Tendencias",
       "caption": "Cómo ayuda tu LLM en Tendencias.",
-      "titles": "Títulos de las noticias",
-      "titlesDesc": "Tu LLM escribe un titular para cada noticia de Tendencias. Sin él, cada noticia muestra su titular más representativo.",
+      "titles": "Títulos y resúmenes",
+      "titlesDesc": "Tu LLM escribe un titular y un breve resumen para cada noticia de Tendencias. Sin él, cada noticia muestra su titular más representativo, sin resumen.",
       "connection": "Conexión",
-      "connectionDesc": "La conexión LLM que escribe los títulos de las noticias.",
+      "connectionDesc": "La conexión LLM que escribe los títulos y los resúmenes.",
       "connectionActive": "La conexión activa",
       "connectionUnusable": "Una conexión que ya no puede escribir texto",
       "saved": "Ajustes de las noticias guardados"
