@@ -22,6 +22,7 @@ import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { ListContext } from '../../state/list-context';
 import { ListItem } from '../../state/list-item';
 import { OpenStory } from '../../state/open-story';
+import { StoryUnreadStore } from '../../state/story-unread.store';
 import { TrendingFollowAction } from '../../trending/trending-follow-action';
 import { TrendingHideAction } from '../../trending/trending-hide-action';
 import { StorySources } from '../../trending/trending.models';
@@ -368,6 +369,20 @@ describe('StoryLayerComponent (#2329)', () => {
       expect(card.querySelector('.story-foot app-story-source-count')?.textContent).toContain(
         '8 shares',
       );
+    });
+
+    it('shows its unread count beside the glyph, falling as its articles are read (#3133)', () => {
+      const card = mountCard();
+      const unread = () => card.querySelector('.lead .unread')?.textContent?.trim();
+      const storyUnread = TestBed.inject(StoryUnreadStore);
+
+      storyUnread.adoptListed(story.id, [7, 8]);
+      TestBed.tick();
+      expect(unread()).toBe('2');
+
+      storyUnread.markEntriesRead([7]);
+      TestBed.tick();
+      expect(unread()).toBe('1');
     });
 
     it('ends with Follow and Hide, and the bar above it holds no Follow', () => {

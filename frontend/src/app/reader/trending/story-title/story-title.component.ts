@@ -49,7 +49,6 @@ export class StoryTitleComponent {
   readonly story = input.required<StoryCard>();
   readonly linked = input(true);
   readonly rising = input(false);
-  /** Beside the glyph, on the Trending list's magazine card (#3104). */
   readonly unreadCount = input(0);
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
   readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
