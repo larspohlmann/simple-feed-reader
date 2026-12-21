@@ -1,6 +1,6 @@
 # Open an article's inline links in the reader — design
 
-Issue: #3137. Direction chosen by Lars on 2026-12-21; this document awaits approval.
+Issue: #3137. Approved by Lars on 2026-12-21.
 
 ## Intent
 
@@ -71,11 +71,20 @@ short delay, stays while the pointer moves onto it, and closes on leave, Escape 
 
 **No new endpoint**, so nothing changes for an iOS client beyond one more preference field.
 
-## Risk, checked first
+## The hold on an iPhone (probed 2026-12-21, Brave on iOS 26.5)
 
-Holding a link on an iPhone may still start a text selection or show Safari's callout. The first step is a throwaway
-probe on a real iPhone. If the hold does not feel right there, work stops and Lars decides; the fallback is a tap that asks,
-on touch only.
+Lars tested eight variants on his iPhone and picked the one below ("H is best"). The sheet opens at 500 ms; about 150 ms
+later iOS starts its own text selection and takes the nearest selectable text, even in the sheet that has just opened.
+What works, and all of it is needed:
+
+- links in a region have no callout, cannot be selected and cannot be dragged;
+- from the hold until 300 ms after the finger lifts, nothing on the page can be selected.
+
+No click followed any hold on iOS. The click is still swallowed, for browsers that send one.
+
+Unselectable links would drop out of copied text. So links become selectable again as soon as the page has a selection
+(`ArticleSelection.offer`). This last part was not probed and is checked on the iPhone before the merge, together
+with Safari itself.
 
 ## Testing
 

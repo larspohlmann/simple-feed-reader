@@ -50,15 +50,15 @@ Nothing here is committed. **This is a gate: no other task starts before Lars ha
 
 **Produces:** the variant for `_link-region.scss` and the order of `pointerup`, `click` and `pointercancel` after a hold, both recorded in the spec's "Risk" section.
 
-- [ ] **Step 1: Build the page** in the session scratchpad: long text with single-line, wrapped and comment-style links, inside an ancestor with a non-passive `touchmove` listener like `ArticleGestures`. A 500 ms hold on a link opens a fake bottom sheet. Pointer and touch events and clicks go by `navigator.sendBeacon` to a logging `python3 -I` server. A counter in `localStorage` picks the variant per reload:
+- [x] **Step 1: Build the page** in the session scratchpad: long text with single-line, wrapped and comment-style links, inside an ancestor with a non-passive `touchmove` listener like `ArticleGestures`. A 500 ms hold on a link opens a fake bottom sheet. Pointer and touch events and clicks go by `navigator.sendBeacon` to a logging `python3 -I` server. A counter in `localStorage` picks the variant per reload:
   - A: `-webkit-touch-callout: none` on links
   - B: A plus `-webkit-user-drag: none`
   - C: B plus `user-select: none` on the link only from `pointerdown` until the pointer ends
   - D: B plus `user-select: none` on links permanently
-- [ ] **Step 2: Try it in the iOS simulator and the Android emulator**, only after asking Lars whether they are free. This finds page bugs; it decides nothing.
-- [ ] **Step 3: Lars tests on the iPhone**: per variant, hold a link, tap a link, scroll starting on a link, swipe sideways from a link, select text across a link.
-- [ ] **Step 4: Pick the first variant** in the order A–D with no Safari callout, no text selection, no link drag, and working scroll, tap and selection. If none passes, or Lars dislikes the hold, **stop and ask**; the spec's fallback is a tap that asks.
-- [ ] **Step 5: Record variant and event order in the spec and commit** `docs(#3137): record the iphone hold probe`. If a click arrives later than the task after `pointerup`, adjust Task 4's release rule in this plan in the same commit.
+- [x] **Step 2: Try it in the iOS simulator and the Android emulator**, only after asking Lars whether they are free. This finds page bugs; it decides nothing.
+- [x] **Step 3: Lars tests on the iPhone**: per variant, hold a link, tap a link, scroll starting on a link, swipe sideways from a link, select text across a link.
+- [x] **Step 4: Pick the first variant** in the order A–D with no Safari callout, no text selection, no link drag, and working scroll, tap and selection. If none passes, or Lars dislikes the hold, **stop and ask**; the spec's fallback is a tap that asks.
+- [x] **Step 5: Record variant and event order in the spec and commit** `docs(#3137): record the iphone hold probe`. If a click arrives later than the task after `pointerup`, adjust Task 4's release rule in this plan in the same commit.
 
 ---
 
@@ -142,7 +142,7 @@ Rules, once the answer is in:
 - Consumes: `PreferencesService.articleLinkMenu`, `UrlOpener.openFromArticle`, `ActionSheet.open`, `CopyConfirmation.copy`, `openExternal`, `parseHttpUrl`, `hostOf`, `isInIsland`, `injectOffline`
 - Produces:
   - `findInlineLink(target: EventTarget | null, region: HTMLElement): HTMLAnchorElement | null`
-  - `const LINK_HOLD_MS = 500; const HOLD_SLOP_PX = 10;`
+  - `const LINK_HOLD_MS = 500; const HOLD_SLOP_PX = 10; const SELECTION_BLOCK_MS = 300;`
   - `class LinkHold { constructor(region: HTMLElement, onHeld: (link: HTMLAnchorElement) => void); release(): void }`, which adds its listeners on construction and removes them in `release()`
   - `ArticleLinkMenu` (provided by `ArticlePageComponent`): `readonly enabled: Signal<boolean>`, `readonly opening: Signal<boolean>`, `openSheet(link: HTMLAnchorElement): void`, `openInReader(url: string): void`
   - `[appLinkRegion]`, no inputs; injects `ArticleLinkMenu` optionally and does nothing without it
@@ -159,7 +159,8 @@ Rules, once the answer is in:
   - `lets the next tap through`: a click in a task after `pointerup` is not prevented.
   - `keeps the rest of a held touch from the article's swipe`: `touchmove` after the hold does not reach a parent listener; before the hold it does.
   - `prevents the touch context menu on a link and leaves a mouse's alone`.
-  - `releases its listeners and its timer`: after `release()` nothing reports.
+  - `stops all text selection while a link is held`: `document.documentElement` has the class `link-held` from the hold until 300 ms after `pointerup` or `pointercancel`, and not after a plain tap.
+  - `releases its listeners and its timer`: after `release()` nothing reports and `link-held` is gone.
 - [ ] **Step 4: Run it (FAIL), implement, run it (PASS).** The click is caught at `document` in the capture phase, from the hold until a `setTimeout(0)` after `pointerup` or `pointercancel` (the rule `SelectionShareComponent.release()` uses). Register `touchmove` as non-passive.
 - [ ] **Step 5: Write the failing `article-link-menu.service.spec.ts`:**
   - The sheet's title is the host without `www.`; action ids are `['reader', 'original', 'copy', 'share']`, with symbols `chrome_reader_mode`, `open_in_new`, `link` and `SHARE_GLYPH`.
@@ -167,12 +168,12 @@ Rules, once the answer is in:
   - `reader` calls `openFromArticle` with the href, and `opening()` is true until it completes. `original` calls `openExternal`. `copy` calls `CopyConfirmation.copy(href, { copied: 'reader.share.copied', failed: 'reader.share.copyFailed' })`. `share` calls `navigator.share({ url })`; an `AbortError` is silent, any other error toasts `reader.share.failed`. Dismissing does nothing.
   - `openInReader` while one is running does nothing.
 - [ ] **Step 6: Run it (FAIL), implement, run it (PASS).**
-- [ ] **Step 7: Write the failing `link-region.directive.spec.ts`:** with the preference off the host has no `link-region` class and a hold opens nothing; switching it on makes a hold open the sheet; switching it off releases it; replaced `innerHTML` still works; destroying the host releases it; without `ArticleLinkMenu` nothing throws.
+- [ ] **Step 7: Write the failing `link-region.directive.spec.ts`:** with the preference off the host has no `link-region` class and a hold opens nothing; switching it on makes a hold open the sheet; switching it off releases it; replaced `innerHTML` still works; destroying the host releases it; the host has the class `selecting` while `ArticleSelection.offer()` is set; without `ArticleLinkMenu` nothing throws.
 - [ ] **Step 8: Run it (FAIL), then implement and wire it up:**
   - the directive toggles the host class `link-region` and holds a `LinkHold` while `enabled()`;
   - `appLinkRegion` on `<app-article-content>` and on both `.body` elements; `ArticleLinkMenu` in `ArticlePageComponent`'s providers;
   - the article page's `aria-busy` and `<app-loading-overlay [shown]>` also cover `linkMenu.opening()`;
-  - `_link-region.scss` holds the probe's variant, scoped to `.link-region a[href]` inside `@media (pointer: coarse)`.
+  - `_link-region.scss`, inside `@media (pointer: coarse)`: `.link-region a[href]` gets `-webkit-touch-callout: none` and `-webkit-user-drag: none`; `.link-region:not(.selecting) a[href]` also `user-select: none` (with `-webkit-`), so links stay in copied text. Outside the media query, `html.link-held` and everything in it gets `user-select: none !important`. One comment names why: iOS selects the nearest text 150 ms after the sheet opens.
 - [ ] **Step 9: Run** `npx jest src/app/reader/article`: PASS. Then `npm run build`, which catches template errors the specs miss.
 - [ ] **Step 10: Commit** `feat(#3137): hold a link in an article or comment for its menu`
 
@@ -220,5 +221,5 @@ Rules, once the answer is in:
   - Touch context (`hasTouch`, 390×844): dispatch a held touch through CDP `Input.dispatchTouchEvent` for 600 ms; the sheet lists its actions and "Open in reader" opens the page; no new tab opens.
 - [ ] **Step 2: Run** `npx playwright test e2e/inline-link-reader.spec.ts` from `frontend/`: PASS. Break one assertion's cause (drop `appLinkRegion` from the comment body) and see that test fail; restore it.
 - [ ] **Step 3: Commit** `test(#3137): open inline links in the reader end to end`
-- [ ] **Step 4: Live check.** `localhost:4200` on desktop in a feed article, a link page, comments and a thread, in a light and a dark theme; the Android emulator (ask Lars first); Lars's iPhone in portrait, for the final sign-off.
+- [ ] **Step 4: Live check.** `localhost:4200` on desktop in a feed article, a link page, comments and a thread, in a light and a dark theme; the Android emulator (ask Lars first); Lars's iPhone in portrait, in Brave and Safari, for the final sign-off: hold, tap, scroll, swipe right starting on a link, and copy a sentence that contains a link (the link's words must be in the copied text).
 - [ ] **Step 5: Before the PR:** whole-branch review, `/simplify`, then the full gate set once, as CLAUDE.md's "Gate cadence" describes. The PR body says `Closes #3137`.
