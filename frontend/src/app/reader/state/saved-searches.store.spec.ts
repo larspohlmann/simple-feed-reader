@@ -307,6 +307,16 @@ describe('SavedSearchesStore', () => {
       expect(savedSearches).toHaveBeenCalledTimes(1);
     });
 
+    it('asks again at once after a load failed (#3131)', () => {
+      const savedSearches = jest.fn(() => throwError(() => new Error('down')));
+      const store = setup({ savedSearches });
+      store.load();
+
+      store.reloadIfStale();
+
+      expect(savedSearches).toHaveBeenCalledTimes(2);
+    });
+
     it('asks again once the window has elapsed after a load failed (#1423)', () => {
       const responses = new Subject<SavedSearchesResponse>();
       const savedSearches = jest.fn(() => responses);

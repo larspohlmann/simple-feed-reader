@@ -60,12 +60,16 @@ export class SavedSearchesStore {
 
   load(): void {
     const readsWhenSent = this.readSinceLoad.ids();
-    this.loads.run(this.api.savedSearches(), (response) => {
-      this.loaded.set(response.savedSearches);
-      this.loadedOnce.set(true);
-      this.storedIncludedNetworks.set(new Set(response.includedNetworks));
-      this.readSinceLoad.forgetWhere((id) => readsWhenSent.has(id));
-    });
+    this.loads.run(
+      this.api.savedSearches(),
+      (response) => {
+        this.loaded.set(response.savedSearches);
+        this.loadedOnce.set(true);
+        this.storedIncludedNetworks.set(new Set(response.includedNetworks));
+        this.readSinceLoad.forgetWhere((id) => readsWhenSent.has(id));
+      },
+      () => this.loads.forget(),
+    );
   }
 
   /** The counts poll's reload (#708). `load()` is already silent, so the poll
