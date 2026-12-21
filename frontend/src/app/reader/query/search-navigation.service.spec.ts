@@ -159,6 +159,12 @@ describe('SearchNavigation', () => {
   it('returns to the bare list when a search typed into the box closes', () => {
     serviceOn({ q: 'only ', subscription: '5' }).search('');
 
-    expect(navigatedQueryParams()).toEqual({ q: null, entry: null, link: null, fromEntry: null, fromLink: null });
+    expect(navigatedQueryParams()).toEqual({
+      q: null,
+      entry: null,
+      link: null,
+      fromEntry: null,
+      fromLink: null,
+    });
   });
 });
