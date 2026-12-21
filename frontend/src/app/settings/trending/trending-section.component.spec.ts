@@ -28,6 +28,7 @@ describe('TrendingSectionComponent', () => {
     const stub = {
       configs,
       load,
+      loaded: signal(true),
       failure,
       activeReady: () => configs().find((each) => each.active)?.ready ?? false,
     };
