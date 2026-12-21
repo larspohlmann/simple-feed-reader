@@ -86,12 +86,17 @@ describe('PreferencesSectionComponent', () => {
     expect(banner?.textContent).toContain('could not be saved to your account');
   });
 
-  it('renders the scraping toggle marked experimental', () => {
-    const fixture = mount();
-    const text = fixture.nativeElement.textContent as string;
+  it('marks the scraping and link menu settings as experimental, and no others', () => {
+    const rows = [...(mount().nativeElement as HTMLElement).querySelectorAll('app-settings-row')];
+    const marked = rows.filter((row) => row.querySelector('.badge') !== null);
 
-    expect(text).toContain('Experimental');
-    expect(fixture.nativeElement.querySelector('app-toggle')).not.toBeNull();
+    expect(marked.map((row) => row.querySelector('app-toggle input')?.id)).toEqual([
+      'article-link-menu-toggle',
+      'scrape-fallback-toggle',
+    ]);
+    for (const row of marked) {
+      expect(row.querySelector('.badge')?.textContent).toBe(en.settings.experimental);
+    }
   });
 
   it('writes the preference when toggled', () => {

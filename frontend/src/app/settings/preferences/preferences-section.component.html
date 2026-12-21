@@ -37,6 +37,7 @@
       [description]="'settings.articleLinkMenuHint' | transloco"
       labelFor="article-link-menu-toggle"
     >
+      <span rowTitleTip class="badge">{{ 'settings.experimental' | transloco }}</span>
       <app-toggle
         inputId="article-link-menu-toggle"
         [checked]="preferences.articleLinkMenu()"

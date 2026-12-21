@@ -37,7 +37,8 @@ working well on a phone. The choice is made per link; a plain tap or click keeps
 **Preference.** `articleLinkMenu`, a boolean stored on the account like `confirmMarkRead` and changed through the same
 `PATCH /api/me/preferences`: `ReadingSettings`, its change object, request, `MeJson`, the backup line and
 `docs/backup.md`, plus a migration (default false) for MySQL and SQLite. It is a toggle in Settings → Preferences, below
-the mark-read confirmation, with a short description under its title (Lars):
+the mark-read confirmation, marked "Experimental" like the scraping setting (Lars), with a short description under its
+title (Lars):
 
 | | Title | Description |
 |---|---|---|
