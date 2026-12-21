@@ -632,10 +632,7 @@ final class AccountRestorerTest extends DbTestCase
             ReadingSettings::class,
             $sourceRows['readingSettings'],
             $targetRows['readingSettings'],
-            ['articleLinkMenu'],
         );
-        self::assertTrue($sourceRows['readingSettings']->isArticleLinkMenuEnabled());
-        self::assertTrue($targetRows['readingSettings']->isArticleLinkMenuEnabled());
         $this->assertFieldsRoundTripped(
             SharingSettings::class,
             $sourceRows['sharingSettings'],
