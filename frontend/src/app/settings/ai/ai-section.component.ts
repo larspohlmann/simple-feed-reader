@@ -35,7 +35,6 @@ import { SettingsStackComponent } from '../../shared/settings/stack/settings-sta
 import { RecommendationDebugLogComponent } from '../recommendations/recommendation-debug-log.component';
 import { RecommendationDebugToggleComponent } from '../recommendations/recommendation-debug-toggle.component';
 import { RecommendationRunHistoryComponent } from '../recommendations/recommendation-run-history.component';
-import { SummariesSectionComponent } from '../summaries/summaries-section.component';
 import { AiFailureText } from './ai-failure-text';
 import {
   AiConfig,
@@ -70,7 +69,6 @@ function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
     RecommendationDebugLogComponent,
     RecommendationDebugToggleComponent,
     RecommendationRunHistoryComponent,
-    SummariesSectionComponent,
     SearchableSelectComponent,
     SegmentedChoiceComponent,
     SettingsGroupComponent,

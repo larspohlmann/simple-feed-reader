@@ -780,10 +780,11 @@
       "saved": "Réglages des sujets enregistrés"
     },
     "summaries": {
-      "title": "Résumés",
-      "caption": "Comment votre LLM vous aide avec les articles.",
-      "enabled": "Résumés d’articles",
-      "enabledDesc": "Votre LLM rédige un court résumé d’un article lorsque vous le demandez. Chaque article n’est résumé qu’une fois et le résumé est conservé.",
+      "title": "Résumés d’articles",
+      "caption": "De courts résumés des articles que vous lisez, rédigés par votre LLM.",
+      "enabled": "Résumés par IA",
+      "enabledDesc": "Ajoute un lien « Résumé » aux articles. Chaque article est résumé une seule fois, à votre première demande, et le résumé est conservé.",
+      "needsConnection": "Les résumés d’articles ont besoin d’une connexion IA avec un modèle choisi.",
       "connection": "Connexion",
       "connectionDesc": "La connexion LLM qui rédige les résumés.",
       "connectionActive": "La connexion active",
@@ -2411,7 +2412,7 @@
       "retry": "Réessayer",
       "problem": {
         "summaries_unavailable": "Les résumés sont désactivés, ou aucune connexion ne peut les rédiger.",
-        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans les paramètres IA.",
+        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans Paramètres → Résumés d’articles.",
         "summary_in_progress": "Ce résumé est déjà en cours de rédaction. Réessayez dans un instant.",
         "summary_source_too_short": "L’article est trop court pour être résumé.",
         "summary_empty": "Le modèle n’a rédigé aucun résumé.",

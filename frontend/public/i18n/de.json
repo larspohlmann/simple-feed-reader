@@ -780,10 +780,11 @@
       "saved": "Story-Einstellungen gespeichert"
     },
     "summaries": {
-      "title": "Zusammenfassungen",
-      "caption": "Wie dein LLM bei Artikeln hilft.",
-      "enabled": "Artikelzusammenfassungen",
-      "enabledDesc": "Dein LLM schreibt eine kurze Zusammenfassung eines Artikels, wenn du danach fragst. Jeder Artikel wird einmal zusammengefasst und die Zusammenfassung bleibt gespeichert.",
+      "title": "Artikelzusammenfassungen",
+      "caption": "Kurze Zusammenfassungen der Artikel, die du liest, geschrieben von deinem LLM.",
+      "enabled": "KI-Zusammenfassungen",
+      "enabledDesc": "Zeigt bei Artikeln einen Link „Zusammenfassung“. Jeder Artikel wird einmal zusammengefasst, sobald du zum ersten Mal danach fragst, und die Zusammenfassung bleibt gespeichert.",
+      "needsConnection": "Artikelzusammenfassungen brauchen eine KI-Verbindung mit gewähltem Modell.",
       "connection": "Verbindung",
       "connectionDesc": "Die LLM-Verbindung, die Zusammenfassungen schreibt.",
       "connectionActive": "Die aktive Verbindung",
@@ -2411,7 +2412,7 @@
       "retry": "Erneut versuchen",
       "problem": {
         "summaries_unavailable": "Zusammenfassungen sind ausgeschaltet, oder keine Verbindung kann sie schreiben.",
-        "summary_connection_rejected": "Die gewählte Verbindung kann keine Zusammenfassungen mehr schreiben. Wähle in den KI-Einstellungen eine andere.",
+        "summary_connection_rejected": "Die gewählte Verbindung kann keine Zusammenfassungen mehr schreiben. Wähle eine andere unter Einstellungen → Artikelzusammenfassungen.",
         "summary_in_progress": "Diese Zusammenfassung wird schon geschrieben. Versuch es gleich noch einmal.",
         "summary_source_too_short": "Der Artikel ist zu kurz für eine Zusammenfassung.",
         "summary_empty": "Das Modell hat keine Zusammenfassung geschrieben.",

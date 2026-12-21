@@ -101,7 +101,7 @@ describe('SettingsNavComponent', () => {
     const feeds = header(root, 'Feeds');
     expect(feeds.getAttribute('aria-expanded')).toBe('true');
     const list = root.querySelector(`#${feeds.getAttribute('aria-controls')}`);
-    expect(list?.querySelectorAll('a').length).toBe(5);
+    expect(list?.querySelectorAll('a').length).toBe(6);
   });
 
   it("shares a group's state between the rail and the hub", () => {

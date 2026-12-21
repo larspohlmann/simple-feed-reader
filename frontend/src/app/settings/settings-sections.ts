@@ -54,6 +54,7 @@ export const SETTINGS_SECTIONS = [
   },
   { path: 'import', icon: 'import_export', labelKey: 'settings.opml.title', group: 'feeds' },
   { path: 'send-to-reader', icon: 'send', labelKey: 'settings.sendToReader.title', group: 'feeds' },
+  { path: 'summaries', icon: 'summarize', labelKey: 'settings.summaries.title', group: 'feeds' },
   {
     path: 'trending',
     icon: 'trending_up',

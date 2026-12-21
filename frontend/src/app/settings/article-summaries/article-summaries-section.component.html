@@ -1,0 +1,7 @@
+<app-settings-stack>
+  @if (ai.activeReady()) {
+    <app-summaries-section [connections]="ai.configs()" />
+  } @else {
+    <app-ai-connection-notice [needs]="'settings.summaries.needsConnection' | transloco" />
+  }
+</app-settings-stack>

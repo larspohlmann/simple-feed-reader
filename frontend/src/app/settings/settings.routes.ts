@@ -132,6 +132,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'summaries',
+        title: sectionLabelKey('summaries'),
+        loadComponent: () =>
+          import('./article-summaries/article-summaries-section.component').then(
+            (module) => module.ArticleSummariesSectionComponent,
+          ),
+      },
+      {
         path: 'trending',
         title: sectionLabelKey('trending'),
         loadComponent: () =>

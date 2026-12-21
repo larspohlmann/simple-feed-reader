@@ -780,10 +780,11 @@
       "saved": "Ajustes de las noticias guardados"
     },
     "summaries": {
-      "title": "Resúmenes",
-      "caption": "Cómo te ayuda tu LLM con los artículos.",
-      "enabled": "Resúmenes de artículos",
-      "enabledDesc": "Tu LLM escribe un breve resumen de un artículo cuando lo pides. Cada artículo se resume una sola vez y el resumen se conserva.",
+      "title": "Resúmenes de artículos",
+      "caption": "Resúmenes breves de los artículos que lees, escritos por tu LLM.",
+      "enabled": "Resúmenes con IA",
+      "enabledDesc": "Añade un enlace “Resumen” a los artículos. Cada artículo se resume una sola vez, cuando lo pides por primera vez, y el resumen se conserva.",
+      "needsConnection": "Los resúmenes de artículos necesitan una conexión de IA con un modelo elegido.",
       "connection": "Conexión",
       "connectionDesc": "La conexión LLM que escribe los resúmenes.",
       "connectionActive": "La conexión activa",
@@ -2411,7 +2412,7 @@
       "retry": "Reintentar",
       "problem": {
         "summaries_unavailable": "Los resúmenes están desactivados, o ninguna conexión puede escribirlos.",
-        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en los ajustes de IA.",
+        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en Ajustes → Resúmenes de artículos.",
         "summary_in_progress": "Este resumen ya se está escribiendo. Vuelve a intentarlo en un momento.",
         "summary_source_too_short": "El artículo es demasiado corto para resumirlo.",
         "summary_empty": "El modelo no escribió ningún resumen.",

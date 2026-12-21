@@ -780,10 +780,11 @@
       "saved": "Story settings saved"
     },
     "summaries": {
-      "title": "Summaries",
-      "caption": "How your LLM helps with articles.",
-      "enabled": "Article summaries",
-      "enabledDesc": "Your LLM writes a short summary of an article when you ask for one. Each article is summarised once and the summary is kept.",
+      "title": "Article summaries",
+      "caption": "Short summaries of the articles you read, written by your LLM.",
+      "enabled": "AI summaries",
+      "enabledDesc": "Adds a Summary link to articles. Each article is summarised once, when you first ask, and the summary is kept.",
+      "needsConnection": "Article summaries need an AI connection with a chosen model.",
       "connection": "Connection",
       "connectionDesc": "The LLM connection that writes summaries.",
       "connectionActive": "The active connection",
@@ -2411,7 +2412,7 @@
       "retry": "Retry",
       "problem": {
         "summaries_unavailable": "Summaries are switched off, or no connection can write them.",
-        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in the AI settings.",
+        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in Settings → Article summaries.",
         "summary_in_progress": "This summary is already being written. Try again in a moment.",
         "summary_source_too_short": "The article is too short to summarize.",
         "summary_empty": "The model wrote no summary.",

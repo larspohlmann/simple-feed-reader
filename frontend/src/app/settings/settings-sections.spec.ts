@@ -57,6 +57,7 @@ describe('SETTINGS_SECTIONS', () => {
       'feed-directory',
       'import',
       'send-to-reader',
+      'summaries',
     ]);
     expect(pathsIn('recommendations')).toEqual(['trending', 'your-stream', 'for-you']);
     expect(pathsIn('configure')).toEqual([

@@ -15,7 +15,6 @@ import { NO_RECOMMENDATION_CAPABILITIES } from '../../core/ai-availability.servi
 import { API_BASE_URL } from '../../core/api';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { recommendationState } from '../../../testing/recommendation-settings';
-import { summariesState } from '../../../testing/summaries-settings';
 import { AiFailure, ScopedAiFailure } from './ai-failure';
 import { AiSectionComponent } from './ai-section.component';
 import { AiConfig, AiModel, AiSettingsService } from './ai-settings.service';
@@ -195,7 +194,6 @@ describe('AiSectionComponent', () => {
   });
 
   const flushReady = (): void => {
-    http.expectOne('/api/me/ai/summaries').flush(summariesState());
     http.expectOne('/api/me/ai/recommendations').flush(recommendationState());
     http
       .expectOne('/api/recommendations/runs/debug-log')
@@ -1202,7 +1200,7 @@ describe('AiSectionComponent', () => {
     expect(details.querySelector('summary')?.textContent).toContain('Add a configuration');
   });
 
-  it('shows summaries and no Trending stories once a connection is ready', () => {
+  it('shows the diagnostics, and no summaries or Trending stories, once a connection is ready', () => {
     const fixture = mount();
     ai.configs.set([aiConfig({ id: 1, active: true, ready: true })]);
     fixture.detectChanges();
@@ -1211,7 +1209,6 @@ describe('AiSectionComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     const order = [
-      'app-summaries-section',
       'app-recommendation-debug-toggle',
       'app-recommendation-run-history',
       'app-recommendation-debug-log',
@@ -1222,6 +1219,7 @@ describe('AiSectionComponent', () => {
         order[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
+    expect(element.querySelector('app-summaries-section')).toBeNull();
     expect(element.querySelector('app-stories-section')).toBeNull();
     expect(element.querySelector('app-profile-section')).toBeNull();
     expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
