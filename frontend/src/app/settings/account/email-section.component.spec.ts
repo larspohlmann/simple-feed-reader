@@ -270,6 +270,10 @@ describe('EmailSectionComponent', () => {
       expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
         '/settings/saved-searches',
       );
+      expect(
+        (element.querySelector('[data-testid="test-mail-send"] button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
     });
 
     it('is absent when a search is included', () => {

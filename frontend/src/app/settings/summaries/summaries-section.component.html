@@ -41,4 +41,6 @@
       </div>
     }
   </app-settings-group>
+} @else if (svc.failureMessage(); as message) {
+  <app-error-banner class="state" [message]="message" />
 }

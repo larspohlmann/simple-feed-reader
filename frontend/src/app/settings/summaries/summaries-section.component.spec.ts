@@ -195,4 +195,33 @@ describe('SummariesSectionComponent', () => {
       'That connection cannot write text.',
     );
   });
+
+  it('shows the failure when the settings cannot be loaded', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '' },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SummariesSectionComponent);
+    fixture.detectChanges();
+    http.expectOne(ENDPOINT).flush(
+      { type: 'about:blank', title: 'Unavailable', detail: 'The settings could not be loaded.' },
+      {
+        status: 503,
+        statusText: 'Unavailable',
+        headers: { 'Content-Type': 'application/problem+json' },
+      },
+    );
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('app-error-banner').length).toBe(1);
+    expect(element.textContent).toContain('The settings could not be loaded.');
+  });
 });
