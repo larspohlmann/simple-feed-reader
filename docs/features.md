@@ -28,7 +28,7 @@ screenshots; the [gallery](screenshots.md) has more.
   count — open one, or open all as a combined list.
 - Offline reading of the Kept list: full text, and images on request, saved on the device in Automatic mode or on Sync now; the app starts and reads with no connection.
 - Email digests: a daily or weekly summary of new articles from the saved
-  searches you choose.
+  searches you choose, set up in Settings → Saved searches.
 - Reading-time estimates, a progress bar, and an optional reading focus that
   dims everything but the passage in front of you.
 - Videos in lists and comments start on their own as they scroll into view,
@@ -202,7 +202,8 @@ screenshots; the [gallery](screenshots.md) has more.
 - Social posts are judged by the article their link card points to.
 - AI summaries: one tap writes a short summary of the article you are reading
   (from 200 words up), in its language, streamed as it is written and kept
-  for the next time you open it — also in the link reader.
+  for the next time you open it — also in the link reader. Turned on in
+  Settings → Article summaries.
 - A cost overview shows token usage and cost per run, spend per month, and
   the total spent — so there are no surprises with paid providers. Every AI
   call is in it: recommendations, the reading profile, story titles and
