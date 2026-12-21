@@ -55,34 +55,41 @@ export class LinkBubbleComponent {
   }
 
   protected open({ link }: PointedLink): void {
-    this.close(link);
+    this.menu.dismiss();
     this.menu.openInReader(originalHrefOf(link));
+  }
+
+  protected onFocusOut(bubble: HTMLElement): void {
+    if (!bubble.matches(':hover')) this.menu.leave();
   }
 
   private onKeydown(event: KeyboardEvent): void {
     const pointed = this.menu.pointed();
-    if (pointed === null || !this.handleKey(event, pointed.link)) return;
+    if (pointed === null || hasModifierKey(event, 'altKey', 'ctrlKey', 'metaKey')) return;
+    if (!this.consumesKey(event, pointed.link)) return;
     event.preventDefault();
     event.stopPropagation();
   }
 
-  private handleKey(event: KeyboardEvent, link: HTMLAnchorElement): boolean {
-    if (hasModifierKey(event, 'altKey', 'ctrlKey', 'metaKey')) return false;
-    const button = this.button()?.nativeElement;
-    if (event.key === 'Escape' || (event.key === 'Tab' && event.target === button)) {
-      this.close(link);
-      return true;
-    }
-    if (event.key !== 'Tab' || event.shiftKey || event.target !== link) return false;
-    button?.focus();
-    return true;
+  private consumesKey(event: KeyboardEvent, link: HTMLAnchorElement): boolean {
+    if (event.key === 'Escape') return this.closeOnEscape(event.target, link);
+    return event.key === 'Tab' && this.moveOnTab(event, link);
   }
 
-  /** Focus goes back before the bubble does: a link still pointed at does not point anew. */
-  private close(link: HTMLAnchorElement): void {
-    if (this.document.activeElement === this.button()?.nativeElement) {
-      link.focus({ preventScroll: true });
-    }
+  /** An Escape pressed elsewhere is meant for something else as well. */
+  private closeOnEscape(target: EventTarget | null, link: HTMLAnchorElement): boolean {
     this.menu.dismiss();
+    return target === link || target === this.button()?.nativeElement;
+  }
+
+  private moveOnTab({ target, shiftKey }: KeyboardEvent, link: HTMLAnchorElement): boolean {
+    const button = this.button()?.nativeElement;
+    if (target === button) {
+      this.menu.dismiss();
+      return true;
+    }
+    if (target !== link || shiftKey) return false;
+    button?.focus();
+    return true;
   }
 }

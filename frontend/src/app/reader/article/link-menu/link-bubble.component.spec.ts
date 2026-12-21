@@ -8,7 +8,9 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { rewriteLinks } from '../decorators/own-instance-body-links';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import { ArticleSelection } from '../selection-share/article-selection.service';
+import { SelectionOffer } from '../selection-share/selection-offer';
 import { ArticleLinkMenu } from './article-link-menu.service';
 import { BUBBLE_HIDE_MS, BUBBLE_SHOW_MS } from './bubble-lifetime';
 import { LinkBubbleComponent } from './link-bubble.component';
@@ -31,6 +33,9 @@ class HostComponent {}
 
 describe('LinkBubbleComponent', () => {
   const LINE = { x: 0, y: 0, left: 0, top: 0, right: 80, bottom: 16, width: 80, height: 16 };
+  const offer = signal<SelectionOffer | null>(null);
+  const offline = signal(false);
+  let layer: PageLayer;
   let fixture: ComponentFixture<HostComponent>;
   let menu: ArticleLinkMenu;
   let link: HTMLAnchorElement;
@@ -39,13 +44,17 @@ describe('LinkBubbleComponent', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    offer.set(null);
+    offline.set(false);
+    layer = new PageLayer(document.createElement('div'));
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
       providers: [
         { provide: ARTICLE_PAGE_SOURCE, useValue: new StubArticlePageSource() },
-        { provide: ArticleSelection, useValue: { offer: signal(null) } },
+        { provide: ArticleSelection, useValue: { offer } },
+        { provide: PageLayer, useValue: layer },
         { provide: PreferencesService, useValue: { articleLinkMenu: signal(true) } },
-        ...provideConnectivityForTest(),
+        ...provideConnectivityForTest(offline),
         provideInertUrlOpener(),
       ],
     });
@@ -210,10 +219,10 @@ describe('LinkBubbleComponent', () => {
       expect(document.activeElement).toBe(link);
     });
 
-    it('goes on Escape while the mouse is on the link and the focus elsewhere', () => {
+    it('goes on an Escape meant for something else, and lets it through', () => {
       pointAt(link);
       find('.elsewhere').focus();
-      expectHandled(press(find('.elsewhere'), 'Escape'));
+      expectUntouched(press(find('.elsewhere'), 'Escape'));
 
       expect(bubble()).toBeNull();
       expect(document.activeElement).toBe(find('.elsewhere'));
@@ -246,6 +255,86 @@ describe('LinkBubbleComponent', () => {
       menu.dismiss();
 
       expectUntouched(press(link, key));
+    });
+  });
+
+  describe('while its button has the focus', () => {
+    beforeEach(() => {
+      link.matches = ((selector: string): boolean =>
+        selector === ':focus-visible') as Element['matches'];
+      pointAt(link);
+      link.focus();
+      press(link, 'Tab');
+      expect(document.activeElement).toBe(button());
+    });
+
+    it.each([
+      ['scrolls', () => document.body.dispatchEvent(new Event('scroll'))],
+      ['goes offline', () => offline.set(true)],
+      ['offers a selection', () => offer.set({ quote: null, search: null })],
+    ])('gives the focus back when the page %s, and does not come back', (_, change) => {
+      const focus = jest.spyOn(link, 'focus');
+      change();
+      fixture.detectChanges();
+
+      expect(bubble()).toBeNull();
+      expect(document.activeElement).toBe(link);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      offline.set(false);
+      offer.set(null);
+      wait(BUBBLE_SHOW_MS * 2);
+      expect(bubble()).toBeNull();
+    });
+
+    it('stays when the mouse leaves it', () => {
+      dispatchPointer(bubble()!, 'pointerenter', { pointerType: 'mouse' });
+      dispatchPointer(bubble()!, 'pointerleave', { pointerType: 'mouse' });
+      wait(BUBBLE_HIDE_MS);
+
+      expect(document.activeElement).toBe(button());
+    });
+
+    it('stays when the mouse crosses the links of the page', () => {
+      const other = link.cloneNode(true) as HTMLAnchorElement;
+      link.after(other);
+      pointAt(other);
+      dispatchPointer(other, 'pointerout', { pointerType: 'mouse' });
+      wait(BUBBLE_HIDE_MS);
+
+      expect(menu.pointed()?.link).toBe(link);
+      expect(document.activeElement).toBe(button());
+    });
+
+    it('stays when only the focus leaves it, until the mouse does too', () => {
+      const element = bubble()!;
+      element.matches = ((selector: string): boolean =>
+        selector === ':hover') as Element['matches'];
+      find('.elsewhere').focus();
+      wait(BUBBLE_HIDE_MS);
+      expect(bubble()).not.toBeNull();
+
+      dispatchPointer(element, 'pointerleave', { pointerType: 'mouse' });
+      wait(BUBBLE_HIDE_MS);
+      expect(bubble()).toBeNull();
+      expect(document.activeElement).toBe(find('.elsewhere'));
+    });
+
+    it('leaves the focus with the layer that covers the page', () => {
+      find('.elsewhere').focus();
+      layer.pinAt(0);
+      fixture.detectChanges();
+
+      expect(bubble()).toBeNull();
+      expect(document.activeElement).toBe(find('.elsewhere'));
+    });
+
+    it('goes quietly when its link has left the page', () => {
+      link.remove();
+      document.body.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+
+      expect(bubble()).toBeNull();
+      expect(document.activeElement).toBe(document.body);
     });
   });
 });

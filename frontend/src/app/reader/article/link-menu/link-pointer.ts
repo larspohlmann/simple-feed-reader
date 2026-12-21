@@ -1,12 +1,12 @@
 import type { ArticleLinkMenu } from './article-link-menu.service';
+import { LAST_LINE } from './bubble-lifetime';
 import { findInlineLink } from './inline-link';
 
-type PointedLinkMenu = Pick<ArticleLinkMenu, 'pointed' | 'point' | 'leave' | 'stay'>;
+type PointedLinkMenu = Pick<ArticleLinkMenu, 'point' | 'leave'>;
 
 /** Tells the menu which link in `region` a mouse or the keyboard is on. */
 export class LinkPointer {
   private readonly listeners = new AbortController();
-  private frame = 0;
 
   constructor(
     private readonly region: HTMLElement,
@@ -21,12 +21,11 @@ export class LinkPointer {
 
   release(): void {
     this.listeners.abort();
-    cancelAnimationFrame(this.frame);
   }
 
   private onPointerOver(event: PointerEvent): void {
     const link = this.findCrossedLink(event);
-    if (link !== null) this.pointAt(link, lineAt(link, event));
+    if (link !== null) this.menu.point(link, lineIndexAt(link, event));
   }
 
   private onPointerOut(event: PointerEvent): void {
@@ -35,19 +34,10 @@ export class LinkPointer {
 
   private onFocusIn({ target }: FocusEvent): void {
     const link = findInlineLink(target, this.region);
-    if (link === null) return;
-    if (this.menu.pointed()?.link === link) {
-      this.menu.stay();
-      return;
-    }
-    // The browser scrolls a focused link into view only after this event.
-    this.frame = requestAnimationFrame(() => {
-      if (link.matches(':focus-visible')) this.pointAt(link, lastLine(link));
-    });
+    if (link?.matches(':focus-visible')) this.menu.point(link, LAST_LINE);
   }
 
   private onFocusOut({ target }: FocusEvent): void {
-    cancelAnimationFrame(this.frame);
     if (findInlineLink(target, this.region) !== null) this.menu.leave();
   }
 
@@ -57,20 +47,12 @@ export class LinkPointer {
     const link = findInlineLink(event.target, this.region);
     return link?.contains(event.relatedTarget as Node | null) ? null : link;
   }
-
-  private pointAt(link: HTMLAnchorElement, line: DOMRect | undefined): void {
-    if (line !== undefined) this.menu.point(link, line);
-  }
 }
 
-function lineAt(link: HTMLAnchorElement, { clientX, clientY }: PointerEvent): DOMRect | undefined {
-  const underPointer = Array.from(link.getClientRects()).find(
+function lineIndexAt(link: HTMLAnchorElement, { clientX, clientY }: PointerEvent): number {
+  const index = Array.from(link.getClientRects()).findIndex(
     ({ left, right, top, bottom }) =>
       clientX >= left && clientX <= right && clientY >= top && clientY <= bottom,
   );
-  return underPointer ?? lastLine(link);
-}
-
-function lastLine(link: HTMLAnchorElement): DOMRect | undefined {
-  return Array.from(link.getClientRects()).at(-1);
+  return index === -1 ? LAST_LINE : index;
 }

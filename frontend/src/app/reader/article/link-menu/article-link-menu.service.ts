@@ -54,8 +54,8 @@ export class ArticleLinkMenu {
     });
   }
 
-  point(link: HTMLAnchorElement, line: DOMRect): void {
-    if (leadsToReadablePage(link)) this.bubble.point({ link, line });
+  point(link: HTMLAnchorElement, lineIndex: number): void {
+    if (leadsToReadablePage(link)) this.bubble.point({ link, lineIndex });
   }
 
   leave(): void {
@@ -64,6 +64,10 @@ export class ArticleLinkMenu {
 
   stay(): void {
     this.bubble.stay();
+  }
+
+  holdFocus(button: HTMLElement): void {
+    this.bubble.holdFocus(button);
   }
 
   dismiss(): void {

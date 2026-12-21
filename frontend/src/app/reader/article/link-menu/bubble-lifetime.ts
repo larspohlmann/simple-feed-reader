@@ -4,10 +4,18 @@ import { NgZone, Signal, computed, effect, inject, signal } from '@angular/core'
 export const BUBBLE_SHOW_MS = 300;
 /** Long enough to cross the gap between a link and its bubble. */
 export const BUBBLE_HIDE_MS = 200;
+/** Stands for the index of a link's last line. */
+export const LAST_LINE = -1;
 
 export interface PointedLink {
   readonly link: HTMLAnchorElement;
   readonly line: DOMRect;
+}
+
+/** A link the pointer or the focus is on, by the line of its text. */
+interface Target {
+  readonly link: HTMLAnchorElement;
+  readonly lineIndex: number;
 }
 
 /** When the bubble beside a pointed link comes and goes. Create in an injection context. */
@@ -16,54 +24,91 @@ export class BubbleLifetime {
   private readonly zone = inject(NgZone);
   private readonly shown = signal<PointedLink | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private awaited: Target | null = null;
+  private button: HTMLElement | null = null;
 
   readonly pointed = computed(() => (this.allowed() ? this.shown() : null));
 
   constructor(private readonly allowed: Signal<boolean>) {
     effect((onCleanup) => {
       if (!allowed()) return;
-      const scrolling = this.dismissOnScroll();
+      const following = this.followPage();
       onCleanup(() => {
-        scrolling.abort();
+        following.abort();
         this.dismiss();
       });
     });
   }
 
-  point(pointed: PointedLink): void {
-    if (!this.allowed()) return;
+  point(target: Target): void {
+    if (!this.allowed() || this.hasFocus()) return;
     this.stay();
-    if (this.shown()?.link === pointed.link) return;
-    this.timer = setTimeout(
-      () => this.shown.set(pointed.link.isConnected ? pointed : null),
-      BUBBLE_SHOW_MS,
-    );
+    if (this.shown()?.link !== target.link) this.awaitRest(target);
   }
 
   leave(): void {
+    if (this.hasFocus()) return;
     this.stay();
-    this.timer = setTimeout(() => this.shown.set(null), BUBBLE_HIDE_MS);
+    this.timer = setTimeout(() => this.dismiss(), BUBBLE_HIDE_MS);
   }
 
   stay(): void {
     clearTimeout(this.timer);
+    this.awaited = null;
   }
 
+  /** The bubble's button has the focus: only the focus can leave the bubble now. */
+  holdFocus(button: HTMLElement): void {
+    this.button = button;
+    this.stay();
+  }
+
+  /** The focus goes back while the link still counts as pointed at, so it does not point anew. */
   dismiss(): void {
+    if (this.hasFocus()) this.shown()?.link.focus({ preventScroll: true });
     this.stay();
     this.shown.set(null);
   }
 
-  /** The bubble stands at a fixed place on screen, so its link scrolls away from it. */
-  private dismissOnScroll(): AbortController {
-    const listeners = new AbortController();
-    this.zone.runOutsideAngular(() =>
-      this.document.addEventListener('scroll', () => this.dismiss(), {
-        capture: true,
-        passive: true,
-        signal: listeners.signal,
-      }),
+  private hasFocus(): boolean {
+    return this.button !== null && this.document.activeElement === this.button;
+  }
+
+  private awaitRest(target: Target): void {
+    this.awaited = target;
+    this.timer = setTimeout(() => this.show(target), BUBBLE_SHOW_MS);
+  }
+
+  private show({ link, lineIndex }: Target): void {
+    this.awaited = null;
+    const line = Array.from(link.getClientRects()).at(lineIndex);
+    this.shown.set(
+      line !== undefined && link.isConnected && isOnScreen(line) ? { link, line } : null,
     );
+  }
+
+  private followPage(): AbortController {
+    const listeners = new AbortController();
+    const options = { capture: true, passive: true, signal: listeners.signal };
+    this.zone.runOutsideAngular(() => {
+      this.document.addEventListener('scroll', () => this.onScroll(), options);
+      this.document.addEventListener('pointerover', () => this.dismissOrphan(), options);
+    });
     return listeners;
   }
+
+  /** The bubble stands at a fixed place on screen, so its link scrolls away from it. */
+  private onScroll(): void {
+    const awaited = this.awaited;
+    this.dismiss();
+    if (awaited !== null) this.awaitRest(awaited);
+  }
+
+  private dismissOrphan(): void {
+    if (this.shown()?.link.isConnected === false) this.dismiss();
+  }
+}
+
+function isOnScreen({ top, bottom }: DOMRect): boolean {
+  return bottom > 0 && top < window.innerHeight;
 }

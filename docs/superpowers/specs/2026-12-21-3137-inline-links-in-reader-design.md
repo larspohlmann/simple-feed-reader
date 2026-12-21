@@ -68,6 +68,7 @@ mouse right-click keeps the browser's menu.
 
 **Fine pointer.** One bubble per article page, not one per link, anchored to the hovered line of a wrapped link. It appears after a
 short delay, stays while the pointer moves onto it, and closes on leave, Escape and scroll. It yields to the selection bubble.
+The first hovered line of a wrapped link counts: the bubble does not jump to another line of the same link.
 
 **Opening.** The address goes to the existing `POST /api/reader/open`.
 - A page the user has no article for opens as a layer over the article, as a comment's link card does. The article and

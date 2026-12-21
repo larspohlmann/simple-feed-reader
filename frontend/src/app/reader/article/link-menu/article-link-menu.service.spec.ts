@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+import { dispatchPointer } from '../../../../testing/pointer-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import {
@@ -277,8 +278,9 @@ describe('ArticleLinkMenu', () => {
   });
 
   describe('pointing at a link', () => {
-    const LINE = { x: 10, y: 20, width: 80, height: 16 } as DOMRect;
-    const OTHER_LINE = { x: 10, y: 60, width: 40, height: 16 } as DOMRect;
+    const LINE = lineAt(20);
+    const SECOND_LINE = lineAt(40);
+    const OTHER_LINE = lineAt(60);
     let link: HTMLAnchorElement;
     let other: HTMLAnchorElement;
 
@@ -286,6 +288,8 @@ describe('ArticleLinkMenu', () => {
       jest.useFakeTimers();
       link = aLink();
       other = aLink('other');
+      layOut(link, [LINE, SECOND_LINE]);
+      layOut(other, [OTHER_LINE]);
       document.body.append(link, other);
       TestBed.tick();
     });
@@ -296,13 +300,25 @@ describe('ArticleLinkMenu', () => {
       jest.useRealTimers();
     });
 
+    function lineAt(top: number): DOMRect {
+      return { x: 10, y: top, top, bottom: top + 16, width: 80, height: 16 } as DOMRect;
+    }
+
+    function layOut(target: HTMLAnchorElement, lines: DOMRect[]): void {
+      target.getClientRects = () => lines as unknown as DOMRectList;
+    }
+
+    function scroll(): void {
+      document.body.dispatchEvent(new Event('scroll'));
+    }
+
     function show(): void {
-      menu.point(link, LINE);
+      menu.point(link, 0);
       jest.advanceTimersByTime(BUBBLE_SHOW_MS);
     }
 
     it('shows the link after a short rest on it', () => {
-      menu.point(link, LINE);
+      menu.point(link, 0);
       jest.advanceTimersByTime(299);
       expect(menu.pointed()).toBeNull();
 
@@ -311,7 +327,7 @@ describe('ArticleLinkMenu', () => {
     });
 
     it('shows nothing when the pointer leaves before that', () => {
-      menu.point(link, LINE);
+      menu.point(link, 0);
       jest.advanceTimersByTime(299);
       menu.leave();
       jest.advanceTimersByTime(BUBBLE_SHOW_MS + BUBBLE_HIDE_MS);
@@ -342,7 +358,7 @@ describe('ArticleLinkMenu', () => {
     it('stays when the pointer comes back to its link', () => {
       show();
       menu.leave();
-      menu.point(link, LINE);
+      menu.point(link, 0);
       jest.advanceTimersByTime(BUBBLE_HIDE_MS);
 
       expect(menu.pointed()?.link).toBe(link);
@@ -351,7 +367,7 @@ describe('ArticleLinkMenu', () => {
     it('moves to another link after a rest on that one', () => {
       show();
       menu.leave();
-      menu.point(other, OTHER_LINE);
+      menu.point(other, 0);
       jest.advanceTimersByTime(299);
       expect(menu.pointed()?.link).toBe(link);
 
@@ -362,7 +378,7 @@ describe('ArticleLinkMenu', () => {
     it('keeps its link when the pointer only crosses another on the way to the bubble', () => {
       show();
       menu.leave();
-      menu.point(other, OTHER_LINE);
+      menu.point(other, 0);
       menu.leave();
       menu.stay();
       jest.advanceTimersByTime(BUBBLE_SHOW_MS);
@@ -373,7 +389,7 @@ describe('ArticleLinkMenu', () => {
     it('goes at once when dismissed, and takes a pending link with it', () => {
       show();
       expect(menu.pointed()).not.toBeNull();
-      menu.point(other, OTHER_LINE);
+      menu.point(other, 0);
       menu.dismiss();
       expect(menu.pointed()).toBeNull();
 
@@ -401,7 +417,7 @@ describe('ArticleLinkMenu', () => {
       show();
       offer.set({ quote: null, search: null });
       TestBed.tick();
-      menu.point(other, OTHER_LINE);
+      menu.point(other, 0);
       offer.set(null);
       TestBed.tick();
       jest.advanceTimersByTime(BUBBLE_SHOW_MS);
@@ -412,8 +428,71 @@ describe('ArticleLinkMenu', () => {
     it('goes when anything on the page scrolls', () => {
       show();
       expect(menu.pointed()).not.toBeNull();
-      link.dispatchEvent(new Event('scroll'));
+      scroll();
 
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('waits again after a scroll, and comes at the place the line then has', () => {
+      menu.point(link, 0);
+      jest.advanceTimersByTime(299);
+      scroll();
+      jest.advanceTimersByTime(299);
+      scroll();
+      const scrolledLine = lineAt(5);
+      layOut(link, [scrolledLine, LINE]);
+      jest.advanceTimersByTime(299);
+      expect(menu.pointed()).toBeNull();
+
+      jest.advanceTimersByTime(1);
+      expect(menu.pointed()).toEqual({ link, line: scrolledLine });
+    });
+
+    it('hides a shown link on a scroll while another one waits', () => {
+      show();
+      menu.point(other, 0);
+      scroll();
+      expect(menu.pointed()).toBeNull();
+
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+      expect(menu.pointed()?.link).toBe(other);
+    });
+
+    it('waits for nothing after a scroll once the pointer has left', () => {
+      menu.point(link, 0);
+      menu.leave();
+      scroll();
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it.each([
+      ['above', -16],
+      ['below', window.innerHeight],
+    ])('shows no line %s the viewport', (_, top) => {
+      layOut(link, [lineAt(top)]);
+      show();
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('keeps the first line pointed at when the pointer comes to another line of the link', () => {
+      show();
+      menu.leave();
+      menu.point(link, 1);
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+
+      expect(menu.pointed()).toEqual({ link, line: LINE });
+    });
+
+    it('goes on the next move of the pointer once its link has left the page', () => {
+      show();
+      dispatchPointer(document.body, 'pointerover', { pointerType: 'mouse' });
+      expect(menu.pointed()).not.toBeNull();
+
+      link.remove();
+      dispatchPointer(document.body, 'pointerover', { pointerType: 'mouse' });
       expect(menu.pointed()).toBeNull();
     });
 
@@ -427,7 +506,7 @@ describe('ArticleLinkMenu', () => {
     });
 
     it('shows no link that has left the page by then', () => {
-      menu.point(link, LINE);
+      menu.point(link, 0);
       link.remove();
       jest.advanceTimersByTime(BUBBLE_SHOW_MS);
 
@@ -455,7 +534,7 @@ describe('ArticleLinkMenu', () => {
 
     it('leaves no timer and no listener behind when its page is destroyed', () => {
       const removed = jest.spyOn(AbortController.prototype, 'abort');
-      menu.point(link, LINE);
+      menu.point(link, 0);
       TestBed.resetTestingModule();
 
       expect(jest.getTimerCount()).toBe(0);
