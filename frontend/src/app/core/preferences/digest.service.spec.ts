@@ -42,6 +42,7 @@ const user = (digest: DigestConfig, timezone = 'UTC'): CurrentUser => ({
     sharing: SHARING_EVERYTHING,
     trendingEnabled: true,
     confirmMarkRead: true,
+    articleLinkMenu: false,
   },
   ai: {
     ready: false,

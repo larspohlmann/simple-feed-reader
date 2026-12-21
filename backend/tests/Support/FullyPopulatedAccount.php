@@ -73,6 +73,7 @@ final readonly class FullyPopulatedAccount
         $reading->setReadingWidth(ReadingWidth::Full);
         $reading->setTrendingEnabled(false);
         $reading->setConfirmingMarkRead(false);
+        $reading->setArticleLinkMenuEnabled(true);
         $sharing = StoredUserSettings::sharing($this->entityManager, $user);
         $sharing->setEnabled(false);
         $sharing->setHiddenTargets(['facebook', 'x']);

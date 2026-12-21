@@ -22,6 +22,7 @@ final readonly class ReadingSettingsLineModel
         public ReadingWidth $readingWidth,
         public bool $trendingEnabled,
         public bool $confirmMarkRead,
+        public bool $articleLinkMenu,
     ) {
     }
 
@@ -36,6 +37,7 @@ final readonly class ReadingSettingsLineModel
             readingWidth: $settings->getReadingWidth(),
             trendingEnabled: $settings->isTrendingEnabled(),
             confirmMarkRead: $settings->isConfirmingMarkRead(),
+            articleLinkMenu: $settings->isArticleLinkMenuEnabled(),
         );
     }
 }

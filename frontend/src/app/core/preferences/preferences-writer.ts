@@ -15,6 +15,7 @@ export interface ReadingPreferences {
   readingWidth: ReadingWidth;
   trendingEnabled: boolean;
   confirmMarkRead: boolean;
+  articleLinkMenu: boolean;
 }
 
 /**

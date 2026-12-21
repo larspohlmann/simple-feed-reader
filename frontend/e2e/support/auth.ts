@@ -128,6 +128,7 @@ export const ACCOUNT_PREFERENCES = {
   readingWidth: 'standard',
   trendingEnabled: true,
   confirmMarkRead: true,
+  articleLinkMenu: false,
 };
 
 /** What a stubbed profile changes beyond its preferences, and the promise its answer waits for. */

@@ -38,6 +38,7 @@ final class AccountLineSourceTest extends DbTestCase
         $reading->setReadingWidth(ReadingWidth::Wide);
         $reading->setTrendingEnabled(false);
         $reading->setConfirmingMarkRead(false);
+        $reading->setArticleLinkMenuEnabled(true);
         $sharing = StoredUserSettings::sharing($this->entityManager, $user);
         $sharing->setHiddenTargets(['mastodon', 'email']);
         $sharing->setRememberingShares(false);
@@ -55,7 +56,7 @@ final class AccountLineSourceTest extends DbTestCase
             . '"sidebarStyle":"airy","theme":"classic","handedness":"left","readingWidth":"wide","sharingEnabled":true,'
             . '"hiddenShareTargets":["mastodon","email"],'
             . '"rememberShares":false,'
-            . '"trendingEnabled":false,"confirmMarkRead":false,'
+            . '"trendingEnabled":false,"confirmMarkRead":false,"articleLinkMenu":true,'
             . '"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
             . '"savedSearchIncludedNetworks":["bluesky"],'
             . '"forYouExcludedNetworks":["mastodon"],'

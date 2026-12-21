@@ -60,6 +60,7 @@ describe('PreferencesSectionComponent', () => {
 
     expect(toggleIds).toEqual([
       'confirm-mark-read-toggle',
+      'article-link-menu-toggle',
       'list-autoplay-toggle',
       'scrape-fallback-toggle',
     ]);
@@ -139,6 +140,38 @@ describe('PreferencesSectionComponent', () => {
 
     expect(preferences.confirmMarkRead()).toBe(false);
     expect(write).toHaveBeenCalledWith({ confirmMarkRead: false });
+  });
+
+  it('offers the article link menu, switched off by default, with its description', () => {
+    const fixture = mount();
+    const toggle = fixture.nativeElement.querySelector(
+      '#article-link-menu-toggle',
+    ) as HTMLInputElement;
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.articleLinkMenuHint);
+    expect(toggle.checked).toBe(false);
+  });
+
+  it('writes the article link menu preference when toggled', () => {
+    const fixture = mount();
+    const write = jest.spyOn(TestBed.inject(PREFERENCES_WRITER), 'write');
+    const toggle = fixture.nativeElement.querySelector(
+      '#article-link-menu-toggle',
+    ) as HTMLInputElement;
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(preferences.articleLinkMenu()).toBe(true);
+    expect(write).toHaveBeenCalledWith({ articleLinkMenu: true });
+  });
+
+  it('surfaces a banner when the article link menu write failed', () => {
+    const fixture = mount();
+    preferences.articleLinkMenuSaveFailed.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.articleLinkMenuSaveFailed);
   });
 
   it('offers list autoplay, switched on by default', () => {

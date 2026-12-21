@@ -62,6 +62,20 @@ final class AccountLineNormalizerTest extends KernelTestCase
         self::assertFalse($line->reading->confirmMarkRead);
     }
 
+    public function testAnOlderBackupLeavesTheArticleLinkMenuOff(): void
+    {
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+
+        self::assertFalse($line->reading->articleLinkMenu);
+    }
+
+    public function testItReadsTheArticleLinkMenu(): void
+    {
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'articleLinkMenu' => true]);
+
+        self::assertTrue($line->reading->articleLinkMenu);
+    }
+
     public function testAnOlderBackupHasNoFeedDirectoryScope(): void
     {
         $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
