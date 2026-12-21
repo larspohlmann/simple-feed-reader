@@ -22,6 +22,7 @@ final readonly class ReadingSettingsChange
         public ?ReadingWidth $readingWidth = null,
         public ?bool $trendingEnabled = null,
         public ?bool $confirmMarkRead = null,
+        public ?bool $articleLinkMenu = null,
     ) {
     }
 
@@ -34,6 +35,7 @@ final readonly class ReadingSettingsChange
             && null === $this->handedness
             && null === $this->readingWidth
             && null === $this->trendingEnabled
-            && null === $this->confirmMarkRead;
+            && null === $this->confirmMarkRead
+            && null === $this->articleLinkMenu;
     }
 }

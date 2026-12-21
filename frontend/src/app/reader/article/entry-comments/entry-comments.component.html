@@ -96,7 +96,12 @@
                   (deleteRequested)="deleteReply(c)"
                 />
               </p>
-              <div class="body" [appServerHtml]="c.html" appSelectionRegion="elsewhere"></div>
+              <div
+                class="body"
+                [appServerHtml]="c.html"
+                appSelectionRegion="elsewhere"
+                appLinkRegion
+              ></div>
               @if (c.media.length) {
                 <app-post-media
                   [media]="c.media"

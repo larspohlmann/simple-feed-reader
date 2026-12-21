@@ -44,6 +44,9 @@ final class ReadingSettings
     #[ORM\Column(name: 'confirm_mark_read', options: ['default' => true])]
     private bool $confirmingMarkRead = true;
 
+    #[ORM\Column(name: 'article_link_menu', options: ['default' => false])]
+    private bool $articleLinkMenuEnabled = false;
+
     public function apply(ReadingSettingsChange $change): void
     {
         $this->scrapeFallbackEnabled = $change->scrapeFallbackEnabled ?? $this->scrapeFallbackEnabled;
@@ -54,6 +57,7 @@ final class ReadingSettings
         $this->readingWidth = $change->readingWidth ?? $this->readingWidth;
         $this->trendingEnabled = $change->trendingEnabled ?? $this->trendingEnabled;
         $this->confirmingMarkRead = $change->confirmMarkRead ?? $this->confirmingMarkRead;
+        $this->articleLinkMenuEnabled = $change->articleLinkMenu ?? $this->articleLinkMenuEnabled;
     }
 
     public function isScrapeFallbackEnabled(): bool
@@ -134,5 +138,15 @@ final class ReadingSettings
     public function setConfirmingMarkRead(bool $confirming): void
     {
         $this->confirmingMarkRead = $confirming;
+    }
+
+    public function isArticleLinkMenuEnabled(): bool
+    {
+        return $this->articleLinkMenuEnabled;
+    }
+
+    public function setArticleLinkMenuEnabled(bool $enabled): void
+    {
+        $this->articleLinkMenuEnabled = $enabled;
     }
 }

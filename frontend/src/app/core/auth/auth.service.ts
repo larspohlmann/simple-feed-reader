@@ -41,6 +41,7 @@ export interface UserPreferences {
   sharing: SharingSettings;
   trendingEnabled: boolean;
   confirmMarkRead: boolean;
+  articleLinkMenu: boolean;
   feedDirectoryScope?: FeedDirectoryScope;
 }
 

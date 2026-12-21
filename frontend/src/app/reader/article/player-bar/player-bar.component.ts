@@ -13,6 +13,7 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { AudioPlayerService } from '../../audio-player.service';
 import { EmbedListen } from './embed-listen';
 import { NeedsServerDirective } from '../../../offline/needs-server.directive';
+import { isOnScreen } from '../../../shared/is-on-screen';
 import { injectOffline } from '../../../offline/connectivity.service';
 
 const WIDENED = 'reader-cinema--on';
@@ -54,7 +55,6 @@ export class PlayerBarComponent {
   }
 
   isInView(): boolean {
-    const { top, bottom } = this.host.nativeElement.getBoundingClientRect();
-    return bottom > 0 && top < window.innerHeight;
+    return isOnScreen(this.host.nativeElement.getBoundingClientRect());
   }
 }

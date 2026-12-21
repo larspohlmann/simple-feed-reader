@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import type {
   ChapterDto,
   EntryDto,
+  ReaderArticle,
   SavedSearchWire,
   SubscriptionDto,
   SubscriptionsResponse,
@@ -13,6 +14,7 @@ import { NO_YOUR_STREAM_TALLY } from '../../src/app/reader/sidebar-totals';
 import type { EntryDetailResponse } from '../../src/app/reader/state/completed-entry';
 import { pickEntryState } from '../../src/app/reader/state/entry-state';
 import { anEntry } from '../../src/testing/entry-testing';
+import { aReaderArticle } from '../../src/testing/reader-content-testing';
 import { aSubscription } from '../../src/testing/subscription-testing';
 import { stubAuthToken } from './auth';
 
@@ -30,6 +32,29 @@ type ReaderFailureReason = 'no_url' | 'fetch' | 'unextractable' | 'empty';
  */
 export function readerFailedJson(reason: ReaderFailureReason = 'fetch') {
   return { status: 'failed' as const, url: null, reason, readerHero: null, originalHero: null };
+}
+
+/** A `POST /api/reader` body: the page the link reader shows for `url`. */
+export function linkedPageJson(
+  url: string,
+  overrides: Partial<Omit<ReaderArticle, 'url'>> = {},
+): ReaderArticle {
+  return aReaderArticle({
+    title: 'The linked page',
+    siteName: 'news.test',
+    contentHtml: '<p>Linked page body</p>',
+    extractedAt: '2026-08-01T12:50:34+00:00',
+    ...overrides,
+    url,
+  });
+}
+
+/** Steps back from the page on top to the one it was opened from. */
+export async function goBackToArticle(page: Page): Promise<void> {
+  await page
+    .locator(':not(.page-covered) > :is(app-reader-view, app-link-reader) app-article-layer .bar')
+    .getByRole('button', { name: 'Back to article', exact: true })
+    .click();
 }
 
 /**

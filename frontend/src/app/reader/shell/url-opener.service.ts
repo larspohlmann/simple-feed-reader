@@ -1,15 +1,19 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { EMPTY, Observable, Subscription, catchError, filter, map, tap, throwError } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
+import { parseHttpUrl } from '../../shared/url-host';
 import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-dialog.component';
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { injectReplaceQueryParameters } from '../query/inject-replace-query-parameters';
-import { linkParam } from '../query/link-param';
+import { entryIdFromParam } from '../query/slug';
+import { linkParam, signedUrlFromParam } from '../query/link-param';
+import { RelatedTrail, TrailStop, sameStop } from '../article/related-articles/related-trail';
 import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
 
 /** Opens any web address in the reader, from a caller, its own dialog or the route's `?open=`. */
@@ -20,6 +24,8 @@ export class UrlOpener {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(Dialog);
+  private readonly trail = inject(RelatedTrail);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
   private readonly queryParameters = injectQueryParameters();
@@ -58,6 +64,34 @@ export class UrlOpener {
       tap((opened) => this.navigate(paramsOpening(opened))),
       map(() => undefined),
     );
+  }
+
+  /** Completes in every case: a refusal is shown as a toast, and nothing opens once another page is on top. */
+  openFromArticle(url: string): Observable<void> {
+    const asked = this.trail.chain().at(-1);
+    return this.fetchOpenedUrl(url).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      tap((opened) => {
+        if (asked !== undefined && this.isOnTop(asked)) this.navigateFromArticle(asked, opened);
+      }),
+      map(() => undefined),
+      catchError((problem: Problem) => {
+        if (asked !== undefined && this.isOnTop(asked)) this.toast.showProblem(problem);
+        return EMPTY;
+      }),
+    );
+  }
+
+  private isOnTop(stop: TrailStop): boolean {
+    const top = this.trail.chain().at(-1);
+    return top !== undefined && sameStop(top, stop);
+  }
+
+  private navigateFromArticle(asked: TrailStop, opened: OpenedUrl): void {
+    const next = resolveNextStop(asked, opened);
+    if (sameStop(next, asked)) return;
+    this.trail.record();
+    this.navigate({ entry: next.entry, link: next.link });
   }
 
   private openRequested(url: string): Subscription {
@@ -101,6 +135,32 @@ export class UrlOpener {
       queryParamsHandling: 'merge',
     });
   }
+}
+
+/** Where `asked` leads once it opens the page; `asked` itself when it already shows it. */
+function resolveNextStop(asked: TrailStop, { entryId, link }: OpenedUrl): TrailStop {
+  if (entryId !== null) {
+    const isBeneath = entryId === entryIdFromParam(asked.entry);
+    return { entry: isBeneath ? asked.entry : String(entryId), link: null };
+  }
+  if (link === null || showsPage(asked, link.url)) return asked;
+  return {
+    entry: asked.link === null ? asked.entry : null,
+    link: linkParam({ url: link.url, token: link.readerToken }),
+  };
+}
+
+/** A link to another section of the open page names the same page. */
+function showsPage(stop: TrailStop, url: string): boolean {
+  const shown = signedUrlFromParam(stop.link);
+  return shown !== null && stripFragment(shown.url) === stripFragment(url);
+}
+
+function stripFragment(url: string): string {
+  const parsed = parseHttpUrl(url);
+  if (parsed === null) return url;
+  parsed.hash = '';
+  return parsed.href;
 }
 
 function paramsOpening({ entryId, link }: OpenedUrl): Params {

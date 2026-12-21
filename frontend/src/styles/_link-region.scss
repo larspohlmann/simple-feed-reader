@@ -1,0 +1,19 @@
+// The links that `findInlineLink` gives a sheet; every other link keeps the phone's own menu.
+$held-link: "a:is([href^='http:' i], [href^='https:' i]):not(:has(img), .reader-island *)";
+
+@media (pointer: coarse) {
+  .link-region #{$held-link} {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+
+  .link-region:not(.selecting) #{$held-link} {
+    user-select: none;
+  }
+}
+
+// iOS selects the nearest text 150 ms after a held link's sheet opens, even in the sheet (#3137).
+html.link-held,
+html.link-held * {
+  user-select: none !important;
+}

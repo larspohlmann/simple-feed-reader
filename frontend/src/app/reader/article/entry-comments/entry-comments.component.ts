@@ -40,6 +40,7 @@ import { SocialCountsRowComponent } from '../social-counts/social-counts-row.com
 import { ServerHtmlDirective } from '../../../shared/server-html/server-html.directive';
 import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 import { SelectionRegionDirective } from '../selection-share/selection-region.directive';
+import { LinkRegionDirective } from '../link-menu/link-region.directive';
 
 type CommentsEntry = Pick<
   EntryDto,
@@ -59,6 +60,7 @@ const DEEPEST_INDENT = 5;
   selector: 'app-entry-comments',
   imports: [
     SelectionRegionDirective,
+    LinkRegionDirective,
     OwnInstanceHrefDirective,
     NgTemplateOutlet,
     TranslocoPipe,

@@ -47,6 +47,9 @@ import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 import { ConnectivityService, injectOffline } from '../../../offline/connectivity.service';
 import { ArticleSummaryComponent } from '../summary/article-summary.component';
 import { SelectionRegionDirective } from '../selection-share/selection-region.directive';
+import { ArticleLinkMenu } from '../link-menu/article-link-menu.service';
+import { LinkBubbleComponent } from '../link-menu/link-bubble.component';
+import { LinkRegionDirective } from '../link-menu/link-region.directive';
 
 function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): boolean {
   if (left === null || right === null) return left === right;
@@ -89,6 +92,8 @@ export const ARTICLE_BACK_LABEL_KEYS: Readonly<Record<ArticleReturn, string>> = 
   selector: 'app-article-page',
   imports: [
     SelectionRegionDirective,
+    LinkRegionDirective,
+    LinkBubbleComponent,
     NeedsServerDirective,
     OwnInstanceHrefDirective,
     LightboxPictureDirective,
@@ -108,7 +113,7 @@ export const ARTICLE_BACK_LABEL_KEYS: Readonly<Record<ArticleReturn, string>> = 
     SelectionShareComponent,
     ArticleSummaryComponent,
   ],
-  providers: [ReadingScope, ArticleSelection, ArticleScrollRestore],
+  providers: [ReadingScope, ArticleSelection, ArticleLinkMenu, ArticleScrollRestore],
   templateUrl: './article-page.component.html',
   styleUrl: './article-page.component.scss',
 })
@@ -133,6 +138,8 @@ export class ArticlePageComponent {
   protected readonly shareUrl = computed(() =>
     this.sharing.available() ? this.source.url() : null,
   );
+  private readonly linkMenu = inject(ArticleLinkMenu);
+  protected readonly working = computed(() => this.busy() || this.linkMenu.opening());
   private readonly restore = inject(ArticleScrollRestore);
   private readonly lightbox = inject(ArticleLightbox);
   private readonly autoplay = inject(ListAutoplayCoordinator);

@@ -51,7 +51,11 @@ import {
   stubCssEscape,
   trackScrollTop,
 } from '../../../../testing/scroll-testing';
-import { longArticleHtml, settleContent } from '../../../../testing/article-page-testing';
+import {
+  longArticleHtml,
+  provideInertUrlOpener,
+  settleContent,
+} from '../../../../testing/article-page-testing';
 import {
   MockIntersectionObserver,
   installMockIntersectionObserver,
@@ -269,6 +273,7 @@ describe('ReaderViewComponent', () => {
         { provide: ReaderContentService, useValue: { load: loadMock, reload: reloadMock } },
         { provide: RelatedArticlesApi, useValue: { page: relatedArticlesMock } },
         provideNoRelatedTrail(),
+        provideInertUrlOpener(),
         { provide: ReaderApi, useValue: {} },
         { provide: EntryBodyService, useValue: fakeBody },
         { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
@@ -3061,7 +3066,7 @@ describe('ReaderViewComponent', () => {
 
     it('asks for nothing while Trending is off', () => {
       TestBed.overrideProvider(PreferencesService, {
-        useValue: { trendingEnabled: signal(false) },
+        useValue: { trendingEnabled: signal(false), articleLinkMenu: signal(false) },
       });
 
       const fixture = mount(entry({ id: 7 }));

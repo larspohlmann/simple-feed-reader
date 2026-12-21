@@ -1,6 +1,6 @@
 import { articleHost } from '../../../../testing/article-host-testing';
 import { OwnInstances, ownInstanceUrl } from '../../own-instance/own-instance-url';
-import { rewriteLinks } from './own-instance-body-links';
+import { originalHrefOf, rewriteLinks } from './own-instance-body-links';
 
 const INSTANCE = 'https://home.example';
 
@@ -53,5 +53,38 @@ describe('rewriteLinks', () => {
       blogPost: 'https://example.com/post/3',
       note: '#note',
     });
+  });
+});
+
+describe('originalHrefOf', () => {
+  const ORIGINAL = 'https://mastodon.social/@alice/1234';
+  let host: HTMLElement;
+  let link: HTMLAnchorElement;
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    host.innerHTML = `<a href="${ORIGINAL}">a post</a>`;
+    link = host.querySelector('a')!;
+  });
+
+  it('keeps the address of a rewritten link', () => {
+    rewriteLinks(host, () => 'https://home.example/1');
+
+    expect(link.href).toBe('https://home.example/1');
+    expect(originalHrefOf(link)).toBe(ORIGINAL);
+  });
+
+  it('keeps the first address of a link rewritten twice', () => {
+    rewriteLinks(host, () => 'https://home.example/1');
+    rewriteLinks(host, () => 'https://other.example/1');
+
+    expect(link.href).toBe('https://other.example/1');
+    expect(originalHrefOf(link)).toBe(ORIGINAL);
+  });
+
+  it("falls back to a link's own address", () => {
+    rewriteLinks(host, (href) => href);
+
+    expect(originalHrefOf(link)).toBe(ORIGINAL);
   });
 });

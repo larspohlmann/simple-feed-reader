@@ -22,6 +22,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         'readingWidth' => 'standard',
         'trendingEnabled' => true,
         'confirmMarkRead' => true,
+        'articleLinkMenu' => false,
     ];
 
     private function patchScope(KernelBrowser $client, string $body): void
@@ -70,6 +71,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
             'readingWidth' => $preferences['readingWidth'],
             'trendingEnabled' => $preferences['trendingEnabled'],
             'confirmMarkRead' => $preferences['confirmMarkRead'],
+            'articleLinkMenu' => $preferences['articleLinkMenu'],
         ];
     }
 
@@ -93,6 +95,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
                 'passkeyOfferAnswered' => false,
                 'trendingEnabled' => true,
                 'confirmMarkRead' => true,
+                'articleLinkMenu' => false,
                 'feedDirectoryScope' => ['countries' => [], 'languages' => []],
                 'sharing' => ['enabled' => true, 'hiddenTargets' => [], 'rememberShares' => true],
                 'digest' => [
@@ -124,6 +127,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'reading width' => ['readingWidth', 'full'];
         yield 'trending' => ['trendingEnabled', false];
         yield 'mark-read confirmation' => ['confirmMarkRead', false];
+        yield 'article link menu' => ['articleLinkMenu', true];
     }
 
     #[DataProvider('readingSettingChangedAlone')]
@@ -188,6 +192,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'a string for scrape fallback' => ['{"scrapeFallbackEnabled":"yes"}'];
         yield 'a string for trending' => ['{"trendingEnabled":"false"}'];
         yield 'a string for mark-read confirmation' => ['{"confirmMarkRead":"false"}'];
+        yield 'a string for the article link menu' => ['{"articleLinkMenu":"true"}'];
         yield 'an unknown magazine style' => ['{"magazineStyle":"cards"}'];
         yield 'an unknown sidebar style' => ['{"sidebarStyle":"cards"}'];
         yield 'an unknown theme' => ['{"theme":"sepia"}'];

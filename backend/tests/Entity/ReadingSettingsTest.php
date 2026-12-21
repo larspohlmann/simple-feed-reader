@@ -27,6 +27,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertSame(Theme::Graphite, $settings->getTheme());
         self::assertTrue($settings->isTrendingEnabled());
         self::assertTrue($settings->isConfirmingMarkRead());
+        self::assertFalse($settings->isArticleLinkMenuEnabled());
     }
 
     public function testApplyingASidebarStyleLeavesTheMagazineStyleAlone(): void
@@ -133,6 +134,16 @@ final class ReadingSettingsTest extends TestCase
         self::assertTrue($settings->isTrendingEnabled());
     }
 
+    public function testApplyTurnsTheArticleLinkMenuOn(): void
+    {
+        $settings = UnsavedUserSettings::reading();
+
+        $settings->apply(new ReadingSettingsChange(articleLinkMenu: true));
+
+        self::assertTrue($settings->isArticleLinkMenuEnabled());
+        self::assertTrue($settings->isConfirmingMarkRead());
+    }
+
     public function testApplyChangesOnlyTheGivenSettings(): void
     {
         $settings = UnsavedUserSettings::reading();
@@ -161,6 +172,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertSame(Handedness::Right, $settings->getHandedness());
         self::assertTrue($settings->isTrendingEnabled());
         self::assertTrue($settings->isConfirmingMarkRead());
+        self::assertFalse($settings->isArticleLinkMenuEnabled());
     }
 
     public function testItBelongsToTheUserItWasBuiltWith(): void

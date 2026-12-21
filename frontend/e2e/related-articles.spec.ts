@@ -6,7 +6,14 @@ import { nextFrames, settleAnimations } from './support/animations';
 import { signInWithLayout, stubMePreferences } from './support/auth';
 import { withInlineImage } from './support/images';
 import { railFilledFraction } from './support/progress-rail';
-import { entryDetailJson, entryWire, readerFailedJson, stubEntryStates } from './support/reader';
+import {
+  entryDetailJson,
+  entryWire,
+  goBackToArticle,
+  linkedPageJson,
+  readerFailedJson,
+  stubEntryStates,
+} from './support/reader';
 import {
   edgesWhileGoingBack,
   BACK_DRAG_PX,
@@ -55,18 +62,10 @@ const LINK_POST = entryWire({
   share: 'link',
   linkCards: [LINK_CARD],
 });
-const LINKED_PAGE = {
-  status: 'ok',
-  url: LINK_CARD.url,
+const LINKED_PAGE = linkedPageJson(LINK_CARD.url, {
   title: LINK_CARD.title,
-  byline: null,
-  siteName: 'news.test',
   contentHtml: '<p>The linked bridge story</p>',
-  excerpt: null,
-  paywalled: false,
-  originalHero: null,
-  extractedAt: '2026-08-01T12:50:34+00:00',
-};
+});
 
 /** Long enough that the article's end, and so the related section, starts below the fold. */
 const LONG_BODY = Array.from(
@@ -412,10 +411,7 @@ test.describe('Related articles (#2919)', () => {
       await expectArticle(page, ARTICLE_B);
       await expect(linkReader).toBeHidden();
 
-      await page
-        .locator(`${LAYER} .bar`)
-        .getByRole('button', { name: 'Back to article', exact: true })
-        .click();
+      await goBackToArticle(page);
 
       await expect(linkReader).toBeVisible();
       await expect(linkReader).toContainText('The linked bridge story');

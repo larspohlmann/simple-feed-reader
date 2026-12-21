@@ -23,6 +23,7 @@ final readonly class UpdatePreferencesRequest
         public ?ReadingWidth $readingWidth = null,
         public ?bool $trendingEnabled = null,
         public ?bool $confirmMarkRead = null,
+        public ?bool $articleLinkMenu = null,
     ) {
     }
 
@@ -43,6 +44,7 @@ final readonly class UpdatePreferencesRequest
             readingWidth: $this->readingWidth,
             trendingEnabled: $this->trendingEnabled,
             confirmMarkRead: $this->confirmMarkRead,
+            articleLinkMenu: $this->articleLinkMenu,
         );
     }
 }

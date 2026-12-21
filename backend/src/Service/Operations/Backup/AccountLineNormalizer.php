@@ -63,6 +63,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
             'rememberShares' => $data->rememberShares,
             'trendingEnabled' => $data->reading->trendingEnabled,
             'confirmMarkRead' => $data->reading->confirmMarkRead,
+            'articleLinkMenu' => $data->reading->articleLinkMenu,
             'feedDirectoryScope' => [
                 'countries' => $data->feedDirectoryScope->countries,
                 'languages' => $data->feedDirectoryScope->languages,
@@ -160,6 +161,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
             ) ?? ReadingWidth::Standard,
             trendingEnabled: LineFieldWithDefault::bool($line, 'trendingEnabled', true),
             confirmMarkRead: LineFieldWithDefault::bool($line, 'confirmMarkRead', true),
+            articleLinkMenu: LineFieldWithDefault::bool($line, 'articleLinkMenu', false),
         );
     }
 

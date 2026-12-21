@@ -690,7 +690,7 @@ describe('LinkReaderComponent', () => {
 
     it('asks for nothing while Trending is off', () => {
       TestBed.overrideProvider(PreferencesService, {
-        useValue: { trendingEnabled: signal(false) },
+        useValue: { trendingEnabled: signal(false), articleLinkMenu: signal(false) },
       });
 
       mount(aLinkCard({ url: 'https://news.test/story' }));

@@ -1,0 +1,30 @@
+@use '../../../theme/glass-rim';
+@use '../../../theme/icon-lead';
+
+:host {
+  display: contents;
+}
+
+.link-bubble {
+  @include glass-rim.filled(var(--surface-2));
+
+  --ib-radius: var(--radius-pill);
+
+  border-radius: var(--radius-pill);
+  padding: var(--space-1);
+  box-shadow: var(--panel-shadow);
+}
+
+.open {
+  @include icon-lead.box(var(--space-1), '> app-icon', '> .label');
+
+  width: auto;
+  height: auto;
+  min-height: var(--icon-lg);
+  color: var(--text-primary);
+}
+
+.label {
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}

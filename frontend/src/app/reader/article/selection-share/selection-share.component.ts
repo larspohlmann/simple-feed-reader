@@ -22,6 +22,7 @@ import { LayoutService } from '../../layout.service';
 import { ArticleSelection } from './article-selection.service';
 import { SelectionOffer } from './selection-offer';
 import { SelectionActionsComponent } from './selection-actions.component';
+import { isOnScreen } from '../../../shared/is-on-screen';
 import { injectOffline } from '../../../offline/connectivity.service';
 
 const UNDER_THE_LAST_LINE: ConnectedPosition[] = [
@@ -70,7 +71,7 @@ export class SelectionShareComponent {
     if (this.offer() === null || range === null) return null;
     const lines = range.getClientRects();
     const last = lines.item(lines.length - 1);
-    if (last === null || !onScreen(last)) return null;
+    if (last === null || !isOnScreen(last)) return null;
     return { x: last.left, y: last.top, width: last.width, height: last.height };
   });
 
@@ -89,8 +90,4 @@ export class SelectionShareComponent {
   protected release(): void {
     setTimeout(() => this.pressing.set(false));
   }
-}
-
-function onScreen(line: DOMRect): boolean {
-  return line.bottom > 0 && line.top < window.innerHeight;
 }

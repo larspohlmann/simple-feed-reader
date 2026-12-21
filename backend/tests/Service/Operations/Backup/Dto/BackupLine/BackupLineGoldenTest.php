@@ -254,6 +254,7 @@ final class BackupLineGoldenTest extends KernelTestCase
                     ReadingWidth::Wide,
                     false,
                     false,
+                    true,
                 ),
                 false,
                 ['mastodon', 'email'],
@@ -276,7 +277,7 @@ final class BackupLineGoldenTest extends KernelTestCase
             '{"kind":"account","locale":"fr","scrapeFallbackEnabled":false,"magazineStyle":"airy",'
             . '"sidebarStyle":"airy","theme":"classic","handedness":"left","readingWidth":"wide",'
             . '"sharingEnabled":false,"hiddenShareTargets":["mastodon","email"],'
-            . '"rememberShares":false,"trendingEnabled":false,"confirmMarkRead":false,'
+            . '"rememberShares":false,"trendingEnabled":false,"confirmMarkRead":false,"articleLinkMenu":true,'
             . '"feedDirectoryScope":{"countries":["DE","FR"],"languages":["de","fr"]},'
             . '"savedSearchIncludedNetworks":["bluesky","lemmy"],'
             . '"forYouExcludedNetworks":["mastodon"],"allItemsExcludedNetworks":["lemmy","bluesky"],'
@@ -296,6 +297,7 @@ final class BackupLineGoldenTest extends KernelTestCase
                     ReadingWidth::Standard,
                     true,
                     true,
+                    false,
                 ),
                 true,
                 [],
@@ -307,7 +309,7 @@ final class BackupLineGoldenTest extends KernelTestCase
             '{"kind":"account","locale":"en","scrapeFallbackEnabled":true,"magazineStyle":"boxed",'
             . '"sidebarStyle":"boxed","theme":"graphite","handedness":"right",'
             . '"readingWidth":"standard","sharingEnabled":true,"hiddenShareTargets":[],'
-            . '"rememberShares":true,"trendingEnabled":true,"confirmMarkRead":true,'
+            . '"rememberShares":true,"trendingEnabled":true,"confirmMarkRead":true,"articleLinkMenu":false,'
             . '"feedDirectoryScope":{"countries":[],"languages":[]},'
             . '"savedSearchIncludedNetworks":[],"forYouExcludedNetworks":[],'
             . '"allItemsExcludedNetworks":[],"trendingExcludedNetworks":[],'

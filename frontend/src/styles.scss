@@ -20,6 +20,7 @@
 @use './styles/text-size';
 @use './styles/hidden-playback';
 @use './styles/lightbox';
+@use './styles/link-region';
 @use './styles/sidebar-counts';
 @include icon-lead.register;
 

@@ -34,6 +34,7 @@ const admin: CurrentUser = {
     sharing: SHARING_EVERYTHING,
     trendingEnabled: true,
     confirmMarkRead: true,
+    articleLinkMenu: false,
   },
   ai: {
     ready: false,

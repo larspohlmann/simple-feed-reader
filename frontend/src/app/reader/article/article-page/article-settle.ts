@@ -1,4 +1,5 @@
 import { DestroyRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { isOnScreen } from '../../../shared/is-on-screen';
 
 export const SETTLE_CAP_MS = 1500;
 
@@ -77,7 +78,9 @@ export class ArticleSettle {
 
   private firstScreenImages(): HTMLImageElement[] {
     const images = this.parts.region()?.querySelectorAll('img') ?? [];
-    return Array.from(images).filter((image) => !image.complete && isOnScreen(image));
+    return Array.from(images).filter(
+      (image) => !image.complete && isOnScreen(image.getBoundingClientRect()),
+    );
   }
 
   private markFirstScreenReady(generation: number): void {
@@ -97,9 +100,4 @@ export class ArticleSettle {
     this.stopWaiting();
     this.phase.set('settled');
   }
-}
-
-function isOnScreen(image: HTMLImageElement): boolean {
-  const box = image.getBoundingClientRect();
-  return box.bottom > 0 && box.top < window.innerHeight;
 }

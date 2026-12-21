@@ -50,6 +50,7 @@ final class MeJson
             'passkeyOfferAnswered' => $passkeyOfferAnswered,
             'trendingEnabled' => $settings->reading->isTrendingEnabled(),
             'confirmMarkRead' => $settings->reading->isConfirmingMarkRead(),
+            'articleLinkMenu' => $settings->reading->isArticleLinkMenuEnabled(),
             'feedDirectoryScope' => [
                 'countries' => $settings->feedDirectoryScope->getCountries(),
                 'languages' => $settings->feedDirectoryScope->getLanguages(),

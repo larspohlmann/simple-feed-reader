@@ -55,6 +55,10 @@ export class PreferencesService {
   readonly confirmMarkRead = this.confirmingMarkRead.asReadonly();
   readonly confirmMarkReadSaveFailed = signal(false);
 
+  private readonly linkMenuEnabled = signal(false);
+  readonly articleLinkMenu = this.linkMenuEnabled.asReadonly();
+  readonly articleLinkMenuSaveFailed = signal(false);
+
   setScrapeFallbackEnabled(enabled: boolean): void {
     this.scrapeFallbackEnabled.set(enabled);
     writeTracked(this.writer, { scrapeFallbackEnabled: enabled }, this.saveFailed);
@@ -70,6 +74,11 @@ export class PreferencesService {
     writeTracked(this.writer, { confirmMarkRead: confirm }, this.confirmMarkReadSaveFailed);
   }
 
+  setArticleLinkMenu(enabled: boolean): void {
+    this.linkMenuEnabled.set(enabled);
+    writeTracked(this.writer, { articleLinkMenu: enabled }, this.articleLinkMenuSaveFailed);
+  }
+
   /**
    * Take the account's values, typically right after `AuthService.loadMe()`.
    * Caches only — a value that just arrived from the server is never PATCHed
@@ -79,6 +88,7 @@ export class PreferencesService {
     this.scrapeFallbackEnabled.set(user.preferences.scrapeFallbackEnabled);
     this.applyTrending(user.preferences.trendingEnabled ?? true);
     this.confirmingMarkRead.set(user.preferences.confirmMarkRead ?? true);
+    this.linkMenuEnabled.set(user.preferences.articleLinkMenu ?? false);
   }
 
   /**
@@ -96,6 +106,8 @@ export class PreferencesService {
     this.trendingSaveFailed.set(false);
     this.confirmingMarkRead.set(true);
     this.confirmMarkReadSaveFailed.set(false);
+    this.linkMenuEnabled.set(false);
+    this.articleLinkMenuSaveFailed.set(false);
   }
 
   private applyTrending(enabled: boolean): void {

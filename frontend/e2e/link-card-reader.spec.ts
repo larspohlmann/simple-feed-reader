@@ -3,6 +3,8 @@ import { A_READER_TOKEN, aLinkCard } from '../src/testing/entry-testing';
 import {
   entryDetailJson,
   entryWire,
+  goBackToArticle,
+  linkedPageJson,
   readerFailedJson,
   stubEntryStates,
   stubOneFeedReader,
@@ -18,19 +20,6 @@ const ENTRY = entryWire({
   share: 'link',
   linkCards: [aLinkCard({ title: 'The linked story' })],
 });
-
-const LINKED_PAGE = {
-  status: 'ok',
-  url: 'https://news.test/story',
-  title: 'The linked story',
-  byline: null,
-  siteName: 'news.test',
-  contentHtml: '<p>Linked page body</p>',
-  excerpt: null,
-  paywalled: false,
-  originalHero: null,
-  extractedAt: '2026-08-01T12:50:34+00:00',
-};
 
 test.use({ viewport: DESKTOP });
 
@@ -51,7 +40,9 @@ async function stubLinkCardEntry(page: Page): Promise<void> {
   await page.route('**/api/entries/*/reader', (route) =>
     route.fulfill({ json: readerFailedJson('unextractable') }),
   );
-  await page.route('**/api/reader', (route) => route.fulfill({ json: LINKED_PAGE }));
+  await page.route('**/api/reader', (route) =>
+    route.fulfill({ json: linkedPageJson(aLinkCard().url) }),
+  );
   await page.route('**/api/entries/*/state', (route) => route.fulfill({ json: {} }));
 }
 
@@ -86,10 +77,7 @@ test('a link card opens in the reader from the magazine and from the article', a
   await expect(page).toHaveURL(/entry=/);
   await expect(page).toHaveURL(/link=/);
 
-  await linkReader
-    .locator('.bar')
-    .getByRole('button', { name: 'Back to article', exact: true })
-    .click();
+  await goBackToArticle(page);
   await expect(linkReader).toHaveCount(0);
   await expect(page.locator('app-reader-view')).toBeVisible();
   await expect(page).toHaveURL(/entry=/);

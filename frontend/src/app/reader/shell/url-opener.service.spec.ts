@@ -10,11 +10,13 @@ import { TokenStore } from '../../core/auth/token.store';
 import { Problem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
 import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
+import { RelatedTrail } from '../article/related-articles/related-trail';
 import { UrlOpener } from './url-opener.service';
 
-@Component({ template: '', providers: [UrlOpener] })
+@Component({ template: '', providers: [RelatedTrail, UrlOpener] })
 class ReaderStubComponent {
   readonly opener = inject(UrlOpener);
+  readonly trail = inject(RelatedTrail);
 }
 
 @Component({ template: '' })
@@ -176,6 +178,152 @@ describe('UrlOpener', () => {
       expect(openUrl.mock.calls).toEqual([[OTHER_URL], [PAGE_URL]]);
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(readParams()).toEqual({ link: LINK_PARAM });
+    });
+  });
+
+  describe('openFromArticle()', () => {
+    const OWN_LINK_PARAM = `${A_READER_TOKEN}~${OTHER_URL}`;
+
+    const openFrom = async (
+      url: string,
+    ): Promise<{ reader: ReaderStubComponent; completed: jest.Mock; failed: jest.Mock }> => {
+      const reader = await harness.navigateByUrl(url, ReaderStubComponent);
+      await settle();
+      const outcome = { completed: jest.fn(), failed: jest.fn() };
+      reader.opener
+        .openFromArticle(PAGE_URL)
+        .subscribe({ complete: outcome.completed, error: outcome.failed });
+      return { reader, ...outcome };
+    };
+
+    it('lays a page over the open article', async () => {
+      const { reader } = await openFrom('/?entry=5');
+      await answer(0, LINK_ANSWER);
+
+      expect(readParams()).toEqual({ entry: '5', link: LINK_PARAM });
+      expect(reader.trail.chain()).toHaveLength(1);
+    });
+
+    it("opens the user's own article as the next stop", async () => {
+      const { reader } = await openFrom('/?entry=5');
+      await answer(0, ENTRY_ANSWER);
+
+      expect(readParams()).toEqual({ entry: '12' });
+      expect(reader.trail.chain()).toEqual([
+        { entry: '5', link: null },
+        { entry: '12', link: null },
+      ]);
+    });
+
+    it('follows a link page onward and steps back to it', async () => {
+      const { reader } = await openFrom(`/?entry=5&link=${encodeURIComponent(OWN_LINK_PARAM)}`);
+      await answer(0, LINK_ANSWER);
+
+      expect(readParams()).toEqual({ link: LINK_PARAM });
+      expect(reader.trail.chain()).toEqual([
+        { entry: '5', link: OWN_LINK_PARAM },
+        { entry: null, link: LINK_PARAM },
+      ]);
+
+      reader.trail.stepBack();
+      await settle();
+
+      expect(readParams()).toEqual({ entry: '5', link: OWN_LINK_PARAM });
+    });
+
+    it.each(['/?entry=6', '/'])('opens nothing once the page on top changed to %s', async (url) => {
+      const { completed } = await openFrom('/?entry=5');
+      await visit(url);
+      await answer(0, LINK_ANSWER);
+
+      expect(readParams()).toEqual(url === '/' ? {} : { entry: '6' });
+      expect(completed).toHaveBeenCalled();
+    });
+
+    it('shows a refused address as a toast and completes', async () => {
+      const { completed, failed } = await openFrom('/?entry=5');
+      await refuse(0);
+
+      expect(showProblem).toHaveBeenCalledWith(expect.objectContaining(REFUSED));
+      expect(completed).toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+      expect(readParams()).toEqual({ entry: '5' });
+    });
+
+    it('stays silent once signed out', async () => {
+      const { completed, failed } = await openFrom('/?entry=5');
+      TestBed.inject(TokenStore).clear();
+      await answer(0, ENTRY_ANSWER);
+
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+      expect(readParams()).toEqual({ entry: '5' });
+    });
+
+    it('shows nothing of a refusal once another page is on top', async () => {
+      const { completed } = await openFrom('/?entry=5');
+      await visit('/?entry=6');
+      await refuse(0);
+
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+    });
+
+    it.each<[string, () => Promise<void>]>([
+      ['answer', () => answer(0, ENTRY_ANSWER)],
+      ['refusal', () => refuse(0)],
+    ])('leaves settings alone when the %s comes after leaving the reader', async (_o, arrive) => {
+      const { completed } = await openFrom('/?entry=5');
+      await visit('/settings');
+      await arrive();
+
+      expect(TestBed.inject(Router).url).toBe('/settings');
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['itself', PAGE_URL],
+      ['a section of itself', PAGE_URL.replace('#part', '#other')],
+      ['itself without a section', PAGE_URL.replace('#part', '')],
+    ])('opens nothing new for a link page that links to %s', async (_, url) => {
+      const { reader, completed } = await openFrom(
+        `/?entry=5&link=${encodeURIComponent(LINK_PARAM)}`,
+      );
+      await answer(0, { entryId: null, link: { url, readerToken: A_READER_TOKEN } });
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+      expect(readParams()).toEqual({ entry: '5', link: LINK_PARAM });
+      expect(reader.trail.chain()).toEqual([{ entry: '5', link: LINK_PARAM }]);
+    });
+
+    it('opens a page that differs from the open one only in its query', async () => {
+      const { reader } = await openFrom(`/?entry=5&link=${encodeURIComponent(LINK_PARAM)}`);
+      const url = PAGE_URL.replace('id=7', 'id=8');
+      await answer(0, { entryId: null, link: { url, readerToken: A_READER_TOKEN } });
+
+      expect(readParams()).toEqual({ link: `${A_READER_TOKEN}~${url}` });
+      expect(reader.trail.chain()).toHaveLength(2);
+    });
+
+    it('opens nothing new for a link to the article already open', async () => {
+      const { reader } = await openFrom('/?entry=12-some-title');
+      await answer(0, ENTRY_ANSWER);
+
+      expect(readParams()).toEqual({ entry: '12-some-title' });
+      expect(reader.trail.chain()).toEqual([{ entry: '12-some-title', link: null }]);
+    });
+
+    it('closes the page over the article a link names', async () => {
+      const { reader } = await openFrom(
+        `/?entry=12-some-title&link=${encodeURIComponent(OWN_LINK_PARAM)}`,
+      );
+      await answer(0, ENTRY_ANSWER);
+
+      expect(readParams()).toEqual({ entry: '12-some-title' });
+      expect(reader.trail.chain()).toEqual([{ entry: '12-some-title', link: null }]);
     });
   });
 

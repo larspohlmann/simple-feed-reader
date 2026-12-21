@@ -44,6 +44,7 @@ function account(preferences: Partial<UserPreferences> = {}): CurrentUser {
       sharing: SHARING_EVERYTHING,
       trendingEnabled: true,
       confirmMarkRead: true,
+      articleLinkMenu: false,
       ...preferences,
     },
     ai: {
@@ -250,6 +251,61 @@ describe('PreferencesService', () => {
 
       expect(preferencesService.confirmMarkRead()).toBe(true);
       expect(preferencesService.confirmMarkReadSaveFailed()).toBe(false);
+    });
+  });
+
+  describe('the article link menu', () => {
+    it('is off by default', () => {
+      expect(service().articleLinkMenu()).toBe(false);
+    });
+
+    it('applies the value locally and writes only that preference through', () => {
+      const preferencesService = service();
+
+      preferencesService.setArticleLinkMenu(true);
+
+      expect(preferencesService.articleLinkMenu()).toBe(true);
+      expect(writer.written).toEqual([{ articleLinkMenu: true }]);
+    });
+
+    it('flags a failed write, keeping the local value', () => {
+      writer.result = false;
+      const preferencesService = service();
+
+      preferencesService.setArticleLinkMenu(true);
+
+      expect(preferencesService.articleLinkMenu()).toBe(true);
+      expect(preferencesService.articleLinkMenuSaveFailed()).toBe(true);
+    });
+
+    it('adopts the account value', () => {
+      const preferencesService = service();
+
+      preferencesService.adopt(account({ articleLinkMenu: true }));
+
+      expect(preferencesService.articleLinkMenu()).toBe(true);
+    });
+
+    it('stays off when an older server sends no value', () => {
+      const preferencesService = service();
+      preferencesService.setArticleLinkMenu(true);
+      const fromAnOlderServer: Partial<UserPreferences> = account().preferences;
+      delete fromAnOlderServer.articleLinkMenu;
+
+      preferencesService.adopt({ ...account(), preferences: fromAnOlderServer as UserPreferences });
+
+      expect(preferencesService.articleLinkMenu()).toBe(false);
+    });
+
+    it('is off again for the next account after a sign-out', () => {
+      writer.result = false;
+      const preferencesService = service();
+      preferencesService.setArticleLinkMenu(true);
+
+      preferencesService.reset();
+
+      expect(preferencesService.articleLinkMenu()).toBe(false);
+      expect(preferencesService.articleLinkMenuSaveFailed()).toBe(false);
     });
   });
 });

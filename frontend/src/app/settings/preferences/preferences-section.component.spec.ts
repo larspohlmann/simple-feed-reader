@@ -60,6 +60,7 @@ describe('PreferencesSectionComponent', () => {
 
     expect(toggleIds).toEqual([
       'confirm-mark-read-toggle',
+      'article-link-menu-toggle',
       'list-autoplay-toggle',
       'scrape-fallback-toggle',
     ]);
@@ -85,12 +86,17 @@ describe('PreferencesSectionComponent', () => {
     expect(banner?.textContent).toContain('could not be saved to your account');
   });
 
-  it('renders the scraping toggle marked experimental', () => {
-    const fixture = mount();
-    const text = fixture.nativeElement.textContent as string;
+  it('marks the scraping and link menu settings as experimental, and no others', () => {
+    const rows = [...(mount().nativeElement as HTMLElement).querySelectorAll('app-settings-row')];
+    const marked = rows.filter((row) => row.querySelector('.badge') !== null);
 
-    expect(text).toContain('Experimental');
-    expect(fixture.nativeElement.querySelector('app-toggle')).not.toBeNull();
+    expect(marked.map((row) => row.querySelector('app-toggle input')?.id)).toEqual([
+      'article-link-menu-toggle',
+      'scrape-fallback-toggle',
+    ]);
+    for (const row of marked) {
+      expect(row.querySelector('.badge')?.textContent).toBe(en.settings.experimental);
+    }
   });
 
   it('writes the preference when toggled', () => {
@@ -139,6 +145,38 @@ describe('PreferencesSectionComponent', () => {
 
     expect(preferences.confirmMarkRead()).toBe(false);
     expect(write).toHaveBeenCalledWith({ confirmMarkRead: false });
+  });
+
+  it('offers the article link menu, switched off by default, with its description', () => {
+    const fixture = mount();
+    const toggle = fixture.nativeElement.querySelector(
+      '#article-link-menu-toggle',
+    ) as HTMLInputElement;
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.articleLinkMenuHint);
+    expect(toggle.checked).toBe(false);
+  });
+
+  it('writes the article link menu preference when toggled', () => {
+    const fixture = mount();
+    const write = jest.spyOn(TestBed.inject(PREFERENCES_WRITER), 'write');
+    const toggle = fixture.nativeElement.querySelector(
+      '#article-link-menu-toggle',
+    ) as HTMLInputElement;
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(preferences.articleLinkMenu()).toBe(true);
+    expect(write).toHaveBeenCalledWith({ articleLinkMenu: true });
+  });
+
+  it('surfaces a banner when the article link menu write failed', () => {
+    const fixture = mount();
+    preferences.articleLinkMenuSaveFailed.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.articleLinkMenuSaveFailed);
   });
 
   it('offers list autoplay, switched on by default', () => {
