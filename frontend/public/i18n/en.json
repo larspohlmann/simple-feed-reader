@@ -769,7 +769,7 @@
       "saved": "Saved."
     },
     "stories": {
-      "title": "Trending stories",
+      "title": "AI for Trending",
       "caption": "How your LLM helps with Trending.",
       "titles": "Titles and synopses",
       "titlesDesc": "Your LLM writes a headline and a short synopsis for each Trending story. Without it, each story shows its most representative headline and no synopsis.",

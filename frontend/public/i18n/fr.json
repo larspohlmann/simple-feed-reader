@@ -769,7 +769,7 @@
       "saved": "Enregistré."
     },
     "stories": {
-      "title": "Sujets Tendances",
+      "title": "IA pour Tendances",
       "caption": "Comment votre LLM contribue à Tendances.",
       "titles": "Titres et résumés",
       "titlesDesc": "Votre LLM rédige un titre et un court résumé pour chaque sujet de Tendances. Sans lui, chaque sujet affiche son titre le plus représentatif, sans résumé.",

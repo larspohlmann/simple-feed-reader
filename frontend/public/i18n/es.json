@@ -769,7 +769,7 @@
       "saved": "Guardado."
     },
     "stories": {
-      "title": "Noticias en Tendencias",
+      "title": "IA para Tendencias",
       "caption": "Cómo ayuda tu LLM en Tendencias.",
       "titles": "Títulos y resúmenes",
       "titlesDesc": "Tu LLM escribe un titular y un breve resumen para cada noticia de Tendencias. Sin él, cada noticia muestra su titular más representativo, sin resumen.",
