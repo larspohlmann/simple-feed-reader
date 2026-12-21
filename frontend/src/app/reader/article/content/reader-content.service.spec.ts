@@ -302,6 +302,77 @@ describe('ReaderContentService', () => {
     });
   });
 
+  describe('handing a link page’s text to the entry saved from it', () => {
+    const LINK = { url: 'https://x/link', token: A_READER_TOKEN };
+    const LINK_KEY = 'url:https://x/link';
+
+    function answerCache(answers: Record<string, ReaderContent | null>): void {
+      cacheGet.mockImplementation((key: string | number) => Promise.resolve(answers[key] ?? null));
+    }
+
+    it('stores the text under the entry', async () => {
+      answerCache({ [LINK_KEY]: ARTICLE });
+
+      await firstValueFrom(TestBed.inject(ReaderContentService).handToEntry(LINK, 12));
+
+      expect(cachePut).toHaveBeenCalledWith(12, ARTICLE);
+    });
+
+    it('leaves the text an entry already has', async () => {
+      answerCache({ [LINK_KEY]: ARTICLE, 12: ARTICLE });
+
+      await firstValueFrom(TestBed.inject(ReaderContentService).handToEntry(LINK, 12));
+
+      expect(cachePut).not.toHaveBeenCalled();
+    });
+
+    it('hands nothing over when the page is not stored', async () => {
+      answerCache({});
+
+      await firstValueFrom(TestBed.inject(ReaderContentService).handToEntry(LINK, 12));
+
+      expect(cachePut).not.toHaveBeenCalled();
+    });
+
+    it('does not hold the swap back when the store hangs', async () => {
+      jest.useFakeTimers();
+      cacheGet.mockReturnValue(new Promise(() => undefined));
+      const done = jest.fn();
+
+      TestBed.inject(ReaderContentService).handToEntry(LINK, 12).subscribe(done);
+      await jest.advanceTimersByTimeAsync(1_999);
+      expect(done).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(cachePut).not.toHaveBeenCalled();
+    });
+
+    it('still answers when the store fails', async () => {
+      cacheGet.mockRejectedValue(new Error('blocked'));
+
+      await expect(
+        firstValueFrom(TestBed.inject(ReaderContentService).handToEntry(LINK, 12)),
+      ).resolves.toBeUndefined();
+    });
+
+    it('hands nothing to another account', async () => {
+      let answer: (article: ReaderContent) => void = () => undefined;
+      cacheGet.mockImplementation((key: string | number) =>
+        key === LINK_KEY
+          ? new Promise<ReaderContent>((resolve) => (answer = resolve))
+          : Promise.resolve(null),
+      );
+
+      const handed = firstValueFrom(TestBed.inject(ReaderContentService).handToEntry(LINK, 12));
+      userId.set(2);
+      answer(ARTICLE);
+      await handed;
+
+      expect(cachePut).not.toHaveBeenCalled();
+    });
+  });
+
   describe('signed urls', () => {
     const LINK = { url: 'https://x/story', token: A_READER_TOKEN };
 

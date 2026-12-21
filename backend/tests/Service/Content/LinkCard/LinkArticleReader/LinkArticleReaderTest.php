@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Content\LinkCard;
+namespace App\Tests\Service\Content\LinkCard\LinkArticleReader;
 
 use App\Entity\LinkCardContent;
 use App\Entity\LinkLanguage;
@@ -18,7 +18,7 @@ use App\Service\Content\Chapter\EmbedDetailsCache;
 use App\Service\Content\Chapter\EmbedDetailsSource\EmbedDetailsSourceInterface;
 use App\Service\Content\Chapter\Model\ChapteredEmbed;
 use App\Service\Content\Chapter\Model\EmbedDescriptionModel;
-use App\Service\Content\LinkCard\LinkArticleReader;
+use App\Service\Content\LinkCard\LinkArticleReader\LinkArticleReader;
 use App\Service\Content\LinkCard\Model\NewSharedLinkModel;
 use App\Service\Content\LinkCard\PlayerArticles;
 use App\Service\Content\OpenedPage\OpenedPages as OpenedPagesService;

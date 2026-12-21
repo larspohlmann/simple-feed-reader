@@ -186,7 +186,7 @@ export class ArticlePageComponent {
   protected readonly placeholderShape = PLACEHOLDER_SHAPE;
 
   constructor() {
-    this.restore.connect(this.scroller);
+    this.restore.connect(this.layer);
     effect(() => {
       this.source.key();
       untracked(() => {

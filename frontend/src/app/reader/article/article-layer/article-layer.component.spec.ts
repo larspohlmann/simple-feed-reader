@@ -102,6 +102,11 @@ describe('ArticleLayerComponent', () => {
     fixture.detectChanges();
   }
 
+  function layerOf(): ArticleLayerComponent {
+    return fixture.debugElement.query(By.directive(ArticleLayerComponent))
+      .componentInstance as ArticleLayerComponent;
+  }
+
   function goFullscreen(): void {
     fixture.componentInstance.fullscreen.set(true);
     fixture.detectChanges();
@@ -269,13 +274,75 @@ describe('ArticleLayerComponent', () => {
     expect(element.querySelector('app-to-top-button')).toBeNull();
   });
 
+  it('keeps the toolbar and the corner actions when seated at a remembered position (#3139)', () => {
+    goFullscreen();
+
+    layerOf().seatAt(400);
+    scrollerOf(fixture).dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
+    expect(element.querySelector('.corner-actions')!.classList).not.toContain('hidden');
+    expect(scrollerOf(fixture).scrollTop).toBe(400);
+  });
+
+  it('keeps the toolbar when a clamped seat is repeated on grown content (#3139)', () => {
+    goFullscreen();
+    const scroller = scrollerOf(fixture);
+    let position = 0;
+    let ceiling = 200;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => position,
+      set: (top: number) => (position = Math.min(top, ceiling)),
+    });
+
+    layerOf().seatAt(400);
+    scroller.dispatchEvent(new Event('scroll'));
+    ceiling = 400;
+    layerOf().seatAt(400);
+    scroller.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
+  });
+
+  it('still retracts the toolbar when the user scrolls on from a seat (#3139)', () => {
+    goFullscreen();
+
+    layerOf().seatAt(400);
+    layerOf().releaseSeat();
+    scrollTo(500);
+
+    expect(element.querySelector('.bar')!.classList).toContain('hidden');
+  });
+
+  it('keeps the toolbar when a late picture moves a seated page (#3139)', () => {
+    goFullscreen();
+
+    layerOf().seatAt(400);
+    scrollTo(700);
+
+    expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
+  });
+
+  it('retracts the toolbar on the next page after a seat (#3139)', () => {
+    goFullscreen();
+    layerOf().seatAt(400);
+
+    fixture.componentInstance.page.set('entry:2');
+    fixture.detectChanges();
+    scrollTo(400);
+
+    expect(element.querySelector('.bar')!.classList).toContain('hidden');
+  });
+
   it('jumps to the top and lands focus on the heading it is given', () => {
     const springJump = spyOnSpringJump();
     const heading = document.createElement('h1');
     heading.tabIndex = -1;
     document.body.appendChild(heading);
-    const layer = fixture.debugElement.query(By.directive(ArticleLayerComponent))
-      .componentInstance as ArticleLayerComponent;
+    const layer = layerOf();
 
     layer.scrollToTop(heading);
 

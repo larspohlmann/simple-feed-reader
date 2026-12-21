@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { Observable, Subscription, filter, finalize, map, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, filter, finalize, map, switchMap, tap, zip } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
+import { ReaderContentService } from '../article/content/reader-content.service';
 import { entryPageKey, linkPageKey } from '../article/reading/article-page-key';
 import { RelatedTrail, collectEntryIds } from '../article/related-articles/related-trail';
 import { LabelsStore } from '../labels/labels.store';
@@ -31,6 +32,7 @@ export class PageArticleSwap {
   private readonly labels = inject(LabelsStore);
   private readonly toast = inject(ToastService);
   private readonly rows = inject(EntryRowCache);
+  private readonly content = inject(ReaderContentService);
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
   private readonly runningSave = signal<PageSave | null>(null);
@@ -103,7 +105,10 @@ export class PageArticleSwap {
         if (mark === 'kept') this.rows.announceKept(entryId);
       }),
       filter(() => !this.readerLeft),
-      switchMap(({ entryId }) => this.routeState.holdEntry(entryId)),
+      switchMap(({ entryId }) =>
+        zip(this.routeState.holdEntry(entryId), this.content.handToEntry(target, entryId)),
+      ),
+      map(([entryId]) => entryId),
     );
   }
 

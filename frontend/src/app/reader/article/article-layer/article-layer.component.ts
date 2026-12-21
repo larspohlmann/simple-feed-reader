@@ -87,6 +87,7 @@ export class ArticleLayerComponent {
    *  this article's own scroller alone. */
   protected readonly toolbarHidden = signal(false);
   private lastToolbarScrollTop = 0;
+  private seated = false;
 
   constructor() {
     this.gestures.connect({
@@ -125,9 +126,21 @@ export class ArticleLayerComponent {
     if (scroller && reader) this.springJump.start(scroller, reader, top);
   }
 
+  seatAt(top: number): void {
+    const scroller = this.scroller();
+    if (!scroller) return;
+    scroller.scrollTop = top;
+    this.lastToolbarScrollTop = scroller.scrollTop;
+    this.seated = true;
+  }
+
+  releaseSeat(): void {
+    this.seated = false;
+  }
+
   private onScroll(scrollTop: number): void {
     this.showToTop.set(scrollTop > BACK_TO_TOP_AFTER_PX);
-    if (this.fullscreen()) {
+    if (this.fullscreen() && !this.seated) {
       // `isWide` is false by definition here: full-screen reading only exists
       // on the narrow layout, and the split pane keeps its toolbar put.
       this.toolbarHidden.set(
@@ -148,6 +161,7 @@ export class ArticleLayerComponent {
     this.gestures.settle();
     this.showToTop.set(false);
     this.toolbarHidden.set(false);
+    this.releaseSeat();
     this.lastToolbarScrollTop = 0;
     const scroller = this.scroller();
     if (scroller) scroller.scrollTop = 0;

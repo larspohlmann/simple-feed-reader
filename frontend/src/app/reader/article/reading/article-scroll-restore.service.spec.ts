@@ -38,6 +38,15 @@ describe('ArticleScrollRestore', () => {
     restore.remember(120);
     expect(saveArticle).toHaveBeenCalledWith('entry:7', 120);
   });
+
+  it.each(['wheel', 'touchstart'])('releases the seat of its layer on %s (#3139)', (type) => {
+    const releaseSeat = jest.fn();
+    restore.connect(signal({ scroller: signal(undefined), seatAt: jest.fn(), releaseSeat }));
+
+    host.dispatchEvent(new Event(type));
+
+    expect(releaseSeat).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ArticleScrollRestore when a page opens again', () => {
@@ -61,7 +70,10 @@ describe('ArticleScrollRestore when a page opens again', () => {
     });
     const restore = TestBed.inject(ArticleScrollRestore);
     const scroller = { scrollTop: 0, scrollHeight: 2000 } as ScrollHost;
-    restore.connect(signal(scroller));
+    const seatAt = jest.fn((top: number) => {
+      scroller.scrollTop = top;
+    });
+    restore.connect(signal({ scroller: signal(scroller), seatAt, releaseSeat: jest.fn() }));
     TestBed.tick();
     restore.remember(640);
     page.key.set('entry:99');
@@ -71,6 +83,7 @@ describe('ArticleScrollRestore when a page opens again', () => {
     TestBed.tick();
     restore.reseat();
 
+    expect(seatAt).toHaveBeenCalledWith(640);
     expect(scroller.scrollTop).toBe(640);
   });
 });

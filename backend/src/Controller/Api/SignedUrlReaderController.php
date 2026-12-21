@@ -9,7 +9,7 @@ use App\Dto\Reader\ReadSignedUrlRequest;
 use App\Entity\User;
 use App\Http\ArticleSummaryJson;
 use App\Http\ReaderJson;
-use App\Service\Content\LinkCard\LinkArticleReader;
+use App\Service\Content\LinkCard\LinkArticleReader\LinkArticleReaderInterface;
 use App\Service\Content\Reader\ReaderUrlSignature;
 use App\Service\Curation\Summary\SavedSummaries;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
@@ -28,7 +28,7 @@ final readonly class SignedUrlReaderController
     public function __construct(
         private ReaderUrlSignature $signature,
         private ClockInterface $clock,
-        private LinkArticleReader $linkArticles,
+        private LinkArticleReaderInterface $linkArticles,
         private SavedSummaries $savedSummaries,
         private RateLimitGuard $rateLimitGuard,
         #[Target]

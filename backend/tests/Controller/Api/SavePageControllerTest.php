@@ -26,6 +26,9 @@ use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\ReaderEndpointFixtures;
 use App\Tests\Support\SignsReaderUrls;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\Adapter\TraceableAdapter;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 
 final class SavePageControllerTest extends ApiTestCase
@@ -37,6 +40,7 @@ final class SavePageControllerTest extends ApiTestCase
 
     private KernelBrowser $client;
     private FakeArticleExtractor $extractor;
+    private ?string $openedArticleDirectory = null;
 
     protected function setUp(): void
     {
@@ -45,6 +49,41 @@ final class SavePageControllerTest extends ApiTestCase
         $this->client->disableReboot();
         $this->extractor = $this->installFake();
         $this->extractor->willReturn(self::buildPage());
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->openedArticleDirectory !== null) {
+            new Filesystem()->remove($this->openedArticleDirectory);
+        }
+        parent::tearDown();
+    }
+
+    public function testKeepingAPageJustOpenedReadsItOnce(): void
+    {
+        $this->rememberOpenedArticlesBetweenRequests();
+        $publishedAt = new \DateTimeImmutable('2025-09-23 08:30:09', new \DateTimeZone('UTC'));
+        $this->extractor->willReturn(self::buildPage()->withPublishedAt($publishedAt));
+        $reader = $this->factory()->create('save-opened@example.com');
+
+        $this->requestOpen($reader);
+        $entryId = $this->savePage($reader, 'kept');
+
+        self::assertCount(1, $this->extractor->calls);
+        $entry = $this->requireEntry($entryId);
+        self::assertSame('<p>The whole text</p>', $entry->getText()->getContentHtml());
+        self::assertSame('2025-09-23 08:30:09', $entry->getPublishedAt()?->format('Y-m-d H:i:s'));
+    }
+
+    public function testReloadingAPageReadsItAgain(): void
+    {
+        $this->rememberOpenedArticlesBetweenRequests();
+        $reader = $this->factory()->create('reload-opened@example.com');
+
+        $this->requestOpen($reader);
+        $this->requestOpen($reader);
+
+        self::assertCount(2, $this->extractor->calls);
     }
 
     public function testAKeptPageIsStoredWithItsTextAndListedUnderKept(): void
@@ -308,6 +347,25 @@ final class SavePageControllerTest extends ApiTestCase
         self::assertIsInt($entryId);
 
         return $entryId;
+    }
+
+    private function requestOpen(User $reader): void
+    {
+        $this->postToReader(
+            $this->client,
+            $this->bearerFor($reader),
+            ['url' => self::URL, 'token' => $this->userTokenFor($reader, self::URL)],
+        );
+        self::assertResponseIsSuccessful();
+    }
+
+    private function rememberOpenedArticlesBetweenRequests(): void
+    {
+        $this->openedArticleDirectory = sys_get_temp_dir() . '/opened-article-' . bin2hex(random_bytes(6));
+        self::getContainer()->set(
+            'opened_article.cache',
+            new TraceableAdapter(new FilesystemAdapter('opened', 3600, $this->openedArticleDirectory)),
+        );
     }
 
     private function requestSave(User $reader, string $token, string $mark): void

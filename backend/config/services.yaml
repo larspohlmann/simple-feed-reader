@@ -120,6 +120,7 @@ services:
     App\Service\Social\Bluesky\HiddenProfiles\HiddenProfilesInterface: '@App\Service\Social\Bluesky\HiddenProfiles\AppViewHiddenProfiles'
     App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfigurationInterface: '@App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfiguration'
     App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface: '@App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon'
+    App\Service\Content\LinkCard\LinkArticleReader\LinkArticleReaderInterface: '@App\Service\Content\LinkCard\LinkArticleReader\LinkArticleReader'
     App\Service\Content\Reader\StatusReasonPhrases\StatusReasonPhrasesInterface: '@App\Http\SymfonyStatusReasonPhrases'
     App\Service\Ingestion\Ingest\FeedTitle\FeedTitleInterface: '@App\Service\Social\Social\ProfileFeedTitle'
 

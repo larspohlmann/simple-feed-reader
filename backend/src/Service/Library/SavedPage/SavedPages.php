@@ -7,7 +7,7 @@ namespace App\Service\Library\SavedPage;
 use App\Entity\Entry;
 use App\Entity\User;
 use App\Repository\EntryListRepository;
-use App\Service\Content\LinkCard\LinkArticleReader;
+use App\Service\Content\LinkCard\LinkArticleReader\LinkArticleReaderInterface;
 use App\Service\Curation\Summary\SavedSummaries;
 use App\Service\Library\EntryList\SubscribedEntryByUrl;
 use App\Service\Library\ListCache\ReaderWrites;
@@ -24,7 +24,7 @@ final readonly class SavedPages
 {
     public function __construct(
         private SubscribedEntryByUrl $subscribedEntries,
-        private LinkArticleReader $linkArticles,
+        private LinkArticleReaderInterface $linkArticles,
         private SavedFeeds $savedFeeds,
         private SavedPageFactory $savedPageFactory,
         private SavedSummaries $savedSummaries,
@@ -51,7 +51,7 @@ final readonly class SavedPages
 
     private function createEntry(User $user, string $url): Entry
     {
-        $page = $this->linkArticles->extract($user, $url);
+        $page = $this->linkArticles->extractRecent($user, $url);
         if (!$page->ok) {
             throw new PageNotReadableException('The page has no readable article.');
         }
