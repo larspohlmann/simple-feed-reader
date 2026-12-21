@@ -227,13 +227,33 @@ test('shrinks to its text when the picture fails to load', async ({ page }) => {
   expect(await heightPerWidth(card)).toBeLessThan(1);
 });
 
-for (const magazineStyle of ['boxed', 'airy'] as const) {
-  test(`has round corners in the ${magazineStyle} magazine`, async ({ page }) => {
-    const card = await openBackdrop(page, { magazineStyle });
-    if (magazineStyle === 'airy') await expect(page.locator('.rows.magazine')).toHaveClass(/airy/);
-    else await expect(page.locator('.rows.magazine')).not.toHaveClass(/airy/);
+test('keeps the round corners of a card in the boxed magazine', async ({ page }) => {
+  const card = await openBackdrop(page, { magazineStyle: 'boxed' });
+  await expect(page.locator('.rows.magazine')).not.toHaveClass(/airy/);
 
-    const radius = await card.evaluate((element) => getComputedStyle(element).borderRadius);
-    expect(parseFloat(radius)).toBeGreaterThan(0);
+  const radius = await card.evaluate((element) => getComputedStyle(element).borderRadius);
+  expect(parseFloat(radius)).toBeGreaterThan(0);
+});
+
+for (const viewport of [PHONE, { width: 1280, height: 900 }]) {
+  test(`is square and as wide as the rules in the airy magazine at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const card = await openBackdrop(page, { magazineStyle: 'airy' });
+    await expect(page.locator('.rows.magazine')).toHaveClass(/airy/);
+
+    expect(await card.evaluate((element) => getComputedStyle(element).borderRadius)).toBe('0px');
+    const slot = page.locator('.magazine-slot').filter({ has: page.locator('app-entry-backdrop') });
+    const cardBox = await boxOf(card);
+    const slotBox = await boxOf(slot.first());
+    expect(cardBox.x).toBeCloseTo(slotBox.x, 0);
+    expect(cardBox.width).toBeCloseTo(slotBox.width, 0);
+
+    const next = page.locator('.magazine-slot:has(app-entry-backdrop) + .magazine-slot');
+    for (const inner of [slot.first(), next.first()].map((row) => row.locator('.row-slot-inner'))) {
+      await expect(inner).toHaveCSS('border-top-width', '0px');
+      await expect(inner).toHaveCSS('padding-top', '0px');
+    }
   });
 }

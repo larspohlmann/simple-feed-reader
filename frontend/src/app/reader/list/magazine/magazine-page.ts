@@ -4,6 +4,9 @@ import { BLOCK_HEIGHT, ShareKind, TemplateKind } from './magazine-block';
 /** Per-page height ceiling, in BLOCK_HEIGHT units — about one and a half phone
  *  screens. Without it three heroes can land in one page. */
 export const PAGE_HEIGHT_CAP = 1100;
+/** The ceiling for a page given a large card its template did not plan (`withFeature`). Under the plain cap a
+ *  page with a share has no room for one, so a list full of shares showed almost none. */
+export const FEATURED_PAGE_HEIGHT_CAP = 1500;
 
 /** The share block an entry claims in place of its template slot. */
 export interface PinnedShare {

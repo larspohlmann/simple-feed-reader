@@ -11,7 +11,7 @@ import {
 import { DetectedRun, detectRun } from './magazine-run';
 import { leadWithImage, prefersTextFamily } from './magazine-family';
 import { blockHeight } from './magazine-block-height';
-import { fillsBackdrop } from './magazine-backdrop';
+import { withFeature } from './magazine-feature';
 import {
   fits,
   fitsWithoutSizeFloor,
@@ -66,14 +66,13 @@ const LOOK_AHEAD = 2;
 /** Distinct from the salts of `either` slots (position) and the split side (position + 97). */
 const JITTER_SALT = 211;
 const JITTER_CHANCE = 1 / 3;
-const BACKDROP_SALT = 307;
-const BACKDROP_CHANCE = 1 / 2;
 /** A template family, and the image an entry needs before the family refuses to
  *  hide it in a text block. The text family serves wire services whose every entry
  *  carries a miniature, so only a picture that fills a `split` counts there. */
 interface MagazineFamily {
   readonly templates: readonly (readonly Slot[])[];
   readonly imageBar: ImageBar;
+  readonly dealsFeatures: boolean;
   readonly fitFor: (
     slice: readonly BlockCard[],
     pinned: readonly (PinnedShare | null)[],
@@ -95,11 +94,13 @@ function imageFamilyFit(
 const IMAGE_FAMILY: MagazineFamily = {
   templates: IMAGE_TEMPLATES,
   imageBar: 'thumb',
+  dealsFeatures: true,
   fitFor: imageFamilyFit,
 };
 const TEXT_FAMILY: MagazineFamily = {
   templates: TEXT_TEMPLATES,
   imageBar: 'split',
+  dealsFeatures: false,
   fitFor: () => fits,
 };
 
@@ -274,17 +275,12 @@ function layOutPage(
     settle(DEMOTION[kind], slice[position].entry, layout),
   );
 
-  return assigned.map((kind, position) => {
-    const at = { page, position };
-    const card = slice[position];
-    return toBlock(pinned[position]?.kind ?? withBackdrop(kind, card, at), card, at);
-  });
-}
+  const kinds = assigned.map((kind, position): EntryKind => pinned[position]?.kind ?? kind);
+  const dealt = family.dealsFeatures
+    ? withFeature({ page, kinds, cards: slice, before: pass.blocks })
+    : kinds;
 
-function withBackdrop(kind: TemplateKind, card: BlockCard, at: SlotAt): EntryKind {
-  if (kind !== 'hero') return kind;
-  const isDealt = seed(at.page, at.position + BACKDROP_SALT) < BACKDROP_CHANCE;
-  return isDealt && fillsBackdrop(card) ? 'backdrop' : kind;
+  return dealt.map((kind, position) => toBlock(kind, slice[position], { page, position }));
 }
 
 /** On a page judged without the size floor, every large image slot but the tallest draws down

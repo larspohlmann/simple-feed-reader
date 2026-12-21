@@ -43,8 +43,13 @@
   aspect-ratio: auto;
 }
 
+/* Airy has no boxes, so the picture is square and as wide as the rules between blocks. */
 :host-context(.airy) .backdrop {
-  border-radius: var(--radius-lg);
+  border-radius: 0;
+}
+
+:host-context(.airy) .backdrop::after {
+  content: none;
 }
 
 .img {

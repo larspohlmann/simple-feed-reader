@@ -32,8 +32,8 @@ than today, and it does not rely on sampling the image (Lars).
 ## Design
 
 **Card.** 4:5 where the magazine column is narrower than 480px, 3:2 from there up, decided by the card's own width (container
-query). The ratio is a minimum: a long headline or a large text size makes the card grow, never clip. No summary. Radius
-follows the magazine style; a faint light hairline keeps the edge visible on the dark sheet. The image is cropped to fill,
+query). The ratio is a minimum: a long headline or a large text size makes the card grow, never clip. No summary. In the
+boxed magazine it has the card's corners and a faint light hairline that keeps the edge visible; airy is described below. The image is cropped to fill,
 anchored a little above its middle, where faces usually are.
 
 **Readability.** The scrim belongs to the text block, not to the card: it is as tall as the text plus a fade above it, so a
@@ -54,10 +54,16 @@ the image fails, the card shrinks to its text on ink.
 
 Of the latest 600 entries in Lars's list on 2026-12-21, 197 pass.
 
-**How often.** After a page is laid out, a slot that ended as `hero` turns into `backdrop` for about every second qualifying
-one, by the planner's existing seeded chance. So there is at most one per page (about one and a half phone screens), the
-plan stays the same as more entries load, and the list gets no longer: a 4:5 card is about as tall as a hero. The kind is
-never written into a template and is not on the demotion ladder.
+**How often.** First built as every second qualifying `hero`. In Lars's real All items list that gave 9 backdrops and
+17 heroes in 789 blocks, the first at position 91, so he asked for more of both. Now a page of the image family gives one
+entry a large card after it is laid out: a backdrop when the last one is 6–7 blocks back, else a hero when the last large
+card is 4–5 back. At most one hero or backdrop per page, an added card never beside another tall card, and the page stays under 1500 height units (1100
+otherwise). It depends only on the page and the blocks before it, so the plan stays the same as more entries load.
+Measured on 2026-12-21: All items 47 backdrops and 34 heroes in 789 blocks; the Tags list 40 and 30 in 489 (before: 12
+and 11). A list without large photos, such as Science, stays as it was.
+
+**Airy.** No rounded box: the picture is square and as wide as the rules between blocks, and the rules directly above and
+below it are dropped (Lars, 2026-12-21: the rounded corners suit boxed, not airy; it aligns with the ends of the rules).
 
 **Image size and speed.** One `<img>`, lazy, through `RenditionsDirective` like the other blocks. Because the crop
 follows the card's height, the `sizes` value is the width the uncropped picture is drawn at (up to 2.5 times the card for a 2:1

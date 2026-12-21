@@ -1,6 +1,7 @@
 import { planMagazine, templateFor } from './magazine-planner';
 import { blockHeight, quotingHeight } from './magazine-block-height';
 import { BLOCK_HEIGHT, MagazineBlock, TemplateKind } from './magazine-block';
+import { FEATURED_PAGE_HEIGHT_CAP, PAGE_HEIGHT_CAP } from './magazine-page';
 import { IMAGE_KINDS } from './magazine-slot-fit';
 import { IMAGE_TEMPLATES } from './magazine-templates';
 import { EntryDto } from '../../models';
@@ -170,7 +171,8 @@ describe('planMagazine', () => {
       planMagazine({ items: entries, grouping: false, complete: true }).filter(
         (block): block is Exclude<MagazineBlock, { kind: 'group' }> => block.kind !== 'group',
       );
-    const heroAt = plan(plain).findIndex((block) => block.kind === 'hero');
+    // The second page opens on the hero its template plans.
+    const heroAt = templateFor(0, IMAGE_TEMPLATES).length;
     const portraitId = plan(plain)[heroAt].entry.id;
 
     const blocks = plan(
@@ -240,16 +242,27 @@ describe('planMagazine', () => {
     const dealtKinds = (entries: EntryDto[]): string[] =>
       kinds(planMagazine({ items: entries, grouping: true, complete: true }));
 
-    it('turns about half of the qualifying heroes into backdrops and changes nothing else', () => {
-      const plain = dealtKinds(entriesOf(big, {}, 1500));
-      const dealt = dealtKinds(entriesOf(photo, {}, 1500));
-      const heroes = plain.filter((kind) => kind === 'hero').length;
-      const backdrops = dealt.filter((kind) => kind === 'backdrop').length;
+    /** A list like All items: a share in every six entries, a large photo in every three. */
+    const mixed = many(600, (index) =>
+      cycle(index, [linkShare, imageless, photo, smallThumb, big, photo]),
+    ).map((entry, index) => ({ ...entry, subscriptionId: (index % 7) + 1 }));
 
-      expect(dealt.map((kind) => (kind === 'backdrop' ? 'hero' : kind))).toEqual(plain);
-      expect(heroes).toBeGreaterThanOrEqual(100);
-      expect(backdrops / heroes).toBeGreaterThan(0.3);
-      expect(backdrops / heroes).toBeLessThan(0.7);
+    it('shows a large card often in a list full of shares and small pictures', () => {
+      const dealt = dealtKinds(mixed);
+      const backdrops = dealt.filter((kind) => kind === 'backdrop').length;
+      const heroes = dealt.filter((kind) => kind === 'hero').length;
+
+      expect(dealt.length / backdrops).toBeLessThan(25);
+      expect(dealt.length / (backdrops + heroes)).toBeLessThan(13);
+    });
+
+    it('deals backdrops and heroes both, and never two large cards in a row', () => {
+      const dealt = dealtKinds(entriesOf(photo, {}, 1500));
+      const isLarge = (kind: string): boolean => kind === 'hero' || kind === 'backdrop';
+
+      expect(dealt.filter((kind) => kind === 'hero').length).toBeGreaterThan(50);
+      expect(dealt.filter((kind) => kind === 'backdrop').length).toBeGreaterThan(50);
+      expect(dealt.some((kind, index) => isLarge(kind) && isLarge(dealt[index + 1]))).toBe(false);
     });
 
     it('is no taller than the hero it replaces, so a page keeps its height cap', () => {
@@ -263,6 +276,26 @@ describe('planMagazine', () => {
 
       expect(kinds(first)).toContain('backdrop');
       expect(planned(full).slice(0, first.length)).toEqual(planned(first));
+    });
+
+    it('keeps its large cards as a list with shares and a collapsing run grows', () => {
+      const run = many(12, (index) =>
+        photo(1000 + index, { subscriptionId: index === 9 ? 3 : 99 }),
+      );
+      const entries = [...mixed.slice(0, 50), ...run, ...mixed.slice(50, 200)];
+      const plan = (count: number): MagazineBlock[] =>
+        planMagazine({
+          items: entries.slice(0, count),
+          grouping: true,
+          complete: count === entries.length,
+        });
+      const full = planned(plan(entries.length));
+
+      expect(kinds(plan(entries.length))).toContain('group');
+      for (let count = 10; count < entries.length; count += 7) {
+        const partial = planned(plan(count));
+        expect(full.slice(0, partial.length)).toEqual(partial);
+      }
     });
 
     it('never deals a backdrop to an entry that cannot fill one', () => {
@@ -954,8 +987,6 @@ describe('planMagazine', () => {
     expect(groups.every((block) => block.kind === 'group' && block.entries.length >= 1)).toBe(true);
   });
 
-  const PAGE_HEIGHT_CAP = 1100;
-
   /** The image family's pages in order, each as long as the template it was given. */
   const imagePages = (blocks: MagazineBlock[]): MagazineBlock[][] => {
     const pages: MagazineBlock[][] = [];
@@ -973,6 +1004,18 @@ describe('planMagazine', () => {
         sum + (block.kind === 'group' ? 0 : blockHeight(block.kind, block.entry, block.story)),
       0,
     );
+
+  /** Fills a `wide` but no large card, so nothing is dealt and the plain cap holds. */
+  const medium = (id: number): EntryDto => big(id, { imageWidth: 450, imageHeight: 300 });
+  const isWithinCap = (page: MagazineBlock[]): boolean => height(page) <= PAGE_HEIGHT_CAP;
+
+  it.each([linkShare, mediaShare])('keeps a page given a large card under its own cap', (share) => {
+    const entries = many(120, (index) => (index % 6 === 0 ? share(index) : big(index)));
+    const pages = imagePages(planMagazine({ items: entries, grouping: false, complete: true }));
+
+    expect(pages.some((page) => height(page) > PAGE_HEIGHT_CAP)).toBe(true);
+    expect(pages.every((page) => height(page) <= FEATURED_PAGE_HEIGHT_CAP)).toBe(true);
+  });
 
   describe('a link share', () => {
     it('is a link block in whatever slot it lands', () => {
@@ -1037,11 +1080,11 @@ describe('planMagazine', () => {
     });
 
     it('counts a link block against the page height cap', () => {
-      const entries = many(120, (index) => (index % 6 === 0 ? linkShare(index) : big(index)));
+      const entries = many(120, (index) => (index % 6 === 0 ? linkShare(index) : medium(index)));
       const pages = imagePages(planMagazine({ items: entries, grouping: false, complete: true }));
 
       expect(pages.some((page) => page.some((block) => block.kind === 'link'))).toBe(true);
-      expect(pages.map(height).every((pageHeight) => pageHeight <= PAGE_HEIGHT_CAP)).toBe(true);
+      expect(pages.every(isWithinCap)).toBe(true);
     });
 
     it('keeps the cap when the tallest slot reaches ahead past an image-less entry', () => {
@@ -1050,20 +1093,20 @@ describe('planMagazine', () => {
           ? linkShare(index)
           : index % 6 === 1
             ? entryAt(index, { summary: null })
-            : big(index),
+            : medium(index),
       );
       const pages = imagePages(planMagazine({ items: entries, grouping: false, complete: true }));
 
-      expect(pages.map(height).every((pageHeight) => pageHeight <= PAGE_HEIGHT_CAP)).toBe(true);
+      expect(pages.every(isWithinCap)).toBe(true);
     });
 
     it('keeps the cap after settling lifts an image-less entry to its kicker', () => {
       const entries = many(60, (index) =>
-        index % 5 === 0 || index % 5 === 2 ? big(index) : entryAt(index),
+        index % 5 === 0 || index % 5 === 2 ? medium(index) : entryAt(index),
       );
       const pages = imagePages(planMagazine({ items: entries, grouping: false, complete: true }));
 
-      expect(pages.map(height).every((pageHeight) => pageHeight <= PAGE_HEIGHT_CAP)).toBe(true);
+      expect(pages.every(isWithinCap)).toBe(true);
     });
   });
 
@@ -1082,11 +1125,11 @@ describe('planMagazine', () => {
     });
 
     it('counts a media block against the page height cap', () => {
-      const entries = many(120, (index) => (index % 6 === 0 ? mediaShare(index) : big(index)));
+      const entries = many(120, (index) => (index % 6 === 0 ? mediaShare(index) : medium(index)));
       const pages = imagePages(planMagazine({ items: entries, grouping: false, complete: true }));
 
       expect(pages.some((page) => page.some((block) => block.kind === 'media'))).toBe(true);
-      expect(pages.map(height).every((pageHeight) => pageHeight <= PAGE_HEIGHT_CAP)).toBe(true);
+      expect(pages.every(isWithinCap)).toBe(true);
     });
 
     it('keeps the cap when the tallest slot reaches ahead past an image-less entry', () => {
@@ -1095,11 +1138,11 @@ describe('planMagazine', () => {
           ? mediaShare(index)
           : index % 6 === 1
             ? entryAt(index, { summary: null })
-            : big(index),
+            : medium(index),
       );
       const pages = imagePages(planMagazine({ items: entries, grouping: false, complete: true }));
 
-      expect(pages.map(height).every((pageHeight) => pageHeight <= PAGE_HEIGHT_CAP)).toBe(true);
+      expect(pages.every(isWithinCap)).toBe(true);
     });
 
     it('keeps the entries in order when a media share sits within reach of the tallest slot', () => {

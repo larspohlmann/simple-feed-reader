@@ -2713,7 +2713,7 @@ relative units for the budget, not a layout guarantee.
 | Block | Height | Image | Fills when |
 |---|---|---|---|
 | **Hero** | 463px | full-width, adaptive `aspect-ratio` from the persisted dimensions (fallback 16/9) | image ≥ 500px wide, or width unknown but `imageUrl` is persisted, and the cover is not portrait |
-| **Backdrop** (#3148) | 457px | fills the card, cropped, with the source line, headline, tags and actions over it on a `--photo-ink` scrim as tall as the text plus a 7rem fade; no summary. 4:5, and 3:2 from a 480px column; a long headline makes it taller. A failed picture leaves the text on plain ink | dealt, never planned: a slot that ended as Hero whose picture is known to be ≥ 800px wide, not portrait and at most 2:1, with a headline of 1–90 characters; no post, share, community post, Short, story, thread or "Also in" line (`fillsBackdrop`) |
+| **Backdrop** (#3148) | 457px | fills the card, cropped, with the source line, headline, tags and actions over it on a `--photo-ink` scrim as tall as the text plus a 7rem fade; no summary. 4:5, and 3:2 from a 480px column; a long headline makes it taller. Boxed keeps the card's corners and a hairline rim; airy draws the picture square, as wide as the rules between blocks, with no rule above or below it. A failed picture leaves the text on plain ink | dealt, never planned (below): an entry whose picture is known to be ≥ 800px wide, not portrait and at most 2:1, with a headline of 1–90 characters; no post, share, community post, Short, story, thread or "Also in" line (`fillsBackdrop`) |
 | **Link** (#1502) | 463px | the shared link's card, under the title and dek; the card states every chrome block shares | a link share (`sharesLink`: `share` is `link`) with its card, or one still being completed — pinned, whatever its slot |
 | **Media** (#1522) | 463px | under the title and dek, with the card states every chrome block shares (a post's text clamps at 6 lines), the shared media uncropped and centred in its card: one item at its own aspect ratio, height-capped by `--media-share-max-h`; 2–4 in a 16:9 grid; a video plays inline through hls.js. A YouTube Short's cover is cropped to the picture's `imageAspectRatio`; its play button loads the allow-listed nocookie player in place, which goes back to the cover when an entry opens, the card scrolls away or the block is destroyed (`media-pause`) | a media share (`sharesMedia`: `share` is `media`) with at least one image or video — pinned like Link, whatever its slot |
 | **Thread** (#1668) | per entry (`threadHeight`) | the root and its replies on `<app-thread-line>`, counted `n/N`; the root keeps what its own share shows (a media or quote share's media through `<app-post-media>`, a quote's `<app-quoted-post layout="block">`, a link share's card or its placeholder), and each reply's media and card sit under that reply | an entry with its author's self-replies folded in (`sharesThread`: `thread` is not empty) — pinned ahead of Link |
@@ -2757,8 +2757,13 @@ family only one that fills a `split`. Wire services ship a miniature with every
 entry, so promoting those would turn the text family's pull-quotes into a wall of
 thumbs.
 
-**A backdrop is dealt after the page is laid out** (#3148). About every second qualifying `hero` becomes one, by the
-planner's seeded chance, so the plan holds as more entries load. It is in no template and not on the demotion ladder.
+**Large cards are dealt after the page is laid out** (#3148, `withFeature`). Templates alone gave a mixed list one hero
+or backdrop in about 30 blocks, because their one hero slot seldom meets a large picture. So an image-family page gives one entry a
+backdrop when the last one is 6–7 blocks back, or else a hero when the last large card is 4–5 back. A page that already has a hero gets no
+second large card; its hero can become the backdrop. An added card keeps clear of every hero, backdrop and share beside
+it, never takes the last slot, and may raise its page to `FEATURED_PAGE_HEIGHT_CAP` (1500) where other pages stop at 1100.
+It depends only on the page and the blocks before it, so the plan holds as more entries load. The backdrop is in no
+template and not on the demotion ladder.
 `fillsBackdrop` reads no field of `ENTRY_STATE_KEYS`: those arrive after the row, and the card would change shape
 under the reader.
 
