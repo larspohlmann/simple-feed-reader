@@ -27,7 +27,7 @@
         </p>
       }
       @if (candidates().length) {
-        <p class="hint">{{ 'dialog.addFeed.foundPick' | transloco }}</p>
+        <h3 class="found">{{ foundKey() | transloco: { count: candidates().length } }}</h3>
         <ul class="candidates">
           @for (c of candidates(); track c.url) {
             @let state = previews()[c.url];

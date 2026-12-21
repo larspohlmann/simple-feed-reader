@@ -43,6 +43,14 @@ form {
   margin: 0;
 }
 
+.found {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  line-height: var(--lh-tight);
+}
+
 .lbl {
   /* Breathe on both sides: clear of the URL field above, clear of the pills
      below — the label read as glued to the pills without the bottom margin. */
@@ -52,7 +60,7 @@ form {
 }
 
 app-tag-picker {
-  /* Separate the picker from whatever follows — the "found feeds" hint when a
+  /* Separate the picker from whatever follows — the "found feeds" heading when a
      search has run, or nothing at all before one has. */
   margin: 0 0 var(--space-4);
 }
