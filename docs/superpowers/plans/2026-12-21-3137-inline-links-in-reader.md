@@ -16,7 +16,8 @@
 - A plain tap or click always keeps opening the original.
 - No new endpoint, no new dependency.
 - Regions: article body, comment text, thread posts. Not lists, summaries, quoted posts, link cards, or a comment's author and time links.
-- Links: `http(s)` only; not hashtags or mentions (text starting `#` or `@`), links around a picture, in-page jumps.
+- Links: `http(s)` only; not links with a picture in them, not in-page jumps. Hashtags and mentions (text starting `#` or `@`) get the sheet without "Open in reader" and no bubble.
+- The article's own address, not the one rewritten to the user's instance, everywhere except "Open original".
 - Hold: 500 ms. Sheet order: Open in reader, Open original, Copy link, Share (only where `navigator.share` exists). Offline: no "Open in reader", no bubble.
 - UI copy in en, de, fr, es: the spec's table, verbatim. Reuse the keys `reader.openInReader`, `reader.openOriginal`, `reader.share.copyLink`, `reader.share.copied`, `reader.share.copyFailed`, `reader.share.system`, `reader.share.failed`.
 - Styles in sibling `.scss`, tokens only. No commit, PR or comment carries Claude attribution. Commits: `type(#3137): lower-case summary`.
@@ -188,7 +189,7 @@ Rules, once the answer is in:
 - Modify: `article-link-menu.service.ts`, `link-region.directive.ts` and their specs; `article-page.component.{ts,html}` (one `<app-link-bubble articleDock />` beside `<app-selection-share>`, outside its `@if`); `docs/design-language.md` (a section after "Selection share")
 
 **Interfaces:**
-- Consumes: Task 4's names, `ArticleSelection.offer`, `injectCovered`, `MENU_VIEWPORT_MARGIN`
+- Consumes: Task 4's names, among them `leadsToReadablePage(link)` (no bubble when false) and `originalHrefOf(link)` (what the bubble opens), `ArticleSelection.offer`, `injectCovered`, `MENU_VIEWPORT_MARGIN`
 - Produces on `ArticleLinkMenu`: `readonly pointed: Signal<PointedLink | null>`, `point(link: HTMLAnchorElement, line: DOMRect): void`, `leave(): void`, `stay(): void`, `dismiss(): void`; `interface PointedLink { readonly link: HTMLAnchorElement; readonly line: DOMRect }`; `const BUBBLE_SHOW_MS = 300; const BUBBLE_HIDE_MS = 200;`
 
 - [ ] **Step 1: Write the failing service tests** (fake timers):
@@ -202,7 +203,7 @@ Rules, once the answer is in:
 - [ ] **Step 4: Run (FAIL), implement, run (PASS).** Mock `getClientRects` and `matches(':focus-visible')`, which jsdom does not lay out.
 - [ ] **Step 5: Write the failing `link-bubble.component.spec.ts`:**
   - Renders one button, `reader.openInReader`, while `pointed()` is set, and nothing otherwise.
-  - Clicking it calls `openInReader(href)` and dismisses.
+  - Clicking it calls `openInReader(originalHrefOf(link))` and dismisses; a hashtag or mention never shows a bubble.
   - The pointer over the bubble calls `stay()`, off it `leave()`.
   - Keyboard: Tab on the pointed link focuses the button; Tab, Shift+Tab or Escape on the button returns focus to the link and dismisses; Escape on the link dismisses. Each of these is `defaultPrevented` and does not reach the article's own Escape. With no bubble open, Tab and Escape are untouched.
 - [ ] **Step 6: Run (FAIL), implement, run (PASS).** Use `cdkConnectedOverlay` with `line` as its origin rectangle, above the line's end and flipping below, viewport margin `MENU_VIEWPORT_MARGIN`. Style it like `.selection-bubble` (glass rim on `--surface-2`, `--radius-pill`, `--panel-shadow`), with icon `chrome_reader_mode`.

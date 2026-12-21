@@ -50,9 +50,15 @@ the mark-read confirmation, with a short description under its title (Lars):
 directive, the way `appSelectionRegion` marks text for the selection menu. One service per article page owns the
 hold, the sheet and the bubble for all regions; listeners sit on the region, so reloaded comments need no rewiring.
 
-**Which links.** `http(s)` links in those regions. Left out: hashtags and mentions (link text starting with `#` or `@`),
-which lead to profile and tag pages the reader cannot show; links around a picture (the lightbox owns those), jumps within
-the page, and other schemes. One pure function decides, for both pointers.
+**Which links.** `http(s)` links in those regions. Hashtags and mentions (link text starting with `#` or `@`)
+lead to profile and tag pages the reader cannot show: they get the sheet without *Open in reader*, since the phone's own
+menu is off for them too, and no bubble. Left out, with the phone's own menu intact: links with a picture in them (the
+lightbox owns those), jumps within the page, and other schemes. The style that turns the phone's menu off covers exactly
+the links that get the sheet.
+
+**Which address.** With a Mastodon or Lemmy account connected, article links are rewritten to the user's own instance. The
+sheet's title, *Open in reader*, *Copy link*, *Share* and the bubble use the article's own address; *Open original* goes
+where a tap goes.
 
 **Touch.** A hold of about 500 ms opens the sheet, titled with the link's host. Moving, scrolling or a second finger
 cancels it, so the back-swipe and scrolling win. The click after a hold is swallowed. Safari's own callout is
