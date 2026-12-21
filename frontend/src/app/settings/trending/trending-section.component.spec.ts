@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { aiConfig } from '../../../testing/ai-config-testing';
 import { storiesState } from '../../../testing/stories-settings';
+import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { PreferencesService } from '../../core/preferences/preferences.service';
@@ -40,6 +41,7 @@ describe('TrendingSectionComponent', () => {
         provideAccountIdentity(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: API_BASE_URL, useValue: '' },
       ],
     }).overrideComponent(TrendingSectionComponent, {
