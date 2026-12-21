@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.15.1] - 2026-12-21
+
 ### Highlights
 
 This release adds opening article links in the reader and a settings menu sorted into groups.
@@ -17,6 +19,19 @@ This release adds opening article links in the reader and a settings menu sorted
 **Article links in the reader.** A new experimental switch in Preferences lets you open links in articles and comments without leaving the app: hold the link on a phone, or point at it with a mouse, and choose Open in reader. A plain tap still opens the original page.
 
 **Grouped settings menu.** Settings are sorted into collapsible groups. Appearance, Trending, For you, Sharing, Article summaries and the digest's saved searches each have their own page.
+
+## What's Changed
+* Group the settings menu; Appearance, Trending and For you pages (closes #3127) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3128
+* Sort Kept, Favorites and Liked by the date added by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3130
+* A search started from an article shows a back button to that article by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3134
+* feat(#3133): show the unread count on the story page's title card by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3135
+* feat(#3131): give the settings their own places by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3136
+* feat(#3137): open article links in the reader by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3138
+* feat(#3139): label a page right after keeping it in the reader by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3140
+* docs(#3141): highlights for v1.15.1 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3142
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.15.0...v1.15.1
 
 ## [v1.15.0] - 2026-12-20
 
