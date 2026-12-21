@@ -10,7 +10,9 @@
       @if (lead(); as lead) {
         <!-- One slot whatever the glyph, so the cap-line alignment never misses a new kind (#2655). -->
         <span class="lead">
-          @if (lead.kind === 'tag') {
+          @if (lead.kind === 'content') {
+            <ng-container [ngTemplateOutlet]="lead.content" />
+          } @else if (lead.kind === 'tag') {
             <!-- A named step rather than `text`, so the glyph carries the weight of the
                  title beside it. Stepping down on collapse keeps that balance: a fixed
                  px would tower over the 13px the heading drops to. -->

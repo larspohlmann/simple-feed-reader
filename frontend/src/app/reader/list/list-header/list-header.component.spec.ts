@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -39,6 +39,27 @@ describe('ListHeaderComponent', () => {
     expect(element.querySelector('.unread-switch')).toBeNull();
     expect(element.querySelector('.mark-all')).toBeNull();
     expect(element.querySelector('.title-count')).toBeNull();
+  });
+
+  it('leads with the content handed to it in place of the glyph (#3132)', () => {
+    @Component({
+      imports: [ListHeaderComponent],
+      template: `<ng-template #back><span class="back"></span></ng-template>
+        <app-list-header [selection]="selection" title="" [titleLead]="back" />`,
+    })
+    class HostComponent {
+      readonly selection: Selection = { kind: 'search', term: 'angular' };
+    }
+    TestBed.configureTestingModule({
+      imports: [HostComponent, provideTranslocoTesting()],
+      providers: provideConnectivityForTest(),
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const lead = (fixture.nativeElement as HTMLElement).querySelector('h2 > .lead');
+
+    expect(lead?.querySelector('.back')).not.toBeNull();
+    expect(lead?.querySelector('app-icon')).toBeNull();
   });
 
   describe('a label folder inside Kept or Favorites (#2652)', () => {

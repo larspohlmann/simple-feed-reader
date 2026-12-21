@@ -220,7 +220,8 @@
           [leadingActions]="listEditAction"
           [topBlock]="feedIntro"
           [listDebug]="routeList.entries.listDebug()"
-          [headerLeading]="listLeading"
+          [headerLeading]="sidebarShow"
+          [titleLead]="routeState.searchedFromArticle() ? searchBack : null"
           [cornerTrailing]="sidebarCorner"
           (loadMore)="routeList.entries.loadMore()"
           (retry)="routeList.entries.retry()"
@@ -357,20 +358,17 @@
   }
 </ng-template>
 
-<ng-template #listLeading>
-  <ng-container [ngTemplateOutlet]="sidebarShow" />
-  @if (routeState.searchedFromArticle()) {
-    <button
-      appIconButton
-      class="search-back"
-      type="button"
-      [attr.aria-label]="'reader.backToArticle' | transloco"
-      [attr.title]="'reader.backToArticle' | transloco"
-      (click)="searchNavigation.close()"
-    >
-      <app-icon name="arrow_back" size="md" />
-    </button>
-  }
+<ng-template #searchBack>
+  <button
+    appIconButton
+    class="search-back"
+    type="button"
+    [attr.aria-label]="'reader.backToArticle' | transloco"
+    [attr.title]="'reader.backToArticle' | transloco"
+    (click)="searchNavigation.close()"
+  >
+    <app-icon name="arrow_back" size="md" />
+  </button>
 </ng-template>
 
 <ng-template #sidebarCorner>

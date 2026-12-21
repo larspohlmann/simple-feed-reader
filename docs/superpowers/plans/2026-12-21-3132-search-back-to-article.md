@@ -18,6 +18,8 @@ knowledge of it, `ReaderRouteState` exposes it as a signal, the reader shell ren
 - No arrow on a typed search, a saved search, the notification list or the story layer.
 - No comments unless the code would be misread without them.
 
+**Changed after Task 1:** the arrow stands in the title's glyph slot (`titleLead`), not in the header's leading slot; the spec has the final shape.
+
 ## Review Focus
 
 - A search started from a link page (`fromLink` only): the arrow shows and reopens the link page.

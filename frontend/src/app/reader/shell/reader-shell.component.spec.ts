@@ -3171,7 +3171,7 @@ describe('ReaderShellComponent', () => {
   });
 
   describe('the way back to the article a search started from', () => {
-    const BACK = '.list-header [aria-label="Back to article"]';
+    const BACK = '.list-header h2 .lead [aria-label="Back to article"]';
 
     async function searchWith(params: string): Promise<ComponentFixture<ReaderShellComponent>> {
       const fixture = boot();
@@ -3199,6 +3199,9 @@ describe('ReaderShellComponent', () => {
       const fixture = await searchWith('q=angular');
 
       expect(fixture.nativeElement.querySelector(BACK)).toBeNull();
+      expect(fixture.nativeElement.querySelector('.list-header h2 .lead').textContent).toContain(
+        'search',
+      );
     });
 
     it('follows the button that shows a hidden sidebar', async () => {
