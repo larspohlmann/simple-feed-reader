@@ -19,7 +19,7 @@ use App\Service\Curation\Recommendation\Exception\ProfileConnectionRejectedExcep
 /** Which saved connection builds the account's profile. */
 final readonly class ProfileConnections
 {
-    public const string MISSING = 'No connection can build your profile. Choose one under Settings → Profile.';
+    public const string MISSING = 'No connection can build your profile. Choose one under Settings → For You.';
     public const string REJECTION = 'Only a ready LLM connection can build your profile.';
 
     public function __construct(
