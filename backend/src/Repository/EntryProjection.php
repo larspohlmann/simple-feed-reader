@@ -28,13 +28,20 @@ final readonly class EntryProjection
         return $this->orderedBy($qb, EntryListOrdering::byPublishedDate());
     }
 
-    /** The sort's instant column, then id for the ties a refresh run leaves, both in the ordering's direction. */
+    /**
+     * The sort's instant, then id for the ties a refresh run leaves, both in the ordering's direction. Only a computed
+     * sort selects its instant, so no other list pays for it.
+     */
     public function orderedBy(QueryBuilder $qb, EntryListOrdering $ordering): QueryBuilder
     {
+        $sort = $ordering->sort;
+        if ($sort->isComputed()) {
+            $qb->addSelect(\sprintf('%s AS %s', $sort->orderColumn('selected'), EntryListSort::SORT_INSTANT));
+        }
         $direction = $ordering->order->sqlDirection();
 
         return $qb
-            ->orderBy($ordering->sort->orderColumn(), $direction)
+            ->orderBy($sort->orderTerm(), $direction)
             ->addOrderBy('e.id', $direction);
     }
 
@@ -78,8 +85,8 @@ final readonly class EntryProjection
             ->addSelect('f.title AS feedTitle')
             ->addSelect('f.url AS feedUrl')
             ->addSelect('es.isHidden AS esHidden')
-            ->addSelect('es.isFavorite AS esFavorite')
-            ->addSelect('es.isKept AS esKept')
+            ->addSelect('es.favoritedAt AS esFavoritedAt')
+            ->addSelect('es.keptAt AS esKeptAt')
             ->addSelect('CASE WHEN es.likedAt IS NOT NULL THEN 1 ELSE 0 END AS esLiked')
             ->addSelect('es.viewedAt AS esViewedAt')
             ->addSelect('esh.sharedAt AS eshSharedAt')
@@ -94,8 +101,9 @@ final readonly class EntryProjection
         }
 
         $qb->andWhere(\sprintf(
-            '(%1$s %2$s :curInstant OR (%1$s = :curInstant AND e.id %2$s :curId))',
-            $ordering->sort->orderColumn(),
+            '(%1$s %3$s :curInstant OR (%2$s = :curInstant AND e.id %3$s :curId))',
+            $ordering->sort->orderColumn('after'),
+            $ordering->sort->orderColumn('tied'),
             $ordering->order->strictlyAfter(),
         ))
             ->setParameter('curInstant', $cursor->sortInstant, Types::DATETIME_IMMUTABLE)

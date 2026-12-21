@@ -82,7 +82,7 @@ final class MutedEntryDql
 
         return \sprintf(
             '(EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.user = :user'
-            . ' AND (%2$s.isFavorite = true OR %2$s.isKept = true OR %4$s))'
+            . ' AND (%2$s.favoritedAt IS NOT NULL OR %2$s.keptAt IS NOT NULL OR %4$s))'
             . ' OR %5$s OR %6$s'
             . ' OR EXISTS (SELECT 1 FROM %7$s %8$s JOIN %8$s.label %9$s WITH %9$s.user = :user'
             . ' WHERE %8$s.entry = %3$s))',

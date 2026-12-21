@@ -12,6 +12,7 @@ type HeldState = StateFields & Pick<EntryDto, 'stateLoaded'>;
 const NEUTRAL_STATE: HeldState = {
   isFavorite: false,
   isKept: false,
+  keptAt: null,
   isLiked: false,
   isShared: false,
   savedSearches: [],

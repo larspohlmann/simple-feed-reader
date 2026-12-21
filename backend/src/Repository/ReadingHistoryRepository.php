@@ -18,8 +18,8 @@ use Doctrine\ORM\QueryBuilder;
 /**
  * The reader's history in still-subscribed feeds, each entry only in its highest section (favorite, shared,
  * liked, kept, viewed). Liked and viewed take one line per post, from its lowest-id followed copy, and leave the
- * post out when any followed copy ranks in a higher section. Favorites and kept order by effectiveDate, since
- * EntryState has no favorited-at; shared orders by sharedAt, liked by likedAt or votedAt, and viewed by viewedAt.
+ * post out when any followed copy ranks in a higher section. Favorites order by favoritedAt and kept by keptAt;
+ * shared orders by sharedAt, liked by likedAt or votedAt, and viewed by viewedAt.
  * The id reads take only entries of subscriptions that count in a surface; which section is highest stays blind to it.
  */
 final readonly class ReadingHistoryRepository
@@ -61,7 +61,7 @@ final readonly class ReadingHistoryRepository
     public function viewed(int $userId, int $cap): array
     {
         $qb = $this->historyQueryBuilder($userId)
-            ->andWhere('es.isViewed = :true AND es.isFavorite = :false AND es.isKept = :false')
+            ->andWhere('es.isViewed = :true AND es.favoritedAt IS NULL AND es.keptAt IS NULL')
             ->andWhere('NOT ' . EntryShareDql::exists(EntryAliases::primary()))
             ->andWhere('NOT ' . EntryLikeDql::existsOnJoinedState(EntryAliases::primary()))
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
@@ -69,15 +69,14 @@ final readonly class ReadingHistoryRepository
                 'e.canonicalItem',
                 self::buildCopyStateCondition(
                     'sibling',
-                    static fn (string $state): string => "$state.isFavorite = :true OR $state.isKept = :true"
+                    static fn (string $state): string => "$state.favoritedAt IS NOT NULL OR $state.keptAt IS NOT NULL"
                         . " OR ($state.isViewed = :true AND sibling.id < e.id)",
                 ) . ' OR ' . EntryShareDql::buildSharedCondition('sibling'),
             ))
             ->orderBy('es.viewedAt', 'DESC')
             ->addOrderBy('e.id', 'DESC')
             ->setMaxResults($cap)
-            ->setParameter('true', true, Types::BOOLEAN)
-            ->setParameter('false', false, Types::BOOLEAN);
+            ->setParameter('true', true, Types::BOOLEAN);
         MutedEntryDql::restrict($qb, EntryAliases::primary());
 
         return $this->titledEntries($qb);
@@ -107,22 +106,20 @@ final readonly class ReadingHistoryRepository
     private function favoritesQueryBuilder(int $userId, int $cap): QueryBuilder
     {
         return $this->historyQueryBuilder($userId)
-            ->andWhere('es.isFavorite = :true')
-            ->orderBy('e.dates.effectiveDate', 'DESC')
+            ->andWhere('es.favoritedAt IS NOT NULL')
+            ->orderBy('es.favoritedAt', 'DESC')
             ->addOrderBy('e.id', 'DESC')
-            ->setMaxResults($cap)
-            ->setParameter('true', true, Types::BOOLEAN);
+            ->setMaxResults($cap);
     }
 
     private function sharedQueryBuilder(int $userId, int $cap): QueryBuilder
     {
         return $this->subscribedEntriesQueryBuilder($userId, EntryShare::class, 'share')
             ->leftJoin(EntryState::class, 'es', 'ON', 'es.entry = e AND es.user = :user')
-            ->andWhere('es.isFavorite IS NULL OR es.isFavorite = :false')
+            ->andWhere('es.favoritedAt IS NULL')
             ->orderBy('share.sharedAt', 'DESC')
             ->addOrderBy('e.id', 'DESC')
-            ->setMaxResults($cap)
-            ->setParameter('false', false, Types::BOOLEAN);
+            ->setMaxResults($cap);
     }
 
     /** @return list<array{QueryBuilder, string}> each like source with the expression of its liked-at instant */
@@ -146,14 +143,12 @@ final readonly class ReadingHistoryRepository
     private function keptQueryBuilder(int $userId, int $cap): QueryBuilder
     {
         return $this->historyQueryBuilder($userId)
-            ->andWhere('es.isKept = :true AND es.isFavorite = :false')
+            ->andWhere('es.keptAt IS NOT NULL AND es.favoritedAt IS NULL')
             ->andWhere('NOT ' . EntryShareDql::exists(EntryAliases::primary()))
             ->andWhere('NOT ' . EntryLikeDql::existsOnJoinedState(EntryAliases::primary()))
-            ->orderBy('e.dates.effectiveDate', 'DESC')
+            ->orderBy('es.keptAt', 'DESC')
             ->addOrderBy('e.id', 'DESC')
-            ->setMaxResults($cap)
-            ->setParameter('true', true, Types::BOOLEAN)
-            ->setParameter('false', false, Types::BOOLEAN);
+            ->setMaxResults($cap);
     }
 
     private function historyQueryBuilder(int $userId): QueryBuilder
@@ -191,8 +186,7 @@ final readonly class ReadingHistoryRepository
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'copy',
                 'liking.canonicalItem',
-                self::buildCopyStateCondition('copy', static fn (string $state): string => "$state.isFavorite = :true")
-                    . ' OR ' . EntryShareDql::buildSharedCondition('copy'),
+                self::buildFavoritedOrSharedCopyCondition(),
             ))
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'lowerCopy',
@@ -201,26 +195,22 @@ final readonly class ReadingHistoryRepository
             ))
             ->orderBy('liking.' . $instantField, 'DESC')
             ->addOrderBy('e.id', 'DESC')
-            ->setParameter('user', $userId)
-            ->setParameter('true', true, Types::BOOLEAN);
+            ->setParameter('user', $userId);
     }
 
     private function locallyLikedEntriesQueryBuilder(int $userId): QueryBuilder
     {
         return $this->historyQueryBuilder($userId)
             ->andWhere(EntryLikeDql::buildLocalLikeCondition('es'))
-            ->andWhere('es.isFavorite = :false')
+            ->andWhere('es.favoritedAt IS NULL')
             ->andWhere('NOT ' . EntryShareDql::exists(EntryAliases::primary()))
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'copy',
                 'e.canonicalItem',
-                self::buildCopyStateCondition('copy', static fn (string $state): string => "$state.isFavorite = :true")
-                    . ' OR ' . EntryShareDql::buildSharedCondition('copy'),
+                self::buildFavoritedOrSharedCopyCondition(),
             ))
             ->orderBy('es.likedAt', 'DESC')
-            ->addOrderBy('e.id', 'DESC')
-            ->setParameter('true', true, Types::BOOLEAN)
-            ->setParameter('false', false, Types::BOOLEAN);
+            ->addOrderBy('e.id', 'DESC');
     }
 
     /**
@@ -269,6 +259,14 @@ final readonly class ReadingHistoryRepository
             $itemExpression,
             $copyCondition,
         );
+    }
+
+    private static function buildFavoritedOrSharedCopyCondition(): string
+    {
+        return self::buildCopyStateCondition(
+            'copy',
+            static fn (string $state): string => "$state.favoritedAt IS NOT NULL",
+        ) . ' OR ' . EntryShareDql::buildSharedCondition('copy');
     }
 
     /** @param \Closure(string): string $stateCondition takes the state's alias */

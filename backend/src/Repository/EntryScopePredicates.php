@@ -151,10 +151,10 @@ final readonly class EntryScopePredicates
                 $this->unread($qb, $aliases);
                 break;
             case EntryView::Favorites:
-                $this->stateFlagIsSet($qb, $aliases, 'isFavorite');
+                $qb->andWhere($aliases->state . '.favoritedAt IS NOT NULL');
                 break;
             case EntryView::Kept:
-                $this->stateFlagIsSet($qb, $aliases, 'isKept');
+                $qb->andWhere($aliases->state . '.keptAt IS NOT NULL');
                 break;
             case EntryView::Shared:
                 $qb->andWhere($aliases->share . '.sharedAt IS NOT NULL');
@@ -163,16 +163,11 @@ final readonly class EntryScopePredicates
                 $qb->andWhere(EntryLikeDql::exists($aliases));
                 break;
             case EntryView::Viewed:
-                $this->stateFlagIsSet($qb, $aliases, 'isViewed');
+                $qb->andWhere($aliases->state . '.isViewed = :flag')->setParameter('flag', true, Types::BOOLEAN);
                 break;
             default:
                 break;
         }
-    }
-
-    private function stateFlagIsSet(QueryBuilder $qb, EntryAliases $aliases, string $flag): void
-    {
-        $qb->andWhere(\sprintf('%s.%s = :flag', $aliases->state, $flag))->setParameter('flag', true, Types::BOOLEAN);
     }
 
     public function unread(QueryBuilder $qb, EntryAliases $aliases): void

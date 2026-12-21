@@ -11,6 +11,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: EntryStateRepository::class)]
 #[ORM\Table(name: 'entry_state')]
 #[ORM\Index(name: 'idx_entry_state_user_liked_at', columns: ['user_id', 'liked_at'])]
+#[ORM\Index(name: 'idx_entry_state_user_favorited_at', columns: ['user_id', 'favorited_at'])]
+#[ORM\Index(name: 'idx_entry_state_user_kept_at', columns: ['user_id', 'kept_at'])]
 #[ORM\Index(name: 'idx_entry_state_viewed_at', columns: ['viewed_at'])]
 final class EntryState
 {
@@ -28,11 +30,11 @@ final class EntryState
     #[ORM\Column]
     private bool $isHidden = false;
 
-    #[ORM\Column]
-    private bool $isFavorite = false;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $favoritedAt = null;
 
-    #[ORM\Column]
-    private bool $isKept = false;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $keptAt = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $hiddenAt = null;
@@ -70,23 +72,33 @@ final class EntryState
 
     public function isFavorite(): bool
     {
-        return $this->isFavorite;
+        return null !== $this->favoritedAt;
+    }
+
+    public function getFavoritedAt(): ?\DateTimeImmutable
+    {
+        return $this->favoritedAt;
     }
 
     public function isKept(): bool
     {
-        return $this->isKept;
+        return null !== $this->keptAt;
+    }
+
+    public function getKeptAt(): ?\DateTimeImmutable
+    {
+        return $this->keptAt;
     }
 
     public function marks(): EntryMarks
     {
-        return new EntryMarks($this->isFavorite, $this->isKept, $this->likedAt);
+        return new EntryMarks($this->favoritedAt, $this->keptAt, $this->likedAt);
     }
 
     public function replaceMarks(EntryMarks $marks): void
     {
-        $this->isFavorite = $marks->isFavorite;
-        $this->isKept = $marks->isKept;
+        $this->favoritedAt = $marks->favoritedAt;
+        $this->keptAt = $marks->keptAt;
         $this->likedAt = $marks->likedAt;
     }
 

@@ -90,6 +90,30 @@ final class ReadingHistoryRepositoryTest extends DbTestCase
         self::assertSame([$sharedUnderTag->requireId()], $this->entryIds($this->history()->shared($userId, 10)));
     }
 
+    public function testFavoritesAndKeptComeBackMostRecentlyMarkedFirst(): void
+    {
+        $favoritedLater = $this->persistEntry('a');
+        $favoritedEarlier = $this->persistEntry('b');
+        $states = fn (Entry $entry) => SavedPostFixtures::state($this->entityManager, $this->user, $entry);
+        StateMarks::markFavorite($states($favoritedLater), new \DateTimeImmutable('2026-10-02 12:00:00'));
+        StateMarks::markFavorite($states($favoritedEarlier), new \DateTimeImmutable('2026-10-02 10:00:00'));
+        $keptLater = $this->persistEntry('c');
+        $keptEarlier = $this->persistEntry('d');
+        StateMarks::markKept($states($keptLater), new \DateTimeImmutable('2026-10-02 12:00:00'));
+        StateMarks::markKept($states($keptEarlier), new \DateTimeImmutable('2026-10-02 10:00:00'));
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        self::assertSame(
+            [$favoritedLater->requireId(), $favoritedEarlier->requireId()],
+            $this->entryIds($this->history()->favorites($userId, 10)),
+        );
+        self::assertSame(
+            [$keptLater->requireId(), $keptEarlier->requireId()],
+            $this->entryIds($this->history()->kept($userId, 10)),
+        );
+    }
+
     public function testWithASurfaceLikesKeepOnlyThatSurfacesFeeds(): void
     {
         $switchedOff = $this->persistSubscribedFeed($this->user, 'https://switched-off.example.com/feed.xml');

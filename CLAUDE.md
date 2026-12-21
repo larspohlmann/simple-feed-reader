@@ -332,6 +332,8 @@ Enforced mechanically by `composer check` and `composer md`:
   `entry_transcript` (`App\Doctrine\EntrySearchIndex`). A SQLite migration that rebuilds either
   table drops those triggers: run `EntrySearchIndex::install()` again in the same migration. A rebuild of
   `entry` also recreates `idx_entry_parent` without its `WHERE`: run `EntryParentIndex::installPartial()` too.
+  A rebuild of `entry_state` does the same to its favourited and kept indexes: run
+  `EntryStateMarkIndexes::installPartial()`.
 - **Never nest `cdkDropList`s.** Nesting silently breaks cross-list drag; use
   sibling lists.
 - **Migrations need their own verification.** `tests/bootstrap.php` builds the

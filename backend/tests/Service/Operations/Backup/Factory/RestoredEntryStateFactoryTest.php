@@ -7,6 +7,7 @@ namespace App\Tests\Service\Operations\Backup\Factory;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\User;
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Factory\RestoredEntryStateFactory;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,46 @@ final class RestoredEntryStateFactoryTest extends TestCase
         self::assertTrue($state->isKept());
         self::assertTrue($state->isViewed());
         self::assertSame($viewedAt, $state->getViewedAt());
+    }
+
+    public function testRestoresTheFavoritedAndKeptDates(): void
+    {
+        $favoritedAt = new \DateTimeImmutable('2026-08-12 09:00:00');
+        $keptAt = new \DateTimeImmutable('2026-08-13 10:00:00');
+
+        $line = $this->line(
+            favorite: false,
+            kept: false,
+            viewedAt: null,
+            viewed: false,
+            favoritedAt: $favoritedAt,
+            keptAt: $keptAt,
+        );
+        $state = $this->factory()->create($this->user(), $this->entry(), $line);
+
+        self::assertEquals($favoritedAt, $state->getFavoritedAt());
+        self::assertEquals($keptAt, $state->getKeptAt());
+    }
+
+    public function testALegacyFlagRestoresWithTheEntryPublishDate(): void
+    {
+        $entry = $this->entry();
+
+        $line = $this->line(favorite: true, kept: true, viewedAt: null, viewed: false);
+        $state = $this->factory()->create($this->user(), $entry, $line);
+
+        self::assertEquals($entry->getEffectiveDate(), $state->getFavoritedAt());
+        self::assertEquals($entry->getEffectiveDate(), $state->getKeptAt());
+    }
+
+    public function testADatedMarkWinsOverTheLegacyFlag(): void
+    {
+        $favoritedAt = new \DateTimeImmutable('2026-08-12 09:00:00');
+
+        $line = $this->line(favorite: true, kept: false, viewedAt: null, viewed: false, favoritedAt: $favoritedAt);
+        $state = $this->factory()->create($this->user(), $this->entry(), $line);
+
+        self::assertEquals($favoritedAt, $state->getFavoritedAt());
     }
 
     public function testAPlainLineRestoresNoMark(): void
@@ -90,17 +131,17 @@ final class RestoredEntryStateFactoryTest extends TestCase
         ?\DateTimeImmutable $viewedAt,
         bool $viewed = true,
         ?\DateTimeImmutable $likedAt = null,
+        ?\DateTimeImmutable $favoritedAt = null,
+        ?\DateTimeImmutable $keptAt = null,
     ): EntryStateLine {
         return new EntryStateLine(
             feedUrl: 'https://restored.example/feed.xml',
             guidHash: hash('sha256', 'guid-1'),
             isHidden: false,
-            isFavorite: $favorite,
-            isKept: $kept,
             hiddenAt: null,
             isViewed: $viewed,
             viewedAt: $viewedAt,
-            likedAt: $likedAt,
+            marks: new BackedUpMarks($favoritedAt, $keptAt, $likedAt, $favorite, $kept),
             labels: [],
         );
     }

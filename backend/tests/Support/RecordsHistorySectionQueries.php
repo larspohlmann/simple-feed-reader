@@ -9,9 +9,9 @@ trait RecordsHistorySectionQueries
 {
     use RecordsQueries;
 
-    private const string FAVORITES_SQL = '/is_favorite = \? ORDER BY \w+\.effective_date DESC/';
+    private const string FAVORITES_SQL = '/favorited_at IS NOT NULL ORDER BY \w+\.favorited_at DESC/';
     private const string HISTORY_SECTION_SQL
-        = '/(shared_at|liked_at|voted_at|viewed_at) DESC|is_kept = \? AND \w+\.is_favorite = \?/';
+        = '/(shared_at|liked_at|voted_at|viewed_at) DESC|kept_at IS NOT NULL AND \w+\.favorited_at IS NULL/';
 
     /** @return list<string> */
     private function recordedHistorySectionQueries(): array

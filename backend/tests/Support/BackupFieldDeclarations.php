@@ -153,9 +153,9 @@ final class BackupFieldDeclarations
             // Both halves: guidHash picks the entry within its feed, feedUrl the feed. Declaring only one would let
             // entryStateLine() drop the other unnoticed.
             'entry' => ['feedUrl', 'guidHash'],
-            'isHidden' => 'isHidden', 'isFavorite' => 'isFavorite', 'isKept' => 'isKept',
+            'isHidden' => 'isHidden', 'favoritedAt' => ['marks', 'marks.favoritedAt'], 'keptAt' => 'marks.keptAt',
             'hiddenAt' => 'hiddenAt', 'isViewed' => 'isViewed', 'viewedAt' => 'viewedAt',
-            'likedAt' => 'likedAt',
+            'likedAt' => 'marks.likedAt',
         ],
         EntryShare::class => [
             'entry' => ['feedUrl', 'guidHash'],

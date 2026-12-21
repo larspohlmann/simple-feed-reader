@@ -115,8 +115,8 @@ final readonly class EntryReadMarkRepository
         return (int) $connection->executeStatement(
             sprintf(
                 'INSERT %s INTO entry_state'
-                . ' (user_id, entry_id, is_hidden, hidden_at, is_favorite, is_kept, is_viewed, viewed_at)'
-                . ' SELECT DISTINCT reader.user_id, arrived.id, :read, :hiddenAt, :unset, :unset, :unset, NULL'
+                . ' (user_id, entry_id, is_hidden, hidden_at, is_viewed, viewed_at)'
+                . ' SELECT DISTINCT reader.user_id, arrived.id, :read, :hiddenAt, :unset, NULL'
                 . ' FROM entry arrived'
                 . ' JOIN subscription reader ON reader.feed_id = arrived.feed_id'
                 . ' WHERE arrived.id IN (:ids) AND EXISTS ('
@@ -184,8 +184,8 @@ final readonly class EntryReadMarkRepository
         $connection->executeStatement(
             sprintf(
                 'INSERT INTO entry_state'
-                . ' (user_id, entry_id, is_hidden, hidden_at, is_viewed, viewed_at, is_favorite, is_kept)'
-                . ' SELECT reader.user_id, copy.id, %s, :no, :no'
+                . ' (user_id, entry_id, is_hidden, hidden_at, is_viewed, viewed_at)'
+                . ' SELECT reader.user_id, copy.id, %s'
                 . ' FROM entry copy'
                 . ' JOIN subscription reader ON reader.feed_id = copy.feed_id AND reader.user_id = :user'
                 . ' LEFT JOIN entry_state copy_state'

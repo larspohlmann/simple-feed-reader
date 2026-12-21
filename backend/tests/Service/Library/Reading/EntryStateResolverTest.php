@@ -90,11 +90,12 @@ final class EntryStateResolverTest extends DbTestCase
             new EntryListRowSubscription($this->subscription->requireId(), 'Resolver Feed'),
             new EntryListRowMarks(
                 isHidden: $isHidden,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             $markedReadUntil,
         );

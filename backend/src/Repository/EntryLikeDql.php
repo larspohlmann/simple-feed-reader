@@ -58,6 +58,31 @@ final class EntryLikeDql
         );
     }
 
+    /**
+     * The newest of the reader's local like, network like and up-vote of the entry, for a query that joins the
+     * reader's state as $aliases->state; $aliasPrefix keeps a second copy's subquery aliases apart.
+     */
+    public static function buildLatestLikeInstant(EntryAliases $aliases, string $aliasPrefix = ''): string
+    {
+        $like = EntryAliases::buildPrefixed($aliasPrefix, 'latestLike');
+        $upvote = EntryAliases::buildPrefixed($aliasPrefix, 'latestUpvote');
+
+        return \sprintf(
+            'LATEST_INSTANT(%1$s.likedAt,'
+            . ' (SELECT MAX(%3$s.likedAt) FROM %4$s %3$s'
+            . ' WHERE %3$s.canonicalItem = %2$s.canonicalItem AND %3$s.user = :user),'
+            . ' (SELECT MAX(%5$s.votedAt) FROM %6$s %5$s'
+            . ' WHERE %5$s.canonicalItem = %2$s.canonicalItem AND %5$s.user = :user AND %7$s))',
+            $aliases->state,
+            $aliases->entry,
+            $like,
+            SocialLike::class,
+            $upvote,
+            DiscussionVote::class,
+            self::buildUpvoteCondition($upvote),
+        );
+    }
+
     public static function buildLocalLikeCondition(string $stateAlias): string
     {
         return $stateAlias . '.likedAt IS NOT NULL';

@@ -27,6 +27,7 @@ use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowHydrator;
+use App\Repository\EntryListSort;
 use App\Repository\EntryProjection;
 use App\Repository\EntryQuery;
 use App\Repository\EntryScopePredicates;
@@ -45,6 +46,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class EntryListTest extends DbTestCase
 {
+    private const string LIKED_AT = '2026-11-27T10:00:00Z';
+
     private User $user;
     private Feed $feed;
     private Subscription $subscription;
@@ -527,13 +530,93 @@ final class EntryListTest extends DbTestCase
         ));
         self::assertCount(1, $favorites);
         self::assertSame('fav', $favorites[0]->entry->getGuid());
-        self::assertTrue($favorites[0]->marks->isFavorite);
+        self::assertTrue($favorites[0]->marks->isFavorite());
 
         $kepts = $this->repository()->listForUser(new EntryQuery($this->user->requireId(), view: EntryView::Kept));
         self::assertCount(1, $kepts);
         self::assertSame('kept', $kepts[0]->entry->getGuid());
-        self::assertTrue($kepts[0]->marks->isKept);
-        self::assertFalse($kepts[0]->marks->isFavorite);
+        self::assertTrue($kepts[0]->marks->isKept());
+        self::assertFalse($kepts[0]->marks->isFavorite());
+    }
+
+    public function testFavoritesListByTheDateFavoritedNewestFirst(): void
+    {
+        $oldest = $this->entry('oldest', '2026-07-01T00:00:00Z');
+        $middle = $this->entry('middle', '2026-07-02T00:00:00Z');
+        $newest = $this->entry('newest', '2026-07-03T00:00:00Z');
+        $this->markFavorites([
+            [$newest, '2026-08-01T00:00:00Z'],
+            [$middle, '2026-08-02T00:00:00Z'],
+            [$oldest, '2026-08-03T00:00:00Z'],
+        ]);
+        $userId = $this->user->requireId();
+
+        $recentFirst = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Favorites));
+        $oldestFirst = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Favorites, order: ListOrder::OldestFirst),
+        );
+
+        self::assertSame(['oldest', 'middle', 'newest'], $this->guids($recentFirst));
+        self::assertSame(['newest', 'middle', 'oldest'], $this->guids($oldestFirst));
+        self::assertEquals(new \DateTimeImmutable('2026-08-03T00:00:00Z'), $recentFirst[0]->marks->favoritedAt);
+    }
+
+    public function testKeptListByTheDateKeptNewestFirst(): void
+    {
+        $oldest = $this->entry('oldest', '2026-07-01T00:00:00Z');
+        $newest = $this->entry('newest', '2026-07-03T00:00:00Z');
+        foreach ([[$newest, '2026-08-01T00:00:00Z'], [$oldest, '2026-08-03T00:00:00Z']] as [$entry, $keptAt]) {
+            $state = new EntryState($this->user, $entry);
+            StateMarks::markKept($state, new \DateTimeImmutable($keptAt));
+            $this->entityManager->persist($state);
+        }
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $rows = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Kept));
+
+        self::assertSame(['oldest', 'newest'], $this->guids($rows));
+        self::assertEquals(new \DateTimeImmutable('2026-08-03T00:00:00Z'), $rows[0]->marks->keptAt);
+    }
+
+    public function testFavoritesPagingAcrossEqualDatesSkipsNothing(): void
+    {
+        $first = $this->entry('first', '2026-07-01T00:00:00Z');
+        $second = $this->entry('second', '2026-07-02T00:00:00Z');
+        $third = $this->entry('third', '2026-07-03T00:00:00Z');
+        $sameInstant = '2026-08-01T00:00:00Z';
+        $this->markFavorites([[$first, $sameInstant], [$second, $sameInstant], [$third, $sameInstant]]);
+        $userId = $this->user->requireId();
+
+        $page1 = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Favorites, limit: 2));
+        $cursor = new EntryCursor(
+            EntryListSort::FavoritedAt->requireInstant($page1[1]),
+            $page1[1]->entry->requireId(),
+        );
+        $page2 = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Favorites, cursor: $cursor, limit: 2),
+        );
+
+        self::assertCount(2, $page1);
+        self::assertCount(1, $page2);
+        self::assertSame(
+            [$third->requireId(), $second->requireId(), $first->requireId()],
+            [
+                ...array_map(static fn (EntryListRow $row): int => $row->entry->requireId(), $page1),
+                $page2[0]->entry->requireId(),
+            ],
+        );
+    }
+
+    /** @param list<array{Entry, string}> $marks */
+    private function markFavorites(array $marks): void
+    {
+        foreach ($marks as [$entry, $favoritedAt]) {
+            $state = new EntryState($this->user, $entry);
+            StateMarks::markFavorite($state, new \DateTimeImmutable($favoritedAt));
+            $this->entityManager->persist($state);
+        }
+        $this->entityManager->flush();
     }
 
     public function testALocallyLikedEntryCarriesTheLikeMark(): void
@@ -564,8 +647,8 @@ final class EntryListTest extends DbTestCase
         $this->likeLocally($this->user, $locallyLiked);
         $this->likeLocally($stranger, $this->entry('liked-by-stranger', '2026-07-09T00:00:00Z'));
         $this->likeOnTheNetwork($stranger, $this->entry('network-liked-by-stranger', '2026-07-10T00:00:00Z'));
-        $this->likeOnTheNetwork($this->user, $networkLiked);
-        $this->upvote($upvoted);
+        $this->likeOnTheNetwork($this->user, $networkLiked, '2026-11-27T12:00:00Z');
+        $this->upvote($upvoted, '2026-11-27T11:00:00Z');
         $this->entityManager->flush();
 
         $liked = $this->repository()->listForUser(new EntryQuery($this->user->requireId(), view: EntryView::Liked));
@@ -625,11 +708,11 @@ final class EntryListTest extends DbTestCase
         [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
         $unfollowed = new Feed('https://unfollowed.example.com/feed.xml');
         $this->entityManager->persist($unfollowed);
-        $this->likeLocally($this->user, $this->entry('locally-liked', '2026-07-05T00:00:00Z'));
+        $this->likeLocally($this->user, $this->entry('locally-liked', '2026-07-05T00:00:00Z'), '2026-11-27T11:00:00Z');
         $networkLiked = $this->entry('network-liked', '2026-07-07T00:00:00Z');
         $this->entryIn($otherFeed, 'network-liked-copy', '2026-07-07T00:00:00Z')
-            ->linkTo($this->likeOnTheNetwork($this->user, $networkLiked));
-        $this->upvote($this->entry('upvoted', '2026-07-06T00:00:00Z'));
+            ->linkTo($this->likeOnTheNetwork($this->user, $networkLiked, '2026-11-27T13:00:00Z'));
+        $this->upvote($this->entry('upvoted', '2026-07-06T00:00:00Z'), '2026-11-27T12:00:00Z');
         $this->likeLocally($this->user, $this->entryIn($otherFeed, 'liked-elsewhere', '2026-07-04T00:00:00Z'));
         $this->entityManager->persist(StateMarks::markFavorite(
             new EntryState($this->user, $this->entry('only-favourite', '2026-07-08T00:00:00Z')),
@@ -655,14 +738,86 @@ final class EntryListTest extends DbTestCase
         $firstPage = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
         self::assertSame(['network-liked', 'upvoted'], $this->guids($firstPage));
         $secondPage = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfter($firstPage[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($firstPage[1]), limit: 2),
         );
         self::assertSame(['locally-liked', 'liked-elsewhere'], $this->guids($secondPage));
         $lastPage = $this->repository()->listForUser(
-            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfter($secondPage[1]), limit: 2),
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($secondPage[1]), limit: 2),
         );
         self::assertSame([], $lastPage);
         self::assertSame(4, $this->repository()->countLikedForUser($userId));
+    }
+
+    public function testLikedListByTheNewestLikeNewestFirst(): void
+    {
+        $likedToday = $this->entry('liked-today', '2026-07-01T00:00:00Z');
+        $networkLikedYesterday = $this->entry('network-liked-yesterday', '2026-07-02T00:00:00Z');
+        $upvotedTwoDaysAgo = $this->entry('upvoted-two-days-ago', '2026-07-03T00:00:00Z');
+        $downvotedToday = $this->entry('downvoted-today', '2026-07-04T00:00:00Z');
+        $this->likeLocally($this->user, $likedToday, '2026-11-27T10:00:00Z');
+        $this->likeOnTheNetwork($this->user, $networkLikedYesterday, '2026-11-26T10:00:00Z');
+        $this->upvote($upvotedTwoDaysAgo, '2026-11-25T10:00:00Z');
+        $this->likeLocally($this->user, $upvotedTwoDaysAgo, '2026-11-24T10:00:00Z');
+        $this->vote($downvotedToday, VoteScore::Down, '2026-11-27T10:00:00Z');
+        $this->likeLocally($this->user, $downvotedToday, '2026-11-23T10:00:00Z');
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $newestFirst = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked));
+        $oldestFirst = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Liked, order: ListOrder::OldestFirst),
+        );
+
+        $expected = ['liked-today', 'network-liked-yesterday', 'upvoted-two-days-ago', 'downvoted-today'];
+        self::assertSame($expected, $this->guids($newestFirst));
+        self::assertSame(array_reverse($expected), $this->guids($oldestFirst));
+        self::assertEquals(
+            array_map(
+                static fn (string $instant): \DateTimeImmutable => new \DateTimeImmutable($instant),
+                ['2026-11-27T10:00:00Z', '2026-11-26T10:00:00Z', '2026-11-25T10:00:00Z', '2026-11-23T10:00:00Z'],
+            ),
+            array_map(static fn (EntryListRow $row): ?\DateTimeImmutable => $row->marks->latestLikeAt, $newestFirst),
+        );
+    }
+
+    public function testLikedPagingAcrossEqualLikeInstantsSkipsNothing(): void
+    {
+        $first = $this->entry('first', '2026-07-01T00:00:00Z');
+        $second = $this->entry('second', '2026-07-02T00:00:00Z');
+        $third = $this->entry('third', '2026-07-03T00:00:00Z');
+        $this->likeLocally($this->user, $first);
+        $this->likeOnTheNetwork($this->user, $second);
+        $this->upvote($third);
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $page1 = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
+        $page2 = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfterLike($page1[1]), limit: 2),
+        );
+
+        self::assertSame(['third', 'second'], $this->guids($page1));
+        self::assertSame(['first'], $this->guids($page2));
+    }
+
+    public function testOnlyTheLikedListComputesTheLatestLike(): void
+    {
+        $liked = $this->entry('liked', '2026-07-01T00:00:00Z');
+        $this->likeLocally($this->user, $liked);
+        $favourite = $this->entry('favourite', '2026-07-02T00:00:00Z');
+        $this->entityManager->persist(StateMarks::markFavorite(new EntryState($this->user, $favourite)));
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $likedQueries = $this->recordedList($this->repository(), new EntryQuery($userId, view: EntryView::Liked));
+        $favoriteQueries = $this->recordedList(
+            $this->repository(),
+            new EntryQuery($userId, view: EntryView::Favorites),
+        );
+
+        self::assertStringContainsString('1000-01-01 00:00:00', implode("\n", $likedQueries['queries']));
+        self::assertNull($favoriteQueries['rows'][0]->marks->latestLikeAt);
+        self::assertStringNotContainsString('1000-01-01 00:00:00', implode("\n", $favoriteQueries['queries']));
     }
 
     public function testAReaderWithNoLikesListsNoLikedEntry(): void
@@ -704,14 +859,14 @@ final class EntryListTest extends DbTestCase
         return array_map(static fn (string $sql): int => substr_count($sql, '?'), $recorder->queries());
     }
 
-    private function likeLocally(User $reader, Entry $entry): void
+    private function likeLocally(User $reader, Entry $entry, string $likedAt = self::LIKED_AT): void
     {
         $state = new EntryState($reader, $entry);
-        StateMarks::markLiked($state, new \DateTimeImmutable('2026-11-27T10:00:00Z'));
+        StateMarks::markLiked($state, new \DateTimeImmutable($likedAt));
         $this->entityManager->persist($state);
     }
 
-    private function likeOnTheNetwork(User $reader, Entry $entry): CanonicalItem
+    private function likeOnTheNetwork(User $reader, Entry $entry, string $likedAt = self::LIKED_AT): CanonicalItem
     {
         $item = LikedPostFixtures::linkNewItem(
             $this->entityManager,
@@ -723,13 +878,18 @@ final class EntryListTest extends DbTestCase
             $this->entityManager,
             $reader,
             $item,
-            new \DateTimeImmutable('2026-11-27T10:00:00Z'),
+            new \DateTimeImmutable($likedAt),
         );
 
         return $item;
     }
 
-    private function upvote(Entry $entry): void
+    private function upvote(Entry $entry, string $votedAt = self::LIKED_AT): void
+    {
+        $this->vote($entry, VoteScore::Up, $votedAt);
+    }
+
+    private function vote(Entry $entry, VoteScore $score, string $votedAt): void
     {
         LikedPostFixtures::persistVote(
             $this->entityManager,
@@ -740,9 +900,14 @@ final class EntryListTest extends DbTestCase
                 CanonicalItemKind::Lemmy,
                 'item-' . $entry->getGuid(),
             ),
-            VoteScore::Up,
-            new \DateTimeImmutable('2026-11-27T10:00:00Z'),
+            $score,
+            new \DateTimeImmutable($votedAt),
         );
+    }
+
+    private function cursorAfterLike(EntryListRow $row): EntryCursor
+    {
+        return new EntryCursor(EntryListSort::LikedAt->requireInstant($row), $row->entry->requireId());
     }
 
     public function testAnEntryWithoutAStateRowCarriesNoMarks(): void
@@ -752,8 +917,8 @@ final class EntryListTest extends DbTestCase
         $rows = $this->repository()->listForUser(new EntryQuery($this->user->requireId()));
 
         self::assertCount(1, $rows);
-        self::assertFalse($rows[0]->marks->isFavorite);
-        self::assertFalse($rows[0]->marks->isKept);
+        self::assertFalse($rows[0]->marks->isFavorite());
+        self::assertFalse($rows[0]->marks->isKept());
     }
 
     public function testViewedViewOrdersByViewTimeNotPublishDate(): void
@@ -1230,7 +1395,7 @@ final class EntryListTest extends DbTestCase
         self::assertCount(1, $rows);
         self::assertSame('shared', $rows[0]->entry->getGuid());
         self::assertFalse($rows[0]->marks->isHidden, 'must not inherit the stranger\'s read flag');
-        self::assertFalse($rows[0]->marks->isFavorite, 'must not inherit the stranger\'s favorite flag');
+        self::assertFalse($rows[0]->marks->isFavorite(), 'must not inherit the stranger\'s favorite flag');
     }
 
     public function testASurvivorNeverListsItselfAndAnInScopeHiddenCopyAppearsAsADuplicate(): void

@@ -7,27 +7,49 @@ namespace App\Entity;
 final readonly class EntryMarks
 {
     public function __construct(
-        public bool $isFavorite,
-        public bool $isKept,
+        public ?\DateTimeImmutable $favoritedAt,
+        public ?\DateTimeImmutable $keptAt,
         public ?\DateTimeImmutable $likedAt,
     ) {
     }
 
     public static function none(): self
     {
-        return new self(false, false, null);
+        return new self(null, null, null);
+    }
+
+    public function isFavorite(): bool
+    {
+        return null !== $this->favoritedAt;
+    }
+
+    public function isKept(): bool
+    {
+        return null !== $this->keptAt;
     }
 
     #[\NoDiscard]
-    public function withFavorite(bool $isFavorite): self
+    public function withFavoritedAt(\DateTimeImmutable $when): self
     {
-        return clone($this, ['isFavorite' => $isFavorite]);
+        return clone($this, ['favoritedAt' => $this->favoritedAt ?? $when]);
     }
 
     #[\NoDiscard]
-    public function withKept(bool $isKept): self
+    public function withoutFavorite(): self
     {
-        return clone($this, ['isKept' => $isKept]);
+        return clone($this, ['favoritedAt' => null]);
+    }
+
+    #[\NoDiscard]
+    public function withKeptAt(\DateTimeImmutable $when): self
+    {
+        return clone($this, ['keptAt' => $this->keptAt ?? $when]);
+    }
+
+    #[\NoDiscard]
+    public function withoutKept(): self
+    {
+        return clone($this, ['keptAt' => null]);
     }
 
     #[\NoDiscard]
@@ -46,8 +68,8 @@ final readonly class EntryMarks
     public function withMergedFrom(self $other): self
     {
         return new self(
-            $this->isFavorite || $other->isFavorite,
-            $this->isKept || $other->isKept,
+            self::earlier($this->favoritedAt, $other->favoritedAt),
+            self::earlier($this->keptAt, $other->keptAt),
             self::earlier($this->likedAt, $other->likedAt),
         );
     }

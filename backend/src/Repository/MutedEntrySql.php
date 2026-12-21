@@ -31,8 +31,8 @@ final class MutedEntrySql
     {
         return \sprintf(
             '(EXISTS (SELECT 1 FROM entry_state %1$s_state WHERE %1$s_state.entry_id = %1$s.id'
-            . ' AND %1$s_state.user_id = %2$s AND (%1$s_state.is_favorite = 1 OR %1$s_state.is_kept = 1'
-            . ' OR %1$s_state.liked_at IS NOT NULL))'
+            . ' AND %1$s_state.user_id = %2$s AND (%1$s_state.favorited_at IS NOT NULL'
+            . ' OR %1$s_state.kept_at IS NOT NULL OR %1$s_state.liked_at IS NOT NULL))'
             . ' OR EXISTS (SELECT 1 FROM social_like %1$s_like'
             . ' WHERE %1$s_like.canonical_item_id = %1$s.canonical_item_id AND %1$s_like.user_id = %2$s)'
             . ' OR EXISTS (SELECT 1 FROM discussion_vote %1$s_upvote'

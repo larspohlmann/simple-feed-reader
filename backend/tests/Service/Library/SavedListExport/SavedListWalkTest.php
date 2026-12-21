@@ -238,7 +238,7 @@ final class SavedListWalkTest extends KernelTestCase
         $this->entityManager->persist($entry);
         $state = new EntryState($user, $entry);
         if ($kept) {
-            StateMarks::markKept($state);
+            StateMarks::markKept($state, $moment);
         }
         $this->entityManager->persist($state);
 

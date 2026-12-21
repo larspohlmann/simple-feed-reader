@@ -23,6 +23,7 @@ use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelNameLock;
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
@@ -103,12 +104,10 @@ final class RestoreEntryLoaderTest extends KernelTestCase
             'social:bluesky:1:home',
             hash('sha256', 'guid'),
             false,
-            true,
-            false,
             null,
             false,
             null,
-            null,
+            new BackedUpMarks(),
             [],
         );
 

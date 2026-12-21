@@ -56,14 +56,14 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *   duplicates: list<array<string, mixed>>,
  *   foldedShares: list<array<string, mixed>>,
  *   discussionUrl: string|null, discussionHomeUrl: string|null, comments: 'auto'|'manual'|null,
- *   isFavorite?: bool, isKept?: bool, isLiked?: bool, isShared?: bool,
+ *   isFavorite?: bool, isKept?: bool, keptAt?: string|null, isLiked?: bool, isShared?: bool,
  *   savedSearches?: list<array{id: int, slug: string, term: string}>,
  *   labels?: list<array{id: int, name: string, color: ?string, icon: ?string}>,
  *   social?: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
  *   myVote?: int|null, score?: int|null, likeCount?: int|null, commentCount?: int|null,
  * }
  * @phpstan-type EntryStateRow array{
- *   id: int|null, isFavorite: bool, isKept: bool, isLiked: bool, isShared: bool,
+ *   id: int|null, isFavorite: bool, isKept: bool, keptAt: string|null, isLiked: bool, isShared: bool,
  *   savedSearches: list<array{id: int, slug: string, term: string}>,
  *   labels: list<array{id: int, name: string, color: ?string, icon: ?string}>,
  *   social: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
@@ -139,8 +139,9 @@ final readonly class EntryJson
     {
         return [
             'id' => $row->entry->getId(),
-            'isFavorite' => $row->marks->isFavorite,
-            'isKept' => $row->marks->isKept,
+            'isFavorite' => $row->marks->isFavorite(),
+            'isKept' => $row->marks->isKept(),
+            'keptAt' => $row->marks->keptAt?->format(\DateTimeInterface::ATOM),
             'isLiked' => $row->marks->isLiked,
             'isShared' => $row->marks->isShared(),
             'savedSearches' => $row->enrichment->groupings->savedSearches,

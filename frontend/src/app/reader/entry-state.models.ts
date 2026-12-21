@@ -4,6 +4,7 @@ import type { EntryDto } from './models';
 export const ENTRY_STATE_KEYS = [
   'isFavorite',
   'isKept',
+  'keptAt',
   'isLiked',
   'isShared',
   'savedSearches',

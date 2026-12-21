@@ -13,24 +13,24 @@ final class StateMarks
     {
     }
 
-    public static function markFavorite(EntryState $state): EntryState
+    public static function markFavorite(EntryState $state, ?\DateTimeImmutable $when = null): EntryState
     {
-        return self::replaceMarks($state, $state->marks()->withFavorite(true));
+        return self::replaceMarks($state, $state->marks()->withFavoritedAt($when ?? new \DateTimeImmutable()));
     }
 
     public static function clearFavorite(EntryState $state): EntryState
     {
-        return self::replaceMarks($state, $state->marks()->withFavorite(false));
+        return self::replaceMarks($state, $state->marks()->withoutFavorite());
     }
 
-    public static function markKept(EntryState $state): EntryState
+    public static function markKept(EntryState $state, ?\DateTimeImmutable $when = null): EntryState
     {
-        return self::replaceMarks($state, $state->marks()->withKept(true));
+        return self::replaceMarks($state, $state->marks()->withKeptAt($when ?? new \DateTimeImmutable()));
     }
 
     public static function clearKept(EntryState $state): EntryState
     {
-        return self::replaceMarks($state, $state->marks()->withKept(false));
+        return self::replaceMarks($state, $state->marks()->withoutKept());
     }
 
     public static function markLiked(EntryState $state, \DateTimeImmutable $likedAt): EntryState

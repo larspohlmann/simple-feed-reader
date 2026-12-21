@@ -20,11 +20,11 @@ final class EntryStateTest extends TestCase
         $state = $this->makeState();
         $likedAt = new \DateTimeImmutable('2026-11-27T10:00:00Z');
 
-        $state->replaceMarks(new EntryMarks(false, false, $likedAt));
+        $state->replaceMarks(new EntryMarks(null, null, $likedAt));
 
         self::assertTrue($state->isLiked());
         self::assertEquals($likedAt, $state->getLikedAt());
-        self::assertEquals(new EntryMarks(false, false, $likedAt), $state->marks());
+        self::assertEquals(new EntryMarks(null, null, $likedAt), $state->marks());
 
         $state->replaceMarks(EntryMarks::none());
 

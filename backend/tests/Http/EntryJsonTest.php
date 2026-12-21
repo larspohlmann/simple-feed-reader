@@ -44,7 +44,7 @@ final class EntryJsonTest extends TestCase
 
     private const string LEMMY_POST = 'https://lemmy.world/post/9';
     private const array STATE_KEYS = [
-        'isFavorite', 'isKept', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
+        'isFavorite', 'isKept', 'keptAt', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
         'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
     ];
     private const string HOME_POST = 'https://home.example/post/42';
@@ -469,8 +469,8 @@ final class EntryJsonTest extends TestCase
         $keys = array_keys(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article'))));
 
         self::assertEqualsCanonicalizing([
-            'id', 'isFavorite', 'isKept', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
-            'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
+            'id', 'isFavorite', 'isKept', 'keptAt', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social',
+            'myVote', 'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
         ], $keys);
     }
 
@@ -691,17 +691,39 @@ final class EntryJsonTest extends TestCase
             new EntryListRowSubscription(1, 'Source'),
             new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: true,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
         );
 
         self::assertTrue(JsonMappers::entryJson()->stateRow($liked)['isLiked']);
         self::assertFalse(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Plain')))['isLiked']);
+    }
+
+    public function testStateRowCarriesWhenTheEntryWasKept(): void
+    {
+        $kept = new EntryListRow(
+            $this->entryTitled('Kept'),
+            new EntryListRowSubscription(1, 'Source'),
+            new EntryListRowMarks(
+                isHidden: false,
+                favoritedAt: null,
+                keptAt: new \DateTimeImmutable('2026-12-20 09:30:00', new \DateTimeZone('UTC')),
+                isLiked: false,
+                viewedAt: null,
+                sharedAt: null,
+                latestLikeAt: null,
+            ),
+            null,
+        );
+
+        self::assertSame('2026-12-20T09:30:00+00:00', JsonMappers::entryJson()->stateRow($kept)['keptAt']);
+        self::assertNull(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Plain')))['keptAt']);
     }
 
     public function testListRowKeepsItsShapeAndCarriesTheEnrichment(): void
@@ -714,11 +736,12 @@ final class EntryJsonTest extends TestCase
             new EntryListRowSubscription(1, 'Source'),
             new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
             enrichment: new EntryListRowEnrichment(
@@ -1160,11 +1183,12 @@ final class EntryJsonTest extends TestCase
             new EntryListRowSubscription(1, 'Source'),
             new EntryListRowMarks(
                 isHidden: false,
-                isFavorite: false,
-                isKept: false,
+                favoritedAt: null,
+                keptAt: null,
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
+                latestLikeAt: null,
             ),
             null,
             enrichment: $enrichment,

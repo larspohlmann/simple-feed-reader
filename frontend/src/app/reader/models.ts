@@ -92,19 +92,9 @@ export interface SavedSearchDto {
 /** The API shape of a saved search. It carries the ids of the unread matches
  *  rather than a bare count, so the store can drop one locally on read and
  *  reconcile the whole set on the next load() (#645). */
-export interface SavedSearchWire {
-  id: number;
-  slug: string;
-  term: string;
-  wholeWord: boolean;
-  phrase: boolean;
-  position: number;
+export interface SavedSearchWire extends Omit<SavedSearchDto, 'unreadCount'> {
   /** The ids of every unread entry that matches this search. */
   unreadEntryIds: number[];
-  /** Total entries matching this search, unread or not. */
-  memberCount: number;
-  /** True when this saved search's matches are included in the email digest. */
-  includeInDigest: boolean;
 }
 
 /** A tag as embedded on a subscription: same shape as TagDto, but `position` is
@@ -248,6 +238,7 @@ export interface EntryDto {
   isHidden: boolean;
   isFavorite: boolean;
   isKept: boolean;
+  keptAt?: string | null;
   isShared: boolean;
   /** One-way: the user actively opened this entry at least once (#307). */
   isViewed: boolean;

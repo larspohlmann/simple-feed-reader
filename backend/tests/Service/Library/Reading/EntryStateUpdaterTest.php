@@ -174,6 +174,51 @@ final class EntryStateUpdaterTest extends DbTestCase
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
+    public function testFavoritingStampsTheClocksNowAndUnfavoritingClearsIt(): void
+    {
+        [$user, $target] = $this->seedGroup();
+        $before = time();
+
+        $this->applyChange($user, $target, $this->change(isFavorite: true));
+
+        $favoritedAt = $this->readStateOrDefault($user, $target)->getFavoritedAt();
+        self::assertNotNull($favoritedAt);
+        self::assertGreaterThanOrEqual($before, $favoritedAt->getTimestamp());
+        self::assertLessThanOrEqual(time(), $favoritedAt->getTimestamp());
+
+        $this->applyChange($user, $target, $this->change(isFavorite: false));
+
+        self::assertNull($this->readStateOrDefault($user, $target)->getFavoritedAt());
+    }
+
+    public function testKeepingStampsTheClocksNowAndUnkeepingClearsIt(): void
+    {
+        [$user, $target] = $this->seedGroup();
+        $before = time();
+
+        $this->applyChange($user, $target, $this->change(isKept: true));
+
+        $keptAt = $this->readStateOrDefault($user, $target)->getKeptAt();
+        self::assertNotNull($keptAt);
+        self::assertGreaterThanOrEqual($before, $keptAt->getTimestamp());
+        self::assertLessThanOrEqual(time(), $keptAt->getTimestamp());
+
+        $this->applyChange($user, $target, $this->change(isKept: false));
+
+        self::assertNull($this->readStateOrDefault($user, $target)->getKeptAt());
+    }
+
+    public function testFavoritingAgainKeepsTheFirstInstant(): void
+    {
+        [$user, $target] = $this->seedGroup();
+        $first = new \DateTimeImmutable('2026-07-06 09:00:00');
+        $this->persistMarks($user, $target, new EntryMarks($first, null, null));
+
+        $this->applyChange($user, $target, $this->change(isFavorite: true));
+
+        self::assertEquals($first, $this->readStateOrDefault($user, $target)->getFavoritedAt());
+    }
+
     public function testFavoriteDoesNotMirror(): void
     {
         [$user, $target, $sibling] = $this->seedGroup();
@@ -256,24 +301,32 @@ final class EntryStateUpdaterTest extends DbTestCase
     {
         [$user, $target] = $this->seedGroup();
         $likedAt = new \DateTimeImmutable('2026-07-06 09:00:00');
-        $this->persistMarks($user, $target, new EntryMarks(true, false, $likedAt));
+        $favoritedAt = new \DateTimeImmutable('2026-07-06 08:00:00');
+        $this->persistMarks($user, $target, new EntryMarks($favoritedAt, null, $likedAt));
         $row = $this->rows()->getRowForUser($user->requireId(), $target->requireId());
 
         $this->updater()->apply($user, $row, $this->change(isKept: true));
 
-        self::assertEquals(new EntryMarks(true, true, $likedAt), $this->readStateOrDefault($user, $target)->marks());
+        $marks = $this->readStateOrDefault($user, $target)->marks();
+        self::assertEquals($favoritedAt, $marks->favoritedAt);
+        self::assertTrue($marks->isKept());
+        self::assertEquals($likedAt, $marks->likedAt);
     }
 
     public function testFavoritingAloneLeavesTheLikeAndKept(): void
     {
         [$user, $target] = $this->seedGroup();
         $likedAt = new \DateTimeImmutable('2026-07-06 09:00:00');
-        $this->persistMarks($user, $target, new EntryMarks(false, true, $likedAt));
+        $keptAt = new \DateTimeImmutable('2026-07-06 08:00:00');
+        $this->persistMarks($user, $target, new EntryMarks(null, $keptAt, $likedAt));
         $row = $this->rows()->getRowForUser($user->requireId(), $target->requireId());
 
         $this->updater()->apply($user, $row, $this->change(isFavorite: true));
 
-        self::assertEquals(new EntryMarks(true, true, $likedAt), $this->readStateOrDefault($user, $target)->marks());
+        $marks = $this->readStateOrDefault($user, $target)->marks();
+        self::assertTrue($marks->isFavorite());
+        self::assertEquals($keptAt, $marks->keptAt);
+        self::assertEquals($likedAt, $marks->likedAt);
     }
 
     public function testViewedMirrorsToTheSubscribedSiblingAndImpliesHiddenThere(): void

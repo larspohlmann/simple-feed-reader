@@ -86,7 +86,26 @@ final class EntryPartRestorerTest extends DbTestCase
         self::assertNotNull($entryB);
         $state = $this->stateFor($user, $entryA);
         self::assertNotNull($state);
-        self::assertTrue($state->isFavorite());
+        self::assertEquals(new \DateTimeImmutable('2026-08-01 00:00:00'), $state->getFavoritedAt());
+    }
+
+    public function testANewFormatLineRestoresTheExactDates(): void
+    {
+        $user = $this->subscribedUser(self::FEED_URL);
+        $gzip = $this->entryPart([
+            $this->entryLine('a'),
+            array_replace($this->entryStateLine('a'), [
+                'favoritedAt' => '2026-08-05T10:00:00+00:00',
+                'keptAt' => '2026-08-06T09:30:00+00:00',
+            ]),
+        ]);
+
+        $this->restorer()->load($user, $gzip);
+
+        $this->entityManager->clear();
+        $state = $this->restoredStateOf($user, 'a');
+        self::assertEquals(new \DateTimeImmutable('2026-08-05 10:00:00'), $state->getFavoritedAt());
+        self::assertEquals(new \DateTimeImmutable('2026-08-06 09:30:00'), $state->getKeptAt());
     }
 
     public function testARestoredBodyCrossesTheEntrySanitizer(): void
@@ -125,6 +144,7 @@ final class EntryPartRestorerTest extends DbTestCase
         self::assertTrue($legacy->isHidden());
         self::assertNull($legacy->getHiddenAt());
         self::assertTrue($legacy->isKept());
+        self::assertEquals(new \DateTimeImmutable('2026-08-01 00:00:00'), $legacy->getKeptAt());
         self::assertFalse($legacy->isFavorite());
         $staleUnread = $this->restoredStateOf($user, 'c');
         self::assertFalse($staleUnread->isHidden());

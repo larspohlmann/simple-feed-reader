@@ -34,21 +34,44 @@ final readonly class EntryListRowHydrator
      */
     public function hydrateEntry(Entry $entry, array $row): EntryListRow
     {
-        $markedReadUntil = $row['markedReadUntil'] instanceof \DateTimeImmutable ? $row['markedReadUntil'] : null;
+        $markedReadUntil = self::findInstant($row, 'markedReadUntil');
 
         return new EntryListRow(
             entry: $entry,
             subscription: new EntryListRowSubscription(self::toInt($row['subscriptionId']), $this->rowTitle($row)),
             marks: new EntryListRowMarks(
                 isHidden: $this->rowIsHidden($row, $entry, $markedReadUntil),
-                isFavorite: (bool) ($row['esFavorite'] ?? false),
-                isKept: (bool) ($row['esKept'] ?? false),
+                favoritedAt: self::findInstant($row, 'esFavoritedAt'),
+                keptAt: self::findInstant($row, 'esKeptAt'),
                 isLiked: (bool) ($row['esLiked'] ?? false),
-                viewedAt: $row['esViewedAt'] instanceof \DateTimeImmutable ? $row['esViewedAt'] : null,
-                sharedAt: $row['eshSharedAt'] instanceof \DateTimeImmutable ? $row['eshSharedAt'] : null,
+                viewedAt: self::findInstant($row, 'esViewedAt'),
+                sharedAt: self::findInstant($row, 'eshSharedAt'),
+                latestLikeAt: $this->parseSortInstant($row),
             ),
             markedReadUntil: $markedReadUntil,
         );
+    }
+
+    /**
+     * A computed sort's instant: a custom DQL function's result reaches PHP as the engine's datetime string.
+     *
+     * @param array<array-key, mixed> $row
+     */
+    private function parseSortInstant(array $row): ?\DateTimeImmutable
+    {
+        $sortInstant = $row[EntryListSort::SORT_INSTANT] ?? null;
+
+        return \is_string($sortInstant) ? NaiveUtc::parse($sortInstant) : null;
+    }
+
+    /**
+     * @param array<array-key, mixed> $row
+     */
+    private static function findInstant(array $row, string $key): ?\DateTimeImmutable
+    {
+        $instant = $row[$key];
+
+        return $instant instanceof \DateTimeImmutable ? $instant : null;
     }
 
     private static function toInt(mixed $value): int
