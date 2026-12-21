@@ -393,6 +393,28 @@ describe('AddFeedDialogComponent', () => {
     expect(close).toHaveBeenCalledWith({ id: 3 });
   });
 
+  it.each([
+    [1, 'We found 1 feed:'],
+    [3, 'We found 3 feeds — pick one:'],
+  ])('names the number of found feeds in the heading (%i)', (count, heading) => {
+    const fixture = create();
+    fixture.componentInstance.form.setValue({ url: 'https://example.com' });
+    fixture.componentInstance.submit();
+    ctrl.expectOne('https://api.test/api/feeds/discover').flush({
+      candidates: Array.from({ length: count }, (_, index) => ({
+        url: `https://f/${index}`,
+        title: `Feed ${index}`,
+        format: 'rss',
+        label: 'RSS',
+        preview: RSS_PREVIEW,
+      })),
+    });
+    fixture.detectChanges();
+
+    const found = (fixture.nativeElement as HTMLElement).querySelector('h3.found');
+    expect(found?.textContent?.trim()).toBe(heading);
+  });
+
   it('auto-previews the first candidate and previews the rest lazily on click', () => {
     const fixture = create();
     fixture.componentInstance.form.setValue({ url: 'https://example.com' });
