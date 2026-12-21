@@ -24,6 +24,7 @@ import { MagazineStyleService } from '../../../core/preferences/magazine-style.s
 import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { ListContext } from '../../state/list-context';
 import { OpenStory } from '../../state/open-story';
+import { StoryUnreadStore } from '../../state/story-unread.store';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
 import { TrendingFollowAction } from '../../trending/trending-follow-action';
 import { ListCover } from '../list-cover';
@@ -93,7 +94,11 @@ export class StoryLayerComponent {
   protected readonly markRead = inject(MarkReadActions);
   protected readonly gestures = inject(ArticleGestures);
   private readonly openStory = inject(OpenStory);
+  private readonly storyUnread = inject(StoryUnreadStore);
   protected readonly card = computed(() => this.openStory.cardOf(this.context.selection().id));
+  protected readonly unreadCount = computed(() =>
+    this.storyUnread.countUnread(this.context.selection().id),
+  );
   private readonly headlineTemplate = viewChild.required<TemplateRef<unknown>>('headlineTemplate');
   protected readonly topBlock = computed(() => (this.card() ? this.headlineTemplate() : null));
   readonly list = viewChild(EntryListComponent);

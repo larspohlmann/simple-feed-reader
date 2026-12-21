@@ -15,7 +15,6 @@ export class StoryHeadlineComponent {
   readonly storyId = input.required<number>();
   readonly title = input.required<string>();
   readonly synopsis = input<string | null>(null);
-  /** Beside the glyph on the Trending list's magazine header (#3104); nothing shows at 0. */
   readonly unreadCount = input(0);
   protected readonly storyIcon = STORY_ICON;
   protected readonly titleId = computed(() => storyTitleId(this.storyId()));
