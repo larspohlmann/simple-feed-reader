@@ -94,4 +94,14 @@ final class CachedLinkArticleReaderTest extends DbTestCase
 
         self::assertSame(2, $this->inner->reads);
     }
+
+    public function testAnotherReaderVersionReplacesTheRememberedPage(): void
+    {
+        $this->reader->extract($this->user, self::FIRST);
+        $newer = new CachedLinkArticleReader($this->inner, $this->pool, '2');
+
+        $newer->extract($this->user, self::FIRST);
+
+        self::assertCount(1, $this->pool->getValues());
+    }
 }

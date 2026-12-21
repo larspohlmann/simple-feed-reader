@@ -136,8 +136,7 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 3600
 
-            # The last page each user opened in the reader, so keeping it reads it once. Only an ok extraction is kept,
-            # for one address; the key carries the reader version.
+            # The last page each user opened in the reader, so keeping it does not read it again (#3139).
             opened_article.cache:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 3600

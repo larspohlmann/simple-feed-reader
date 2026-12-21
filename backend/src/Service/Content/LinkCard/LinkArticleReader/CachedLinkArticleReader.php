@@ -30,7 +30,7 @@ final readonly class CachedLinkArticleReader implements LinkArticleReaderInterfa
         $result = $this->inner->extract($user, $url);
         if ($result->ok) {
             $item = $this->pool->getItem($this->buildKey($user));
-            $this->pool->save($item->set(new OpenedArticleModel($url, $result)));
+            $this->pool->save($item->set(new OpenedArticleModel($this->readerVersion, $url, $result)));
         }
 
         return $result;
@@ -39,7 +39,7 @@ final readonly class CachedLinkArticleReader implements LinkArticleReaderInterfa
     public function extractRecent(User $user, string $url): ExtractionResultModel
     {
         $stored = $this->pool->getItem($this->buildKey($user))->get();
-        if ($stored instanceof OpenedArticleModel && $stored->url === $url) {
+        if ($stored instanceof OpenedArticleModel && $stored->isOf($this->readerVersion, $url)) {
             return $stored->result;
         }
 
@@ -48,6 +48,6 @@ final readonly class CachedLinkArticleReader implements LinkArticleReaderInterfa
 
     private function buildKey(User $user): string
     {
-        return 'user.' . $user->requireId() . '.' . hash('xxh128', $this->readerVersion);
+        return 'user.' . $user->requireId();
     }
 }

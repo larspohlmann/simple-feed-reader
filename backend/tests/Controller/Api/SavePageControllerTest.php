@@ -62,13 +62,17 @@ final class SavePageControllerTest extends ApiTestCase
     public function testKeepingAPageJustOpenedReadsItOnce(): void
     {
         $this->rememberOpenedArticlesBetweenRequests();
+        $publishedAt = new \DateTimeImmutable('2025-09-23 08:30:09', new \DateTimeZone('UTC'));
+        $this->extractor->willReturn(self::buildPage()->withPublishedAt($publishedAt));
         $reader = $this->factory()->create('save-opened@example.com');
 
         $this->requestOpen($reader);
         $entryId = $this->savePage($reader, 'kept');
 
         self::assertCount(1, $this->extractor->calls);
-        self::assertSame('<p>The whole text</p>', $this->requireEntry($entryId)->getText()->getContentHtml());
+        $entry = $this->requireEntry($entryId);
+        self::assertSame('<p>The whole text</p>', $entry->getText()->getContentHtml());
+        self::assertSame('2025-09-23 08:30:09', $entry->getPublishedAt()?->format('Y-m-d H:i:s'));
     }
 
     public function testReloadingAPageReadsItAgain(): void
