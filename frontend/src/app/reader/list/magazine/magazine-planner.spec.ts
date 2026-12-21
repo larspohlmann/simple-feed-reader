@@ -32,7 +32,6 @@ const entryAt = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
   });
 const big = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
   entryAt(id, { imageUrl: `https://i/${id}.jpg`, imageWidth: 780, imageHeight: 520, ...over });
-// Wide enough to fill a backdrop, which `big` is not.
 const photo = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
   big(id, { imageWidth: 1200, imageHeight: 800, ...over });
 const portrait = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
@@ -155,10 +154,11 @@ describe('planMagazine', () => {
 
   it('never plans a letterboxed portrait cover into a hero or wide, however large its file', () => {
     const entries = many(80, (index) =>
-      big(index, { imageAspectRatio: 9 / 16, subscriptionId: (index % 6) + 1 }),
+      photo(index, { imageAspectRatio: 9 / 16, subscriptionId: (index % 6) + 1 }),
     );
     const blocks = planMagazine({ items: entries, grouping: true, complete: true });
     expect(kinds(blocks)).not.toContain('hero');
+    expect(kinds(blocks)).not.toContain('backdrop');
     expect(kinds(blocks)).not.toContain('wide');
     expect(kinds(blocks)).toContain('split');
     expect(entryCount(blocks)).toBe(80);
@@ -235,18 +235,19 @@ describe('planMagazine', () => {
   });
 
   describe('backdrops', () => {
-    const entriesOf = (make: typeof big, over: Partial<EntryDto> = {}): EntryDto[] =>
-      many(300, (index) => make(index, { subscriptionId: (index % 7) + 1, ...over }));
+    const entriesOf = (make: typeof big, over: Partial<EntryDto> = {}, count = 300): EntryDto[] =>
+      many(count, (index) => make(index, { subscriptionId: (index % 7) + 1, ...over }));
     const dealtKinds = (entries: EntryDto[]): string[] =>
       kinds(planMagazine({ items: entries, grouping: true, complete: true }));
 
     it('turns about half of the qualifying heroes into backdrops and changes nothing else', () => {
-      const plain = dealtKinds(entriesOf(big));
-      const dealt = dealtKinds(entriesOf(photo));
+      const plain = dealtKinds(entriesOf(big, {}, 1500));
+      const dealt = dealtKinds(entriesOf(photo, {}, 1500));
       const heroes = plain.filter((kind) => kind === 'hero').length;
       const backdrops = dealt.filter((kind) => kind === 'backdrop').length;
 
       expect(dealt.map((kind) => (kind === 'backdrop' ? 'hero' : kind))).toEqual(plain);
+      expect(heroes).toBeGreaterThanOrEqual(100);
       expect(backdrops / heroes).toBeGreaterThan(0.3);
       expect(backdrops / heroes).toBeLessThan(0.7);
     });
