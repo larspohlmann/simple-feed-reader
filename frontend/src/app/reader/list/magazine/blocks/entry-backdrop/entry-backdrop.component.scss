@@ -8,9 +8,6 @@
 }
 
 .backdrop {
-  /* Kept here because `.body` cannot mix `--accent` from itself: that is a cycle. */
-  --theme-accent: var(--accent);
-
   position: relative;
   isolation: isolate;
   display: flex;
@@ -63,8 +60,8 @@
   --text-primary: var(--on-photo-ink);
   --text-secondary: var(--on-photo-ink);
   --text-muted: var(--on-photo-ink);
-  --accent: color-mix(in srgb, var(--theme-accent) 45%, var(--on-photo-ink));
-  --focus-ring: 1px solid color-mix(in srgb, var(--on-photo-ink) 60%, transparent);
+  --accent: var(--on-photo-accent);
+  --focus-ring: var(--on-photo-focus-ring);
   --border-strong: color-mix(in srgb, var(--on-photo-ink) 24%, transparent);
   --glyph-tint: var(--on-photo-ink);
   --user-colour-brightness: 1;
@@ -77,11 +74,6 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
-
-  /* Mirrors tokens.scss, whose :root rule the ring above would override (#1723). */
-  @media (pointer: coarse) and (forced-colors: none) {
-    --focus-ring: none;
-  }
 }
 
 .body::before {

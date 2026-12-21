@@ -1,27 +1,24 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import type { MagazineStyle } from '../src/app/core/preferences/magazine-style';
-import { makeTag } from '../src/app/reader/testing/tag.factory';
 import type { EntryDto } from '../src/app/reader/models';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
 import { boxOf } from './support/geometry';
-import { stubMagazine } from './support/icon-rows';
-import { sizedSvg } from './support/images';
+import { stubMagazine, TAGS } from './support/icon-rows';
+import { inlineSvg } from './support/images';
 import { entryWire, subscriptionsJson } from './support/reader';
 
 const PHONE = { width: 390, height: 844 };
 const SMALLEST_PHONE = { width: 320, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 
-const WHITE_PICTURE =
-  'data:image/svg+xml;base64,' + Buffer.from(sizedSvg('#fff', 1200, 800)).toString('base64');
+const WHITE_PICTURE = inlineSvg('#fff', 1200, 800);
 const MISSING_PICTURE = 'https://fixtures.invalid/missing.jpg';
 const LONGEST_HEADLINE =
   'Internationalisation responsibilities notwithstanding, telecommunications infrastructures.';
 
-const TAG = makeTag(7, 'Politics', { icon: 'home' });
 const SOURCES = ['Heise', 'Tagesschau', 'Der Spiegel', 'Golem', 'Taz'].map((title, index) =>
-  aSubscription({ id: index + 1, title, tags: index === 0 ? [] : [TAG] }),
+  aSubscription({ id: index + 1, title, tags: index === 0 ? [] : [TAGS[0]] }),
 );
 
 const entriesWith = (overrides: Partial<EntryDto> = {}): EntryDto[] =>
@@ -48,11 +45,10 @@ interface CardView {
 async function openBackdrop(page: Page, view: CardView = {}): Promise<Locator> {
   const { entry, theme = 'graphite', magazineStyle = 'boxed', local } = view;
   await presetLocalStorage(page, { 'sfr.theme': 'light', 'sfr.layout': 'magazine', ...local });
-  await stubMagazine(page, entriesWith(entry));
+  await stubMagazine(page, entriesWith(entry), { tags: TAGS });
   await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) =>
     route.fulfill({ json: subscriptionsJson(SOURCES) }),
   );
-  await page.route(/\/api\/tags(?:[?#]|$)/, (route) => route.fulfill({ json: { tags: [TAG] } }));
   await stubAccountProfile(page, { theme, magazineStyle });
   await page.goto('/');
   const card = page
@@ -116,9 +112,14 @@ function contrastOverBrightest(element: Locator, picture: string): Promise<numbe
 
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     let brightest = [0, 0, 0];
+    let behind = 0;
     for (let offset = 0; offset < data.length; offset += 4) {
       const pixel = [data[offset], data[offset + 1], data[offset + 2]];
-      if (luminance(pixel) > luminance(brightest)) brightest = pixel;
+      const light = luminance(pixel);
+      if (light > behind) {
+        brightest = pixel;
+        behind = light;
+      }
     }
 
     context.fillStyle = `rgb(${brightest.join(' ')})`;
@@ -126,7 +127,6 @@ function contrastOverBrightest(element: Locator, picture: string): Promise<numbe
     context.fillStyle = getComputedStyle(node).color;
     context.fillRect(0, 0, 1, 1);
     const text = luminance([...context.getImageData(0, 0, 1, 1).data]);
-    const behind = luminance(brightest);
     return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
   }, picture);
 }

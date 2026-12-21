@@ -282,8 +282,9 @@ function layOutPage(
 }
 
 function withBackdrop(kind: TemplateKind, card: BlockCard, at: SlotAt): EntryKind {
+  if (kind !== 'hero') return kind;
   const isDealt = seed(at.page, at.position + BACKDROP_SALT) < BACKDROP_CHANCE;
-  return kind === 'hero' && isDealt && fillsBackdrop(card) ? 'backdrop' : kind;
+  return isDealt && fillsBackdrop(card) ? 'backdrop' : kind;
 }
 
 /** On a page judged without the size floor, every large image slot but the tallest draws down

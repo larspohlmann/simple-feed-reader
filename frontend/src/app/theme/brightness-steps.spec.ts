@@ -374,20 +374,19 @@ describe('text on the photo ink', () => {
   const backdropCard = compileScssFile(
     join(__dirname, '../reader/list/magazine/blocks/entry-backdrop/entry-backdrop.component.scss'),
   );
-  const pillFillShare = (token: string): number => {
-    const fill = declarationsMatching(backdropCard, '.body')[0][token];
-    const share = /^color-mix\(in srgb, var\(--on-photo-ink\) (\d+)%, transparent\)$/.exec(fill);
-    if (!share) throw new Error(`${token} is not a share of the text colour: ${fill}`);
+  const mixedShare = (value: string, pattern: RegExp): number => {
+    const share = pattern.exec(value);
+    if (!share) throw new Error(`Not the expected mix: ${value}`);
     return Number(share[1]) / 100;
   };
-
-  const accentShare = (): number => {
-    const tint = declarationsMatching(backdropCard, '.body')[0]['--accent'];
-    const share =
-      /^color-mix\(in srgb, var\(--theme-accent\) (\d+)%, var\(--on-photo-ink\)\)$/.exec(tint);
-    if (!share) throw new Error(`--accent is not a tint of the theme accent: ${tint}`);
-    return Number(share[1]) / 100;
-  };
+  const pillFillShare = mixedShare(
+    declarationsMatching(backdropCard, '.body')[0]['--border'],
+    /^color-mix\(in srgb, var\(--on-photo-ink\) (\d+)%, transparent\)$/,
+  );
+  const accentShare = mixedShare(
+    invariantToken(':root', 'on-photo-accent'),
+    /^color-mix\(in srgb, var\(--accent\) (\d+)%, var\(--on-photo-ink\)\)$/,
+  );
 
   const scrim = declarationsMatching(backdropCard, '.body::before')[0];
   const scrimStops = Array.from(
@@ -447,7 +446,7 @@ describe('text on the photo ink', () => {
     ({ mode, step, blocks, inkSelector }) => {
       const label = labelAt(blocks, mode, step);
       const ink = channels(invariantToken(inkSelector, 'photo-ink'));
-      const pill = mix(label.color, label.alpha * pillFillShare('--border'), ink);
+      const pill = mix(label.color, label.alpha * pillFillShare, ink);
       const text = mix(label.color, label.alpha, pill);
 
       expect(contrastBetween(text, pill)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
@@ -461,7 +460,7 @@ describe('text on the photo ink', () => {
     const backdrop = overWhitePicture(testCase, footStop.opacity);
     const label = labelAt(blocks, mode, step);
     const untinted = mix(label.color, label.alpha, backdrop);
-    const tint = mix(rgb(themeAccent), accentShare(), untinted);
+    const tint = mix(rgb(themeAccent), accentShare, untinted);
 
     expect(contrastBetween(tint, backdrop)).toBeGreaterThanOrEqual(VISIBLE_CONTRAST);
   });
