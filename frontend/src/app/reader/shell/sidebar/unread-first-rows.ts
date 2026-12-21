@@ -1,4 +1,5 @@
 import { Signal, computed, linkedSignal, untracked } from '@angular/core';
+import { sameMembers } from '../../state/same-members';
 
 interface UnreadRow {
   readonly id: number;
@@ -23,10 +24,8 @@ export function unreadFirstRows<Row extends UnreadRow>(
   });
   return {
     ordered: computed(() => {
-      const byId = new Map(rows().map((row) => [row.id, row]));
-      return rankedIds()
-        .map((id) => byId.get(id))
-        .filter((row): row is Row => row !== undefined);
+      const ids = rankedIds();
+      return [...rows()].sort((left, right) => ids.indexOf(left.id) - ids.indexOf(right.id));
     }),
     rankAgain: () => rankedIds.set(rankIds(untracked(rows))),
   };
@@ -37,6 +36,5 @@ function rankIds(rows: readonly UnreadRow[]): number[] {
 }
 
 function hasSameIds(rows: readonly UnreadRow[], ids: readonly number[]): boolean {
-  const known = new Set(ids);
-  return rows.length === ids.length && rows.every((row) => known.has(row.id));
+  return sameMembers(new Set(rows.map((row) => row.id)), new Set(ids));
 }
