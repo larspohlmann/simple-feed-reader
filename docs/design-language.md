@@ -2771,7 +2771,7 @@ off the CSS above, and live in `reader/list/rendition-sizes.ts`; a block whose w
 | Block | `sizes` | Read from |
 |---|---|---|
 | Hero, Wide | `(max-width: 728px) calc(100vw - 24px), 680px` | a full-width image in the `--magazine-measure` column, inset `--space-3` (boxed) or `--space-5` (airy) a side |
-| Backdrop | `backdropSizes(ratio)`; for 3:2: `(max-width: 520px) calc((100vw - 24px) * 1.88), (max-width: 728px) calc(100vw - 24px), 680px` | the width the uncropped picture is drawn at, as the crop follows the card's height: 4:5 up to 520px, 3:2 above |
+| Backdrop | `backdropSizes(ratio)`, by the picture's own ratio; for a 3:2 picture: `(max-width: 520px) calc((100vw - 24px) * 1.88), (max-width: 728px) calc(100vw - 24px), 680px` | the width the uncropped picture is drawn at, as the crop follows the card's height: a 4:5 card up to 520px, a 3:2 card above |
 | Split | `(max-width: 728px) calc(38vw - 18px), 259px` | 38% of that card's content box |
 | Thumb, list row | `132px` | the 88×66 cover box, up to a 2:1 picture |
 

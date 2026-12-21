@@ -70,30 +70,32 @@ async function heightPerWidth(card: Locator): Promise<number> {
   return height / width;
 }
 
-/** The part of the body its text and icons fill, painted without them: the picture under the scrim, clear of the
- *  round corners, where the page shows. */
-async function shootBehindText(page: Page, card: Locator): Promise<string> {
-  await expect
-    .poll(() => card.locator('.img').evaluate((image: HTMLImageElement) => image.naturalWidth))
-    .toBe(1200);
-  await page.addStyleTag({
-    content: 'app-entry-backdrop .body > * { visibility: hidden !important; }',
-  });
-  const body = card.locator('.body');
+interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The part of the body its text and icons fill, clear of the round corners, where the page shows. */
+async function textAreaOf(body: Locator): Promise<Area> {
   const { x, y, width, height } = await boxOf(body);
   const padding = await body.evaluate((element) => parseFloat(getComputedStyle(element).padding));
-  const clip = {
+  return {
     x: x + padding,
     y: y + padding,
     width: width - 2 * padding,
     height: height - 2 * padding,
   };
-  const picture = await page.screenshot({ clip, animations: 'disabled' });
+}
+
+async function shootWithout(page: Page, hidden: string, clip: Area): Promise<string> {
+  const style = `app-entry-backdrop ${hidden} { visibility: hidden !important; }`;
+  const picture = await page.screenshot({ clip, style, animations: 'disabled' });
   return picture.toString('base64');
 }
 
-/** The contrast of `element`'s colour, laid over the brightest pixel of `picture`, against that pixel. */
-function contrastOver(element: Locator, picture: string): Promise<number> {
+function contrastOverBrightest(element: Locator, picture: string): Promise<number> {
   return element.evaluate(async (node, encoded) => {
     const image = new Image();
     image.src = `data:image/png;base64,${encoded}`;
@@ -154,17 +156,35 @@ test.describe('over a pure white picture', () => {
         else await expect(root).not.toHaveAttribute('data-theme-name');
         await expect(root).toHaveAttribute('data-theme', mode);
         await expect(root).toHaveAttribute('data-brightness', step);
-        const readTick = card.getByRole('button', { name: 'Toggle read', includeHidden: true });
+        const readTick = card.getByRole('button', { name: 'Toggle read' });
         await expect(readTick).toHaveAttribute('aria-pressed', 'true');
 
-        const picture = await shootBehindText(page, card);
+        await expect
+          .poll(() =>
+            card.locator('.img').evaluate((image: HTMLImageElement) => image.naturalWidth),
+          )
+          .toBe(1200);
 
-        const title = await contrastOver(card.locator('.title'), picture);
-        const when = await contrastOver(card.locator('.when'), picture);
-        const tick = await contrastOver(readTick.locator('app-icon'), picture);
+        const scrim = await shootWithout(
+          page,
+          '.body > *',
+          await textAreaOf(card.locator('.body')),
+        );
+        const title = await contrastOverBrightest(card.locator('.title'), scrim);
+        const when = await contrastOverBrightest(card.locator('.when'), scrim);
+        const tick = await contrastOverBrightest(readTick.locator('app-icon'), scrim);
         expect(title, 'headline').toBeGreaterThanOrEqual(4.5);
         expect(when, 'time').toBeGreaterThanOrEqual(4.5);
         expect(tick, 'active read tick').toBeGreaterThanOrEqual(3);
+
+        const label = card.locator('.pill .name');
+        const glyph = card.locator('.pill app-tag-glyph app-icon');
+        const behindLabel = await shootWithout(page, '.pill > *', await boxOf(label));
+        const behindGlyph = await shootWithout(page, '.pill > *', await boxOf(glyph));
+        const labelContrast = await contrastOverBrightest(label, behindLabel);
+        const glyphContrast = await contrastOverBrightest(glyph, behindGlyph);
+        expect(labelContrast, 'tag label').toBeGreaterThanOrEqual(4.5);
+        expect(glyphContrast, 'tag glyph').toBeGreaterThanOrEqual(3);
       });
     }
   }

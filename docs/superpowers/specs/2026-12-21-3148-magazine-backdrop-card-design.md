@@ -38,10 +38,10 @@ anchored a little above its middle, where faces usually are.
 
 **Readability.** The scrim belongs to the text block, not to the card: it is as tall as the text plus a fade above it, so a
 longer headline gets a taller scrim. At the top line of text the ink is at least 82% opaque, 97% at the foot. All text and
-icons are white or near-white in every theme and mode; tags are a translucent pill of the text colour (12%, 24% hovered).
-An active action (liked, favourite, kept, read) takes a light tint of the theme's accent, because the read tick has no
-filled icon. New tokens beside `--media-scrim` hold the ink per theme (`--photo-ink`) and the text colour
-(`--on-photo-ink`), which dims half as fast as the pictures so that the text stays readable at every brightness step.
+icons share one colour in every theme and mode: near-white, and at the dimmed steps darker, half as fast as the photo, so
+that the text stays readable. Tags are a translucent pill of that colour (12%, 24% hovered). An active action (liked,
+favourite, kept, read) takes a light tint of the theme's accent, because the read tick has no filled icon. New tokens
+beside `--media-scrim` hold the ink per theme (`--photo-ink`) and the text colour (`--on-photo-ink`).
 
 **Without the image.** The card's own background is the ink, so the text is readable before the image arrives. If
 the image fails, the card shrinks to its text on ink.
