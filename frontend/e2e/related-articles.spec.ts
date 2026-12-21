@@ -231,7 +231,7 @@ function relatedCard(page: Page, entry: EntryDto): Locator {
   return page
     .locator(`${LAYER} app-related-articles`)
     .locator(
-      ':is(app-entry-compact, app-entry-hero, app-entry-split, app-entry-thumb, app-entry-wide, app-entry-kicker, app-entry-media)',
+      ':is(app-entry-compact, app-entry-hero, app-entry-backdrop, app-entry-split, app-entry-thumb, app-entry-wide, app-entry-kicker, app-entry-media)',
     )
     .filter({ hasText: entry.title });
 }

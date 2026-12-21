@@ -357,8 +357,6 @@ it('emits the network brand marks unscaled outside the steps', () => {
 });
 
 describe('text on the photo ink', () => {
-  const SCRIM_AT_FIRST_LINE = 0.82;
-  const SCRIM_AT_FOOT = 0.97;
   const READABLE_CONTRAST = 4.5;
   const VISIBLE_CONTRAST = 3;
 
@@ -391,6 +389,20 @@ describe('text on the photo ink', () => {
     return Number(share[1]) / 100;
   };
 
+  const scrim = declarationsMatching(backdropCard, '.body::before')[0];
+  const scrimStops = Array.from(
+    scrim['background'].matchAll(
+      /color-mix\(in srgb, var\(--photo-ink\) (\d+)%, transparent\) ([\d.]+(?:rem|%)?)/g,
+    ),
+    ([, share, offset]) => ({ opacity: Number(share) / 100, offset }),
+  );
+  const [firstLineStop, footStop] = scrimStops.slice(-2);
+
+  it('reaches the first line of text at its first-line opacity, and the foot at its last', () => {
+    expect(scrim['inset']).toBe(`-${firstLineStop.offset} 0 0`);
+    expect(footStop.offset).toBe('100%');
+  });
+
   const themes = [
     { name: 'graphite', blocks: BLOCKS, inkSelector: ':root' },
     { name: 'classic', blocks: CLASSIC_BLOCKS, inkSelector: ':root[data-theme-name=classic]' },
@@ -413,17 +425,17 @@ describe('text on the photo ink', () => {
 
   const overWhitePicture = (
     { mode, step, blocks, inkSelector }: (typeof cases)[number],
-    scrim: number,
+    scrimOpacity: number,
   ): Rgb => {
     const media = Number(
       findBlock(blocks, mode, step)?.tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1,
     );
     const white = Array<number>(3).fill(255 * media);
-    return mix(channels(invariantToken(inkSelector, 'photo-ink')), scrim, white);
+    return mix(channels(invariantToken(inkSelector, 'photo-ink')), scrimOpacity, white);
   };
 
   it.each(cases)('stays readable over a white picture in $name $mode step $step', (testCase) => {
-    const backdrop = overWhitePicture(testCase, SCRIM_AT_FIRST_LINE);
+    const backdrop = overWhitePicture(testCase, firstLineStop.opacity);
     const label = labelAt(testCase.blocks, testCase.mode, testCase.step);
     const text = mix(label.color, label.alpha, backdrop);
 
@@ -446,7 +458,7 @@ describe('text on the photo ink', () => {
     const { blocks, mode, step } = testCase;
     const themeAccent = findBlock(blocks, mode, step)?.tokens['accent'];
     if (!themeAccent) throw new Error(`No accent for ${mode} step ${step}`);
-    const backdrop = overWhitePicture(testCase, SCRIM_AT_FOOT);
+    const backdrop = overWhitePicture(testCase, footStop.opacity);
     const label = labelAt(blocks, mode, step);
     const untinted = mix(label.color, label.alpha, backdrop);
     const tint = mix(rgb(themeAccent), accentShare(), untinted);
