@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -13,6 +13,7 @@ import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { PreviewEntryRowComponent } from './preview-entry-row/preview-entry-row.component';
 import { toggled } from '../../../core/toggled-set';
+import { pluralKey } from '../../../core/i18n/plural-key';
 import { translationOf } from '../../../core/i18n/translation-of';
 import { parseProblem, problemText } from '../../../core/problem';
 import { ReaderApi } from '../../reader-api';
@@ -74,6 +75,7 @@ export class AddFeedDialogComponent implements OnInit {
   readonly busy = signal<'discovering' | 'subscribing' | null>(null);
   readonly error = signal<string | null>(null);
   readonly candidates = signal<FeedCandidate[]>([]);
+  readonly foundKey = computed(() => pluralKey('dialog.addFeed.found', this.candidates().length));
   readonly searched = signal(false);
   readonly previews = signal<Record<string, PreviewState>>({});
   readonly failureReason = signal<ScrapeFailureReason | null>(null);
