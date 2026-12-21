@@ -1,23 +1,11 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { cappedRows } from '../../../shared/row-limit';
 import { SavedSearchDto } from '../../models';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
-
-/** Ids of a saved-search list, ranked unread-first (count desc) then newest
- *  first (id desc). Id is the creation-order proxy — there is no date field. */
-const rankedSavedSearchIds = (searches: readonly SavedSearchDto[]): number[] =>
-  [...searches]
-    .sort((left, right) => right.unreadCount - left.unreadCount || right.id - left.id)
-    .map((search) => search.id);
-
-const sameIds = (current: readonly number[], frozen: readonly number[]): boolean => {
-  if (current.length !== frozen.length) return false;
-  const set = new Set(frozen);
-  return current.every((id) => set.has(id));
-};
+import { unreadFirstRows } from './unread-first-rows';
 
 /** The sidebar's "Saved searches" group. Always rendered, so its frozen order
  *  and expanded state survive the list emptying and refilling. */
@@ -44,34 +32,11 @@ export class SidebarSavedSearchesComponent {
    *  the tags' expand behaviour (state resets on reload). */
   readonly savedSearchesExpanded = signal(false);
 
-  /** The frozen display order (saved-search ids). Recomputed only when the
-   *  section opens or the set of searches changes — never on a count change —
-   *  so reading an entry does not reshuffle the list under the reader (#876). */
-  private readonly frozenSavedSearchOrder = signal<number[]>([]);
-
-  /** Re-rank the frozen order from the current unread counts. The two triggers
-   *  that reset the freeze — a structural change and a section open — share this
-   *  one write (#876). */
-  private refreezeSavedSearchOrder(): void {
-    this.frozenSavedSearchOrder.set(rankedSavedSearchIds(this.savedSearches()));
-  }
-
-  /** Re-rank on a structural change: the initial load, a create, or a delete.
-   *  Keyed on the id set only, so a count-only change leaves the order frozen. */
-  private readonly refreezeOnStructuralChange = effect(() => {
-    const ids = this.savedSearches().map((search) => search.id);
-    if (!sameIds(ids, untracked(this.frozenSavedSearchOrder))) {
-      this.refreezeSavedSearchOrder();
-    }
-  });
-
-  /** The saved searches in frozen order, each with live params and count. */
-  protected readonly orderedSavedSearches = computed(() => {
-    const byId = new Map(this.savedSearches().map((row) => [row.id, row]));
-    return this.frozenSavedSearchOrder()
-      .map((id) => byId.get(id))
-      .filter((row): row is NonNullable<typeof row> => row !== undefined);
-  });
+  /** Id is the creation-order proxy: there is no date field. */
+  private readonly newestFirst = computed(() =>
+    [...this.savedSearches()].sort((left, right) => right.id - left.id),
+  );
+  private readonly unreadFirst = unreadFirstRows(this.newestFirst);
 
   /** Total unread matches across all saved searches, for the collapsed badge. */
   readonly savedSearchesUnread = computed(() =>
@@ -80,7 +45,7 @@ export class SidebarSavedSearchesComponent {
 
   /** "Show more" is in memory only and closes when the section re-opens (#876). */
   protected readonly savedSearchList = cappedRows({
-    rows: this.orderedSavedSearches,
+    rows: this.unreadFirst.ordered,
     isPinned: (row) => row.id === this.activeSavedSearchId(),
   });
 
@@ -88,8 +53,7 @@ export class SidebarSavedSearchesComponent {
     const opening = !this.savedSearchesExpanded();
     this.savedSearchesExpanded.set(opening);
     if (opening) {
-      // Opening the section is a fresh view: re-rank with the current counts.
-      this.refreezeSavedSearchOrder();
+      this.unreadFirst.rankAgain();
       this.savedSearchList.collapse();
     }
   }
