@@ -1,6 +1,23 @@
 <app-settings-stack>
   <app-settings-group icon="palette" [title]="'settings.appearance.title' | transloco">
     <app-settings-row
+      [title]="'settings.theme' | transloco"
+      [description]="'settings.themeHint' | transloco"
+      [stackable]="true"
+    >
+      <app-segmented-choice
+        [options]="themeNames"
+        [selected]="themeName.name()"
+        ariaLabelKey="settings.theme"
+        labelPrefix="settings.themeOption."
+        (pick)="themeName.set($event)"
+      />
+    </app-settings-row>
+    @if (themeName.saveFailed()) {
+      <app-error-banner class="state" [message]="'settings.themeSaveFailed' | transloco" />
+    }
+
+    <app-settings-row
       [title]="'settings.magazineStyle' | transloco"
       [description]="'settings.magazineStyleHint' | transloco"
       [stackable]="true"
@@ -46,23 +63,6 @@
         (toggled)="sidebarCounts.setVisible($event)"
       />
     </app-settings-row>
-
-    <app-settings-row
-      [title]="'settings.theme' | transloco"
-      [description]="'settings.themeHint' | transloco"
-      [stackable]="true"
-    >
-      <app-segmented-choice
-        [options]="themeNames"
-        [selected]="themeName.name()"
-        ariaLabelKey="settings.theme"
-        labelPrefix="settings.themeOption."
-        (pick)="themeName.set($event)"
-      />
-    </app-settings-row>
-    @if (themeName.saveFailed()) {
-      <app-error-banner class="state" [message]="'settings.themeSaveFailed' | transloco" />
-    }
 
     <app-settings-row
       [title]="'settings.handedness' | transloco"
