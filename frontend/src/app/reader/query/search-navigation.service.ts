@@ -52,7 +52,6 @@ export class SearchNavigation {
 
   private closingParams(): Params {
     const params = this.currentParams();
-    if (!namesArticleToReturnTo(params)) return { q: null, ...entryChangeParams(null) };
     return {
       q: null,
       entry: params.get('fromEntry'),

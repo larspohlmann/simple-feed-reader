@@ -3163,7 +3163,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: null, entry: null, link: null },
+          queryParams: { q: null, entry: null, link: null, fromEntry: null, fromLink: null },
           queryParamsHandling: 'merge',
         }),
       );
