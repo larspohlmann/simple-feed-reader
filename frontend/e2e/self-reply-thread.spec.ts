@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { A_READER_TOKEN, aLinkCard } from '../src/testing/entry-testing';
-import { entryWire, readerFailedJson, stubOneFeedReader } from './support/reader';
+import { entryWire, linkedPageJson, readerFailedJson, stubOneFeedReader } from './support/reader';
 
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -31,19 +31,6 @@ const ENTRY = entryWire({
   ],
 });
 
-const LINKED_PAGE = {
-  status: 'ok',
-  url: 'https://news.test/story',
-  title: CARD_TITLE,
-  byline: null,
-  siteName: 'news.test',
-  contentHtml: '<p>Linked page body</p>',
-  excerpt: null,
-  paywalled: false,
-  originalHero: null,
-  extractedAt: '2026-08-01T12:50:34+00:00',
-};
-
 test.use({ viewport: DESKTOP });
 
 async function stubThreadEntry(page: Page): Promise<void> {
@@ -58,7 +45,9 @@ async function stubThreadEntry(page: Page): Promise<void> {
   await page.route('**/api/entries/*/reader', (route) =>
     route.fulfill({ json: readerFailedJson('unextractable') }),
   );
-  await page.route('**/api/reader', (route) => route.fulfill({ json: LINKED_PAGE }));
+  await page.route('**/api/reader', (route) =>
+    route.fulfill({ json: linkedPageJson(aLinkCard().url, { title: CARD_TITLE }) }),
+  );
   await page.route('**/api/entries/*/state', (route) => route.fulfill({ json: {} }));
 }
 

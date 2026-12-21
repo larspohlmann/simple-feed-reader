@@ -4,11 +4,15 @@ import type { OpenedUrl } from '../src/app/reader/opened-page-api';
 import { A_READER_TOKEN, anEntryComment } from '../src/testing/entry-testing';
 import { nextFrames, settleAnimations } from './support/animations';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
-import { entryWire, stubOneArticle, stubOneFeedReader } from './support/reader';
+import {
+  entryWire,
+  goBackToArticle,
+  linkedPageJson,
+  stubOneArticle,
+  stubOneFeedReader,
+} from './support/reader';
 import { pageScrollY } from './support/scroll';
 
-// #3137: with the account's preference on, a link in an article's text or its comments opens in the
-// reader, from a bubble with a mouse and from a sheet under a held finger. Every read is stubbed.
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
@@ -52,19 +56,6 @@ const COMMENTS: CommentsResponse = {
   ),
 };
 
-const LINKED_PAGE = {
-  status: 'ok',
-  url: BODY_LINK,
-  title: 'The linked page',
-  byline: null,
-  siteName: 'news.test',
-  contentHtml: '<p>Linked page body</p>',
-  excerpt: null,
-  paywalled: false,
-  originalHero: null,
-  extractedAt: '2026-08-01T12:50:34+00:00',
-};
-
 async function stubPostWithLinks(page: Page, articleLinkMenu: boolean): Promise<void> {
   await stubOneFeedReader(page, 'Fixture feed');
   await stubAccountProfile(page, { articleLinkMenu });
@@ -84,7 +75,10 @@ async function stubPostWithLinks(page: Page, articleLinkMenu: boolean): Promise<
     const opened: OpenedUrl = { entryId: null, link: { url, readerToken: A_READER_TOKEN } };
     await route.fulfill({ json: opened });
   });
-  await page.route('**/api/reader', (route) => route.fulfill({ json: LINKED_PAGE }));
+  await page.route('**/api/reader', async (route) => {
+    const { url } = route.request().postDataJSON() as { url: string };
+    await route.fulfill({ json: linkedPageJson(url) });
+  });
 }
 
 async function openPostWithLinks(page: Page, { articleLinkMenu = true } = {}): Promise<void> {
@@ -101,7 +95,6 @@ function findLink(page: Page, name: string): Locator {
   return page.locator('app-reader-view').getByRole('link', { name, exact: true });
 }
 
-/** Brings the link to the middle of the screen, so nothing needs to scroll before it is pointed at. */
 async function scrollToLink(page: Page, link: Locator): Promise<number> {
   await link.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await nextFrames(page);
@@ -121,22 +114,12 @@ async function expectLinkedPage(page: Page, url: string): Promise<void> {
     .toBe(`${A_READER_TOKEN}~${url}`);
 }
 
-async function goBackToArticle(page: Page): Promise<void> {
-  const linkReader = page.locator('app-link-reader');
-  await linkReader
-    .locator('.bar')
-    .getByRole('button', { name: 'Back to article', exact: true })
-    .click();
-  await expect(linkReader).toHaveCount(0);
-}
-
 async function expectPageBackAt(page: Page, offset: number): Promise<void> {
   await expect
     .poll(async () => Math.abs((await pageScrollY(page)) - offset))
     .toBeLessThanOrEqual(BACK_TOLERANCE_PX);
 }
 
-/** A finger rests on the link and lifts, as the browser itself reports it. */
 async function holdLink(page: Page, link: Locator): Promise<void> {
   const box = (await link.boundingBox())!;
   const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -161,9 +144,10 @@ test.describe('With a mouse', () => {
       await link.hover();
       await findOpenInReader(page).click();
       await expectLinkedPage(page, url);
-      expect(await pageScrollY(page)).toBe(0);
+      await expect.poll(() => pageScrollY(page)).toBe(0);
 
       await goBackToArticle(page);
+      await expect(page.locator('app-link-reader')).toHaveCount(0);
       await expectPageBackAt(page, offset);
       await expect(link).toBeInViewport();
     });
@@ -193,6 +177,8 @@ test.describe('With a finger', () => {
     const link = findLink(page, 'a link in the text');
     await scrollToLink(page, link);
 
+    const openedTabs: string[] = [];
+    page.context().on('page', (tab) => openedTabs.push(tab.url()));
     await holdLink(page, link);
 
     const sheet = page.getByRole('menu', { name: 'news.test', exact: true });
@@ -209,6 +195,6 @@ test.describe('With a finger', () => {
 
     await sheet.getByRole('menuitem', { name: 'Open in reader', exact: true }).tap();
     await expectLinkedPage(page, BODY_LINK);
-    expect(page.context().pages()).toHaveLength(1);
+    expect(openedTabs).toEqual([]);
   });
 });
