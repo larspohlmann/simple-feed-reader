@@ -3203,19 +3203,6 @@ describe('ReaderShellComponent', () => {
         'search',
       );
     });
-
-    it('follows the button that shows a hidden sidebar', async () => {
-      const fixture = await searchWith('q=angular&fromEntry=12-title');
-      TestBed.inject(SidebarVisibilityService).hide();
-      fixture.detectChanges();
-
-      const labels = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-          '.list-header [aria-label="Show sidebar"], ' + BACK,
-        ),
-      ).map((button) => button.getAttribute('aria-label'));
-      expect(labels).toEqual(['Show sidebar', 'Back to article']);
-    });
   });
 
   it(

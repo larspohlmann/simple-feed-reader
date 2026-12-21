@@ -513,6 +513,8 @@ app-audio-player-bar {
 .search-back {
   @include tap-target.coarse-hit-area;
 
+  --ib-size: var(--icon-md);
+
   position: relative;
 
   &::after {
