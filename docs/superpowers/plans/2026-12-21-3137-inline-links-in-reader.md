@@ -71,7 +71,7 @@ Nothing here is committed. **This is a gate: no other task starts before Lars ha
 - Test: every `backend/tests` file that names `confirmMarkRead` or `setConfirmingMarkRead`; `preferences.service.spec.ts`; `preferences-section.component.spec.ts`
 
 **Interfaces — Produces:**
-- `ReadingSettings::isArticleLinkMenuEnabled(): bool`, `setArticleLinkMenuEnabled(bool $enabled): void`; property `$articleLinkMenu`, column `article_link_menu`
+- `ReadingSettings::isArticleLinkMenuEnabled(): bool`, `setArticleLinkMenuEnabled(bool $enabled): void`; property `$articleLinkMenuEnabled`, column `article_link_menu`
 - JSON key `articleLinkMenu`, always directly after `confirmMarkRead`
 - `PreferencesService.articleLinkMenu: Signal<boolean>`, `articleLinkMenuSaveFailed: WritableSignal<boolean>`, `setArticleLinkMenu(enabled: boolean): void`
 
@@ -80,7 +80,7 @@ Nothing here is committed. **This is a gate: no other task starts before Lars ha
   - `ReaderPreferencesControllerTest`: default `'articleLinkMenu' => false`; provider rows `'article link menu' => ['articleLinkMenu', true]` and `'a string for the article link menu' => ['{"articleLinkMenu":"true"}']`.
   - `MeControllerTest`, `AccountLineSourceTest`, `BackupLineGoldenTest`: the key after `confirmMarkRead`, `true` where the fixture sets it, `false` in the defaults row.
   - `AccountLineNormalizerTest`: a line without the key reads `false`; `'articleLinkMenu' => true` reads `true`.
-  - `FullyPopulatedAccount` sets it `true`; `BackupFieldDeclarations` gets `'articleLinkMenu' => 'articleLinkMenu'`.
+  - `FullyPopulatedAccount` sets it `true`; `BackupFieldDeclarations` gets `'articleLinkMenuEnabled' => 'articleLinkMenu'`.
 - [ ] **Step 2: Run** `cd backend && php bin/phpunit --filter 'ReadingSettings|ReaderPreferences|MeController|AccountLine|BackupLineGolden|BackupSchemaCoverage'`. Expected: FAIL, unknown named parameter `articleLinkMenu`.
 - [ ] **Step 3: Implement**, mirroring `confirmMarkRead` in every file listed, with `false` as the default everywhere. The migration copies `Version20261207120000` with column `article_link_menu`, `DEFAULT 0 NOT NULL` and the description `Let an account open links in articles and comments in the reader (#3137).`
 - [ ] **Step 4: Run** the filter again (PASS), then `docker compose exec php bin/console doctrine:migrations:migrate --no-interaction` and `docker compose exec php bin/console doctrine:schema:validate` (in sync). On a scratch SQLite file, migrate from empty and validate: in sync.
