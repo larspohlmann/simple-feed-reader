@@ -136,6 +136,12 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 3600
 
+            # The last page each user opened in the reader, so keeping it reads it once. Only an ok extraction is kept,
+            # for one address; the key carries the reader version.
+            opened_article.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 3600
+
             # Images a user staged for a social post, for a day; a post that goes out does not delete them (#2475).
             social.staged_media.cache:
                 adapter: cache.adapter.filesystem
@@ -182,6 +188,8 @@ when@test:
                     adapter: cache.adapter.array
                 # An icon a previous run remembered would hide that this run stored none.
                 site_icon.cache:
+                    adapter: cache.adapter.array
+                opened_article.cache:
                     adapter: cache.adapter.array
                 planner_statistics.cache:
                     adapter: cache.adapter.array

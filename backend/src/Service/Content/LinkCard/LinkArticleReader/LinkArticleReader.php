@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Content\LinkCard;
+namespace App\Service\Content\LinkCard\LinkArticleReader;
 
 use App\Entity\SharedLink;
 use App\Entity\User;
 use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
+use App\Service\Content\LinkCard\PlayerArticles;
+use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Content\LinkCard\Support\StorableLinkCard;
 use App\Service\Content\OpenedPage\OpenedPages;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
@@ -22,7 +24,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * extraction writes, so a consent wall or a bot challenge, which fail, never replace a good preview.
  * A video page opens as its provider's player and stores nothing.
  */
-final readonly class LinkArticleReader
+final readonly class LinkArticleReader implements LinkArticleReaderInterface
 {
     public function __construct(
         private ArticleExtractorInterface $extractor,
@@ -33,6 +35,11 @@ final readonly class LinkArticleReader
         private EntityManagerInterface $entityManager,
         private PlayerArticles $playerArticles,
     ) {
+    }
+
+    public function extractRecent(User $user, string $url): ExtractionResultModel
+    {
+        return $this->extract($user, $url);
     }
 
     public function extract(User $user, string $url): ExtractionResultModel
