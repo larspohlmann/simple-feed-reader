@@ -14,23 +14,6 @@
     }
 
     <app-settings-row
-      [title]="'settings.scraping' | transloco"
-      [description]="'settings.scrapingHint' | transloco"
-      labelFor="scrape-fallback-toggle"
-    >
-      <span rowTitleTip class="badge">{{ 'settings.experimental' | transloco }}</span>
-      <app-toggle
-        inputId="scrape-fallback-toggle"
-        [checked]="preferences.scrapeFallbackEnabled()"
-        [label]="'settings.scraping' | transloco"
-        (toggled)="preferences.setScrapeFallbackEnabled($event)"
-      />
-    </app-settings-row>
-    @if (preferences.saveFailed()) {
-      <app-error-banner class="state" [message]="'settings.scrapingSaveFailed' | transloco" />
-    }
-
-    <app-settings-row
       [title]="'settings.confirmMarkRead' | transloco"
       [description]="'settings.confirmMarkReadHint' | transloco"
       labelFor="confirm-mark-read-toggle"
@@ -61,5 +44,22 @@
         (toggled)="listAutoplay.setEnabled($event)"
       />
     </app-settings-row>
+
+    <app-settings-row
+      [title]="'settings.scraping' | transloco"
+      [description]="'settings.scrapingHint' | transloco"
+      labelFor="scrape-fallback-toggle"
+    >
+      <span rowTitleTip class="badge">{{ 'settings.experimental' | transloco }}</span>
+      <app-toggle
+        inputId="scrape-fallback-toggle"
+        [checked]="preferences.scrapeFallbackEnabled()"
+        [label]="'settings.scraping' | transloco"
+        (toggled)="preferences.setScrapeFallbackEnabled($event)"
+      />
+    </app-settings-row>
+    @if (preferences.saveFailed()) {
+      <app-error-banner class="state" [message]="'settings.scrapingSaveFailed' | transloco" />
+    }
   </app-settings-group>
 </app-settings-stack>
