@@ -48,7 +48,7 @@ describe('ListHeaderComponent', () => {
         <app-list-header [selection]="selection" title="" [titleLead]="back" />`,
     })
     class HostComponent {
-      readonly selection: Selection = { kind: 'search', term: 'angular' };
+      readonly selection: Selection = { kind: 'search', term: 'angular', unread: false };
     }
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
