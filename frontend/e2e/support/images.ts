@@ -31,9 +31,9 @@ export function sizedSvg(fill: string, width: number, height: number): string {
 export const INLINE_IMAGE =
   'data:image/svg+xml;base64,' + Buffer.from(sizedSvg('#8a8a86', 1200, 800)).toString('base64');
 
-/** The entry with a large, non-portrait inline image. */
+/** The entry with a large, non-portrait inline image, declared too narrow for a `backdrop` so a hero stays one. */
 export function withInlineImage(entry: EntryDto): EntryDto {
-  return { ...entry, imageUrl: INLINE_IMAGE, imageWidth: 1200, imageHeight: 800 };
+  return { ...entry, imageUrl: INLINE_IMAGE, imageWidth: 780, imageHeight: 520 };
 }
 
 /** A large, non-portrait image on every entry so `hero` (>= 500px) and `wide`

@@ -615,7 +615,7 @@ describe('ReaderShellComponent', () => {
     expect(element.querySelector('app-entry-list')).not.toBeNull();
     expect(
       element.querySelector(
-        'app-entry-hero, app-entry-wide, app-entry-quote, app-entry-split, ' +
+        'app-entry-hero, app-entry-backdrop, app-entry-wide, app-entry-quote, app-entry-split, ' +
           'app-entry-kicker, app-entry-thumb, app-entry-compact',
       ),
     ).not.toBeNull();

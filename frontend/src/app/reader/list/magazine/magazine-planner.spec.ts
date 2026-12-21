@@ -31,7 +31,10 @@ const entryAt = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
     ...over,
   });
 const big = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
-  entryAt(id, { imageUrl: `https://i/${id}.jpg`, imageWidth: 900, imageHeight: 600, ...over });
+  entryAt(id, { imageUrl: `https://i/${id}.jpg`, imageWidth: 780, imageHeight: 520, ...over });
+// Wide enough to fill a backdrop, which `big` is not.
+const photo = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
+  big(id, { imageWidth: 1200, imageHeight: 800, ...over });
 const portrait = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
   entryAt(id, { imageUrl: `https://i/${id}.jpg`, imageWidth: 900, imageHeight: 1600, ...over });
 // A wire-service entry: the feed ships only a tiny thumbnail but long copy.
@@ -143,6 +146,7 @@ describe('planMagazine', () => {
     const entries = many(80, (index) => portrait(index, { subscriptionId: (index % 6) + 1 }));
     const blocks = planMagazine({ items: entries, grouping: true, complete: true });
     expect(kinds(blocks)).not.toContain('hero');
+    expect(kinds(blocks)).not.toContain('backdrop');
     expect(kinds(blocks)).not.toContain('wide');
     // The image survives — it lands on an image-beside block, not a text block.
     expect(kinds(blocks)).toContain('split');
@@ -209,7 +213,7 @@ describe('planMagazine', () => {
       }),
     );
 
-    expect(withLadder.some((kind) => kind === 'hero' || kind === 'wide')).toBe(true);
+    expect(withLadder.some((kind) => ['hero', 'backdrop', 'wide'].includes(kind))).toBe(true);
     expect(withoutLadder).not.toContain('hero');
     expect(withoutLadder).not.toContain('wide');
   });
@@ -225,8 +229,47 @@ describe('planMagazine', () => {
     );
     const ks = kinds(planMagazine({ items: entries, grouping: true, complete: true }));
     expect(ks).not.toContain('hero');
+    expect(ks).not.toContain('backdrop');
     expect(ks).not.toContain('wide');
     expect(ks).toContain('split');
+  });
+
+  describe('backdrops', () => {
+    const entriesOf = (make: typeof big, over: Partial<EntryDto> = {}): EntryDto[] =>
+      many(300, (index) => make(index, { subscriptionId: (index % 7) + 1, ...over }));
+    const dealtKinds = (entries: EntryDto[]): string[] =>
+      kinds(planMagazine({ items: entries, grouping: true, complete: true }));
+
+    it('turns about half of the qualifying heroes into backdrops and changes nothing else', () => {
+      const plain = dealtKinds(entriesOf(big));
+      const dealt = dealtKinds(entriesOf(photo));
+      const heroes = plain.filter((kind) => kind === 'hero').length;
+      const backdrops = dealt.filter((kind) => kind === 'backdrop').length;
+
+      expect(dealt.map((kind) => (kind === 'backdrop' ? 'hero' : kind))).toEqual(plain);
+      expect(backdrops / heroes).toBeGreaterThan(0.3);
+      expect(backdrops / heroes).toBeLessThan(0.7);
+    });
+
+    it('is no taller than the hero it replaces, so a page keeps its height cap', () => {
+      expect(BLOCK_HEIGHT.backdrop).toBeLessThanOrEqual(BLOCK_HEIGHT.hero);
+    });
+
+    it('keeps its backdrops as more entries load', () => {
+      const entries = entriesOf(photo);
+      const first = planMagazine({ items: entries.slice(0, 60), grouping: true, complete: false });
+      const full = planMagazine({ items: entries, grouping: true, complete: true });
+
+      expect(kinds(first)).toContain('backdrop');
+      expect(planned(full).slice(0, first.length)).toEqual(planned(first));
+    });
+
+    it('never deals a backdrop to an entry that cannot fill one', () => {
+      const dealt = dealtKinds(entriesOf(photo, { title: 'a'.repeat(91) }));
+
+      expect(dealt).toContain('hero');
+      expect(dealt).not.toContain('backdrop');
+    });
   });
 
   it('renders a text-forward rhythm for an image-poor, text-rich view', () => {
