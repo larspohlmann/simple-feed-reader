@@ -156,6 +156,6 @@ function leavesRouteUnchanged(event: RouterEvent): boolean {
   return event instanceof NavigationSkipped || event instanceof NavigationError;
 }
 
-function sameStop(left: TrailStop, right: TrailStop): boolean {
+export function sameStop(left: TrailStop, right: TrailStop): boolean {
   return left.entry === right.entry && left.link === right.link;
 }

@@ -10,6 +10,7 @@ import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { injectReplaceQueryParameters } from '../query/inject-replace-query-parameters';
 import { linkParam } from '../query/link-param';
+import { RelatedTrail, TrailStop, sameStop } from '../article/related-articles/related-trail';
 import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
 
 /** Opens any web address in the reader, from a caller, its own dialog or the route's `?open=`. */
@@ -20,6 +21,7 @@ export class UrlOpener {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(Dialog);
+  private readonly trail = inject(RelatedTrail);
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
   private readonly queryParameters = injectQueryParameters();
@@ -58,6 +60,42 @@ export class UrlOpener {
       tap((opened) => this.navigate(paramsOpening(opened))),
       map(() => undefined),
     );
+  }
+
+  /** Completes in every case: a refusal is shown as a toast, and nothing opens once another page is on top. */
+  openFromArticle(url: string): Observable<void> {
+    const asked = this.trail.chain().at(-1);
+    return this.fetchOpenedUrl(url).pipe(
+      tap((opened) => {
+        if (asked !== undefined && this.isOnTop(asked)) this.navigateFromArticle(asked, opened);
+      }),
+      map(() => undefined),
+      catchError((problem: Problem) => {
+        this.toast.showProblem(problem);
+        return EMPTY;
+      }),
+    );
+  }
+
+  private isOnTop(stop: TrailStop): boolean {
+    const top = this.trail.chain().at(-1);
+    return top !== undefined && sameStop(top, stop);
+  }
+
+  private navigateFromArticle(asked: TrailStop, { entryId, link }: OpenedUrl): void {
+    if (entryId !== null) {
+      this.trail.record();
+      this.navigate({ entry: String(entryId), link: null });
+      return;
+    }
+    if (link === null) return;
+    const param = linkParam({ url: link.url, token: link.readerToken });
+    if (asked.link === null) {
+      this.navigate({ link: param });
+      return;
+    }
+    this.trail.record();
+    this.navigate({ entry: null, link: param });
   }
 
   private openRequested(url: string): Subscription {
