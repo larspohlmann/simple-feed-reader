@@ -35,8 +35,14 @@ working well on a phone. The choice is made per link; a plain tap or click keeps
 **Preference.** `articleLinkMenu`, a boolean stored on the account like `confirmMarkRead` and changed through the same
 `PATCH /api/me/preferences`: `ReadingSettings`, its change object, request, `MeJson`, the backup line and
 `docs/backup.md`, plus a migration (default false) for MySQL and SQLite. It is a toggle in Settings → Preferences, below
-the mark-read confirmation: "Link menu in articles" — "Hold a link in an article, or point at it, to open it in
-the reader." In all four languages.
+the mark-read confirmation, with a short description under its title (Lars):
+
+| | Title | Description |
+|---|---|---|
+| en | Open article links in the reader | Hold a link on a touch screen, or point at it with the mouse, to get “Open in reader”. A normal tap or click still opens the original page. |
+| de | Artikel-Links im Reader öffnen | Halte einen Link auf dem Touchscreen gedrückt oder zeige mit der Maus darauf, um „Im Reader öffnen“ zu erhalten. Normales Tippen oder Klicken öffnet weiterhin die Originalseite. |
+| fr | Ouvrir les liens des articles dans le lecteur | Maintenez le doigt sur un lien, ou survolez-le avec la souris, pour afficher « Ouvrir dans le lecteur ». Un appui ou un clic normal ouvre toujours la page d'origine. |
+| es | Abrir los enlaces de los artículos en el lector | Mantén pulsado un enlace en la pantalla táctil, o pasa el ratón por encima, para ver «Abrir en el lector». Un toque o clic normal sigue abriendo la página original. |
 
 **Which links.** `http(s)` links in the body. Left out: links around a picture (the lightbox owns those), jumps within
 the page, and other schemes. One pure function decides, for both pointers.
