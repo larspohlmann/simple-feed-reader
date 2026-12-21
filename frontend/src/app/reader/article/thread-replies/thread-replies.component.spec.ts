@@ -1,4 +1,5 @@
 import { provideSocialAccounts } from '../../../../testing/social-accounts-testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { aLinkCard, anEntry } from '../../../../testing/entry-testing';
@@ -7,6 +8,7 @@ import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.ser
 import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testing';
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
 import { EntryDto } from '../../models';
+import { ArticleLinkMenu } from '../link-menu/article-link-menu.service';
 import { ThreadRepliesComponent } from './thread-replies.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
@@ -21,6 +23,7 @@ function mount(testEntry: EntryDto): HTMLElement {
       provideConnectivityForTest(),
       provideSocialAccounts(),
       { provide: LinkReaderNavigation, useValue: navigation },
+      { provide: ArticleLinkMenu, useValue: { enabled: signal(true) } },
       { provide: ImageProxyService, useValue: neverRecoveringImageProxy() },
     ],
   });
@@ -55,6 +58,12 @@ describe('ThreadRepliesComponent', () => {
     expect(element.querySelector('app-thread-line-post .body p')?.getAttribute('data-mark')).toBe(
       'm',
     );
+  });
+
+  it('offers the link menu in the text of each reply', () => {
+    const element = mount(anEntry({ thread: [aThreadPost({}), aThreadPost({})] }));
+
+    expect(element.querySelectorAll('.body.link-region')).toHaveLength(2);
   });
 
   it('counts the replies past the folded ones in the total', () => {

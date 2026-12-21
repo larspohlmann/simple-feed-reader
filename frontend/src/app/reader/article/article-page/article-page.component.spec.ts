@@ -2,6 +2,12 @@ import { Component, Injectable, signal } from '@angular/core';
 import { ConnectivityService } from '../../../offline/connectivity.service';
 import { OfflineMode } from '../../../offline/offline-settings.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { NEVER } from 'rxjs';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
+import { UrlOpener } from '../../shell/url-opener.service';
+import { ArticleLinkMenu } from '../link-menu/article-link-menu.service';
+import { LinkRegionDirective } from '../link-menu/link-region.directive';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { installMockResizeObserver } from '../../../../testing/resize-observer-testing';
 import { NO_EMBED_DETAILS } from '../../../../testing/embed-details-testing';
@@ -101,6 +107,19 @@ class LayeredHostComponent {}
   template: `<app-article-page backLabel="Back" [busy]="true" />`,
 })
 class BusyHostComponent {}
+
+@Component({
+  imports: [ArticlePageComponent, ArticlePageSlotDirective, LinkRegionDirective],
+  providers: STUB_PAGE_PROVIDERS,
+  template: `
+    <app-article-page backLabel="Back">
+      <ng-template appArticlePageSlot="afterBody"
+        ><p class="projected-region" appLinkRegion></p
+      ></ng-template>
+    </app-article-page>
+  `,
+})
+class LinkRegionHostComponent {}
 
 describe('ArticlePageComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -379,6 +398,34 @@ describe('ArticlePageComponent', () => {
 
     expect(element.querySelector('app-loading-overlay')!.classList).toContain('shown');
     expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('lays the overlay over the page while a link of the article opens', () => {
+    const element = mount();
+    const menu = fixture.debugElement
+      .query(By.directive(ArticlePageComponent))
+      .injector.get(ArticleLinkMenu);
+    expect(element.querySelector('app-loading-overlay')!.classList).not.toContain('shown');
+
+    jest.spyOn(TestBed.inject(UrlOpener), 'openFromArticle').mockReturnValue(NEVER);
+    menu.openInReader('https://news.test/b');
+    rerender();
+
+    expect(element.querySelector('app-loading-overlay')!.classList).toContain('shown');
+    expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('serves the links of its body and of what a view projects, only by preference', () => {
+    const regionFixture = TestBed.createComponent(LinkRegionHostComponent);
+    regionFixture.detectChanges();
+    const element = regionFixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('.link-region')).toHaveLength(0);
+
+    TestBed.inject(PreferencesService).setArticleLinkMenu(true);
+    regionFixture.detectChanges();
+
+    expect(element.querySelector('app-article-content')!.classList).toContain('link-region');
+    expect(element.querySelector('.projected-region')!.classList).toContain('link-region');
   });
 
   it('renders no body element when the source has none', () => {

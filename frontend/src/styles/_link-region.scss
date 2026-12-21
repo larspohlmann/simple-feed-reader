@@ -1,0 +1,16 @@
+@media (pointer: coarse) {
+  .link-region a[href] {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+
+  .link-region:not(.selecting) a[href] {
+    user-select: none;
+  }
+}
+
+// iOS selects the nearest text 150 ms after a held link's sheet opens, even in the sheet (#3137).
+html.link-held,
+html.link-held * {
+  user-select: none !important;
+}

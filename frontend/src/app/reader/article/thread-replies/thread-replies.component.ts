@@ -9,12 +9,14 @@ import { ThreadLinePostComponent } from '../../../shared/thread-line/thread-line
 import { ThreadCountComponent } from '../../../shared/thread-line/thread-count.component';
 import { ServerHtmlDirective } from '../../../shared/server-html/server-html.directive';
 import { SelectionRegionDirective } from '../selection-share/selection-region.directive';
+import { LinkRegionDirective } from '../link-menu/link-region.directive';
 
 @Component({
   selector: 'app-thread-replies',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SelectionRegionDirective,
+    LinkRegionDirective,
     LinkCardComponent,
     PostMediaComponent,
     TranslocoPipe,

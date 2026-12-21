@@ -3,6 +3,7 @@ import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.d
 import { EMPTY } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
+import { ArticleLinkMenu } from '../link-menu/article-link-menu.service';
 import { EntryCommentsComponent } from './entry-comments.component';
 import { ArticlePostActions } from '../post-actions/article-post-actions.service';
 import { CommentsService, CommentsState } from './comments.service';
@@ -64,6 +65,7 @@ describe('EntryCommentsComponent', () => {
         { provide: CommentsService, useValue: service },
         { provide: ArticlePostActions, useValue: responses },
         { provide: LinkReaderNavigation, useValue: navigation },
+        { provide: ArticleLinkMenu, useValue: { enabled: signal(true) } },
         provideSocialAccounts([aMastodonAccount()]),
         { provide: ImageProxyService, useValue: { recover: () => Promise.resolve('failed') } },
       ],
@@ -103,6 +105,16 @@ describe('EntryCommentsComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement;
   }
+
+  it("offers the link menu in a comment's text alone, not on its author or time", () => {
+    show('auto');
+    const element = settleComments([
+      anEntryComment({ authorUrl: 'https://a.test/@ann', url: 'https://a.test/1' }),
+    ]);
+
+    const regions = [...element.querySelectorAll('.link-region')];
+    expect(regions).toEqual([element.querySelector('.comment > .body')]);
+  });
 
   describe('on a Mastodon entry', () => {
     const rewritten = (address: string) =>
