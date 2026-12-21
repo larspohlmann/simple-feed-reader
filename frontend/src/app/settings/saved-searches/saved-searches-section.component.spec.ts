@@ -6,6 +6,7 @@ import {
   DigestAvailability,
   DigestAvailabilityService,
 } from '../../core/preferences/digest-availability.service';
+import { savedSearch } from '../../../testing/saved-search-testing';
 import { SavedSearchDto } from '../../reader/models';
 import { SavedSearchesStore } from '../../reader/state/saved-searches.store';
 import { SavedSearchesSectionComponent } from './saved-searches-section.component';
@@ -14,23 +15,8 @@ import en from '../../../../public/i18n/en.json';
 interface SavedSearchesStoreStub {
   savedSearches: WritableSignal<readonly SavedSearchDto[]>;
   hasLoaded: WritableSignal<boolean>;
-  load: jest.Mock;
+  reloadIfStale: jest.Mock;
   setIncludeInDigest: jest.Mock;
-}
-
-function search(overrides: Partial<SavedSearchDto> = {}): SavedSearchDto {
-  return {
-    id: 1,
-    slug: '1-kubernetes',
-    term: 'kubernetes',
-    wholeWord: false,
-    phrase: false,
-    position: 0,
-    unreadCount: 0,
-    memberCount: 0,
-    includeInDigest: false,
-    ...overrides,
-  };
 }
 
 describe('SavedSearchesSectionComponent', () => {
@@ -45,7 +31,7 @@ describe('SavedSearchesSectionComponent', () => {
     searchesStub = {
       savedSearches: signal(searches),
       hasLoaded: signal(hasLoaded),
-      load: jest.fn(),
+      reloadIfStale: jest.fn(),
       setIncludeInDigest: jest.fn(),
     };
     TestBed.configureTestingModule({
@@ -75,8 +61,8 @@ describe('SavedSearchesSectionComponent', () => {
 
   it('lists each saved search with a toggle bound to includeInDigest', () => {
     const element = mount([
-      search({ id: 1, term: 'kubernetes', includeInDigest: true }),
-      search({ id: 2, term: 'rust', includeInDigest: false }),
+      savedSearch({ id: 1, term: 'kubernetes', includeInDigest: true }),
+      savedSearch({ id: 2, term: 'rust', includeInDigest: false }),
     ]).nativeElement as HTMLElement;
 
     expect(element.textContent).toContain('kubernetes');
@@ -91,7 +77,7 @@ describe('SavedSearchesSectionComponent', () => {
   });
 
   it('writes a toggle through setIncludeInDigest', () => {
-    const fixture = mount([search({ id: 7, term: 'rust', includeInDigest: false })]);
+    const fixture = mount([savedSearch({ id: 7, term: 'rust', includeInDigest: false })]);
     const toggle = (fixture.nativeElement as HTMLElement).querySelector(
       'app-toggle input[type="checkbox"]',
     ) as HTMLInputElement;
@@ -105,11 +91,11 @@ describe('SavedSearchesSectionComponent', () => {
   it('loads the store on mount', () => {
     mount([]);
 
-    expect(searchesStub.load).toHaveBeenCalledTimes(1);
+    expect(searchesStub.reloadIfStale).toHaveBeenCalledTimes(1);
   });
 
   it('explains that mail is off and offers no toggle or link', () => {
-    const element = mount([search()], 'mailDisabled').nativeElement as HTMLElement;
+    const element = mount([savedSearch()], 'mailDisabled').nativeElement as HTMLElement;
 
     expect(element.textContent).toContain(en.settings.email.mailDisabled);
     expect(element.querySelector('app-toggle')).toBeNull();
@@ -117,7 +103,7 @@ describe('SavedSearchesSectionComponent', () => {
   });
 
   it('explains an unverified address and links to the Email page', () => {
-    const element = mount([search()], 'unverified').nativeElement as HTMLElement;
+    const element = mount([savedSearch()], 'unverified').nativeElement as HTMLElement;
 
     expect(element.textContent).toContain(en.settings.email.unverified);
     expect(element.querySelector('app-toggle')).toBeNull();

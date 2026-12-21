@@ -19,14 +19,7 @@
         </div>
       }
       @default {
-        @if (savedSearches().length === 0) {
-          @if (hasLoaded()) {
-            <div class="callout">
-              <app-icon name="info" size="sm" />
-              <span>{{ 'settings.savedSearches.empty' | transloco }}</span>
-            </div>
-          }
-        } @else {
+        @if (savedSearches().length > 0) {
           @for (search of savedSearches(); track search.id) {
             <app-settings-row [title]="search.term" [labelFor]="'digest-search-' + search.id">
               <app-toggle
@@ -37,6 +30,11 @@
               />
             </app-settings-row>
           }
+        } @else if (hasLoaded()) {
+          <div class="callout">
+            <app-icon name="info" size="sm" />
+            <span>{{ 'settings.savedSearches.empty' | transloco }}</span>
+          </div>
         }
       }
     }

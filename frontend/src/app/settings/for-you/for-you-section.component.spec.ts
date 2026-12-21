@@ -6,31 +6,20 @@ import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { profileRun, profileState } from '../../../testing/profile-settings';
 import { API_BASE_URL } from '../../core/api';
-import { ScopedAiFailure } from '../ai/ai-failure';
 import { AiConfig, AiSettingsService } from '../ai/ai-settings.service';
 import { recommendationState } from '../../../testing/recommendation-settings';
 import { ForYouSectionComponent } from './for-you-section.component';
 import { aiConfig } from '../../../testing/ai-config-testing';
+import { aiSettingsStub } from '../../../testing/ai-settings-stub';
 
 describe('ForYouSectionComponent', () => {
   let http: HttpTestingController;
   let configs: ReturnType<typeof signal<readonly AiConfig[]>>;
   let load: jest.Mock;
-  let loaded: ReturnType<typeof signal<boolean>>;
-  let failure: ReturnType<typeof signal<ScopedAiFailure | null>>;
 
   function mount(): ComponentFixture<ForYouSectionComponent> {
-    configs = signal<readonly AiConfig[]>([]);
-    load = jest.fn();
-    loaded = signal(true);
-    failure = signal<ScopedAiFailure | null>(null);
-    const stub = {
-      configs,
-      load,
-      loaded,
-      failure,
-      activeReady: () => configs().find((each) => each.active)?.ready ?? false,
-    };
+    const stub = aiSettingsStub();
+    ({ configs, load } = stub);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],

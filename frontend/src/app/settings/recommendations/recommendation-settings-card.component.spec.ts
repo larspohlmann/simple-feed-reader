@@ -13,6 +13,7 @@ import {
   EVERY_RECOMMENDATION_CAPABILITY,
   SCORING_RECOMMENDATION_CAPABILITIES,
 } from '../../../testing/recommendation-capabilities';
+import { recommendationState } from '../../../testing/recommendation-settings';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
@@ -24,40 +25,12 @@ describe('RecommendationSettingsCardComponent', () => {
   const dialogStub = { open: jest.fn() };
   const toastStub = { show: jest.fn() };
 
-  const STATE: RecommendationSettingsState = {
-    guidancePrompt: null,
-    defaultGuidancePrompt: 'Prefer long-form articles on the topics you already read.',
+  const STATE = recommendationState({
     fixedPrompt: {
       role: 'You are the recommendation engine for a feed reader.',
       outputContract: 'Return at most 20 picks as a JSON array of entry ids.',
     },
-    expertDefaults: {
-      guidancePrompt: null,
-      favoritesCap: 40,
-      candidatePoolSize: 500,
-      picksLimit: 50,
-      batchSize: 'medium',
-      contextWindow: null,
-    },
-    expertBounds: {
-      favoritesCap: { min: 0, max: 500 },
-      candidatePoolSize: { min: 10, max: 5000 },
-      picksLimit: { min: 1, max: 500 },
-      contextWindow: { min: 4096, max: 2097152 },
-    },
-    favoritesCap: 50,
-    candidatePoolSize: 400,
-    picksLimit: 20,
-    batchSize: 'medium',
-    contextWindow: 128000,
-    contextWindowOverride: null,
-    contextWindowSource: 'provider',
-    debugEnabled: false,
-    autoGenerateIntervalHours: null,
-    lookbackDays: 2,
-    workerAlive: true,
-    showScoreAndReasons: false,
-  };
+  });
 
   function guidanceInfo(fixture: ComponentFixture<RecommendationSettingsCardComponent>): string {
     return (

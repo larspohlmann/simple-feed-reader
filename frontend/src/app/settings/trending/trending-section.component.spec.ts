@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { aiConfig } from '../../../testing/ai-config-testing';
+import { aiSettingsStub } from '../../../testing/ai-settings-stub';
 import { storiesState } from '../../../testing/stories-settings';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -23,16 +24,8 @@ describe('TrendingSectionComponent', () => {
   let failure: ReturnType<typeof signal<ScopedAiFailure | null>>;
 
   function mount(): ComponentFixture<TrendingSectionComponent> {
-    configs = signal<readonly AiConfig[]>([]);
-    load = jest.fn();
-    failure = signal<ScopedAiFailure | null>(null);
-    const stub = {
-      configs,
-      load,
-      loaded: signal(true),
-      failure,
-      activeReady: () => configs().find((each) => each.active)?.ready ?? false,
-    };
+    const stub = aiSettingsStub();
+    ({ configs, load, failure } = stub);
     localStorage.clear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

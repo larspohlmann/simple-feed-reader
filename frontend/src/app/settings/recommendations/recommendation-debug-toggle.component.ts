@@ -1,10 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   linkedSignal,
-  untracked,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
@@ -14,7 +14,6 @@ import { ToggleComponent } from '../../shared/toggle/toggle.component';
 import { toastOnSaved } from '../../shared/toast/saved-toast';
 import { RecommendationSettingsService } from './recommendation-settings.service';
 
-/** The switch that makes every run keep its call log; saves the moment it is flipped. */
 @Component({
   selector: 'app-recommendation-debug-toggle',
   imports: [
@@ -30,14 +29,15 @@ import { RecommendationSettingsService } from './recommendation-settings.service
 })
 export class RecommendationDebugToggleComponent {
   readonly svc = inject(RecommendationSettingsService);
-  readonly debugEnabled = linkedSignal<boolean>(() => this.svc.state()?.debugEnabled ?? false);
+  private readonly savedDebugEnabled = computed(() => this.svc.state()?.debugEnabled ?? false);
+  readonly debugEnabled = linkedSignal(this.savedDebugEnabled);
 
   constructor() {
     this.svc.load();
     toastOnSaved(this.svc, 'settings.ai.recommendations.saved');
     effect(() => {
       if (this.svc.failure()) {
-        this.debugEnabled.set(untracked(this.svc.state)?.debugEnabled ?? false);
+        this.debugEnabled.set(this.savedDebugEnabled());
       }
     });
   }

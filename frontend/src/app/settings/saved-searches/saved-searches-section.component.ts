@@ -31,7 +31,7 @@ export class SavedSearchesSectionComponent {
   readonly hasLoaded = this.searches.hasLoaded;
 
   constructor() {
-    this.searches.load();
+    this.searches.reloadIfStale();
   }
 
   onIncludeInDigest(id: number, included: boolean): void {

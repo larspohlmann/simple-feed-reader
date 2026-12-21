@@ -123,7 +123,7 @@ export class EmailSectionComponent {
   });
 
   constructor() {
-    this.searches.load();
+    this.searches.reloadIfStale();
   }
 
   onTestMailDays(event: Event): void {

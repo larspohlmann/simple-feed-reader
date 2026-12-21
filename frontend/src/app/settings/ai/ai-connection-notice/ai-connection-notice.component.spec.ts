@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { aiSettingsStub } from '../../../../testing/ai-settings-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ScopedAiFailure } from '../ai-failure';
 import { AiSettingsService } from '../ai-settings.service';
@@ -11,12 +12,12 @@ describe('AiConnectionNoticeComponent', () => {
   let failure: ReturnType<typeof signal<ScopedAiFailure | null>>;
 
   function mount(needs?: string): ComponentFixture<AiConnectionNoticeComponent> {
-    loaded = signal(true);
-    failure = signal<ScopedAiFailure | null>(null);
+    const stub = aiSettingsStub();
+    ({ loaded, failure } = stub);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
-      providers: [provideRouter([]), { provide: AiSettingsService, useValue: { loaded, failure } }],
+      providers: [provideRouter([]), { provide: AiSettingsService, useValue: stub }],
     });
     const fixture = TestBed.createComponent(AiConnectionNoticeComponent);
     if (needs !== undefined) fixture.componentRef.setInput('needs', needs);
