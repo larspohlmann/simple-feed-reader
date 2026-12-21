@@ -61,6 +61,7 @@ const LIST_ICON: Record<SelectionKind, string | null> = {
 
 /** The one glyph the heading leads with, in the order the kinds win. */
 type HeadingLead =
+  | { kind: 'content'; content: TemplateRef<unknown> }
   | { kind: 'tag'; tag: TagDto }
   | { kind: 'favicon' }
   | { kind: 'network'; network: SocialNetworkName }
@@ -113,6 +114,7 @@ export class ListHeaderComponent {
   readonly lastRefreshed = input<string | null>(null);
   readonly nextRefresh = input<string | null>(null);
   readonly headerLeading = input<TemplateRef<unknown> | null>(null);
+  readonly titleLead = input<TemplateRef<unknown> | null>(null);
   readonly leadingActions = input<TemplateRef<unknown> | null>(null);
   readonly headerActions = input<TemplateRef<unknown> | null>(null);
   readonly collapsed = input(false);
@@ -170,6 +172,8 @@ export class ListHeaderComponent {
   });
 
   protected readonly lead = computed((): HeadingLead | null => {
+    const content = this.titleLead();
+    if (content !== null) return { kind: 'content', content };
     const selection = this.selection();
     const tag = this.titleTag();
     if (tag !== null) return { kind: 'tag', tag };

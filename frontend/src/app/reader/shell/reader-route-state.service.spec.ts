@@ -171,6 +171,30 @@ describe('ReaderRouteState', () => {
     expect(openedCard).toHaveBeenLastCalledWith(target.url);
   });
 
+  describe('whether the search started from an article', () => {
+    function searchedFromArticleWith(params: Record<string, string>): boolean {
+      queryParams.next(convertToParamMap(params));
+      TestBed.tick();
+      return TestBed.inject(ReaderRouteState).searchedFromArticle();
+    }
+
+    it('is, for a search that remembers an article', () => {
+      expect(searchedFromArticleWith({ q: 'only ', fromEntry: '12-title' })).toBe(true);
+    });
+
+    it('is, for a search that remembers a link page', () => {
+      expect(searchedFromArticleWith({ q: 'only ', fromLink: 'https://ex.test/a' })).toBe(true);
+    });
+
+    it('is not, for a search typed on its own', () => {
+      expect(searchedFromArticleWith({ q: 'only ' })).toBe(false);
+    });
+
+    it('is not, once the search is gone but the article it remembered is left in the URL', () => {
+      expect(searchedFromArticleWith({ fromEntry: '12-title' })).toBe(false);
+    });
+  });
+
   describe('the chain of related articles', () => {
     const answer = (id: number): EntryDetailResponse =>
       ({

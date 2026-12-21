@@ -17,6 +17,7 @@ import { RelatedTrail, collectEntryIds } from '../article/related-articles/relat
 import { sameSelection, trendingWindowOf } from '../query/query';
 import { AccountViewContext } from '../query/account-view-context';
 import { SignedUrl } from '../query/link-param';
+import { namesArticleToReturnTo } from '../query/search-navigation.service';
 import { EntryDto } from '../models';
 import { LinkCardDto } from '../link-card/link-card';
 import { linkCardWithUrl } from '../link-card/link-card-with-url';
@@ -67,6 +68,9 @@ export class ReaderRouteState {
     equal: sameSelection,
   });
   private readonly inSearch = computed(() => this.parsed().selection.kind === 'search');
+  readonly searchedFromArticle = computed(
+    () => this.inSearch() && namesArticleToReturnTo(this.queryParameters()),
+  );
   readonly entryId = computed(() => this.parsed().entryId);
   /** The open article and every article of the related chain beneath it. */
   private readonly keptEntryIds = computed(() => {

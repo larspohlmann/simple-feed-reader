@@ -2,6 +2,7 @@
 @use '../../theme/corner-circle-button' as circle;
 @use '../../theme/notice-row';
 @use '../../theme/spring';
+@use '../../theme/tap-target';
 @use '../../theme/page-chrome';
 
 $layer-slide: 0.22s;
@@ -506,6 +507,19 @@ app-audio-player-bar {
   left: var(--space-2);
   border-radius: var(--radius-lg);
   color: var(--text-secondary);
+}
+
+/* Stands in the title's glyph slot, so only its hit area may outgrow the glyph. */
+.search-back {
+  @include tap-target.coarse-hit-area;
+
+  --ib-size: var(--icon-md);
+
+  position: relative;
+
+  &::after {
+    inset-inline: calc(50% - var(--tap-target) / 2);
+  }
 }
 
 .corner-sidebar {

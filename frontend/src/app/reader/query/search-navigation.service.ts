@@ -5,6 +5,10 @@ import { entryChangeParams } from './link-param';
 
 const SEARCH_EDIT = 'searchEdit';
 
+export function namesArticleToReturnTo(params: ParamMap): boolean {
+  return params.has('fromEntry') || params.has('fromLink');
+}
+
 /** Opens and closes the search. A search started from an article keeps the way back to it in the URL
  *  (`fromEntry`/`fromLink`), so closing the search reopens that article even after a resume-reload. */
 @Injectable({ providedIn: 'root' })
@@ -25,11 +29,15 @@ export class SearchNavigation {
 
   search(term: string): void {
     if (!term) {
-      this.navigate(this.closingParams());
+      this.close();
       return;
     }
     const editing = this.currentParams().has('q');
     this.navigate({ q: term, ...entryChangeParams(null) }, { state: { [SEARCH_EDIT]: editing } });
+  }
+
+  close(): void {
+    this.navigate(this.closingParams());
   }
 
   searchFromArticle(term: string): void {
@@ -44,10 +52,13 @@ export class SearchNavigation {
 
   private closingParams(): Params {
     const params = this.currentParams();
-    const fromEntry = params.get('fromEntry');
-    const fromLink = params.get('fromLink');
-    if (fromEntry === null && fromLink === null) return { q: null, ...entryChangeParams(null) };
-    return { q: null, entry: fromEntry, link: fromLink, fromEntry: null, fromLink: null };
+    return {
+      q: null,
+      entry: params.get('fromEntry'),
+      link: params.get('fromLink'),
+      fromEntry: null,
+      fromLink: null,
+    };
   }
 
   private currentParams(): ParamMap {

@@ -132,6 +132,18 @@ describe('SearchNavigation', () => {
     });
   });
 
+  it('closes the search to the article it started from, whichever result is open', () => {
+    serviceOn({ q: 'only ', fromEntry: '12-title', entry: '99-result' }).close();
+
+    expect(navigatedQueryParams()).toEqual({
+      q: null,
+      entry: '12-title',
+      link: null,
+      fromEntry: null,
+      fromLink: null,
+    });
+  });
+
   it('reopens the link page the search started from when the search closes', () => {
     serviceOn({ q: 'only ', fromLink: 'https://ex.test/a' }).search('');
 
@@ -147,6 +159,12 @@ describe('SearchNavigation', () => {
   it('returns to the bare list when a search typed into the box closes', () => {
     serviceOn({ q: 'only ', subscription: '5' }).search('');
 
-    expect(navigatedQueryParams()).toEqual({ q: null, entry: null, link: null });
+    expect(navigatedQueryParams()).toEqual({
+      q: null,
+      entry: null,
+      link: null,
+      fromEntry: null,
+      fromLink: null,
+    });
   });
 });

@@ -175,6 +175,8 @@ export class EntryListComponent {
    *  puts its "Show sidebar" button here when the sidebar is collapsed; the list
    *  only owns the slot, not what fills it. */
   readonly headerLeading = input<TemplateRef<unknown> | null>(null);
+  /** Rendered in place of the title's own glyph. */
+  readonly titleLead = input<TemplateRef<unknown> | null>(null);
   /** Rendered right of the to-top circle, with it. Same arrangement as `headerLeading`. */
   readonly cornerTrailing = input<TemplateRef<unknown> | null>(null);
   /** The words the search engine actually matched, from
