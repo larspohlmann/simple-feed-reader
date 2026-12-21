@@ -352,7 +352,6 @@
     "forYou": {
       "title": "Pour vous",
       "needsConnection": "Pour vous a besoin d'une connexion IA avec un modèle choisi.",
-      "setUpAi": "Configurer l'IA",
       "guide": {
         "title": "Configurer les recommandations",
         "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que la connexion IA active est prête et qu'un modèle est choisi.",
@@ -615,7 +614,8 @@
         "purgeConfirm": "Effacer toutes les recommandations ?",
         "purgeConfirmAction": "Effacer",
         "purged": "Recommandations effacées."
-      }
+      },
+      "setUp": "Configurer l'IA"
     },
     "social": {
       "title": "Réseaux sociaux",

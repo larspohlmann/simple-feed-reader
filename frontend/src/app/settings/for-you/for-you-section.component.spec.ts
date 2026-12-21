@@ -71,50 +71,12 @@ describe('ForYouSectionComponent', () => {
     configs.set([aiConfig({ id: 1, active: true, ready: false })]);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    const hint = element.querySelector('.for-you-needs-connection') as HTMLElement;
+    const hint = element.querySelector('.needs-connection') as HTMLElement;
 
     expect(hint.textContent).toContain('For You needs an AI connection');
     expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/ai');
     expect(element.querySelector('app-profile-section')).toBeNull();
     expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
-  });
-
-  it('shows neither the hint nor the For You content before the connections have loaded', () => {
-    const fixture = mount();
-    loaded.set(false);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(element.querySelector('.for-you-needs-connection')).toBeNull();
-    expect(element.querySelector('app-profile-section')).toBeNull();
-    expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
-  });
-
-  it('shows the load failure instead of a blank page', () => {
-    const fixture = mount();
-    loaded.set(true);
-    failure.set({
-      failure: { kind: 'provider', detail: 'The connections could not be read.', fieldErrors: [] },
-      scope: { action: 'load' },
-    });
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(element.querySelector('app-error-banner')?.textContent).toContain(
-      'The connections could not be read.',
-    );
-    expect(element.querySelector('.for-you-needs-connection')).toBeNull();
-  });
-
-  it('shows no banner for a failure scoped to another action', () => {
-    const fixture = mount();
-    failure.set({
-      failure: { kind: 'provider', detail: 'Nope.', fieldErrors: [] },
-      scope: { action: 'add' },
-    });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('app-error-banner')).toBeNull();
   });
 
   it('walks through configuring the recommendations once a connection is ready', () => {

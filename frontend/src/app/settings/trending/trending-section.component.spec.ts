@@ -113,17 +113,6 @@ describe('TrendingSectionComponent', () => {
     expect(element.querySelector('#trending-toggle')).not.toBeNull();
   });
 
-  it('shows no banner for a failure scoped to another action', () => {
-    const fixture = mount();
-    failure.set({
-      failure: { kind: 'provider', detail: 'Nope.', fieldErrors: [] },
-      scope: { action: 'add' },
-    });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('app-error-banner')).toBeNull();
-  });
-
   it('loads the connections on construction', () => {
     mount();
     expect(load).toHaveBeenCalledTimes(1);

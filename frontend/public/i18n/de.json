@@ -352,7 +352,6 @@
     "forYou": {
       "title": "Für dich",
       "needsConnection": "Für dich braucht eine KI-Verbindung mit gewähltem Modell.",
-      "setUpAi": "KI einrichten",
       "guide": {
         "title": "Empfehlungen einstellen",
         "step1": "Das sind die Einstellungen oben. Sie erscheinen, weil die aktive KI-Verbindung bereit ist und ein Modell gewählt ist.",
@@ -615,7 +614,8 @@
         "purgeConfirm": "Alle Empfehlungen leeren?",
         "purgeConfirmAction": "Leeren",
         "purged": "Empfehlungen geleert."
-      }
+      },
+      "setUp": "KI einrichten"
     },
     "social": {
       "title": "Soziale Medien",

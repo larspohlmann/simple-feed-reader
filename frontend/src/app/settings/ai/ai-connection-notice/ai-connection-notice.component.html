@@ -1,0 +1,8 @@
+@if (loadFailure(); as message) {
+  <app-error-banner [message]="message" />
+} @else if (needs() && ai.loaded()) {
+  <p class="needs-connection">
+    {{ needs() }}
+    <a routerLink="/settings/ai">{{ 'settings.ai.setUp' | transloco }}</a>
+  </p>
+}

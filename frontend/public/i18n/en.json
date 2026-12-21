@@ -352,7 +352,6 @@
     "forYou": {
       "title": "For You",
       "needsConnection": "For You needs an AI connection with a chosen model.",
-      "setUpAi": "Set up AI",
       "guide": {
         "title": "Configure the recommendations",
         "step1": "These are the settings above. They are shown because the active AI connection is ready and has a model chosen.",
@@ -615,7 +614,8 @@
         "purgeConfirm": "Clear all recommendations?",
         "purgeConfirmAction": "Clear",
         "purged": "Recommendations cleared."
-      }
+      },
+      "setUp": "Set up AI"
     },
     "social": {
       "title": "Social Media",

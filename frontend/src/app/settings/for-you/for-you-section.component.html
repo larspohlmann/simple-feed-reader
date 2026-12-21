@@ -14,12 +14,7 @@
         </ol>
       </app-disclosure>
     </app-settings-group>
-  } @else if (loadFailure(); as message) {
-    <app-error-banner [message]="message" />
-  } @else if (ai.loaded()) {
-    <p class="for-you-needs-connection">
-      {{ 'settings.forYou.needsConnection' | transloco }}
-      <a routerLink="/settings/ai">{{ 'settings.forYou.setUpAi' | transloco }}</a>
-    </p>
+  } @else {
+    <app-ai-connection-notice [needs]="'settings.forYou.needsConnection' | transloco" />
   }
 </app-settings-stack>
