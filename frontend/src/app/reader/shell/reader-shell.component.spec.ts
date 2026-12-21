@@ -3170,6 +3170,51 @@ describe('ReaderShellComponent', () => {
     });
   });
 
+  describe('the way back to the article a search started from', () => {
+    const BACK = '.list-header [aria-label="Back to article"]';
+
+    async function searchWith(params: string): Promise<ComponentFixture<ReaderShellComponent>> {
+      const fixture = boot();
+      qp.next(convertToParamMap(Object.fromEntries(new URLSearchParams(params))));
+      await TestBed.inject(Router).navigateByUrl(`/?${params}`);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('is offered, and a click reopens the article', async () => {
+      const fixture = await searchWith('q=angular&fromEntry=12-title');
+      const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      (fixture.nativeElement.querySelector(BACK) as HTMLButtonElement).click();
+
+      expect(nav).toHaveBeenCalledWith(
+        ['/'],
+        expect.objectContaining({
+          queryParams: { q: null, entry: '12-title', link: null, fromEntry: null, fromLink: null },
+        }),
+      );
+    });
+
+    it('is not offered on a search typed on its own', async () => {
+      const fixture = await searchWith('q=angular');
+
+      expect(fixture.nativeElement.querySelector(BACK)).toBeNull();
+    });
+
+    it('follows the button that shows a hidden sidebar', async () => {
+      const fixture = await searchWith('q=angular&fromEntry=12-title');
+      TestBed.inject(SidebarVisibilityService).hide();
+      fixture.detectChanges();
+
+      const labels = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.list-header [aria-label="Show sidebar"], ' + BACK,
+        ),
+      ).map((button) => button.getAttribute('aria-label'));
+      expect(labels).toEqual(['Show sidebar', 'Back to article']);
+    });
+  });
+
   it(
     'shows no count for a search that is loading, even though entries() still ' +
       'holds the PREVIOUS list rows (#254 stale-list regression, fix round 2)',
