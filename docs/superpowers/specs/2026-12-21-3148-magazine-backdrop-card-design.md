@@ -38,9 +38,10 @@ anchored a little above its middle, where faces usually are.
 
 **Readability.** The scrim belongs to the text block, not to the card: it is as tall as the text plus a fade above it, so a
 longer headline gets a taller scrim. At the top line of text the ink is at least 82% opaque, 97% at the foot. All text and
-icons are white or near-white in every theme and mode; tags are a translucent white pill. An active action (liked,
-favourite, kept, read) stays distinct by its filled icon. New tokens hold the ink per theme and the text colours, beside
-`--media-scrim`.
+icons are white or near-white in every theme and mode; tags are a translucent pill of the text colour (12%, 24% hovered).
+An active action (liked, favourite, kept, read) takes a light tint of the theme's accent, because the read tick has no
+filled icon. New tokens beside `--media-scrim` hold the ink per theme (`--photo-ink`) and the text colour
+(`--on-photo-ink`), which dims half as fast as the pictures so that the text stays readable at every brightness step.
 
 **Without the image.** The card's own background is the ink, so the text is readable before the image arrives. If
 the image fails, the card shrinks to its text on ink.
@@ -60,8 +61,8 @@ never written into a template and is not on the demotion ladder.
 
 **Image size and speed.** One `<img>`, lazy, through `RenditionsDirective` like the other blocks. Because the crop
 follows the card's height, the `sizes` value is the width the uncropped picture is drawn at (up to 2.5 times the card for a 2:1
-picture on a phone), so the browser picks a sharp file from those the feed offers. An entry without renditions loads
-the same file as today.
+picture on a phone), in three steps: 4:5 card, 3:2 card, full column. So the browser picks a sharp file from those the
+feed offers. An entry without renditions loads the same file as today.
 
 ## Framework check
 
