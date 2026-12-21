@@ -4,7 +4,7 @@ import { blockHeight } from './magazine-block-height';
 import { FEATURED_PAGE_HEIGHT_CAP, seed } from './magazine-page';
 import { fits } from './magazine-slot-fit';
 
-const FEATURE_KINDS: readonly MagazineBlock['kind'][] = ['hero', 'backdrop'];
+const FEATURE_KINDS = ['hero', 'backdrop'] as const;
 const TALL_KINDS: readonly MagazineBlock['kind'][] = [...FEATURE_KINDS, ...SHARE_KINDS];
 
 /** Blocks from one card of `kinds` to the next; the seed adds one on some pages. */
@@ -26,7 +26,7 @@ export interface FeaturePage {
 }
 
 interface Feature {
-  readonly kind: 'hero' | 'backdrop';
+  readonly kind: (typeof FEATURE_KINDS)[number];
   readonly position: number;
 }
 
@@ -41,16 +41,14 @@ function findFeature(page: FeaturePage): Feature | null {
   const backdropDue = isDue(page, BACKDROP_SPACING);
   const heroSlot = page.kinds.indexOf('hero');
   if (heroSlot !== -1) {
-    return backdropDue && fillsBackdrop(page.cards[heroSlot])
-      ? { kind: 'backdrop', position: heroSlot }
-      : null;
+    const isPromoted = backdropDue && fillsBackdrop(page.cards[heroSlot]);
+    return isPromoted ? { kind: 'backdrop', position: heroSlot } : null;
   }
-  return (
-    (backdropDue ? pickFeature(page, 'backdrop', fillsBackdrop) : null) ??
-    (isDue(page, LARGE_CARD_SPACING)
-      ? pickFeature(page, 'hero', ({ entry }) => fits('hero', entry))
-      : null)
-  );
+
+  const backdrop = backdropDue ? pickFeature(page, 'backdrop', fillsBackdrop) : null;
+  if (backdrop) return backdrop;
+  if (!isDue(page, LARGE_CARD_SPACING)) return null;
+  return pickFeature(page, 'hero', ({ entry }) => fits('hero', entry));
 }
 
 function isDue({ page, before }: FeaturePage, { kinds, every, salt }: Spacing): boolean {
