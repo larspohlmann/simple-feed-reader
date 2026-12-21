@@ -66,7 +66,8 @@ describe('PreferencesSectionComponent', () => {
     expect(element.querySelector('#trending-toggle')).toBeNull();
     expect(element.querySelector('#reading-focus-toggle')).toBeNull();
     expect(element.querySelector('#sidebar-counts-toggle')).toBeNull();
-    expect(element.querySelector('app-sharing-settings')).not.toBeNull();
+    expect(element.querySelector('app-sharing-section')).toBeNull();
+    expect(element.querySelector('#sharing-toggle')).toBeNull();
   });
 
   it('shows no banner while the language write has not failed', () => {

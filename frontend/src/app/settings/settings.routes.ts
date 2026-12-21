@@ -171,6 +171,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'sharing',
+        title: sectionLabelKey('sharing'),
+        loadComponent: () =>
+          import('./sharing/sharing-section.component').then(
+            (module) => module.SharingSectionComponent,
+          ),
+      },
+      {
         path: 'statistics',
         title: sectionLabelKey('statistics'),
         loadComponent: () =>

@@ -72,6 +72,13 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('MutedTermsSectionComponent');
   });
 
+  it('loads the Sharing page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'sharing')!;
+    const loaded = await (route.loadComponent as () => Promise<unknown>)();
+
+    expect((loaded as { name: string }).name).toBe('SharingSectionComponent');
+  });
+
   it('loads the Saved searches page on its own path', async () => {
     const route = sections.find((candidate) => candidate.path === 'saved-searches')!;
     const loaded = await (route.loadComponent as () => Promise<unknown>)();

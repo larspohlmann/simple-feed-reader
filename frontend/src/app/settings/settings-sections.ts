@@ -74,6 +74,7 @@ export const SETTINGS_SECTIONS = [
   },
   { path: 'offline', icon: 'cloud_off', labelKey: 'settings.offline.title', group: 'configure' },
   { path: 'social', icon: 'forum', labelKey: 'settings.social.title', group: 'configure' },
+  { path: 'sharing', icon: 'share', labelKey: 'settings.sharing', group: 'configure' },
   { path: 'email', icon: 'mail', labelKey: 'settings.email.title', group: 'configure' },
   {
     path: 'saved-searches',
