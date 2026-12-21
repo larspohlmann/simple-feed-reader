@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { ToastService } from '../../shared/toast/toast.service';
 import { A_READER_TOKEN, anEntry } from '../../../testing/entry-testing';
+import { ReaderContentService } from '../article/content/reader-content.service';
 import { entryPageKey, linkPageKey } from '../article/reading/article-page-key';
 import { RelatedTrail, TrailStop } from '../article/related-articles/related-trail';
 import { LabelsStore } from '../labels/labels.store';
@@ -43,6 +44,7 @@ describe('PageArticleSwap', () => {
   let saved: Subject<{ entryId: number }>;
   let held: Subject<number>;
   let savePage: jest.Mock;
+  let handToEntry: jest.Mock;
   let swap: PageArticleSwap;
 
   beforeEach(() => {
@@ -55,6 +57,7 @@ describe('PageArticleSwap', () => {
     saved = new Subject();
     held = new Subject();
     savePage = jest.fn(() => saved);
+    handToEntry = jest.fn(() => of(undefined));
     TestBed.configureTestingModule({
       providers: [
         PageArticleSwap,
@@ -63,6 +66,7 @@ describe('PageArticleSwap', () => {
           provide: RelatedTrail,
           useValue: { chain, depth: () => chain().length - 1, replaceTop, closeLinkAt },
         },
+        { provide: ReaderContentService, useValue: { handToEntry } },
         { provide: ReaderRouteState, useValue: { openEntryId, holdEntry: () => held } },
         { provide: SubscriptionsStore, useValue: { reloadQuietly } },
         { provide: LabelsStore, useValue: { reload: reloadLabels } },
@@ -138,6 +142,24 @@ describe('PageArticleSwap', () => {
       expect(reloadLabels).toHaveBeenCalledTimes(1);
       expect(announceKept).toHaveBeenCalledWith(12);
       expect(swap.saving()).toBeNull();
+    });
+
+    it('waits for the page’s text before showing the saved article', () => {
+      const handed = new Subject<void>();
+      handToEntry.mockReturnValue(handed);
+
+      swap.save(LINK, 'kept');
+      saved.next({ entryId: 12 });
+      held.next(12);
+
+      expect(handToEntry).toHaveBeenCalledWith(LINK, 12);
+      expect(replaceTop).not.toHaveBeenCalled();
+      expect(swap.saving()).not.toBeNull();
+
+      handed.next();
+      handed.complete();
+
+      expect(replaceTop).toHaveBeenCalledWith(ARTICLE);
     });
 
     it('has no offline copy fetched of a mere favourite', () => {

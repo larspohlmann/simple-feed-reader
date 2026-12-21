@@ -1,5 +1,15 @@
 import { Injectable, inject } from '@angular/core';
-import { MonoTypeOperatorFunction, Observable, from, of, switchMap, tap, timeout } from 'rxjs';
+import {
+  MonoTypeOperatorFunction,
+  Observable,
+  catchError,
+  from,
+  map,
+  of,
+  switchMap,
+  tap,
+  timeout,
+} from 'rxjs';
 import { ReaderApi } from '../../reader-api';
 import { ReaderCacheService, ReaderTarget, readerCacheKey } from './reader-cache.service';
 import { ReaderArticle, ReaderContent } from '../../models';
@@ -42,6 +52,15 @@ export class ReaderContentService {
     );
   }
 
+  /** Gives the entry saved from a link page that page's text unless it has one; never waits past the cache bound. */
+  handToEntry(target: SignedUrl, entryId: number): Observable<void> {
+    return from(this.copyToEntry(target, entryId)).pipe(
+      timeout({ first: ReaderContentService.CACHE_WAIT_MS, with: () => of(undefined) }),
+      catchError(() => of(undefined)),
+      map(() => undefined),
+    );
+  }
+
   /** The summary kept for a link page this session, newer than any copy of the page loaded before it. */
   findKeptSummary(url: string): SavedSummary | null {
     return this.keptSummaries().get(url) ?? null;
@@ -57,6 +76,13 @@ export class ReaderContentService {
     if (cached) await this.cache.put(key, { ...cached, aiSummary: summary });
     if (this.identity.userId() !== userId) return;
     await this.offlineReading.keepLinkSummary(target.url, summary);
+  }
+
+  private async copyToEntry(target: SignedUrl, entryId: number): Promise<void> {
+    const userId = this.identity.userId();
+    const [page, own] = await Promise.all([this.findLocal(target), this.findLocal(entryId)]);
+    if (!page || own || this.identity.userId() !== userId) return;
+    await this.cache.put(entryId, page);
   }
 
   /** The stored Kept copy, else the cached one; both are asked at once, under one wait bound (#814). */
