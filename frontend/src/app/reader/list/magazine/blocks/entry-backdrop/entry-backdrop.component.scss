@@ -8,6 +8,9 @@
 }
 
 .backdrop {
+  /* Kept here because `.body` cannot mix `--accent` from itself: that is a cycle. */
+  --theme-accent: var(--accent);
+
   position: relative;
   isolation: isolate;
   display: flex;
@@ -60,9 +63,11 @@
   --text-primary: var(--on-photo-ink);
   --text-secondary: var(--on-photo-ink);
   --text-muted: var(--on-photo-ink);
-  --accent: var(--on-photo-ink);
+  --accent: color-mix(in srgb, var(--theme-accent) 45%, var(--on-photo-ink));
+  --focus-ring: 1px solid color-mix(in srgb, var(--on-photo-ink) 60%, transparent);
   --border-strong: color-mix(in srgb, var(--on-photo-ink) 24%, transparent);
   --glyph-tint: var(--on-photo-ink);
+  --user-colour-brightness: 1;
   --surface-1: transparent;
   --border: color-mix(in srgb, var(--on-photo-ink) 12%, transparent);
 

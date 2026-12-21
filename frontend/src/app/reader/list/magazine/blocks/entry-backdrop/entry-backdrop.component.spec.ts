@@ -107,12 +107,12 @@ describe('EntryBackdropComponent', () => {
     [
       'its declared shape',
       { imageWidth: 800, imageHeight: 400 },
-      '(max-width: 728px) calc((100vw - 24px) * 2.5), 907px',
+      '(max-width: 520px) calc((100vw - 24px) * 2.5), (max-width: 728px) calc((100vw - 24px) * 1.34), 907px',
     ],
     [
       '3:2 when the shape is unknown',
       { imageWidth: null, imageHeight: null },
-      '(max-width: 728px) calc((100vw - 24px) * 1.88), 680px',
+      '(max-width: 520px) calc((100vw - 24px) * 1.88), (max-width: 728px) calc(100vw - 24px), 680px',
     ],
   ])('sizes the renditions by %s', (_shape, dimensions, sizes) => {
     const element = mount(entry({ imageRenditions: renditions, ...dimensions }))
@@ -141,6 +141,16 @@ describe('EntryBackdropComponent', () => {
 
   it('clips without becoming a scroll container, so a long headline grows the card', () => {
     expect(declarationsMatching(compiledScss(), '.backdrop')[0]['overflow']).toBe('clip');
+  });
+
+  it('draws the focus ring of its controls in the text colour, not the theme accent', () => {
+    expect(declarationsMatching(compiledScss(), '.body')[0]['--focus-ring']).toBe(
+      '1px solid color-mix(in srgb, var(--on-photo-ink) 60%, transparent)',
+    );
+  });
+
+  it('leaves tag glyphs to the text colour, which already dims with the step', () => {
+    expect(declarationsMatching(compiledScss(), '.body')[0]['--user-colour-brightness']).toBe('1');
   });
 
   it('blurs nothing behind the text', () => {

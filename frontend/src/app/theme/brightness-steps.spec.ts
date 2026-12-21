@@ -358,7 +358,9 @@ it('emits the network brand marks unscaled outside the steps', () => {
 
 describe('text on the photo ink', () => {
   const SCRIM_AT_FIRST_LINE = 0.82;
+  const SCRIM_AT_FOOT = 0.97;
   const READABLE_CONTRAST = 4.5;
+  const VISIBLE_CONTRAST = 3;
 
   const channels = (value: string): number[] => (value.match(/[\d.]+/g) ?? []).map(Number);
   const mix = (top: number[], alpha: number, bottom: number[]): Rgb =>
@@ -378,6 +380,14 @@ describe('text on the photo ink', () => {
     const fill = declarationsMatching(backdropCard, '.body')[0][token];
     const share = /^color-mix\(in srgb, var\(--on-photo-ink\) (\d+)%, transparent\)$/.exec(fill);
     if (!share) throw new Error(`${token} is not a share of the text colour: ${fill}`);
+    return Number(share[1]) / 100;
+  };
+
+  const accentShare = (): number => {
+    const tint = declarationsMatching(backdropCard, '.body')[0]['--accent'];
+    const share =
+      /^color-mix\(in srgb, var\(--theme-accent\) (\d+)%, var\(--on-photo-ink\)\)$/.exec(tint);
+    if (!share) throw new Error(`--accent is not a tint of the theme accent: ${tint}`);
     return Number(share[1]) / 100;
   };
 
@@ -401,21 +411,24 @@ describe('text on the photo ink', () => {
     return { color: [red, green, blue], alpha: dimmed ? alpha : alpha / 100 };
   };
 
-  it.each(cases)(
-    'stays readable over a white picture in $name $mode step $step',
-    ({ mode, step, blocks, inkSelector }) => {
-      const media = Number(
-        findBlock(blocks, mode, step)?.tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1,
-      );
-      const white = Array<number>(3).fill(255 * media);
-      const ink = channels(invariantToken(inkSelector, 'photo-ink'));
-      const backdrop = mix(ink, SCRIM_AT_FIRST_LINE, white);
-      const label = labelAt(blocks, mode, step);
-      const text = mix(label.color, label.alpha, backdrop);
+  const overWhitePicture = (
+    { mode, step, blocks, inkSelector }: (typeof cases)[number],
+    scrim: number,
+  ): Rgb => {
+    const media = Number(
+      findBlock(blocks, mode, step)?.tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1,
+    );
+    const white = Array<number>(3).fill(255 * media);
+    return mix(channels(invariantToken(inkSelector, 'photo-ink')), scrim, white);
+  };
 
-      expect(contrastBetween(text, backdrop)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
-    },
-  );
+  it.each(cases)('stays readable over a white picture in $name $mode step $step', (testCase) => {
+    const backdrop = overWhitePicture(testCase, SCRIM_AT_FIRST_LINE);
+    const label = labelAt(testCase.blocks, testCase.mode, testCase.step);
+    const text = mix(label.color, label.alpha, backdrop);
+
+    expect(contrastBetween(text, backdrop)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
+  });
 
   it.each(cases)(
     'stays readable on a resting pill in $name $mode step $step',
@@ -428,4 +441,16 @@ describe('text on the photo ink', () => {
       expect(contrastBetween(text, pill)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
     },
   );
+
+  it.each(cases)('keeps an active toggle visible in $name $mode step $step', (testCase) => {
+    const { blocks, mode, step } = testCase;
+    const themeAccent = findBlock(blocks, mode, step)?.tokens['accent'];
+    if (!themeAccent) throw new Error(`No accent for ${mode} step ${step}`);
+    const backdrop = overWhitePicture(testCase, SCRIM_AT_FOOT);
+    const label = labelAt(blocks, mode, step);
+    const untinted = mix(label.color, label.alpha, backdrop);
+    const tint = mix(rgb(themeAccent), accentShare(), untinted);
+
+    expect(contrastBetween(tint, backdrop)).toBeGreaterThanOrEqual(VISIBLE_CONTRAST);
+  });
 });
