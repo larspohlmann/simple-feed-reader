@@ -90,6 +90,7 @@
   --read-heading-weight: 650;
   --app-name-weight: 700;
   --app-name-size: 1.2em;
+  --photo-ink: rgb(30 25 21);
 }
 
 @include brightness.theme-steps('light', graphite.$light);
@@ -183,7 +184,11 @@
   --media-scrim: rgb(0 0 0 / 55%);
   --lightbox-scrim: rgb(0 0 0 / 92%);
   --media-scrim-strong: rgb(0 0 0 / 80%);
+  --photo-ink: rgb(21 28 27);
   --on-media-scrim: rgb(255 255 255 / 92%);
+  --on-photo-ink: rgb(255 255 255 / 92%);
+  --on-photo-accent: color-mix(in srgb, var(--accent) 45%, var(--on-photo-ink));
+  --on-photo-focus-ring: 1px solid color-mix(in srgb, var(--on-photo-ink) 60%, transparent);
 
   /* Row density, two named steps: every list/rail/picker row derives its
      padding from one, keeping the picker and reader's lists in sync (#126).
@@ -413,5 +418,6 @@
 @media (pointer: coarse) and (forced-colors: none) {
   :root {
     --focus-ring: none;
+    --on-photo-focus-ring: none;
   }
 }

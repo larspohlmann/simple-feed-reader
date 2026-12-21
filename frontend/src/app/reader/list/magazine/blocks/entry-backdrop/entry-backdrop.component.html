@@ -1,0 +1,26 @@
+<article class="backdrop" [class.imageless]="!showImage()" [appOpensEntry]="entry()">
+  @if (showImage()) {
+    <img
+      class="img"
+      [src]="image()!.url"
+      #renditions="appRenditions"
+      [appRenditions]="entry().imageRenditions"
+      [renditionSizes]="renditionSizes()"
+      [attr.width]="image()!.width"
+      [attr.height]="image()!.height"
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerpolicy="no-referrer"
+      (error)="renditions.fallBackToSrc() || imgError.set(true)"
+    />
+  }
+  <div class="body">
+    <app-entry-kicker-line [entry]="entry()" />
+    @if (headline()) {
+      <h3 class="title"><app-social-text [text]="headline()" /></h3>
+    }
+    <app-entry-meta [entry]="entry()" [tags]="tags()" />
+    <app-more-sources [entry]="entry()" />
+  </div>
+</article>

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { BRIGHTNESS_MAX, BRIGHTNESS_MIN } from './brightness';
-import { compileScssFile, cssRules } from './sass-testing';
+import { compileScssFile, cssRules, declarationsMatching } from './sass-testing';
 
 type Palette = Record<string, string>;
 type Rgb = [number, number, number];
@@ -155,12 +155,12 @@ const linear = (channel: number): number => {
 };
 const luminance = ([red, green, blue]: Rgb): number =>
   0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-const contrast = (foreground: string, background: string): number => {
-  const [high, low] = [luminance(rgb(foreground)), luminance(rgb(background))].sort(
-    (x, y) => y - x,
-  );
+const contrastBetween = (foreground: Rgb, background: Rgb): number => {
+  const [high, low] = [luminance(foreground), luminance(background)].sort((x, y) => y - x);
   return (high + 0.05) / (low + 0.05);
 };
+const contrast = (foreground: string, background: string): number =>
+  contrastBetween(rgb(foreground), rgb(background));
 const weakest = (token: string, palette: Palette): number =>
   Math.min(...SURFACES.map((surface) => contrast(palette[token], palette[surface])));
 
@@ -186,7 +186,9 @@ describe.each(['light', 'dark'] as const)('%s brightness steps', (theme) => {
 
   it.each(STEPS[theme])('step %i redefines every colour token and nothing else', (step) => {
     const mediaToken =
-      step < 0 ? ['media-brightness', 'on-media-scrim', 'user-colour-brightness'] : [];
+      step < 0
+        ? ['media-brightness', 'on-media-scrim', 'on-photo-ink', 'user-colour-brightness']
+        : [];
     expect(Object.keys(paletteAt(theme, step)).sort()).toEqual(
       [...SCALED, ...BRAND_MARKS, 'rim-light', ...mediaToken].sort(),
     );
@@ -352,4 +354,114 @@ it('emits the network brand marks unscaled outside the steps', () => {
     (block) => block.selector === ':root' && 'brand-bluesky' in block.tokens,
   );
   for (const token of BRAND_MARKS) expect(invariant?.tokens[token]).toBe(BRAND_MARKS_TODAY[token]);
+});
+
+describe('text on the photo ink', () => {
+  const READABLE_CONTRAST = 4.5;
+  const VISIBLE_CONTRAST = 3;
+
+  const channels = (value: string): number[] => (value.match(/[\d.]+/g) ?? []).map(Number);
+  const mix = (top: number[], alpha: number, bottom: number[]): Rgb =>
+    [0, 1, 2].map((index) => top[index] * alpha + bottom[index] * (1 - alpha)) as Rgb;
+  const invariantToken = (selector: string, token: string): string => {
+    const block = ALL_BLOCKS.find(
+      (candidate) => candidate.selector === selector && token in candidate.tokens,
+    );
+    if (!block) throw new Error(`No ${token} in ${selector}`);
+    return block.tokens[token];
+  };
+
+  const backdropCard = compileScssFile(
+    join(__dirname, '../reader/list/magazine/blocks/entry-backdrop/entry-backdrop.component.scss'),
+  );
+  const mixedShare = (value: string, pattern: RegExp): number => {
+    const share = pattern.exec(value);
+    if (!share) throw new Error(`Not the expected mix: ${value}`);
+    return Number(share[1]) / 100;
+  };
+  const pillFillShare = mixedShare(
+    declarationsMatching(backdropCard, '.body')[0]['--border'],
+    /^color-mix\(in srgb, var\(--on-photo-ink\) (\d+)%, transparent\)$/,
+  );
+  const accentShare = mixedShare(
+    invariantToken(':root', 'on-photo-accent'),
+    /^color-mix\(in srgb, var\(--accent\) (\d+)%, var\(--on-photo-ink\)\)$/,
+  );
+
+  const scrim = declarationsMatching(backdropCard, '.body::before')[0];
+  const scrimStops = Array.from(
+    scrim['background'].matchAll(
+      /color-mix\(in srgb, var\(--photo-ink\) (\d+)%, transparent\) ([\d.]+(?:rem|%)?)/g,
+    ),
+    ([, share, offset]) => ({ opacity: Number(share) / 100, offset }),
+  );
+  const [firstLineStop, footStop] = scrimStops.slice(-2);
+
+  it('reaches the first line of text at its first-line opacity, and the foot at its last', () => {
+    expect(scrim['inset']).toBe(`-${firstLineStop.offset} 0 0`);
+    expect(footStop.offset).toBe('100%');
+  });
+
+  const themes = [
+    { name: 'graphite', blocks: BLOCKS, inkSelector: ':root' },
+    { name: 'classic', blocks: CLASSIC_BLOCKS, inkSelector: ':root[data-theme-name=classic]' },
+  ];
+  const cases = themes.flatMap(({ name, blocks, inkSelector }) =>
+    (['light', 'dark'] as const).flatMap((mode) =>
+      [0, ...STEPS[mode]].map((step) => ({ name, mode, step, blocks, inkSelector })),
+    ),
+  );
+
+  const labelAt = (
+    blocks: Block[],
+    mode: Theme,
+    step: number,
+  ): { color: number[]; alpha: number } => {
+    const dimmed = findBlock(blocks, mode, step)?.tokens['on-photo-ink'];
+    const [red, green, blue, alpha] = channels(dimmed ?? invariantToken(':root', 'on-photo-ink'));
+    return { color: [red, green, blue], alpha: dimmed ? alpha : alpha / 100 };
+  };
+
+  const overWhitePicture = (
+    { mode, step, blocks, inkSelector }: (typeof cases)[number],
+    scrimOpacity: number,
+  ): Rgb => {
+    const media = Number(
+      findBlock(blocks, mode, step)?.tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1,
+    );
+    const white = Array<number>(3).fill(255 * media);
+    return mix(channels(invariantToken(inkSelector, 'photo-ink')), scrimOpacity, white);
+  };
+
+  it.each(cases)('stays readable over a white picture in $name $mode step $step', (testCase) => {
+    const backdrop = overWhitePicture(testCase, firstLineStop.opacity);
+    const label = labelAt(testCase.blocks, testCase.mode, testCase.step);
+    const text = mix(label.color, label.alpha, backdrop);
+
+    expect(contrastBetween(text, backdrop)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
+  });
+
+  it.each(cases)(
+    'stays readable on a resting pill in $name $mode step $step',
+    ({ mode, step, blocks, inkSelector }) => {
+      const label = labelAt(blocks, mode, step);
+      const ink = channels(invariantToken(inkSelector, 'photo-ink'));
+      const pill = mix(label.color, label.alpha * pillFillShare, ink);
+      const text = mix(label.color, label.alpha, pill);
+
+      expect(contrastBetween(text, pill)).toBeGreaterThanOrEqual(READABLE_CONTRAST);
+    },
+  );
+
+  it.each(cases)('keeps an active toggle visible in $name $mode step $step', (testCase) => {
+    const { blocks, mode, step } = testCase;
+    const themeAccent = findBlock(blocks, mode, step)?.tokens['accent'];
+    if (!themeAccent) throw new Error(`No accent for ${mode} step ${step}`);
+    const backdrop = overWhitePicture(testCase, footStop.opacity);
+    const label = labelAt(blocks, mode, step);
+    const untinted = mix(label.color, label.alpha, backdrop);
+    const tint = mix(rgb(themeAccent), accentShare, untinted);
+
+    expect(contrastBetween(tint, backdrop)).toBeGreaterThanOrEqual(VISIBLE_CONTRAST);
+  });
 });

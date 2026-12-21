@@ -30,23 +30,27 @@ describe('TagGlyphComponent', () => {
   it('renders the tinted glyph when a name is given', async () => {
     const fixture = await mount();
     fixture.componentInstance.name.set('public');
-    fixture.componentInstance.color.set('#c08a3e');
+    fixture.componentInstance.color.set('#123456');
     fixture.detectChanges();
 
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelector('.material-symbols-outlined')?.textContent?.trim()).toBe('public');
     expect(element.querySelector('.dot')).toBeNull();
-    expect((element.querySelector('app-icon') as HTMLElement).style.color).toBeTruthy();
+    expect((element.querySelector('app-icon') as HTMLElement).style.color).toBe(
+      'var(--glyph-tint, #123456)',
+    );
   });
 
   it('falls back to the colour dot when no name is given', async () => {
     const fixture = await mount();
-    fixture.componentInstance.color.set('#c08a3e');
+    fixture.componentInstance.color.set('#123456');
     fixture.detectChanges();
 
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelector('.material-symbols-outlined')).toBeNull();
-    expect((element.querySelector('.dot') as HTMLElement).style.background).toBeTruthy();
+    expect((element.querySelector('.dot') as HTMLElement).style.background).toBe(
+      'var(--glyph-tint, #123456)',
+    );
   });
 
   it('falls back to the muted colour when no colour is given', async () => {
@@ -55,7 +59,7 @@ describe('TagGlyphComponent', () => {
     fixture.detectChanges();
 
     const icon = fixture.nativeElement.querySelector('app-icon') as HTMLElement;
-    expect(icon.style.color).toBe('var(--text-muted)');
+    expect(icon.style.color).toBe('var(--glyph-tint, var(--text-muted))');
   });
 
   it('renders the dot even when both name and colour are absent', async () => {

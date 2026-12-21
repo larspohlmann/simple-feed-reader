@@ -269,12 +269,27 @@ app-story-title {
     padding: var(--space-5) var(--band-reach) 0;
   }
 
+  &:has(app-entry-backdrop) > .row-slot-inner {
+    border-top: 0;
+    padding-top: 0;
+  }
+
   /* Neither is overflowing content, so the track's collapse alone leaves them as a band. */
   &.leaving.collapsed > .row-slot-inner {
     margin-top: 0;
     border-top-width: 0;
     padding-top: 0;
   }
+}
+
+/* A backdrop divides the airy sheet on its own, so no rule touches it (#3148). `.collapsed`, not `.leaving`:
+   the rule returns in the layout the glide covers. */
+.rows.magazine.airy
+  > .magazine-slot:not(.collapsed):has(app-entry-backdrop)
+  + .magazine-slot:not(:has(app-story-title))
+  > .row-slot-inner {
+  border-top: 0;
+  padding-top: 0;
 }
 
 /* The outlet's own wrapper. Outside a magazine layout it is a plain block and

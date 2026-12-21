@@ -409,6 +409,8 @@ any one component's stylesheet.
 
 `--media-scrim` / `--on-media-scrim` (`theme/tokens.scss`) are the background and text colour of a label laid over a picture, whose colours are the picture's, not the theme's: the Short badge and the reader's play glyph.
 
+`--photo-ink` / `--on-photo-ink` are the ink and the text colour of a magazine card whose picture fills it (Backdrop, §5). The ink is near-black, one tone per theme. Dimming steps scale `--on-photo-ink` half as fast as `--on-media-scrim`, because the text has to keep 4.5:1 over a pure white picture at every step (`e2e/magazine-backdrop.spec.ts`). `--on-photo-accent` and `--on-photo-focus-ring` are its accent tint and focus ring; the ring is `none` on a coarse pointer too.
+
 `--lightbox-scrim` (`rgb(0 0 0 / 92%)`) is the image lightbox's backdrop: near-black in every theme, with the page faintly visible behind it.
 
 ### Lightbox (#2710)
@@ -451,7 +453,7 @@ picture outshines the dimmed text. One guarded rule in `styles/_base.scss`
 applies it as a `filter` to `img`, `video` and `iframe`, and squared to `audio`,
 whose light native chrome must recede harder than a photo. Dimming steps scale
 `--on-media-scrim` by the same factor, so a label over a picture (Open in reader,
-the Short badge) dims with it (#2622). Dimming steps also
+the Short badge) dims with it (#2622), and `--on-photo-ink` half as fast (#3148). Dimming steps also
 emit `--user-colour-brightness` (8 % per step, both themes) for any element
 carrying `.user-colour` (an inline colour the palette cannot reach, e.g. a tag
 glyph). To retune, edit the rate constants and `$ranges`
@@ -723,6 +725,9 @@ far smaller than a glyph and lists mix the two freely. Owning the footprint here
 is what lets every consumer drop the fixed-width slot it used to need to keep tag
 names on one left edge. Callers highlighting a selected row pass the highlight
 colour in `color` (`'currentColor'`, say) — both branches honour it.
+
+A surface that sets `--glyph-tint` overrides `color` for every glyph and dot on it: the Backdrop card (§5) does, as a
+tag's own colour is unreadable over a picture.
 
 **Not for:** a surface that wants the dot **and** the glyph side by side. That is
 a different design, and no surface here asks for it — every caller takes the
@@ -2698,7 +2703,7 @@ styles too" — it fails the whole run with a `CssSyntaxError` per file. The
 ## 5. Magazine blocks
 
 The reader's magazine list (`frontend/src/app/reader/list/magazine/`) plans entries
-onto eleven single-entry block types and a source digest, introduced by #148 to replace a layout that had
+onto twelve single-entry block types and a source digest, introduced by #148 to replace a layout that had
 collapsed to two-thirds compact rows. `magazine-block.ts`'s `BLOCK_HEIGHT`
 holds the measured height each contributes to the planner's per-page budget;
 `magazine-slot-fit.ts`'s `fits()` decides whether a given entry may fill a
@@ -2708,6 +2713,7 @@ relative units for the budget, not a layout guarantee.
 | Block | Height | Image | Fills when |
 |---|---|---|---|
 | **Hero** | 463px | full-width, adaptive `aspect-ratio` from the persisted dimensions (fallback 16/9) | image ≥ 500px wide, or width unknown but `imageUrl` is persisted, and the cover is not portrait |
+| **Backdrop** (#3148) | 457px | fills the card, cropped, with the source line, headline, tags and actions over it on a `--photo-ink` scrim as tall as the text plus a 7rem fade; no summary. 4:5, and 3:2 from a 480px column; a long headline makes it taller. Boxed keeps the card's corners and a hairline rim; airy draws the picture square, as wide as the rules between blocks, with no rule above or below it. A failed picture leaves the text on plain ink | dealt, never planned (below): an entry whose picture is known to be ≥ 800px wide, not portrait and at most 2:1, with a headline of 1–90 characters; no post, share, community post, Short, story, thread or "Also in" line (`fillsBackdrop`) |
 | **Link** (#1502) | 463px | the shared link's card, under the title and dek; the card states every chrome block shares | a link share (`sharesLink`: `share` is `link`) with its card, or one still being completed — pinned, whatever its slot |
 | **Media** (#1522) | 463px | under the title and dek, with the card states every chrome block shares (a post's text clamps at 6 lines), the shared media uncropped and centred in its card: one item at its own aspect ratio, height-capped by `--media-share-max-h`; 2–4 in a 16:9 grid; a video plays inline through hls.js. A YouTube Short's cover is cropped to the picture's `imageAspectRatio`; its play button loads the allow-listed nocookie player in place, which goes back to the cover when an entry opens, the card scrolls away or the block is destroyed (`media-pause`) | a media share (`sharesMedia`: `share` is `media`) with at least one image or video — pinned like Link, whatever its slot |
 | **Thread** (#1668) | per entry (`threadHeight`) | the root and its replies on `<app-thread-line>`, counted `n/N`; the root keeps what its own share shows (a media or quote share's media through `<app-post-media>`, a quote's `<app-quoted-post layout="block">`, a link share's card or its placeholder), and each reply's media and card sit under that reply | an entry with its author's self-replies folded in (`sharesThread`: `thread` is not empty) — pinned ahead of Link |
@@ -2751,6 +2757,16 @@ family only one that fills a `split`. Wire services ship a miniature with every
 entry, so promoting those would turn the text family's pull-quotes into a wall of
 thumbs.
 
+**Large cards are dealt after the page is laid out** (#3148, `withFeature`). Templates alone gave a mixed list one hero
+or backdrop in about 30 blocks, because their one hero slot seldom meets a large picture. So an image-family page gives one entry a
+backdrop when the last one is 6–7 blocks back, or else a hero when the last large card is 4–5 back. A page that already has a hero gets no
+second large card; its hero can become the backdrop. An added card keeps clear of every hero, backdrop and share beside
+it, never takes the last slot, and may raise its page to `FEATURED_PAGE_HEIGHT_CAP` (1500) where other pages stop at 1100.
+It depends only on the page and the blocks before it, so the plan holds as more entries load. The backdrop is in no
+template and not on the demotion ladder.
+`fillsBackdrop` reads no field of `ENTRY_STATE_KEYS`: those arrive after the row, and the card would change shape
+under the reader.
+
 **Each image block states its rendered width as `sizes`.** An entry with a
 rendition ladder (`imageRenditions`, #1330) gets a `srcset` through
 `RenditionsDirective` (`reader/list/renditions.directive.ts`), and the browser
@@ -2760,6 +2776,7 @@ off the CSS above, and live in `reader/list/rendition-sizes.ts`; a block whose w
 | Block | `sizes` | Read from |
 |---|---|---|
 | Hero, Wide | `(max-width: 728px) calc(100vw - 24px), 680px` | a full-width image in the `--magazine-measure` column, inset `--space-3` (boxed) or `--space-5` (airy) a side |
+| Backdrop | `backdropSizes(ratio)`, by the picture's own ratio; for a 3:2 picture: `(max-width: 520px) calc((100vw - 24px) * 1.88), (max-width: 728px) calc(100vw - 24px), 680px` | the width the uncropped picture is drawn at, as the crop follows the card's height: a 4:5 card up to 520px, a 3:2 card above |
 | Split | `(max-width: 728px) calc(38vw - 18px), 259px` | 38% of that card's content box |
 | Thumb, list row | `132px` | the 88×66 cover box, up to a 2:1 picture |
 

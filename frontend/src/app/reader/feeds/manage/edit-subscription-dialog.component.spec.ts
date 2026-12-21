@@ -147,7 +147,7 @@ describe('EditSubscriptionDialogComponent', () => {
   it('colours a tag icon with the tag colour', () => {
     const news = openList(mount()).find((option) => option.textContent!.includes('News'))!;
     const icon = news.querySelector('app-tag-glyph app-icon') as HTMLElement;
-    expect(icon.style.color).toBe('rgb(34, 197, 94)');
+    expect(icon.style.color).toBe('var(--glyph-tint, rgb(34, 197, 94))');
   });
 
   it('toggles a tag when its option is clicked', () => {

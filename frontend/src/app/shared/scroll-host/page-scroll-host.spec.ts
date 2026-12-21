@@ -63,6 +63,15 @@ describe('PageScrollHost', () => {
       expect(leadingHost().scrollTop).toBe(0);
     });
 
+    it('finds the same content position from within the spacer as from past it', () => {
+      const host = leadingHost();
+      page.top = 0;
+      expect(host.toContentY(2925)).toBe(2829);
+
+      page.top = 96;
+      expect(host.toContentY(2829)).toBe(2829);
+    });
+
     it('measures past its lead', () => {
       stubPageHeight(5000);
       expect(leadingHost().scrollHeight).toBe(4904);
