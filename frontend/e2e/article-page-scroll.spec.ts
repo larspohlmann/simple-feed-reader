@@ -6,6 +6,7 @@ import { presetLocalStorage } from './support/auth';
 import {
   entryDetailJson,
   entryWire,
+  linkedPageJson,
   oneFeedJson,
   readerFailedJson,
   stubOneFeedReader,
@@ -55,18 +56,10 @@ const ENTRIES = Array.from({ length: 40 }, (_, index) =>
   }),
 );
 
-const LINKED_PAGE = {
-  status: 'ok',
-  url: 'https://news.test/story',
+const LINKED_PAGE = linkedPageJson(aLinkCard().url, {
   title: 'The linked story',
-  byline: null,
-  siteName: 'news.test',
   contentHtml: TALL_BODY,
-  excerpt: null,
-  paywalled: false,
-  originalHero: null,
-  extractedAt: '2026-08-01T12:50:34+00:00',
-};
+});
 
 async function openReader(page: Page, layout: ReadingLayout): Promise<void> {
   await stubOneFeedReader(page, FEED_TITLE);

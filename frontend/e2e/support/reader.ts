@@ -52,7 +52,7 @@ export function linkedPageJson(
 /** Steps back from the page on top to the one it was opened from. */
 export async function goBackToArticle(page: Page): Promise<void> {
   await page
-    .locator('app-article-layer .bar')
+    .locator(':not(.page-covered) > :is(app-reader-view, app-link-reader) app-article-layer .bar')
     .getByRole('button', { name: 'Back to article', exact: true })
     .click();
 }
