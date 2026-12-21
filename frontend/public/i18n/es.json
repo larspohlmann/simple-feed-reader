@@ -204,8 +204,6 @@
       "weekdayFriday": "Viernes",
       "weekdaySaturday": "Sábado",
       "weekdaySunday": "Domingo",
-      "includedSearches": "Búsquedas guardadas incluidas",
-      "includedSearchesEmpty": "Aún no tienes búsquedas guardadas. Guarda una búsqueda para incluir sus resultados en el resumen.",
       "testMail": "Enviar un correo de prueba",
       "testMailDays": "Días que incluir",
       "testMailSend": "Enviar prueba",
@@ -214,7 +212,15 @@
       "testMailSent": "Correo de prueba enviado: revisa tu bandeja de entrada.",
       "testMailEmpty": "Ninguna entrada coincidió con tus búsquedas incluidas en ese periodo, así que no había nada que enviar.",
       "testMailRateLimited": "Demasiados correos de prueba en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
-      "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor."
+      "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor.",
+      "noSearchesIncluded": "No hay ninguna búsqueda guardada incluida, así que el resumen no tiene nada que enviar.",
+      "chooseSearches": "Elegir búsquedas guardadas"
+    },
+    "savedSearches": {
+      "title": "Búsquedas guardadas",
+      "caption": "Elige qué búsquedas guardadas incluye el resumen por correo.",
+      "openEmail": "Abrir los ajustes de Correo",
+      "empty": "Aún no tienes búsquedas guardadas. Guarda una búsqueda para incluir sus resultados en el resumen."
     },
     "offline": {
       "title": "Lectura sin conexión",

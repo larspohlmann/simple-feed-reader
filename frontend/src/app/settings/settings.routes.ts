@@ -116,6 +116,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'saved-searches',
+        title: sectionLabelKey('saved-searches'),
+        loadComponent: () =>
+          import('./saved-searches/saved-searches-section.component').then(
+            (module) => module.SavedSearchesSectionComponent,
+          ),
+      },
+      {
         path: 'account',
         title: sectionLabelKey('account'),
         loadComponent: () =>

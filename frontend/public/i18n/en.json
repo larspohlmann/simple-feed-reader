@@ -204,8 +204,6 @@
       "weekdayFriday": "Friday",
       "weekdaySaturday": "Saturday",
       "weekdaySunday": "Sunday",
-      "includedSearches": "Included saved searches",
-      "includedSearchesEmpty": "You have no saved searches yet. Save a search to include its matches in the digest.",
       "testMail": "Send a test email",
       "testMailDays": "Days to include",
       "testMailSend": "Send test",
@@ -214,7 +212,15 @@
       "testMailSent": "Test email sent — check your inbox.",
       "testMailEmpty": "No entries matched your included searches in that period, so there was nothing to send.",
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
-      "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log."
+      "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log.",
+      "noSearchesIncluded": "No saved search is included, so the digest has nothing to send.",
+      "chooseSearches": "Choose saved searches"
+    },
+    "savedSearches": {
+      "title": "Saved searches",
+      "caption": "Choose which saved searches the email digest includes.",
+      "openEmail": "Open Email settings",
+      "empty": "You have no saved searches yet. Save a search to include its matches in the digest."
     },
     "offline": {
       "title": "Offline reading",

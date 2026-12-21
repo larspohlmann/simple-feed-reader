@@ -59,7 +59,7 @@ describe('SETTINGS_SECTIONS', () => {
       'send-to-reader',
     ]);
     expect(pathsIn('recommendations')).toEqual(['trending', 'your-stream', 'for-you']);
-    expect(pathsIn('configure')).toEqual(['offline', 'social', 'email', 'ai']);
+    expect(pathsIn('configure')).toEqual(['offline', 'social', 'email', 'saved-searches', 'ai']);
     expect(pathsIn('info')).toEqual(['account', 'statistics', 'credits']);
   });
 

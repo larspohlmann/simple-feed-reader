@@ -75,6 +75,12 @@ export const SETTINGS_SECTIONS = [
   { path: 'offline', icon: 'cloud_off', labelKey: 'settings.offline.title', group: 'configure' },
   { path: 'social', icon: 'forum', labelKey: 'settings.social.title', group: 'configure' },
   { path: 'email', icon: 'mail', labelKey: 'settings.email.title', group: 'configure' },
+  {
+    path: 'saved-searches',
+    icon: 'search',
+    labelKey: 'settings.savedSearches.title',
+    group: 'configure',
+  },
   { path: 'ai', icon: 'smart_toy', labelKey: 'settings.ai.title', group: 'configure' },
   { path: 'account', icon: 'person', labelKey: 'settings.account.title', group: 'info' },
   { path: 'statistics', icon: 'insights', labelKey: 'settings.statistics.title', group: 'info' },

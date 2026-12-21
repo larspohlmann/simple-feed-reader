@@ -96,27 +96,17 @@
   </app-settings-group>
 
   @if (state() === 'ready') {
-    <app-settings-group icon="search" [title]="'settings.email.includedSearches' | transloco">
-      @if (savedSearches().length === 0) {
-        <div class="callout">
-          <app-icon name="info" size="sm" />
-          <span>{{ 'settings.email.includedSearchesEmpty' | transloco }}</span>
-        </div>
-      } @else {
-        @for (search of savedSearches(); track search.id) {
-          <app-settings-row [title]="search.term" [labelFor]="'digest-search-' + search.id">
-            <app-toggle
-              [inputId]="'digest-search-' + search.id"
-              [checked]="search.includeInDigest"
-              [label]="search.term"
-              (toggled)="onIncludeInDigest(search.id, $event)"
-            />
-          </app-settings-row>
-        }
-      }
-    </app-settings-group>
-
     <app-settings-group icon="mail" [title]="'settings.email.testMail' | transloco">
+      @if (hasLoadedSearches() && noSearchesIncluded()) {
+        <div class="callout" data-testid="no-searches-included">
+          <app-icon name="info" size="sm" />
+          <span>{{ 'settings.email.noSearchesIncluded' | transloco }}</span>
+          <a routerLink="/settings/saved-searches">
+            {{ 'settings.email.chooseSearches' | transloco }}
+          </a>
+        </div>
+      }
+
       <app-settings-row
         [stackable]="true"
         [title]="'settings.email.testMailDays' | transloco"

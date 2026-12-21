@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { AuthService, CurrentUser } from '../../core/auth/auth.service';
@@ -13,8 +14,8 @@ import { SHARING_EVERYTHING } from '../../core/preferences/sharing';
 
 interface SavedSearchesStoreStub {
   savedSearches: WritableSignal<readonly SavedSearchDto[]>;
+  hasLoaded: WritableSignal<boolean>;
   load: jest.Mock;
-  setIncludeInDigest: jest.Mock;
 }
 
 function search(overrides: Partial<SavedSearchDto> = {}): SavedSearchDto {
@@ -84,12 +85,13 @@ describe('EmailSectionComponent', () => {
     resendVerification = jest.fn().mockReturnValue(of(undefined));
     searchesStub = {
       savedSearches: signal(searches),
+      hasLoaded: signal(true),
       load: jest.fn(),
-      setIncludeInDigest: jest.fn(),
     };
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useValue: { user: signal(signedInUser), resendVerification } },
         { provide: SavedSearchesStore, useValue: searchesStub },
       ],
@@ -246,43 +248,50 @@ describe('EmailSectionComponent', () => {
     });
   });
 
-  describe('included saved searches', () => {
-    it('shows the empty state when the user has no saved searches', () => {
+  describe('saved searches note', () => {
+    function note(element: HTMLElement): HTMLElement | null {
+      return element.querySelector('[data-testid="no-searches-included"]');
+    }
+
+    it('says nothing is included and links to the Saved searches page', () => {
+      const element = mount(user(), [search({ includeInDigest: false })])
+        .nativeElement as HTMLElement;
+
+      expect(note(element)?.textContent).toContain(en.settings.email.noSearchesIncluded);
+      expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
+        '/settings/saved-searches',
+      );
+    });
+
+    it('says the same when the user has no saved searches', () => {
+      const element = mount(user(), []).nativeElement as HTMLElement;
+
+      expect(note(element)?.textContent).toContain(en.settings.email.noSearchesIncluded);
+      expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
+        '/settings/saved-searches',
+      );
+    });
+
+    it('is absent when a search is included', () => {
+      const element = mount(user(), [search({ includeInDigest: true })])
+        .nativeElement as HTMLElement;
+
+      expect(note(element)).toBeNull();
+    });
+
+    it('is absent while the saved searches have not loaded', () => {
       const fixture = mount(user(), []);
-      const element = fixture.nativeElement as HTMLElement;
-
-      expect(element.textContent).toContain(en.settings.email.includedSearchesEmpty);
-    });
-
-    it('lists each saved search with a toggle bound to includeInDigest', () => {
-      const fixture = mount(user(), [
-        search({ id: 1, term: 'kubernetes', includeInDigest: true }),
-        search({ id: 2, term: 'rust', includeInDigest: false }),
-      ]);
-      const element = fixture.nativeElement as HTMLElement;
-
-      expect(element.textContent).toContain('kubernetes');
-      expect(element.textContent).toContain('rust');
-      const toggles = Array.from(
-        element.querySelectorAll('app-toggle input[type="checkbox"]'),
-      ) as HTMLInputElement[];
-      // one master digest toggle + one per saved search
-      expect(toggles.length).toBe(3);
-      expect(toggles[1].checked).toBe(true);
-      expect(toggles[2].checked).toBe(false);
-    });
-
-    it('writes a toggle through setIncludeInDigest', () => {
-      const fixture = mount(user(), [search({ id: 7, term: 'rust', includeInDigest: false })]);
-      const element = fixture.nativeElement as HTMLElement;
-      const toggles = Array.from(
-        element.querySelectorAll('app-toggle input[type="checkbox"]'),
-      ) as HTMLInputElement[];
-
-      toggles[1].click();
+      searchesStub.hasLoaded.set(false);
       fixture.detectChanges();
 
-      expect(searchesStub.setIncludeInDigest).toHaveBeenCalledWith(7, true);
+      expect(note(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+
+    it('leaves the master toggle as the only toggle on the page', () => {
+      const element = mount(user(), [search({ id: 1 }), search({ id: 2, term: 'rust' })])
+        .nativeElement as HTMLElement;
+
+      expect(element.querySelectorAll('app-toggle').length).toBe(1);
     });
 
     it('loads the store on mount', () => {

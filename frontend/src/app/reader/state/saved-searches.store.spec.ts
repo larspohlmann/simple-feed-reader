@@ -64,6 +64,17 @@ describe('SavedSearchesStore', () => {
     expect(store.savedSearches().map((savedSearch) => savedSearch.unreadCount)).toEqual([4, 0]);
   });
 
+  it('hasLoaded() is false until the first load response is adopted', () => {
+    const response = new Subject<SavedSearchesResponse>();
+    const store = setup({ savedSearches: () => response });
+
+    store.load();
+    expect(store.hasLoaded()).toBe(false);
+
+    response.next({ savedSearches: rows, includedNetworks: [] });
+    expect(store.hasLoaded()).toBe(true);
+  });
+
   it('memberCount passes through from the wire', () => {
     const store = setup({ savedSearches: () => of({ savedSearches: rows, includedNetworks: [] }) });
     store.load();

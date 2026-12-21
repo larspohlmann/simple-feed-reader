@@ -204,8 +204,6 @@
       "weekdayFriday": "Vendredi",
       "weekdaySaturday": "Samedi",
       "weekdaySunday": "Dimanche",
-      "includedSearches": "Recherches enregistrées incluses",
-      "includedSearchesEmpty": "Vous n'avez encore aucune recherche enregistrée. Enregistrez une recherche pour inclure ses résultats dans le récapitulatif.",
       "testMail": "Envoyer un e-mail de test",
       "testMailDays": "Jours à inclure",
       "testMailSend": "Envoyer le test",
@@ -214,7 +212,15 @@
       "testMailSent": "E-mail de test envoyé — vérifiez votre boîte de réception.",
       "testMailEmpty": "Aucun article ne correspondait à vos recherches incluses sur cette période, il n'y avait donc rien à envoyer.",
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
-      "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur."
+      "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur.",
+      "noSearchesIncluded": "Aucune recherche enregistrée n'est incluse, le récapitulatif n'a donc rien à envoyer.",
+      "chooseSearches": "Choisir les recherches enregistrées"
+    },
+    "savedSearches": {
+      "title": "Recherches enregistrées",
+      "caption": "Choisissez les recherches enregistrées à inclure dans le récapitulatif par e-mail.",
+      "openEmail": "Ouvrir les paramètres E-mail",
+      "empty": "Vous n'avez encore aucune recherche enregistrée. Enregistrez une recherche pour inclure ses résultats dans le récapitulatif."
     },
     "offline": {
       "title": "Lecture hors ligne",
