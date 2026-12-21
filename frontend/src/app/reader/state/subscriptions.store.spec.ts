@@ -411,6 +411,28 @@ describe('SubscriptionsStore', () => {
     expect(store.loading()).toBe(false);
   });
 
+  it('awaits its first rows until the first load answers, and not on a reload (#3143)', () => {
+    expect(store.awaitingFirstRows()).toBe(false);
+
+    store.load();
+    expect(store.awaitingFirstRows()).toBe(true);
+    ctrl.expectOne('https://api.test/api/subscriptions').flush(counts([sub(1, 3)]));
+    expect(store.awaitingFirstRows()).toBe(false);
+
+    store.load();
+    expect(store.awaitingFirstRows()).toBe(false);
+    ctrl.expectOne('https://api.test/api/subscriptions').flush(counts([sub(1, 3)]));
+  });
+
+  it('no longer awaits its first rows once the first load fails (#3143)', () => {
+    store.load();
+    ctrl
+      .expectOne('https://api.test/api/subscriptions')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(store.awaitingFirstRows()).toBe(false);
+  });
+
   it('takes Your stream tally from a counts reload', () => {
     const tally = { available: true, unreadCount: 3, entryCount: 8 };
     store.load();

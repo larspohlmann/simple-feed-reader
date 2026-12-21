@@ -390,14 +390,18 @@ describe('ReaderViewComponent', () => {
 
     describe('the reply button before the pill (#2218, #2309)', () => {
       const lemmyAccount = (status: 'connected' | 'needs_reconnect') =>
-        TestBed.overrideProvider(SubscriptionsStore, {
-          useValue: {
-            lemmyHosts: signal([]),
-            socialAccounts: signal([
-              { id: 1, network: 'lemmy', handle: '@ann@lemmy.example', status },
-            ]),
-          },
-        });
+        TestBed.overrideProvider(
+          SubscriptionsStore,
+          provideSocialAccounts([
+            {
+              id: 1,
+              network: 'lemmy',
+              handle: '@ann@lemmy.example',
+              status,
+              serviceUrl: 'https://lemmy.example',
+            },
+          ]),
+        );
       const replyButton = (fixture: ComponentFixture<ReaderViewComponent>) =>
         fixture.nativeElement.querySelector(
           'app-social-counts-row button.reply',
@@ -1914,6 +1918,25 @@ describe('ReaderViewComponent', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.mode()).toBe('original');
     });
+  });
+
+  it('settles only once the first subscriptions, which name its tags, have answered (#3143)', async () => {
+    const awaitingFirstRows = signal(true);
+    TestBed.overrideProvider(SubscriptionsStore, {
+      useValue: { ...provideSocialAccounts().useValue, awaitingFirstRows },
+    });
+    const fixture = mount(entry());
+    const settled = () => (fixture.nativeElement as HTMLElement).querySelector('article.settled');
+
+    // A macrotask flushes the decoration's microtasks long before the settle cap fires.
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(settled()).toBeNull();
+
+    awaitingFirstRows.set(false);
+    fixture.detectChanges();
+
+    expect(settled()).not.toBeNull();
   });
 
   it('renders extracted reader content when extraction succeeds', () => {
