@@ -1,4 +1,10 @@
+@use '../../theme/settings-badge';
+
 :host {
   display: block;
   min-width: 0;
+}
+
+.badge {
+  @include settings-badge.chip;
 }
