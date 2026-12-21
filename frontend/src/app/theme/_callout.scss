@@ -1,0 +1,23 @@
+@use 'icon-lead';
+
+// An informational block above the rows for a state controls can't fix. Reads
+// the panel's own inset tokens (see docs/design-language.md, app-settings-group).
+@mixin callout {
+  .callout {
+    @include icon-lead.first-line('> app-icon', '> span');
+
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--panel-inset-y) var(--panel-inset-x);
+    background: var(--accent-soft);
+    color: var(--text-primary);
+  }
+
+  .callout span {
+    flex: 1;
+  }
+
+  .callout app-icon {
+    color: var(--accent);
+  }
+}

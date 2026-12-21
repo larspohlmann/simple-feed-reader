@@ -27,18 +27,18 @@ describe('AppearanceSectionComponent', () => {
   it('renders the appearance rows in one settings group, in order', () => {
     const element = mount().nativeElement as HTMLElement;
     const titles = Array.from(element.querySelectorAll('.row-title')).map((title) =>
-      title.textContent?.trim(),
+      title.textContent?.replace(en.settings.experimental, '').trim(),
     );
 
     expect(element.querySelectorAll('app-settings-group')).toHaveLength(1);
     expect(titles).toEqual([
-      'Reading focus',
+      'Theme',
+      'Article width',
       'Magazine style',
       'Sidebar style',
       'Unread counts in the sidebar',
-      'Theme',
       'Handedness',
-      'Article width',
+      'Reading focus',
     ]);
   });
 
@@ -49,11 +49,11 @@ describe('AppearanceSectionComponent', () => {
     );
 
     expect(labels).toEqual([
+      'Theme',
+      'Article width',
       'Magazine style',
       'Sidebar style',
-      'Theme',
       'Handedness',
-      'Article width',
     ]);
   });
 
@@ -156,6 +156,16 @@ describe('AppearanceSectionComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain(en.settings.readingWidthSaveFailed);
+  });
+
+  it('marks only reading focus as experimental', () => {
+    const badges = mount().nativeElement.querySelectorAll('.row-title .badge');
+
+    expect(badges).toHaveLength(1);
+    expect(badges[0].textContent.trim()).toBe(en.settings.experimental);
+    expect(
+      badges[0].closest('app-settings-row').querySelector('#reading-focus-toggle'),
+    ).not.toBeNull();
   });
 
   it('offers reading focus disabled by default (#2602)', () => {

@@ -1,6 +1,6 @@
 @if (svc.state(); as state) {
   <app-settings-group
-    icon="auto_awesome"
+    icon="summarize"
     [title]="'settings.summaries.title' | transloco"
     [caption]="'settings.summaries.caption' | transloco"
   >
@@ -41,4 +41,6 @@
       </div>
     }
   </app-settings-group>
+} @else if (svc.failureMessage(); as message) {
+  <app-error-banner class="state" [message]="message" />
 }

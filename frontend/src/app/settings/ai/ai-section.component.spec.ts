@@ -14,7 +14,7 @@ import {
 import { NO_RECOMMENDATION_CAPABILITIES } from '../../core/ai-availability.service';
 import { API_BASE_URL } from '../../core/api';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
-import { summariesState } from '../../../testing/summaries-settings';
+import { recommendationState } from '../../../testing/recommendation-settings';
 import { AiFailure, ScopedAiFailure } from './ai-failure';
 import { AiSectionComponent } from './ai-section.component';
 import { AiConfig, AiModel, AiSettingsService } from './ai-settings.service';
@@ -194,7 +194,13 @@ describe('AiSectionComponent', () => {
   });
 
   const flushReady = (): void => {
-    http.expectOne('/api/me/ai/summaries').flush(summariesState());
+    http.expectOne('/api/me/ai/recommendations').flush(recommendationState());
+    http
+      .expectOne('/api/recommendations/runs/debug-log')
+      .flush({ run: null, runs: [], entries: [] });
+    http
+      .expectOne((request) => request.url === '/api/recommendations/runs/history')
+      .flush({ totalCostNanoCredits: null, months: [], latest: null });
   };
 
   const CONFIG = aiConfig({ id: 7 });
@@ -1194,7 +1200,7 @@ describe('AiSectionComponent', () => {
     expect(details.querySelector('summary')?.textContent).toContain('Add a configuration');
   });
 
-  it('shows summaries and no Trending stories once a connection is ready', () => {
+  it('shows the diagnostics, and no summaries or Trending stories, once a connection is ready', () => {
     const fixture = mount();
     ai.configs.set([aiConfig({ id: 1, active: true, ready: true })]);
     fixture.detectChanges();
@@ -1202,11 +1208,33 @@ describe('AiSectionComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('app-summaries-section')).not.toBeNull();
+    const order = [
+      'app-recommendation-debug-toggle',
+      'app-recommendation-run-history',
+      'app-recommendation-debug-log',
+    ].map((selector) => element.querySelector(selector) as HTMLElement);
+    order.forEach((node) => expect(node).not.toBeNull());
+    order.slice(1).forEach((node, index) => {
+      expect(
+        order[index].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+    expect(element.querySelector('app-summaries-section')).toBeNull();
     expect(element.querySelector('app-stories-section')).toBeNull();
     expect(element.querySelector('app-profile-section')).toBeNull();
     expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
+  });
+
+  it('shows no diagnostics and fetches nothing while no connection is ready', () => {
+    const fixture = mount();
+    ai.configs.set([aiConfig({ id: 1, active: true, ready: false })]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-recommendation-debug-toggle')).toBeNull();
     expect(element.querySelector('app-recommendation-run-history')).toBeNull();
+    expect(element.querySelector('app-recommendation-debug-log')).toBeNull();
+    http.verify();
   });
 
   it('folds the provider group to a one-line summary when a ready active connection exists', () => {

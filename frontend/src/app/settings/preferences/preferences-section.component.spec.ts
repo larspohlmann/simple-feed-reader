@@ -52,21 +52,22 @@ describe('PreferencesSectionComponent', () => {
     expect(labels).toEqual(['Language']);
   });
 
-  it('keeps language, scraping, mark-read confirmation and list autoplay, and no Trending or appearance row', () => {
+  it('keeps language, mark-read confirmation, list autoplay and scraping, in order, and no Trending or appearance row', () => {
     const element = mount().nativeElement as HTMLElement;
     const toggleIds = Array.from(
       element.querySelectorAll('app-settings-stack > app-settings-group app-toggle input'),
     ).map((input) => input.id);
 
     expect(toggleIds).toEqual([
-      'scrape-fallback-toggle',
       'confirm-mark-read-toggle',
       'list-autoplay-toggle',
+      'scrape-fallback-toggle',
     ]);
     expect(element.querySelector('#trending-toggle')).toBeNull();
     expect(element.querySelector('#reading-focus-toggle')).toBeNull();
     expect(element.querySelector('#sidebar-counts-toggle')).toBeNull();
-    expect(element.querySelector('app-sharing-settings')).not.toBeNull();
+    expect(element.querySelector('app-sharing-section')).toBeNull();
+    expect(element.querySelector('#sharing-toggle')).toBeNull();
   });
 
   it('shows no banner while the language write has not failed', () => {
@@ -95,7 +96,7 @@ describe('PreferencesSectionComponent', () => {
   it('writes the preference when toggled', () => {
     const fixture = mount();
     const input = fixture.nativeElement.querySelector(
-      'app-toggle input[type="checkbox"]',
+      '#scrape-fallback-toggle',
     ) as HTMLInputElement;
 
     input.click();
@@ -107,8 +108,8 @@ describe('PreferencesSectionComponent', () => {
   it('toggles the control when the visible label text is clicked, not only the switch', () => {
     const fixture = mount();
     const element = fixture.nativeElement as HTMLElement;
-    const label = element.querySelector('.row-title label') as HTMLLabelElement;
-    const input = element.querySelector('app-toggle input[type="checkbox"]') as HTMLInputElement;
+    const label = element.querySelector('label[for="scrape-fallback-toggle"]') as HTMLLabelElement;
+    const input = element.querySelector('#scrape-fallback-toggle') as HTMLInputElement;
 
     expect(label.htmlFor).toBe(input.id);
     label.click();

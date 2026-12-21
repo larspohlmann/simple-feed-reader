@@ -72,6 +72,27 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('MutedTermsSectionComponent');
   });
 
+  it('loads the Sharing page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'sharing')!;
+    const loaded = await (route.loadComponent as () => Promise<unknown>)();
+
+    expect((loaded as { name: string }).name).toBe('SharingSectionComponent');
+  });
+
+  it('loads the Article summaries page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'summaries')!;
+    const loaded = await (route.loadComponent as () => Promise<unknown>)();
+
+    expect((loaded as { name: string }).name).toBe('ArticleSummariesSectionComponent');
+  });
+
+  it('loads the Saved searches page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'saved-searches')!;
+    const loaded = await (route.loadComponent as () => Promise<unknown>)();
+
+    expect((loaded as { name: string }).name).toBe('SavedSearchesSectionComponent');
+  });
+
   it('loads the muted posts, of every term and of one, as pages under Muted terms', async () => {
     for (const path of ['muted-terms/hidden', 'muted-terms/hidden/:termId']) {
       const route = sections.find((candidate) => candidate.path === path)!;

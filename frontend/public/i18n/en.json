@@ -204,8 +204,6 @@
       "weekdayFriday": "Friday",
       "weekdaySaturday": "Saturday",
       "weekdaySunday": "Sunday",
-      "includedSearches": "Included saved searches",
-      "includedSearchesEmpty": "You have no saved searches yet. Save a search to include its matches in the digest.",
       "testMail": "Send a test email",
       "testMailDays": "Days to include",
       "testMailSend": "Send test",
@@ -214,7 +212,15 @@
       "testMailSent": "Test email sent — check your inbox.",
       "testMailEmpty": "No entries matched your included searches in that period, so there was nothing to send.",
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
-      "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log."
+      "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log.",
+      "noSearchesIncluded": "No saved search is included, so the digest has nothing to send.",
+      "chooseSearches": "Choose saved searches"
+    },
+    "savedSearches": {
+      "title": "Saved searches",
+      "caption": "Choose which saved searches the email digest includes.",
+      "openEmail": "Open Email settings",
+      "empty": "You have no saved searches yet. Save a search to include its matches in the digest."
     },
     "offline": {
       "title": "Offline reading",
@@ -346,14 +352,13 @@
     "forYou": {
       "title": "For You",
       "needsConnection": "For You needs an AI connection with a chosen model.",
-      "setUpAi": "Set up AI",
       "guide": {
         "title": "Configure the recommendations",
         "step1": "These are the settings above. They are shown because the active AI connection is ready and has a model chosen.",
         "step2": "Choose a capable model on the AI page with “Change model”. qwen3.7-flash is a good default — it gives a strong quality-to-price ratio.",
         "step3": "Pick an auto-generate schedule, or keep “Only manually”. A schedule needs the background worker or the maintenance cron.",
         "step4": "Optional: open “Expert settings” to adjust the history caps, the article and pick limits, and the guidance prompt.",
-        "step5": "Save. Turn on Debug mode to inspect the next run in the debug log."
+        "step5": "Save. To inspect the next run, turn on Debug mode on the AI page."
       }
     },
     "yourStream": {
@@ -377,6 +382,7 @@
         "widest": "Widest"
       },
       "words": "Your words",
+      "wordsHint": "These words stand out in the articles you favourite, keep, like and share, and in your saved searches, compared with everything your feeds bring in. The number shows how much a word counts: 1.0 is the strongest in its language, 0.1 the weakest. The list updates itself.",
       "wordsEmpty": "No word list yet. Favourite, keep, like or share articles to fill your stream.",
       "noLanguage": "Feeds without a language",
       "info": "Your stream picks words that stand out in the articles you favourite, keep, like and share, and in your saved searches. Each new article is checked for them in its headline and text, and if enough of them appear, it lands in your stream. Words that are rare in your feeds count more than common ones. Precision sets how close the match must be: narrow lets in only strong matches, wide lets in more. Changes only affect new articles.",
@@ -487,7 +493,7 @@
         "batchSize": "How large each request to the provider is packed. Medium is automatic: the run fits as many articles per request as the context window allows. Small packs fewer articles per request, so the pool splits into more requests — useful when a provider struggles with large requests. Large packs more per request, so the run makes fewer of them. The number of requests is always calculated for you.",
         "contextWindow": "The token budget one request may use. The line below says where the current value comes from: your override here, the limit your provider reports, or the built-in default. Leave the field empty to use the provider value or the default.",
         "fixedPrompt": "The role and output contract every run sends. They are fixed so the response stays machine-readable — the guidance prompt above is the place for your own instructions.",
-        "debug": "When on, every run keeps its full request and response log. The log appears in the “Debug log” panel below once a run has produced entries. Debug mode does not change what the recommendation list shows — that is what “Show why articles were picked” controls.",
+        "debug": "When on, every run keeps its full request and response log. The log appears in the “Debug log” panel below once a run has produced entries. Debug mode does not change what the recommendation list shows — that is what “Show score and reasons” on the For You page controls.",
         "purge": "Deletes every recommended article from “For you” for this account. The articles themselves and their read state stay untouched. This cannot be undone — the next run builds a fresh list."
       },
       "guide": {
@@ -542,7 +548,7 @@
         "factoryDefaultsReset": "Reset to factory defaults",
         "fixedShow": "Show the fixed prompt",
         "expertTitle": "Expert settings",
-        "expertDesc": "Prompt, caps, context window and debug.",
+        "expertDesc": "Prompt, caps and context window.",
         "favoritesCap": "Favorites in history",
         "candidatePool": "Maximum articles",
         "picksLimit": "Maximum picks",
@@ -609,7 +615,8 @@
         "purgeConfirm": "Clear all recommendations?",
         "purgeConfirmAction": "Clear",
         "purged": "Recommendations cleared."
-      }
+      },
+      "setUp": "Set up AI"
     },
     "social": {
       "title": "Social Media",
@@ -763,21 +770,22 @@
       "saved": "Saved."
     },
     "stories": {
-      "title": "Trending stories",
+      "title": "AI for Trending",
       "caption": "How your LLM helps with Trending.",
-      "titles": "Story titles",
-      "titlesDesc": "Your LLM writes a headline for each Trending story. Without it, each story shows its most representative headline.",
+      "titles": "Titles and synopses",
+      "titlesDesc": "Your LLM writes a headline and a short synopsis for each Trending story. Without it, each story shows its most representative headline and no synopsis.",
       "connection": "Connection",
-      "connectionDesc": "The LLM connection that writes story titles.",
+      "connectionDesc": "The LLM connection that writes titles and synopses.",
       "connectionActive": "The active connection",
       "connectionUnusable": "A connection that can no longer write text",
       "saved": "Story settings saved"
     },
     "summaries": {
-      "title": "Summaries",
-      "caption": "How your LLM helps with articles.",
-      "enabled": "Article summaries",
-      "enabledDesc": "Your LLM writes a short summary of an article when you ask for one. Each article is summarised once and the summary is kept.",
+      "title": "Article summaries",
+      "caption": "Short summaries of the articles you read, written by your LLM.",
+      "enabled": "AI summaries",
+      "enabledDesc": "Adds a Summary link to articles. Each article is summarised once, when you first ask, and the summary is kept.",
+      "needsConnection": "Article summaries need an AI connection with a chosen model.",
       "connection": "Connection",
       "connectionDesc": "The LLM connection that writes summaries.",
       "connectionActive": "The active connection",
@@ -2405,7 +2413,7 @@
       "retry": "Retry",
       "problem": {
         "summaries_unavailable": "Summaries are switched off, or no connection can write them.",
-        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in the AI settings.",
+        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in Settings → Article summaries.",
         "summary_in_progress": "This summary is already being written. Try again in a moment.",
         "summary_source_too_short": "The article is too short to summarize.",
         "summary_empty": "The model wrote no summary.",

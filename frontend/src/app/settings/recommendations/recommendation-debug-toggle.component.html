@@ -1,0 +1,23 @@
+@if (svc.state()) {
+  <app-settings-row
+    [title]="'settings.ai.recommendations.debug' | transloco"
+    [description]="'settings.ai.recommendations.debugHint' | transloco"
+    labelFor="rec-debug-toggle"
+  >
+    <app-info-tip
+      rowTitleTip
+      [text]="'settings.ai.info.debug' | transloco"
+      [label]="'settings.ai.recommendations.debug' | transloco"
+    />
+    <app-toggle
+      inputId="rec-debug-toggle"
+      [label]="'settings.ai.recommendations.debug' | transloco"
+      [checked]="debugEnabled()"
+      [disabled]="svc.busy()"
+      (toggled)="onDebug($event)"
+    />
+  </app-settings-row>
+}
+@if (svc.failureMessage(); as message) {
+  <app-error-banner class="state" [message]="message" />
+}

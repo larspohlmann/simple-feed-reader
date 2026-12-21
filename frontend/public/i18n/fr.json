@@ -204,8 +204,6 @@
       "weekdayFriday": "Vendredi",
       "weekdaySaturday": "Samedi",
       "weekdaySunday": "Dimanche",
-      "includedSearches": "Recherches enregistrées incluses",
-      "includedSearchesEmpty": "Vous n'avez encore aucune recherche enregistrée. Enregistrez une recherche pour inclure ses résultats dans le récapitulatif.",
       "testMail": "Envoyer un e-mail de test",
       "testMailDays": "Jours à inclure",
       "testMailSend": "Envoyer le test",
@@ -214,7 +212,15 @@
       "testMailSent": "E-mail de test envoyé — vérifiez votre boîte de réception.",
       "testMailEmpty": "Aucun article ne correspondait à vos recherches incluses sur cette période, il n'y avait donc rien à envoyer.",
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
-      "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur."
+      "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur.",
+      "noSearchesIncluded": "Aucune recherche enregistrée n'est incluse, le récapitulatif n'a donc rien à envoyer.",
+      "chooseSearches": "Choisir les recherches enregistrées"
+    },
+    "savedSearches": {
+      "title": "Recherches enregistrées",
+      "caption": "Choisissez les recherches enregistrées à inclure dans le récapitulatif par e-mail.",
+      "openEmail": "Ouvrir les paramètres E-mail",
+      "empty": "Vous n'avez encore aucune recherche enregistrée. Enregistrez une recherche pour inclure ses résultats dans le récapitulatif."
     },
     "offline": {
       "title": "Lecture hors ligne",
@@ -346,14 +352,13 @@
     "forYou": {
       "title": "Pour vous",
       "needsConnection": "Pour vous a besoin d'une connexion IA avec un modèle choisi.",
-      "setUpAi": "Configurer l'IA",
       "guide": {
         "title": "Configurer les recommandations",
         "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que la connexion IA active est prête et qu'un modèle est choisi.",
         "step2": "Choisissez un modèle performant sur la page IA avec « Changer de modèle ». qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix.",
         "step3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
         "step4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
-        "step5": "Enregistrez. Activez le mode débogage pour examiner le prochain cycle dans le journal de débogage."
+        "step5": "Enregistrez. Pour examiner le prochain cycle, activez le mode débogage sur la page IA."
       }
     },
     "yourStream": {
@@ -377,6 +382,7 @@
         "widest": "La plus large"
       },
       "words": "Vos mots",
+      "wordsHint": "Ces mots ressortent dans les articles que vous mettez en favori, conservez, aimez et partagez, ainsi que dans vos recherches enregistrées, par rapport à tout ce qu'apportent vos flux. Le nombre indique le poids d'un mot : 1,0 pour le plus fort de sa langue, 0,1 pour le plus faible. La liste se met à jour toute seule.",
       "wordsEmpty": "Pas encore de liste de mots. Mettez en favori, conservez, aimez ou partagez des articles pour remplir votre fil.",
       "noLanguage": "Flux sans langue",
       "info": "Votre fil retient les mots qui ressortent dans les articles que vous mettez en favori, conservez, aimez et partagez, ainsi que dans vos recherches enregistrées. Le titre et le texte de chaque nouvel article sont comparés à ces mots, et si assez d'entre eux apparaissent, l'article arrive dans votre fil. Les mots rares dans vos flux comptent davantage que les courants. La précision règle la proximité exigée : étroite ne laisse passer que les correspondances fortes, large en laisse passer davantage. Les modifications n'affectent que les nouveaux articles.",
@@ -487,7 +493,7 @@
         "batchSize": "Le volume de chaque requête envoyée au fournisseur. Moyenne est automatique : le cycle place autant d'articles par requête que la fenêtre de contexte le permet. Petite met moins d'articles par requête, l'ensemble se répartit donc en plus de requêtes — utile quand un fournisseur peine avec les grosses requêtes. Grande en met davantage par requête, le cycle en fait donc moins. Le nombre de requêtes est toujours calculé pour vous.",
         "contextWindow": "Le budget de jetons qu'une requête peut utiliser. La ligne ci-dessous indique d'où vient la valeur actuelle : votre valeur personnalisée ici, la limite indiquée par votre fournisseur, ou la valeur par défaut intégrée. Laissez le champ vide pour utiliser la valeur du fournisseur ou la valeur par défaut.",
         "fixedPrompt": "Le rôle et le format de sortie que chaque cycle envoie. Ils sont fixes pour que la réponse reste lisible par la machine — le prompt d'orientation ci-dessus est l'endroit pour vos propres instructions.",
-        "debug": "Lorsqu'il est activé, chaque cycle conserve son journal complet de requêtes et de réponses. Le journal apparaît dans le panneau « Journal de débogage » ci-dessous dès qu'un cycle a produit des entrées. Le mode débogage ne change pas ce qu'affiche la liste de recommandations — c'est le rôle de « Afficher la note et la justification ».",
+        "debug": "Lorsqu'il est activé, chaque cycle conserve son journal complet de requêtes et de réponses. Le journal apparaît dans le panneau « Journal de débogage » ci-dessous dès qu'un cycle a produit des entrées. Le mode débogage ne change pas ce qu'affiche la liste de recommandations — c'est le rôle de « Afficher la note et la justification » sur la page Pour vous.",
         "purge": "Supprime tous les articles recommandés de « Pour vous » pour ce compte. Les articles eux-mêmes et leur état de lecture ne sont pas touchés. Cette action est irréversible — le prochain cycle construit une nouvelle liste."
       },
       "guide": {
@@ -542,7 +548,7 @@
         "factoryDefaultsReset": "Rétablir les réglages d'usine",
         "fixedShow": "Afficher le prompt fixe",
         "expertTitle": "Paramètres avancés",
-        "expertDesc": "Prompt, plafonds, fenêtre de contexte et débogage.",
+        "expertDesc": "Prompt, plafonds et fenêtre de contexte.",
         "favoritesCap": "Favoris dans l'historique",
         "candidatePool": "Articles maximum",
         "picksLimit": "Sélections maximum",
@@ -609,7 +615,8 @@
         "purgeConfirm": "Effacer toutes les recommandations ?",
         "purgeConfirmAction": "Effacer",
         "purged": "Recommandations effacées."
-      }
+      },
+      "setUp": "Configurer l'IA"
     },
     "social": {
       "title": "Réseaux sociaux",
@@ -763,21 +770,22 @@
       "saved": "Enregistré."
     },
     "stories": {
-      "title": "Sujets Tendances",
+      "title": "IA pour Tendances",
       "caption": "Comment votre LLM contribue à Tendances.",
-      "titles": "Titres des sujets",
-      "titlesDesc": "Votre LLM rédige un titre pour chaque sujet de Tendances. Sans lui, chaque sujet affiche son titre le plus représentatif.",
+      "titles": "Titres et résumés",
+      "titlesDesc": "Votre LLM rédige un titre et un court résumé pour chaque sujet de Tendances. Sans lui, chaque sujet affiche son titre le plus représentatif, sans résumé.",
       "connection": "Connexion",
-      "connectionDesc": "La connexion LLM qui rédige les titres des sujets.",
+      "connectionDesc": "La connexion LLM qui rédige les titres et les résumés.",
       "connectionActive": "La connexion active",
       "connectionUnusable": "Une connexion qui ne peut plus rédiger de texte",
       "saved": "Réglages des sujets enregistrés"
     },
     "summaries": {
-      "title": "Résumés",
-      "caption": "Comment votre LLM vous aide avec les articles.",
-      "enabled": "Résumés d’articles",
-      "enabledDesc": "Votre LLM rédige un court résumé d’un article lorsque vous le demandez. Chaque article n’est résumé qu’une fois et le résumé est conservé.",
+      "title": "Résumés d’articles",
+      "caption": "De courts résumés des articles que vous lisez, rédigés par votre LLM.",
+      "enabled": "Résumés par IA",
+      "enabledDesc": "Ajoute un lien « Résumé » aux articles. Chaque article est résumé une seule fois, à votre première demande, et le résumé est conservé.",
+      "needsConnection": "Les résumés d’articles ont besoin d’une connexion IA avec un modèle choisi.",
       "connection": "Connexion",
       "connectionDesc": "La connexion LLM qui rédige les résumés.",
       "connectionActive": "La connexion active",
@@ -2405,7 +2413,7 @@
       "retry": "Réessayer",
       "problem": {
         "summaries_unavailable": "Les résumés sont désactivés, ou aucune connexion ne peut les rédiger.",
-        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans les paramètres IA.",
+        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans Paramètres → Résumés d’articles.",
         "summary_in_progress": "Ce résumé est déjà en cours de rédaction. Réessayez dans un instant.",
         "summary_source_too_short": "L’article est trop court pour être résumé.",
         "summary_empty": "Le modèle n’a rédigé aucun résumé.",

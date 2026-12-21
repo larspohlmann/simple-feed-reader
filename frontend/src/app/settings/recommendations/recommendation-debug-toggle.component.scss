@@ -1,0 +1,14 @@
+// The row is the only child here, so it takes itself for the last of its group and draws no divider.
+app-settings-row {
+  position: relative;
+  display: block;
+}
+
+app-settings-row::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: var(--panel-inset-x);
+  border-top: 1px solid var(--border);
+}

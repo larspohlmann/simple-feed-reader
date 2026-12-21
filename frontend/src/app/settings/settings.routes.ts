@@ -116,11 +116,27 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'saved-searches',
+        title: sectionLabelKey('saved-searches'),
+        loadComponent: () =>
+          import('./saved-searches/saved-searches-section.component').then(
+            (module) => module.SavedSearchesSectionComponent,
+          ),
+      },
+      {
         path: 'account',
         title: sectionLabelKey('account'),
         loadComponent: () =>
           import('./account/account-section.component').then(
             (module) => module.AccountSectionComponent,
+          ),
+      },
+      {
+        path: 'summaries',
+        title: sectionLabelKey('summaries'),
+        loadComponent: () =>
+          import('./article-summaries/article-summaries-section.component').then(
+            (module) => module.ArticleSummariesSectionComponent,
           ),
       },
       {
@@ -160,6 +176,14 @@ export const SETTINGS_ROUTES: Routes = [
         loadComponent: () =>
           import('./social/social-section.component').then(
             (module) => module.SocialSectionComponent,
+          ),
+      },
+      {
+        path: 'sharing',
+        title: sectionLabelKey('sharing'),
+        loadComponent: () =>
+          import('./sharing/sharing-section.component').then(
+            (module) => module.SharingSectionComponent,
           ),
       },
       {

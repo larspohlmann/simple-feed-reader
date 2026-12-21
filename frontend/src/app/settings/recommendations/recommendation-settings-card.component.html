@@ -231,26 +231,6 @@ curl -X POST https://YOUR_HOST/maintenance/recommendations/sweep
               }
             }
           </div>
-
-          <div class="inset">
-            <app-settings-row
-              [title]="'settings.ai.recommendations.debug' | transloco"
-              [description]="'settings.ai.recommendations.debugHint' | transloco"
-              labelFor="rec-debug-toggle"
-            >
-              <app-info-tip
-                rowTitleTip
-                [text]="'settings.ai.info.debug' | transloco"
-                [label]="'settings.ai.recommendations.debug' | transloco"
-              />
-              <app-toggle
-                inputId="rec-debug-toggle"
-                [label]="'settings.ai.recommendations.debug' | transloco"
-                [checked]="debugEnabled()"
-                (toggled)="onDebug($event)"
-              />
-            </app-settings-row>
-          </div>
         </div>
       </app-disclosure>
 

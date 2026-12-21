@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { AuthService, CurrentUser } from '../../core/auth/auth.service';
 import { DigestService } from '../../core/preferences/digest.service';
 import { DigestTestMailResult } from '../../core/preferences/digest-writer';
 import { SavedSearchesStore } from '../../reader/state/saved-searches.store';
+import { savedSearch } from '../../../testing/saved-search-testing';
 import { SavedSearchDto } from '../../reader/models';
 import { EmailSectionComponent } from './email-section.component';
 import en from '../../../../public/i18n/en.json';
@@ -13,23 +15,8 @@ import { SHARING_EVERYTHING } from '../../core/preferences/sharing';
 
 interface SavedSearchesStoreStub {
   savedSearches: WritableSignal<readonly SavedSearchDto[]>;
-  load: jest.Mock;
-  setIncludeInDigest: jest.Mock;
-}
-
-function search(overrides: Partial<SavedSearchDto> = {}): SavedSearchDto {
-  return {
-    id: 1,
-    slug: '1-kubernetes',
-    term: 'kubernetes',
-    wholeWord: false,
-    phrase: false,
-    position: 0,
-    unreadCount: 0,
-    memberCount: 0,
-    includeInDigest: false,
-    ...overrides,
-  };
+  hasLoaded: WritableSignal<boolean>;
+  reloadIfStale: jest.Mock;
 }
 
 function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
@@ -84,12 +71,13 @@ describe('EmailSectionComponent', () => {
     resendVerification = jest.fn().mockReturnValue(of(undefined));
     searchesStub = {
       savedSearches: signal(searches),
-      load: jest.fn(),
-      setIncludeInDigest: jest.fn(),
+      hasLoaded: signal(true),
+      reloadIfStale: jest.fn(),
     };
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useValue: { user: signal(signedInUser), resendVerification } },
         { provide: SavedSearchesStore, useValue: searchesStub },
       ],
@@ -246,49 +234,60 @@ describe('EmailSectionComponent', () => {
     });
   });
 
-  describe('included saved searches', () => {
-    it('shows the empty state when the user has no saved searches', () => {
+  describe('saved searches note', () => {
+    function note(element: HTMLElement): HTMLElement | null {
+      return element.querySelector('[data-testid="no-searches-included"]');
+    }
+
+    it('says nothing is included and links to the Saved searches page', () => {
+      const element = mount(user(), [savedSearch({ includeInDigest: false })])
+        .nativeElement as HTMLElement;
+
+      expect(note(element)?.textContent).toContain(en.settings.email.noSearchesIncluded);
+      expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
+        '/settings/saved-searches',
+      );
+    });
+
+    it('says the same when the user has no saved searches', () => {
+      const element = mount(user(), []).nativeElement as HTMLElement;
+
+      expect(note(element)?.textContent).toContain(en.settings.email.noSearchesIncluded);
+      expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
+        '/settings/saved-searches',
+      );
+      expect(
+        (element.querySelector('[data-testid="test-mail-send"] button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+    });
+
+    it('is absent when a search is included', () => {
+      const element = mount(user(), [savedSearch({ includeInDigest: true })])
+        .nativeElement as HTMLElement;
+
+      expect(note(element)).toBeNull();
+    });
+
+    it('is absent while the saved searches have not loaded', () => {
       const fixture = mount(user(), []);
-      const element = fixture.nativeElement as HTMLElement;
-
-      expect(element.textContent).toContain(en.settings.email.includedSearchesEmpty);
-    });
-
-    it('lists each saved search with a toggle bound to includeInDigest', () => {
-      const fixture = mount(user(), [
-        search({ id: 1, term: 'kubernetes', includeInDigest: true }),
-        search({ id: 2, term: 'rust', includeInDigest: false }),
-      ]);
-      const element = fixture.nativeElement as HTMLElement;
-
-      expect(element.textContent).toContain('kubernetes');
-      expect(element.textContent).toContain('rust');
-      const toggles = Array.from(
-        element.querySelectorAll('app-toggle input[type="checkbox"]'),
-      ) as HTMLInputElement[];
-      // one master digest toggle + one per saved search
-      expect(toggles.length).toBe(3);
-      expect(toggles[1].checked).toBe(true);
-      expect(toggles[2].checked).toBe(false);
-    });
-
-    it('writes a toggle through setIncludeInDigest', () => {
-      const fixture = mount(user(), [search({ id: 7, term: 'rust', includeInDigest: false })]);
-      const element = fixture.nativeElement as HTMLElement;
-      const toggles = Array.from(
-        element.querySelectorAll('app-toggle input[type="checkbox"]'),
-      ) as HTMLInputElement[];
-
-      toggles[1].click();
+      searchesStub.hasLoaded.set(false);
       fixture.detectChanges();
 
-      expect(searchesStub.setIncludeInDigest).toHaveBeenCalledWith(7, true);
+      expect(note(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+
+    it('leaves the master toggle as the only toggle on the page', () => {
+      const element = mount(user(), [savedSearch({ id: 1 }), savedSearch({ id: 2, term: 'rust' })])
+        .nativeElement as HTMLElement;
+
+      expect(element.querySelectorAll('app-toggle').length).toBe(1);
     });
 
     it('loads the store on mount', () => {
       mount(user(), []);
 
-      expect(searchesStub.load).toHaveBeenCalledTimes(1);
+      expect(searchesStub.reloadIfStale).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -302,7 +301,7 @@ describe('EmailSectionComponent', () => {
     }
 
     it('defaults the days input to 7, with a 1-30 range', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       const element = fixture.nativeElement as HTMLElement;
       const input = daysInput(element);
 
@@ -312,21 +311,21 @@ describe('EmailSectionComponent', () => {
     });
 
     it('disables the send button when no saved search is included', () => {
-      const fixture = mount(user(), [search({ includeInDigest: false })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: false })]);
       const element = fixture.nativeElement as HTMLElement;
 
       expect(sendButton(element).disabled).toBe(true);
     });
 
     it('enables the send button once a search is included', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       const element = fixture.nativeElement as HTMLElement;
 
       expect(sendButton(element).disabled).toBe(false);
     });
 
     it('sends the chosen number of days', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       const element = fixture.nativeElement as HTMLElement;
       const sendTest = jest.spyOn(digest, 'sendTest').mockReturnValue(of('sent'));
 
@@ -341,7 +340,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('flags an out-of-range day count and blocks the send', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       const element = fixture.nativeElement as HTMLElement;
 
       const input = daysInput(element);
@@ -355,7 +354,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('clears the error and re-enables the send once the day count is back in range', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       const element = fixture.nativeElement as HTMLElement;
       const input = daysInput(element);
 
@@ -371,7 +370,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('shows a confirmation on a successful send', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       jest.spyOn(digest, 'sendTest').mockReturnValue(of('sent' as DigestTestMailResult));
       const element = fixture.nativeElement as HTMLElement;
 
@@ -382,7 +381,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('shows the nothing-to-send message when the result is empty', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       jest.spyOn(digest, 'sendTest').mockReturnValue(of('empty' as DigestTestMailResult));
       const element = fixture.nativeElement as HTMLElement;
 
@@ -393,7 +392,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('shows the rate-limit message on a 429', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       jest.spyOn(digest, 'sendTest').mockReturnValue(of('rateLimited' as DigestTestMailResult));
       const element = fixture.nativeElement as HTMLElement;
 
@@ -404,7 +403,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('never throws when the caller observable errors', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       jest.spyOn(digest, 'sendTest').mockReturnValue(throwError(() => new Error('boom')));
       const element = fixture.nativeElement as HTMLElement;
 
@@ -415,7 +414,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('styles a failed send as an error, not the neutral info callout', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       jest.spyOn(digest, 'sendTest').mockReturnValue(of('failed' as DigestTestMailResult));
       const element = fixture.nativeElement as HTMLElement;
 
@@ -428,7 +427,7 @@ describe('EmailSectionComponent', () => {
     });
 
     it('styles a successful send as success', () => {
-      const fixture = mount(user(), [search({ includeInDigest: true })]);
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
       jest.spyOn(digest, 'sendTest').mockReturnValue(of('sent' as DigestTestMailResult));
       const element = fixture.nativeElement as HTMLElement;
 

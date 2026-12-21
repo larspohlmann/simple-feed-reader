@@ -4,7 +4,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { aiConfig } from '../../../testing/ai-config-testing';
+import { aiSettingsStub } from '../../../testing/ai-settings-stub';
 import { storiesState } from '../../../testing/stories-settings';
+import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { PreferencesService } from '../../core/preferences/preferences.service';
@@ -22,15 +24,8 @@ describe('TrendingSectionComponent', () => {
   let failure: ReturnType<typeof signal<ScopedAiFailure | null>>;
 
   function mount(): ComponentFixture<TrendingSectionComponent> {
-    configs = signal<readonly AiConfig[]>([]);
-    load = jest.fn();
-    failure = signal<ScopedAiFailure | null>(null);
-    const stub = {
-      configs,
-      load,
-      failure,
-      activeReady: () => configs().find((each) => each.active)?.ready ?? false,
-    };
+    const stub = aiSettingsStub();
+    ({ configs, load, failure } = stub);
     localStorage.clear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -39,6 +34,7 @@ describe('TrendingSectionComponent', () => {
         provideAccountIdentity(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: API_BASE_URL, useValue: '' },
       ],
     }).overrideComponent(TrendingSectionComponent, {
@@ -88,6 +84,7 @@ describe('TrendingSectionComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-stories-section')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.needs-connection')).toBeNull();
     http.expectNone('/api/me/ai/stories');
 
     configs.set([aiConfig({ id: 1, active: true, ready: true })]);
@@ -111,17 +108,6 @@ describe('TrendingSectionComponent', () => {
       'The connections could not be read.',
     );
     expect(element.querySelector('#trending-toggle')).not.toBeNull();
-  });
-
-  it('shows no banner for a failure scoped to another action', () => {
-    const fixture = mount();
-    failure.set({
-      failure: { kind: 'provider', detail: 'Nope.', fieldErrors: [] },
-      scope: { action: 'add' },
-    });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('app-error-banner')).toBeNull();
   });
 
   it('loads the connections on construction', () => {

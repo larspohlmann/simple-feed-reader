@@ -1,21 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
-import { SharingService } from '../../../core/preferences/sharing.service';
-import { SharingSettingsComponent } from './sharing-settings.component';
+import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { SharingService } from '../../core/preferences/sharing.service';
+import { SharingSectionComponent } from './sharing-section.component';
 
-describe('SharingSettingsComponent', () => {
+describe('SharingSectionComponent', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [SharingSettingsComponent, provideTranslocoTesting()],
+      imports: [SharingSectionComponent, provideTranslocoTesting()],
     });
   });
 
-  let fixture: ComponentFixture<SharingSettingsComponent>;
+  let fixture: ComponentFixture<SharingSectionComponent>;
 
   function mount(): HTMLElement {
-    fixture = TestBed.createComponent(SharingSettingsComponent);
+    fixture = TestBed.createComponent(SharingSectionComponent);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }

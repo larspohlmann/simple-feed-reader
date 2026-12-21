@@ -131,13 +131,6 @@ textarea {
   padding: var(--space-1) 0 var(--space-4);
 }
 
-// The debug switch sits in a soft well, set apart from the fields above it.
-.inset {
-  @include glass-rim.filled(var(--surface-0));
-
-  border-radius: var(--radius);
-}
-
 // The external-cron help note, shown only when no worker heartbeat is fresh.
 .cron-hint {
   padding: 0 var(--space-5) var(--space-4);

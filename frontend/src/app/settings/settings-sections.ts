@@ -32,6 +32,7 @@ export const SETTINGS_SECTIONS = [
     group: 'pinned',
     wide: true,
   },
+  { path: 'account', icon: 'person', labelKey: 'settings.account.title', group: 'pinned' },
   {
     path: 'visibility',
     icon: 'visibility',
@@ -54,6 +55,7 @@ export const SETTINGS_SECTIONS = [
   },
   { path: 'import', icon: 'import_export', labelKey: 'settings.opml.title', group: 'feeds' },
   { path: 'send-to-reader', icon: 'send', labelKey: 'settings.sendToReader.title', group: 'feeds' },
+  { path: 'summaries', icon: 'summarize', labelKey: 'settings.summaries.title', group: 'feeds' },
   {
     path: 'trending',
     icon: 'trending_up',
@@ -74,9 +76,15 @@ export const SETTINGS_SECTIONS = [
   },
   { path: 'offline', icon: 'cloud_off', labelKey: 'settings.offline.title', group: 'configure' },
   { path: 'social', icon: 'forum', labelKey: 'settings.social.title', group: 'configure' },
+  { path: 'sharing', icon: 'share', labelKey: 'settings.sharing', group: 'configure' },
   { path: 'email', icon: 'mail', labelKey: 'settings.email.title', group: 'configure' },
+  {
+    path: 'saved-searches',
+    icon: 'search',
+    labelKey: 'settings.savedSearches.title',
+    group: 'configure',
+  },
   { path: 'ai', icon: 'smart_toy', labelKey: 'settings.ai.title', group: 'configure' },
-  { path: 'account', icon: 'person', labelKey: 'settings.account.title', group: 'info' },
   { path: 'statistics', icon: 'insights', labelKey: 'settings.statistics.title', group: 'info' },
   { path: 'credits', icon: 'license', labelKey: 'settings.credits.title', group: 'info' },
   { path: 'admin/users', icon: 'shield_person', labelKey: 'admin.title', group: 'admin' },

@@ -13,6 +13,7 @@ import {
   EVERY_RECOMMENDATION_CAPABILITY,
   SCORING_RECOMMENDATION_CAPABILITIES,
 } from '../../../testing/recommendation-capabilities';
+import { recommendationState } from '../../../testing/recommendation-settings';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
@@ -24,40 +25,12 @@ describe('RecommendationSettingsCardComponent', () => {
   const dialogStub = { open: jest.fn() };
   const toastStub = { show: jest.fn() };
 
-  const STATE: RecommendationSettingsState = {
-    guidancePrompt: null,
-    defaultGuidancePrompt: 'Prefer long-form articles on the topics you already read.',
+  const STATE = recommendationState({
     fixedPrompt: {
       role: 'You are the recommendation engine for a feed reader.',
       outputContract: 'Return at most 20 picks as a JSON array of entry ids.',
     },
-    expertDefaults: {
-      guidancePrompt: null,
-      favoritesCap: 40,
-      candidatePoolSize: 500,
-      picksLimit: 50,
-      batchSize: 'medium',
-      contextWindow: null,
-    },
-    expertBounds: {
-      favoritesCap: { min: 0, max: 500 },
-      candidatePoolSize: { min: 10, max: 5000 },
-      picksLimit: { min: 1, max: 500 },
-      contextWindow: { min: 4096, max: 2097152 },
-    },
-    favoritesCap: 50,
-    candidatePoolSize: 400,
-    picksLimit: 20,
-    batchSize: 'medium',
-    contextWindow: 128000,
-    contextWindowOverride: null,
-    contextWindowSource: 'provider',
-    debugEnabled: false,
-    autoGenerateIntervalHours: null,
-    lookbackDays: 2,
-    workerAlive: true,
-    showScoreAndReasons: false,
-  };
+  });
 
   function guidanceInfo(fixture: ComponentFixture<RecommendationSettingsCardComponent>): string {
     return (
@@ -168,7 +141,6 @@ describe('RecommendationSettingsCardComponent', () => {
     expect(fixture.componentInstance.batchSize()).toBe('medium');
     expect(fixture.componentInstance.contextWindow()).toBeNull();
     expect(fixture.componentInstance.guidance()).toBe('');
-    expect(fixture.componentInstance.debugEnabled()).toBe(false);
     expect(fixture.componentInstance.showScoreAndReasons()).toBe(false);
   });
 
@@ -226,7 +198,7 @@ describe('RecommendationSettingsCardComponent', () => {
       expect(contextWindowInput(fixture)).toBeNull();
       expect(picksInput(fixture)).not.toBeNull();
       expect(cadenceSelect(fixture)).not.toBeNull();
-      expect(debugToggle(fixture)).not.toBeNull();
+      expect(debugToggle(fixture)).toBeNull();
     });
 
     it('offers each tuning control by its own field', () => {
@@ -348,22 +320,6 @@ describe('RecommendationSettingsCardComponent', () => {
       const select = lookbackSelect(fixture);
       expect(select.closest('app-disclosure')).toBeNull();
       expect(fixture.componentInstance.lookbackDays()).toBe(5);
-    });
-  });
-
-  describe('the debug switch (instant)', () => {
-    it('persists debugEnabled immediately, without a typed save', () => {
-      const fixture = mount();
-
-      const toggle = debugToggle(fixture);
-      toggle.checked = true;
-      toggle.dispatchEvent(new Event('change'));
-
-      const request = http.expectOne('/api/me/ai/recommendations');
-      expect(request.request.body.debugEnabled).toBe(true);
-      request.flush({ ...STATE, debugEnabled: true });
-
-      expect(fixture.componentInstance.svc.dirty()).toBe(false);
     });
   });
 

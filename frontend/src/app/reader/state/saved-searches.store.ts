@@ -34,6 +34,10 @@ export class SavedSearchesStore {
 
   private readonly loads = new StaleGatedLoad();
 
+  private readonly loadedOnce = signal(false);
+  /** False until the first load() response is adopted, so an empty list is told apart from an unanswered one. */
+  readonly hasLoaded = this.loadedOnce.asReadonly();
+
   /** Whether a create request is out. The server sweeps every entry for matches
    *  before it answers, so the list shows its wait overlay meanwhile (#1718). */
   readonly saving = signal(false);
@@ -56,11 +60,16 @@ export class SavedSearchesStore {
 
   load(): void {
     const readsWhenSent = this.readSinceLoad.ids();
-    this.loads.run(this.api.savedSearches(), (response) => {
-      this.loaded.set(response.savedSearches);
-      this.storedIncludedNetworks.set(new Set(response.includedNetworks));
-      this.readSinceLoad.forgetWhere((id) => readsWhenSent.has(id));
-    });
+    this.loads.run(
+      this.api.savedSearches(),
+      (response) => {
+        this.loaded.set(response.savedSearches);
+        this.loadedOnce.set(true);
+        this.storedIncludedNetworks.set(new Set(response.includedNetworks));
+        this.readSinceLoad.forgetWhere((id) => readsWhenSent.has(id));
+      },
+      () => this.loads.forget(),
+    );
   }
 
   /** The counts poll's reload (#708). `load()` is already silent, so the poll

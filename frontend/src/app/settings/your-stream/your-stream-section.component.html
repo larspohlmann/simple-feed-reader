@@ -60,6 +60,7 @@
             {{ 'settings.yourStream.words' | transloco }}
           </h3>
           @if (stream.words.length > 0) {
+            <p class="stream-words-hint">{{ 'settings.yourStream.wordsHint' | transloco }}</p>
             <div
               [id]="wordClipId"
               class="stream-word-clip"

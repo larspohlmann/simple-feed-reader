@@ -108,7 +108,6 @@ export class RecommendationSettingsCardComponent {
   readonly showScoreAndReasons = linkedSignal<boolean>(
     () => this.svc.state()?.showScoreAndReasons ?? false,
   );
-  readonly debugEnabled = linkedSignal<boolean>(() => this.svc.state()?.debugEnabled ?? false);
   readonly autoGenerateIntervalHours = linkedSignal<number | null>(
     () => this.svc.state()?.autoGenerateIntervalHours ?? null,
   );
@@ -230,11 +229,6 @@ export class RecommendationSettingsCardComponent {
   onShowScoreAndReasons(value: boolean): void {
     this.showScoreAndReasons.set(value);
     this.svc.saveInstant({ showScoreAndReasons: value });
-  }
-
-  onDebug(value: boolean): void {
-    this.debugEnabled.set(value);
-    this.svc.saveInstant({ debugEnabled: value });
   }
 
   onAutoGenerate(event: Event): void {

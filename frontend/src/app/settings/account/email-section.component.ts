@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
+import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { DigestService } from '../../core/preferences/digest.service';
 import { DigestTestMailResult } from '../../core/preferences/digest-writer';
 import { SavedSearchesStore } from '../../reader/state/saved-searches.store';
@@ -37,8 +39,6 @@ const TEST_MAIL_FEEDBACK: Record<DigestTestMailResult, TestMailFeedback> = {
   failed: { key: 'settings.email.testMailFailed', severity: 'error', icon: 'error' },
 };
 
-type EmailSectionState = 'mailDisabled' | 'unverified' | 'ready';
-
 /** The 24 send-hour choices, each labelled as a zero-padded 24-hour clock time
  *  (e.g. "08:00") so the option reads unambiguously as a time of day rather than
  *  a bare number (#636). The value stays the plain hour the backend expects. */
@@ -62,13 +62,14 @@ const WEEKDAYS: readonly { value: number; labelKey: string }[] = [
 /** The email digest settings section. Gated behind two account-level
  *  preconditions the user can't fix from a row toggle -- can this instance
  *  send mail, and is the address verified -- so it renders one of three
- *  states instead of disabling rows piecemeal. The included-searches list
- *  and test-mail row (#636 task 22) render only in the `ready` state. */
+ *  states instead of disabling rows piecemeal. The test-mail row (#636 task 22)
+ *  renders only in the `ready` state. */
 @Component({
   selector: 'app-email-section',
   imports: [
     ButtonComponent,
     IconComponent,
+    RouterLink,
     SettingsGroupComponent,
     SettingsRowComponent,
     SettingsStackComponent,
@@ -88,7 +89,8 @@ export class EmailSectionComponent {
   readonly weekdays = WEEKDAYS;
   readonly minTestMailDays = MIN_TEST_MAIL_DAYS;
   readonly maxTestMailDays = MAX_TEST_MAIL_DAYS;
-  readonly savedSearches = this.searches.savedSearches;
+  readonly hasLoadedSearches = this.searches.hasLoaded;
+  readonly state = inject(DigestAvailabilityService).state;
 
   /** True while a resend request is in flight, so the button can show its
    *  loading state and the user cannot fire a second request by clicking again. */
@@ -99,20 +101,13 @@ export class EmailSectionComponent {
   readonly sendingTestMail = signal(false);
   readonly testMailResult = signal<DigestTestMailResult | null>(null);
 
-  readonly state = computed<EmailSectionState>(() => {
-    const currentUser = this.auth.user();
-    if (!currentUser?.mail.enabled) return 'mailDisabled';
-    if (!currentUser.emailVerified) return 'unverified';
-    return 'ready';
-  });
-
   readonly controlsDisabled = computed(() => this.state() !== 'ready');
 
   /** Sending a test digest with nothing included would only ever confirm the
    *  empty-result path, so the button stays disabled until at least one saved
    *  search is included. */
   readonly noSearchesIncluded = computed(() =>
-    this.savedSearches().every((search) => !search.includeInDigest),
+    this.searches.savedSearches().every((search) => !search.includeInDigest),
   );
 
   /** True when the day count is outside the accepted range, so the form can show
@@ -128,11 +123,7 @@ export class EmailSectionComponent {
   });
 
   constructor() {
-    this.searches.load();
-  }
-
-  onIncludeInDigest(id: number, included: boolean): void {
-    this.searches.setIncludeInDigest(id, included);
+    this.searches.reloadIfStale();
   }
 
   onTestMailDays(event: Event): void {

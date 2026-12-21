@@ -204,8 +204,6 @@
       "weekdayFriday": "Viernes",
       "weekdaySaturday": "Sábado",
       "weekdaySunday": "Domingo",
-      "includedSearches": "Búsquedas guardadas incluidas",
-      "includedSearchesEmpty": "Aún no tienes búsquedas guardadas. Guarda una búsqueda para incluir sus resultados en el resumen.",
       "testMail": "Enviar un correo de prueba",
       "testMailDays": "Días que incluir",
       "testMailSend": "Enviar prueba",
@@ -214,7 +212,15 @@
       "testMailSent": "Correo de prueba enviado: revisa tu bandeja de entrada.",
       "testMailEmpty": "Ninguna entrada coincidió con tus búsquedas incluidas en ese periodo, así que no había nada que enviar.",
       "testMailRateLimited": "Demasiados correos de prueba en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
-      "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor."
+      "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor.",
+      "noSearchesIncluded": "No hay ninguna búsqueda guardada incluida, así que el resumen no tiene nada que enviar.",
+      "chooseSearches": "Elegir búsquedas guardadas"
+    },
+    "savedSearches": {
+      "title": "Búsquedas guardadas",
+      "caption": "Elige qué búsquedas guardadas incluye el resumen por correo.",
+      "openEmail": "Abrir los ajustes de Correo",
+      "empty": "Aún no tienes búsquedas guardadas. Guarda una búsqueda para incluir sus resultados en el resumen."
     },
     "offline": {
       "title": "Lectura sin conexión",
@@ -346,14 +352,13 @@
     "forYou": {
       "title": "Para ti",
       "needsConnection": "Para ti necesita una conexión de IA con un modelo elegido.",
-      "setUpAi": "Configurar la IA",
       "guide": {
         "title": "Configurar las recomendaciones",
         "step1": "Estos son los ajustes de arriba. Se muestran porque la conexión de IA activa está lista y tiene un modelo elegido.",
         "step2": "Elige un modelo capaz en la página de IA con “Cambiar modelo”. qwen3.7-flash es una buena opción por defecto: ofrece una muy buena relación calidad-precio.",
         "step3": "Elige una programación de generación automática, o deja “Solo manualmente”. Una programación necesita el worker en segundo plano o el cron de mantenimiento.",
         "step4": "Opcional: abre “Configuración avanzada” para ajustar los límites del historial, los límites de artículos y selecciones, y el prompt de orientación.",
-        "step5": "Guarda. Activa el modo de depuración para examinar la próxima ejecución en el registro de depuración."
+        "step5": "Guarda. Para examinar la próxima ejecución, activa el modo de depuración en la página de IA."
       }
     },
     "yourStream": {
@@ -377,6 +382,7 @@
         "widest": "La más amplia"
       },
       "words": "Tus palabras",
+      "wordsHint": "Estas palabras destacan en los artículos que marcas como favoritos, guardas, te gustan y compartes, y en tus búsquedas guardadas, en comparación con todo lo que traen tus feeds. El número indica cuánto cuenta una palabra: 1,0 es la más fuerte de su idioma y 0,1 la más débil. La lista se actualiza sola.",
       "wordsEmpty": "Aún no hay lista de palabras. Marca como favoritos, guarda, da me gusta o comparte artículos para llenar tu flujo.",
       "noLanguage": "Feeds sin idioma",
       "info": "Tu flujo elige las palabras que destacan en los artículos que marcas como favoritos, guardas, te gustan y compartes, y en tus búsquedas guardadas. El titular y el texto de cada entrada nueva se comparan con ellas, y si aparecen suficientes, la entrada llega a tu flujo. Las palabras poco frecuentes en tus feeds cuentan más que las comunes. La precisión fija lo cerca que debe estar la coincidencia: estrecha solo deja pasar las coincidencias fuertes, amplia deja pasar más. Los cambios solo afectan a las entradas nuevas.",
@@ -487,7 +493,7 @@
         "batchSize": "Cuánto se llena cada solicitud al proveedor. Mediano es automático: la ejecución mete en cada solicitud tantos artículos como permite la ventana de contexto. Pequeño mete menos artículos por solicitud, así que el conjunto se reparte en más solicitudes; útil cuando un proveedor tiene problemas con solicitudes grandes. Grande mete más por solicitud, así que la ejecución hace menos. El número de solicitudes siempre se calcula automáticamente.",
         "contextWindow": "El presupuesto de tokens que puede usar una solicitud. La línea de abajo indica de dónde viene el valor actual: tu valor personalizado aquí, el límite que informa tu proveedor o el predeterminado. Deja el campo vacío para usar el valor del proveedor o el predeterminado.",
         "fixedPrompt": "El rol y el formato de salida que envía cada ejecución. Son fijos para que la respuesta siga siendo legible por la máquina; el prompt de orientación de arriba es el lugar para tus propias instrucciones.",
-        "debug": "Si está activado, cada ejecución guarda su registro completo de solicitudes y respuestas. El registro aparece en el panel “Registro de depuración” de abajo en cuanto una ejecución ha generado entradas. El modo de depuración no cambia lo que muestra la lista de recomendaciones; eso lo controla “Mostrar por qué se eligieron los artículos”.",
+        "debug": "Si está activado, cada ejecución guarda su registro completo de solicitudes y respuestas. El registro aparece en el panel “Registro de depuración” de abajo en cuanto una ejecución ha generado entradas. El modo de depuración no cambia lo que muestra la lista de recomendaciones; eso lo controla “Mostrar puntuación y motivos” en la página Para ti.",
         "purge": "Elimina de “Para ti” todos los artículos recomendados de esta cuenta. Los artículos en sí y su estado de lectura no se tocan. No se puede deshacer: la próxima ejecución crea una lista nueva."
       },
       "guide": {
@@ -542,7 +548,7 @@
         "factoryDefaultsReset": "Restablecer valores de fábrica",
         "fixedShow": "Mostrar el prompt fijo",
         "expertTitle": "Configuración avanzada",
-        "expertDesc": "Prompt, límites, ventana de contexto y depuración.",
+        "expertDesc": "Prompt, límites y ventana de contexto.",
         "favoritesCap": "Favoritos en el historial",
         "candidatePool": "Máximo de artículos",
         "picksLimit": "Máximo de selecciones",
@@ -609,7 +615,8 @@
         "purgeConfirm": "¿Borrar todas las recomendaciones?",
         "purgeConfirmAction": "Borrar",
         "purged": "Recomendaciones borradas."
-      }
+      },
+      "setUp": "Configurar la IA"
     },
     "social": {
       "title": "Redes sociales",
@@ -763,21 +770,22 @@
       "saved": "Guardado."
     },
     "stories": {
-      "title": "Noticias en Tendencias",
+      "title": "IA para Tendencias",
       "caption": "Cómo ayuda tu LLM en Tendencias.",
-      "titles": "Títulos de las noticias",
-      "titlesDesc": "Tu LLM escribe un titular para cada noticia de Tendencias. Sin él, cada noticia muestra su titular más representativo.",
+      "titles": "Títulos y resúmenes",
+      "titlesDesc": "Tu LLM escribe un titular y un breve resumen para cada noticia de Tendencias. Sin él, cada noticia muestra su titular más representativo, sin resumen.",
       "connection": "Conexión",
-      "connectionDesc": "La conexión LLM que escribe los títulos de las noticias.",
+      "connectionDesc": "La conexión LLM que escribe los títulos y los resúmenes.",
       "connectionActive": "La conexión activa",
       "connectionUnusable": "Una conexión que ya no puede escribir texto",
       "saved": "Ajustes de las noticias guardados"
     },
     "summaries": {
-      "title": "Resúmenes",
-      "caption": "Cómo te ayuda tu LLM con los artículos.",
-      "enabled": "Resúmenes de artículos",
-      "enabledDesc": "Tu LLM escribe un breve resumen de un artículo cuando lo pides. Cada artículo se resume una sola vez y el resumen se conserva.",
+      "title": "Resúmenes de artículos",
+      "caption": "Resúmenes breves de los artículos que lees, escritos por tu LLM.",
+      "enabled": "Resúmenes con IA",
+      "enabledDesc": "Añade un enlace “Resumen” a los artículos. Cada artículo se resume una sola vez, cuando lo pides por primera vez, y el resumen se conserva.",
+      "needsConnection": "Los resúmenes de artículos necesitan una conexión de IA con un modelo elegido.",
       "connection": "Conexión",
       "connectionDesc": "La conexión LLM que escribe los resúmenes.",
       "connectionActive": "La conexión activa",
@@ -2405,7 +2413,7 @@
       "retry": "Reintentar",
       "problem": {
         "summaries_unavailable": "Los resúmenes están desactivados, o ninguna conexión puede escribirlos.",
-        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en los ajustes de IA.",
+        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en Configuración → Resúmenes de artículos.",
         "summary_in_progress": "Este resumen ya se está escribiendo. Vuelve a intentarlo en un momento.",
         "summary_source_too_short": "El artículo es demasiado corto para resumirlo.",
         "summary_empty": "El modelo no escribió ningún resumen.",

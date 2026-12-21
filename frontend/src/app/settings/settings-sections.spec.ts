@@ -32,12 +32,13 @@ describe('SETTINGS_SECTIONS', () => {
     expect(SETTINGS_SECTIONS[0].path).toBe('preferences');
   });
 
-  it('pins Preferences, Appearance then Organise, and nothing else', () => {
+  it('pins Preferences, Appearance, Organise then Account, and nothing else (#3131)', () => {
     const pinned = SETTINGS_SECTIONS.filter((section) => section.group === 'pinned');
     expect(pinned.map((section) => section.path)).toEqual([
       'preferences',
       'appearance',
       'organise',
+      'account',
     ]);
   });
 
@@ -48,7 +49,7 @@ describe('SETTINGS_SECTIONS', () => {
     expect(runs).toEqual(['pinned', 'feeds', 'recommendations', 'configure', 'info', 'admin']);
   });
 
-  it('puts each entry in the group #3127 names', () => {
+  it('puts each entry in the group #3127 and #3131 name', () => {
     const pathsIn = (group: string) =>
       SETTINGS_SECTIONS.filter((section) => section.group === group).map((section) => section.path);
     expect(pathsIn('feeds')).toEqual([
@@ -57,10 +58,18 @@ describe('SETTINGS_SECTIONS', () => {
       'feed-directory',
       'import',
       'send-to-reader',
+      'summaries',
     ]);
     expect(pathsIn('recommendations')).toEqual(['trending', 'your-stream', 'for-you']);
-    expect(pathsIn('configure')).toEqual(['offline', 'social', 'email', 'ai']);
-    expect(pathsIn('info')).toEqual(['account', 'statistics', 'credits']);
+    expect(pathsIn('configure')).toEqual([
+      'offline',
+      'social',
+      'sharing',
+      'email',
+      'saved-searches',
+      'ai',
+    ]);
+    expect(pathsIn('info')).toEqual(['statistics', 'credits']);
   });
 
   it('keeps the Send to reader icon and label', () => {
