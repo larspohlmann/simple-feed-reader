@@ -367,5 +367,25 @@
 
   @if (activeReady()) {
     <app-summaries-section [connections]="ai.configs()" />
+
+    <app-settings-group
+      icon="monitoring"
+      [title]="'settings.ai.diagnostics.title' | transloco"
+      [caption]="'settings.ai.diagnostics.caption' | transloco"
+    >
+      <app-recommendation-debug-toggle />
+      <app-disclosure
+        appearance="drill-in"
+        [label]="'settings.ai.recommendations.historyTitle' | transloco"
+      >
+        <app-recommendation-run-history />
+      </app-disclosure>
+      <app-disclosure
+        appearance="drill-in"
+        [label]="'settings.ai.recommendations.debugPanelTitle' | transloco"
+      >
+        <app-recommendation-debug-log />
+      </app-disclosure>
+    </app-settings-group>
   }
 </app-settings-stack>

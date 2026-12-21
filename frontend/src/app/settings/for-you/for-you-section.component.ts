@@ -8,8 +8,6 @@ import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.com
 import { AiFailureText } from '../ai/ai-failure-text';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { ProfileSectionComponent } from '../profile/profile-section.component';
-import { RecommendationDebugLogComponent } from '../recommendations/recommendation-debug-log.component';
-import { RecommendationRunHistoryComponent } from '../recommendations/recommendation-run-history.component';
 import { RecommendationSettingsCardComponent } from '../recommendations/recommendation-settings-card.component';
 
 @Component({
@@ -18,8 +16,6 @@ import { RecommendationSettingsCardComponent } from '../recommendations/recommen
     DisclosureComponent,
     ErrorBannerComponent,
     ProfileSectionComponent,
-    RecommendationDebugLogComponent,
-    RecommendationRunHistoryComponent,
     RecommendationSettingsCardComponent,
     RouterLink,
     SettingsGroupComponent,

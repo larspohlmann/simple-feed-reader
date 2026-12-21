@@ -359,7 +359,7 @@
         "step2": "Elige un modelo capaz en la página de IA con “Cambiar modelo”. qwen3.7-flash es una buena opción por defecto: ofrece una muy buena relación calidad-precio.",
         "step3": "Elige una programación de generación automática, o deja “Solo manualmente”. Una programación necesita el worker en segundo plano o el cron de mantenimiento.",
         "step4": "Opcional: abre “Configuración avanzada” para ajustar los límites del historial, los límites de artículos y selecciones, y el prompt de orientación.",
-        "step5": "Guarda. Activa el modo de depuración para examinar la próxima ejecución en el registro de depuración."
+        "step5": "Guarda. Para examinar la próxima ejecución, activa el modo de depuración en la página de IA."
       }
     },
     "yourStream": {
@@ -548,7 +548,7 @@
         "factoryDefaultsReset": "Restablecer valores de fábrica",
         "fixedShow": "Mostrar el prompt fijo",
         "expertTitle": "Configuración avanzada",
-        "expertDesc": "Prompt, límites, ventana de contexto y depuración.",
+        "expertDesc": "Prompt, límites y ventana de contexto.",
         "favoritesCap": "Favoritos en el historial",
         "candidatePool": "Máximo de artículos",
         "picksLimit": "Máximo de selecciones",

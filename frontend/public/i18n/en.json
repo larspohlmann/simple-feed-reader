@@ -359,7 +359,7 @@
         "step2": "Choose a capable model on the AI page with “Change model”. qwen3.7-flash is a good default — it gives a strong quality-to-price ratio.",
         "step3": "Pick an auto-generate schedule, or keep “Only manually”. A schedule needs the background worker or the maintenance cron.",
         "step4": "Optional: open “Expert settings” to adjust the history caps, the article and pick limits, and the guidance prompt.",
-        "step5": "Save. Turn on Debug mode to inspect the next run in the debug log."
+        "step5": "Save. To inspect the next run, turn on Debug mode on the AI page."
       }
     },
     "yourStream": {
@@ -548,7 +548,7 @@
         "factoryDefaultsReset": "Reset to factory defaults",
         "fixedShow": "Show the fixed prompt",
         "expertTitle": "Expert settings",
-        "expertDesc": "Prompt, caps, context window and debug.",
+        "expertDesc": "Prompt, caps and context window.",
         "favoritesCap": "Favorites in history",
         "candidatePool": "Maximum articles",
         "picksLimit": "Maximum picks",

@@ -359,7 +359,7 @@
         "step2": "Choisissez un modèle performant sur la page IA avec « Changer de modèle ». qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix.",
         "step3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
         "step4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
-        "step5": "Enregistrez. Activez le mode débogage pour examiner le prochain cycle dans le journal de débogage."
+        "step5": "Enregistrez. Pour examiner le prochain cycle, activez le mode débogage sur la page IA."
       }
     },
     "yourStream": {
@@ -548,7 +548,7 @@
         "factoryDefaultsReset": "Rétablir les réglages d'usine",
         "fixedShow": "Afficher le prompt fixe",
         "expertTitle": "Paramètres avancés",
-        "expertDesc": "Prompt, plafonds, fenêtre de contexte et débogage.",
+        "expertDesc": "Prompt, plafonds et fenêtre de contexte.",
         "favoritesCap": "Favoris dans l'historique",
         "candidatePool": "Articles maximum",
         "picksLimit": "Sélections maximum",

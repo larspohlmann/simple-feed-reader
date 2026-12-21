@@ -168,7 +168,6 @@ describe('RecommendationSettingsCardComponent', () => {
     expect(fixture.componentInstance.batchSize()).toBe('medium');
     expect(fixture.componentInstance.contextWindow()).toBeNull();
     expect(fixture.componentInstance.guidance()).toBe('');
-    expect(fixture.componentInstance.debugEnabled()).toBe(false);
     expect(fixture.componentInstance.showScoreAndReasons()).toBe(false);
   });
 
@@ -226,7 +225,7 @@ describe('RecommendationSettingsCardComponent', () => {
       expect(contextWindowInput(fixture)).toBeNull();
       expect(picksInput(fixture)).not.toBeNull();
       expect(cadenceSelect(fixture)).not.toBeNull();
-      expect(debugToggle(fixture)).not.toBeNull();
+      expect(debugToggle(fixture)).toBeNull();
     });
 
     it('offers each tuning control by its own field', () => {
@@ -348,22 +347,6 @@ describe('RecommendationSettingsCardComponent', () => {
       const select = lookbackSelect(fixture);
       expect(select.closest('app-disclosure')).toBeNull();
       expect(fixture.componentInstance.lookbackDays()).toBe(5);
-    });
-  });
-
-  describe('the debug switch (instant)', () => {
-    it('persists debugEnabled immediately, without a typed save', () => {
-      const fixture = mount();
-
-      const toggle = debugToggle(fixture);
-      toggle.checked = true;
-      toggle.dispatchEvent(new Event('change'));
-
-      const request = http.expectOne('/api/me/ai/recommendations');
-      expect(request.request.body.debugEnabled).toBe(true);
-      request.flush({ ...STATE, debugEnabled: true });
-
-      expect(fixture.componentInstance.svc.dirty()).toBe(false);
     });
   });
 

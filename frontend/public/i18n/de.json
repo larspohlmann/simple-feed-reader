@@ -359,7 +359,7 @@
         "step2": "Wähle auf der KI-Seite mit „Modell ändern“ ein leistungsfähiges Modell. qwen3.7-flash ist eine gute Voreinstellung — es bietet ein starkes Verhältnis von Qualität zu Preis.",
         "step3": "Wähle einen Zeitplan für „Für dich“ oder belasse es bei „Nur manuell“. Ein Zeitplan braucht den Hintergrund-Worker oder den Wartungs-Cron.",
         "step4": "Optional: Öffne die „Experteneinstellungen“, um Historien-Limits, Artikel- und Auswahl-Grenzen sowie den Leitprompt anzupassen.",
-        "step5": "Speichern. Schalte den Debug-Modus ein, um den nächsten Lauf im Debug-Protokoll zu untersuchen."
+        "step5": "Speichern. Um den nächsten Lauf zu untersuchen, schalte auf der KI-Seite den Debug-Modus ein."
       }
     },
     "yourStream": {
@@ -548,7 +548,7 @@
         "factoryDefaultsReset": "Auf Werkseinstellungen zurücksetzen",
         "fixedShow": "Festen Prompt anzeigen",
         "expertTitle": "Experteneinstellungen",
-        "expertDesc": "Prompt, Obergrenzen, Kontextfenster und Debug.",
+        "expertDesc": "Prompt, Obergrenzen und Kontextfenster.",
         "favoritesCap": "Favoriten in der Historie",
         "candidatePool": "Max. Artikel",
         "picksLimit": "Maximale Auswahl",
