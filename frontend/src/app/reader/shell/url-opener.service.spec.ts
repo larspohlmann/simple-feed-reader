@@ -220,7 +220,10 @@ describe('UrlOpener', () => {
       await answer(0, LINK_ANSWER);
 
       expect(readParams()).toEqual({ link: LINK_PARAM });
-      expect(reader.trail.chain()[0]).toEqual({ entry: '5', link: OWN_LINK_PARAM });
+      expect(reader.trail.chain()).toEqual([
+        { entry: '5', link: OWN_LINK_PARAM },
+        { entry: null, link: LINK_PARAM },
+      ]);
 
       reader.trail.stepBack();
       await settle();
@@ -256,6 +259,46 @@ describe('UrlOpener', () => {
       expect(failed).not.toHaveBeenCalled();
       expect(completed).toHaveBeenCalled();
       expect(readParams()).toEqual({ entry: '5' });
+    });
+
+    it('shows nothing of a refusal once another page is on top', async () => {
+      const { completed } = await openFrom('/?entry=5');
+      await visit('/?entry=6');
+      await refuse(0);
+
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+    });
+
+    it.each<[string, () => Promise<void>]>([
+      ['answer', () => answer(0, ENTRY_ANSWER)],
+      ['refusal', () => refuse(0)],
+    ])('leaves settings alone when the %s comes after leaving the reader', async (_o, arrive) => {
+      const { completed } = await openFrom('/?entry=5');
+      await visit('/settings');
+      await arrive();
+
+      expect(TestBed.inject(Router).url).toBe('/settings');
+      expect(showProblem).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+    });
+
+    it('opens nothing new for a link to the article already open', async () => {
+      const { reader } = await openFrom('/?entry=12-some-title');
+      await answer(0, ENTRY_ANSWER);
+
+      expect(readParams()).toEqual({ entry: '12-some-title' });
+      expect(reader.trail.chain()).toEqual([{ entry: '12-some-title', link: null }]);
+    });
+
+    it('closes the page over the article a link names', async () => {
+      const { reader } = await openFrom(
+        `/?entry=12-some-title&link=${encodeURIComponent(OWN_LINK_PARAM)}`,
+      );
+      await answer(0, ENTRY_ANSWER);
+
+      expect(readParams()).toEqual({ entry: '12-some-title' });
+      expect(reader.trail.chain()).toEqual([{ entry: '12-some-title', link: null }]);
     });
   });
 

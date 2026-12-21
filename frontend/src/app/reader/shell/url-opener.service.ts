@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { EMPTY, Observable, Subscription, catchError, filter, map, tap, throwError } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
@@ -9,6 +10,7 @@ import { ToastService } from '../../shared/toast/toast.service';
 import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-dialog.component';
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { injectReplaceQueryParameters } from '../query/inject-replace-query-parameters';
+import { entryIdFromParam } from '../query/slug';
 import { linkParam } from '../query/link-param';
 import { RelatedTrail, TrailStop, sameStop } from '../article/related-articles/related-trail';
 import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
@@ -22,6 +24,7 @@ export class UrlOpener {
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(Dialog);
   private readonly trail = inject(RelatedTrail);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly signedIn = inject(TokenStore).isAuthenticated;
 
   private readonly queryParameters = injectQueryParameters();
@@ -66,12 +69,13 @@ export class UrlOpener {
   openFromArticle(url: string): Observable<void> {
     const asked = this.trail.chain().at(-1);
     return this.fetchOpenedUrl(url).pipe(
+      takeUntilDestroyed(this.destroyRef),
       tap((opened) => {
         if (asked !== undefined && this.isOnTop(asked)) this.navigateFromArticle(asked, opened);
       }),
       map(() => undefined),
       catchError((problem: Problem) => {
-        this.toast.showProblem(problem);
+        if (asked !== undefined && this.isOnTop(asked)) this.toast.showProblem(problem);
         return EMPTY;
       }),
     );
@@ -83,6 +87,10 @@ export class UrlOpener {
   }
 
   private navigateFromArticle(asked: TrailStop, { entryId, link }: OpenedUrl): void {
+    if (entryId !== null && entryId === entryIdFromParam(asked.entry)) {
+      if (asked.link !== null) this.navigate({ link: null });
+      return;
+    }
     if (entryId !== null) {
       this.trail.record();
       this.navigate({ entry: String(entryId), link: null });
