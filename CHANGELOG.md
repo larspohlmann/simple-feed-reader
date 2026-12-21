@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds opening article links in the reader and a settings menu sorted into groups.
+
+**Article links in the reader.** A new experimental switch in Preferences lets you open links in articles and comments without leaving the app: hold the link on a phone, or point at it with a mouse, and choose Open in reader. A plain tap still opens the original page.
+
+**Grouped settings menu.** Settings are sorted into collapsible groups. Appearance, Trending, For you, Sharing, Article summaries and the digest's saved searches each have their own page.
+
 ## [v1.15.0] - 2026-12-20
 
 ### Highlights
