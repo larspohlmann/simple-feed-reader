@@ -77,6 +77,11 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
+
+  /* Mirrors tokens.scss, whose :root rule the ring above would override (#1723). */
+  @media (pointer: coarse) and (forced-colors: none) {
+    --focus-ring: none;
+  }
 }
 
 .body::before {

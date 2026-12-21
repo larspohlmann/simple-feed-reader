@@ -149,6 +149,12 @@ describe('EntryBackdropComponent', () => {
     );
   });
 
+  it('draws no focus ring on touch, like the rest of the app', () => {
+    expect(compiledScss().replace(/\s+/g, ' ')).toContain(
+      '@media (pointer: coarse) and (forced-colors: none) { .body { --focus-ring: none; } }',
+    );
+  });
+
   it('leaves tag glyphs to the text colour, which already dims with the step', () => {
     expect(declarationsMatching(compiledScss(), '.body')[0]['--user-colour-brightness']).toBe('1');
   });
