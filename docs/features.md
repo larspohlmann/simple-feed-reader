@@ -12,8 +12,8 @@ screenshots; the [gallery](screenshots.md) has more.
   video (including streaming video) played inline; you can switch to the feed's
   own version at any time, or open the original page. If the text is only the
   free preview of a paywalled article, the reader tells you.
-- Three article widths in the preferences: standard, wide, and full width, which fills
-  the reader pane while keeping a margin of page on both sides.
+- Three article widths in Settings → Appearance: standard, wide, and full width,
+  which fills the reader pane while keeping a margin of page on both sides.
 - Read/unread tracking with "mark all read", favorites, and a separate
   "keep" list. Sort either list with your own labels, shown as pills on each
   row and in the article header and as folders under the list in the sidebar.
@@ -28,7 +28,8 @@ screenshots; the [gallery](screenshots.md) has more.
   count — open one, or open all as a combined list.
 - Offline reading of the Kept list: full text, and images on request, saved on the device in Automatic mode or on Sync now; the app starts and reads with no connection.
 - Email digests: a daily or weekly summary of new articles from the saved
-  searches you choose, set up in Settings → Saved searches.
+  searches you choose in Settings → Saved searches, switched on and scheduled
+  in Settings → Email.
 - Reading-time estimates, a progress bar, and an optional reading focus that
   dims everything but the passage in front of you.
 - Videos in lists and comments start on their own as they scroll into view,
