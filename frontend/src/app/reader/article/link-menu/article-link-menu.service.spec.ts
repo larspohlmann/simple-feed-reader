@@ -338,7 +338,7 @@ describe('ArticleLinkMenu', () => {
     it('hides a moment after the pointer left', () => {
       show();
       menu.leave();
-      jest.advanceTimersByTime(199);
+      jest.advanceTimersByTime(399);
       expect(menu.pointed()).not.toBeNull();
 
       jest.advanceTimersByTime(1);
@@ -348,7 +348,7 @@ describe('ArticleLinkMenu', () => {
     it('stays when the pointer arrives in time', () => {
       show();
       menu.leave();
-      jest.advanceTimersByTime(199);
+      jest.advanceTimersByTime(399);
       menu.stay();
       jest.advanceTimersByTime(BUBBLE_SHOW_MS + BUBBLE_HIDE_MS);
 

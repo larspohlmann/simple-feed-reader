@@ -65,7 +65,7 @@ export class LinkBubbleComponent {
 
   private onKeydown(event: KeyboardEvent): void {
     const pointed = this.menu.pointed();
-    if (pointed === null || hasModifierKey(event, 'altKey', 'ctrlKey', 'metaKey')) return;
+    if (pointed === null || hasModifierKey(event, 'ctrlKey', 'metaKey')) return;
     if (!this.consumesKey(event, pointed.link)) return;
     event.preventDefault();
     event.stopPropagation();

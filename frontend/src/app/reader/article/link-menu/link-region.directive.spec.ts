@@ -192,6 +192,12 @@ describe('LinkRegionDirective', () => {
       expect(menu.leave).not.toHaveBeenCalled();
     });
 
+    it('ignores a mouse that is selecting text', () => {
+      dispatchPointer(link, 'pointerover', { ...OVER_FIRST, buttons: 1 });
+
+      expect(menu.point).not.toHaveBeenCalled();
+    });
+
     it('ignores a link without a menu', () => {
       dispatchPointer(region.querySelectorAll('a')[1], 'pointerover', OVER_SECOND);
 

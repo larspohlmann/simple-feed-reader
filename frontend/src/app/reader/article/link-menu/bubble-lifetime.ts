@@ -3,7 +3,7 @@ import { NgZone, Signal, computed, effect, inject, signal } from '@angular/core'
 
 export const BUBBLE_SHOW_MS = 300;
 /** Long enough to cross the gap between a link and its bubble. */
-export const BUBBLE_HIDE_MS = 200;
+export const BUBBLE_HIDE_MS = 400;
 /** Stands for the index of a link's last line. */
 export const LAST_LINE = -1;
 

@@ -283,6 +283,31 @@ describe('UrlOpener', () => {
       expect(completed).toHaveBeenCalled();
     });
 
+    it.each([
+      ['itself', PAGE_URL],
+      ['a section of itself', PAGE_URL.replace('#part', '#other')],
+      ['itself without a section', PAGE_URL.replace('#part', '')],
+    ])('opens nothing new for a link page that links to %s', async (_, url) => {
+      const { reader, completed } = await openFrom(
+        `/?entry=5&link=${encodeURIComponent(LINK_PARAM)}`,
+      );
+      await answer(0, { entryId: null, link: { url, readerToken: A_READER_TOKEN } });
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(completed).toHaveBeenCalled();
+      expect(readParams()).toEqual({ entry: '5', link: LINK_PARAM });
+      expect(reader.trail.chain()).toEqual([{ entry: '5', link: LINK_PARAM }]);
+    });
+
+    it('opens a page that differs from the open one only in its query', async () => {
+      const { reader } = await openFrom(`/?entry=5&link=${encodeURIComponent(LINK_PARAM)}`);
+      const url = PAGE_URL.replace('id=7', 'id=8');
+      await answer(0, { entryId: null, link: { url, readerToken: A_READER_TOKEN } });
+
+      expect(readParams()).toEqual({ link: `${A_READER_TOKEN}~${url}` });
+      expect(reader.trail.chain()).toHaveLength(2);
+    });
+
     it('opens nothing new for a link to the article already open', async () => {
       const { reader } = await openFrom('/?entry=12-some-title');
       await answer(0, ENTRY_ANSWER);

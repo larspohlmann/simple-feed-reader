@@ -24,6 +24,7 @@ export class LinkPointer {
   }
 
   private onPointerOver(event: PointerEvent): void {
+    if (event.buttons !== 0) return;
     const link = this.findCrossedLink(event);
     if (link !== null) this.menu.point(link, lineIndexAt(link, event));
   }

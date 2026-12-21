@@ -1,7 +1,7 @@
 import { parseHttpUrl } from '../../../shared/url-host';
 import { isInIsland } from '../article-content/article-islands';
 
-const HASHTAG_OR_MENTION = /^\s*[#@]/;
+const HASHTAG_OR_MENTION = /^[#@]\S+$/;
 
 /** The web link in an article's text under `target`; the lightbox owns the links around pictures. */
 export function findInlineLink(
@@ -16,7 +16,7 @@ export function findInlineLink(
 
 /** Hashtags and mentions lead to tag and profile pages, which the reader cannot show. */
 export function leadsToReadablePage(link: HTMLAnchorElement): boolean {
-  return !HASHTAG_OR_MENTION.test(link.textContent);
+  return !HASHTAG_OR_MENTION.test(link.textContent.trim());
 }
 
 function isPlainWebLink(link: HTMLAnchorElement): boolean {

@@ -60,8 +60,11 @@ describe('leadsToReadablePage', () => {
   it.each([
     ['text', true],
     ['issue #12 by @alice', true],
+    ['#1 reason to switch', true],
+    ['@media queries explained', true],
     ['#rust', false],
     ['@alice', false],
+    ['@user@host', false],
     [' @alice@m.test ', false],
   ])('reads “%s” as %s', (text, readable) => {
     const link = document.createElement('a');

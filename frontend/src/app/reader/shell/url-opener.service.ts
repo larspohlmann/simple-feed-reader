@@ -7,11 +7,12 @@ import { EMPTY, Observable, Subscription, catchError, filter, map, tap, throwErr
 import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
+import { parseHttpUrl } from '../../shared/url-host';
 import { OpenUrlDialogComponent, OpenUrlDialogData } from '../open-url/open-url-dialog.component';
 import { injectQueryParameters } from '../query/inject-query-parameters';
 import { injectReplaceQueryParameters } from '../query/inject-replace-query-parameters';
 import { entryIdFromParam } from '../query/slug';
-import { linkParam } from '../query/link-param';
+import { linkParam, signedUrlFromParam } from '../query/link-param';
 import { RelatedTrail, TrailStop, sameStop } from '../article/related-articles/related-trail';
 import { OpenedUrl, OpenedPageApi } from '../opened-page-api';
 
@@ -96,7 +97,7 @@ export class UrlOpener {
       this.navigate({ entry: String(entryId), link: null });
       return;
     }
-    if (link === null) return;
+    if (link === null || showsPage(asked, link.url)) return;
     const param = linkParam({ url: link.url, token: link.readerToken });
     if (asked.link === null) {
       this.navigate({ link: param });
@@ -147,6 +148,19 @@ export class UrlOpener {
       queryParamsHandling: 'merge',
     });
   }
+}
+
+/** A link to another section of the open page names the same page. */
+function showsPage(stop: TrailStop, url: string): boolean {
+  const shown = signedUrlFromParam(stop.link);
+  return shown !== null && stripFragment(shown.url) === stripFragment(url);
+}
+
+function stripFragment(url: string): string {
+  const parsed = parseHttpUrl(url);
+  if (parsed === null) return url;
+  parsed.hash = '';
+  return parsed.href;
 }
 
 function paramsOpening({ entryId, link }: OpenedUrl): Params {

@@ -164,10 +164,13 @@ describe('LinkBubbleComponent', () => {
   });
 
   describe('with the keyboard', () => {
-    it('moves from the link into the bubble on Tab, and stays there', () => {
+    it.each([
+      ['Tab', {}],
+      ["Safari's Option+Tab", { altKey: true }],
+    ])('moves from the link into the bubble on %s, and stays there', (_, init) => {
       pointAt(link);
       link.focus();
-      expectHandled(press(link, 'Tab'));
+      expectHandled(press(link, 'Tab', init));
       wait(BUBBLE_HIDE_MS);
 
       expect(document.activeElement).toBe(button());

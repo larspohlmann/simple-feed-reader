@@ -38,6 +38,9 @@ screenshots; the [gallery](screenshots.md) has more.
 - Comments in the reader: a Reddit or Lemmy post shows its threaded discussion
   below it, a Bluesky or Mastodon post its replies, and the heading carries the
   count. Other feeds that publish a comments feed get a "Load comments" button.
+- An opt-in experimental preference opens links in articles and comments in the
+  reader: hold a link on a touch screen, or point at it with the mouse. A plain
+  tap or click still opens the original page.
 - Article links lose their tracking parameters, so the same article arriving
   through two feeds or a shared post is recognised as one.
 - Muted terms: hide posts that mention a word or come from an account (a

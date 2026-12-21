@@ -51,11 +51,11 @@ title (Lars):
 directive, the way `appSelectionRegion` marks text for the selection menu. One service per article page owns the
 hold, the sheet and the bubble for all regions; listeners sit on the region, so reloaded comments need no rewiring.
 
-**Which links.** `http(s)` links in those regions. Hashtags and mentions (link text starting with `#` or `@`)
-lead to profile and tag pages the reader cannot show: they get the sheet without *Open in reader*, since the phone's own
-menu is off for them too, and no bubble. Left out, with the phone's own menu intact: links with a picture in them (the
-lightbox owns those), jumps within the page, and other schemes. The style that turns the phone's menu off covers exactly
-the links that get the sheet.
+**Which links.** `http(s)` links in those regions. Hashtags and mentions (link text that is one word starting with `#`
+or `@`, so "#1 reason to switch" is an ordinary link) lead to profile and tag pages the reader cannot show: they get
+the sheet without *Open in reader*, since the phone's own menu is off for them too, and no bubble. Left out, with the
+phone's own menu intact: links with a picture in them (the lightbox owns those), jumps within the page, and other
+schemes. The style that turns the phone's menu off covers exactly the links that get the sheet.
 
 **Which address.** With a Mastodon or Lemmy account connected, article links are rewritten to the user's own instance. The
 sheet's title, *Open in reader*, *Copy link*, *Share* and the bubble use the article's own address; *Open original* goes
