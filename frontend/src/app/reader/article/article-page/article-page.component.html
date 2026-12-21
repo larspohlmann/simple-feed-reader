@@ -205,6 +205,7 @@
   @if (sharing.available()) {
     <app-selection-share articleDock [url]="source.url()" [title]="source.shareTitle()" />
   }
+  <app-link-bubble articleDock />
   <!-- Laid over the whole pane while a busy page works; a load shows the placeholders instead. -->
   <app-loading-overlay [shown]="working()" [label]="'common.loading' | transloco" />
   @if (shareUrl(); as url) {

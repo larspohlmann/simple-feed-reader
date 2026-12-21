@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
 import { Subscription, finalize } from 'rxjs';
@@ -9,11 +9,14 @@ import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { openExternal } from '../../../shared/open-external';
 import { CopyConfirmation } from '../../../shared/toast/copy-confirmation.service';
 import { ToastService } from '../../../shared/toast/toast.service';
+import { injectCovered } from '../../../shared/scroll-host/page-layer';
 import { hostOf } from '../../../shared/url-host';
 import { UrlOpener } from '../../shell/url-opener.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { originalHrefOf } from '../decorators/own-instance-body-links';
+import { ArticleSelection } from '../selection-share/article-selection.service';
 import { SHARE_GLYPH } from '../share/share-targets';
+import { BubbleLifetime } from './bubble-lifetime';
 import { leadsToReadablePage } from './inline-link';
 
 /** What an article page offers for the links in its text and comments, once the user has asked for it. */
@@ -27,17 +30,44 @@ export class ArticleLinkMenu {
   private readonly offline = injectOffline();
   private readonly destroyRef = inject(DestroyRef);
   private readonly page = inject(ARTICLE_PAGE_SOURCE);
+  private readonly covered = injectCovered();
+  private readonly selection = inject(ArticleSelection);
+  private readonly selecting = computed(() => this.selection.offer() !== null);
   private readonly openingState = signal(false);
   private request = Subscription.EMPTY;
 
   readonly enabled = inject(PreferencesService).articleLinkMenu;
   readonly opening = this.openingState.asReadonly();
+  private readonly bubble = new BubbleLifetime(
+    computed(() => this.enabled() && !this.offline() && !this.covered() && !this.selecting()),
+  );
+  /** The link the "Open in reader" bubble stands beside. */
+  readonly pointed = this.bubble.pointed;
 
   constructor() {
     effect(() => {
       this.page.key();
-      untracked(() => this.request.unsubscribe());
+      untracked(() => {
+        this.request.unsubscribe();
+        this.dismiss();
+      });
     });
+  }
+
+  point(link: HTMLAnchorElement, line: DOMRect): void {
+    if (leadsToReadablePage(link)) this.bubble.point({ link, line });
+  }
+
+  leave(): void {
+    this.bubble.leave();
+  }
+
+  stay(): void {
+    this.bubble.stay();
+  }
+
+  dismiss(): void {
+    this.bubble.dismiss();
   }
 
   openSheet(link: HTMLAnchorElement): void {

@@ -2,6 +2,7 @@ import { Directive, ElementRef, NgZone, computed, effect, inject } from '@angula
 import { ArticleSelection } from '../selection-share/article-selection.service';
 import { ArticleLinkMenu } from './article-link-menu.service';
 import { LinkHold } from './link-hold';
+import { LinkPointer } from './link-pointer';
 
 /** Text whose links the article page's link menu serves; outside an article page it does nothing. */
 @Directive({
@@ -24,11 +25,13 @@ export class LinkRegionDirective {
 
   constructor() {
     effect((onCleanup) => {
-      if (!this.enabled()) return;
-      const hold = this.zone.runOutsideAngular(
-        () => new LinkHold(this.element, (link) => this.zone.run(() => this.menu?.openSheet(link))),
-      );
-      onCleanup(() => hold.release());
+      const menu = this.menu;
+      if (menu === null || !menu.enabled()) return;
+      const followers = this.zone.runOutsideAngular(() => [
+        new LinkHold(this.element, (link) => this.zone.run(() => menu.openSheet(link))),
+        new LinkPointer(this.element, menu),
+      ]);
+      onCleanup(() => followers.forEach((follower) => follower.release()));
     });
   }
 }

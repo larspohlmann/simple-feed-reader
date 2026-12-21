@@ -1,0 +1,24 @@
+@if (menu.pointed(); as pointed) {
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="pointed.line"
+    [cdkConnectedOverlayOpen]="true"
+    [cdkConnectedOverlayPositions]="positions"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="viewportMargin"
+  >
+    <div
+      class="link-bubble"
+      appKeepSelection
+      (pointerenter)="menu.stay()"
+      (pointerleave)="menu.leave()"
+      (focusin)="menu.stay()"
+      (focusout)="menu.leave()"
+    >
+      <button #button appIconButton class="open" type="button" (click)="open(pointed)">
+        <app-icon name="chrome_reader_mode" size="sm" />
+        <span class="label">{{ 'reader.openInReader' | transloco }}</span>
+      </button>
+    </div>
+  </ng-template>
+}

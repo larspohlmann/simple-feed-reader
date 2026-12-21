@@ -15,13 +15,19 @@ import { ToastService } from '../../../shared/toast/toast.service';
 import { UrlOpener } from '../../shell/url-opener.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { rewriteLinks } from '../decorators/own-instance-body-links';
+import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { ArticleSelection } from '../selection-share/article-selection.service';
+import { SelectionOffer } from '../selection-share/selection-offer';
 import { SHARE_GLYPH } from '../share/share-targets';
 import { ArticleLinkMenu } from './article-link-menu.service';
+import { BUBBLE_HIDE_MS, BUBBLE_SHOW_MS } from './bubble-lifetime';
 
 describe('ArticleLinkMenu', () => {
   const HREF = 'https://www.news.test/story?id=1';
   const enabled = signal(true);
   const offline = signal(false);
+  const offer = signal<SelectionOffer | null>(null);
+  let layer: PageLayer;
   let chosen: Subject<string | undefined>;
   let opened: Subject<void>;
   const sheet = { open: jest.fn() };
@@ -33,7 +39,10 @@ describe('ArticleLinkMenu', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    enabled.set(true);
     offline.set(false);
+    offer.set(null);
+    layer = new PageLayer(document.createElement('div'));
     page = new StubArticlePageSource();
     chosen = new Subject();
     opened = new Subject();
@@ -45,6 +54,8 @@ describe('ArticleLinkMenu', () => {
       providers: [
         ArticleLinkMenu,
         { provide: ARTICLE_PAGE_SOURCE, useValue: page },
+        { provide: ArticleSelection, useValue: { offer } },
+        { provide: PageLayer, useValue: layer },
         ...provideConnectivityForTest(offline),
         { provide: PreferencesService, useValue: { articleLinkMenu: enabled } },
         { provide: ActionSheet, useValue: sheet },
@@ -263,5 +274,192 @@ describe('ArticleLinkMenu', () => {
     expect(open).not.toHaveBeenCalled();
     expect(copies.copy).not.toHaveBeenCalled();
     expect(navigator.share).not.toHaveBeenCalled();
+  });
+
+  describe('pointing at a link', () => {
+    const LINE = { x: 10, y: 20, width: 80, height: 16 } as DOMRect;
+    const OTHER_LINE = { x: 10, y: 60, width: 40, height: 16 } as DOMRect;
+    let link: HTMLAnchorElement;
+    let other: HTMLAnchorElement;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      link = aLink();
+      other = aLink('other');
+      document.body.append(link, other);
+      TestBed.tick();
+    });
+
+    afterEach(() => {
+      link.remove();
+      other.remove();
+      jest.useRealTimers();
+    });
+
+    function show(): void {
+      menu.point(link, LINE);
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+    }
+
+    it('shows the link after a short rest on it', () => {
+      menu.point(link, LINE);
+      jest.advanceTimersByTime(299);
+      expect(menu.pointed()).toBeNull();
+
+      jest.advanceTimersByTime(1);
+      expect(menu.pointed()).toEqual({ link, line: LINE });
+    });
+
+    it('shows nothing when the pointer leaves before that', () => {
+      menu.point(link, LINE);
+      jest.advanceTimersByTime(299);
+      menu.leave();
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS + BUBBLE_HIDE_MS);
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('hides a moment after the pointer left', () => {
+      show();
+      menu.leave();
+      jest.advanceTimersByTime(199);
+      expect(menu.pointed()).not.toBeNull();
+
+      jest.advanceTimersByTime(1);
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('stays when the pointer arrives in time', () => {
+      show();
+      menu.leave();
+      jest.advanceTimersByTime(199);
+      menu.stay();
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS + BUBBLE_HIDE_MS);
+
+      expect(menu.pointed()?.link).toBe(link);
+    });
+
+    it('stays when the pointer comes back to its link', () => {
+      show();
+      menu.leave();
+      menu.point(link, LINE);
+      jest.advanceTimersByTime(BUBBLE_HIDE_MS);
+
+      expect(menu.pointed()?.link).toBe(link);
+    });
+
+    it('moves to another link after a rest on that one', () => {
+      show();
+      menu.leave();
+      menu.point(other, OTHER_LINE);
+      jest.advanceTimersByTime(299);
+      expect(menu.pointed()?.link).toBe(link);
+
+      jest.advanceTimersByTime(1);
+      expect(menu.pointed()).toEqual({ link: other, line: OTHER_LINE });
+    });
+
+    it('keeps its link when the pointer only crosses another on the way to the bubble', () => {
+      show();
+      menu.leave();
+      menu.point(other, OTHER_LINE);
+      menu.leave();
+      menu.stay();
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+
+      expect(menu.pointed()?.link).toBe(link);
+    });
+
+    it('goes at once when dismissed, and takes a pending link with it', () => {
+      show();
+      expect(menu.pointed()).not.toBeNull();
+      menu.point(other, OTHER_LINE);
+      menu.dismiss();
+      expect(menu.pointed()).toBeNull();
+
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it.each([
+      ['a selection offers its own bubble', () => offer.set({ quote: null, search: null })],
+      ['the page is covered', () => layer.pinAt(0)],
+      ['offline', () => offline.set(true)],
+      ['the preference is off', () => enabled.set(false)],
+    ])('hides a shown link while %s, and shows none', (_, block) => {
+      show();
+      expect(menu.pointed()).not.toBeNull();
+      block();
+      expect(menu.pointed()).toBeNull();
+
+      TestBed.tick();
+      show();
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('does not bring a link back once the page is free again', () => {
+      show();
+      offer.set({ quote: null, search: null });
+      TestBed.tick();
+      menu.point(other, OTHER_LINE);
+      offer.set(null);
+      TestBed.tick();
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('goes when anything on the page scrolls', () => {
+      show();
+      expect(menu.pointed()).not.toBeNull();
+      link.dispatchEvent(new Event('scroll'));
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('goes when the page moves to another article', () => {
+      show();
+      expect(menu.pointed()).not.toBeNull();
+      page.key.set('entry:2');
+      TestBed.tick();
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('shows no link that has left the page by then', () => {
+      menu.point(link, LINE);
+      link.remove();
+      jest.advanceTimersByTime(BUBBLE_SHOW_MS);
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it.each(['#rust', '@alice'])('shows nothing for %s', (text) => {
+      link.textContent = text;
+      show();
+
+      expect(menu.pointed()).toBeNull();
+    });
+
+    it('listens for scrolling only while the preference is on', () => {
+      const add = jest.spyOn(document, 'addEventListener');
+      const scrollListeners = () => add.mock.calls.filter(([type]) => type === 'scroll');
+      enabled.set(false);
+      TestBed.tick();
+      expect(scrollListeners()).toHaveLength(0);
+
+      enabled.set(true);
+      TestBed.tick();
+      expect(scrollListeners()).toHaveLength(1);
+    });
+
+    it('leaves no timer and no listener behind when its page is destroyed', () => {
+      const removed = jest.spyOn(AbortController.prototype, 'abort');
+      menu.point(link, LINE);
+      TestBed.resetTestingModule();
+
+      expect(jest.getTimerCount()).toBe(0);
+      expect(removed).toHaveBeenCalledTimes(1);
+    });
   });
 });

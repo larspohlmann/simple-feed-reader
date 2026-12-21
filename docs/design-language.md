@@ -2541,6 +2541,15 @@ the fold (#85).
 
 A selection in the article body offers a search for up to ten words (#3064) and a quote from three words on. On a fine pointer a pill-shaped bubble sits under the selection's last line (CDK overlay, `--radius-pill`, glass rim, `--panel-shadow`). On a coarse pointer a bar docks at the foot of the article (the layer's `articleDock` slot). One `<app-selection-share>` per article view, mounted in that slot, renders whichever the pointer calls for; both hold `<app-selection-actions>`. For 3–10 words it leads with a search `appIconButton`, then a hairline divider, one `appIconButton` per connected network and `<app-share-button appearance="compact">`, spread across the phone bar. For 1–2 words it holds only the search button and its `Search for "…"` label, and the whole row is the tap target. Past ten words there is no search: the phone bar shows the word count, the quotes and share. The word count shows only when there is no search. The bubble, the share trigger and its menu wear `appKeepSelection` (`src/app/shared/keep-selection/`), so a mouse press keeps the selection.
 
+### Link menu in article text (#3137)
+
+Opens a link in an article in the app's reader. The preference `articleLinkMenu` is **off by default**; off means no listener, no style and no change to any link, and a plain tap or click always opens the original.
+
+- **Regions:** `appLinkRegion` marks the server HTML it serves: the article body, a comment's text and a thread's further posts. Lists, summaries, cards, quoted posts and link cards never carry it. One `ArticleLinkMenu` per article page serves all its regions.
+- **Which links:** `http(s)` links without a picture in them. Jumps within the page and other schemes keep the browser's own menu. Hashtags and mentions get the sheet without "Open in reader", and no bubble.
+- **Touch:** a 500 ms hold opens the action sheet, titled with the link's host.
+- **Mouse and keyboard:** one `<app-link-bubble>` per article page, mounted in the layer's `articleDock` slot, shows an "Open in reader" pill above the end of the pointed line, or below it where there is no room (CDK overlay, `--radius-pill`, glass rim, `--panel-shadow`, `appKeepSelection`). It comes after 300 ms and goes 200 ms after the pointer or the focus has left both link and bubble, and at once on Escape or a scroll. It yields to the selection bubble and stays away offline. Tab on the link moves into it; Tab, Shift+Tab or Escape in it returns to the link.
+
 ### Audio player chapters (#1810)
 
 Chapters are view-less data on the track (`AudioTrack.chapters`), saved and

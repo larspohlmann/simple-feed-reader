@@ -48,6 +48,7 @@ import { ConnectivityService, injectOffline } from '../../../offline/connectivit
 import { ArticleSummaryComponent } from '../summary/article-summary.component';
 import { SelectionRegionDirective } from '../selection-share/selection-region.directive';
 import { ArticleLinkMenu } from '../link-menu/article-link-menu.service';
+import { LinkBubbleComponent } from '../link-menu/link-bubble.component';
 import { LinkRegionDirective } from '../link-menu/link-region.directive';
 
 function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): boolean {
@@ -92,6 +93,7 @@ export const ARTICLE_BACK_LABEL_KEYS: Readonly<Record<ArticleReturn, string>> = 
   imports: [
     SelectionRegionDirective,
     LinkRegionDirective,
+    LinkBubbleComponent,
     NeedsServerDirective,
     OwnInstanceHrefDirective,
     LightboxPictureDirective,

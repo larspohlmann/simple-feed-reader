@@ -428,6 +428,12 @@ describe('ArticlePageComponent', () => {
     expect(element.querySelector('.projected-region')!.classList).toContain('link-region');
   });
 
+  it('mounts one link bubble, with sharing switched off too', () => {
+    TestBed.inject(SharingService).setEnabled(false);
+
+    expect(mount().querySelectorAll('.dock app-link-bubble')).toHaveLength(1);
+  });
+
   it('renders no body element when the source has none', () => {
     const element = mount((stub) => stub.body.set(null));
 
