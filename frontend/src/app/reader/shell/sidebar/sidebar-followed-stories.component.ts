@@ -10,8 +10,9 @@ import { SidebarFollowedBellComponent } from './sidebar-followed-bell.component'
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
+import { unreadFirstRows } from './unread-first-rows';
 
-/** The sidebar's "Followed stories" card (#2128): one row per followed Trending story, in the server's order. */
+/** The sidebar's "Followed stories" card (#2128): one row per followed Trending story, most unread first (#3145). */
 @Component({
   selector: 'app-sidebar-followed-stories',
   imports: [
@@ -43,13 +44,15 @@ export class SidebarFollowedStoriesComponent {
   protected readonly unreadTotal = computed(() =>
     this.stories().reduce((sum, story) => sum + story.unreadCount, 0),
   );
+  private readonly unreadFirst = unreadFirstRows(this.stories);
   protected readonly storyList = cappedRows({
-    rows: this.stories,
+    rows: this.unreadFirst.ordered,
     isPinned: (story) => story.id === this.activeStoryId(),
   });
 
   toggle(): void {
     this.expanded.update((open) => !open);
+    this.unreadFirst.rankAgain();
     this.storyList.collapse();
   }
 }

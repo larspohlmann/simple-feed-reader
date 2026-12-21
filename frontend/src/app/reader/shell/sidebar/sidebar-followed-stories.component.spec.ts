@@ -123,11 +123,62 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     expect(root(fixture).querySelectorAll('.sublist > .followed-row')).toHaveLength(2);
   });
 
-  it('lists the rows in the order given, each linking to its story', () => {
+  describe('by unread count (#3145)', () => {
+    const update = (
+      fixture: ComponentFixture<SidebarFollowedStoriesComponent>,
+      stories: FollowedStoryDto[],
+    ): void => {
+      fixture.componentRef.setInput('stories', stories);
+      fixture.detectChanges();
+    };
+
+    it('lists the most unread first, and a tie in the order given', () => {
+      const fixture = mount([
+        story(1, { unreadCount: 2 }),
+        story(3),
+        story(2),
+        story(4, { unreadCount: 9 }),
+      ]);
+      expand(fixture);
+
+      expect(rowTexts(fixture)).toEqual(['Headline 4', 'Headline 1', 'Headline 3', 'Headline 2']);
+    });
+
+    it('keeps a story with much unread above the "Show more" cut', () => {
+      const quiet = Array.from({ length: 7 }, (_, index) => story(index + 1));
+      const fixture = mount([...quiet, story(8, { unreadCount: 1 })]);
+      expand(fixture);
+
+      expect(rowTexts(fixture)[0]).toBe('Headline 8');
+    });
+
+    it('holds the order while open, and ranks again on the next open', () => {
+      const fixture = mount([story(1, { unreadCount: 2 }), story(2, { unreadCount: 3 })]);
+      expand(fixture);
+
+      update(fixture, [story(1, { unreadCount: 2 }), story(2, { unreadCount: 1 })]);
+      expect(rowTexts(fixture)).toEqual(['Headline 2', 'Headline 1']);
+      expect(root(fixture).querySelector('.followed-row .count')?.textContent?.trim()).toBe('1');
+
+      expand(fixture);
+      expand(fixture);
+      expect(rowTexts(fixture)).toEqual(['Headline 1', 'Headline 2']);
+    });
+
+    it('ranks again when a story is followed while open', () => {
+      const fixture = mount([story(1, { unreadCount: 2 })]);
+      expand(fixture);
+
+      update(fixture, [story(1, { unreadCount: 2 }), story(2, { unreadCount: 5 })]);
+
+      expect(rowTexts(fixture)).toEqual(['Headline 2', 'Headline 1']);
+    });
+  });
+
+  it('links each row to its story', () => {
     const fixture = mount([story(7), story(4), story(9)]);
     expand(fixture);
 
-    expect(rowTexts(fixture)).toEqual(['Headline 7', 'Headline 4', 'Headline 9']);
     const links = Array.from(root(fixture).querySelectorAll('.followed-row .nav')).map((link) =>
       link.getAttribute('href'),
     );
