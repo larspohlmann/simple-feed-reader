@@ -18,7 +18,7 @@
 - Component styles in a sibling `.scss`; no hex colours, no ad-hoc `px` spacing.
 - Every string in all four locales `frontend/public/i18n/{en,de,fr,es}.json`; de *du*, fr *vous*, es *tú*. Remove keys nothing uses any more.
 - Default to no comment. Commits: `type(#3131): lower-case summary`, no attribution lines.
-- Final menu: pinned `preferences, appearance, organise, account`; configure `offline, social, sharing, email, saved-searches, ai`; info `statistics, credits`.
+- Final menu: feeds `visibility, muted-terms, feed-directory, import, send-to-reader, summaries`; pinned `preferences, appearance, organise, account`; configure `offline, social, sharing, email, saved-searches, ai`; info `statistics, credits`.
 
 ## Review Focus
 
@@ -106,6 +106,36 @@
 - [ ] **Step 4: Run them plus `src/app/settings/recommendations`; expect PASS.**
 - [ ] **Step 5: Commit** `feat(#3131): move debug mode and the run diagnostics to the ai page`
 
+### Task 5: Article summaries page (runs after Task 3, before Task 4)
+
+**Files:**
+- Create: `frontend/src/app/settings/article-summaries/article-summaries-section.component.{ts,html,scss,spec.ts}`
+- Create: `frontend/src/app/settings/ai/ai-connection-notice/ai-connection-notice.component.{ts,html,scss,spec.ts}`
+- Modify: `settings/ai/ai-section.component.{ts,html,spec.ts}`, `settings/for-you/for-you-section.component.{ts,html,scss,spec.ts}`, `settings/trending/trending-section.component.{ts,html,spec.ts}`, `settings/summaries/summaries-section.component.{html,spec.ts}`, `settings-sections.{ts,spec.ts}`, `settings.routes.{ts,spec.ts}`, `settings-nav.component.spec.ts` (Feeds count), the four i18n files.
+
+**Interfaces (produced):**
+- Section `{ path: 'summaries', icon: 'summarize', labelKey: 'settings.summaries.title', group: 'feeds' }`, last in Feeds; route loads `ArticleSummariesSectionComponent`.
+- `AiConnectionNoticeComponent`, selector `app-ai-connection-notice`, input `needs = input('')` (translated text), injecting the page's `AiSettingsService`: the load-failure banner when loading the connections failed; else, once `ai.loaded()` and `needs()` is not empty, the hint with the link to `/settings/ai`. For you, Trending (without `needs`) and Article summaries use it in their `@else`; their own copies of that markup, the `loadFailure` computed and its imports go. The hint's class becomes `needs-connection`.
+- The page is an `app-settings-stack` providing `AiSettingsService`, loading it on construction, showing `<app-summaries-section [connections]="ai.configs()" />` while `ai.activeReady()`. `SummariesSectionComponent` keeps its behaviour; its group icon becomes `summarize`.
+
+**Copy.** `settings.forYou.setUpAi` moves to `settings.ai.setUp` (same text), as two pages use it.
+
+| Key | en | de | fr | es |
+|---|---|---|---|---|
+| `settings.summaries.title` | Article summaries | Artikelzusammenfassungen | Résumés d’articles | Resúmenes de artículos |
+| `settings.summaries.caption` | Short summaries of the articles you read, written by your LLM. | Kurze Zusammenfassungen der Artikel, die du liest, geschrieben von deinem LLM. | De courts résumés des articles que vous lisez, rédigés par votre LLM. | Resúmenes breves de los artículos que lees, escritos por tu LLM. |
+| `settings.summaries.enabled` | AI summaries | KI-Zusammenfassungen | Résumés par IA | Resúmenes con IA |
+| `settings.summaries.enabledDesc` | Adds a Summary link to articles. Each article is summarised once, when you first ask, and the summary is kept. | Zeigt bei Artikeln einen Link „Zusammenfassung“. Jeder Artikel wird einmal zusammengefasst, sobald du zum ersten Mal danach fragst, und die Zusammenfassung bleibt gespeichert. | Ajoute un lien « Résumé » aux articles. Chaque article est résumé une seule fois, à votre première demande, et le résumé est conservé. | Añade un enlace “Resumen” a los artículos. Cada artículo se resume una sola vez, cuando lo pides por primera vez, y el resumen se conserva. |
+| `settings.summaries.needsConnection` | Article summaries need an AI connection with a chosen model. | Artikelzusammenfassungen brauchen eine KI-Verbindung mit gewähltem Modell. | Les résumés d’articles ont besoin d’une connexion IA avec un modèle choisi. | Los resúmenes de artículos necesitan una conexión de IA con un modelo elegido. |
+| `reader.summary.problem.summary_connection_rejected`, last sentence | Pick another in Settings → Article summaries. | Wähle eine andere unter Einstellungen → Artikelzusammenfassungen. | Choisissez-en une autre dans Paramètres → Résumés d’articles. | Elige otra en Ajustes → Resúmenes de artículos. |
+
+The quoted link name must equal `reader.summary.link` in each locale, and the word for Settings must equal what that locale already uses in other `Settings → …` strings; correct the table where it does not and say so in the report.
+
+- [ ] **Step 1: Write the failing tests.** Notice spec: failure of the `load` action shows the banner and no hint; a failure of another action shows neither banner; not loaded shows nothing; loaded shows the hint text and `href="/settings/ai"`; loaded without `needs` shows nothing. Page spec: loads once; not ready shows the notice and no `app-summaries-section`, with no summaries request; ready shows `app-summaries-section`. For you and Trending specs keep one integration assertion each for the notice; the cases now in the notice spec leave them. AI spec: `app-summaries-section` null when ready, and `flushReady` drops `/api/me/ai/summaries`. Sections spec: feeds is `['visibility', 'muted-terms', 'feed-directory', 'import', 'send-to-reader', 'summaries']`. Routes spec: `/summaries` loads the page.
+- [ ] **Step 2: Run those specs; expect FAIL.**
+- [ ] **Step 3: Implement**, then run `src/app/settings` and the reader specs that hold the changed strings; expect PASS.
+- [ ] **Step 4: Commit** `refactor(#3131): share the needs-an-ai-connection notice` and `feat(#3131): give article summaries their own page under feeds`
+
 ### Task 4: Account pinned, e2e and docs
 
 **Files:** Modify `frontend/src/app/settings/settings-sections.{ts,spec.ts}`, `settings-nav.component.spec.ts`, any spec that counts entries, `frontend/e2e/classic-theme.spec.ts`, `docs/design-language.md`, `docs/features.md`, `docs/screenshots.md`.
@@ -114,6 +144,6 @@
 - [ ] **Step 2: Run `src/app/settings`; expect FAIL.**
 - [ ] **Step 3: Move the `account` entry** directly after `organise` with `group: 'pinned'`.
 - [ ] **Step 4: Run `src/app/settings`; expect PASS.**
-- [ ] **Step 5: e2e.** In `classic-theme.spec.ts` drop the click that opens Info before "Account". Grep `frontend/e2e` for every moved control (`sharing-toggle`, `share-target-`, `digest-search-`, run history, debug log, `/settings/preferences`, `/settings/for-you`) and fix what a move breaks. Run from `frontend/`: `npx playwright test classic-theme settings-admin-smoke`; expect PASS.
-- [ ] **Step 6: Docs.** `design-language.md` §8: pinned is Preferences, Appearance, Organise and Account. `features.md`: the digest bullet names Settings → Saved searches. `screenshots.md`: correct any text that places a moved setting. Take no new screenshots. Grep `docs/*.md` for other stale locations.
+- [ ] **Step 5: e2e.** In `classic-theme.spec.ts` drop the click that opens Info before "Account". Grep `frontend/e2e` for every moved control (`sharing-toggle`, `share-target-`, `digest-search-`, run history, debug log, `/settings/preferences`, `/settings/for-you`, `summaries-enabled`, `/settings/ai`) and fix what a move breaks. Run from `frontend/`: `npx playwright test classic-theme settings-admin-smoke`; expect PASS.
+- [ ] **Step 6: Docs.** `design-language.md` §8: pinned is Preferences, Appearance, Organise and Account. `features.md`: the digest bullet names Settings → Saved searches, the AI summaries bullet Settings → Article summaries. `screenshots.md`: correct any text that places a moved setting. Take no new screenshots. Grep `docs/*.md` for other stale locations.
 - [ ] **Step 7: Commit** `feat(#3131): pin account below organise` and `docs(#3131): name the settings' new places`
