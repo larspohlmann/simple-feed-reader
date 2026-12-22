@@ -622,7 +622,13 @@
         "purgeConfirmAction": "Leeren",
         "purged": "Empfehlungen geleert."
       },
-      "setUp": "KI einrichten"
+      "setUp": "KI einrichten",
+      "notice": {
+        "modelless": "Deine KI-Verbindung {{name}} hat noch kein Modell.",
+        "modellessAction": "Modell wählen",
+        "inactive": "Keine deiner KI-Verbindungen ist aktiv.",
+        "inactiveAction": "Eine wählen"
+      }
     },
     "social": {
       "title": "Soziale Medien",

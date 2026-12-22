@@ -622,7 +622,13 @@
         "purgeConfirmAction": "Borrar",
         "purged": "Recomendaciones borradas."
       },
-      "setUp": "Configurar la IA"
+      "setUp": "Configurar la IA",
+      "notice": {
+        "modelless": "Tu conexión de IA {{name}} aún no tiene modelo.",
+        "modellessAction": "Elegir un modelo",
+        "inactive": "Ninguna de tus conexiones de IA está activa.",
+        "inactiveAction": "Elegir una"
+      }
     },
     "social": {
       "title": "Redes sociales",

@@ -622,7 +622,13 @@
         "purgeConfirmAction": "Clear",
         "purged": "Recommendations cleared."
       },
-      "setUp": "Set up AI"
+      "setUp": "Set up AI",
+      "notice": {
+        "modelless": "Your AI connection {{name}} has no model yet.",
+        "modellessAction": "Choose a model",
+        "inactive": "None of your AI connections is active.",
+        "inactiveAction": "Choose one"
+      }
     },
     "social": {
       "title": "Social Media",

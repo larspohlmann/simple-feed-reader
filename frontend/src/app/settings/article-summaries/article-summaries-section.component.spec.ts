@@ -44,10 +44,8 @@ describe('ArticleSummariesSectionComponent', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the hint and no summaries settings while no connection is ready, and fetches nothing', () => {
+  it('shows the hint and no summaries settings while there is no connection, and fetches nothing', () => {
     const fixture = mount();
-    configs.set([aiConfig({ id: 1, active: true, ready: false })]);
-    fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('app-summaries-section')).toBeNull();

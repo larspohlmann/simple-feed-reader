@@ -2,7 +2,19 @@
   <app-error-banner [message]="message" />
 } @else if (needs() && ai.loaded()) {
   <p class="needs-connection">
-    {{ needs() }}
-    <a routerLink="/settings/ai">{{ 'settings.ai.setUp' | transloco }}</a>
+    @switch (setup().state) {
+      @case ('modelless') {
+        {{ 'settings.ai.notice.modelless' | transloco: { name: modellessName() } }}
+        <a routerLink="/settings/ai">{{ 'settings.ai.notice.modellessAction' | transloco }}</a>
+      }
+      @case ('inactive') {
+        {{ 'settings.ai.notice.inactive' | transloco }}
+        <a routerLink="/settings/ai">{{ 'settings.ai.notice.inactiveAction' | transloco }}</a>
+      }
+      @default {
+        {{ needs() }}
+        <a routerLink="/settings/ai">{{ 'settings.ai.setUp' | transloco }}</a>
+      }
+    }
   </p>
 }
