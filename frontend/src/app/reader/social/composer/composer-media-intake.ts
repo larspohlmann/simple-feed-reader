@@ -1,5 +1,13 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  NgZone,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { EMPTY, Observable, filter, map } from 'rxjs';
 import { SOCIAL_NETWORK_NAMES } from '../../../core/social-network';
 import { matchesAccept } from '../../../shared/file-drop/matches-accept';
@@ -23,7 +31,17 @@ export class ComposerMediaIntake {
   private readonly lanes = inject(ComposerLanes);
   private readonly zone = inject(NgZone);
   private dragDepth = 0;
-  private readonly lastRefusal = signal<MediaNotice | null>(null);
+  /** What a refusal was judged against, by keys alone: typing and upload progress leave it. */
+  private readonly judgedAgainst = computed(() =>
+    [
+      ...this.attachments.items().map((item) => item.key),
+      ...this.lanes.active().map((lane) => lane.network),
+    ].join(' '),
+  );
+  private readonly lastRefusal = linkedSignal<string, MediaNotice | null>({
+    source: this.judgedAgainst,
+    computation: () => null,
+  });
 
   readonly locked = signal(false);
   readonly leftOut = signal(0);
@@ -86,11 +104,6 @@ export class ComposerMediaIntake {
     }
     const pasted = event.clipboardData?.getData('text/plain') ?? '';
     return WEB_ADDRESS.test(pasted.trim()) ? this.takeAddress(pasted) : EMPTY;
-  }
-
-  remove(key: string): void {
-    this.attachments.remove(key);
-    this.lastRefusal.set(null);
   }
 
   private takeImages(images: File[]): void {

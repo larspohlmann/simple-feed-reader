@@ -46,10 +46,17 @@
   position: absolute;
 }
 
+// A video player's bar: light on a dark strip reads over any frame, in either theme.
 .upload {
+  --progress-height: var(--space-1);
+  --progress-track: color-mix(in srgb, var(--on-media-scrim) 30%, transparent);
+  --progress-fill: var(--on-media-scrim);
+
   position: absolute;
   inset-block-end: 0;
   inset-inline: 0;
+  padding: var(--space-1);
+  background: var(--media-scrim);
 }
 
 .badge {

@@ -2470,7 +2470,7 @@
         "besideAnimated": "Un GIF animé est joint : aucune autre image ne peut s'y ajouter.",
         "altTooLong": "Une description dépasse la longueur acceptée par ce réseau.",
         "expired": "Le fichier n'est plus sur le serveur : ajoutez-le à nouveau.",
-        "failedBlocks": "Réessayez l'envoi qui a échoué ou retirez le fichier avant de publier.",
+        "failedBlocks": "Réessayez d'envoyer le fichier en échec ou retirez-le avant de publier.",
         "attach": "Ajouter des images",
         "altPlaceholder": "Décrivez l'image",
         "altLabel": "Description de la pièce jointe {{ number }}",
@@ -2490,7 +2490,7 @@
         "videoTooManyPixels": "Cette vidéo compte plus de pixels que ce réseau n'en accepte.",
         "videoOverCap": "Les vidéos sont limitées à {{ megabytes }} Mo.",
         "videoLabel": "Vidéo, {{ length }}",
-        "videoUploading": "Envoi de la vidéo, {{ percent }} %",
+        "videoUploading": "Envoi de la vidéo",
         "videoAltPlaceholder": "Décrivez la vidéo"
       },
       "reply": {

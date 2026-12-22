@@ -13,13 +13,11 @@
             <app-spinner class="waiting" [size]="20" />
           }
           @if (item.share !== null) {
-            @let label =
-              'social.composer.media.videoUploading' | transloco: { percent: percent(item.share) };
             <app-progress-hairline
               class="upload"
               [active]="true"
               [value]="item.share"
-              [label]="label"
+              [label]="'social.composer.media.videoUploading' | transloco"
             />
           }
           @if (item.staged?.animated) {
@@ -77,7 +75,7 @@
           class="remove"
           [disabled]="disabled()"
           [attr.aria-label]="'social.composer.media.remove' | transloco: { number: index + 1 }"
-          (click)="intake.remove(item.key)"
+          (click)="attachments.remove(item.key)"
         >
           <app-icon name="close" size="sm" />
         </button>
@@ -113,7 +111,7 @@
     </app-button>
   </div>
 }
-@if (intake.refusal(); as refusal) {
+@for (refusal of refusals(); track trackNotice($index, refusal)) {
   <p class="media-note warning refusal-note" role="alert">
     {{ refusal.key | transloco: refusal.params }}
   </p>
@@ -135,7 +133,7 @@
 }
 @for (warning of intake.warnings(); track warning.lane) {
   <p class="media-note warning">
-    @if (intake.warnings().length > 1) {
+    @if (lanes().length > 1) {
       <strong>{{ warning.network }}</strong>
     }
     <span>{{ warning.key | transloco: warning.params }}</span>

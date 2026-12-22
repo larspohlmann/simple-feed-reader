@@ -1522,7 +1522,7 @@
     "social_media_not_an_image": "Esa dirección no es una imagen.",
     "staged_media_not_found": "Algunos archivos ya no están en el servidor: añádelos de nuevo.",
     "social_media_processing": "El servicio de video sigue procesando tu archivo. Inténtalo de nuevo en un momento.",
-    "bluesky_video_limit": "Bluesky no admite más subidas de vídeo en este momento. Inténtalo más tarde.",
+    "bluesky_video_limit": "Bluesky no admite más subidas de video en este momento. Inténtalo más tarde.",
     "social_media_refused": "La red rechazó un archivo adjunto.",
     "social_video_too_large": "Este video es demasiado grande. Los videos pueden ocupar hasta 60 MB.",
     "social_video_storage_full": "No hay espacio para este video en este momento. Inténtalo de nuevo mañana.",
@@ -2490,7 +2490,7 @@
         "videoTooManyPixels": "Este video tiene más píxeles de los que admite esta red.",
         "videoOverCap": "Los videos pueden ocupar hasta {{ megabytes }} MB.",
         "videoLabel": "Video, {{ length }}",
-        "videoUploading": "Subiendo el video, {{ percent }} %",
+        "videoUploading": "Subiendo el video",
         "videoAltPlaceholder": "Describe el video"
       },
       "reply": {

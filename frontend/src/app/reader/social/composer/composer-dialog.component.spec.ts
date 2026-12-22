@@ -1,6 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Observable, Subject, config, of, throwError } from 'rxjs';
 import { MediaLimitsDto, StagedMediaDto } from './composer-dto';
@@ -2144,6 +2144,121 @@ describe('ComposerDialogComponent', () => {
         expect(refusal(fixture)!.textContent).toContain('Videos can be up to 60 MB.');
         expect(attachmentCount(fixture)).toBe(0);
         expect(mediaApi.stageVideo).not.toHaveBeenCalled();
+      });
+
+      const bothNetworks = (caps: { mastodon: number; bluesky: number }) => {
+        connected.set([
+          { network: 'bluesky', handles: ['@alice.bsky.social'] },
+          { network: 'mastodon', handles: ['@alice@mastodon.example'] },
+        ]);
+        api.context.mockImplementation((request: ComposeRequest) =>
+          of(
+            context({
+              kind: 'link',
+              media: {
+                ...limits,
+                video: {
+                  mimeTypes: ['video/mp4'],
+                  maxBytes: request.network === 'bluesky' ? caps.bluesky : caps.mastodon,
+                  maxDurationMs: null,
+                  maxPixels: null,
+                },
+              },
+            }),
+          ),
+        );
+      };
+      const switchOnBluesky = (fixture: ReturnType<typeof mount>) => {
+        Array.from(element(fixture).querySelectorAll<HTMLButtonElement>('.pill'))
+          .find((pill) => pill.textContent!.includes('Bluesky'))!
+          .click();
+        fixture.detectChanges();
+      };
+
+      it('names the network of a warning while several are on, even a lone one', async () => {
+        bothNetworks({ mastodon: 60_000_000, bluesky: 20_000_000 });
+        const fixture = mount(article());
+        switchOnBluesky(fixture);
+
+        drop(fixture, [mp4('a.mp4', 'video/mp4', 30_000_000)]);
+        await settle(fixture);
+
+        const warnings = element(fixture).querySelectorAll('.media-note.warning');
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0].querySelector('strong')!.textContent).toBe('Bluesky');
+      });
+
+      it('drops an over-cap refusal once a lane with a higher cap is switched on', () => {
+        bothNetworks({ mastodon: 20_000_000, bluesky: 60_000_000 });
+        const fixture = mount(article());
+        drop(fixture, [mp4('a.mp4', 'video/mp4', 30_000_000)]);
+        expect(refusal(fixture)).not.toBeNull();
+
+        switchOnBluesky(fixture);
+
+        expect(refusal(fixture)).toBeNull();
+      });
+
+      it('drops the refusal once a pasted link that was no image leaves the list', () => {
+        withVideo();
+        const answer = new Subject<StagedMediaDto>();
+        mediaApi.stageUrl.mockReturnValue(answer);
+        const fixture = mount();
+        paste(fixture, clipboard([], 'https://example.com/story'));
+        drop(fixture, [mp4()]);
+        expect(refusal(fixture)!.textContent).toContain('A video can only be posted on its own.');
+
+        answer.error(
+          new HttpErrorResponse({
+            status: 422,
+            error: { type: 'social_media_not_an_image', title: 'No', detail: 'No' },
+          }),
+        );
+        fixture.detectChanges();
+
+        expect(attachmentCount(fixture)).toBe(0);
+        expect(refusal(fixture)).toBeNull();
+      });
+
+      it('keeps the refusal while a description is typed', () => {
+        withVideo();
+        const fixture = mount();
+        drop(fixture, [png()]);
+        drop(fixture, [mp4()]);
+
+        const alt = element(fixture).querySelector('.alt') as HTMLTextAreaElement;
+        alt.value = 'A cat';
+        alt.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+
+        expect(refusal(fixture)).not.toBeNull();
+      });
+
+      it('keeps the refusal while the upload moves', async () => {
+        withVideo();
+        const upload = new Subject<unknown>();
+        mediaApi.stageVideo.mockReturnValue(upload);
+        const fixture = mount();
+        drop(fixture, [mp4()]);
+        await settle(fixture);
+        drop(fixture, [png()]);
+
+        upload.next({ type: HttpEventType.UploadProgress, loaded: 1 });
+        fixture.detectChanges();
+
+        expect(refusal(fixture)).not.toBeNull();
+      });
+
+      it('announces the same refusal again as a new note', () => {
+        withVideo();
+        const fixture = mount();
+        drop(fixture, [mp4(), mp4('b.mp4')]);
+        const first = refusal(fixture)!;
+
+        drop(fixture, [mp4(), mp4('b.mp4')]);
+
+        expect(first.isConnected).toBe(false);
+        expect(refusal(fixture)!.textContent).toContain('A video can only be posted on its own.');
       });
 
       it('cannot send while the video uploads', async () => {

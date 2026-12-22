@@ -214,7 +214,7 @@ describe('ComposerAttachmentsComponent', () => {
       await progress(6);
       expect(root.querySelector('.thumb app-spinner')).toBeNull();
       expect(bar(root)!.getAttribute('aria-valuenow')).toBe('60');
-      expect(bar(root)!.getAttribute('aria-label')).toBe('Uploading video, 60 %');
+      expect(bar(root)!.getAttribute('aria-label')).toBe('Uploading video');
       expect(root.querySelector('.length-badge')).toBeNull();
 
       await finish();

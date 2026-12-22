@@ -2490,7 +2490,7 @@
         "videoTooManyPixels": "This video has more pixels than this network takes.",
         "videoOverCap": "Videos can be up to {{ megabytes }} MB.",
         "videoLabel": "Video, {{ length }}",
-        "videoUploading": "Uploading video, {{ percent }} %",
+        "videoUploading": "Uploading video",
         "videoAltPlaceholder": "Describe the video"
       },
       "reply": {

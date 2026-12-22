@@ -13,6 +13,7 @@ import {
   ComposerMediaIntake,
 } from './composer-media-intake';
 import { ComposerLane } from './composer-lane';
+import { MediaNotice } from './media-fit';
 import { formatDuration } from '../../format';
 
 @Component({
@@ -55,16 +56,23 @@ export class ComposerAttachmentsComponent {
     return this.altLimits().map((limit) => ({ ...limit, used, over: used > limit.max }));
   }
 
+  /** As a list, so a repeated refusal is a new note and is announced again. */
+  protected readonly refusals = computed(() => {
+    const refusal = this.intake.refusal();
+    return refusal === null ? [] : [refusal];
+  });
+
+  /** Tracks by the notice itself; `track refusal` would log NG0956 for the re-creation wanted here. */
+  protected trackNotice(_index: number, notice: MediaNotice): MediaNotice {
+    return notice;
+  }
+
   protected previewSource({ kind, facts, staged }: Attachment): string | null {
     return (kind === 'video' ? facts?.preview : staged?.preview) ?? null;
   }
 
   protected formatLength(durationMs: number): string {
     return formatDuration(durationMs / 1000);
-  }
-
-  protected percent(share: number): number {
-    return Math.round(share * 100);
   }
 
   protected pickFiles(input: HTMLInputElement): void {

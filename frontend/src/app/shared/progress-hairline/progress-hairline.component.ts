@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 /**
- * A 2px determinate bar. Zero layout shift, so it sits in the app bar permanently
+ * A determinate bar, 2px unless its user sets `--progress-height`. Zero layout shift, so it sits in the app bar permanently
  * and upgrades EVERY refresh — not just the onboarding sweep — from "an icon is
  * spinning" to "this much of it is done".
  *
@@ -34,7 +34,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 })
 export class ProgressHairlineComponent {
   readonly active = input.required<boolean>();
-  /** 0..1, straight from RefreshService.progress(). */
+  /** 0..1 */
   readonly value = input.required<number>();
   readonly label = input<string | null>(null);
 
