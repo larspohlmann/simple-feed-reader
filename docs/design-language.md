@@ -2509,23 +2509,21 @@ The list and the article float their discs in one `.corner-cluster`
 (`.corner-actions`) and the pair (`.end-corner`: back to top, then the outer disc —
 the list's sidebar, the article's back).
 
-- **Fine pointer:** the actions sit bottom-left, the pair bottom-right.
-- **Coarse pointer:** everything stacks in one bottom corner, within thumb reach:
-  the actions in a column over the pair's outer disc, `--space-2` inside a group,
-  `--space-5` between the column and the pair. The list's column reads mark all read,
-  mark above as read; the article's favourite, save, share.
+- **Stacked, on every pointer** (#3155): everything stacks in one bottom corner, within
+  thumb reach: the actions in a column over the pair's outer disc, `--space-2` inside a
+  group, `--space-5` between the column and the pair. The list's column reads mark all
+  read, mark above as read; the article's favourite, save, share.
 - **Always there:** the list shows back to top and mark above as read whenever it has
-  entries, not only once scrolled (at the top both are harmless no-ops). On touch the
+  entries, not only once scrolled (at the top both are harmless no-ops). The
   list's column keeps a row for each mark-read disc, so mark all read sits at one height
   in every list, also where mark above as read is not offered (Trending).
 - **Handedness** (Settings → Appearance, per account): right puts the stack in the
-  bottom-right corner; left mirrors all of it, the outer disc on the left edge. A fine
-  pointer ignores it.
+  bottom-right corner; left mirrors all of it, the outer disc on the left edge.
 - Every disc is the same grey (`--text-muted`) at 35% over a frost, so the rows show
   through; only an active toggle (favourite or save when on) takes the accent.
-- On touch the list drops the column below `18rem` of list height
+- The list drops the column below `18rem` of list height
   (`$container-list-corner-cluster`), where it would ride over the header, and keeps
-  the pair (a landscape phone); below `13rem` the whole cluster hides, as with a mouse.
+  the pair (a landscape phone); below `13rem` the whole cluster hides.
 
 ### Overlay
 

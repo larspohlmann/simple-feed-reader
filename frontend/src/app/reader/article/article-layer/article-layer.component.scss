@@ -119,7 +119,7 @@
 }
 
 /* Pinned to the pane, so the discs sit clear of the audio player. In the DOM the actions
-   run share, favourite, save, label; stacked on touch they read label, save, favourite, share. */
+   run share, favourite, save, label; stacked they read label, save, favourite, share. */
 .corner-cluster {
   @include circle.corner-cluster(20, column-reverse);
 }

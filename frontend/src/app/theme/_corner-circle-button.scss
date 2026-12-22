@@ -67,49 +67,34 @@
   gap: var(--space-2);
 }
 
-/* The actions and the pair: on a fine pointer the actions take the bottom-left corner and the
-   pair the bottom-right; on touch all of it stacks in the hand's corner (#2203). */
+/* The actions and the pair stacked in the hand's corner: the actions in a column over the pair,
+   each a row of discs that takes the taps the cluster lets through (#2203, #3155). */
 @mixin corner-cluster($layer, $actions-flow: column) {
-  display: contents;
+  @include corner-anchor(right, $layer);
+
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-5);
   pointer-events: none;
 
   .corner-actions,
   .end-corner {
+    display: flex;
+    gap: var(--space-2);
     pointer-events: auto;
   }
 
   .corner-actions {
-    @include corner-anchor(left, $layer);
+    flex-direction: $actions-flow;
   }
 
-  .end-corner {
-    @include corner-anchor(right, $layer);
-  }
+  &.left-handed {
+    right: auto;
+    left: var(--space-5);
+    align-items: flex-start;
 
-  @media (pointer: coarse) {
-    @include corner-anchor(right, $layer);
-
-    flex-direction: column;
-    align-items: flex-end;
-    gap: var(--space-5);
-
-    .corner-actions,
     .end-corner {
-      position: static;
-    }
-
-    .corner-actions {
-      flex-direction: $actions-flow;
-    }
-
-    &.left-handed {
-      right: auto;
-      left: var(--space-5);
-      align-items: flex-start;
-
-      .end-corner {
-        flex-direction: row-reverse;
-      }
+      flex-direction: row-reverse;
     }
   }
 }
