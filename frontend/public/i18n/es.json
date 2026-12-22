@@ -2487,6 +2487,7 @@
         "videoAlone": "Un video solo se puede publicar sin otros archivos.",
         "besideVideo": "Hay un video adjunto, así que no se puede añadir nada más.",
         "videoNone": "Esta red no admite video aquí: quítalo o desactiva la red.",
+        "videoNotTaken": "Esta red no admite video aquí.",
         "videoType": "Esta red no admite este tipo de video.",
         "videoTooLarge": "Este video supera el tamaño que admite esta red ({{ megabytes }} MB).",
         "videoTooLong": "Este video supera la duración que admite esta red ({{ minutes }} minutos).",

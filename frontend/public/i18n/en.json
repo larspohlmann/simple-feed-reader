@@ -2487,6 +2487,7 @@
         "videoAlone": "A video can only be posted on its own.",
         "besideVideo": "A video is attached, so nothing else can join it.",
         "videoNone": "This network takes no video here — remove it or turn the network off.",
+        "videoNotTaken": "This network takes no video here.",
         "videoType": "This network does not take this kind of video.",
         "videoTooLarge": "This video is larger than this network takes ({{ megabytes }} MB).",
         "videoTooLong": "This video is longer than this network takes ({{ minutes }} minutes).",

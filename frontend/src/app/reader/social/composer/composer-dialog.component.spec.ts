@@ -2064,11 +2064,49 @@ describe('ComposerDialogComponent', () => {
         expect(mediaApi.stageVideo).toHaveBeenCalledTimes(1);
       });
 
-      it('offers no video while no active lane takes one, and ignores a dropped one', () => {
+      const NOT_TAKEN = 'This network takes no video here.';
+
+      it.each([
+        ['dropped', (fixture: ReturnType<typeof mount>) => drop(fixture, [mp4()])],
+        [
+          'pasted',
+          (fixture: ReturnType<typeof mount>) => paste(fixture, clipboard([mp4()], 'a.mp4')),
+        ],
+      ])('offers no video while no active lane takes one, and refuses a %s one', (_, add) => {
         withMedia();
         const fixture = mount();
         expect(picker(fixture).accept).toBe(picked);
         expect(element(fixture).querySelector('.attach')!.textContent).not.toContain('video');
+
+        add(fixture);
+
+        expect(attachmentCount(fixture)).toBe(0);
+        expect(refusal(fixture)!.textContent).toContain(NOT_TAKEN);
+        expect(mediaApi.stageVideo).not.toHaveBeenCalled();
+      });
+
+      it('takes the images of a mixed pick on a lane without video, and refuses the video', () => {
+        withMedia();
+        const fixture = mount();
+
+        pick(fixture, [png(), mp4()]);
+
+        expect(attachmentCount(fixture)).toBe(1);
+        expect(refusal(fixture)!.textContent).toContain(NOT_TAKEN);
+      });
+
+      it('stays silent about a video while an active lane is still loading', () => {
+        connected.set([
+          { network: 'bluesky', handles: ['@alice.bsky.social'] },
+          { network: 'mastodon', handles: ['@alice@mastodon.example'] },
+        ]);
+        api.context.mockImplementation((request: ComposeRequest) =>
+          request.network === 'mastodon'
+            ? of(context({ kind: 'link', media: limits }))
+            : new Subject(),
+        );
+        const fixture = mount(article());
+        switchOnBluesky(fixture);
 
         drop(fixture, [mp4()]);
 

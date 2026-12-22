@@ -2487,6 +2487,7 @@
         "videoAlone": "Une vidéo ne peut être publiée que seule.",
         "besideVideo": "Une vidéo est jointe : rien d'autre ne peut s'y ajouter.",
         "videoNone": "Ce réseau n'accepte pas de vidéo ici : retirez-la ou désactivez le réseau.",
+        "videoNotTaken": "Ce réseau n'accepte pas de vidéo ici.",
         "videoType": "Ce réseau n'accepte pas ce type de vidéo.",
         "videoTooLarge": "Cette vidéo dépasse la taille que ce réseau accepte ({{ megabytes }} Mo).",
         "videoTooLong": "Cette vidéo dépasse la durée que ce réseau accepte ({{ minutes }} minutes).",

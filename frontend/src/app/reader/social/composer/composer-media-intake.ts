@@ -52,6 +52,11 @@ export class ComposerMediaIntake {
   readonly takesMedia = computed(() =>
     this.lanes.active().some((lane) => lane.context()?.media != null),
   );
+  /** Whether a video is refused out loud: not while a lane's context may still offer one. */
+  private readonly refusesVideo = computed(
+    () =>
+      !this.takesVideo() && this.lanes.active().every((lane) => lane.state().status !== 'loading'),
+  );
   readonly warnings = computed(() =>
     this.lanes.active().flatMap((lane) => {
       const warning = lane.mediaWarning();
@@ -91,13 +96,16 @@ export class ComposerMediaIntake {
     } else if (media.length > 0) {
       this.takeImages(media);
     }
+    if (files.some((file) => this.isRefused(file))) {
+      this.refuse({ key: 'social.composer.media.videoNotTaken' });
+    }
   }
 
   /** Emits the pasted text once it turned out to be an image address and became an attachment. */
   paste(event: ClipboardEvent): Observable<string> {
     if (!this.takesMediaNow()) return EMPTY;
     const files = Array.from(event.clipboardData?.files ?? []);
-    if (files.some((file) => this.isTaken(file))) {
+    if (files.some((file) => this.isTaken(file) || this.isRefused(file))) {
       event.preventDefault();
       this.pick(files);
       return EMPTY;
@@ -154,6 +162,10 @@ export class ComposerMediaIntake {
   private isTaken(file: File): boolean {
     if (matchesAccept(file, ACCEPTED_IMAGE_TYPES)) return true;
     return this.takesVideo() && this.isVideo(file);
+  }
+
+  private isRefused(file: File): boolean {
+    return this.refusesVideo() && this.isVideo(file);
   }
 
   private isVideo(file: File): boolean {

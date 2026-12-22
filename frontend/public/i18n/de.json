@@ -2487,6 +2487,7 @@
         "videoAlone": "Ein Video kann nur allein gepostet werden.",
         "besideVideo": "Ein Video ist angehängt, daher kann nichts weiter dazukommen.",
         "videoNone": "Dieses Netzwerk nimmt hier kein Video an — entferne es oder schalte das Netzwerk ab.",
+        "videoNotTaken": "Dieses Netzwerk nimmt hier kein Video an.",
         "videoType": "Dieses Netzwerk nimmt diese Art von Video nicht an.",
         "videoTooLarge": "Dieses Video ist größer, als dieses Netzwerk annimmt ({{ megabytes }} MB).",
         "videoTooLong": "Dieses Video ist länger, als dieses Netzwerk annimmt ({{ minutes }} Minuten).",
