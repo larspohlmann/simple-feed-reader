@@ -445,6 +445,9 @@
       "configs": {
         "active": "Active",
         "activate": "Utiliser celle-ci",
+        "noModel": "Aucun modèle choisi",
+        "finishSetup": "Choisissez un modèle pour terminer la configuration de cette connexion.",
+        "chooseModel": "Choisir un modèle",
         "changeModel": "Changer de modèle",
         "duplicate": "Dupliquer",
         "rename": "Renommer",
@@ -477,7 +480,7 @@
       },
       "info": {
         "actionsLabel": "À quoi servent ces boutons",
-        "rowActions": "« Utiliser celle-ci » fait de cette configuration la configuration active — le badge Active la signale, et les fonctions d'IA utilisent toujours la configuration active. « Changer de modèle » récupère la liste des modèles auprès du point de terminaison pour que vous puissiez en choisir un. « Dupliquer » copie la configuration avec sa clé enregistrée — pratique pour essayer un second modèle en parallèle. « Renommer » change le libellé affiché dans cette liste. « Supprimer » efface le point de terminaison, la clé enregistrée et le modèle ; les fonctions d'IA s'arrêtent si c'était la configuration active.",
+        "rowActions": "« Utiliser celle-ci » fait de cette configuration la configuration active — le badge Active la signale, et les fonctions d'IA utilisent toujours la configuration active. « Changer de modèle » (« Choisir un modèle » tant qu'aucun n'est enregistré) récupère la liste des modèles auprès du point de terminaison pour que vous puissiez en choisir un. « Dupliquer » copie la configuration avec sa clé enregistrée — pratique pour essayer un second modèle en parallèle. « Renommer » change le libellé affiché dans cette liste. « Supprimer » efface le point de terminaison, la clé enregistrée et le modèle ; les fonctions d'IA s'arrêtent si c'était la configuration active.",
         "reasoning": "Demande au modèle de répondre sans phase de raisonnement distincte, ce qui économise du temps et des jetons. Un modèle qui refuse est interrogé à nouveau sans cette demande, et le lecteur s'en souvient. Désactivez-le pour un point de terminaison local qui l'ignore : il ne ferait que réduire la place disponible pour la réponse.",
         "slowModel": "Laisse beaucoup plus de temps à cette connexion pour répondre : une heure pour une réponse complète, et quinze minutes avant le premier jeton. Activez-le pour un serveur de modèles local qui réfléchit plusieurs minutes avant de répondre. Laissez-le désactivé pour un fournisseur hébergé, où un long silence signifie que la connexion est morte et doit échouer vite. Ces délais longs ne s'appliquent que lorsqu'un worker exécute les cycles de recommandations — une requête web est coupée par le serveur web bien avant.",
         "maxBatchSize": "Le nombre maximal d'articles qu'une requête peut demander au modèle de noter. Une liste plus courte est plus facile à suivre pour un petit modèle, et limite ce que peut coûter une réponse qui s'emballe — un modèle local de 4B recevant 45 articles par lot a répondu correctement à huit lots, puis s'est perdu au neuvième et a inventé des identifiants jusqu'à manquer de place pour répondre. L'historique de goûts est toutefois renvoyé avec chaque lot, donc un plafond plus bas implique aussi plus de requêtes et plus de jetons de prompt sur l'ensemble du cycle. Laissez vide pour utiliser la valeur par défaut de {{default}}.",
@@ -509,8 +512,8 @@
         "connectionStep1": "Ouvrez « Ajouter une configuration » ci-dessous.",
         "connectionStep2": "Saisissez le point de terminaison d'une API compatible OpenAI — par exemple https://api.openai.com/v1.",
         "connectionStep3": "Saisissez la clé d'API de ce point de terminaison.",
-        "connectionStep4": "Appuyez sur « Ajouter la configuration », puis récupérez la liste des modèles avec « Changer de modèle » et enregistrez un modèle.",
-        "connectionStep5": "Appuyez sur « Utiliser celle-ci » pour rendre la configuration active.",
+        "connectionStep4": "Appuyez sur « Ajouter la configuration », puis choisissez un modèle dans la liste qui s'ouvre et enregistrez-le.",
+        "connectionStep5": "La première connexion dotée d'un modèle devient active d'elle-même. Pour toute autre, appuyez sur « Utiliser celle-ci ».",
         "scoringTitle": "Utiliser un modèle de notation",
         "scoringStep1": "Un modèle de notation évalue chaque article pour vous au lieu de rédiger une liste justifiée. Il a besoin d'une connexion LLM pour votre profil de lecture : configurez-en d'abord une comme ci-dessus.",
         "scoringStep2": "Ouvrez « Ajouter une configuration » et saisissez https://openrouter.ai/api/v1 avec votre clé OpenRouter, ou le point de terminaison de TypeSafe avec une clé TypeSafe.",
@@ -622,7 +625,13 @@
         "purgeConfirmAction": "Effacer",
         "purged": "Recommandations effacées."
       },
-      "setUp": "Configurer l'IA"
+      "setUp": "Configurer l'IA",
+      "notice": {
+        "modelless": "Votre connexion IA {{name}} n'a pas encore de modèle.",
+        "modellessAction": "Choisir un modèle",
+        "inactive": "Aucune de vos connexions IA n'est active.",
+        "inactiveAction": "En choisir une"
+      }
     },
     "social": {
       "title": "Réseaux sociaux",

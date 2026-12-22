@@ -157,6 +157,31 @@ describe('AiSettingsService', () => {
     expect(service.choosingModelFor()).toBe(3);
   });
 
+  it('drops a model list still on its way once another one is asked for', () => {
+    service.loadModels(3);
+    const slow = ctrl.expectOne(`${base}/api/me/ai/configs/3/models`);
+    service.loadModels(4);
+
+    expect(slow.cancelled).toBe(true);
+    expect(service.busy()).toBe(true);
+    ctrl.expectOne(`${base}/api/me/ai/configs/4/models`).flush({ models: [offered('gpt-4o')] });
+    expect(service.choosingModelFor()).toBe(4);
+    expect(service.busy()).toBe(false);
+  });
+
+  it('drops a model list still on its way once an added configuration brings its own', () => {
+    service.add({ name: null, baseUrl: 'https://api.example.test/v1', apiKey: '' }, jest.fn());
+    const add = ctrl.expectOne(`${base}/api/me/ai/configs`);
+    service.loadModels(3);
+    const slow = ctrl.expectOne(`${base}/api/me/ai/configs/3/models`);
+
+    add.flush({ ...aiConfig({ id: 8 }), models: [offered('gpt-4o')] });
+
+    expect(slow.cancelled).toBe(true);
+    expect(service.choosingModelFor()).toBe(8);
+    expect(service.busy()).toBe(false);
+  });
+
   it('chooses a model and upserts the returned configuration', () => {
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig({ id: 5 })], activeId: null });

@@ -1,12 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   Signal,
+  afterNextRender,
   computed,
   inject,
   linkedSignal,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -44,6 +48,7 @@ import {
   ModelKind,
   SCORING_FAMILIES,
 } from './ai-settings.service';
+import { ConnectionSetup, connectionSetup } from './connection-setup';
 
 function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
   return MODEL_KINDS.filter((kind) => models.some((model) => model.kind === kind));
@@ -54,8 +59,9 @@ function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
  *  one active; this component only reflects that (activation is decided
  *  server-side).
  *
- *  The model list is fetched on demand per row, not up front: each fetch is
- *  an outbound call to that row's provider against a shared rate budget. */
+ *  The model list is fetched per row, when a row without a model opens or the
+ *  reader asks for it, never for all rows up front: each fetch is an outbound
+ *  call to that row's provider against a shared rate budget. */
 @Component({
   selector: 'app-ai-section',
   imports: [
@@ -86,6 +92,8 @@ export class AiSectionComponent {
   private readonly i18n = inject(TranslocoService);
   private readonly failureText = inject(AiFailureText);
   private readonly language = inject(LanguageService);
+  private readonly injector = inject(Injector);
+  private readonly configRows = viewChildren<ElementRef<HTMLElement>>('configRow');
 
   readonly newName = signal('');
   readonly newBaseUrl = signal('');
@@ -159,6 +167,15 @@ export class AiSectionComponent {
 
   readonly activeReady = this.ai.activeReady;
   readonly activeModel = computed(() => this.activeConfig()?.model ?? null);
+
+  /** Only grows while the manager is shown: dropping an id would close a row the reader is using. */
+  private readonly selfOpenedIds = linkedSignal<ConnectionSetup, ReadonlySet<number>>({
+    source: () => connectionSetup(this.ai.configs()),
+    computation: (setup, previous) => {
+      const opened = previous?.value ?? new Set<number>();
+      return setup.state === 'modelless' ? new Set([...opened, setup.connection.id]) : opened;
+    },
+  });
 
   /** Folds the provider group to a one-line summary once a ready active
    *  connection exists; shows the full manager otherwise. Starts `false`, so a
@@ -243,7 +260,18 @@ export class AiSectionComponent {
         baseUrl: this.newBaseUrl().trim(),
         apiKey: this.newApiKey().trim(),
       },
-      () => this.clearDraft(),
+      (id) => {
+        this.clearDraft();
+        this.revealAddedRow(id);
+      },
+    );
+  }
+
+  private revealAddedRow(addedId: number): void {
+    this.selfOpenedIds.update((opened) => new Set([...opened, addedId]));
+    afterNextRender(
+      () => this.configRows().at(-1)?.nativeElement.scrollIntoView({ block: 'nearest' }),
+      { injector: this.injector },
     );
   }
 
@@ -253,6 +281,24 @@ export class AiSectionComponent {
     this.newName.set('');
     this.newBaseUrl.set('');
     this.newApiKey.set('');
+  }
+
+  opensByItself(config: AiConfig): boolean {
+    return this.selfOpenedIds().has(config.id);
+  }
+
+  manage(): void {
+    this.selfOpenedIds.set(new Set());
+    this.managing.set(true);
+  }
+
+  showsPicker(config: AiConfig): boolean {
+    return config.id === this.ai.choosingModelFor() && this.ai.models().length > 0;
+  }
+
+  offerModels(config: AiConfig): void {
+    if (config.model || config.id === this.ai.choosingModelFor()) return;
+    this.ai.loadModels(config.id);
   }
 
   saveModel(id: number): void {

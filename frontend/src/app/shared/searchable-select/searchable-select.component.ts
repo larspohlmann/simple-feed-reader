@@ -36,6 +36,8 @@ export interface SelectOption {
   templateUrl: './searchable-select.component.html',
   styleUrl: './searchable-select.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // A surrounding <label> would pass the click on to its first button, the field's info tip.
+  host: { '(click)': '$event.preventDefault()' },
 })
 export class SearchableSelectComponent {
   readonly options = input.required<readonly SelectOption[]>();

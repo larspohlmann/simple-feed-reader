@@ -55,10 +55,8 @@ describe('ForYouSectionComponent', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the setup hint linking to AI while no active connection is ready, and fetches nothing', () => {
+  it('shows the setup hint linking to AI while there is no connection, and fetches nothing', () => {
     const fixture = mount();
-    configs.set([aiConfig({ id: 1, active: true, ready: false })]);
-    fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const hint = element.querySelector('.needs-connection') as HTMLElement;
 

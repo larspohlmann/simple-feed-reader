@@ -1,18 +1,23 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { aiConfig, usableAiConfig } from '../../../../testing/ai-config-testing';
 import { aiSettingsStub } from '../../../../testing/ai-settings-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ScopedAiFailure } from '../ai-failure';
-import { AiSettingsService } from '../ai-settings.service';
+import { AiConfig, AiSettingsService } from '../ai-settings.service';
 import { AiConnectionNoticeComponent } from './ai-connection-notice.component';
 
 describe('AiConnectionNoticeComponent', () => {
   let loaded: ReturnType<typeof signal<boolean>>;
   let failure: ReturnType<typeof signal<ScopedAiFailure | null>>;
 
-  function mount(needs?: string): ComponentFixture<AiConnectionNoticeComponent> {
+  function mount(
+    needs?: string,
+    configs: readonly AiConfig[] = [],
+  ): ComponentFixture<AiConnectionNoticeComponent> {
     const stub = aiSettingsStub();
+    stub.configs.set(configs);
     ({ loaded, failure } = stub);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -76,5 +81,33 @@ describe('AiConnectionNoticeComponent', () => {
 
     expect(element(fixture).querySelector('.needs-connection')).toBeNull();
     expect(element(fixture).querySelector('app-error-banner')).toBeNull();
+  });
+
+  it.each([
+    ['My provider', 'Your AI connection My provider has no model yet.'],
+    [null, 'Your AI connection api.example.test has no model yet.'],
+  ])('names the connection %s that lacks a model', (name, text) => {
+    const fixture = mount('Needs a connection.', [aiConfig({ name })]);
+    const hint = element(fixture).querySelector('.needs-connection') as HTMLElement;
+
+    expect(hint.textContent).toContain(text);
+    expect(hint.textContent).not.toContain('Needs a connection.');
+    expect(hint.querySelector('a')?.textContent).toContain('Choose a model');
+    expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/ai');
+  });
+
+  it('says that no connection is active when one has a model', () => {
+    const fixture = mount('Needs a connection.', [usableAiConfig()]);
+    const hint = element(fixture).querySelector('.needs-connection') as HTMLElement;
+
+    expect(hint.textContent).toContain('None of your AI connections is active.');
+    expect(hint.querySelector('a')?.textContent).toContain('Choose one');
+    expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/ai');
+  });
+
+  it('stays silent about a missing model without a text to show', () => {
+    const fixture = mount(undefined, [aiConfig()]);
+
+    expect(element(fixture).querySelector('.needs-connection')).toBeNull();
   });
 });

@@ -1,6 +1,18 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { FieldComponent } from '../field/field.component';
 import { SearchableSelectComponent, SelectOption } from './searchable-select.component';
+
+@Component({
+  imports: [FieldComponent, SearchableSelectComponent],
+  template: `
+    <app-field label="Model" info="What a model is.">
+      <app-searchable-select inputId="model" [options]="[{ value: 'gpt-4o', label: 'gpt-4o' }]" />
+    </app-field>
+  `,
+})
+class FieldWithSelectComponent {}
 
 describe('SearchableSelectComponent', () => {
   function mount(
@@ -262,5 +274,20 @@ describe('SearchableSelectComponent', () => {
 
     expect(firstListbox.id).not.toBe(secondListbox.id);
     expect(firstOption.id).not.toBe(secondOption.id);
+  });
+
+  it("leaves the surrounding field's info tip closed when an option is clicked", () => {
+    TestBed.configureTestingModule({ imports: [provideTranslocoTesting()] });
+    const fixture = TestBed.createComponent(FieldWithSelectComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    (host.querySelector('app-searchable-select .trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    (host.querySelector('[role="option"]') as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.current')?.textContent?.trim()).toBe('gpt-4o');
+    expect(host.querySelector('app-info-tip [role="note"]')).toBeNull();
   });
 });

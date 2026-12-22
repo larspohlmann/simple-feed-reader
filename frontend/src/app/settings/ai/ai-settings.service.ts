@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import {
   AiAvailabilityService,
   RecommendationCapabilities,
@@ -108,6 +108,8 @@ export class AiSettingsService {
   readonly savedConcurrencyId = signal<number | null>(null);
   private savedConcurrencyTimer: ReturnType<typeof setTimeout> | null = null;
 
+  private modelListRequest: Subscription | null = null;
+
   load(): void {
     this.run({ action: 'load' }, this.http.get<AiConfigList>(`${this.base}/api/me/ai`), (list) => {
       this.configs.set(list.configs);
@@ -122,7 +124,7 @@ export class AiSettingsService {
    * so this is how it learns the values are safe to clear. A rejected add
    * leaves the form exactly as the account typed it.
    */
-  add(draft: AiDraft, onAdded: () => void): void {
+  add(draft: AiDraft, onAdded: (id: number) => void): void {
     this.run(
       { action: 'add' },
       this.http.post<AiConfig & { models: AiModel[] }>(`${this.base}/api/me/ai/configs`, {
@@ -131,17 +133,19 @@ export class AiSettingsService {
         apiKey: draft.apiKey,
       }),
       (added) => {
+        this.modelListRequest?.unsubscribe();
         const { models, ...configuration } = added;
         this.upsert(configuration);
         this.models.set(models);
         this.choosingModelFor.set(configuration.id);
-        onAdded();
+        onAdded(configuration.id);
       },
     );
   }
 
   loadModels(id: number): void {
-    this.run(
+    this.modelListRequest?.unsubscribe();
+    this.modelListRequest = this.run(
       { action: 'row', configId: id },
       this.http.get<{ models: AiModel[] }>(`${this.base}/api/me/ai/configs/${id}/models`),
       (answer) => {
@@ -278,11 +282,11 @@ export class AiSettingsService {
     scope: AiFailureScope,
     request: Observable<T>,
     onSuccess: (value: T) => void,
-  ): void {
+  ): Subscription {
     this.busy.set(true);
     this.failure.set(null);
 
-    request.subscribe({
+    return request.subscribe({
       next: (value) => {
         this.busy.set(false);
         onSuccess(value);

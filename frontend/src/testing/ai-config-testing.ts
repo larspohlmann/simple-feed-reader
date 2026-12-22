@@ -18,3 +18,6 @@ export const aiConfig = (over: Partial<AiConfig> = {}): AiConfig => ({
   capabilities: EVERY_RECOMMENDATION_CAPABILITY,
   ...over,
 });
+
+export const usableAiConfig = (over: Partial<AiConfig> = {}): AiConfig =>
+  aiConfig({ model: 'gpt-4o', ready: true, ...over });

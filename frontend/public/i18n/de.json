@@ -445,6 +445,9 @@
       "configs": {
         "active": "Aktiv",
         "activate": "Diesen verwenden",
+        "noModel": "Kein Modell gewählt",
+        "finishSetup": "Wähle ein Modell, um diese Verbindung fertig einzurichten.",
+        "chooseModel": "Modell wählen",
         "changeModel": "Modell ändern",
         "duplicate": "Duplizieren",
         "rename": "Umbenennen",
@@ -477,7 +480,7 @@
       },
       "info": {
         "actionsLabel": "Was diese Buttons tun",
-        "rowActions": "„Diesen verwenden“ macht diese Konfiguration zur aktiven — das Aktiv-Abzeichen markiert sie, und KI-Funktionen nutzen immer die aktive Konfiguration. „Modell ändern“ lädt die Modellliste vom Endpunkt, damit du eines auswählen kannst. „Duplizieren“ kopiert die Konfiguration samt gespeichertem Schlüssel — nützlich, um ein zweites Modell parallel auszuprobieren. „Umbenennen“ ändert den Namen in dieser Liste. „Löschen“ entfernt den Endpunkt, den gespeicherten Schlüssel und das Modell; KI-Funktionen stehen nicht mehr zur Verfügung, wenn es die aktive Konfiguration war.",
+        "rowActions": "„Diesen verwenden“ macht diese Konfiguration zur aktiven — das Aktiv-Abzeichen markiert sie, und KI-Funktionen nutzen immer die aktive Konfiguration. „Modell ändern“ („Modell wählen“, solange keines gespeichert ist) lädt die Modellliste vom Endpunkt, damit du eines auswählen kannst. „Duplizieren“ kopiert die Konfiguration samt gespeichertem Schlüssel — nützlich, um ein zweites Modell parallel auszuprobieren. „Umbenennen“ ändert den Namen in dieser Liste. „Löschen“ entfernt den Endpunkt, den gespeicherten Schlüssel und das Modell; KI-Funktionen stehen nicht mehr zur Verfügung, wenn es die aktive Konfiguration war.",
         "reasoning": "Bittet das Modell, ohne separate Denkphase zu antworten — das spart Zeit und Tokens. Lehnt ein Modell diese Bitte ab, wird es erneut ohne sie gefragt, und der Reader merkt sich das. Schalte es für einen lokalen Endpunkt aus, der die Bitte ignoriert: Dort verkleinert es nur den Platz für die Antwort.",
         "slowModel": "Gibt dieser Verbindung deutlich mehr Zeit zum Antworten: eine Stunde für eine ganze Antwort und fünfzehn Minuten bis zum ersten Token. Aktiviere es für einen lokalen Modell-Server, der minutenlang nachdenkt, bevor er antwortet. Lass es für einen gehosteten Anbieter aus — dort bedeutet lange Stille, dass die Verbindung tot ist und schnell scheitern soll. Die langen Limits gelten nur, wenn ein Worker die Empfehlungs-Ticks ausführt; eine Web-Anfrage wird vom Webserver lange vorher abgebrochen.",
         "maxBatchSize": "Wie viele Artikel eine Anfrage dem Modell höchstens zur Bewertung vorlegt. Eine kürzere Liste behält ein kleines Modell leichter im Überblick und begrenzt, was ein außer Kontrolle geratener Lauf kosten kann — ein lokales 4B-Modell bekam pro Batch 45 Artikel vorgelegt, beantwortete acht Batches korrekt und verlor dann beim neunten den Faden: Es erfand immer neue IDs, bis ihm für die Antwort der Platz ausging. Die Geschmacks-Historie wird aber bei jedem Batch erneut mitgeschickt — ein niedrigerer Wert bedeutet also auch mehr Anfragen und mehr Prompt-Tokens über den gesamten Lauf. Leer lassen, um den Standardwert von {{default}} zu verwenden.",
@@ -509,8 +512,8 @@
         "connectionStep1": "Öffne unten „Konfiguration hinzufügen“.",
         "connectionStep2": "Trage den Endpunkt einer OpenAI-kompatiblen API ein — zum Beispiel https://api.openai.com/v1.",
         "connectionStep3": "Trage den API-Schlüssel für diesen Endpunkt ein.",
-        "connectionStep4": "Drücke „Konfiguration hinzufügen“, lade dann mit „Modell ändern“ die Modellliste und speichere ein Modell.",
-        "connectionStep5": "Drücke „Diesen verwenden“, um die Konfiguration zu aktivieren.",
+        "connectionStep4": "Drücke „Konfiguration hinzufügen“, wähle dann ein Modell aus der Liste, die sich öffnet, und speichere es.",
+        "connectionStep5": "Die erste Verbindung mit Modell wird von selbst aktiv. Bei jeder weiteren drückst du „Diesen verwenden“.",
         "scoringTitle": "Ein Bewertungsmodell verwenden",
         "scoringStep1": "Ein Bewertungsmodell bewertet jeden Artikel für dich, statt eine Liste mit Begründungen zu schreiben. Für dein Leseprofil braucht es eine LLM-Verbindung — richte also zuerst wie oben eine ein.",
         "scoringStep2": "Öffne „Konfiguration hinzufügen“ und trage https://openrouter.ai/api/v1 mit deinem OpenRouter-Schlüssel ein oder den eigenen Endpunkt von TypeSafe mit einem TypeSafe-Schlüssel.",
@@ -622,7 +625,13 @@
         "purgeConfirmAction": "Leeren",
         "purged": "Empfehlungen geleert."
       },
-      "setUp": "KI einrichten"
+      "setUp": "KI einrichten",
+      "notice": {
+        "modelless": "Deine KI-Verbindung {{name}} hat noch kein Modell.",
+        "modellessAction": "Modell wählen",
+        "inactive": "Keine deiner KI-Verbindungen ist aktiv.",
+        "inactiveAction": "Eine wählen"
+      }
     },
     "social": {
       "title": "Soziale Medien",
