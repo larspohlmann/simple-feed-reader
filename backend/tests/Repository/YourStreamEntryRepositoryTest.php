@@ -59,7 +59,9 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
 
         $statements = $recorder->queriesMatching('your_stream_entry');
         self::assertCount(1, $statements);
-        self::assertSame(1, preg_match('/your_stream_entry (\w+)/', $statements[0], $member));
+        if (preg_match('/your_stream_entry (\w+)/', $statements[0], $member) !== 1) {
+            self::fail('no membership alias in ' . $statements[0]);
+        }
         $firstStep = $connection->fetchAssociative('EXPLAIN QUERY PLAN ' . $statements[0]);
         self::assertIsArray($firstStep);
         self::assertIsString($firstStep['detail']);
