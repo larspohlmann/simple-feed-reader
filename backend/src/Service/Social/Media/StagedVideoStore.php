@@ -99,11 +99,10 @@ final readonly class StagedVideoStore
                 continue;
             }
             foreach (array_filter($entries, $this->isExpired(...)) as $entry) {
-                // Not only IOException: remove() lets an unreadable directory out as UnexpectedValueException.
                 try {
                     $this->filesystem->remove($entry);
                     ++$pruned;
-                } catch (\Exception $exception) {
+                } catch (IOException $exception) {
                     $failure = $exception;
                 }
             }
