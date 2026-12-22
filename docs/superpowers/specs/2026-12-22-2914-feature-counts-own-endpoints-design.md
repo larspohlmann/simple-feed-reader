@@ -79,8 +79,9 @@ floor.
 
 - A mark-read sends three parallel requests where it sent one. Marking notifications seen, purging recommendations
   and switching Your stream no longer request `/api/subscriptions/counts`.
-- An installed app still running the previous build fails on the missing `notifications` field: feeds show, total
-  badges stay at 0 until it moves to the new build, usually at the first list change. Accepted.
+- An installed app still on the previous build: on a cold start its feeds show, the total badges stay at 0 and later
+  count reloads are skipped; in an already open tab every count keeps its last value. Each failed load writes a
+  TypeError to the client-error log. It ends once the app moves to the new build. Accepted.
 
 ## Framework check
 
