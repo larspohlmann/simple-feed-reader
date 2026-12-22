@@ -22,6 +22,7 @@ use App\Repository\YourStreamEntryRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class YourStreamEntryRepositoryTest extends DbTestCase
@@ -64,10 +65,19 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         if (preg_match('/your_stream_entry (\w+)/', $statements[0], $member) !== 1) {
             self::fail('no membership alias in ' . $statements[0]);
         }
+        $this->forgetPlannerStatistics($connection);
         $firstStep = $connection->fetchAssociative('EXPLAIN QUERY PLAN ' . $statements[0]);
         self::assertIsArray($firstStep);
         self::assertIsString($firstStep['detail']);
         self::assertStringStartsWith('SEARCH ' . $member[1] . ' ', $firstStep['detail']);
+    }
+
+    /** Statistics of a few test rows let SQLite start anywhere; without any it plans as on a new install. */
+    private function forgetPlannerStatistics(Connection $connection): void
+    {
+        $connection->executeStatement('ANALYZE sqlite_schema');
+        $connection->executeStatement('DELETE FROM sqlite_stat1');
+        $connection->executeStatement('ANALYZE sqlite_schema');
     }
 
     /** @return iterable<string, array{\Closure(YourStreamEntryRepository, int): mixed}> */
