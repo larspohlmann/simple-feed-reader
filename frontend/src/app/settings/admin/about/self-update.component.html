@@ -16,7 +16,7 @@
         </p>
       }
       @if (current.log !== '') {
-        <pre class="log">{{ current.log }}</pre>
+        <pre class="log" [appFollowEnd]="current.log">{{ current.log }}</pre>
       }
     } @else if (finished()) {
       @if (current.phase === 'failed') {

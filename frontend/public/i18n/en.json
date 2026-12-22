@@ -814,7 +814,8 @@
       "api": "API",
       "loading": "checking…",
       "unavailable": "unavailable",
-      "stale": "Your browser is running an older build than the server. Reload the page to update.",
+      "stale": "Your browser is running an older build than the server.",
+      "loadNewVersion": "Load new version",
       "updatePill": "Update",
       "updatePillLabel": "Update available: version {{version}}",
       "update": {

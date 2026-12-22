@@ -12,13 +12,14 @@ import { AdminApi } from '../../../admin/admin-api';
 describe('AboutSectionComponent', () => {
   const bakedIn = { ...buildVersion };
   const load = jest.fn();
+  const reloadOntoFreshFrontend = jest.fn();
 
   function mount(api: ReleaseVersion | null, options: { unavailable?: boolean } = {}) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
-        { provide: AppUpdates, useValue: { reloadOntoFreshFrontend: jest.fn() } },
+        { provide: AppUpdates, useValue: { reloadOntoFreshFrontend } },
         provideRouter([]),
         {
           provide: VersionService,
@@ -44,12 +45,13 @@ describe('AboutSectionComponent', () => {
 
   beforeEach(() => {
     load.mockReset();
+    reloadOntoFreshFrontend.mockReset();
   });
   afterEach(() => Object.assign(buildVersion, bakedIn));
 
-  it('leaves the version check to the settings nav that frames it', () => {
-    mount(null);
-    expect(load).not.toHaveBeenCalled();
+  it('asks the server for its version each time it opens', () => {
+    mount({ version: 'v0.5.0-dev.3', commit: 'a1b2c3d', builtAt: '' });
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('links to the credits section (#2731)', () => {
@@ -96,6 +98,14 @@ describe('AboutSectionComponent', () => {
     const fixture = mount({ version: 'v0.5.0-dev.4', commit: 'e5f6a7b', builtAt: '' });
 
     expect(fixture.nativeElement.querySelector('.stale')).not.toBeNull();
+  });
+
+  it('loads the new version from the stale bundle notice', () => {
+    Object.assign(buildVersion, { version: 'v0.5.0-dev.3', commit: 'a1b2c3d', builtAt: '' });
+    const fixture = mount({ version: 'v0.5.0-dev.4', commit: 'e5f6a7b', builtAt: '' });
+    fixture.nativeElement.querySelector('.stale button').click();
+
+    expect(reloadOntoFreshFrontend).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing when the two releases match', () => {
