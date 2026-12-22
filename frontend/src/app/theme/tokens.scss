@@ -1,4 +1,3 @@
-@use 'sass:map';
 @use './breakpoints' as bp;
 @use './brightness';
 @use './glass-rim';
@@ -19,7 +18,7 @@
   @include glass-rim.tokens(light);
   @include brightness.media-at-rest(light);
 
-  --on-photo-ink: #{map.get(graphite.$dark, text-primary)};
+  --on-photo-ink: var(--surface-0);
 
   /* Soft elevation for a raised card surface (#541). Mode-specific: a light
      UI needs only a hair of shadow, a dark one a deeper cast to lift the
@@ -78,8 +77,6 @@
 
 :root[data-theme-name='classic'][data-theme='light'] {
   @include palette.emit(classic.$light);
-
-  --on-photo-ink: #{map.get(classic.$dark, text-primary)};
 }
 
 :root[data-theme-name='classic'][data-theme='dark'] {
@@ -98,18 +95,9 @@
   --app-name-size: 1.2em;
 }
 
-@include brightness.theme-steps(
-  'light',
-  graphite.$light,
-  $photo-text: map.get(graphite.$dark, text-primary)
-);
+@include brightness.theme-steps('light', graphite.$light);
 @include brightness.theme-steps('dark', graphite.$dark);
-@include brightness.theme-steps(
-  'light',
-  classic.$light,
-  'classic',
-  $photo-text: map.get(classic.$dark, text-primary)
-);
+@include brightness.theme-steps('light', classic.$light, 'classic');
 @include brightness.theme-steps('dark', classic.$dark, 'classic');
 @include glass-rim.gradients;
 
