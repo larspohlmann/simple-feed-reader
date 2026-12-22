@@ -461,6 +461,7 @@
         "deleteMessage": "El modelo y sus ajustes se quitan de esta lista.",
         "deleteInUse": "Es el modelo en uso, así que las funciones de IA se detienen hasta que selecciones otro.",
         "deleteLast": "Es el último modelo de {{provider}}, así que también se elimina la clave guardada.",
+        "deletePicked": "Las páginas de configuración donde lo hayas elegido vuelven al modelo en uso.",
         "removeTitle": "¿Quitar {{provider}}?",
         "removeMessage": "El proveedor se quita de esta lista.",
         "removeKey": "También se elimina su clave guardada."

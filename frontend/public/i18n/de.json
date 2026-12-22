@@ -461,6 +461,7 @@
         "deleteMessage": "Das Modell und seine Einstellungen werden aus dieser Liste entfernt.",
         "deleteInUse": "Es ist das Modell in Verwendung, deshalb stehen die KI-Funktionen still, bis du ein anderes auswählst.",
         "deleteLast": "Es ist das letzte Modell von {{provider}}, deshalb wird auch der gespeicherte Schlüssel gelöscht.",
+        "deletePicked": "Einstellungsseiten, auf denen du es ausgewählt hast, nutzen wieder das Modell in Verwendung.",
         "removeTitle": "{{provider}} entfernen?",
         "removeMessage": "Der Anbieter wird aus dieser Liste entfernt.",
         "removeKey": "Sein gespeicherter Schlüssel wird ebenfalls gelöscht."

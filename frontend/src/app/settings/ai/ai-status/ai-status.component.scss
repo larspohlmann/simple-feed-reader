@@ -12,11 +12,8 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   padding: var(--panel-inset-y) var(--panel-inset-x);
+  outline: none;
   scroll-margin-top: var(--bar-h);
-}
-
-.status:focus-visible {
-  outline-offset: calc(-1 * var(--space-1));
 }
 
 .mark {

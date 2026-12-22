@@ -454,6 +454,7 @@ describe('ModelRowComponent', () => {
     const removal = 'The model and its settings are removed from this list.';
     const inUse = 'It is the model in use, so AI features stop until you select another one.';
     const last = 'It is the last model from OpenRouter, so the stored key is deleted too.';
+    const picked = 'Settings pages that picked it go back to the model in use.';
 
     const askedFor = (): ConfirmData => dialog.open.mock.calls.at(-1)?.[1].data as ConfirmData;
 
@@ -468,22 +469,22 @@ describe('ModelRowComponent', () => {
       press('Delete');
       expect(askedFor()).toEqual({
         title: 'Delete acme/chat-1?',
-        message: removal,
+        message: `${removal} ${picked}`,
         confirmLabel: 'Delete',
         danger: true,
       });
 
       show({ active: true });
       press('Delete');
-      expect(askedFor().message).toBe(`${removal} ${inUse}`);
+      expect(askedFor().message).toBe(`${removal} ${inUse} ${picked}`);
 
       showAlone({ active: true });
       press('Delete');
-      expect(askedFor().message).toBe(`${removal} ${inUse} ${last}`);
+      expect(askedFor().message).toBe(`${removal} ${inUse} ${last} ${picked}`);
 
       showAlone({}, { apiKeyHint: null });
       press('Delete');
-      expect(askedFor().message).toBe(removal);
+      expect(askedFor().message).toBe(`${removal} ${picked}`);
       expect(ai.remove).not.toHaveBeenCalled();
     });
 

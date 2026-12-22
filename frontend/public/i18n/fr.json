@@ -461,6 +461,7 @@
         "deleteMessage": "Le modèle et ses paramètres sont retirés de cette liste.",
         "deleteInUse": "C'est le modèle utilisé, les fonctions d'IA s'arrêtent donc jusqu'à ce que vous en sélectionniez un autre.",
         "deleteLast": "C'est le dernier modèle de {{provider}}, la clé enregistrée est donc supprimée aussi.",
+        "deletePicked": "Les pages de paramètres où vous l'avez choisi reviennent au modèle utilisé.",
         "removeTitle": "Retirer {{provider}} ?",
         "removeMessage": "Le fournisseur est retiré de cette liste.",
         "removeKey": "Sa clé enregistrée est supprimée aussi."

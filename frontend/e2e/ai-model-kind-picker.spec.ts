@@ -21,7 +21,11 @@ test('the model picker asks for the kind first and lists only that kind', async 
 
   const row = page.locator('app-ai-model-row');
   await row.getByRole('button', { name: 'Settings for acme/chat-1' }).click();
-  await row.getByRole('button', { name: 'Change model' }).click();
+  await row.getByRole('button', { name: 'Change model' }).press('Enter');
+
+  const picker = row.locator('.model-picker');
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveCSS('outline-style', 'none');
 
   const kinds = row.getByRole('group', { name: 'Model type' });
   await expect(kinds.getByRole('button', { name: 'LLM', exact: true })).toHaveAttribute(

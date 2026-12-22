@@ -143,6 +143,7 @@ export class ModelRowComponent {
         'deleteMessage',
         this.config().active ? 'deleteInUse' : null,
         this.takesKeyAlong() ? 'deleteLast' : null,
+        'deletePicked',
       ]),
       confirmLabel: this.i18n.translate('settings.ai.row.delete'),
     });

@@ -23,6 +23,11 @@
   padding: var(--row-pad-comfy-y) var(--panel-inset-x);
 }
 
+.is-unfinished .acts {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
 .choice {
   @include icon-lead.first-line('> .mark', '> .model');
 
