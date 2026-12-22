@@ -1,0 +1,72 @@
+<div class="model-picker">
+  @if (ai.models().length) {
+    <div class="model-kind">
+      <app-segmented-choice
+        [options]="modelKinds"
+        [selected]="modelKind()"
+        [disabledOptions]="unofferedKinds()"
+        [describedBy]="noneOfferedIds()"
+        ariaLabelKey="settings.ai.modelKind.label"
+        labelPrefix="settings.ai.modelKind."
+        (pick)="modelKind.set($event)"
+      />
+      @for (kind of unofferedKinds(); track kind) {
+        <p class="hint" [id]="noneOfferedId(kind)">
+          {{ 'settings.ai.modelKind.noneOffered.' + kind | transloco }}
+        </p>
+      }
+      @if (modelKind() === 'scoring') {
+        <p class="hint scoring-hint">
+          <span>{{ 'settings.ai.modelKind.scoringHint' | transloco }}</span>
+          @for (family of offeredScoringFamilies(); track family) {
+            @let familyHint = 'settings.ai.modelFamilyHint.' + family | transloco;
+            <span>{{ ' ' + familyHint }}</span>
+          }
+        </p>
+      }
+    </div>
+    <app-field [label]="'settings.ai.model' | transloco" [hint]="chosenModelHint()">
+      <app-searchable-select
+        [inputId]="inputId()"
+        [options]="modelOptions()"
+        [placeholder]="'settings.ai.modelPlaceholder' | transloco"
+        [value]="chosenModel()"
+        (valueChange)="chosenModel.set($event)"
+      />
+    </app-field>
+  } @else if (!failure()) {
+    <p class="loading" role="status">
+      <app-spinner [decorative]="true" />
+      <span>{{ 'settings.ai.picker.loading' | transloco: { provider: provider() } }}</span>
+    </p>
+  }
+
+  @if (failure(); as message) {
+    <app-error-banner [message]="message" />
+  }
+
+  <div class="acts">
+    @if (ai.models().length) {
+      <app-button
+        variant="primary"
+        class="save-model"
+        [disabled]="!chosenModel() || ai.busy()"
+        (click)="saveChosenModel()"
+      >
+        {{ saveLabel() }}
+      </app-button>
+    } @else if (failure()) {
+      <app-button variant="primary" class="retry-models" (click)="retry.emit()">
+        {{ 'settings.ai.picker.retry' | transloco }}
+      </app-button>
+    }
+    <app-button
+      variant="ghost"
+      class="cancel-picker"
+      [disabled]="ai.busy() && ai.models().length > 0"
+      (click)="dismiss.emit()"
+    >
+      {{ cancelLabel() }}
+    </app-button>
+  </div>
+</div>

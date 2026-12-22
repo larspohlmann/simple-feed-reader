@@ -427,6 +427,10 @@
         "decision": "A decision model's score is the probability that you want to read the article.",
         "reranker": "A reranker's score only ranks the articles of one run against each other."
       },
+      "picker": {
+        "loading": "Asking {{provider}} for its models…",
+        "retry": "Try again"
+      },
       "saveModel": "Save model",
       "ready": "AI features are available and use {{model}}.",
       "provider": {

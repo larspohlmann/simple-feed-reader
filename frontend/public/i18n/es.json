@@ -427,6 +427,10 @@
         "decision": "La puntuación de un modelo de decisión es la probabilidad de que quieras leer el artículo.",
         "reranker": "La puntuación de un reranker solo ordena entre sí los artículos de una misma ejecución."
       },
+      "picker": {
+        "loading": "Pidiendo los modelos a {{provider}}…",
+        "retry": "Reintentar"
+      },
       "saveModel": "Guardar modelo",
       "ready": "Las funciones de IA están disponibles y usan {{model}}.",
       "provider": {

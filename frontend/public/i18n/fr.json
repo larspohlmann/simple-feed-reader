@@ -427,6 +427,10 @@
         "decision": "La note d'un modèle de décision est la probabilité que vous vouliez lire l'article.",
         "reranker": "La note d'un reclasseur ne fait que classer entre eux les articles d'un même cycle."
       },
+      "picker": {
+        "loading": "Récupération des modèles auprès de {{provider}}…",
+        "retry": "Réessayer"
+      },
       "saveModel": "Enregistrer le modèle",
       "ready": "Les fonctions d'IA sont disponibles et utilisent {{model}}.",
       "provider": {

@@ -427,6 +427,10 @@
         "decision": "Die Bewertung eines Entscheidungsmodells ist die Wahrscheinlichkeit, dass du den Artikel lesen willst.",
         "reranker": "Die Bewertung eines Rerankers ordnet nur die Artikel eines Laufs untereinander."
       },
+      "picker": {
+        "loading": "Modelle von {{provider}} werden abgerufen…",
+        "retry": "Erneut versuchen"
+      },
       "saveModel": "Modell speichern",
       "ready": "KI-Funktionen sind verfügbar und nutzen {{model}}.",
       "provider": {
