@@ -92,12 +92,12 @@ public function testStagingDoesNotHoldTheFileInMemory(): void         // 30 MB: 
 ### Task 3: Streamed bodies and long transfers
 
 **Files:**
-- Create: `backend/src/Service/Outbound/Fetch/Model/StreamedBodyModel.php`
+- Create: `backend/src/Service/Outbound/Fetch/Pass/StreamedBody.php`
 - Modify: `Service/Outbound/Fetch/Model/ApiRequestModel.php`, `Model/ApiBudgetModel.php`, `GuardedApiClient.php`, `Pass/FailoverRequest.php`
-- Test: `backend/tests/Service/Outbound/Fetch/GuardedApiClientTest.php`, `backend/tests/Service/Outbound/Fetch/Model/{ApiRequestModelTest,StreamedBodyModelTest}.php`
+- Test: `backend/tests/Service/Outbound/Fetch/GuardedApiClientTest.php`, `backend/tests/Service/Outbound/Fetch/Model/{ApiRequestModelTest,StreamedBodyTest}.php`
 
 **Interfaces — produces:**
-- `StreamedBodyModel::fromForm(FormDataPart $form): self` — `contentLength(): int` is the summed length of one pass over `bodyToIterable()`; `openBody(): iterable<string>` starts from the beginning every time.
+- `StreamedBody::fromForm(FormDataPart $form): self` — `contentLength(): int` is the summed length of one pass over `bodyToIterable()`; `openBody(): iterable<string>` starts from the beginning every time.
 - `ApiRequestModel::postStreamedForm(string $url, FormDataPart $form): self` — sets `Content-Type` with the boundary and `Content-Length`.
 - `ApiRequestModel::transferringUpTo(float $seconds): self` — `timeout` and `max_duration` both become `$seconds`; `waitingUpTo()` keeps its meaning (twice the timeout).
 
@@ -113,7 +113,7 @@ public function testAnOrdinaryRequestKeepsItsBudget(): void          // waitingU
 public function testAStreamedFileStaysOutOfMemory(): void            // 50 MB file: peak grows by less than 5 MB
 ```
 
-- [ ] **Step 2: Run them and see them fail**, then implement; `FailoverRequest` turns a `StreamedBodyModel` into `openBody()` in `buildProxiedOptions()` and `buildPinnedOptions()`, so each attempt opens the file anew.
+- [ ] **Step 2: Run them and see them fail**, then implement; `FailoverRequest` turns a `StreamedBody` into `openBody()` in `buildProxiedOptions()` and `buildPinnedOptions()`, so each attempt opens the file anew.
 - [ ] **Step 3: Verify against the real curl client.** A throwaway script in the scratchpad posts a 20 MB streamed form to a local PHP server that reads it at about 1 MB/s, with `transferringUpTo(60)`: it arrives complete with `Content-Length` and no `Transfer-Encoding`. Quote the output in the task report.
 - [ ] **Step 4: Run `php bin/phpunit tests/Service/Outbound/Fetch`, cs, stan** — pass.
 - [ ] **Step 5: Commit** — `feat(#3111): stream request bodies from a file`
