@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.15.2] - 2026-12-22
+
 ### Highlights
 
 This release adds video to your Bluesky and Mastodon posts, and full-image cards to the magazine view.
@@ -19,6 +21,27 @@ This release adds video to your Bluesky and Mastodon posts, and full-image cards
 **Full-image magazine cards.** Articles with a large photo can now fill the whole card, with the headline over the picture. Links shared in social posts can get the same look, and large lead articles come up more often.
 
 **One backup restore at a time.** A running restore shows its progress on every page, and leaving the backup page no longer lets you start a second one.
+
+## What's Changed
+* fix(#3143): hold the article until the subscriptions name its tags by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3144
+* Sidebar: sort followed stories by unread count by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3146
+* feat(#3147): name the number of found feeds in the discovery headline by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3149
+* feat(#3148): full-image cards in the magazine, and more large heroes by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3150
+* Label button always next to Keep, and in the article header by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3153
+* feat(#3151): link cards with the text over the picture, and more full-image magazine cards by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3154
+* Stack the corner buttons on desktop as on touch by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3156
+* fix(#3157): re-sort unread-first sidebar sections when a count changes by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3158
+* Load the new version after an in-app update, and let its log follow along by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3161
+* fix(#3162): run one backup restore at a time and show its progress on every page by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3163
+* fix(#3165): Your stream answers at once when it is empty by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3166
+* Make an AI connection without a model look unfinished, and say what is missing by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3167
+* refactor(#2914): feature counts leave the sidebar counts endpoints by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3169
+* feat(#3111): video in social posts by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3168
+* fix(#3170): update backend dependencies that composer audit flags by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3171
+* docs(#3172): highlights for v1.15.2 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3173
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.15.1...v1.15.2
 
 ## [v1.15.1] - 2026-12-21
 
