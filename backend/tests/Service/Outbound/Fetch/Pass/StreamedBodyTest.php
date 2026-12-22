@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Outbound\Fetch\Pass;
 
+use App\Service\Outbound\Fetch\Exception\UploadUnreadableException;
 use App\Service\Outbound\Fetch\Pass\StreamedBody;
 use App\Tests\Support\TemporaryUpload;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
 final class StreamedBodyTest extends TestCase
 {
@@ -43,5 +46,30 @@ final class StreamedBodyTest extends TestCase
         }
 
         self::assertSame($body->contentLength(), \strlen(implode('', iterator_to_array($body->openBody(), false))));
+    }
+
+    public function testAVanishedFileIsAnUnreadableUpload(): void
+    {
+        $gone = TemporaryUpload::ofSize(1);
+        $body = StreamedBody::fromForm($gone->buildForm('A cat'));
+        $gone->remove();
+
+        $this->expectException(UploadUnreadableException::class);
+        iterator_to_array($body->openBody(), false);
+    }
+
+    public function testAReadThatFailsIsAnUnreadableUpload(): void
+    {
+        $failing = new class ('') extends DataPart {
+            /** @return iterable<false> */
+            public function bodyToIterable(): iterable
+            {
+                yield false;
+            }
+        };
+        $body = StreamedBody::fromForm(new FormDataPart(['file' => $failing]));
+
+        $this->expectException(UploadUnreadableException::class);
+        iterator_to_array($body->openBody(), false);
     }
 }

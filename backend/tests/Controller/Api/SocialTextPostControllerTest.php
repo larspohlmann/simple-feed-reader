@@ -255,6 +255,33 @@ final class SocialTextPostControllerTest extends ApiTestCase
         ], $created['record']['embed']);
     }
 
+    public function testAStagedVideoReachesTheMastodonStatusAsItsMedia(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, [
+            self::INSTANCE => new MockResponse('{}'),
+            self::MEDIA => new MockResponse('{"id":"v1"}'),
+            self::STATUSES => self::published(),
+        ]);
+        $user = $this->signIn($client, 'text-post-mastodon-video@example.test');
+        $this->mastodonAccountOf($user);
+        $video = $this->stageVideoFor($client, $user);
+
+        try {
+            $this->send($client, [
+                'network' => 'mastodon',
+                'text' => '',
+                'media' => [['id' => $video->id, 'altText' => 'A film']],
+            ]);
+        } finally {
+            new Filesystem()->remove(\dirname($video->path));
+        }
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $status = json_decode(array_last($this->http->requests)['body'] ?? '', true);
+        self::assertIsArray($status);
+        self::assertSame(['v1'], $status['media_ids']);
+    }
+
     public function testABlankPostWithoutMediaIsStillRefused(): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, []);

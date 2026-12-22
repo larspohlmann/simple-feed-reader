@@ -9,10 +9,11 @@ use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
 use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
+use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Waits for an uploaded image the instance is still converting, such as a GIF becoming a gifv. */
+/** Waits for an upload the instance is still converting: a video, or a GIF becoming a gifv. */
 final readonly class MastodonMediaReadiness
 {
     private const string MEDIA = '/api/v1/media/';
@@ -25,22 +26,35 @@ final readonly class MastodonMediaReadiness
 
     /**
      * @throws MediaStillProcessingException when it is not ready after the last attempt
+     * @throws SocialMediaRefusedException carrying the instance's reason when it cannot process the upload
+     * @throws SocialPostNotFoundException when the instance no longer knows the upload
      */
     public function awaitReady(SocialAccount $account, string $mediaId): void
     {
-        $this->wait->awaitResult(
-            fn (): ?true => Response::HTTP_PARTIAL_CONTENT === $this->askStatus($account, $mediaId) ? null : true,
+        $outcome = $this->wait->awaitResult(
+            fn (): true|SocialMediaRefusedException|SocialPostNotFoundException|null
+                => $this->findOutcome($account, $mediaId),
             'Mastodon is still processing the video. Try again shortly.',
         );
+        if (true !== $outcome) {
+            throw $outcome;
+        }
     }
 
-    private function askStatus(SocialAccount $account, string $mediaId): int
-    {
+    /** A failure is returned and thrown outside the wait, so callers' catches are known to be reachable. */
+    private function findOutcome(
+        SocialAccount $account,
+        string $mediaId,
+    ): true|SocialMediaRefusedException|SocialPostNotFoundException|null {
         $request = ApiRequestModel::get($account->getServiceUrl() . self::MEDIA . rawurlencode($mediaId));
         try {
-            return $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE)->status;
+            $status = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE)->status;
         } catch (SocialPostRefusedException $exception) {
-            throw new SocialMediaRefusedException('Mastodon refused this image.', 0, $exception);
+            return new SocialMediaRefusedException($exception->getMessage(), 0, $exception);
+        } catch (SocialPostNotFoundException $exception) {
+            return $exception;
         }
+
+        return Response::HTTP_PARTIAL_CONTENT === $status ? null : true;
     }
 }
