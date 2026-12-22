@@ -13,12 +13,7 @@ import { StaleGatedLoad } from './stale-gated-load';
 import { LocalEdits } from './local-edits';
 import { SubscriptionRows } from './subscription-rows';
 import { buildSocialSections, isEmptySavedFeed, isSocialFeed } from './social-sections';
-import {
-  hasSidebarBadge,
-  rowsCountedBy,
-  unreadTotalsWithListRead,
-  yourStreamWithListRead,
-} from './list-read-badges';
+import { hasSidebarBadge, rowsCountedBy, unreadTotalsWithListRead } from './list-read-badges';
 import { MarkReadTarget } from '../query/mark-read-target';
 import {
   EntryDto,
@@ -27,7 +22,6 @@ import {
   SubscriptionDto,
   SubscriptionsResponse,
 } from '../models';
-import { NO_YOUR_STREAM_TALLY, createYourStreamSignal } from '../sidebar-totals';
 import {
   FeedGroupCounts,
   buildTagTree,
@@ -59,7 +53,6 @@ export class SubscriptionsStore {
   readonly sharedCount = this.markCounts.shared.asReadonly();
   readonly likedCount = this.markCounts.liked.asReadonly();
   readonly viewedCount = this.markCounts.viewed.asReadonly();
-  readonly yourStream = createYourStreamSignal();
   readonly socialAccounts = signal<SocialAccountRefDto[]>([]);
   readonly lemmyHosts = signal<readonly string[]>([]);
   readonly loading = signal(false);
@@ -107,7 +100,6 @@ export class SubscriptionsStore {
     buildSocialSections(this.subscriptions(), this.socialAccounts(), this.unreadTotals()),
   );
   readonly totalUnread = computed(() => this.unreadTotals().allItems);
-  readonly forYouUnread = computed(() => this.unreadTotals().forYou);
   readonly unhealthy = computed(() => unhealthyFeeds(this.subscriptions()));
   readonly unhealthyCount = computed(() => this.unhealthy().length);
 
@@ -143,7 +135,6 @@ export class SubscriptionsStore {
     this.loads.forget();
     this.storedSubscriptions.set([]);
     MARK_NAMES.forEach((mark) => this.markCounts[mark].set(0));
-    this.yourStream.set(NO_YOUR_STREAM_TALLY);
     this.socialAccounts.set([]);
     this.lemmyHosts.set([]);
     this.storedUnreadTotals.set(NO_UNREAD_TOTALS);
@@ -243,7 +234,6 @@ export class SubscriptionsStore {
 
   private adoptUnreadTotals(response: SidebarTotalsDto): void {
     this.storedUnreadTotals.set(unreadTotalsFrom(response.unreadTotals));
-    this.yourStream.set(response.yourStream ?? NO_YOUR_STREAM_TALLY);
   }
 
   private applyCounts(response: SubscriptionsResponse): void {
@@ -314,7 +304,6 @@ export class SubscriptionsStore {
     }
     this.edits.editTotals();
     this.storedUnreadTotals.update((totals) => unreadTotalsWithListRead(totals, target));
-    this.yourStream.update((tally) => yourStreamWithListRead(tally, target));
   }
 
   /** Optimistically apply an exclusion-flag toggle (All items / For you / saved searches) so the

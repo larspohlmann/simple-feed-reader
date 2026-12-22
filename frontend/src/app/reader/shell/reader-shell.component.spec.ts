@@ -143,7 +143,6 @@ describe('ReaderShellComponent', () => {
 
   const NO_UNREAD_TOTALS_DTO: UnreadTotalsDto = {
     allItems: 0,
-    forYou: 0,
     tags: [],
     networks: [],
     groups: { tags: 0, feeds: 0 },
@@ -154,9 +153,7 @@ describe('ReaderShellComponent', () => {
     favoritesCount: 0,
     keptCount: 0,
     viewedCount: 0,
-    yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     unreadTotals: NO_UNREAD_TOTALS_DTO,
-    notifications: [],
   };
 
   const subscriptionsBody = {
@@ -186,8 +183,6 @@ describe('ReaderShellComponent', () => {
     ],
     socialAccounts: [],
     unreadTotals: { ...NO_UNREAD_TOTALS_DTO, allItems: 2 },
-    notifications: [],
-    yourStream: { available: false, unreadCount: 0, entryCount: 0 },
   };
   const entry = anEntry({
     title: 'e1',
@@ -343,17 +338,12 @@ describe('ReaderShellComponent', () => {
     fixture.detectChanges();
   }
 
-  function boot(entryOverride: Partial<typeof entry> = {}, forYouUnread = 0) {
+  function boot(entryOverride: Partial<typeof entry> = {}) {
     const fixture = TestBed.createComponent(ReaderShellComponent);
     fixture.detectChanges(); // ngOnInit + initial effects
     const subscriptions = ctrl.match('https://api.test/api/subscriptions');
     expect(subscriptions.length).toBeLessThanOrEqual(1);
-    subscriptions.forEach((request) =>
-      request.flush({
-        ...subscriptionsBody,
-        unreadTotals: { ...subscriptionsBody.unreadTotals, forYou: forYouUnread },
-      }),
-    );
+    subscriptions.forEach((request) => request.flush(subscriptionsBody));
     ctrl.expectOne('https://api.test/api/tags').flush({ tags: [] });
     ctrl.expectOne('https://api.test/api/saved-searches').flush({ savedSearches: [] });
     answerFollowedStories(TestBed.inject(PreferencesService).trendingEnabled() ? 1 : 0);
@@ -586,8 +576,6 @@ describe('ReaderShellComponent', () => {
       keptCount: 0,
       socialAccounts: [],
       unreadTotals: NO_UNREAD_TOTALS_DTO,
-      notifications: [],
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     ctrl.expectOne('https://api.test/api/tags').flush({ tags: [] });
     ctrl.expectOne('https://api.test/api/saved-searches').flush({ savedSearches: [] });
@@ -1872,10 +1860,9 @@ describe('ReaderShellComponent', () => {
     });
   });
 
-  it('lowers the For You badge when a single read happens on another list (#1700)', () => {
-    const fixture = boot({}, 1);
-    const subscriptions = TestBed.inject(SubscriptionsStore);
-    expect(subscriptions.forYouUnread()).toBe(1);
+  it('asks for the For You count again when a single read happens on another list (#1700)', () => {
+    const fixture = boot();
+    expect(featureCounts.forYou.load).not.toHaveBeenCalled();
 
     qp.next(convertToParamMap({ entry: '1' }));
     fixture.detectChanges();
@@ -1890,17 +1877,10 @@ describe('ReaderShellComponent', () => {
         viewedAt: 'x',
       },
     });
-    ctrl.expectOne('https://api.test/api/subscriptions/counts').flush({
-      subscriptions: [],
-      favoritesCount: 0,
-      keptCount: 0,
-      viewedCount: 1,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
-      unreadTotals: { ...subscriptionsBody.unreadTotals, forYou: 0 },
-      notifications: [],
-    });
+    ctrl.expectOne('https://api.test/api/subscriptions/counts').flush(markedReadCountsBody);
 
-    expect(subscriptions.forYouUnread()).toBe(0);
+    expect(featureCounts.forYou.load).toHaveBeenCalledTimes(1);
+    expect(featureCounts.notifications.load).not.toHaveBeenCalled();
   });
 
   it('does not re-mark the open entry viewed after the user un-ticks it', () => {
@@ -2454,8 +2434,6 @@ describe('ReaderShellComponent', () => {
             subscriptions: [{ ...SUBSCRIPTION_FIXTURE, lastFetchedAt: null }],
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
-            notifications: [],
-            yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
           }),
@@ -2492,8 +2470,6 @@ describe('ReaderShellComponent', () => {
             subscriptions: [{ ...SUBSCRIPTION_FIXTURE, lastFetchedAt: '2026-08-21T00:00:00Z' }],
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
-            notifications: [],
-            yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
             tags: [],
@@ -2660,7 +2636,6 @@ describe('ReaderShellComponent', () => {
       ...subscriptionsBody,
       subscriptions: [{ ...subscriptionsBody.subscriptions[0], unreadCount: 3 }],
       unreadTotals: { ...NO_UNREAD_TOTALS_DTO, allItems: 3 },
-      notifications: [],
     });
     fixture.detectChanges();
 
@@ -3152,6 +3127,9 @@ describe('ReaderShellComponent', () => {
       fixture.componentInstance.refresh.addFeed();
       ctrl.expectOne('https://api.test/api/subscriptions').flush(subscriptionsBody);
 
+      expect(featureCounts.forYou.load).toHaveBeenCalledTimes(1);
+      expect(featureCounts.yourStream.load).toHaveBeenCalledTimes(1);
+      expect(featureCounts.notifications.load).not.toHaveBeenCalled();
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
@@ -3373,11 +3351,15 @@ describe('ReaderShellComponent', () => {
     ctrl.expectNone((request) => request.url === 'https://api.test/api/entries');
   });
 
-  it('recounts when a run completes, whatever list is open', () => {
+  it('recounts only For you when a run completes, whatever list is open', () => {
     const fixture = boot();
     TestBed.inject(RecommendationsService).completedStamp.update((stamp) => stamp + 1);
     fixture.detectChanges();
-    ctrl.expectOne('https://api.test/api/subscriptions/counts');
+
+    expect(featureCounts.forYou.load).toHaveBeenCalledTimes(1);
+    expect(featureCounts.yourStream.load).not.toHaveBeenCalled();
+    expect(featureCounts.notifications.load).not.toHaveBeenCalled();
+    ctrl.expectNone('https://api.test/api/subscriptions/counts');
   });
 
   // The run trigger lives in the list header now (#325), gated on AI being
@@ -3757,11 +3739,9 @@ describe('ReaderShellComponent', () => {
         subscriptions: [],
         favoritesCount: 0,
         unreadTotals: NO_UNREAD_TOTALS_DTO,
-        notifications: [],
         socialAccounts: [],
         keptCount: 0,
         viewedCount: 0,
-        yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
 
       tokens.set('user-b.jwt');
@@ -3803,11 +3783,9 @@ describe('ReaderShellComponent', () => {
         subscriptions: [SUBSCRIPTION_FIXTURE],
         favoritesCount: 0,
         unreadTotals: NO_UNREAD_TOTALS_DTO,
-        notifications: [],
         socialAccounts: [],
         keptCount: 0,
         viewedCount: 0,
-        yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
       await fixture.whenStable();
       fixture.detectChanges();
@@ -3984,6 +3962,19 @@ describe('ReaderShellComponent', () => {
         .expectOne((request) => request.url === 'https://api.test/api/refresh')
         .flush(refreshDone);
     });
+  });
+
+  it('reloads every count once a refresh has finished', () => {
+    const fixture = boot();
+
+    fixture.componentInstance.refresh.refreshAll();
+    ctrl.expectOne((request) => request.url === 'https://api.test/api/refresh').flush(refreshDone);
+    fixture.detectChanges();
+
+    ctrl.expectOne('https://api.test/api/subscriptions');
+    expect(featureCounts.forYou.load).toHaveBeenCalledTimes(1);
+    expect(featureCounts.yourStream.load).toHaveBeenCalledTimes(1);
+    expect(featureCounts.notifications.load).toHaveBeenCalledTimes(1);
   });
 
   describe('refresh failures', () => {
@@ -4252,8 +4243,6 @@ describe('ReaderShellComponent', () => {
             unlabeled: { favoriteCount: 0, keptCount: 0 },
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
-            notifications: [],
-            yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
             nextCursor: null,
@@ -4310,8 +4299,6 @@ describe('ReaderShellComponent', () => {
             unlabeled: { favoriteCount: 0, keptCount: 0 },
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
-            notifications: [],
-            yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
             nextCursor: null,
@@ -4440,8 +4427,6 @@ describe('ReaderShellComponent', () => {
             unlabeled: { favoriteCount: 0, keptCount: 0 },
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
-            notifications: [],
-            yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
             nextCursor: null,
@@ -4826,20 +4811,20 @@ describe('ReaderShellComponent', () => {
       ctrl.expectNone('https://api.test/api/recommendations/runs/current');
     });
 
-    it('takes the for-you count from the recount after marking all read', () => {
-      const fixture = boot({}, 5);
+    it('drops the for-you badge at once and recounts after marking all read', () => {
+      const fixture = boot();
       qp.next(convertToParamMap({ view: 'for-you' }));
       fixture.detectChanges();
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [], nextCursor: null });
       fixture.detectChanges();
-      const subscriptions = TestBed.inject(SubscriptionsStore);
-      expect(subscriptions.forYouUnread()).toBe(5);
       const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
+      expect(featureCounts.forYou.markListRead).toHaveBeenCalledTimes(1);
+      expect(featureCounts.forYou.load).not.toHaveBeenCalled();
 
       ctrl.expectOne('https://api.test/api/entries/for-you/mark-read').flush(null);
       ctrl
@@ -4849,7 +4834,7 @@ describe('ReaderShellComponent', () => {
       ctrl.expectOne('https://api.test/api/saved-searches').flush({ savedSearches: [] });
       ctrl.expectNone('https://api.test/api/recommendations/runs/current');
 
-      expect(subscriptions.forYouUnread()).toBe(0);
+      expect(featureCounts.forYou.load).toHaveBeenCalledTimes(1);
     });
 
     // A watermark is what the feed and tag scopes move; this list must never
@@ -5638,11 +5623,9 @@ describe('ReaderShellComponent', () => {
       subscriptions: [{ id: 5, unreadCount: 2 }],
       favoritesCount: 0,
       unreadTotals: NO_UNREAD_TOTALS_DTO,
-      notifications: [],
       socialAccounts: [],
       keptCount: 0,
       viewedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     };
 
     afterEach(() => {
@@ -5683,7 +5666,6 @@ describe('ReaderShellComponent', () => {
         ...countsBody,
         subscriptions: [{ id: 5, unreadCount: 9 }],
         unreadTotals: { ...NO_UNREAD_TOTALS_DTO, allItems: 9 },
-        notifications: [],
       });
       ctrl.expectOne('https://api.test/api/saved-searches').flush({ savedSearches: [] });
       fixture.detectChanges();

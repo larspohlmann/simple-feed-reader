@@ -30,6 +30,7 @@ export class BulkSubscriptionActions {
         count: subscriptionIds.length,
         name: tag.name,
       }),
+      () => this.subscriptionReload.afterPlacementChange(),
     );
   }
 
@@ -41,6 +42,7 @@ export class BulkSubscriptionActions {
         count: subscriptionIds.length,
         name: tag.name,
       }),
+      () => this.subscriptionReload.afterPlacementChange(),
     );
   }
 
@@ -51,6 +53,7 @@ export class BulkSubscriptionActions {
       this.i18n.translate(pluralKey('manage.bulk.flagsSet', subscriptionIds.length), {
         count: subscriptionIds.length,
       }),
+      () => this.subscriptionReload.afterWrite(surfacesIn(flags)),
     );
   }
 
@@ -76,10 +79,14 @@ export class BulkSubscriptionActions {
     );
   }
 
-  private bulkPatch(body: BulkSubscriptionUpdate, confirmation: string): Observable<void> {
+  private bulkPatch(
+    body: BulkSubscriptionUpdate,
+    confirmation: string,
+    reload: () => void,
+  ): Observable<void> {
     return this.api.bulkUpdateSubscriptions(body).pipe(
       tap(() => {
-        this.subscriptionReload.afterWrite(surfacesIn(body));
+        reload();
         this.toast.show({ message: confirmation, durationMs: CONFIRMATION_DURATION_MS });
       }),
       map(() => undefined),

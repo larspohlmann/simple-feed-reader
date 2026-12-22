@@ -11,6 +11,7 @@ import { EntrySocialActs } from '../state/entry-social-acts';
 import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimistic-patches';
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { ReadingCounts } from '../state/reading-counts.service';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
@@ -45,6 +46,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly socialActs = inject(EntrySocialActs);
   private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly readingCounts = inject(ReadingCounts);
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
   private readonly trendingUnread = inject(TrendingUnreadStore);
@@ -212,7 +214,7 @@ export class EntryStateActions implements EntryActionHandler {
   private leaveGonePost(id: number): void {
     this.list().markLeaving(id);
     if (this.routeState.openEntryId() === id) this.closeEntry();
-    this.subscriptions.reloadCountsQuietly();
+    this.readingCounts.reload();
   }
 
   /** The article is gone with its last mark, yet stays readable as the page it was saved from. */
@@ -221,7 +223,7 @@ export class EntryStateActions implements EntryActionHandler {
       this.pageSwap.showPageOf(entry, () => this.closeEntry());
     }
     this.list().markLeaving(entry.id);
-    this.subscriptions.reloadCountsQuietly();
+    this.readingCounts.reload();
   }
 
   private dropRemovedPost({ id, network }: RemovedPost): void {
@@ -246,7 +248,7 @@ export class EntryStateActions implements EntryActionHandler {
     return {
       onSaved: () => {
         this.storyUnread.confirmEntriesRead([entry.id]);
-        this.subscriptions.reloadCountsQuietly();
+        this.readingCounts.reload();
         this.followedStories.recountUnread();
         this.trendingUnread.recountUnread();
       },
@@ -307,7 +309,7 @@ export class EntryStateActions implements EntryActionHandler {
       next: () => {
         this.storyUnread.markEntriesReadConfirmed(ids);
         this.rows.markHiddenLocally(ids);
-        this.subscriptions.reloadCountsQuietly();
+        this.readingCounts.reload();
         this.followedStories.recountUnread();
         this.trendingUnread.recountUnread();
       },

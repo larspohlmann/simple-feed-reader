@@ -5,13 +5,13 @@ import { TranslocoService } from '@jsverse/transloco';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ListHeading } from './list-heading.service';
 import { refreshFailureKey } from './refresh-message';
-import { SubscriptionsStore } from '../state/subscriptions.store';
 import { EntriesStore } from '../state/entries.store';
 import { RefreshService } from '../state/refresh.service';
 import { RecommendationsService } from '../state/recommendations.service';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { LabelsStore } from '../labels/labels.store';
 import { RefreshScope } from '../query/query';
+import { SubscriptionReload } from '../feeds/manage/subscription-reload.service';
 import { selectionQueryParams } from '../query/selection-params';
 import { queryFromSelection } from '../query/entry-query';
 import { SubscriptionDto } from '../models';
@@ -30,7 +30,7 @@ export class RefreshActions {
   private readonly confirm = inject(ConfirmService);
   private readonly actionSheet = inject(ActionSheet);
   private readonly i18n = inject(TranslocoService);
-  private readonly subs = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly entries = inject(EntriesStore);
   private readonly refreshSvc = inject(RefreshService);
   private readonly recs = inject(RecommendationsService);
@@ -141,7 +141,7 @@ export class RefreshActions {
     });
     ref.closed.subscribe((sub) => {
       if (!sub) return;
-      this.subs.load();
+      this.subscriptionReload.afterImport();
       this.savedSearchesStore.load();
       this.labels.reload();
       void this.router.navigate(['/'], {

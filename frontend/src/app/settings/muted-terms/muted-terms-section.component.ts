@@ -17,7 +17,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { parseProblem, problemText } from '../../core/problem';
 import { MUTED_TERM_KINDS, MutedTermKind, kindFromParam, kindQueryParams } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { TrendingCountStore } from '../../reader/trending/trending-count.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
@@ -59,7 +59,7 @@ export const BACKFILL_POLL_MS = 5000;
 export class MutedTermsSectionComponent implements OnInit {
   private readonly api = inject(MutedTermsApi);
   private readonly entries = inject(EntriesStore);
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly readingCounts = inject(ReadingCounts);
   private readonly trendingCount = inject(TrendingCountStore);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
@@ -227,7 +227,7 @@ export class MutedTermsSectionComponent implements OnInit {
 
   private reloadLists(): void {
     this.entries.reload();
-    this.subscriptions.reloadCountsQuietly();
+    this.readingCounts.reload();
     this.trendingCount.load();
   }
 

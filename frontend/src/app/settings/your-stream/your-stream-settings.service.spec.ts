@@ -3,6 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import {
+  provideFeatureCountStubs,
+  stubForYouCount,
+  stubYourStreamCount,
+} from '../../../testing/feature-count-testing';
 import { YourStreamSettingsService, YourStreamState } from './your-stream-settings.service';
 
 const URL = 'https://api.test/api/me/your-stream';
@@ -15,15 +20,20 @@ describe('YourStreamSettingsService', () => {
   let service: YourStreamSettingsService;
   let http: HttpTestingController;
   const subscriptions = { reloadCountsQuietly: jest.fn() };
+  let yourStreamCount: ReturnType<typeof stubYourStreamCount>;
+  let forYouCount: ReturnType<typeof stubForYouCount>;
 
   beforeEach(() => {
     subscriptions.reloadCountsQuietly.mockReset();
+    yourStreamCount = stubYourStreamCount();
+    forYouCount = stubForYouCount();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: SubscriptionsStore, useValue: subscriptions },
+        provideFeatureCountStubs({ yourStream: yourStreamCount, forYou: forYouCount }),
       ],
     });
     service = TestBed.inject(YourStreamSettingsService);
@@ -97,16 +107,27 @@ describe('YourStreamSettingsService', () => {
     expect(service.shown()?.precision).toBe('narrowest');
   });
 
-  it('reloads the sidebar counts when the switch changes, not when only the precision does', () => {
+  it('reloads the Your stream count when the switch changes, not when only the precision does', () => {
     loaded(aState({ enabled: true }));
 
     service.saveInstant({ enabled: true, precision: 'narrow' });
     http.expectOne(URL).flush(aState({ enabled: true, precision: 'narrow' }));
-    expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(0);
+    expect(yourStreamCount.load).toHaveBeenCalledTimes(0);
 
     service.saveInstant({ enabled: false, precision: 'narrow' });
     http.expectOne(URL).flush(aState({ enabled: false, precision: 'narrow' }));
-    expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(yourStreamCount.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('switching the stream reloads only its count', () => {
+    loaded(aState({ enabled: true }));
+
+    service.saveInstant({ enabled: false, precision: 'wide' });
+    http.expectOne(URL).flush(aState({ enabled: false }));
+
+    expect(yourStreamCount.load).toHaveBeenCalledTimes(1);
+    expect(forYouCount.load).not.toHaveBeenCalled();
+    expect(subscriptions.reloadCountsQuietly).not.toHaveBeenCalled();
   });
 
   it('keeps the newer choice when an older save fails', () => {

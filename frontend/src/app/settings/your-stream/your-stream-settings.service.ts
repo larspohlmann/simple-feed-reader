@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { parseProblem } from '../../core/problem';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { YourStreamCountStore } from '../../reader/state/your-stream-count.store';
 import { DraftSettingsService } from '../../shared/settings/draft-settings.service';
 
 export const YOUR_STREAM_PRECISIONS = [
@@ -44,7 +44,7 @@ export class YourStreamSettingsService extends DraftSettingsService<
   YourStreamSettings,
   object
 > {
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly yourStreamCount = inject(YourStreamCountStore);
   private readonly pendingChoice = signal<YourStreamSettings | null>(null);
 
   protected readonly endpoint = `${this.base}/api/me/your-stream`;
@@ -77,7 +77,7 @@ export class YourStreamSettingsService extends DraftSettingsService<
     this.state.set(state);
     this.pendingChoice.set(null);
     this.saved.set(true);
-    if (enabledChanged) this.subscriptions.reloadCountsQuietly();
+    if (enabledChanged) this.yourStreamCount.load();
   }
 
   private reject(choice: YourStreamSettings, error: HttpErrorResponse): void {

@@ -14,10 +14,23 @@ import {
   provideTrendingCountStub,
   stubTrendingCount,
 } from '../../../testing/trending-count-testing';
+import {
+  FeatureCountStubs,
+  provideFeatureCountStubs,
+  stubForYouCount,
+  stubNotificationCount,
+  stubYourStreamCount,
+} from '../../../testing/feature-count-testing';
 
 const followedStories = { load: jest.fn() };
 let badge = stubTrendingCount();
+let featureCounts: FeatureCountStubs;
 beforeEach(() => {
+  featureCounts = {
+    forYou: stubForYouCount(),
+    yourStream: stubYourStreamCount(),
+    notifications: stubNotificationCount(),
+  };
   followedStories.load.mockClear();
   badge = stubTrendingCount();
 });
@@ -29,6 +42,19 @@ describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface
   { store: 'trending', surface: 'trending' },
 ])('the $surface network switches', ({ store: storeSurface, surface }) => {
   const reloadCountsQuietly = jest.fn();
+  /** How often the subscription, For you, Your stream and notification counts were asked for. */
+  const countLoads = () => [
+    reloadCountsQuietly.mock.calls.length,
+    featureCounts.forYou.load.mock.calls.length,
+    featureCounts.yourStream.load.mock.calls.length,
+    featureCounts.notifications.load.mock.calls.length,
+  ];
+  const expectedLoads: Record<NetworkExcludingSurface, number[]> = {
+    allItems: [1, 0, 0, 0],
+    forYou: [0, 1, 0, 0],
+    yourStream: [0, 0, 1, 0],
+    trending: [0, 0, 0, 0],
+  };
 
   function setup(api: Partial<NetworkExclusionsApi>): NetworkExclusionsStore {
     TestBed.configureTestingModule({
@@ -38,6 +64,7 @@ describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface
         { provide: EntriesStore, useValue: { reloadIfShowing: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: followedStories },
         provideTrendingCountStub(badge),
+        provideFeatureCountStubs(featureCounts),
       ],
     });
     return TestBed.inject(NETWORK_EXCLUSION_STORES)[storeSurface];
@@ -81,7 +108,7 @@ describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface
     expect(exclude).toHaveBeenCalledWith(surface, 'mastodon');
     expect(excludedNetworks).toHaveBeenCalledTimes(1);
     expect(store.excludedNetworks().has('mastodon')).toBe(true);
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(countLoads()).toEqual(expectedLoads[storeSurface]);
   });
 
   it('includes an excluded network again', () => {
@@ -106,7 +133,7 @@ describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface
 
     expect(excludedNetworks).toHaveBeenCalledTimes(2);
     expect(store.excludedNetworks().has('bluesky')).toBe(false);
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(countLoads()).toEqual(expectedLoads[storeSurface]);
   });
 
   it('a failed write reloads, which snaps the switch back', () => {
@@ -138,6 +165,7 @@ describe('the Trending network switches', () => {
         { provide: EntriesStore, useValue: { reloadIfShowing } },
         { provide: FollowedStoriesStore, useValue: followedStories },
         provideTrendingCountStub(badge),
+        provideFeatureCountStubs(featureCounts),
       ],
     });
     const store = TestBed.inject(NETWORK_EXCLUSION_STORES).trending;
@@ -165,6 +193,7 @@ describe('the Trending network switches', () => {
         { provide: EntriesStore, useValue: { reloadIfShowing: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: followedStories },
         provideTrendingCountStub(badge),
+        provideFeatureCountStubs(featureCounts),
       ],
     });
 
@@ -191,6 +220,7 @@ describe('the Trending network switches', () => {
         { provide: EntriesStore, useValue: { reloadIfShowing } },
         { provide: FollowedStoriesStore, useValue: followedStories },
         provideTrendingCountStub(badge),
+        provideFeatureCountStubs(featureCounts),
       ],
     });
 

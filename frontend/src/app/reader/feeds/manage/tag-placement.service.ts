@@ -1,18 +1,18 @@
 import { Injectable, inject } from '@angular/core';
 import { switchMap } from 'rxjs';
 import { ReaderApi } from '../../reader-api';
-import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { TagsStore, compareTagPositions, placeholderTag } from '../../state/tags.store';
 import { TagDto, TagInput } from '../../models';
 import { TagDrop } from '../../tag-drop';
 import { reloadAfter } from './reload-after';
+import { SubscriptionReload } from './subscription-reload.service';
 
 /** Writes where a tag sits among its siblings and under which parent. Optimistic: the store
  *  shows the new place at once, the reload reconciles with what the server kept. */
 @Injectable({ providedIn: 'root' })
 export class TagPlacement {
   private readonly api = inject(ReaderApi);
-  private readonly subs = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly tags = inject(TagsStore);
 
   reorder(tagIds: readonly number[]): void {
@@ -45,7 +45,7 @@ export class TagPlacement {
       this.api.updateTag(tag.id, body).pipe(switchMap(() => this.api.reorderTags(drop.order))),
       () => {
         this.tags.load();
-        this.subs.reloadQuietly();
+        this.subscriptionReload.afterPlacementChange();
       },
     );
   }

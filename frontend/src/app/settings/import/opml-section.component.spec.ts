@@ -8,7 +8,7 @@ import { API_BASE_URL } from '../../core/api';
 import { OpmlSectionComponent } from './opml-section.component';
 import { Subject } from 'rxjs';
 import { Dialog } from '@angular/cdk/dialog';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { SubscriptionReload } from '../../reader/feeds/manage/subscription-reload.service';
 import { TagsStore } from '../../reader/state/tags.store';
 import { RefreshService } from '../../reader/state/refresh.service';
 import { OpmlImportDialogComponent } from './opml-import-dialog.component';
@@ -17,7 +17,7 @@ import { Problem } from '../../core/problem';
 
 describe('OpmlSectionComponent', () => {
   let ctrl: HttpTestingController;
-  const load = jest.fn();
+  const afterImport = jest.fn();
   const loadTags = jest.fn();
   const refreshRun = jest.fn();
   const open = jest.fn();
@@ -31,7 +31,7 @@ describe('OpmlSectionComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: SubscriptionsStore, useValue: { load } },
+        { provide: SubscriptionReload, useValue: { afterImport } },
         { provide: TagsStore, useValue: { load: loadTags } },
         { provide: RefreshService, useValue: { run: refreshRun } },
         { provide: Dialog, useValue: { open } },
@@ -69,7 +69,7 @@ describe('OpmlSectionComponent', () => {
   }
 
   beforeEach(() => {
-    load.mockReset();
+    afterImport.mockReset();
     loadTags.mockReset();
     refreshRun.mockReset();
     open.mockReset();
@@ -206,10 +206,21 @@ describe('OpmlSectionComponent', () => {
     expect(text).toContain('2');
     expect(text).toContain('1');
     expect(text).not.toContain('limit');
-    expect(load).toHaveBeenCalled();
+    expect(afterImport).toHaveBeenCalledTimes(1);
     expect(loadTags).toHaveBeenCalled();
     expect(refreshRun).toHaveBeenCalledTimes(1);
     expect(refreshRun.mock.calls[0][1]).toEqual({ kind: 'neverFetched' });
+  });
+
+  it('reloads the counts again once the import has been fetched', async () => {
+    const fixture = mount();
+    await pick(fixture, '<opml/>');
+    flushPreview();
+    closed.next({ imported: 2, alreadySubscribed: 0, invalid: 0, skippedOverLimit: 0 });
+
+    refreshRun.mock.calls[0][0]();
+
+    expect(afterImport).toHaveBeenCalledTimes(2);
   });
 
   it('starts no refresh when nothing was imported', async () => {
@@ -227,7 +238,7 @@ describe('OpmlSectionComponent', () => {
     closed.next(undefined);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('.result')).toBeNull();
-    expect(load).not.toHaveBeenCalled();
+    expect(afterImport).not.toHaveBeenCalled();
     expect(loadTags).not.toHaveBeenCalled();
   });
 

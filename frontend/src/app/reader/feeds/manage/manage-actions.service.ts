@@ -30,6 +30,9 @@ import {
   surfacesIn,
 } from '../../feed-exclusions';
 
+/** A tag switched out of these keeps its feeds out, so retagging a feed moves their counts. */
+const SURFACES_COUNTED_THROUGH_TAGS: readonly ExclusionSurface[] = ['forYou', 'yourStream'];
+
 /** The single place one feed's management dialog is opened and its side effects applied.
  *  Both the settings sections and the sidebar (via the shell) call these, so an
  *  action behaves identically wherever it is triggered. Dialogs perform their own
@@ -76,7 +79,9 @@ export class ManageActions {
         stored.id === subscription.id ? this.afterMove(stored, move) : stored,
       ),
     );
-    this.reloadSubscriptionsAfter(this.api.moveFeedToTag(subscription.id, move));
+    reloadAfter(this.api.moveFeedToTag(subscription.id, move), () =>
+      this.subscriptionReload.afterPlacementChange(),
+    );
   }
 
   private reloadSubscriptionsAfter(write$: Observable<unknown>): void {
@@ -216,7 +221,17 @@ function searchQueryOf(subscription: SubscriptionDto): string | null {
 }
 
 function changedSurfaces(before: SubscriptionDto, after: SubscriptionDto): ExclusionSurface[] {
+  const retagged = tagKey(before) !== tagKey(after);
   return EXCLUSION_SURFACES.filter(
-    (surface) => isIncludedIn(before, surface) !== isIncludedIn(after, surface),
+    (surface) =>
+      (retagged && SURFACES_COUNTED_THROUGH_TAGS.includes(surface)) ||
+      isIncludedIn(before, surface) !== isIncludedIn(after, surface),
   );
+}
+
+function tagKey(subscription: SubscriptionDto): string {
+  return subscription.tags
+    .map((tag) => tag.id)
+    .sort()
+    .join();
 }

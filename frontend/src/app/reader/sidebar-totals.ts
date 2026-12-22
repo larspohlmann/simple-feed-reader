@@ -1,4 +1,3 @@
-import { WritableSignal, signal } from '@angular/core';
 import { FeedGroupName } from '../core/feed-group';
 import { SocialNetworkName } from '../core/social-network';
 
@@ -9,8 +8,6 @@ export interface SidebarTotalsDto {
   likedCount: number;
   viewedCount: number;
   unreadTotals: UnreadTotalsDto;
-  yourStream: YourStreamTallyDto;
-  notifications: NotificationCountDto[];
 }
 
 /** Your stream's tally; the sidebar row shows only while it is available. */
@@ -34,11 +31,6 @@ export function sameYourStreamTally(left: YourStreamTallyDto, right: YourStreamT
   );
 }
 
-/** A signal that notifies only when the tally changed, so a poll that found the same counts redraws nothing. */
-export function createYourStreamSignal(): WritableSignal<YourStreamTallyDto> {
-  return signal(NO_YOUR_STREAM_TALLY, { equal: sameYourStreamTally });
-}
-
 /** The sidebar poll's cheap payload (#720): unread and entry counts per feed
  *  plus the totals, without the feeds, tags or descriptions the
  *  full list carries. A feed absent from `subscriptions` has no entries. */
@@ -54,7 +46,6 @@ export interface NotificationCountDto {
 /** Unread per scope, each article counted once within its scope (#1679). */
 export interface UnreadTotalsDto {
   allItems: number;
-  forYou: number;
   tags: { id: number; unreadCount: number }[];
   networks: { network: SocialNetworkName; unreadCount: number; profilesUnreadCount: number }[];
   groups: Record<FeedGroupName, number>;

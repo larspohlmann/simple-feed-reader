@@ -5,7 +5,7 @@ import { accountSignal, onIdentityChange } from '../../core/auth/session-identit
 import { Problem, parseProblem } from '../../core/problem';
 import { SocialNetworkName } from '../../core/social-network';
 import { ToastService } from '../../shared/toast/toast.service';
-import { SubscriptionsStore } from '../state/subscriptions.store';
+import { NotificationCountStore } from './notification-count.store';
 import { NotificationGroupDto, NotificationsPageDto } from './notification.models';
 import { NotificationsApi } from './notifications-api';
 
@@ -13,7 +13,7 @@ import { NotificationsApi } from './notifications-api';
 export class NotificationsStore {
   private readonly api = inject(NotificationsApi);
   private readonly toast = inject(ToastService);
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly notificationCount = inject(NotificationCountStore);
 
   private readonly openNetwork = accountSignal<SocialNetworkName | null>(null);
   private readonly shownGroups = accountSignal<readonly NotificationGroupDto[]>([]);
@@ -106,7 +106,7 @@ export class NotificationsStore {
         this.shownGroups.update((current) =>
           current.map((group) => (group.id <= upTo ? { ...group, seen: true } : group)),
         );
-        this.subscriptions.reloadCountsQuietly();
+        this.notificationCount.load();
         this.isMarking.set(false);
       },
       error: (error: HttpErrorResponse) => {
@@ -134,7 +134,7 @@ export class NotificationsStore {
 
   private reloadListAndCounts(network: SocialNetworkName): void {
     if (this.openNetwork() !== network) return;
-    this.subscriptions.reloadCountsQuietly();
+    this.notificationCount.load();
     this.loadFirstPage(network);
   }
 

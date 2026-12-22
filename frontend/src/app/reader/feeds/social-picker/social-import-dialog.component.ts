@@ -3,7 +3,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { RefreshService } from '../../state/refresh.service';
-import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { SubscriptionReload } from '../manage/subscription-reload.service';
 import { TagsStore } from '../../state/tags.store';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
@@ -56,7 +56,7 @@ export class SocialImportDialogComponent {
   protected readonly data = inject<SocialImportDialogData>(DIALOG_DATA);
   protected readonly importer = inject(SocialImportService);
   protected readonly list = inject(SocialImportList);
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly tags = inject(TagsStore);
   private readonly refresh = inject(RefreshService);
   private readonly toast = inject(ToastService);
@@ -100,10 +100,10 @@ export class SocialImportDialogComponent {
 
   private finish(result: SocialImportResult): void {
     this.announce(result);
-    this.subscriptions.load();
+    this.subscriptionReload.afterImport();
     this.tags.load();
     if (result.imported > 0) {
-      this.refresh.run(() => this.subscriptions.load(), { kind: 'neverFetched' });
+      this.refresh.run(() => this.subscriptionReload.afterImport(), { kind: 'neverFetched' });
     }
     this.dialogRef.close(result);
   }

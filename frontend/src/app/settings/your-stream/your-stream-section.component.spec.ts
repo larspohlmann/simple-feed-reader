@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { provideFeatureCountStubs } from '../../../testing/feature-count-testing';
 import { ToastService } from '../../shared/toast/toast.service';
 import { YourStreamSectionComponent } from './your-stream-section.component';
 import { YourStreamSettingsService, YourStreamState } from './your-stream-settings.service';
@@ -28,7 +28,7 @@ describe('YourStreamSectionComponent', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '' },
         { provide: ToastService, useValue: toastStub },
-        { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
+        provideFeatureCountStubs(),
       ],
     });
     http = TestBed.inject(HttpTestingController);

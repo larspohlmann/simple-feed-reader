@@ -13,11 +13,13 @@ import { NotificationCountStore } from '../notifications/notification-count.stor
 import { ListPreferences } from '../list/list-preferences.service';
 import { queryFromSelection } from '../query/entry-query';
 import { ListContext } from '../state/list-context';
+import { SubscriptionReload } from '../feeds/manage/subscription-reload.service';
 
 /** The single owner of list reloads (#502). Injected for its effects. */
 @Injectable()
 export class ListReload {
   private readonly subs = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly forYouCount = inject(ForYouCountStore);
   private readonly yourStreamCount = inject(YourStreamCountStore);
   private readonly notificationCount = inject(NotificationCountStore);
@@ -57,7 +59,8 @@ export class ListReload {
       untracked(() => {
         if (slice === 0) return; // nothing has reported yet
         if (!this.onboarding.sweeping() && running) return; // manual refresh: wait for finish
-        this.subs.load();
+        this.subscriptionReload.afterImport();
+        this.notificationCount.load();
         this.savedSearchesStore.load();
         // A refresh never touches tags, so reload them once when the run
         // finishes rather than on every onboarding slice (onDone reloaded them;
@@ -70,7 +73,7 @@ export class ListReload {
     // `completedStamp` starts at 0, the signal's initial value, not a completion, so a boot doesn't fire.
     effect(() => {
       if (this.recs.completedStamp() === 0) return;
-      untracked(() => this.subs.reloadCountsQuietly());
+      untracked(() => this.forYouCount.load());
     });
 
     effect(() => {
