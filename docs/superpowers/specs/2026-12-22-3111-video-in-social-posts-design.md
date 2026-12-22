@@ -15,8 +15,8 @@ install with a background worker takes what the network takes.
 - Up to 60 MB on every install; up to the network's own limits when the worker runs.
 - A progress bar for the upload to our server, and a status for a video the worker sends.
 - A post handed to the worker goes out even after the composer or the browser is closed.
-- Feed refreshes, AI runs and web requests stay unaffected by a video being sent, apart from the one
-  Mastodon exception below.
+- The worker's other tasks, feed refreshes and recommendation runs included, wait for at most one video step at a
+  time, apart from the one Mastodon exception below.
 
 ## Non-goals
 
@@ -34,7 +34,7 @@ install with a background worker takes what the network takes.
 |---|---|---|
 | V1 | 60 MB (60,000,000 bytes) without a worker, the network's full limits with one. | User |
 | V2 | No new container. | User |
-| V3 | The video is on our disk first; the existing worker sends it when nothing else is due. | User |
+| V3 | The video is on our disk first; the existing worker sends it, taking turns with its other work, recommendation runs included. | User |
 | V4 | With a worker, a video of up to 60 MB is still posted in the request: it never waits behind an AI run. Only larger ones go to the worker. | Call |
 | V5 | One upload protocol for every size: chunks to our server. | Call |
 | V6 | A queued post that has not gone out after 2 hours fails and says so; it never surprises its author the next day. | Call |
@@ -47,10 +47,11 @@ install with a background worker takes what the network takes.
 
 For videos over 60 MB:
 
-- **Existing worker, small steps, last in line (chosen, proposed by the user).** No new container. The worker
-  looks at its other queues first after every step, so a video fills idle time. Cost: a video waits as
-  long as other work is due. A recommendation run keeps the worker busy until it is finished, not just for one AI
-  call, so on an install with long runs a video can wait that long; V6 bounds it.
+- **Existing worker, a scheduled task beside the others (chosen, from the user's two requests).** The scheduler runs each due
+  task once per round, and a recommendation run advances one step per round, so a video step and a run step
+  alternate. No new container, queue or compose change.
+- **Existing worker, a message queue consumed last.** A video would get no turn until a recommendation run is
+  finished, and the queue needs its own protection against lost and repeated messages.
 - **Existing worker, whole video in one go.** Simpler, but holds up feed refreshes for minutes.
 - **A second worker for videos.** Starts at once, but is one more container. Rejected by the user.
 - **A detached process per video,** as the recommendation drainer. A restart or update kills it with no retry.
@@ -120,25 +121,26 @@ As a GIF today: the lane's request uploads, waits up to 30 s for processing, pos
 - States: `waiting` → `uploading` → `processing` → `publishing` → `posted`, or `failed`, or `cancelled`.
 - The row also holds what the network gave (Bluesky's upload id from `startUpload` on, the finished blob, Mastodon's media id),
   so a long wait or a restart never sends the video again. `MediaUploadMemory`'s 30 minutes do not apply to jobs.
-- The web request dispatches a message to a new Doctrine transport, `social_video`, that the worker consumes
-  **last**: `messenger:consume scheduler_worker search_rebuild social_video`, in both compose files. Existing
-  installs get it with the update.
-- Each step has a number, kept on the job and carried by the message. A step starts only by claiming its number in
-  one conditional `UPDATE`; a message with another number is dropped. So a redelivered message, a retry and the
-  watchdog can never run two chains on one job.
-- Every step first checks that the job is neither cancelled nor older than 2 hours. The check does not depend on the watchdog.
-- One message does one step and dispatches the next:
+- A periodic task in the worker's schedule, `SendSocialVideos`, fires every 10 seconds like `AdvanceRecommendationRuns`. A firing
+  takes the unfinished job that has waited longest and does **one** step, so two lanes or two users take turns as well.
+- Taking turns: a recommendation run is paused by at most one video step between two of its own. A video
+  waits for one round of the other tasks: one step of every active run, usually seconds to a few minutes, up to
+  about 15 minutes for a slow model's answer. With no other work due, steps follow each other without a pause.
+- A step claims its job in one conditional `UPDATE` with an expiry of 15 minutes, longer than the longest step, so two worker
+  processes never work on one job, and a step cut off by a restart is taken up again.
+- Every step first checks that the job is neither cancelled nor older than 2 hours.
+- The steps of a job:
   0. The reply or quote target is looked up before anything is sent, so a deleted post or a withdrawn permission fails
      the job early.
   1. Bluesky: send parts for at most about 20 seconds, then yield. What Bluesky already has comes from
      `getUploadStatus`, so a restarted worker continues.
-  2. Processing is polled by a delayed message every few seconds, not by waiting.
+  2. Processing is asked for once per firing, not by waiting.
   3. Once ready, the same step publishes the post through the service the endpoint uses, handing it the
      job's upload.
 - **Mastodon exception:** its API takes a file in one request only, so that step holds the worker for the
   whole transfer: about 80 seconds for 99 MB at 10 Mbit/s. It is capped at 10 minutes, inside the heartbeat's
   freshness, and the heartbeat is marked right before it.
-- A network that cannot be reached is retried with growing pauses until the 2 hours of V6 are over; a refusal (type, length,
+- A network that cannot be reached is retried with growing pauses (a "not before" time on the job) until the 2 hours of V6 are over; a refusal (type, length,
   daily limit, missing scope, unverified email) fails the job at once with today's problem types.
 - **Never twice:** the post goes out under the composer's key. Bluesky is asked for that record first. Mastodon
   forgets a key after one hour (`post_status_service.rb`), so a Mastodon publish whose outcome is unknown is repeated only within 50
@@ -193,9 +195,8 @@ As for a recommendation run, for every user, admin or not:
 
 ### Admin: Background tasks (V10)
 
-- A planned task `video_posts` runs in the worker every minute. It fails jobs older than 2 hours, dispatches the
-  current step again for an unfinished job without progress for 15 minutes (longer than the longest step), and deletes old finished jobs. It never sends video itself, so
-  sending stays last in line.
+- `SendSocialVideos` is a planned task, `video_posts`, like the worker's other tasks. It also fails jobs older than 2 hours and
+  deletes old finished ones.
 - It has its row on the page like any other task, with a `video_posts` queue behind it: how many videos wait and since when.
   The wait counts from a job's last progress, so a long healthy upload is on time and videos that get no turn show as "piling up".
 - The scheduler is its only driver, so an install without a worker does not show it, nor does one with nothing to do:
@@ -214,8 +215,8 @@ Everything else maps to the types #2475 introduced, reworded where they say "ima
 - Memory: staging and sending a file larger than the test's memory headroom does not raise the peak by its size.
 - The limit with a fresh, a stale and no heartbeat.
 - Job steps: resume after an interrupted upload, expiry after 2 hours, no second post after a retry, cancel in each state,
-  a duplicate and an outdated message, a worker that dies mid-step, a Mastodon outcome unknown within and after the hour.
-- A scheduler message due while a video is being sent runs before the next video step.
+  two workers claiming one job, a worker that dies mid-step, a Mastodon outcome unknown within and after the hour.
+- Taking turns: with a recommendation run and a video both unfinished, their steps alternate, through the real scheduler.
 - A video job and a recommendation run at once: both visible, on both layouts.
 - The Background tasks row: shown with a job, hidden without one and without a worker; "piling up" when jobs wait.
 - Migration verified on SQLite and MySQL.
@@ -227,7 +228,7 @@ One plan, two PRs, each shippable:
 
 1. **Video up to 60 MB:** chunked upload, location blanking, limits, both networks in the request, composer.
    Every install caps at 60 MB.
-2. **Large videos by the worker:** transport, jobs, endpoints, the progress display, the Background tasks row, the full limits.
+2. **Large videos by the worker:** the scheduled task, jobs, endpoints, the progress display, the Background tasks row, the full limits.
 
 ## Left to the builder
 
@@ -237,13 +238,12 @@ One plan, two PRs, each shippable:
 
 ## Framework check
 
-**Installed:** `symfony/messenger` with `symfony/doctrine-messenger`, using it: transports are consumed in the order
-given and the worker returns to the first after each message (checked in `Worker::run()`), `DelayStamp` for
-polling, `redeliver_timeout` of 3600 s stays above the longest step. `symfony/http-client` bodies from a resource or
-iterable, and `symfony/mime` `FormDataPart::bodyToIterable()`, for streaming. `symfony/rate-limiter`,
-`symfony/uid`, `symfony/filesystem` where present. `symfony/scheduler` does not fit the sending: a periodic task
-cannot be last in line. `symfony/cache` does not fit the video files: a pool loads a whole value into memory.
-Angular `HttpClient` upload progress events for the bar.
+**Installed:** `symfony/scheduler`, using it: a round hands out each due task once (`MessageGenerator::getMessages()`), which is
+what makes the steps alternate, and the worker already consumes this schedule. `symfony/messenger` with its own
+transport does not fit: consumed last it starves behind a recommendation run, consumed first it starves the feeds.
+`symfony/http-client` bodies from a resource or iterable, and `symfony/mime` `FormDataPart::bodyToIterable()`, for
+streaming. `symfony/rate-limiter` and `symfony/uid`. `symfony/cache` does not fit the video files: a pool loads a
+whole value into memory. Angular `HttpClient` upload progress events for the bar.
 
 **Not installed:** a tus server package for resumable uploads does not fit: a dependency and its own protocol
 for three small endpoints. Flysystem: only a local disk is used. `php-ffmpeg` or getID3 for media facts: the
