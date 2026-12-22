@@ -39,7 +39,7 @@ final readonly class SocialMediaProblems implements ExceptionProblemsInterface
             ),
             SocialMediaRefusedException::class => new MessageProblem(
                 'social_media_refused',
-                'This network does not take these images',
+                'This network does not take these files',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             MediaStillProcessingException::class => static fn (
@@ -47,7 +47,7 @@ final readonly class SocialMediaProblems implements ExceptionProblemsInterface
             ): ResolvedProblem => ResolvedProblem::expected(
                 new ApiProblem(
                     'social_media_processing',
-                    'The network is still processing the image',
+                    'The network is still processing the file',
                     Response::HTTP_SERVICE_UNAVAILABLE,
                     $exception->getMessage(),
                 ),
