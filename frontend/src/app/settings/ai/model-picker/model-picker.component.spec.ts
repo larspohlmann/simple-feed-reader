@@ -415,7 +415,7 @@ describe('ModelPickerComponent', () => {
     expect(status?.textContent).toContain('Asking OpenRouter for its models…');
   });
 
-  it('keeps the focus in the picker when the pressed retry goes away', () => {
+  it('keeps the focus on something visible when the pressed retry goes away', () => {
     const fixture = mount();
     const host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);
@@ -428,7 +428,13 @@ describe('ModelPickerComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('.retry-models')).toBeNull();
-    expect(document.activeElement).toBe(host.querySelector('[role="status"]'));
+    expect(document.activeElement).toBe(host.querySelector('.model-picker'));
+
+    ai.models.set([offered('gpt-4o')]);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(host.querySelector('.model-picker'));
+    expect(document.activeElement?.textContent).toContain('Use model');
     host.remove();
   });
 

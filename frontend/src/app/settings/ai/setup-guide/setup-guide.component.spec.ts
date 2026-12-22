@@ -76,6 +76,7 @@ describe('SetupGuideComponent', () => {
   it('shows both steps from the start', () => {
     show(null);
 
+    expect(host.querySelector('ol')?.getAttribute('role')).toBe('list');
     expect(host.querySelector('ol')?.getAttribute('aria-label')).toBe('Setup steps');
     expect(stepLabels()).toEqual(['Provider and key', 'Model']);
     expect(currentSteps()).toEqual(['step', null]);

@@ -1,4 +1,5 @@
-<ol class="steps" [attr.aria-label]="'settings.ai.guide.stepsLabel' | transloco">
+<!-- WebKit drops the list semantics with the markers, so the role is not redundant. -->
+<ol class="steps" role="list" [attr.aria-label]="'settings.ai.guide.stepsLabel' | transloco">
   <li
     #providerStep
     tabindex="-1"

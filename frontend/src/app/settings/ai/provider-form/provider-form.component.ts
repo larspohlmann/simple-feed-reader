@@ -58,6 +58,11 @@ export class ProviderFormComponent {
 
   readonly failure = computed(() => this.failureText.forAction(this.ai.failure(), 'add'));
 
+  chooseProvider(id: string): void {
+    this.forgetFailure();
+    this.providerId.set(id);
+  }
+
   connect(event: Event): void {
     event.preventDefault();
     if (!this.canConnect()) return;
@@ -69,8 +74,12 @@ export class ProviderFormComponent {
   }
 
   cancel(): void {
-    if (this.failure()) this.ai.failure.set(null);
+    this.forgetFailure();
     this.dismiss.emit();
+  }
+
+  private forgetFailure(): void {
+    if (this.failure()) this.ai.failure.set(null);
   }
 
   private finishConnecting(id: number): void {

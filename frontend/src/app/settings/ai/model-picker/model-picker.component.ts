@@ -54,7 +54,7 @@ export class ModelPickerComponent {
   readonly ai = inject(AiSettingsService);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
-  private readonly status = viewChild.required<ElementRef<HTMLElement>>('status');
+  private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
 
   readonly provider = input.required<string>();
   readonly inputId = input.required<string>();
@@ -126,7 +126,7 @@ export class ModelPickerComponent {
 
   retryLoading(): void {
     this.retry.emit();
-    this.status().nativeElement.focus();
+    this.root().nativeElement.focus();
   }
 
   private openingKind(models: readonly AiModel[]): ModelKind {

@@ -179,6 +179,29 @@ describe('ProviderFormComponent', () => {
     expect(keyInput()?.value).toBe('sk-1');
   });
 
+  it('drops the refusal once another provider is chosen, not while the fields are corrected', () => {
+    choose('LM Studio');
+    ai.failure.set(refusedKey);
+    fixture.detectChanges();
+
+    type(addressInput(), 'http://192.168.1.150:1234/v1');
+    type(keyInput(), 'sk-2');
+    expect(host.querySelector('app-error-banner')).not.toBeNull();
+
+    choose('OpenRouter');
+    expect(host.querySelector('app-error-banner')).toBeNull();
+    expect(keyInput()?.value).toBe('sk-2');
+  });
+
+  it('keeps the failure of a row when another provider is chosen', () => {
+    const failedRow: ScopedAiFailure = { ...refusedKey, scope: { action: 'row', configId: 1 } };
+    ai.failure.set(failedRow);
+
+    choose('OpenRouter');
+
+    expect(ai.failure()).toBe(failedRow);
+  });
+
   it('leaves a failure of a row to the row', () => {
     ai.failure.set({ ...refusedKey, scope: { action: 'row', configId: 1 } });
     fixture.detectChanges();

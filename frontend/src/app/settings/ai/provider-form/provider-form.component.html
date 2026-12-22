@@ -3,7 +3,7 @@
     [label]="'settings.ai.guide.provider' | transloco"
     [hint]="hosted() ? address() : null"
   >
-    <select (change)="providerId.set(value($event))">
+    <select (change)="chooseProvider(value($event))">
       <option value="" disabled selected>
         {{ 'settings.ai.guide.chooseProvider' | transloco }}
       </option>
