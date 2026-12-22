@@ -7,6 +7,7 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\InclusionChange;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
@@ -59,6 +60,7 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
 
         $statements = $recorder->queriesMatching('your_stream_entry');
         self::assertCount(1, $statements);
+        self::assertStringStartsWith('SELECT /*+ JOIN_PREFIX(', $statements[0]);
         if (preg_match('/your_stream_entry (\w+)/', $statements[0], $member) !== 1) {
             self::fail('no membership alias in ' . $statements[0]);
         }
@@ -112,6 +114,21 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         self::assertSame([$memberCopy->requireId(), $earlierMember->requireId()], $listed);
         $tally = $this->streamEntries->countMembersAndUnread($this->user->requireId());
         self::assertSame([2, 2], [$tally->unreadCount, $tally->entryCount]);
+    }
+
+    public function testAMemberCopyFromASwitchedOutSubscriptionNeverHidesTheVisibleCopy(): void
+    {
+        $this->member($this->firstFeed, 'https://example.com/shared');
+        $visibleCopy = $this->member($this->secondFeed, 'https://example.com/shared');
+        $switchedOut = $this->entityManager->getRepository(Subscription::class)
+            ->findOneBy(['user' => $this->user, 'feed' => $this->firstFeed]);
+        self::assertInstanceOf(Subscription::class, $switchedOut);
+        $switchedOut->changeInclusions(new InclusionChange(yourStream: false));
+        $this->entityManager->flush();
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame([$visibleCopy->requireId()], EntryListRow::collectEntryIds($rows));
     }
 
     public function testTheTallyPicksOneSurvivorPerCopyGroupWhateverItsReadStateAndCountsItsUnreadOnly(): void
