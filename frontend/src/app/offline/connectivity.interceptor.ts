@@ -1,4 +1,9 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpEventType,
+  HttpInterceptorFn,
+  HttpResponse,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { defer, finalize, tap } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
@@ -13,10 +18,15 @@ export const connectivityInterceptor: HttpInterceptorFn = (request, next) => {
   }
 
   return defer(() => {
-    const stall = setTimeout(() => connectivity.noteFailure(), STALL_AFTER_MS);
+    const startStallTimer = () => setTimeout(() => connectivity.noteFailure(), STALL_AFTER_MS);
+    let stall = startStallTimer();
     return next(request.clone({ setHeaders: PAST_SERVICE_WORKER })).pipe(
       tap({
         next: (event) => {
+          if (event.type === HttpEventType.UploadProgress) {
+            clearTimeout(stall);
+            stall = startStallTimer();
+          }
           if (event instanceof HttpResponse) {
             connectivity.noteSuccess();
           }
