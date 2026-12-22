@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, finalize, switchMap, tap } from 'rxjs';
 import {
   AiAvailabilityService,
   RecommendationCapabilities,
@@ -68,6 +68,11 @@ export interface AiDraft {
   readonly apiKey: string;
 }
 
+export interface ModelPicking {
+  readonly purpose: 'choose' | 'add';
+  readonly configId: number;
+}
+
 /** The AI section's own state and writes, over an account that may hold
  *  several provider configurations with at most one active.
  *
@@ -96,7 +101,8 @@ export class AiSettingsService {
   /** The default batch-cap the backend reports, shown as the empty field's
    *  placeholder. Null until the list has loaded. */
   readonly defaultMaxBatchSize = signal<number | null>(null);
-  readonly choosingModelFor = signal<number | null>(null);
+  readonly picking = signal<ModelPicking | null>(null);
+  readonly switchingTo = signal<number | null>(null);
   readonly busy = signal(false);
   readonly loaded = signal(false);
   readonly failure = signal<ScopedAiFailure | null>(null);
@@ -110,12 +116,13 @@ export class AiSettingsService {
 
   private modelListRequest: Subscription | null = null;
 
-  load(): void {
+  load(onLoaded?: () => void): void {
     this.run({ action: 'load' }, this.http.get<AiConfigList>(`${this.base}/api/me/ai`), (list) => {
       this.configs.set(list.configs);
       this.defaultMaxBatchSize.set(list.defaultMaxBatchSize);
       this.loaded.set(true);
       this.applyAvailability();
+      onLoaded?.();
     });
   }
 
@@ -137,37 +144,73 @@ export class AiSettingsService {
         const { models, ...configuration } = added;
         this.upsert(configuration);
         this.models.set(models);
-        this.choosingModelFor.set(configuration.id);
+        this.picking.set({ purpose: 'choose', configId: configuration.id });
         onAdded(configuration.id);
       },
     );
   }
 
+  isPicking(purpose: ModelPicking['purpose'], configId: number): boolean {
+    const picking = this.picking();
+
+    return picking?.purpose === purpose && picking.configId === configId;
+  }
+
   loadModels(id: number): void {
+    this.fetchModels({ purpose: 'choose', configId: id }, { action: 'row', configId: id });
+  }
+
+  loadModelsToAdd(sourceId: number): void {
+    this.fetchModels({ purpose: 'add', configId: sourceId }, { action: 'addModel', sourceId });
+  }
+
+  stopPicking(): void {
     this.modelListRequest?.unsubscribe();
-    this.modelListRequest = this.run(
-      { action: 'row', configId: id },
-      this.http.get<{ models: AiModel[] }>(`${this.base}/api/me/ai/configs/${id}/models`),
-      (answer) => {
-        this.models.set(answer.models);
-        this.choosingModelFor.set(id);
+    this.picking.set(null);
+    this.models.set([]);
+  }
+
+  chooseModel(id: number, model: string, onChosen?: (config: AiConfig) => void): void {
+    this.run({ action: 'row', configId: id }, this.putModel(id, model), (config) => {
+      this.upsert(config);
+      this.picking.set(null);
+      onChosen?.(config);
+    });
+  }
+
+  /** Duplicate, clear the copied name, set the model: each answer is kept, so a
+   *  later refusal leaves the list as the server has it. */
+  addModel(sourceId: number, model: string, onAdded: (config: AiConfig) => void): void {
+    let scope: AiFailureScope = { action: 'addModel', sourceId };
+
+    const request = this.postDuplicate(sourceId).pipe(
+      tap((copy) => {
+        this.upsert(copy);
+        scope = { action: 'row', configId: copy.id };
+      }),
+      switchMap((copy) =>
+        this.putName(copy.id, null).pipe(
+          tap((unnamed) => this.upsert(unnamed)),
+          switchMap(() => this.putModel(copy.id, model)),
+          tap({ error: () => this.picking.set(null) }),
+        ),
+      ),
+    );
+
+    this.run(
+      () => scope,
+      request,
+      (config) => {
+        this.upsert(config);
+        this.picking.set(null);
+        onAdded(config);
       },
     );
   }
 
-  chooseModel(id: number, model: string): void {
-    this.run(
-      { action: 'row', configId: id },
-      this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/model`, { model }),
-      (config) => this.upsert(config),
-    );
-  }
-
   rename(id: number, name: string | null): void {
-    this.run(
-      { action: 'row', configId: id },
-      this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/name`, { name }),
-      (config) => this.upsert(config),
+    this.run({ action: 'row', configId: id }, this.putName(id, name), (config) =>
+      this.upsert(config),
     );
   }
 
@@ -219,18 +262,19 @@ export class AiSettingsService {
   }
 
   activate(id: number): void {
+    this.switchingTo.set(id);
     this.run(
       { action: 'row', configId: id },
-      this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/active`, {}),
+      this.http
+        .put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/active`, {})
+        .pipe(finalize(() => this.switchingTo.set(null))),
       (config) => this.upsert(config),
     );
   }
 
   duplicate(id: number): void {
-    this.run(
-      { action: 'row', configId: id },
-      this.http.post<AiConfig>(`${this.base}/api/me/ai/configs/${id}/duplicate`, {}),
-      (config) => this.upsert(config),
+    this.run({ action: 'row', configId: id }, this.postDuplicate(id), (config) =>
+      this.upsert(config),
     );
   }
 
@@ -240,6 +284,31 @@ export class AiSettingsService {
       this.http.delete<void>(`${this.base}/api/me/ai/configs/${id}`),
       () => this.drop(id),
     );
+  }
+
+  private fetchModels(picking: ModelPicking, scope: AiFailureScope): void {
+    this.modelListRequest?.unsubscribe();
+    this.picking.set(picking);
+    this.models.set([]);
+    this.modelListRequest = this.run(
+      scope,
+      this.http.get<{ models: AiModel[] }>(
+        `${this.base}/api/me/ai/configs/${picking.configId}/models`,
+      ),
+      (answer) => this.models.set(answer.models),
+    );
+  }
+
+  private postDuplicate(id: number): Observable<AiConfig> {
+    return this.http.post<AiConfig>(`${this.base}/api/me/ai/configs/${id}/duplicate`, {});
+  }
+
+  private putName(id: number, name: string | null): Observable<AiConfig> {
+    return this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/name`, { name });
+  }
+
+  private putModel(id: number, model: string): Observable<AiConfig> {
+    return this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/model`, { model });
   }
 
   /** Replaces the row by id when it exists, so a sibling row's write never
@@ -279,21 +348,24 @@ export class AiSettingsService {
   }
 
   private run<T>(
-    scope: AiFailureScope,
+    scope: AiFailureScope | (() => AiFailureScope),
     request: Observable<T>,
     onSuccess: (value: T) => void,
   ): Subscription {
     this.busy.set(true);
     this.failure.set(null);
 
-    return request.subscribe({
+    return request.pipe(tap({ unsubscribe: () => this.busy.set(false) })).subscribe({
       next: (value) => {
         this.busy.set(false);
         onSuccess(value);
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
-        this.failure.set({ failure: aiFailure(error), scope });
+        this.failure.set({
+          failure: aiFailure(error),
+          scope: typeof scope === 'function' ? scope() : scope,
+        });
       },
     });
   }

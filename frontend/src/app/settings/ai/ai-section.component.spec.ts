@@ -18,7 +18,7 @@ import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.componen
 import { recommendationState } from '../../../testing/recommendation-settings';
 import { AiFailure, ScopedAiFailure } from './ai-failure';
 import { AiSectionComponent } from './ai-section.component';
-import { AiConfig, AiModel, AiSettingsService } from './ai-settings.service';
+import { AiConfig, AiModel, AiSettingsService, ModelPicking } from './ai-settings.service';
 import { aiConfig, usableAiConfig } from '../../../testing/ai-config-testing';
 
 interface AiSettingsStub {
@@ -28,7 +28,7 @@ interface AiSettingsStub {
   activeReady: Signal<boolean>;
   models: WritableSignal<readonly AiModel[]>;
   defaultMaxBatchSize: WritableSignal<number | null>;
-  choosingModelFor: WritableSignal<number | null>;
+  picking: WritableSignal<ModelPicking | null>;
   busy: WritableSignal<boolean>;
   failure: WritableSignal<ScopedAiFailure | null>;
   savedConcurrencyId: WritableSignal<number | null>;
@@ -78,7 +78,7 @@ function createStub(): AiSettingsStub {
     activeReady: computed(() => activeConfig()?.ready ?? false),
     models: signal<readonly AiModel[]>([]),
     defaultMaxBatchSize: signal<number | null>(null),
-    choosingModelFor: signal<number | null>(null),
+    picking: signal<ModelPicking | null>(null),
     busy: signal(false),
     failure: signal<ScopedAiFailure | null>(null),
     savedConcurrencyId: signal<number | null>(null),
@@ -142,7 +142,7 @@ describe('AiSectionComponent', () => {
     models: readonly AiModel[],
   ): HTMLElement => {
     ai.configs.set([rowConfig]);
-    ai.choosingModelFor.set(rowConfig.id);
+    ai.picking.set({ purpose: 'choose', configId: rowConfig.id });
     ai.models.set(models);
     fixture.detectChanges();
     expandRow(fixture, 0);
@@ -373,7 +373,7 @@ describe('AiSectionComponent', () => {
     (row(fixture, 0).querySelector('.change-model') as HTMLButtonElement).click();
     expect(ai.loadModels).toHaveBeenCalledWith(1);
 
-    ai.choosingModelFor.set(1);
+    ai.picking.set({ purpose: 'choose', configId: 1 });
     ai.models.set([offered('gpt-4o'), offered('gpt-4o-mini')]);
     fixture.detectChanges();
 
@@ -516,7 +516,7 @@ describe('AiSectionComponent', () => {
 
     ai.configs.set([scoringRow, aiConfig({ id: 2, model: 'gpt-4o' })]);
     ai.models.set([offered('gpt-4o'), decisionModel('~typesafe/jev-latest')]);
-    ai.choosingModelFor.set(2);
+    ai.picking.set({ purpose: 'choose', configId: 2 });
     fixture.detectChanges();
     expandRow(fixture, 1);
     const picker = row(fixture, 1).querySelector('.model-picker') as HTMLElement;
@@ -676,12 +676,12 @@ describe('AiSectionComponent', () => {
   it('resets the picked model whenever a different row starts choosing', () => {
     const fixture = mount();
     ai.configs.set([aiConfig({ id: 1 }), aiConfig({ id: 2 })]);
-    ai.choosingModelFor.set(1);
+    ai.picking.set({ purpose: 'choose', configId: 1 });
     ai.models.set([offered('gpt-4o')]);
     fixture.detectChanges();
     fixture.componentInstance.chosenModel.set('gpt-4o');
 
-    ai.choosingModelFor.set(2);
+    ai.picking.set({ purpose: 'choose', configId: 2 });
     fixture.detectChanges();
 
     expect(fixture.componentInstance.chosenModel()).toBeNull();
@@ -1203,7 +1203,7 @@ describe('AiSectionComponent', () => {
       fixture.componentInstance.newBaseUrl.set('https://api.example.test/v1');
       fixture.componentInstance.add();
       ai.configs.set(configs);
-      ai.choosingModelFor.set(addedId);
+      ai.picking.set({ purpose: 'choose', configId: addedId });
       (ai.add.mock.calls.at(-1)?.[1] as (id: number) => void)(addedId);
       fixture.detectChanges();
     };
@@ -1243,12 +1243,26 @@ describe('AiSectionComponent', () => {
 
     it('sends no second request for a row whose models are already here', () => {
       const fixture = mount();
-      ai.choosingModelFor.set(1);
+      ai.picking.set({ purpose: 'choose', configId: 1 });
       ai.configs.set([aiConfig({ id: 1 })]);
       fixture.detectChanges();
       details(fixture, 0).dispatchEvent(new Event('toggle'));
 
       expect(ai.loadModels).not.toHaveBeenCalled();
+    });
+
+    it('asks again when a row reopens after its list failed', () => {
+      const fixture = mount();
+      ai.picking.set({ purpose: 'choose', configId: 1 });
+      ai.configs.set([aiConfig({ id: 1 })]);
+      ai.failure.set({
+        failure: { kind: 'provider', detail: 'No answer.', fieldErrors: [] },
+        scope: { action: 'row', configId: 1 },
+      });
+      fixture.detectChanges();
+      details(fixture, 0).dispatchEvent(new Event('toggle'));
+
+      expect(ai.loadModels).toHaveBeenCalledWith(1);
     });
 
     it('loads nothing when a row with a model opens', () => {
@@ -1292,7 +1306,7 @@ describe('AiSectionComponent', () => {
 
     it('gives way to the picker once the models are here', () => {
       const fixture = show([aiConfig({ id: 1 })]);
-      ai.choosingModelFor.set(1);
+      ai.picking.set({ purpose: 'choose', configId: 1 });
       ai.models.set([offered('gpt-4o')]);
       fixture.detectChanges();
 
@@ -1320,9 +1334,9 @@ describe('AiSectionComponent', () => {
       expandRow(fixture, 0);
       expandRow(fixture, 1);
 
-      ai.choosingModelFor.set(1);
+      ai.picking.set({ purpose: 'choose', configId: 1 });
       fixture.detectChanges();
-      ai.choosingModelFor.set(2);
+      ai.picking.set({ purpose: 'choose', configId: 2 });
       fixture.detectChanges();
 
       expect(details(fixture, 0).open).toBe(true);

@@ -119,7 +119,7 @@ export class AiSectionComponent {
    *  another row starts or the kind changes, so a stale pick can never be
    *  sent for another row or from the other kind's list. */
   readonly chosenModel = linkedSignal<{ row: number | null; kind: ModelKind }, string | null>({
-    source: () => ({ row: this.ai.choosingModelFor(), kind: this.modelKind() }),
+    source: () => ({ row: this.ai.picking()?.configId ?? null, kind: this.modelKind() }),
     computation: () => null,
   });
 
@@ -217,7 +217,7 @@ export class AiSectionComponent {
   }
 
   private openingKind(models: readonly AiModel[]): ModelKind {
-    const row = this.ai.configs().find((config) => config.id === this.ai.choosingModelFor());
+    const row = this.ai.configs().find((config) => config.id === this.ai.picking()?.configId);
     const current = row?.kind ?? 'llm';
     const offered = offeredKinds(models);
 
@@ -293,11 +293,13 @@ export class AiSectionComponent {
   }
 
   showsPicker(config: AiConfig): boolean {
-    return config.id === this.ai.choosingModelFor() && this.ai.models().length > 0;
+    return config.id === this.ai.picking()?.configId && this.ai.models().length > 0;
   }
 
   offerModels(config: AiConfig): void {
-    if (config.model || config.id === this.ai.choosingModelFor()) return;
+    const listFailed = this.ai.models().length === 0 && this.rowFailure(config.id) !== null;
+    const listAsked = config.id === this.ai.picking()?.configId && !listFailed;
+    if (config.model || listAsked) return;
     this.ai.loadModels(config.id);
   }
 
