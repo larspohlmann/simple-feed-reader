@@ -12,6 +12,7 @@ use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Pagination\EntryCursor;
 use App\Repository\CollapseScope;
+use App\Repository\DatabasePlatform;
 use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListPage;
 use App\Repository\EntryListRow;
@@ -20,6 +21,7 @@ use App\Repository\YourStreamEntryRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class YourStreamEntryRepositoryTest extends DbTestCase
 {
@@ -38,6 +40,51 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         $streamEntries = self::getContainer()->get(YourStreamEntryRepository::class);
         self::assertInstanceOf(YourStreamEntryRepository::class, $streamEntries);
         $this->streamEntries = $streamEntries;
+    }
+
+    /** @param \Closure(YourStreamEntryRepository, int): mixed $read */
+    #[DataProvider('provideStreamReads')]
+    public function testSqliteStartsEveryReadFromTheMembersAndNotFromEveryEntry(\Closure $read): void
+    {
+        $connection = $this->entityManager->getConnection();
+        if (DatabasePlatform::isMySql($connection)) {
+            self::markTestSkipped('EXPLAIN QUERY PLAN is SQLite only.');
+        }
+        $this->entityManager->flush();
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $read($this->streamEntries, $this->user->requireId());
+
+        $statements = $recorder->queriesMatching('your_stream_entry');
+        self::assertCount(1, $statements);
+        self::assertSame(1, preg_match('/your_stream_entry (\w+)/', $statements[0], $member));
+        $firstStep = $connection->fetchAssociative('EXPLAIN QUERY PLAN ' . $statements[0]);
+        self::assertIsArray($firstStep);
+        self::assertIsString($firstStep['detail']);
+        self::assertStringStartsWith('SEARCH ' . $member[1] . ' ', $firstStep['detail']);
+    }
+
+    /** @return iterable<string, array{\Closure(YourStreamEntryRepository, int): mixed}> */
+    public static function provideStreamReads(): iterable
+    {
+        yield 'the list' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->listMembers($userId, new EntryListPage()),
+        ];
+        yield 'the unread list' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->listMembers($userId, new EntryListPage(onlyUnread: true)),
+        ];
+        yield 'the tally' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->countMembersAndUnread($userId),
+        ];
+        yield 'mark all read' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->findUnreadMemberIdsUpTo($userId, new \DateTimeImmutable('2026-11-28T00:00:00Z')),
+        ];
     }
 
     public function testACopyOutsideTheStreamNeverHidesTheMemberCopyAndMemberCopiesCollapse(): void

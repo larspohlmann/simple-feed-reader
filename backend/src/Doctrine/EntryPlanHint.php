@@ -28,6 +28,9 @@ enum EntryPlanHint
     /** Keeps a membership-filtered read off idx_entry_feed_root; with it, MySQL 8.0 walks every subscribed root (#2769). */
     case SavedSearchMembershipFilter;
 
+    /** Drives a Your stream read from its members; unhinted, MySQL may walk every subscribed root (#3165). */
+    case StreamMemberWalk;
+
     public const string URL_HASH_INDEX_NAME = 'idx_entry_url_hash';
 
     public const string ARTICLE_HASH_INDEX_NAME = 'idx_entry_article_hash';
@@ -39,6 +42,8 @@ enum EntryPlanHint
     public const string SAVED_SEARCH_DQL_ALIAS = 'ss';
 
     public const string MEMBERSHIP_DQL_ALIAS = 'sse';
+
+    public const string STREAM_MEMBER_DQL_ALIAS = 'streamMember';
 
     /**
      * @param \Closure(string): string $resolveSqlAlias the SQL table alias of a DQL alias in the query being rendered
@@ -55,6 +60,8 @@ enum EntryPlanHint
             self::ArticleShareLookup => $joinPrefix . ' ' . $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
             self::FeedRootWalk => $forceIndex(self::FEED_ROOT_INDEX_NAME),
             self::SavedSearchMembershipFilter => 'NO_INDEX(' . $entryAlias . ' ' . self::FEED_ROOT_INDEX_NAME . ')',
+            self::StreamMemberWalk => 'JOIN_PREFIX('
+                . $resolveSqlAlias(self::STREAM_MEMBER_DQL_ALIAS) . ', ' . $entryAlias . ')',
             self::SavedSearchMemberWalk => 'JOIN_PREFIX('
                 . $resolveSqlAlias(self::SAVED_SEARCH_DQL_ALIAS) . ', '
                 . $resolveSqlAlias(self::MEMBERSHIP_DQL_ALIAS) . ', '

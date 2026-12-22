@@ -9,6 +9,7 @@ use App\Doctrine\EntryPlanHintWalker;
 use App\Doctrine\Exception\MissingEntryPlanHintException;
 use App\Entity\Entry;
 use App\Entity\SavedSearchEntry;
+use App\Entity\YourStreamEntry;
 use App\Tests\DbTestCase;
 use Doctrine\ORM\Query;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -73,6 +74,21 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         self::assertMatchesRegularExpression(
             '/^SELECT \/\*\+ JOIN_PREFIX\((\w+), (\w+), (\w+)\) \*\/ .* FROM saved_search_entry \2 '
             . 'INNER JOIN saved_search \1 .* INNER JOIN entry \3 /',
+            $sql,
+        );
+    }
+
+    public function testTheStreamMemberWalkNamesTheMemberBeforeTheEntry(): void
+    {
+        $dql = 'SELECT e.id FROM %s e JOIN %s streamMember ON streamMember.entry = e';
+        $query = $this->entityManager->createQuery(\sprintf($dql, Entry::class, YourStreamEntry::class));
+        EntryPlanHintWalker::apply($query, EntryPlanHint::StreamMemberWalk);
+
+        $sql = $query->getSQL();
+        self::assertIsString($sql);
+
+        self::assertMatchesRegularExpression(
+            '/^SELECT \/\*\+ JOIN_PREFIX\((\w+), (\w+)\) \*\/ .* FROM entry \2 INNER JOIN your_stream_entry \1 /',
             $sql,
         );
     }

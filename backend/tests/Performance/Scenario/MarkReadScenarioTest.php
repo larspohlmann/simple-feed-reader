@@ -79,7 +79,11 @@ final class MarkReadScenarioTest extends PerfTestCase
         $service = $this->service(YourStreamMarkReadService::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, $this->now()));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $service->mark($user, $this->now()),
+            new PlanPin('YourStreamEntryRepository::findUnreadMemberIdsUpTo', 'entry', 'PRIMARY'),
+        );
     }
 
     public function testMarkSavedSearchesRead(): void
