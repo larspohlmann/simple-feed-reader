@@ -5,6 +5,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { aiConfig, usableAiConfig } from '../../../testing/ai-config-testing';
+import { stubScrollIntoView } from '../../../testing/article-islands-testing';
 import { modelListStub, offeredModel, refusedSwitch } from '../../../testing/model-list-stub';
 import { recommendationState } from '../../../testing/recommendation-settings';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -34,6 +35,8 @@ function aiSettingsStub() {
     add: jest.fn<void, [AiDraft, (id: number) => void]>(),
   };
 }
+
+stubScrollIntoView();
 
 describe('AiSectionComponent', () => {
   let ai: ReturnType<typeof aiSettingsStub>;
@@ -351,6 +354,17 @@ describe('AiSectionComponent', () => {
       expect(region?.querySelector('button')).toBeNull();
       expect(region?.contains(document.activeElement)).toBe(false);
       expect(document.activeElement).toBe(keepButton());
+    });
+
+    it('brings the whole banner on screen, not only the focused button', () => {
+      const scrollIntoView = jest.mocked(Element.prototype.scrollIntoView).mockClear();
+      finishLoading(inUse);
+
+      addModel();
+
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(host.querySelector('.added'));
     });
 
     it('takes the focus again for the next model', () => {

@@ -144,7 +144,7 @@
       "lead": "Descarga en un solo archivo todo lo que pertenece a esta cuenta, o reemplaza esta cuenta con una copia de seguridad de otra instancia.",
       "export": "Descargar copia",
       "preparing": "Preparando…",
-      "restoreLead": "Restaurar reemplaza los feeds, etiquetas, artículos y configuración de esta cuenta con la copia de seguridad. Tu inicio de sesión, tu contraseña y tus conexiones de IA se mantienen.",
+      "restoreLead": "Restaurar reemplaza los feeds, etiquetas, artículos y configuración de esta cuenta con la copia de seguridad. Tu inicio de sesión, tu contraseña y tus proveedores y modelos de IA se mantienen.",
       "dropLabel": "Suelta un archivo de copia aquí",
       "previewing": "Comprobando el archivo…",
       "reportTitle": "Esta restauración:",

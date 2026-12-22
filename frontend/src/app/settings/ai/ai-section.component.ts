@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   linkedSignal,
   signal,
@@ -66,6 +67,7 @@ export class AiSectionComponent {
   private readonly status = viewChild(AiStatusComponent);
   private readonly setupGuides = viewChildren(SetupGuideComponent);
   private readonly keepButtons = viewChildren<ButtonComponent>('keepButton');
+  private readonly addedBanner = viewChild<ElementRef<HTMLElement>>('addedBanner');
 
   readonly loadFailure = computed(() => this.failureText.forAction(this.ai.failure(), 'load'));
   readonly providers = computed(() => groupByProvider(this.ai.configs()));
@@ -140,7 +142,11 @@ export class AiSectionComponent {
 
     afterRenderEffect(() => {
       const [keepButton] = this.keepButtons();
-      if (this.addedId() !== null && document.activeElement === document.body) keepButton?.focus();
+      const focusIsLost = document.activeElement === document.body;
+      if (this.addedId() === null || !focusIsLost || !keepButton) return;
+
+      keepButton.focus();
+      this.addedBanner()?.nativeElement.scrollIntoView({ block: 'nearest' });
     });
   }
 

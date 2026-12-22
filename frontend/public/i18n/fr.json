@@ -144,7 +144,7 @@
       "lead": "Téléchargez tout ce que possède ce compte dans un seul fichier, ou remplacez ce compte par une sauvegarde provenant d'une autre instance.",
       "export": "Télécharger la sauvegarde",
       "preparing": "Préparation…",
-      "restoreLead": "La restauration remplace les flux, étiquettes, articles et paramètres de ce compte par ceux de la sauvegarde. Votre identifiant, votre mot de passe et vos connexions IA sont conservés.",
+      "restoreLead": "La restauration remplace les flux, étiquettes, articles et paramètres de ce compte par ceux de la sauvegarde. Votre identifiant, votre mot de passe ainsi que vos fournisseurs et modèles IA sont conservés.",
       "dropLabel": "Déposez un fichier de sauvegarde ici",
       "previewing": "Vérification du fichier…",
       "reportTitle": "Cette restauration va :",

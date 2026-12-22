@@ -13,7 +13,7 @@
         <app-ai-status (connect)="connect()" (finish)="finish($event)" />
       }
 
-      <div [class.added]="added()">
+      <div #addedBanner [class.added]="added()">
         <!-- Always rendered, so a screen reader hears its text arrive. -->
         <span class="added-text" role="status">
           @if (added(); as config) {

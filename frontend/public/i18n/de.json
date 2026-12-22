@@ -144,7 +144,7 @@
       "lead": "Lade alles herunter, was diesem Konto gehört, in einer Datei, oder ersetze dieses Konto durch ein Backup von einer anderen Instanz.",
       "export": "Backup herunterladen",
       "preparing": "Wird vorbereitet…",
-      "restoreLead": "Die Wiederherstellung ersetzt die Feeds, Tags, Artikel und Einstellungen dieses Kontos durch das Backup. Login, Passwort und KI-Verbindungen bleiben erhalten.",
+      "restoreLead": "Die Wiederherstellung ersetzt die Feeds, Tags, Artikel und Einstellungen dieses Kontos durch das Backup. Login, Passwort sowie KI-Anbieter und -Modelle bleiben erhalten.",
       "dropLabel": "Backup-Datei hierher ziehen",
       "previewing": "Datei wird geprüft…",
       "reportTitle": "Diese Wiederherstellung wird:",
@@ -2479,7 +2479,7 @@
         "ai_provider_busy": "Der KI-Anbieter ist ausgelastet. Versuch es gleich noch einmal.",
         "ai_provider_rejected": "Der KI-Anbieter war nicht erreichbar oder hat die Anfrage abgelehnt.",
         "ai_provider_runaway": "Das Modell hat nicht aufgehört zu schreiben.",
-        "ai_key_unreadable": "Der API-Schlüssel des Anbieters kann nicht mehr gelesen werden. Verbinde ihn in den KI-Einstellungen erneut."
+        "ai_key_unreadable": "Der API-Schlüssel des Anbieters kann nicht mehr gelesen werden. Verbinde den Anbieter in den KI-Einstellungen erneut."
       }
     }
   },

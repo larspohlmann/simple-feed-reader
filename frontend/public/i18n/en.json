@@ -144,7 +144,7 @@
       "lead": "Download everything this account owns as one file, or replace this account with a backup from another instance.",
       "export": "Download backup",
       "preparing": "Preparing…",
-      "restoreLead": "Restoring replaces this account's feeds, tags, articles and settings with the backup. Your login, password and AI connections stay.",
+      "restoreLead": "Restoring replaces this account's feeds, tags, articles and settings with the backup. Your login, password, and AI providers and models stay.",
       "dropLabel": "Drop a backup file here",
       "previewing": "Checking the file…",
       "reportTitle": "This restore will:",
