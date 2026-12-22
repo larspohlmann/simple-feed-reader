@@ -111,7 +111,11 @@ final readonly class MastodonAccountApi
                     'The Mastodon access token of this account lacks the permission for this action.',
                     $scope,
                 )
-                : new SocialPostRefusedException('Mastodon refused this action on the post.');
+                : new SocialPostRefusedException(
+                    self::MEDIA_SCOPE === $scope
+                        ? 'Mastodon refused this file.'
+                        : 'Mastodon refused this action on the post.',
+                );
         }
 
         return MastodonApiClient::accepted($answer);
