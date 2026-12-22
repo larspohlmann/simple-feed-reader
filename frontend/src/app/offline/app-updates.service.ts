@@ -15,15 +15,14 @@ import {
   switchMap,
   take,
   throttleTime,
-  timeout,
 } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { onTabVisibilityChange } from '../core/tab-visibility';
 import { namesArticle } from '../reader/query/names-article';
+import { dropCachedFrontend } from './cached-frontend';
 import { ConnectivityService } from './connectivity.service';
 
 export const UPDATE_CHECK_INTERVAL_MS = 5 * 60_000;
-export const FRESH_FRONTEND_TIMEOUT_MS = 20_000;
 
 /** Moves the app onto a new build the service worker has ready, never mid-article. */
 @Injectable({ providedIn: 'root' })
@@ -61,18 +60,10 @@ export class AppUpdates {
       .subscribe(() => this.reloadPage());
   }
 
-  /** A plain reload is answered with the old build, as long as the worker has not fetched the new one. */
-  reloadOntoFreshFrontend(): void {
-    if (!this.swUpdate.isEnabled) {
-      this.reloadPage();
-      return;
-    }
-    from(this.swUpdate.checkForUpdate())
-      .pipe(
-        timeout(FRESH_FRONTEND_TIMEOUT_MS),
-        catchError(() => of(false)),
-      )
-      .subscribe(() => this.reloadPage());
+  /** Loads the build the server has now, whatever the worker has cached or is still fetching. */
+  async reloadOntoFreshFrontend(): Promise<void> {
+    if (this.swUpdate.isEnabled) await dropCachedFrontend().catch(() => undefined);
+    this.reloadPage();
   }
 
   /** The worker itself only checks on a page load, which a resumed home-screen app never does. */

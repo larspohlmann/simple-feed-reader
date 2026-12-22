@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import {
   AXIS_LOCK_MIN,
-  atBottom,
   isBackSwipe,
   overscrollTriggersBack,
   rubberBand,
@@ -19,6 +18,7 @@ import {
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { prefersReducedMotion } from '../../../core/reduced-motion';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
+import { atBottom } from '../../../shared/at-bottom';
 import { observeResize } from '../../../shared/observe-resize';
 
 /** How far the rubber-banded overscroll pull may travel. */

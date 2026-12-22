@@ -25,6 +25,7 @@ import { ConfirmOutcome } from '../../../shared/confirm-dialog/confirm-dialog.co
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { DisclosureComponent } from '../../../shared/disclosure/disclosure.component';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
+import { FollowEndDirective } from '../../../shared/follow-end/follow-end.directive';
 import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
 
 export const SELF_UPDATE_POLL_INTERVAL_MS = 10_000;
@@ -35,6 +36,7 @@ export const SELF_UPDATE_POLL_INTERVAL_MS = 10_000;
     ButtonComponent,
     DisclosureComponent,
     ErrorBannerComponent,
+    FollowEndDirective,
     SpinnerComponent,
     TranslocoPipe,
   ],
@@ -224,7 +226,7 @@ export class SelfUpdateComponent implements OnInit {
     this.reconnecting.set(false);
     if (previousPhase !== undefined && previousPhase !== status.phase) {
       this.refusal.set(null);
-      if (status.phase === 'succeeded') this.appUpdates.reloadOntoFreshFrontend();
+      if (status.phase === 'succeeded') void this.appUpdates.reloadOntoFreshFrontend();
     }
     this.schedulePoll();
   }
