@@ -225,12 +225,10 @@ describe('AppUpdates', () => {
   describe('reloadOntoFreshFrontend', () => {
     const steps: string[] = [];
     const unregister = jest.fn<Promise<boolean>, []>();
-    const deleteCache = jest.fn<Promise<boolean>, [string]>();
 
     beforeEach(() => {
       steps.length = 0;
       unregister.mockReset().mockImplementation(async () => steps.push('unregister') > 0);
-      deleteCache.mockReset().mockImplementation(async (name) => steps.push(name) > 0);
       reloadPage.mockImplementation(() => steps.push('reload'));
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
@@ -240,7 +238,7 @@ describe('AppUpdates', () => {
         configurable: true,
         value: {
           keys: () => Promise.resolve(['ngsw:/:db:control', 'ngsw:/:old:assets', 'other']),
-          delete: deleteCache,
+          delete: async (name: string) => steps.push(name) > 0,
         },
       });
     });

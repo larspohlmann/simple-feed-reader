@@ -65,7 +65,7 @@
 
       @if (staleBundle()) {
         <div class="stale">
-          <p class="stale-note">{{ 'settings.about.stale' | transloco }}</p>
+          <span>{{ 'settings.about.stale' | transloco }}</span>
           <app-button variant="primary" (click)="loadNewVersion()">
             {{ 'settings.about.loadNewVersion' | transloco }}
           </app-button>
