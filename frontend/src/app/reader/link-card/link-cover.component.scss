@@ -1,0 +1,54 @@
+@use '../../theme/photo-card';
+@use '../../theme/type';
+@use 'link-card-layout';
+
+:host {
+  position: relative;
+
+  @include photo-card.host;
+}
+
+a[href] {
+  @include photo-card.frame;
+
+  /* Shows only once long text fills the card: then it stays clear of the open-in-reader button. */
+  padding-block-start: calc(var(--space-2) + var(--tap-target));
+  border-radius: var(--radius);
+  color: var(--on-photo-ink);
+  text-decoration: none;
+}
+
+/* The card clips its picture to its corners, so the focus ring is drawn inside the link. */
+a[href]:focus-visible {
+  outline: var(--on-photo-focus-ring);
+  outline-offset: -2px;
+}
+
+:host-context(.airy) a[href] {
+  @include photo-card.square;
+}
+
+img {
+  @include photo-card.picture;
+}
+
+.body {
+  @include photo-card.body;
+
+  gap: var(--space-1);
+}
+
+small {
+  font-size: var(--fs-xs);
+}
+
+strong {
+  @include type.headline(500, 1.3);
+
+  font-size: var(--fs-xl);
+  text-wrap: balance;
+}
+
+.description {
+  @include link-card-layout.description;
+}

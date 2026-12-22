@@ -11,7 +11,7 @@ import {
 import { DetectedRun, detectRun } from './magazine-run';
 import { leadWithImage, prefersTextFamily } from './magazine-family';
 import { blockHeight } from './magazine-block-height';
-import { withFeature } from './magazine-feature';
+import { FeaturePage, withFeature, withLinkCover } from './magazine-feature';
 import {
   fits,
   fitsWithoutSizeFloor,
@@ -72,7 +72,7 @@ const JITTER_CHANCE = 1 / 3;
 interface MagazineFamily {
   readonly templates: readonly (readonly Slot[])[];
   readonly imageBar: ImageBar;
-  readonly dealsFeatures: boolean;
+  readonly withLargeCard: (page: FeaturePage) => EntryKind[];
   readonly fitFor: (
     slice: readonly BlockCard[],
     pinned: readonly (PinnedShare | null)[],
@@ -94,13 +94,13 @@ function imageFamilyFit(
 const IMAGE_FAMILY: MagazineFamily = {
   templates: IMAGE_TEMPLATES,
   imageBar: 'thumb',
-  dealsFeatures: true,
+  withLargeCard: withFeature,
   fitFor: imageFamilyFit,
 };
 const TEXT_FAMILY: MagazineFamily = {
   templates: TEXT_TEMPLATES,
   imageBar: 'split',
-  dealsFeatures: false,
+  withLargeCard: withLinkCover,
   fitFor: () => fits,
 };
 
@@ -276,9 +276,7 @@ function layOutPage(
   );
 
   const kinds = assigned.map((kind, position): EntryKind => pinned[position]?.kind ?? kind);
-  const dealt = family.dealsFeatures
-    ? withFeature({ page, kinds, cards: slice, before: pass.blocks })
-    : kinds;
+  const dealt = family.withLargeCard({ page, kinds, cards: slice, before: pass.blocks });
 
   return dealt.map((kind, position) => toBlock(kind, slice[position], { page, position }));
 }

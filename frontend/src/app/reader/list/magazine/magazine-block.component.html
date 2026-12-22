@@ -19,8 +19,13 @@
   @case ('thread') {
     <app-entry-thread [entry]="card.entry" [tags]="tagsFor(card.entry.subscriptionId)" />
   }
-  @case ('link') {
-    <app-entry-link [entry]="card.entry" [tags]="tagsFor(card.entry.subscriptionId)" />
+  @case ('link')
+  @case ('linkCover') {
+    <app-entry-link
+      [entry]="card.entry"
+      [tags]="tagsFor(card.entry.subscriptionId)"
+      [layout]="current.kind === 'linkCover' ? 'cover' : 'card'"
+    />
   }
   @case ('media') {
     <app-entry-media [entry]="card.entry" [tags]="tagsFor(card.entry.subscriptionId)" />

@@ -1,7 +1,8 @@
-import { fillsBackdrop } from './magazine-backdrop';
+import { fillsBackdrop, suitsLinkCover } from './magazine-backdrop';
+import { LinkCardDto } from '../../link-card/link-card';
 import { EntryDto } from '../../models';
 import { SHORT_PLAYER_URL } from '../../../../testing/short-marking-testing';
-import { anEntry, aStory } from '../../../../testing/entry-testing';
+import { aLinkCard, anEntry, aStory } from '../../../../testing/entry-testing';
 import { aThreadPost } from '../../../../testing/thread-testing';
 
 const photo = (over: Partial<EntryDto> = {}): EntryDto =>
@@ -68,5 +69,23 @@ describe('fillsBackdrop', () => {
         social: { network: 'bluesky', isLiked: true, canLike: true, isOwn: false },
       }),
     ).toBe(true);
+  });
+});
+
+describe('suitsLinkCover', () => {
+  const suits = (over: Partial<LinkCardDto>): boolean =>
+    suitsLinkCover(aLinkCard({ imageUrl: 'https://i/link.jpg', ...over }));
+
+  it('takes a picture with a headline of up to 110 characters', () => {
+    expect(suits({ title: 'A' })).toBe(true);
+    expect(suits({ title: 'a'.repeat(110) })).toBe(true);
+  });
+
+  it.each<[string, Partial<LinkCardDto>]>([
+    ['a link without a picture', { imageUrl: null }],
+    ['a link without a headline', { title: '' }],
+    ['a headline of 111 characters', { title: 'a'.repeat(111) }],
+  ])('refuses %s', (_case, over) => {
+    expect(suits(over)).toBe(false);
   });
 });

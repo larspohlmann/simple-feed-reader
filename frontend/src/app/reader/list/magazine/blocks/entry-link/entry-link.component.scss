@@ -26,6 +26,6 @@
   @include magazine-card.dek;
 }
 
-:is(app-link-card, app-link-card-placeholder) {
+:is(app-link-card, app-link-cover, app-link-card-placeholder) {
   margin-top: var(--space-1);
 }

@@ -4,6 +4,7 @@ import { BLOCK_HEIGHT, MagazineBlock, TemplateKind } from './magazine-block';
 import { FEATURED_PAGE_HEIGHT_CAP, PAGE_HEIGHT_CAP } from './magazine-page';
 import { IMAGE_KINDS } from './magazine-slot-fit';
 import { IMAGE_TEMPLATES } from './magazine-templates';
+import { LinkCardDto } from '../../link-card/link-card';
 import { EntryDto } from '../../models';
 import { entryImage } from '../preview-image';
 import {
@@ -258,7 +259,7 @@ describe('planMagazine', () => {
 
     it('deals backdrops and heroes both, and never two large cards in a row', () => {
       const dealt = dealtKinds(entriesOf(photo, {}, 1500));
-      const isLarge = (kind: string): boolean => kind === 'hero' || kind === 'backdrop';
+      const isLarge = (kind: string): boolean => ['hero', 'backdrop', 'linkCover'].includes(kind);
 
       expect(dealt.filter((kind) => kind === 'hero').length).toBeGreaterThan(50);
       expect(dealt.filter((kind) => kind === 'backdrop').length).toBeGreaterThan(50);
@@ -1007,7 +1008,11 @@ describe('planMagazine', () => {
 
   /** Fills a `wide` but no large card, so nothing is dealt and the plain cap holds. */
   const medium = (id: number): EntryDto => big(id, { imageWidth: 450, imageHeight: 300 });
-  const isWithinCap = (page: MagazineBlock[]): boolean => height(page) <= PAGE_HEIGHT_CAP;
+  /** A cover takes the place of a link the page already budgeted, so the cap holds for that link. */
+  const isWithinCap = (page: MagazineBlock[]): boolean => {
+    const covers = page.filter((block) => block.kind === 'linkCover').length;
+    return height(page) - covers * (BLOCK_HEIGHT.linkCover - BLOCK_HEIGHT.link) <= PAGE_HEIGHT_CAP;
+  };
 
   it.each([linkShare, mediaShare])('keeps a page given a large card under its own cap', (share) => {
     const entries = many(120, (index) => (index % 6 === 0 ? share(index) : big(index)));
@@ -1018,7 +1023,7 @@ describe('planMagazine', () => {
   });
 
   describe('a link share', () => {
-    it('is a link block in whatever slot it lands', () => {
+    it('is a link block or its cover in whatever slot it lands', () => {
       const entries = many(60, (index) =>
         index % 3 === 0 ? linkShare(index, { subscriptionId: 2 }) : big(index),
       );
@@ -1028,7 +1033,7 @@ describe('planMagazine', () => {
         .filter((block) => block.kind !== 'group' && block.entry.linkCards.length > 0)
         .map((block) => block.kind);
       expect(linkKinds).toHaveLength(20);
-      expect(linkKinds.every((kind) => kind === 'link')).toBe(true);
+      expect(new Set(linkKinds)).toEqual(new Set(['link', 'linkCover']));
     });
 
     it('never reaches past a link share, which would hand its block to an entry without cards', () => {
@@ -1069,7 +1074,38 @@ describe('planMagazine', () => {
         .filter((block) => block.kind !== 'group' && block.entry.pending)
         .map((block) => block.kind);
       expect(pendingKinds).toHaveLength(20);
-      expect(pendingKinds.every((kind) => kind === 'link')).toBe(true);
+      expect(new Set(pendingKinds)).toEqual(new Set(['link', 'linkCover']));
+    });
+
+    it('covers some links in a list of posts too, and adds no other large card', () => {
+      const card = { ...CARD, imageUrl: 'https://i/link.jpg' };
+      const posts = many(60, (index) =>
+        entryAt(index, { titleDerived: true, share: 'link', linkCards: [card] }),
+      );
+      const dealt = kinds(planMagazine({ items: posts, grouping: false, complete: true }));
+
+      expect(new Set(dealt)).toEqual(new Set(['link', 'linkCover']));
+      const covers = dealt.filter((kind) => kind === 'linkCover').length;
+      expect(dealt.length / covers).toBeGreaterThanOrEqual(4);
+      expect(dealt.length / covers).toBeLessThan(10);
+    });
+
+    it.each<[string, Partial<LinkCardDto>]>([
+      ['a picture', { imageUrl: 'https://i/link.jpg' }],
+      ['no picture', { imageUrl: null }],
+      ['a headline too long for a cover', { title: 'a'.repeat(111) }],
+    ])('keeps its plan when posts still being completed get a card with %s', (_case, over) => {
+      const shared = (over: Partial<EntryDto>): EntryDto[] =>
+        many(60, (index) =>
+          index % 3 === 0
+            ? big(index, { titleDerived: true, share: 'link', ...over })
+            : photo(index),
+        );
+      const card = { ...CARD, ...over };
+      const plan = (items: EntryDto[]): string[] =>
+        kinds(planMagazine({ items, grouping: false, complete: true }));
+
+      expect(plan(shared({ pending: true }))).toEqual(plan(shared({ linkCards: [card] })));
     });
 
     it('keeps the kind of a pending article, which shares nothing', () => {
