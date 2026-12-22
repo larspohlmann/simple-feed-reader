@@ -25,6 +25,9 @@ export function readVideoFacts(file: File): Promise<VideoFacts> {
     const givingUp = setTimeout(settle, GIVE_UP_AFTER_MS);
     video.onloadedmetadata = () => {
       facts = readMetadata(video);
+    };
+    // Sought before `loadeddata`, WebKit fires `seeked` while the frame still draws black.
+    video.onloadeddata = () => {
       video.currentTime = FRAME_AT_SECONDS;
     };
     video.onseeked = () => {
@@ -54,7 +57,7 @@ function drawFrame(video: HTMLVideoElement): string | null {
   if (video.videoWidth === 0 || video.videoHeight === 0) return null;
   const canvas = document.createElement('canvas');
   canvas.width = Math.min(PREVIEW_WIDTH, video.videoWidth);
-  canvas.height = Math.round((video.videoHeight * canvas.width) / video.videoWidth);
+  canvas.height = Math.max(1, Math.round((video.videoHeight * canvas.width) / video.videoWidth));
   try {
     const context = canvas.getContext('2d');
     if (context === null) return null;

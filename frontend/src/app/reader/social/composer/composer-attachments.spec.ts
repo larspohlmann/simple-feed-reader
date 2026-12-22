@@ -326,6 +326,17 @@ describe('ComposerAttachments', () => {
       expect(attachments.items()[0]).toMatchObject({ status: 'ready', share: null });
     });
 
+    it('reports no share of an empty file as not a number', async () => {
+      const upload = new Subject();
+      api.stageVideo.mockReturnValue(upload);
+      attachments.addVideo(clip(0));
+      await factsRead();
+
+      upload.next(progress(0));
+
+      expect(attachments.items()[0].share).toBe(0);
+    });
+
     it('shows the problem of a refused video', async () => {
       api.stageVideo.mockReturnValue(throwError(() => problem(413, 'social_video_too_large')));
 

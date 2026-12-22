@@ -20,6 +20,10 @@ describe('readVideoFacts', () => {
     }
     video.dispatchEvent(new Event('loadedmetadata'));
   };
+  const load = (metadata: Metadata) => {
+    announce(metadata);
+    video.dispatchEvent(new Event('loadeddata'));
+  };
   const seeked = () => video.dispatchEvent(new Event('seeked'));
   const released = () => {
     expect(revoke).toHaveBeenCalledWith('blob:clip');
@@ -53,8 +57,7 @@ describe('readVideoFacts', () => {
 
   it('reads size and duration and draws a frame 200 px wide', async () => {
     const facts = readVideoFacts(file);
-    announce({ videoWidth: 1920, videoHeight: 1080, duration: 42.0004 });
-    expect(video.currentTime).toBeGreaterThan(0);
+    load({ videoWidth: 1920, videoHeight: 1080, duration: 42.0004 });
     seeked();
 
     await expect(facts).resolves.toEqual({
@@ -67,9 +70,29 @@ describe('readVideoFacts', () => {
     released();
   });
 
+  it('seeks only once the first frame is loaded', () => {
+    void readVideoFacts(file);
+    announce({ videoWidth: 640, videoHeight: 360, duration: 2 });
+    expect(video.currentTime).toBe(0);
+
+    video.dispatchEvent(new Event('loadeddata'));
+
+    expect(video.currentTime).toBeGreaterThan(0);
+  });
+
+  it('draws a very wide video at least 1 px high', async () => {
+    const facts = readVideoFacts(file);
+    load({ videoWidth: 4000, videoHeight: 5, duration: 1 });
+    seeked();
+
+    await facts;
+
+    expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 200, 1);
+  });
+
   it('never draws a frame wider than the video', async () => {
     const facts = readVideoFacts(file);
-    announce({ videoWidth: 120, videoHeight: 90, duration: 1 });
+    load({ videoWidth: 120, videoHeight: 90, duration: 1 });
     seeked();
 
     await facts;
@@ -79,7 +102,7 @@ describe('readVideoFacts', () => {
 
   it('has no size and no frame for a video without a picture', async () => {
     const facts = readVideoFacts(file);
-    announce({ videoWidth: 0, videoHeight: 0, duration: 3 });
+    load({ videoWidth: 0, videoHeight: 0, duration: 3 });
     seeked();
 
     await expect(facts).resolves.toEqual({ ...NO_FACTS, durationMs: 3000 });
@@ -88,7 +111,7 @@ describe('readVideoFacts', () => {
 
   it.each([Infinity, NaN])('has no duration for %s seconds', async (duration) => {
     const facts = readVideoFacts(file);
-    announce({ videoWidth: 0, videoHeight: 0, duration });
+    load({ videoWidth: 0, videoHeight: 0, duration });
     seeked();
 
     await expect(facts).resolves.toEqual(NO_FACTS);
@@ -99,7 +122,7 @@ describe('readVideoFacts', () => {
       throw new Error('no canvas');
     });
     const facts = readVideoFacts(file);
-    announce({ videoWidth: 640, videoHeight: 360, duration: 2 });
+    load({ videoWidth: 640, videoHeight: 360, duration: 2 });
     seeked();
 
     await expect(facts).resolves.toEqual({
@@ -128,6 +151,22 @@ describe('readVideoFacts', () => {
     await jest.advanceTimersByTimeAsync(1);
 
     expect(answer).toEqual(NO_FACTS);
+    released();
+  });
+
+  it('keeps size and length when it gives up before a frame came', async () => {
+    jest.useFakeTimers();
+    const facts = readVideoFacts(file);
+    announce({ videoWidth: 640, videoHeight: 360, duration: 2 });
+
+    await jest.advanceTimersByTimeAsync(5000);
+
+    await expect(facts).resolves.toEqual({
+      width: 640,
+      height: 360,
+      durationMs: 2000,
+      preview: null,
+    });
     released();
   });
 

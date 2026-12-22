@@ -180,7 +180,7 @@ export class ComposerAttachments {
 
   private showShare(key: string, event: HttpEvent<StagedMediaDto>, size: number): void {
     if (event.type !== HttpEventType.UploadProgress) return;
-    this.update(key, { share: Math.min(1, event.loaded / size) });
+    this.update(key, { share: Math.min(1, event.loaded / Math.max(1, size)) });
   }
 
   private refusalFor(key: string, staged: StagedMediaDto): string | null {
