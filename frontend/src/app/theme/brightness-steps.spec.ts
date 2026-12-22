@@ -403,12 +403,12 @@ describe('text on the photo ink', () => {
   });
 
   const themes = [
-    { name: 'graphite', blocks: BLOCKS, inkSelector: ':root' },
-    { name: 'classic', blocks: CLASSIC_BLOCKS, inkSelector: ':root[data-theme-name=classic]' },
+    { name: 'graphite', blocks: BLOCKS },
+    { name: 'classic', blocks: CLASSIC_BLOCKS },
   ];
-  const cases = themes.flatMap(({ name, blocks, inkSelector }) =>
+  const cases = themes.flatMap(({ name, blocks }) =>
     (['light', 'dark'] as const).flatMap((mode) =>
-      [0, ...STEPS[mode]].map((step) => ({ name, mode, step, blocks, inkSelector })),
+      [0, ...STEPS[mode]].map((step) => ({ name, mode, step, blocks })),
     ),
   );
 
@@ -423,14 +423,14 @@ describe('text on the photo ink', () => {
   };
 
   const overWhitePicture = (
-    { mode, step, blocks, inkSelector }: (typeof cases)[number],
+    { mode, step, blocks }: (typeof cases)[number],
     scrimOpacity: number,
   ): Rgb => {
     const media = Number(
       findBlock(blocks, mode, step)?.tokens['media-brightness'] ?? MEDIA[mode][0] ?? 1,
     );
     const white = Array<number>(3).fill(255 * media);
-    return mix(channels(invariantToken(inkSelector, 'photo-ink')), scrimOpacity, white);
+    return mix(channels(invariantToken(':root', 'photo-ink')), scrimOpacity, white);
   };
 
   it.each(cases)('stays readable over a white picture in $name $mode step $step', (testCase) => {
@@ -443,9 +443,9 @@ describe('text on the photo ink', () => {
 
   it.each(cases)(
     'stays readable on a resting pill in $name $mode step $step',
-    ({ mode, step, blocks, inkSelector }) => {
+    ({ mode, step, blocks }) => {
       const label = labelAt(blocks, mode, step);
-      const ink = channels(invariantToken(inkSelector, 'photo-ink'));
+      const ink = channels(invariantToken(':root', 'photo-ink'));
       const pill = mix(label.color, label.alpha * pillFillShare, ink);
       const text = mix(label.color, label.alpha, pill);
 
