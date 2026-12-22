@@ -4,17 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
-use App\Entity\Entry;
-use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
-use App\Entity\YourStreamEntry;
-use App\Entity\YourStreamState;
-use App\Entity\YourStreamTuning;
-use App\Enum\YourStreamPrecision;
 use App\Service\Library\Subscription\SubscriptionService;
 use App\Service\Outbound\Fetch\BatchFeedFetcher\BatchFeedFetcherInterface;
 use App\Service\Outbound\Fetch\Exception\FeedThrottledException;
@@ -23,15 +17,12 @@ use App\Service\Outbound\Fetch\FeedFetcher\FeedFetcherInterface;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\StoredUserSettings;
-use App\Tests\Support\StoresYourStreamTuning;
 use App\Tests\Support\StubFeedFetcher;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 final class SubscriptionControllerTest extends ApiTestCase
 {
-    use StoresYourStreamTuning;
-
     /**
      * Swaps the SSRF-guarded fetcher for a stub, so the real FeedDiscovery runs (it is final and cannot be stubbed).
      * Call it before the request that fetches, while the kernel is still on its first boot.
@@ -130,7 +121,9 @@ final class SubscriptionControllerTest extends ApiTestCase
         self::assertSame(0, $list['keptCount']);
         self::assertIsArray($list['unreadTotals']);
         self::assertSame(2, $list['unreadTotals']['allItems']);
-        self::assertSame(0, $list['unreadTotals']['forYou']);
+        self::assertArrayNotHasKey('forYou', $list['unreadTotals']);
+        self::assertArrayNotHasKey('notifications', $list);
+        self::assertArrayNotHasKey('yourStream', $list);
         self::assertArrayNotHasKey('trending', $list);
     }
 
@@ -178,71 +171,9 @@ final class SubscriptionControllerTest extends ApiTestCase
         self::assertSame(0, $counts['viewedCount']);
         self::assertIsArray($counts['unreadTotals']);
         self::assertSame(2, $counts['unreadTotals']['allItems']);
-        self::assertSame(0, $counts['unreadTotals']['forYou']);
-    }
-
-    public function testTheCountsPayloadCarriesTheStreamTally(): void
-    {
-        $client = self::createClient();
-        $user = $this->factory()->create('stream-counter@example.com');
-        $entityManager = $this->entityManager();
-        $at = new \DateTimeImmutable('2026-11-27T08:00:00Z');
-        $feed = new Feed('https://example.com/stream-counts.xml');
-        $entityManager->persist($feed);
-        $entityManager->persist(new Subscription($user, $feed, $at));
-        $entityManager->persist(new YourStreamState($user, 0));
-        $entries = [];
-        foreach (['one', 'two', 'three'] as $guid) {
-            $entry = new Entry($feed, $guid, null, $guid, $at, $at);
-            $entityManager->persist($entry);
-            $matchedAt = new \DateTimeImmutable('2026-11-27 12:00:00');
-            $entityManager->persist(new YourStreamEntry($user, $entry, $matchedAt, 1.0, 'stem'));
-            $entries[] = $entry;
-        }
-        $state = new EntryState($user, $entries[0]);
-        $state->hide($at);
-        $entityManager->persist($state);
-        $entityManager->flush();
-
-        $client->request('GET', '/api/subscriptions/counts', server: $this->bearerFor($user));
-
-        self::assertResponseIsSuccessful();
-        $counts = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($counts);
-        self::assertSame(['available' => true, 'unreadCount' => 2, 'entryCount' => 3], $counts['yourStream']);
-    }
-
-    public function testTheCountsPayloadMarksADisabledStreamUnavailable(): void
-    {
-        $client = self::createClient();
-        $user = $this->factory()->create('stream-off-counter@example.com');
-        $entityManager = $this->entityManager();
-        $at = new \DateTimeImmutable('2026-11-27T08:00:00Z');
-        $feed = new Feed('https://example.com/stream-off-counts.xml');
-        $entityManager->persist($feed);
-        $entityManager->persist(new Subscription($user, $feed, $at));
-        $entityManager->persist(new YourStreamState($user, 0));
-        $entries = [];
-        foreach (['alpha', 'beta', 'gamma'] as $guid) {
-            $entry = new Entry($feed, $guid, null, $guid, $at, $at);
-            $entityManager->persist($entry);
-            $entityManager->persist(
-                new YourStreamEntry($user, $entry, new \DateTimeImmutable('2026-11-27 12:00:00'), 1.0, 'stem'),
-            );
-            $entries[] = $entry;
-        }
-        $state = new EntryState($user, $entries[0]);
-        $state->hide($at);
-        $entityManager->persist($state);
-        $entityManager->flush();
-        $this->storeYourStreamTuning($user, new YourStreamTuning(false, YourStreamPrecision::Balanced));
-
-        $client->request('GET', '/api/subscriptions/counts', server: $this->bearerFor($user));
-
-        self::assertResponseIsSuccessful();
-        $counts = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($counts);
-        self::assertSame(['available' => false, 'unreadCount' => 0, 'entryCount' => 0], $counts['yourStream']);
+        self::assertArrayNotHasKey('forYou', $counts['unreadTotals']);
+        self::assertArrayNotHasKey('notifications', $counts);
+        self::assertArrayNotHasKey('yourStream', $counts);
     }
 
     public function testCountsRejectsAnonymous(): void

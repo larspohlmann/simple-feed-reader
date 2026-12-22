@@ -9,7 +9,6 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Http\SubscriptionJson;
 use App\Http\UnreadTotalsJson;
-use App\Service\Curation\YourStream\Model\YourStreamTallyModel;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Library\Subscription\Model\UnreadTotalsModel;
 use App\Tests\DbTestCase;
@@ -28,9 +27,7 @@ final class SubscriptionJsonListTest extends DbTestCase
             [$counted->requireId() => 3],
             [$counted->requireId() => 40],
             ['favorites' => 8, 'kept' => 2, 'shared' => 0, 'viewed' => 41, 'liked' => 0],
-            new UnreadTotalsModel(7, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-            [],
-            YourStreamTallyModel::unavailable(),
+            new UnreadTotalsModel(7, [], [], [], ['tags' => 0, 'feeds' => 0]),
         );
 
         $payload = SubscriptionJson::list([$counted, $silent], $tallies, [], ['lemmy.world']);
@@ -38,7 +35,7 @@ final class SubscriptionJsonListTest extends DbTestCase
         self::assertSame(
             [
                 'subscriptions', 'favoritesCount', 'keptCount', 'sharedCount', 'likedCount', 'viewedCount',
-                'unreadTotals', 'notifications', 'yourStream', 'socialAccounts', 'lemmyHosts',
+                'unreadTotals', 'socialAccounts', 'lemmyHosts',
             ],
             array_keys($payload),
         );

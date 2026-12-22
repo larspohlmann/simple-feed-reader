@@ -8,11 +8,8 @@ use App\Entity\User;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
-use App\Repository\RecommendationItemRepository;
-use App\Repository\SocialNotificationRepository;
 use App\Repository\SubscriptionEntryCountRepository;
 use App\Repository\UnreadCountRepository;
-use App\Service\Curation\YourStream\YourStreamTallyReader;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Library\Subscription\Model\UnreadTotalsModel;
 
@@ -22,11 +19,8 @@ final readonly class SubscriptionTallyReader
         private EntryStateRepository $entryStates,
         private SubscriptionEntryCountRepository $entryCounts,
         private UnreadCountRepository $unreadCounts,
-        private RecommendationItemRepository $recommendationItems,
         private EntryShareRepository $entryShares,
         private EntryListRepository $entryList,
-        private SocialNotificationRepository $socialNotifications,
-        private YourStreamTallyReader $yourStreamTallies,
     ) {
     }
 
@@ -44,11 +38,8 @@ final readonly class SubscriptionTallyReader
                 $this->unreadCounts->perTag($userId, $perSubscription),
                 $this->unreadCounts->perNetwork($userId, $perSubscription),
                 $this->unreadCounts->perNetworkProfiles($userId, $perSubscription),
-                $this->recommendationItems->countForYou($userId),
                 $this->unreadCounts->perFeedGroup($userId, $perSubscription),
             ),
-            $this->socialNotifications->countUnseenGroups($user),
-            $this->yourStreamTallies->readTally($userId),
         );
     }
 

@@ -7,16 +7,12 @@ namespace App\Tests\Service\Library\Subscription;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\RecommendationItem;
-use App\Entity\RecommendationRun;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
-use App\Enum\RecommendationEngineKind;
 use App\Enum\SourceFormat;
 use App\Service\Library\Subscription\SubscriptionTallyReader;
 use App\Tests\DbTestCase;
-use App\Tests\Support\RecommendationRunFixtures;
 use App\Tests\Support\StateMarks;
 
 final class SubscriptionTallyReaderTest extends DbTestCase
@@ -84,41 +80,6 @@ final class SubscriptionTallyReaderTest extends DbTestCase
         self::assertSame([$tag->requireId() => 2], $totals->tags);
         self::assertSame(['bluesky' => 3], $totals->networks);
         self::assertSame(['bluesky' => 1], $totals->networkProfiles);
-        self::assertSame(0, $totals->forYou);
-    }
-
-    public function testCountsTheUnreadForYouPicksOnly(): void
-    {
-        $when = new \DateTimeImmutable('2026-07-01T00:00:00Z');
-        $user = new User('tallies-for-you@example.com', $when);
-        $this->entityManager->persist($user);
-        $feed = new Feed('https://example.com/for-you.xml');
-        $this->entityManager->persist($feed);
-        $this->entityManager->persist(new Subscription($user, $feed, $when));
-        $readPick = $this->entry($feed, 'read-pick');
-        $unreadPick = $this->entry($feed, 'unread-pick');
-        $this->entry($feed, 'not-a-pick');
-        $state = new EntryState($user, $readPick);
-        $state->hide($when);
-        $this->entityManager->persist($state);
-        $run = $this->completedRun($user);
-        $this->entityManager->persist(new RecommendationItem($run, $readPick, 1, 'reason'));
-        $this->entityManager->persist(new RecommendationItem($run, $unreadPick, 2, 'reason'));
-        $this->entityManager->flush();
-
-        $reader = self::getContainer()->get(SubscriptionTallyReader::class);
-        self::assertInstanceOf(SubscriptionTallyReader::class, $reader);
-
-        self::assertSame(1, $reader->countTallies($user)->unreadTotals->forYou);
-    }
-
-    private function completedRun(User $user): RecommendationRun
-    {
-        $run = RecommendationRunFixtures::fromContainer(self::getContainer())->createRun($user);
-        $run->snapshot(RecommendationEngineKind::Llm, [[1]]);
-        $run->complete(new \DateTimeImmutable('2026-08-07T09:05:00Z'));
-
-        return $run;
     }
 
     private function entry(Feed $feed, string $guid): Entry
