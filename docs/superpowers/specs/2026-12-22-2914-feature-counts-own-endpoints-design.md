@@ -51,7 +51,7 @@ Three stores follow `TrendingCountStore`: one load at a time, the last value kep
 account changes. None has a switch known at boot, so each always asks.
 
 - The For you and Your stream stores own their optimistic drop to zero on mark-all-read. An answer to a request
-  sent before the drop is discarded and asked for again.
+  sent before the drop is discarded; the recount after the write asks again.
 - `SocialSection` drops `notificationsUnseen`; the sidebar takes the notification counts beside the sections.
 - `SubscriptionsStore` keeps no state of the three features.
 
@@ -63,7 +63,8 @@ account changes. None has a switch known at boot, so each always asks.
 | Recommendation run completed, recommendations purged | no | yes | no | no |
 | Network switch | All items only | For you only | Your stream only | no |
 | Inclusion switch of a feed or tag | full list | if that surface changed | if that surface changed | no |
-| Subscribe, unsubscribe, import, restore, refresh finished | full list | yes | yes | no |
+| Subscribe, unsubscribe, import, restore, a feed or tag moved, a tag deleted | full list | yes | yes | no |
+| Refresh finished | full list | yes | yes | yes |
 | Social account connected or disconnected | full list | yes | yes | yes |
 | Your stream switched on or off | no | no | yes | no |
 | Notifications marked seen or refreshed | no | no | no | yes |
