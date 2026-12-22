@@ -41,17 +41,40 @@ final readonly class FailoverRequest
     /** @return array<string, mixed> */
     public function buildProxiedOptions(ProxyConfigModel $proxy): array
     {
-        return EgressOptions::merge($this->options, EgressOptions::proxied($proxy));
+        return $this->buildAttemptOptions(EgressOptions::proxied($proxy));
     }
 
     /** @return array<string, mixed> */
     public function buildPinnedOptions(int $pinAttempt): array
     {
-        return EgressOptions::merge($this->options, EgressOptions::pinned($this->guarded, $pinAttempt));
+        return $this->buildAttemptOptions(EgressOptions::pinned($this->guarded, $pinAttempt));
     }
 
     public function finalPinnedAttempt(): int
     {
         return \count($this->guarded->pinnedAddressAttempts()) - 1;
+    }
+
+    /**
+     * A streamed body is opened here, so no attempt reads on from where an earlier one stopped. curl cannot rewind
+     * it, so it never goes out on a pooled connection the server may have dropped.
+     *
+     * @param array<string, mixed> $egress
+     *
+     * @return array<string, mixed>
+     */
+    private function buildAttemptOptions(array $egress): array
+    {
+        $options = EgressOptions::merge($this->options, $egress);
+        $body = $options['body'] ?? null;
+
+        if (!$body instanceof StreamedBody) {
+            return $options;
+        }
+
+        return EgressOptions::merge($options, [
+            'body' => $body->openBody(),
+            'extra' => ['curl' => [\CURLOPT_FRESH_CONNECT => true]],
+        ]);
     }
 }

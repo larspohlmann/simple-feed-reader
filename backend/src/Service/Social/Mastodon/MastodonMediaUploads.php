@@ -96,7 +96,7 @@ final readonly class MastodonMediaUploads
             'file' => new DataPart($fitted, 'image.' . $extension, $mimeType),
             ...('' === $attachment->altText ? [] : ['description' => $attachment->altText]),
         ];
-        $request = ApiRequestModel::postForm($account->getServiceUrl() . self::MEDIA, new FormDataPart($fields))
+        $request = ApiRequestModel::postStreamedForm($account->getServiceUrl() . self::MEDIA, new FormDataPart($fields))
             ->waitingUpTo(self::UPLOAD_TIMEOUT_SECONDS);
         $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE);
         $id = JsonNodeModel::fromValue($answer->json())->string('id');

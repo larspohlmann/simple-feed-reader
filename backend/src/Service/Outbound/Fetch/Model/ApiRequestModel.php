@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Outbound\Fetch\Model;
 
+use App\Service\Outbound\Fetch\Pass\StreamedBody;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
 final readonly class ApiRequestModel
@@ -11,15 +12,16 @@ final readonly class ApiRequestModel
     /**
      * @param array<string, string>     $headers
      * @param array<string, mixed>|null $json
-     * @param string|null               $body raw bytes, never set together with $json
+     * @param string|StreamedBody|null  $body raw bytes, never set together with $json
      */
     private function __construct(
         public string $method,
         public string $url,
         public array $headers,
         public ?array $json,
-        public ?string $body,
+        public string|StreamedBody|null $body,
         public float $timeoutSeconds = ApiBudgetModel::STANDARD_TIMEOUT_SECONDS,
+        public float $maxDurationSeconds = ApiBudgetModel::STANDARD_MAX_DURATION_SECONDS,
         private bool $changesNothing = false,
     ) {
     }
@@ -56,12 +58,16 @@ final readonly class ApiRequestModel
         return new self('POST', $url, ['Content-Type' => $contentType], null, $bytes);
     }
 
-    /** @param array<string, string> $headers */
-    public static function postForm(string $url, FormDataPart $form, array $headers = []): self
+    public static function postStreamedForm(string $url, FormDataPart $form): self
     {
-        $contentType = $form->getPreparedHeaders()->get('Content-Type')?->getBodyAsString() ?? 'multipart/form-data';
+        $body = StreamedBody::fromForm($form);
+        $headers = [
+            'Content-Type' => $form->getPreparedHeaders()->get('Content-Type')?->getBodyAsString()
+                ?? 'multipart/form-data',
+            'Content-Length' => (string) $body->contentLength(),
+        ];
 
-        return new self('POST', $url, [...$headers, 'Content-Type' => $contentType], null, $form->bodyToString());
+        return new self('POST', $url, $headers, null, $body);
     }
 
     /** @param array<string, string> $headers */
@@ -74,7 +80,17 @@ final readonly class ApiRequestModel
     #[\NoDiscard]
     public function waitingUpTo(float $timeoutSeconds): self
     {
-        return clone($this, ['timeoutSeconds' => $timeoutSeconds]);
+        return clone($this, [
+            'timeoutSeconds' => $timeoutSeconds,
+            'maxDurationSeconds' => ApiBudgetModel::computeMaxDuration($timeoutSeconds),
+        ]);
+    }
+
+    /** An upload counts as idle time, since only an answer is activity: both limits cover the whole transfer. */
+    #[\NoDiscard]
+    public function transferringUpTo(float $seconds): self
+    {
+        return clone($this, ['timeoutSeconds' => $seconds, 'maxDurationSeconds' => $seconds]);
     }
 
     #[\NoDiscard]

@@ -20,6 +20,7 @@ use App\Tests\Support\FetchWiring;
 use App\Tests\Support\GzipBomb;
 use App\Tests\Support\PinnedRequestOptions;
 use App\Tests\Support\StaticDnsResolver;
+use App\Tests\Support\TemporaryUpload;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -119,7 +120,7 @@ final class GuardedApiClientTest extends TestCase
         self::assertArrayNotHasKey('json', $seenOptions);
     }
 
-    public function testAPatientRequestCarriesItsOwnTimeouts(): void
+    public function testAnOrdinaryRequestKeepsItsBudget(): void
     {
         $seenOptions = [];
         $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$seenOptions) {
@@ -128,10 +129,87 @@ final class GuardedApiClientTest extends TestCase
             return new MockResponse('{}');
         });
 
-        $this->client($http)->send(ApiRequestModel::get('https://api.example.test/x')->waitingUpTo(25.0));
+        $this->client($http)->send(ApiRequestModel::get('https://api.example.test/x')->waitingUpTo(30.0));
 
-        self::assertSame(25.0, $seenOptions['timeout']);
-        self::assertSame(50.0, $seenOptions['max_duration']);
+        self::assertSame(30.0, $seenOptions['timeout']);
+        self::assertSame(60.0, $seenOptions['max_duration']);
+    }
+
+    public function testATransferBudgetSetsBothTimeouts(): void
+    {
+        $seenOptions = [];
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$seenOptions) {
+            $seenOptions = $options;
+
+            return new MockResponse('{}');
+        });
+
+        $this->client($http)->send(ApiRequestModel::post('https://api.example.test/x')->transferringUpTo(180.0));
+
+        self::assertSame(180.0, $seenOptions['timeout']);
+        self::assertSame(180.0, $seenOptions['max_duration']);
+    }
+
+    public function testASecondAttemptSendsTheWholeBodyAgain(): void
+    {
+        $upload = TemporaryUpload::ofSize(1024 * 1024);
+        $sentLengths = [];
+        $http = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$sentLengths): MockResponse {
+                $sentLengths[isset($options['proxy']) ? 'proxied' : 'direct'] = self::countBodyBytes($options['body']);
+
+                return isset($options['proxy'])
+                    ? new MockResponse('', ['error' => 'connection refused', 'request_size' => 0])
+                    : new MockResponse('{}');
+            },
+        );
+        $proxy = new ProxyConfigModel(ProxyType::Socks5, 'proxy.example.test', 1080, null, null, true);
+        $request = ApiRequestModel::postStreamedForm('https://api.example.test/x', $upload->buildForm('A cat'));
+
+        try {
+            $this->client($http, $proxy)->send($request);
+        } finally {
+            $upload->remove();
+        }
+
+        $announced = (int) $request->headers['Content-Length'];
+        self::assertSame(['proxied' => $announced, 'direct' => $announced], $sentLengths);
+    }
+
+    public function testAStreamedFileStaysOutOfMemory(): void
+    {
+        $upload = TemporaryUpload::ofSize(50 * 1024 * 1024);
+        $sentLength = 0;
+        $http = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$sentLength): MockResponse {
+                $sentLength = self::countBodyBytes($options['body']);
+
+                return new MockResponse('{}');
+            },
+        );
+        $form = $upload->buildForm('A cat');
+        memory_reset_peak_usage();
+        $before = memory_get_peak_usage();
+
+        try {
+            $this->client($http)->send(ApiRequestModel::postStreamedForm('https://api.example.test/x', $form));
+        } finally {
+            $upload->remove();
+        }
+
+        self::assertLessThan(5 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertGreaterThan(50 * 1024 * 1024, $sentLength);
+    }
+
+    private static function countBodyBytes(mixed $body): int
+    {
+        self::assertInstanceOf(\Closure::class, $body);
+        $count = 0;
+        while (\is_string($chunk = $body(16372)) && '' !== $chunk) {
+            $count += \strlen($chunk);
+        }
+
+        return $count;
     }
 
     public function testABytesRequestSendsItsBodyAndNoJson(): void

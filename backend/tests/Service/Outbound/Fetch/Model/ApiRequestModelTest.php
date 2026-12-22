@@ -6,6 +6,7 @@ namespace App\Tests\Service\Outbound\Fetch\Model;
 
 use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Outbound\Fetch\Model\RepeatSafety;
+use App\Service\Outbound\Fetch\Pass\StreamedBody;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
@@ -131,15 +132,19 @@ final class ApiRequestModelTest extends TestCase
         self::assertSame(['Content-Type' => 'image/png', 'Authorization' => 'Bearer jwt'], $authorized->headers);
     }
 
-    public function testAFormRequestCarriesItsBoundary(): void
+    public function testAStreamedFormAnnouncesItsBoundaryAndItsLength(): void
     {
         $form = new FormDataPart(['description' => 'A cat']);
 
-        $request = ApiRequestModel::postForm('https://api.example.test/x', $form, ['Accept' => 'application/json']);
+        $request = ApiRequestModel::postStreamedForm('https://api.example.test/x', $form);
 
-        self::assertStringStartsWith('multipart/form-data; boundary=', $request->headers['Content-Type']);
-        self::assertSame('application/json', $request->headers['Accept']);
+        self::assertInstanceOf(StreamedBody::class, $request->body);
+        $sent = implode('', iterator_to_array($request->body->openBody(), false));
         self::assertSame('POST', $request->method);
-        self::assertStringContainsString('A cat', (string) $request->body);
+        self::assertStringContainsString('A cat', $sent);
+        self::assertSame((string) \strlen($sent), $request->headers['Content-Length']);
+        self::assertStringStartsWith('multipart/form-data; boundary=', $request->headers['Content-Type']);
+        $boundary = substr($request->headers['Content-Type'], \strlen('multipart/form-data; boundary='));
+        self::assertStringStartsWith('--' . $boundary . "\r\n", $sent);
     }
 }
