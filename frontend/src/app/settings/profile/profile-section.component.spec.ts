@@ -237,17 +237,13 @@ describe('ProfileSectionComponent', () => {
     request.flush(profileState({ connectionId: 7 }));
   });
 
-  it('names an unnamed connection by its host and model', () => {
+  it('names an unnamed connection by its provider and model', () => {
     const fixture = mount();
     const options = Array.from(
       byTestId(fixture, 'profile-connection')!.querySelector('select')!.options,
     ).map((option) => option.textContent?.trim());
 
-    expect(options).toEqual([
-      'The model in use',
-      'Home LLM · qwen3-14b',
-      'api.openai.com · gpt-4o',
-    ]);
+    expect(options).toEqual(['The model in use', 'Home LLM · qwen3-14b', 'OpenAI · gpt-4o']);
   });
 
   it('shows a chosen connection that can no longer build profiles as chosen, but not on offer', () => {
