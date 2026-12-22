@@ -1,391 +1,68 @@
 <app-settings-stack>
   <app-settings-group
     icon="smart_toy"
-    [title]="'settings.ai.provider.title' | transloco"
-    [caption]="'settings.ai.provider.caption' | transloco"
+    [title]="'settings.ai.page.title' | transloco"
+    [caption]="'settings.ai.page.caption' | transloco"
   >
-    @if (activeReady() && !managing() && activeConfig(); as active) {
-      <div class="conn provider-summary">
-        <span class="conn-dot"><app-icon name="check_circle" size="sm" /></span>
-        <div class="conn-who">
-          <span class="label">{{ label(active) }}</span>
-          <span class="model">
-            {{ active.model }} · {{ 'settings.ai.provider.connected' | transloco }}
+    @if (loadFailure(); as message) {
+      <app-error-banner [message]="message" />
+    }
+
+    @if (ai.loaded()) {
+      @if (!guideIsOpen()) {
+        <app-ai-status (connect)="connect()" (finish)="finish($event)" />
+      }
+
+      <!-- Always rendered, so a screen reader hears its text arrive. -->
+      <div class="added" role="status">
+        @if (!guideIsOpen() && added(); as config) {
+          <span #banner class="added-text" tabindex="-1">{{
+            'settings.ai.added.text'
+              | transloco: { model: config.model, current: ai.activeConfig()?.model }
+          }}</span>
+          <span class="added-acts">
+            <app-button
+              class="switch"
+              variant="primary"
+              [disabled]="ai.busy()"
+              (click)="ai.activate(config.id)"
+            >
+              {{ 'settings.ai.added.switch' | transloco }}
+            </app-button>
+            <app-button class="keep" (click)="keep()">
+              {{ 'settings.ai.added.keep' | transloco }}
+            </app-button>
           </span>
-        </div>
-        <app-button class="manage" (click)="manage()">
-          {{ 'settings.ai.provider.manage' | transloco }}
-        </app-button>
-      </div>
-    } @else {
-      <div class="conn-list">
-        @if (ai.configs().length) {
-          <ul class="configs">
-            @for (config of ai.configs(); track config.id) {
-              <li #configRow class="config-row" [class.is-active]="config.active">
-                <app-disclosure
-                  appearance="drill-in"
-                  [startOpen]="opensByItself(config)"
-                  (opened)="offerModels(config)"
-                >
-                  <div summary class="summary-line">
-                    <span class="label">{{ label(config) }}</span>
-                    @if (config.active) {
-                      <span class="badge">{{ 'settings.ai.configs.active' | transloco }}</span>
-                    }
-                    @if (config.model) {
-                      <span class="model"
-                        >{{ 'settings.ai.model' | transloco }}: {{ config.model }}</span
-                      >
-                    } @else {
-                      <span class="badge is-missing">{{
-                        'settings.ai.configs.noModel' | transloco
-                      }}</span>
-                    }
-                  </div>
-
-                  <div class="config-body">
-                    <span class="hint">{{
-                      (config.apiKeyHint ? 'settings.ai.storedKey' : 'settings.ai.noStoredKey')
-                        | transloco: { hint: config.apiKeyHint }
-                    }}</span>
-
-                    @if (renamingId() === config.id) {
-                      <app-field [label]="'settings.ai.configs.namePlaceholder' | transloco">
-                        <input
-                          type="text"
-                          autocomplete="off"
-                          [value]="renameText()"
-                          (input)="renameText.set(value($event))"
-                        />
-                      </app-field>
-                      <div class="acts">
-                        <app-button
-                          variant="primary"
-                          class="rename-save"
-                          [disabled]="ai.busy()"
-                          (click)="confirmRename(config.id)"
-                        >
-                          {{ 'settings.ai.configs.renameSave' | transloco }}
-                        </app-button>
-                        <app-button class="rename-cancel" (click)="cancelRename()">
-                          {{ 'common.cancel' | transloco }}
-                        </app-button>
-                      </div>
-                    } @else if (!config.model) {
-                      <p class="finish-setup">
-                        {{ 'settings.ai.configs.finishSetup' | transloco }}
-                      </p>
-                    } @else {
-                      @if (offersAnyToggle(config)) {
-                        <div class="reasoning-toggle">
-                          @if (offersTuning(config, 'suppressReasoning')) {
-                            <span class="reasoning-toggle-row">
-                              <label class="reasoning-check">
-                                <input
-                                  type="checkbox"
-                                  [checked]="config.suppressReasoning"
-                                  [disabled]="ai.busy()"
-                                  (change)="toggleReasoning(config, $event)"
-                                />
-                                <span>{{ 'settings.ai.configs.reasoning' | transloco }}</span>
-                              </label>
-                              <app-info-tip
-                                [text]="'settings.ai.info.reasoning' | transloco"
-                                [label]="'settings.ai.configs.reasoning' | transloco"
-                              />
-                            </span>
-                            @if (config.suppressReasoning && config.suppressionRefused) {
-                              <span class="hint">{{
-                                'settings.ai.configs.reasoningRefused' | transloco
-                              }}</span>
-                            }
-                          }
-                          @if (offersTuning(config, 'slowModel')) {
-                            <span class="reasoning-toggle-row">
-                              <label class="reasoning-check">
-                                <input
-                                  type="checkbox"
-                                  [checked]="config.slowModel"
-                                  [disabled]="ai.busy()"
-                                  (change)="toggleSlowModel(config, $event)"
-                                />
-                                <span>{{ 'settings.ai.configs.slowModel' | transloco }}</span>
-                              </label>
-                              <app-info-tip
-                                [text]="'settings.ai.info.slowModel' | transloco"
-                                [label]="'settings.ai.configs.slowModel' | transloco"
-                              />
-                            </span>
-                          }
-                          @if (offersTuning(config, 'maxBatchSize')) {
-                            <span class="reasoning-toggle-row">
-                              <label class="batch-cap-label">
-                                <span>{{ 'settings.ai.configs.maxBatchSize' | transloco }}</span>
-                                <input
-                                  type="number"
-                                  min="5"
-                                  max="200"
-                                  class="batch-cap-input"
-                                  [placeholder]="defaultMaxBatchSize()"
-                                  [value]="config.maxBatchSize ?? ''"
-                                  [disabled]="ai.busy()"
-                                  (change)="setMaxBatchSize(config, $event)"
-                                />
-                              </label>
-                              <app-info-tip
-                                [text]="
-                                  'settings.ai.info.maxBatchSize'
-                                    | transloco: { default: ai.defaultMaxBatchSize() }
-                                "
-                                [label]="'settings.ai.configs.maxBatchSize' | transloco"
-                              />
-                            </span>
-                          }
-                        </div>
-                      }
-                      @if (offersTuning(config, 'batchConcurrency')) {
-                        <app-field
-                          [label]="'settings.ai.configs.batchConcurrency' | transloco"
-                          [info]="'settings.ai.info.batchConcurrency' | transloco"
-                        >
-                          <select
-                            [disabled]="ai.busy()"
-                            (change)="setBatchConcurrency(config, $event)"
-                          >
-                            @for (option of concurrencyOptions; track option) {
-                              <option
-                                [value]="option"
-                                [selected]="config.batchConcurrency === option"
-                              >
-                                {{ option }}
-                              </option>
-                            }
-                          </select>
-                        </app-field>
-                        @if (ai.savedConcurrencyId() === config.id) {
-                          <span class="saved">{{ 'settings.ai.configs.saved' | transloco }}</span>
-                        }
-                      }
-                    }
-
-                    @if (showsPicker(config)) {
-                      <div class="model-picker">
-                        <div class="model-kind">
-                          <app-segmented-choice
-                            [options]="modelKinds"
-                            [selected]="modelKind()"
-                            [disabledOptions]="unofferedKinds()"
-                            [describedBy]="noneOfferedIds(config.id)"
-                            ariaLabelKey="settings.ai.modelKind.label"
-                            labelPrefix="settings.ai.modelKind."
-                            (pick)="modelKind.set($event)"
-                          />
-                          @for (kind of unofferedKinds(); track kind) {
-                            <p class="hint" [id]="noneOfferedId(config.id, kind)">
-                              {{ 'settings.ai.modelKind.noneOffered.' + kind | transloco }}
-                            </p>
-                          }
-                          @if (modelKind() === 'scoring') {
-                            <p class="hint scoring-hint">
-                              <span>{{ 'settings.ai.modelKind.scoringHint' | transloco }}</span>
-                              @for (family of offeredScoringFamilies(); track family) {
-                                @let familyHint =
-                                  'settings.ai.modelFamilyHint.' + family | transloco;
-                                <span>{{ ' ' + familyHint }}</span>
-                              }
-                            </p>
-                          }
-                        </div>
-                        <app-field
-                          [label]="'settings.ai.model' | transloco"
-                          [info]="'settings.ai.info.modelPicker' | transloco"
-                          [hint]="chosenModelHint()"
-                        >
-                          <app-searchable-select
-                            [inputId]="'ai-model-' + config.id"
-                            [options]="modelOptions()"
-                            [placeholder]="'settings.ai.modelPlaceholder' | transloco"
-                            [value]="chosenModel()"
-                            (valueChange)="chosenModel.set($event)"
-                          />
-                        </app-field>
-                        <app-button
-                          variant="primary"
-                          class="save-model"
-                          [disabled]="!chosenModel() || ai.busy()"
-                          (click)="saveModel(config.id)"
-                        >
-                          {{ 'settings.ai.saveModel' | transloco }}
-                        </app-button>
-                      </div>
-                    }
-
-                    @if (renamingId() !== config.id) {
-                      <div class="acts">
-                        @if (config.model) {
-                          <app-button
-                            class="activate"
-                            [disabled]="config.active || ai.busy()"
-                            (click)="ai.activate(config.id)"
-                          >
-                            {{ 'settings.ai.configs.activate' | transloco }}
-                          </app-button>
-                          <app-button
-                            class="change-model"
-                            [disabled]="ai.busy()"
-                            (click)="ai.loadModels(config.id)"
-                          >
-                            {{ 'settings.ai.configs.changeModel' | transloco }}
-                          </app-button>
-                        } @else if (!showsPicker(config)) {
-                          <app-button
-                            variant="primary"
-                            class="change-model"
-                            [loading]="ai.busy()"
-                            (click)="ai.loadModels(config.id)"
-                          >
-                            {{ 'settings.ai.configs.chooseModel' | transloco }}
-                          </app-button>
-                        }
-                        <app-button
-                          class="duplicate"
-                          [disabled]="ai.busy()"
-                          (click)="ai.duplicate(config.id)"
-                        >
-                          {{ 'settings.ai.configs.duplicate' | transloco }}
-                        </app-button>
-                        <app-button class="rename" (click)="startRename(config)">
-                          {{ 'settings.ai.configs.rename' | transloco }}
-                        </app-button>
-                        <app-button
-                          variant="danger"
-                          class="delete"
-                          [disabled]="ai.busy()"
-                          (click)="confirmDelete(config)"
-                        >
-                          {{ 'settings.ai.configs.delete' | transloco }}
-                        </app-button>
-                      </div>
-                      <div class="acts-info">
-                        <app-info-tip
-                          [text]="'settings.ai.info.rowActions' | transloco"
-                          [label]="'settings.ai.info.actionsLabel' | transloco"
-                        />
-                      </div>
-                    }
-
-                    @if (rowFailure(config.id); as message) {
-                      <app-error-banner [message]="message" />
-                    }
-                  </div>
-                </app-disclosure>
-              </li>
-            }
-          </ul>
-        }
-
-        @if (listFailure(); as message) {
-          <app-error-banner [message]="message" />
         }
       </div>
 
-      <app-disclosure appearance="drill-in" [label]="'settings.ai.addTitle' | transloco">
-        <div class="add-group">
-          <p class="hint add-intro">{{ 'settings.ai.addIntro' | transloco }}</p>
-
-          <app-field
-            [label]="'settings.ai.configs.namePlaceholder' | transloco"
-            [info]="'settings.ai.info.name' | transloco"
-          >
-            <input
-              type="text"
-              autocomplete="off"
-              [value]="newName()"
-              (input)="newName.set(value($event))"
-            />
-          </app-field>
-
-          <app-field
-            [label]="'settings.ai.baseUrl' | transloco"
-            [hint]="'settings.ai.baseUrlHint' | transloco"
-            [info]="'settings.ai.info.baseUrl' | transloco"
-          >
-            <input
-              type="url"
-              autocomplete="off"
-              placeholder="https://api.openai.com/v1"
-              [value]="newBaseUrl()"
-              (input)="newBaseUrl.set(value($event))"
-            />
-          </app-field>
-
-          <app-field
-            [label]="'settings.ai.apiKey' | transloco"
-            [hint]="'settings.ai.apiKeyHint' | transloco"
-            [info]="'settings.ai.info.apiKey' | transloco"
-          >
-            <app-password-input>
-              <input
-                type="password"
-                autocomplete="off"
-                [value]="newApiKey()"
-                (input)="newApiKey.set(value($event))"
-              />
-            </app-password-input>
-          </app-field>
-
-          <app-button
-            variant="primary"
-            class="add-config"
-            [loading]="ai.busy()"
-            [disabled]="!canAdd()"
-            (click)="add()"
-          >
-            {{ 'settings.ai.configs.add' | transloco }}
-          </app-button>
-
-          @if (addFailure(); as message) {
-            <app-error-banner [message]="message" />
-          }
-        </div>
-      </app-disclosure>
-
-      <app-disclosure appearance="drill-in" [label]="'settings.ai.guide.title' | transloco">
-        <div class="guide">
-          <p class="guide-intro">{{ 'settings.ai.guide.intro' | transloco }}</p>
-
-          <h3>{{ 'settings.ai.guide.connectionTitle' | transloco }}</h3>
-          <ol>
-            <li>{{ 'settings.ai.guide.connectionStep1' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.connectionStep2' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.connectionStep3' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.connectionStep4' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.connectionStep5' | transloco }}</li>
-          </ol>
-
-          <h3>{{ 'settings.ai.guide.scoringTitle' | transloco }}</h3>
-          <ol class="guide-scoring">
-            <li>{{ 'settings.ai.guide.scoringStep1' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.scoringStep2' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.scoringStep3' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.scoringStep4' | transloco }}</li>
-            <li>{{ 'settings.ai.guide.scoringStep5' | transloco }}</li>
-          </ol>
-        </div>
-      </app-disclosure>
-
-      @if (activeReady()) {
-        <div class="manager-foot">
-          <app-button class="manage-done" (click)="managing.set(false)">
-            {{ 'settings.ai.provider.done' | transloco }}
-          </app-button>
-        </div>
+      @if (guideIsOpen()) {
+        <app-ai-setup-guide
+          [connection]="unfinished()"
+          (connected)="chooseModel($event)"
+          (finished)="closeGuide($event)"
+          (dismiss)="leaveGuide()"
+        />
+      } @else {
+        @for (provider of providers(); track provider.key) {
+          <app-ai-provider-block
+            [provider]="provider"
+            (finish)="finish($event)"
+            (added)="announceAdded($event)"
+          />
+        }
+        @if (providers().length) {
+          <div class="foot">
+            <app-button [disabled]="ai.busy()" (click)="connect()">
+              {{ 'settings.ai.page.connectAnother' | transloco }}
+            </app-button>
+          </div>
+        }
       }
     }
   </app-settings-group>
 
-  @if (activeReady()) {
+  @if (ai.activeReady()) {
     <app-settings-group
       icon="monitoring"
       [title]="'settings.ai.diagnostics.title' | transloco"
@@ -404,6 +81,12 @@
       >
         <app-recommendation-debug-log />
       </app-disclosure>
+    </app-settings-group>
+  }
+
+  @if (ai.loaded()) {
+    <app-settings-group headless>
+      <app-ai-explanation />
     </app-settings-group>
   }
 </app-settings-stack>

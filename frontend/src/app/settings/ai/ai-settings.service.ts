@@ -274,12 +274,6 @@ export class AiSettingsService {
     );
   }
 
-  duplicate(id: number): void {
-    this.run({ action: 'row', configId: id }, this.postDuplicate(id), (config) =>
-      this.upsert(config),
-    );
-  }
-
   remove(id: number): void {
     this.run(
       { action: 'row', configId: id },

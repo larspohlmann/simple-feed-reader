@@ -1,12 +1,9 @@
+@use '../../theme/explanation';
+
 :host {
-  display: flex;
-  flex-direction: column;
+  @include explanation.text;
+
   gap: var(--space-3);
-  max-width: 65ch;
-  padding: var(--panel-inset-y) var(--panel-inset-x);
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-normal);
 }
 
 p,
@@ -42,10 +39,7 @@ ul {
 }
 
 .subheading {
-  margin: var(--space-2) 0 calc(-1 * var(--space-2));
-  color: var(--text-primary);
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  @include explanation.subheading;
 }
 
 .home-screen {

@@ -1,3 +1,4 @@
+@use '../../../theme/glass-rim';
 @use '../../../theme/icon-lead';
 
 :host {
@@ -35,8 +36,8 @@ li:first-child::after {
 
 .disc {
   @include icon-lead.self-sized(var(--icon-lg));
+  @include glass-rim.filled(var(--surface-1));
 
-  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -53,8 +54,9 @@ li:first-child::after {
 }
 
 .is-current .disc {
-  border-color: var(--accent);
-  background: var(--accent);
+  --rim-base: var(--accent);
+  --rim-fill: var(--accent);
+
   color: var(--on-accent);
 }
 
@@ -63,8 +65,8 @@ li:first-child::after {
 }
 
 .is-done .disc {
-  border-color: transparent;
-  background: var(--bg-success);
+  --rim-base: transparent;
+  --rim-fill: var(--bg-success);
 }
 
 .body {

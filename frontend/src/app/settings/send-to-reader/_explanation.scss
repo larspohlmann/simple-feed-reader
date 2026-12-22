@@ -1,13 +1,10 @@
+@use '../../theme/explanation';
+
 .explanation {
-  display: flex;
-  flex-direction: column;
+  @include explanation.text;
+
   gap: var(--space-1);
-  max-width: 65ch;
   margin: 0;
-  padding: var(--panel-inset-y) var(--panel-inset-x);
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-normal);
 }
 
 dt {

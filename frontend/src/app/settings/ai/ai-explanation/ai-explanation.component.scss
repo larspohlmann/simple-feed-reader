@@ -1,0 +1,23 @@
+@use '../../../theme/explanation';
+
+:host {
+  @include explanation.text;
+
+  gap: var(--space-3);
+}
+
+p {
+  margin: 0;
+}
+
+h3 {
+  @include explanation.subheading;
+}
+
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}

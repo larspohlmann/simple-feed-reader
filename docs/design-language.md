@@ -1342,8 +1342,8 @@ instead, so a settings row no longer grows a full-width block when a tip opens.
 
 ```html
 <app-info-tip
-  [text]="'settings.ai.info.rowActions' | transloco"
-  [label]="'settings.ai.info.actionsLabel' | transloco"
+  [text]="'settings.ai.tuning.info.reasoning' | transloco"
+  [label]="'settings.ai.tuning.reasoning' | transloco"
 />
 ```
 
@@ -1517,7 +1517,7 @@ disclosures.
 | `headless` | `boolean` | `false` — omits the whole header |
 
 A `headless` group omits the whole header: the panel then continues the titled group above it
-(Settings › Offline puts its explanation in a headless group below its titled controls group).
+(Settings › Offline and Settings › AI put their explanation in a headless group below their controls).
 A titled group always renders its header, even while its translated title is still empty.
 
 ```html

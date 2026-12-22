@@ -1,0 +1,59 @@
+@let current = setup();
+<div #row class="status" [class]="'is-' + current.state" role="status" tabindex="-1">
+  <span class="mark"><app-icon [name]="icon()" size="sm" /></span>
+  <div class="words">
+    @switch (current.state) {
+      @case ('missing') {
+        <p class="title">{{ 'settings.ai.status.offTitle' | transloco }}</p>
+        <p class="text">{{ 'settings.ai.status.offText' | transloco }}</p>
+        <ol>
+          <li>{{ 'settings.ai.status.offStep1' | transloco }}</li>
+          <li>{{ 'settings.ai.status.offStep2' | transloco }}</li>
+        </ol>
+      }
+      @case ('modelless') {
+        <p class="title">{{ 'settings.ai.status.notReadyTitle' | transloco }}</p>
+        <p class="text">
+          {{
+            'settings.ai.status.notReadyText'
+              | transloco: { provider: providerLabel(current.connection.baseUrl) }
+          }}
+        </p>
+      }
+      @case ('inactive') {
+        <p class="title">{{ 'settings.ai.status.noneTitle' | transloco }}</p>
+        <p class="text">{{ 'settings.ai.status.noneText' | transloco }}</p>
+      }
+      @case ('ready') {
+        <p class="title">{{ 'settings.ai.status.onTitle' | transloco }}</p>
+        <p class="text">
+          @if (modelInUse(); as config) {
+            {{
+              'settings.ai.status.onText'
+                | transloco: { model: config.model, provider: providerLabel(config.baseUrl) }
+            }}
+          }
+          @if (offersSwitch()) {
+            {{ 'settings.ai.status.switchHint' | transloco }}
+          }
+        </p>
+      }
+    }
+  </div>
+  @switch (current.state) {
+    @case ('missing') {
+      <app-button variant="primary" (click)="connect.emit()">
+        {{ 'settings.ai.status.connect' | transloco }}
+      </app-button>
+    }
+    @case ('modelless') {
+      <app-button
+        variant="primary"
+        [disabled]="ai.busy()"
+        (click)="finish.emit(current.connection.id)"
+      >
+        {{ 'settings.ai.status.chooseModel' | transloco }}
+      </app-button>
+    }
+  }
+</div>

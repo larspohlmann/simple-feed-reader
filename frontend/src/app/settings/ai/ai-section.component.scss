@@ -1,8 +1,4 @@
-@use '../../theme/icon-lead';
-
-/* Layout glue only. Grouped chrome now lives in `app-settings-group` and
-   `app-disclosure` (drill-in). What stays here is the ruled connection-row
-   list and the internals of one row, not a primitive's job. */
+@use '../../theme/notice-row';
 
 /* This host is a flex item of `settings-shell`'s column, whose `min-width:
    auto` default refuses to shrink below content width. Without this, a wide
@@ -12,250 +8,40 @@
   min-width: 0;
 }
 
-app-field {
+app-error-banner {
   display: block;
-  width: 100%;
-}
-
-app-searchable-select {
-  display: block;
-}
-
-.conn {
-  @include icon-lead.first-line('> .conn-dot', '> .conn-who');
-
-  display: flex;
-  gap: var(--space-3);
   padding: var(--panel-inset-y) var(--panel-inset-x);
 }
 
-.conn-dot {
-  @include icon-lead.padded-slot(var(--icon-sm), var(--space-2));
+.added:not(:empty) {
+  @include notice-row.row;
 
-  border-radius: var(--radius-pill);
+  padding: var(--space-3) var(--panel-inset-x);
   background: var(--bg-success);
-  color: var(--success);
 }
 
-.conn-who {
-  flex: 1;
-  min-width: 0;
-}
+.added-text {
+  @include notice-row.message;
 
-.conn-who > * {
-  display: block;
-}
-
-.conn-who .model {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-.manage {
-  flex: none;
-}
-
-.configs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-}
-
-.config-row {
+  overflow-wrap: anywhere;
   scroll-margin-top: var(--bar-h);
 }
 
-.config-row.is-active {
-  background: var(--accent-soft);
+.added-acts {
+  @include notice-row.controls;
 }
 
-/* Inset hairlines turn the stacked drill-in rows into one ruled list: between
-   connection rows, and between the list and the add/guide sections below it. */
-.config-row + .config-row,
-.conn-list:not(:empty) + app-disclosure,
-app-disclosure + app-disclosure,
-.manager-foot {
+.foot {
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+}
+
+app-ai-status + .added:not(:empty),
+app-ai-provider-block,
+.foot,
+app-disclosure + app-disclosure {
   border-top: 1px solid var(--border);
 }
 
 app-disclosure {
   display: block;
-}
-
-.manager-foot {
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--space-3) var(--space-5);
-}
-
-.summary-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.config-body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: 0 var(--space-5) var(--space-5);
-}
-
-.label {
-  font-weight: 600;
-}
-
-.hint,
-.model {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-.badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
-  background: var(--bg-success);
-  color: var(--success);
-  font-size: var(--fs-sm);
-}
-
-.badge.is-missing {
-  background: var(--bg-warning);
-  color: var(--warning);
-}
-
-.finish-setup {
-  margin: 0;
-}
-
-.acts {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* The tip contributes no box of its own, so this row holds the trigger on its
-   own line under the action bar. */
-.acts-info {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.reasoning-toggle {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.reasoning-toggle-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.reasoning-check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-}
-
-.batch-cap-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-/* A three-digit ceiling doesn't need the full row width. Fixed width, since
-   the box is border-box: `--space-3` padding each side plus the stepper come
-   out of it. 6ch buys the three digits plus the stepper. */
-.batch-cap-input {
-  width: calc(6ch + 2 * var(--space-3));
-}
-
-.saved {
-  font-size: var(--fs-sm);
-  color: var(--success);
-}
-
-.model-picker {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  width: 100%;
-}
-
-.model-kind {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.model-kind .hint {
-  margin: 0;
-}
-
-.add-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  align-items: flex-start;
-  padding: 0 var(--space-5) var(--space-5);
-}
-
-.add-intro {
-  margin: 0;
-}
-
-.guide {
-  padding: 0 var(--space-5) var(--space-5);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-normal);
-  color: var(--text-secondary);
-}
-
-.guide-intro {
-  margin: 0 0 var(--space-5);
-  color: var(--text-muted);
-}
-
-/* Each walkthrough opens with an uppercase eyebrow over a hairline so the two
-   lists read as separate sections rather than one continuous block. */
-.guide h3 {
-  margin: var(--space-5) 0 var(--space-3);
-  padding-bottom: var(--space-1);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-primary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.guide h3:first-of-type {
-  margin-top: 0;
-}
-
-.guide ol {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  padding-left: var(--space-5);
-}
-
-.guide li {
-  padding-left: var(--space-1);
-}
-
-.guide li::marker {
-  color: var(--accent);
-  font-weight: 600;
 }
