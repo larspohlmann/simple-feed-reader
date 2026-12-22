@@ -130,7 +130,6 @@ const MASTODON_PAGE: NotificationsPageDto = {
 
 const UNREAD_TOTALS = {
   allItems: 41,
-  forYou: 0,
   tags: [],
   networks: [{ network: 'bluesky', unreadCount: 51, profilesUnreadCount: 0 }],
   groups: { tags: 0, feeds: 0 },
@@ -146,7 +145,6 @@ async function stubNotifications(page: Page, unseen = UNSEEN) {
     likedCount: 0,
     viewedCount: 0,
     unreadTotals: UNREAD_TOTALS,
-    notifications: shown(),
   });
 
   await stubOneFeedReader(page, 'Fixture feed');
@@ -170,6 +168,9 @@ async function stubNotifications(page: Page, unseen = UNSEEN) {
         })),
       },
     }),
+  );
+  await page.route('**/api/me/notifications/count', (route) =>
+    route.fulfill({ json: { networks: shown() } }),
   );
   await page.route(/\/api\/me\/notifications(?:[?#]|$)/, (route) => {
     const network = new URL(route.request().url()).searchParams.get('network');
@@ -220,6 +221,20 @@ test('the network head carries a bell with the unseen count', async ({ page }) =
   const countBox = await box(bluesky.locator('.section-rest .section-count'));
   expect(bellBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width);
   expect(bellBox.x + bellBox.width).toBeLessThanOrEqual(countBox.x);
+});
+
+test('a failing notification count leaves the feeds and the other badges', async ({ page }) => {
+  await stubNotifications(page);
+  await page.route('**/api/me/notifications/count', (route) => route.fulfill({ status: 500 }));
+  const failedCount = page.waitForResponse('**/api/me/notifications/count');
+  await openReader(page);
+  await failedCount;
+
+  const bluesky = networkCard(page, 'bluesky');
+  await expect(bluesky.getByTestId('sidebar-social-bluesky')).toBeVisible();
+  await expect(bluesky.locator('.section-rest .section-count')).toHaveText('51');
+  await expect(bluesky.locator('app-sidebar-notifications-bell a')).toBeVisible();
+  await expect(bluesky.locator('app-sidebar-notifications-bell .badge')).toHaveCount(0);
 });
 
 test('the list shows the grouped notifications', async ({ page }) => {

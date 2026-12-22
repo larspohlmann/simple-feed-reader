@@ -12,7 +12,12 @@ import {
   stubAccountTheme,
   ThemeName,
 } from './support/first-line';
-import { savedSearchWire, stubOneFeedReader, subscriptionsJson } from './support/reader';
+import {
+  savedSearchWire,
+  stubFeatureCounts,
+  stubOneFeedReader,
+  subscriptionsJson,
+} from './support/reader';
 
 /**
  * #2558: a sidebar row's left inset and its icon-to-name gap are both `(row height − 1cap) / 2`,
@@ -344,7 +349,6 @@ async function openBusyNetwork(page: Page, theme: ThemeName, style: SidebarStyle
   await stubOneFeedReader(page, 'Fixture feed');
   const subscriptions = subscriptionsJson(BUSY_NETWORK, {
     socialAccounts: SOCIAL_ACCOUNTS,
-    notifications: [{ network: 'mastodon', unseenCount: 3 }],
     unreadTotals: {
       ...subscriptionsJson(BUSY_NETWORK).unreadTotals,
       networks: [{ network: 'mastodon', unreadCount: 2477, profilesUnreadCount: 0 }],
@@ -353,6 +357,7 @@ async function openBusyNetwork(page: Page, theme: ThemeName, style: SidebarStyle
   await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) =>
     route.fulfill({ json: subscriptions }),
   );
+  await stubFeatureCounts(page, { notifications: [{ network: 'mastodon', unseenCount: 3 }] });
   await stubAccountTheme(page, theme, style);
   await presetLocalStorage(page, { 'sfr.theme': 'dark', 'sfr.layout': 'magazine' });
   await page.goto('/');

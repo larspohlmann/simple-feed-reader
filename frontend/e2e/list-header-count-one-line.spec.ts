@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { STUB_PROFILE, stubAuthToken } from './support/auth';
 import { aSubscription } from '../src/testing/subscription-testing';
-import { entryWire, subscriptionsJson } from './support/reader';
+import { entryWire, stubFeatureCounts, subscriptionsJson } from './support/reader';
 
 /**
  * The list heading carries a count pill beside the list's name (#709). The bar
@@ -98,6 +98,7 @@ async function stubReader(page: Page): Promise<void> {
     }
     return json({});
   });
+  await stubFeatureCounts(page);
 }
 
 /** The heading bar's height for one feed, once its name and count are on screen.

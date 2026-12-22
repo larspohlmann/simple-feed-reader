@@ -8,6 +8,7 @@ import {
   entryWire,
   savedSearchesJson,
   savedSearchWire,
+  stubFeatureCounts,
   subscriptionsJson,
 } from './support/reader';
 import { resolveColour } from './support/colour';
@@ -42,7 +43,6 @@ const SOCIAL_ACCOUNTS: SocialAccountRefDto[] = [
 
 const TOTALS = {
   socialAccounts: SOCIAL_ACCOUNTS,
-  notifications: [{ network: 'mastodon' as const, unseenCount: 3 }],
   unreadTotals: {
     ...subscriptionsJson(SUBSCRIPTIONS).unreadTotals,
     networks: [{ network: 'mastodon' as const, unreadCount: 1873, profilesUnreadCount: 0 }],
@@ -76,6 +76,7 @@ async function stubSidebar(page: Page, initialStyle: SidebarStyle): Promise<void
     (url) => url.pathname === '/api/subscriptions/counts',
     getOnly(() => countsJson(subscriptionsJson(SUBSCRIPTIONS, TOTALS))),
   );
+  await stubFeatureCounts(page, { notifications: [{ network: 'mastodon', unseenCount: 3 }] });
   await page.route(
     (url) => url.pathname === '/api/tags',
     getOnly(() => ({ tags: [NEWS] })),

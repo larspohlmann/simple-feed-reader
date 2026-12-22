@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { stubAuthToken } from './support/auth';
-import { subscriptionsJson } from './support/reader';
+import { stubFeatureCounts, subscriptionsJson } from './support/reader';
 
 // #561/#1034/#1771: with many tags defined, the last tag in the edit-feed
 // dialog must be reachable on a phone.
@@ -48,6 +48,7 @@ test('the last tag stays reachable when many tags are defined', async ({ page })
   await page.route('**/api/version**', readOnly({ version: 'dev' }));
   await page.route('**/api/recommendations/**', readOnly({ run: null }));
   await page.route('**/api/saved-searches**', readOnly({ savedSearches: [] }));
+  await stubFeatureCounts(page);
 
   await page.goto('/?subscription=1');
   await page.getByRole('button', { name: 'Edit feed' }).first().click();

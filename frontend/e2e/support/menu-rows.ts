@@ -2,7 +2,7 @@ import { expect, Locator, Page } from '@playwright/test';
 import { aSubscription } from '../../src/testing/subscription-testing';
 import { DESKTOP, PHONE, Surface } from './first-line';
 import { openArticle, SCORED_POST, stubArticle } from './icon-rows';
-import { subscriptionsJson } from './reader';
+import { stubFeatureCounts, subscriptionsJson } from './reader';
 
 const SOCIAL_ACCOUNTS = [
   {
@@ -19,9 +19,10 @@ export async function stubMenus(page: Page): Promise<void> {
   await stubArticle(page, { post: SCORED_POST });
   const body = subscriptionsJson(
     [aSubscription({ title: 'Fixture feed', unreadCount: 1, entryCount: 1 })],
-    { socialAccounts: SOCIAL_ACCOUNTS, notifications: [{ network: 'bluesky', unseenCount: 4 }] },
+    { socialAccounts: SOCIAL_ACCOUNTS },
   );
   await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) => route.fulfill({ json: body }));
+  await stubFeatureCounts(page, { notifications: [{ network: 'bluesky', unseenCount: 4 }] });
 }
 
 export async function openAccountMenu(page: Page): Promise<Locator> {
