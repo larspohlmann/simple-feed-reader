@@ -185,7 +185,7 @@
   --media-scrim-strong: rgb(0 0 0 / 80%);
   --photo-ink: rgb(20 20 20);
   --on-media-scrim: rgb(255 255 255 / 92%);
-  --on-photo-ink: rgb(255 255 255 / 92%);
+  --on-photo-ink: rgb(255 255 255 / 84%);
   --on-photo-accent: color-mix(in srgb, var(--accent) 45%, var(--on-photo-ink));
   --on-photo-focus-ring: 1px solid color-mix(in srgb, var(--on-photo-ink) 60%, transparent);
 
