@@ -1,15 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, InjectionToken, Signal, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, Signal, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { onIdentityChange } from '../../core/auth/session-identity';
 import { Problem, outcomeIsUnproven, parseProblem } from '../../core/problem';
 import { RestoreCounts, RestoreResult } from '../settings.models';
 import { SettingsApi } from '../settings-api';
 import { BackupArchive } from './backup-archive';
-import { CLIENT_CHECK_FAILED, restoreErrorProblem } from './backup-problem';
+import { CLIENT_CHECK_FAILED, clientCheckFailed, restoreErrorProblem } from './backup-problem';
 
 export type RestoreRunOutcome =
   | { kind: 'completed'; loaded: RestoreCounts }
-  | { kind: 'stopped'; problem: Problem; wiped: boolean };
+  | { kind: 'stopped'; problem: Problem; wiped: boolean }
+  /** The account signed out mid-run; nothing is left to report to. */
+  | { kind: 'abandoned' };
 
 /** The one problem type the backend raises from an already-wiped account
  *  (BackupLoadFailedException) -- see backup-section.component.ts. */
@@ -65,57 +68,132 @@ async function withRetry<T>(
   }
 }
 
-/** Drives one sequential restore run: `start` (never retried, pre-wipe),
- *  then every entry part with retry. Root singleton -- `reset()` must
- *  clear every field, or state survives a logout into the next run. */
+interface RestoreAttempt {
+  readonly archive: BackupArchive;
+  readonly total: number;
+  nextIndex: number;
+  counts: RestoreCounts;
+}
+
+/** Drives the account's one restore: `start` (never retried, pre-wipe), then every entry part
+ *  with retry. It outlives the page that began it, so what a page shows of it is read from here. */
 @Injectable({ providedIn: 'root' })
 export class BackupRestoreRun {
   private readonly api = inject(SettingsApi);
   private readonly wait = inject(RESTORE_WAIT);
 
+  private readonly runningSignal = signal(false);
   private readonly progressSignal = signal<{ done: number; total: number } | null>(null);
   private readonly canContinueSignal = signal(false);
+  private readonly outcomeSignal = signal<RestoreRunOutcome | null>(null);
+  private readonly failedAfterWipeSignal = signal(false);
+  readonly running: Signal<boolean> = this.runningSignal;
   readonly progress: Signal<{ done: number; total: number } | null> = this.progressSignal;
   readonly canContinue: Signal<boolean> = this.canContinueSignal;
+  readonly outcome: Signal<RestoreRunOutcome | null> = this.outcomeSignal;
+  /** The rows are gone and no restore has completed since. A refusal that cost the account
+   *  nothing must never set this, and only a completed run clears it. */
+  readonly failedAfterWipe: Signal<boolean> = this.failedAfterWipeSignal;
 
-  private archive: BackupArchive | null = null;
-  private nextIndex = 1;
-  private counts: RestoreCounts = zeroCounts();
+  /** An abandoned attempt keeps its own object, so it can neither send another part nor report
+   *  into the state of the one that replaced it. */
+  private attempt: RestoreAttempt | null = null;
+
+  constructor() {
+    onIdentityChange(() => this.abandon());
+    effect((onCleanup) => {
+      if (!this.running()) return;
+      const warn = (event: BeforeUnloadEvent): void => event.preventDefault();
+      window.addEventListener('beforeunload', warn);
+      onCleanup(() => window.removeEventListener('beforeunload', warn));
+    });
+  }
 
   async run(archive: BackupArchive): Promise<RestoreRunOutcome> {
-    this.archive = archive;
-    this.counts = zeroCounts();
-    this.canContinueSignal.set(false);
-    this.progressSignal.set({ done: 0, total: this.total });
-
-    const startFailure = await this.runStart(archive);
-    if (startFailure) return startFailure;
-
-    return this.runEntryParts(1);
+    this.requireIdle();
+    return this.drive(async () => {
+      const attempt = this.beginAttempt(archive);
+      return (await this.runStart(attempt)) ?? this.runEntryParts(attempt);
+    });
   }
 
   async continue(): Promise<RestoreRunOutcome> {
-    this.requireArchive();
-    this.canContinueSignal.set(false);
-    return this.runEntryParts(this.nextIndex);
+    this.requireIdle();
+    const attempt = this.attempt;
+    if (!attempt) {
+      throw new Error('BackupRestoreRun.continue() called with no run to continue.');
+    }
+    return this.drive(() => this.runEntryParts(attempt));
   }
 
   reset(): void {
-    this.archive = null;
-    this.nextIndex = 1;
-    this.counts = zeroCounts();
-    this.progressSignal.set(null);
-    this.canContinueSignal.set(false);
+    this.requireIdle();
+    this.clearAttempt();
   }
 
-  private async runStart(archive: BackupArchive): Promise<RestoreRunOutcome | null> {
+  private requireIdle(): void {
+    if (this.running()) {
+      throw new Error('A restore is already running.');
+    }
+  }
+
+  private abandon(): void {
+    this.runningSignal.set(false);
+    this.failedAfterWipeSignal.set(false);
+    this.clearAttempt();
+  }
+
+  private clearAttempt(): void {
+    this.attempt = null;
+    this.progressSignal.set(null);
+    this.canContinueSignal.set(false);
+    this.outcomeSignal.set(null);
+  }
+
+  private beginAttempt(archive: BackupArchive): RestoreAttempt {
+    const total = archive.entryPartCount + 1;
+    const attempt = { archive, total, nextIndex: 1, counts: zeroCounts() };
+    this.attempt = attempt;
+    this.progressSignal.set({ done: 0, total });
+    return attempt;
+  }
+
+  private async drive(action: () => Promise<RestoreRunOutcome>): Promise<RestoreRunOutcome> {
+    this.runningSignal.set(true);
+    this.canContinueSignal.set(false);
+    this.outcomeSignal.set(null);
+    const outcome = await this.settle(action);
+    if (outcome.kind !== 'abandoned') this.finish(outcome);
+    return outcome;
+  }
+
+  private async settle(action: () => Promise<RestoreRunOutcome>): Promise<RestoreRunOutcome> {
     try {
-      const foundation = await archive.foundation();
+      return await action();
+    } catch {
+      // Every expected failure is already an outcome, so a throw here is a bug: surface it
+      // rather than strand the page mid-restore.
+      const problem = clientCheckFailed('settings.backup.unexpectedError');
+      return { kind: 'stopped', problem, wiped: false };
+    }
+  }
+
+  private finish(outcome: RestoreRunOutcome): void {
+    this.runningSignal.set(false);
+    this.outcomeSignal.set(outcome);
+    if (outcome.kind === 'completed') this.failedAfterWipeSignal.set(false);
+    if (outcome.kind === 'stopped' && outcome.wiped) this.failedAfterWipeSignal.set(true);
+  }
+
+  private async runStart(attempt: RestoreAttempt): Promise<RestoreRunOutcome | null> {
+    try {
+      const foundation = await attempt.archive.foundation();
+      if (this.isAbandoned(attempt)) return { kind: 'abandoned' };
       const result = await firstValueFrom(this.api.startAccountRestore(foundation));
-      this.counts = addCounts(this.counts, result.loaded);
-      this.progressSignal.set({ done: 1, total: this.total });
+      this.recordLoaded(attempt, result, 1);
       return null;
     } catch (error) {
+      if (this.isAbandoned(attempt)) return { kind: 'abandoned' };
       // A non-HTTP throw here is archive.foundation() failing before the start
       // request goes out, so the wipe never ran: invalid archive, not wiped.
       if (!(error instanceof HttpErrorResponse)) {
@@ -127,40 +205,34 @@ export class BackupRestoreRun {
     }
   }
 
-  private async runEntryParts(from: number): Promise<RestoreRunOutcome> {
-    for (let index = from; index < this.total; index++) {
-      const failure = await this.runOnePart(index);
-      if (failure) return failure;
+  private async runEntryParts(attempt: RestoreAttempt): Promise<RestoreRunOutcome> {
+    while (attempt.nextIndex < attempt.total) {
+      const sent = await withRetry(() => this.postEntryPart(attempt), this.wait);
+      if (this.isAbandoned(attempt)) return { kind: 'abandoned' };
+      if (!sent.ok) {
+        this.canContinueSignal.set(true);
+        return { kind: 'stopped', problem: sent.problem, wiped: true };
+      }
+      this.recordLoaded(attempt, sent.value, attempt.nextIndex + 1);
     }
-    return { kind: 'completed', loaded: this.counts };
+    return this.isAbandoned(attempt)
+      ? { kind: 'abandoned' }
+      : { kind: 'completed', loaded: attempt.counts };
   }
 
-  private async runOnePart(index: number): Promise<RestoreRunOutcome | null> {
-    const attempt = await withRetry(() => this.postEntryPart(index), this.wait);
-    if (!attempt.ok) {
-      this.nextIndex = index;
-      this.canContinueSignal.set(true);
-      return { kind: 'stopped', problem: attempt.problem, wiped: true };
-    }
-    this.counts = addCounts(this.counts, attempt.value.loaded);
-    this.progressSignal.set({ done: index + 1, total: this.total });
-    return null;
-  }
-
-  private async postEntryPart(index: number): Promise<RestoreResult> {
-    const archive = this.requireArchive();
-    const part = await archive.entryPart(index);
+  private async postEntryPart(attempt: RestoreAttempt): Promise<RestoreResult> {
+    const part = await attempt.archive.entryPart(attempt.nextIndex);
+    if (this.isAbandoned(attempt)) throw new Error('The restore was abandoned.');
     return firstValueFrom(this.api.restoreEntryPart(part));
   }
 
-  private get total(): number {
-    return this.requireArchive().entryPartCount + 1;
+  private recordLoaded(attempt: RestoreAttempt, result: RestoreResult, done: number): void {
+    attempt.counts = addCounts(attempt.counts, result.loaded);
+    attempt.nextIndex = done;
+    if (!this.isAbandoned(attempt)) this.progressSignal.set({ done, total: attempt.total });
   }
 
-  private requireArchive(): BackupArchive {
-    if (!this.archive) {
-      throw new Error('BackupRestoreRun.continue() called with no run in progress.');
-    }
-    return this.archive;
+  private isAbandoned(attempt: RestoreAttempt): boolean {
+    return this.attempt !== attempt;
   }
 }
