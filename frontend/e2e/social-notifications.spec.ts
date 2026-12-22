@@ -249,7 +249,7 @@ test('a failing notification count leaves the feeds and the other badges', async
   await expect(bluesky.getByTestId('sidebar-social-bluesky')).toBeVisible();
   await expect(bluesky.locator('.section-rest .section-count')).toHaveText('51');
   const feedRow = bluesky.locator('app-sidebar-feed-row a.nav');
-  await expect(feedRow.locator('.name')).toHaveText('Bluesky Home');
+  await expect(feedRow.locator('.name')).toHaveText('Home@bsky');
   await expect(feedRow.locator('.count')).toHaveText('41');
   await expect(page.locator('app-sidebar-views a.for-you .count')).toHaveText('3');
   await expect(bluesky.locator('app-sidebar-notifications-bell a')).toBeVisible();
