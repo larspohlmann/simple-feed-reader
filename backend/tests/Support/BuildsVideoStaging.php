@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
-use App\Service\Social\Media\Model\VideoStorageLimitsModel;
 use App\Service\Social\Media\StagedVideoStore;
 use App\Service\Social\Media\VideoStaging;
 use Psr\Clock\ClockInterface;
@@ -19,9 +18,10 @@ trait BuildsVideoStaging
 
     private function videoStaging(
         StagedVideoStore $store,
-        VideoStorageLimitsModel $limits = new VideoStorageLimitsModel(minFreeBytes: 0),
+        int $maxBytesPerUser = 1_000_000_000,
+        int $minFreeBytes = 0,
     ): VideoStaging {
-        return new VideoStaging($store, $limits);
+        return new VideoStaging($store, $maxBytesPerUser, $minFreeBytes);
     }
 
     private static function videoDirectory(): string

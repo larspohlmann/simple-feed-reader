@@ -35,8 +35,7 @@ final readonly class BlueskyImageEmbeds
     /** @throws SocialMediaRefusedException */
     public function assertMediaAllowed(PublicationModel $publication): void
     {
-        $carriesFiles = [] !== $publication->media || null !== $publication->video;
-        if ($carriesFiles && $publication->embed instanceof LinkEmbedModel) {
+        if ($publication->carriesFiles() && $publication->embed instanceof LinkEmbedModel) {
             throw new SocialMediaRefusedException('A post that shares a link takes no files.');
         }
         $limits = BlueskyComposerDefaults::buildMediaLimits();

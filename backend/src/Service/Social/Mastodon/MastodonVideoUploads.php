@@ -10,7 +10,6 @@ use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use App\Service\Social\Publishing\Model\VideoAttachmentModel;
 use Symfony\Component\Mime\Exception\InvalidArgumentException as MimeInvalidArgumentException;
-use Symfony\Component\Mime\MimeTypesInterface;
 use Symfony\Component\Mime\Part\DataPart;
 
 /** Streams a publication's staged video to the account's instance. */
@@ -18,10 +17,8 @@ final readonly class MastodonVideoUploads
 {
     private const float TRANSFER_SECONDS = 180.0;
 
-    public function __construct(
-        private MastodonUploadedMedia $uploadedMedia,
-        private MimeTypesInterface $mimeTypes,
-    ) {
+    public function __construct(private MastodonUploadedMedia $uploadedMedia)
+    {
     }
 
     /**
@@ -53,9 +50,8 @@ final readonly class MastodonVideoUploads
 
     private function buildFile(VideoAttachmentModel $video): DataPart
     {
-        $mimeType = $video->video->mimeType;
-        $extension = $this->mimeTypes->getExtensions($mimeType)[0] ?? 'mp4';
+        $staged = $video->video;
 
-        return DataPart::fromPath($video->video->path, 'video.' . $extension, $mimeType);
+        return DataPart::fromPath($staged->path, 'video.' . $staged->fileExtension(), $staged->mimeType);
     }
 }

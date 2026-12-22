@@ -60,7 +60,7 @@ final readonly class ApiRequestModel
 
     public static function postStreamedForm(string $url, FormDataPart $form): self
     {
-        $body = StreamedBody::fromForm($form);
+        $body = new StreamedBody($form);
         $headers = [
             'Content-Type' => $form->getPreparedHeaders()->get('Content-Type')?->getBodyAsString()
                 ?? 'multipart/form-data',

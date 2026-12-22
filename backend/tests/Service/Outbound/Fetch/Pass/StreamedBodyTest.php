@@ -29,7 +29,7 @@ final class StreamedBodyTest extends TestCase
 
     public function testAStreamedFormKnowsItsLength(): void
     {
-        $body = StreamedBody::fromForm($this->upload->buildForm('A cat'));
+        $body = new StreamedBody($this->upload->buildForm('A cat'));
         $sent = implode('', iterator_to_array($body->openBody(), false));
 
         self::assertSame(\strlen($sent), $body->contentLength());
@@ -40,7 +40,7 @@ final class StreamedBodyTest extends TestCase
 
     public function testEveryOpeningStartsFromTheBeginning(): void
     {
-        $body = StreamedBody::fromForm($this->upload->buildForm('A cat'));
+        $body = new StreamedBody($this->upload->buildForm('A cat'));
         foreach ($body->openBody() as $chunk) {
             break;
         }
@@ -51,7 +51,7 @@ final class StreamedBodyTest extends TestCase
     public function testAVanishedFileIsAnUnreadableUpload(): void
     {
         $gone = TemporaryUpload::ofSize(1);
-        $body = StreamedBody::fromForm($gone->buildForm('A cat'));
+        $body = new StreamedBody($gone->buildForm('A cat'));
         $gone->remove();
 
         $this->expectException(UploadUnreadableException::class);
@@ -67,7 +67,7 @@ final class StreamedBodyTest extends TestCase
                 yield false;
             }
         };
-        $body = StreamedBody::fromForm(new FormDataPart(['file' => $failing]));
+        $body = new StreamedBody(new FormDataPart(['file' => $failing]));
 
         $this->expectException(UploadUnreadableException::class);
         iterator_to_array($body->openBody(), false);

@@ -12,7 +12,7 @@ final readonly class TemporaryUpload
 {
     private const int BLOCK_BYTES = 1024 * 1024;
 
-    private function __construct(private string $path)
+    private function __construct(public string $path)
     {
     }
 

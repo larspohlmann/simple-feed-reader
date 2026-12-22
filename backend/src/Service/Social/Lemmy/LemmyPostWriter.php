@@ -55,7 +55,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
 
     public function publish(SocialAccount $account, PublicationModel $publication): PublishedPostModel
     {
-        if ([] !== $publication->draft->media || null !== $publication->video) {
+        if ([] !== $publication->draft->media || $publication->carriesFiles()) {
             throw new SocialMediaRefusedException(self::NO_MEDIA);
         }
         if ($publication->embed instanceof QuotedPostEmbedModel) {

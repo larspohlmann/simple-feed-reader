@@ -264,8 +264,6 @@ services:
         arguments:
             $directory: '%social_video_directory%'
 
-    App\Service\Social\Media\Model\VideoStorageLimitsModel: ~
-
     App\Service\Social\Social\SearchAnswers:
         arguments:
             $settler: '@App\Service\Outbound\Fetch\AnswerSettler\PassThroughSettler'

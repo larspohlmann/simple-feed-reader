@@ -113,7 +113,7 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
 
     private function guardMedia(MediaLimitsModel $limits, PublicationModel $publication): void
     {
-        if ([] === $publication->media && null === $publication->video) {
+        if (!$publication->carriesFiles()) {
             return;
         }
         if ($publication->embed instanceof QuotedPostEmbedModel) {

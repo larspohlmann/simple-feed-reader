@@ -22,6 +22,11 @@ final readonly class PublicationModel
     ) {
     }
 
+    public function carriesFiles(): bool
+    {
+        return [] !== $this->media || null !== $this->video;
+    }
+
     #[\NoDiscard]
     public function withReplyTo(SocialPostModel $post): self
     {

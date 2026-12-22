@@ -22,13 +22,7 @@ final readonly class FileVideoSource implements VideoSourceInterface
 
     public function name(): string
     {
-        $extension = match ($this->mimeType()) {
-            'video/quicktime' => 'mov',
-            'video/webm' => 'webm',
-            default => 'mp4',
-        };
-
-        return $this->video->id . '.' . $extension;
+        return $this->video->id . '.' . $this->video->fileExtension();
     }
 
     public function mimeType(): string

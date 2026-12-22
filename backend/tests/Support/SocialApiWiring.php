@@ -61,7 +61,6 @@ use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Symfony\Component\Mime\MimeTypes;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class SocialApiWiring
@@ -183,10 +182,7 @@ final class SocialApiWiring
         ClockInterface $clock,
         ArrayAdapter $uploads,
     ): MastodonVideoUploads {
-        return new MastodonVideoUploads(
-            self::mastodonUploadedMedia($http, $clock, new MediaUploadMemory($uploads)),
-            new MimeTypes(),
-        );
+        return new MastodonVideoUploads(self::mastodonUploadedMedia($http, $clock, new MediaUploadMemory($uploads)));
     }
 
     public static function mastodonUploadedMedia(

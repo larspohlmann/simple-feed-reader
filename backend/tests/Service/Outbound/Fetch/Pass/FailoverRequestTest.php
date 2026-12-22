@@ -21,7 +21,7 @@ final class FailoverRequestTest extends TestCase
     {
         $guarded = self::guarded();
 
-        $options = self::request(StreamedBody::fromForm(new FormDataPart(['a' => 'b'])))->buildPinnedOptions(0);
+        $options = self::request(new StreamedBody(new FormDataPart(['a' => 'b'])))->buildPinnedOptions(0);
 
         $pin = EgressOptions::pinned($guarded, 0);
         self::assertSame($pin['resolve'], $options['resolve']);
@@ -35,7 +35,7 @@ final class FailoverRequestTest extends TestCase
     {
         $proxy = new ProxyConfigModel(ProxyType::Socks5, 'proxy.example.test', 1080, null, null, true);
 
-        $options = self::request(StreamedBody::fromForm(new FormDataPart(['a' => 'b'])))->buildProxiedOptions($proxy);
+        $options = self::request(new StreamedBody(new FormDataPart(['a' => 'b'])))->buildProxiedOptions($proxy);
 
         self::assertSame($proxy->dsn(), $options['proxy']);
         self::assertSame(

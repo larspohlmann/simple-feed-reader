@@ -11,7 +11,6 @@ use App\Service\Social\Media\Exception\VideoStorageFullException;
 use App\Service\Social\Media\Exception\VideoTooLargeException;
 use App\Service\Social\Media\Model\StagedVideoModel;
 use App\Service\Social\Media\Model\VideoFactsModel;
-use App\Service\Social\Media\Model\VideoStorageLimitsModel;
 use App\Service\Social\Media\StagedVideoStore;
 use App\Service\Social\Media\VideoStaging;
 use App\Tests\Support\AssignsEntityIds;
@@ -176,8 +175,7 @@ final class VideoStagingTest extends TestCase
 
     public function testAUserKeepsAtMostSoManyBytes(): void
     {
-        $limits = new VideoStorageLimitsModel(maxBytesPerUser: 100, minFreeBytes: 0);
-        $staging = $this->videoStaging($this->store(), $limits);
+        $staging = $this->videoStaging($this->store(), maxBytesPerUser: 100);
         $video = str_pad(self::MP4_HEADER, 60, "\0");
         $staging->stageVideo($this->user(), self::facts(), self::stream($video), 60);
         $staging->stageVideo($this->user(self::LATER_OWNER_ID), self::facts(), self::stream($video), 60);
@@ -189,17 +187,14 @@ final class VideoStagingTest extends TestCase
 
     public function testWithoutAnAnnouncedLengthTheWholeCapMustFit(): void
     {
-        $limits = new VideoStorageLimitsModel(maxBytesPerUser: 59_999_999, minFreeBytes: 0);
-
         $this->expectException(VideoStorageFullException::class);
-        $this->videoStaging($this->store(), $limits)
+        $this->videoStaging($this->store(), maxBytesPerUser: 59_999_999)
             ->stageVideo($this->user(), self::facts(), self::stream(self::MP4_HEADER));
     }
 
     public function testExpiredVideosDoNotCount(): void
     {
-        $limits = new VideoStorageLimitsModel(maxBytesPerUser: 20, minFreeBytes: 0);
-        $staging = $this->videoStaging($this->store(), $limits);
+        $staging = $this->videoStaging($this->store(), maxBytesPerUser: 20);
         $first = $staging->stageVideo($this->user(), self::facts(), self::stream(self::MP4_HEADER), 16);
         touch(\dirname($first->path), $this->clock->now()->getTimestamp() - 86_400);
 
@@ -210,10 +205,8 @@ final class VideoStagingTest extends TestCase
 
     public function testTheDiskKeepsFreeSpace(): void
     {
-        $limits = new VideoStorageLimitsModel(minFreeBytes: \PHP_INT_MAX);
-
         $this->expectException(VideoStorageFullException::class);
-        $this->videoStaging($this->store(), $limits)
+        $this->videoStaging($this->store(), minFreeBytes: \PHP_INT_MAX)
             ->stageVideo($this->user(), self::facts(), self::stream(self::MP4_HEADER));
     }
 

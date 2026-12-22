@@ -11,13 +11,8 @@ use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 /** A multipart body read from its files while it uploads; a file-backed part is opened anew for every attempt. */
 final readonly class StreamedBody
 {
-    private function __construct(private FormDataPart $form)
+    public function __construct(private FormDataPart $form)
     {
-    }
-
-    public static function fromForm(FormDataPart $form): self
-    {
-        return new self($form);
     }
 
     public function contentLength(): int

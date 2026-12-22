@@ -7,37 +7,32 @@ namespace App\Tests\Service\Social\Bluesky\Pass\VideoSource;
 use App\Service\Social\Bluesky\Pass\VideoSource\FileVideoSource;
 use App\Service\Social\Media\Model\StagedVideoModel;
 use App\Service\Social\Media\Model\VideoFactsModel;
+use App\Tests\Support\TemporaryUpload;
 use PHPUnit\Framework\TestCase;
 
 final class FileVideoSourceTest extends TestCase
 {
     private const int MEGABYTE = 1_048_576;
 
-    private string $path;
+    private TemporaryUpload $upload;
 
     protected function setUp(): void
     {
-        $this->path = (string) tempnam(sys_get_temp_dir(), 'video');
+        $this->upload = TemporaryUpload::ofSize(40 * self::MEGABYTE);
     }
 
     protected function tearDown(): void
     {
-        unlink($this->path);
+        $this->upload->remove();
     }
 
     public function testReadingAPartTakesThePartsMemoryNotTheFiles(): void
     {
-        $file = fopen($this->path, 'wb');
-        self::assertNotFalse($file);
-        for ($megabyte = 0; $megabyte < 40; ++$megabyte) {
-            fwrite($file, str_repeat('v', self::MEGABYTE));
-        }
-        fclose($file);
         $video = new StagedVideoModel(
             'clip',
             1,
             'video/mp4',
-            $this->path,
+            $this->upload->path,
             40 * self::MEGABYTE,
             new VideoFactsModel(null, null, null),
         );

@@ -11,9 +11,7 @@ use App\Service\Social\Media\Exception\VideoStorageFullException;
 use App\Service\Social\Media\Exception\VideoTooLargeException;
 use App\Service\Social\Media\Model\StagedVideoModel;
 use App\Service\Social\Media\Model\VideoFactsModel;
-use App\Service\Social\Media\Model\VideoStorageLimitsModel;
 use App\Service\Social\Media\Support\VideoMagicBytes;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Uid\Uuid;
 
@@ -23,12 +21,10 @@ final readonly class VideoStaging
     public const int MAX_BYTES = 60_000_000;
     public const array ACCEPTED_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
 
-    private const int PART_BYTES = 65_536;
-
     public function __construct(
         private StagedVideoStore $store,
-        #[Autowire(service: VideoStorageLimitsModel::class)]
-        private VideoStorageLimitsModel $limits,
+        private int $maxBytesPerUser = 1_000_000_000,
+        private int $minFreeBytes = 1_000_000_000,
     ) {
     }
 
@@ -90,11 +86,11 @@ final readonly class VideoStaging
     /** @throws VideoStorageFullException */
     private function assertRoomFor(int $ownerId, int $sizeBytes): void
     {
-        if ($this->store->countStagedBytes($ownerId) + $sizeBytes > $this->limits->maxBytesPerUser) {
+        if ($this->store->countStagedBytes($ownerId) + $sizeBytes > $this->maxBytesPerUser) {
             throw new VideoStorageFullException('Your staged videos would pass their limit.');
         }
         $freeBytes = $this->store->measureFreeBytes();
-        if (null !== $freeBytes && $freeBytes - $sizeBytes < $this->limits->minFreeBytes) {
+        if (null !== $freeBytes && $freeBytes - $sizeBytes < $this->minFreeBytes) {
             throw new VideoStorageFullException('The server has too little free space.');
         }
     }
@@ -112,26 +108,10 @@ final readonly class VideoStaging
         if (false === $file) {
             throw new IOException('The video cannot be written.', path: $path);
         }
-        $copied = 0;
-        try {
-            while ($copied <= self::MAX_BYTES) {
-                $part = fread($body, min(self::PART_BYTES, self::MAX_BYTES + 1 - $copied));
-                if (false === $part) {
-                    throw new IOException('The upload cannot be read.');
-                }
-                if ('' === $part) {
-                    break;
-                }
-                if (fwrite($file, $part) !== \strlen($part)) {
-                    throw new IOException('The video cannot be written.', path: $path);
-                }
-                $copied += \strlen($part);
-            }
-        } finally {
-            $closed = fclose($file);
-        }
-        if (!$closed) {
-            throw new IOException('The video cannot be written.', path: $path);
+        $copied = stream_copy_to_stream($body, $file, self::MAX_BYTES + 1);
+        $closed = fclose($file);
+        if (false === $copied || !$closed) {
+            throw new IOException('The video cannot be staged.', path: $path);
         }
 
         return $copied;
@@ -148,7 +128,7 @@ final readonly class VideoStaging
             throw new IOException('The video cannot be read.', path: $path);
         }
         $mimeType = VideoMagicBytes::detectType($firstBytes);
-        if (null === $mimeType || !\in_array($mimeType, self::ACCEPTED_TYPES, true)) {
+        if (null === $mimeType) {
             throw new MediaTypeUnsupportedException('Only MP4, QuickTime and WebM videos can be posted.');
         }
 
