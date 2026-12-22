@@ -21,10 +21,10 @@ use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
-use App\Service\Social\Publishing\Model\PostEmbed\PostEmbedModelInterface;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
 use App\Service\Social\Publishing\PostWriter\PostWriterInterface;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Model\PostDeletion;
@@ -147,8 +147,11 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
     private function buildEmbedField(SocialAccount $account, PublicationModel $publication): array
     {
         $embed = $publication->embed;
-        if ([] !== $publication->media) {
-            return ['embed' => $this->buildMediaEmbed($account, $publication->media, $embed)];
+        $media = $this->prepareMediaEmbed($account, $publication);
+        if (null !== $media) {
+            return ['embed' => $embed instanceof QuotedPostEmbedModel
+                ? self::buildQuoteWithMedia($embed, $media)
+                : $media];
         }
 
         return match (true) {
@@ -158,24 +161,44 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         };
     }
 
+    /** @return array<string, mixed>|null the embed for the publication's files */
+    private function prepareMediaEmbed(SocialAccount $account, PublicationModel $publication): ?array
+    {
+        if (null !== $publication->video) {
+            return $this->buildVideoEmbed($account, $publication->video);
+        }
+        $media = $publication->media;
+        if ([] === $media) {
+            return null;
+        }
+
+        return $media[0]->media->animated
+            ? $this->buildGifEmbed($account, $media[0])
+            : $this->imageEmbeds->prepareImages($account, $media);
+    }
+
     /**
-     * @param list<MediaAttachmentModel> $media
+     * @param array<string, mixed> $media
      *
      * @return array<string, mixed>
      */
-    private function buildMediaEmbed(SocialAccount $account, array $media, ?PostEmbedModelInterface $embed): array
+    private static function buildQuoteWithMedia(QuotedPostEmbedModel $quote, array $media): array
     {
-        $mediaEmbed = $media[0]->media->animated
-            ? $this->buildGifEmbed($account, $media[0])
-            : $this->imageEmbeds->prepareImages($account, $media);
+        return ['$type' => self::RECORD_WITH_MEDIA_EMBED, 'record' => self::buildQuoteEmbed($quote), 'media' => $media];
+    }
 
-        return $embed instanceof QuotedPostEmbedModel
-            ? [
-                '$type' => self::RECORD_WITH_MEDIA_EMBED,
-                'record' => self::buildQuoteEmbed($embed),
-                'media' => $mediaEmbed,
-            ]
-            : $mediaEmbed;
+    /** @return array<string, mixed> */
+    private function buildVideoEmbed(SocialAccount $account, VideoAttachmentModel $video): array
+    {
+        $dimensions = $video->video->facts->dimensions();
+
+        return [
+            '$type' => self::VIDEO_EMBED,
+            'video' => $this->videoUploads->uploadVideo($account, $video),
+            'alt' => $video->altText,
+            ...(null === $dimensions ? [] : ['aspectRatio' => $dimensions]),
+            'presentation' => 'default',
+        ];
     }
 
     /** @return array<string, mixed> */

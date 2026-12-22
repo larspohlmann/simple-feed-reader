@@ -1,5 +1,14 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpClient,
+  HttpEventType,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { throwError } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
@@ -103,6 +112,41 @@ describe('connectivityInterceptor', () => {
     http.expectOne('/api/entries').flush({ items: [] });
     expect(received).toHaveBeenCalledWith({ items: [] });
     expect(noteSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  const upload = () => {
+    jest.useFakeTimers();
+    client.post('/api/social/media/video', 'bytes', { reportProgress: true }).subscribe();
+    return http.expectOne('/api/social/media/video');
+  };
+  const sendSlowly = (request: TestRequest) => {
+    for (let loaded = 1; loaded <= 3; loaded++) {
+      jest.advanceTimersByTime(STALL_AFTER_MS - 1);
+      request.event({ type: HttpEventType.UploadProgress, loaded });
+    }
+  };
+
+  it('notes nothing while a long upload keeps moving', () => {
+    const request = upload();
+
+    sendSlowly(request);
+
+    expect(noteFailure).not.toHaveBeenCalled();
+    expect(noteSuccess).not.toHaveBeenCalled();
+    request.flush({});
+    jest.advanceTimersByTime(STALL_AFTER_MS);
+    expect(noteFailure).not.toHaveBeenCalled();
+    expect(noteSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('notes a failure once an upload stops moving', () => {
+    const request = upload();
+    sendSlowly(request);
+
+    jest.advanceTimersByTime(STALL_AFTER_MS);
+
+    expect(noteFailure).toHaveBeenCalledTimes(1);
+    request.flush({});
   });
 
   it('notes nothing when a request settles before it stalls', () => {

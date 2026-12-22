@@ -10,6 +10,7 @@ use App\Service\Social\Publishing\Model\CommunityModel;
 use App\Service\Social\Publishing\Model\ComposerContextModel;
 use App\Service\Social\Publishing\Model\LemmyPostFieldsModel;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
+use App\Service\Social\Publishing\Model\VideoLimitsModel;
 use App\Service\Social\Social\Model\PostPreviewModel;
 
 /**
@@ -23,9 +24,12 @@ use App\Service\Social\Social\Model\PostPreviewModel;
  *     minTitleCharacters: int, maxTitleCharacters: int
  * }
  * @phpstan-type LinkSubjectRow array{kind: 'link', card: LinkCardFields}
+ * @phpstan-type VideoLimitsRow array{
+ *     mimeTypes: list<string>, maxBytes: int, maxDurationMs: int|null, maxPixels: int|null
+ * }
  * @phpstan-type MediaLimitsRow array{
  *     maxAttachments: int, mimeTypes: list<string>, maxBytes: int, maxAnimatedBytes: int, maxPixels: int|null,
- *     maxAltText: int|null, takesAnimatedGif: bool
+ *     maxAltText: int|null, takesAnimatedGif: bool, video: VideoLimitsRow|null
  * }
  */
 final class ComposerContextJson
@@ -106,6 +110,18 @@ final class ComposerContextJson
             'maxPixels' => $limits->maxPixels,
             'maxAltText' => $limits->maxAltText,
             'takesAnimatedGif' => $limits->takesAnimatedGif,
+            'video' => null === $limits->video ? null : self::buildVideoLimitsRow($limits->video),
+        ];
+    }
+
+    /** @return VideoLimitsRow */
+    private static function buildVideoLimitsRow(VideoLimitsModel $limits): array
+    {
+        return [
+            'mimeTypes' => $limits->mimeTypes,
+            'maxBytes' => $limits->maxBytes,
+            'maxDurationMs' => $limits->maxDurationMs,
+            'maxPixels' => $limits->maxPixels,
         ];
     }
 

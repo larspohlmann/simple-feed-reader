@@ -50,16 +50,24 @@ export interface MediaLimitsDto {
   maxPixels: number | null;
   maxAltText: number | null;
   takesAnimatedGif: boolean;
+  video: VideoLimitsDto | null;
+}
+
+export interface VideoLimitsDto {
+  mimeTypes: string[];
+  maxBytes: number;
+  maxDurationMs: number | null;
+  maxPixels: number | null;
 }
 
 export interface StagedMediaDto {
   id: string;
-  mediaType: 'image';
+  mediaType: 'image' | 'video';
   mimeType: string;
-  width: number;
-  height: number;
+  width: number | null;
+  height: number | null;
   animated: boolean;
-  preview: string;
+  preview: string | null;
 }
 
 export interface MediaReferenceDto {

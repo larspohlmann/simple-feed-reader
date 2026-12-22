@@ -19,10 +19,16 @@ trait RoutesOutboundApis
      */
     private function clientRouting(array $hosts, array $routes): KernelBrowser
     {
+        return $this->clientAnsweredBy($hosts, new RoutedHttpClient($routes));
+    }
+
+    /** @param list<string> $hosts each resolves to one public address */
+    private function clientAnsweredBy(array $hosts, RoutedHttpClient $http): KernelBrowser
+    {
         $client = static::createClient();
         // KernelBrowser rebuilds the container after every request, which would discard the routed client.
         $client->disableReboot();
-        $this->http = new RoutedHttpClient($routes);
+        $this->http = $http;
         $container = self::getContainer();
         $container->set('http_client.uri_template', $this->http->client());
         $container->set(

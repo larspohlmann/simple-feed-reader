@@ -126,6 +126,25 @@ final class ConcurrentRequestEngineTest extends TestCase
         self::assertSame(50.0, $seenOptions['max_duration']);
     }
 
+    public function testATransferringRequestGoesOutWithItsTransferBudget(): void
+    {
+        $seenOptions = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$seenOptions) {
+            $seenOptions = $options;
+
+            return new MockResponse('{}');
+        });
+        $transfer = RequestTicketModel::api(
+            ApiRequestModel::get(self::API)->transferringUpTo(180.0),
+            [new FixedKeySlot('account-1', 3)],
+        );
+
+        self::outcomeOf($this->engine($client), $transfer);
+
+        self::assertSame(180.0, $seenOptions['timeout']);
+        self::assertSame(180.0, $seenOptions['max_duration']);
+    }
+
     public function testTheStreamWaitsAsLongAsItsMostPatientRequest(): void
     {
         $client = new StreamTimeoutRecordingClient(new MockHttpClient(

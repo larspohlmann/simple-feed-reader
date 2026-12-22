@@ -8,7 +8,7 @@ use App\Service\Outbound\Image\Model\ImageCapsModel;
 use App\Service\Social\Media\Model\StagedMediaModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 
-/** What a network takes in one post: how many images, which types, how big, and how long their alt text may be. */
+/** What a network takes in one post: how many images, which types, how big, how long their alt text, what video. */
 final readonly class MediaLimitsModel
 {
     private const string GIF = 'image/gif';
@@ -17,6 +17,7 @@ final readonly class MediaLimitsModel
      * @param list<string> $mimeTypes
      * @param ?int         $maxPixels null when the network sets no pixel cap
      * @param ?int         $maxAltText null when the network sets no alt text limit
+     * @param ?VideoLimitsModel $video null when the network takes no video
      */
     public function __construct(
         public int $maxAttachments,
@@ -26,6 +27,7 @@ final readonly class MediaLimitsModel
         public ?int $maxAltText,
         public bool $takesAnimatedGif,
         public int $maxAnimatedBytes,
+        public ?VideoLimitsModel $video = null,
     ) {
     }
 
@@ -47,6 +49,22 @@ final readonly class MediaLimitsModel
         $this->assertAnimatedGifStandsAlone($media);
     }
 
+    #[\NoDiscard]
+    public function withVideo(?VideoLimitsModel $video): self
+    {
+        return clone($this, ['video' => $video]);
+    }
+
+    /** @throws SocialMediaRefusedException */
+    public function assertAllowsVideo(VideoAttachmentModel $video): void
+    {
+        if (null === $this->video) {
+            throw new SocialMediaRefusedException('This network takes no video.');
+        }
+        $this->assertAllowsAltText($video->altText, 'A video description');
+        $this->video->assertAllowsVideo($video->video);
+    }
+
     public function toImageCaps(): ImageCapsModel
     {
         return new ImageCapsModel($this->maxBytes, $this->maxPixels);
@@ -64,9 +82,14 @@ final readonly class MediaLimitsModel
         if ($attachment->media->animated && $this->exceedsCaps($attachment->media)) {
             throw new SocialMediaRefusedException('This animated GIF is too large for this network.');
         }
-        if (null !== $this->maxAltText && mb_strlen($attachment->altText) > $this->maxAltText) {
+        $this->assertAllowsAltText($attachment->altText, 'An image description');
+    }
+
+    private function assertAllowsAltText(string $altText, string $subject): void
+    {
+        if (null !== $this->maxAltText && mb_strlen($altText) > $this->maxAltText) {
             throw new SocialMediaRefusedException(
-                sprintf('An image description holds %d characters on this network.', $this->maxAltText),
+                sprintf('%s holds %d characters on this network.', $subject, $this->maxAltText),
             );
         }
     }

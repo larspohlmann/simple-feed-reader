@@ -10,7 +10,9 @@ use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonApiClient;
 use App\Service\Social\Mastodon\Model\MastodonInstanceLimitsModel;
 use App\Service\Social\Media\MediaStaging;
+use App\Service\Social\Media\VideoStaging;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
+use App\Service\Social\Publishing\Model\VideoLimitsModel;
 use App\Service\Social\Social\Exception\SocialCredentialsRejectedException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 
@@ -22,6 +24,8 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
     private const int DEFAULT_MAX_BYTES = 16_777_216;
     private const int DEFAULT_MAX_PIXELS = 33_177_600;
     private const int DEFAULT_MAX_ALT_TEXT = 1500;
+    private const int DEFAULT_MAX_VIDEO_BYTES = 103_809_024;
+    private const int DEFAULT_MAX_VIDEO_PIXELS = 8_294_400;
 
     public function __construct(
         private MastodonAccountApi $accountApi,
@@ -52,12 +56,29 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
 
         return new MediaLimitsModel(
             $configuration->node('statuses')->int('max_media_attachments') ?? self::DEFAULT_MAX_ATTACHMENTS,
-            self::selectImageTypes($supportedTypes),
+            self::selectSupportedTypes(MediaStaging::ACCEPTED_TYPES, $supportedTypes),
             $maxBytes,
             $attachments->int('image_matrix_limit') ?? self::DEFAULT_MAX_PIXELS,
             $attachments->int('description_limit') ?? self::DEFAULT_MAX_ALT_TEXT,
             true,
             $maxBytes,
+            self::buildVideoLimits($attachments, $supportedTypes),
+        );
+    }
+
+    /** @param array<mixed>|null $supportedTypes */
+    private static function buildVideoLimits(JsonNodeModel $attachments, ?array $supportedTypes): ?VideoLimitsModel
+    {
+        $mimeTypes = self::selectSupportedTypes(VideoStaging::ACCEPTED_TYPES, $supportedTypes);
+        if ([] === $mimeTypes) {
+            return null;
+        }
+
+        return new VideoLimitsModel(
+            $mimeTypes,
+            $attachments->int('video_size_limit') ?? self::DEFAULT_MAX_VIDEO_BYTES,
+            null,
+            $attachments->int('video_matrix_limit') ?? self::DEFAULT_MAX_VIDEO_PIXELS,
         );
     }
 
@@ -76,18 +97,19 @@ final readonly class MastodonInstanceConfiguration implements MastodonInstanceCo
     }
 
     /**
+     * @param list<string>      $acceptedTypes
      * @param array<mixed>|null $supportedTypes
      *
      * @return list<string>
      */
-    private static function selectImageTypes(?array $supportedTypes): array
+    private static function selectSupportedTypes(array $acceptedTypes, ?array $supportedTypes): array
     {
         if (null === $supportedTypes) {
-            return MediaStaging::ACCEPTED_TYPES;
+            return $acceptedTypes;
         }
 
         return array_values(array_filter(
-            MediaStaging::ACCEPTED_TYPES,
+            $acceptedTypes,
             static fn (string $type): bool => \in_array($type, $supportedTypes, true),
         ));
     }

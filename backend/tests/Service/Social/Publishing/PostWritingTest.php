@@ -9,6 +9,8 @@ use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
 use App\Service\Social\Media\StagedMediaStore;
+use App\Service\Social\Media\StagedVideoStore;
+use App\Service\Social\Publishing\DraftMedia;
 use App\Service\Social\Publishing\Model\MediaReferenceModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
@@ -22,7 +24,9 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class PostWritingTest extends DbTestCase
 {
@@ -115,7 +119,10 @@ final class PostWritingTest extends DbTestCase
         return new PostWriting(
             new ActingAccountGuard($this->entityManager),
             new ServiceLocator(['mastodon' => static fn (): FakeMastodonNetwork => $mastodon]),
-            $this->stagedMedia,
+            new DraftMedia(
+                new StagedVideoStore(new Filesystem(), new MockClock(), sys_get_temp_dir() . '/no-staged-videos'),
+                $this->stagedMedia,
+            ),
         );
     }
 }

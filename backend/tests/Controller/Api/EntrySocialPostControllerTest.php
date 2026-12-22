@@ -137,6 +137,12 @@ final class EntrySocialPostControllerTest extends ApiTestCase
                 'maxPixels' => 33_177_600,
                 'maxAltText' => 1500,
                 'takesAnimatedGif' => true,
+                'video' => [
+                    'mimeTypes' => ['video/mp4', 'video/quicktime', 'video/webm'],
+                    'maxBytes' => 60_000_000,
+                    'maxDurationMs' => null,
+                    'maxPixels' => 8_294_400,
+                ],
             ],
             'kind' => 'reply',
             'text' => '@gargron@mastodon.social ',

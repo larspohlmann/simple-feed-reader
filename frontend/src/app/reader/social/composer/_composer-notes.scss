@@ -9,6 +9,12 @@
   color: var(--text-muted);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
+
+  // A network's name ahead of the text: the text wraps, never the name.
+  > strong {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 
 @mixin counter {

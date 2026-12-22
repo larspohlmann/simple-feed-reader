@@ -35,7 +35,7 @@ final class LinkPostDraftRequest
         return true;
     }
 
-    #[Assert\IsTrue(message: 'A link post takes no images.')]
+    #[Assert\IsTrue(message: 'A link post takes no files.')]
     public function hasNoMedia(): bool
     {
         return [] === $this->media;

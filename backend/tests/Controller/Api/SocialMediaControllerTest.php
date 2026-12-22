@@ -10,6 +10,8 @@ use App\Service\Outbound\Image\GuardedImageDownloader\GuardedImageDownloaderInte
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\StubGuardedImageDownloader;
 use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
@@ -18,6 +20,8 @@ final class SocialMediaControllerTest extends ApiTestCase
     private const string MEDIA = '/api/social/media';
     private const string MEDIA_URL = '/api/social/media/url';
     private const string IMAGE_URL = 'https://images.example.test/cat.png';
+    private const string VIDEO = '/api/social/media/video';
+    private const string FILM = "\0\0\0\x20ftypisom\0\0\x02\0and the rest of the film";
 
     protected function setUp(): void
     {
@@ -25,7 +29,132 @@ final class SocialMediaControllerTest extends ApiTestCase
         $rateLimiterCache = self::getContainer()->get('test.cache.rate_limiter');
         self::assertInstanceOf(CacheItemPoolInterface::class, $rateLimiterCache);
         $rateLimiterCache->clear();
+        $this->removeStagedVideos();
         self::ensureKernelShutdown();
+    }
+
+    protected function tearDown(): void
+    {
+        self::bootKernel();
+        $this->removeStagedVideos();
+        parent::tearDown();
+    }
+
+    public function testRawVideoBytesAreStaged(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-video@example.test');
+
+        $this->sendVideo($client, $user, '?width=640&height=360&durationMs=1500');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $payload = $this->payload($client);
+        self::assertNotSame('', self::stringOf($payload['id']));
+        unset($payload['id']);
+        self::assertSame([
+            'mediaType' => 'video',
+            'mimeType' => 'video/mp4',
+            'width' => 640,
+            'height' => 360,
+            'durationMs' => 1500,
+            'sizeBytes' => \strlen(self::FILM),
+            'animated' => false,
+            'preview' => null,
+        ], $payload);
+    }
+
+    public function testUnknownVideoFactsAnswerNull(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-video-unknown@example.test');
+
+        $this->sendVideo($client, $user);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $video = $this->payload($client);
+        self::assertSame([null, null, null], [$video['width'], $video['height'], $video['durationMs']]);
+    }
+
+    public function testATooLargeVideoAnswers413(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-video-large@example.test');
+
+        $this->sendVideo($client, $user, '', ['CONTENT_LENGTH' => '60000001']);
+
+        $this->assertRejected($client, Response::HTTP_REQUEST_ENTITY_TOO_LARGE);
+        self::assertSame('social_video_too_large', $this->payload($client)['type']);
+    }
+
+    public function testAVideoThatBrokeOffAnswers422(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-video-cut@example.test');
+
+        $this->sendVideo($client, $user, '', ['CONTENT_LENGTH' => '1000']);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('validation_error', $this->payload($client)['type']);
+    }
+
+    public function testAnUnsupportedVideoAnswers415(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-video-unsupported@example.test');
+        $headers = [...$this->bearerFor($user), 'CONTENT_TYPE' => 'video/mp4'];
+
+        $client->request('POST', self::VIDEO, [], [], $headers, 'definitely not a video');
+
+        $this->assertRejected($client, Response::HTTP_UNSUPPORTED_MEDIA_TYPE);
+        self::assertSame('social_media_unsupported', $this->payload($client)['type']);
+    }
+
+    public function testAVideoBeyondTheUsersRoomAnswers507(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-video-full@example.test');
+        $entry = $this->videoRoot() . '/' . $user->requireId() . '/01920000-0000-7000-8000-000000000000';
+        new Filesystem()->dumpFile($entry . '/facts.json', '{"sizeBytes":1000000000,"mimeType":"video/mp4"}');
+
+        $this->sendVideo($client, $user);
+
+        $this->assertRejected($client, Response::HTTP_INSUFFICIENT_STORAGE);
+        self::assertSame('social_video_storage_full', $this->payload($client)['type']);
+    }
+
+    public function testAVideoWidthOfNothingFailsValidation(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('media-video-width@example.test');
+
+        $this->sendVideo($client, $user, '?width=0');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testAnAnonymousVideoIsRefused(): void
+    {
+        $client = self::createClient();
+
+        $client->request('POST', self::VIDEO, [], [], ['CONTENT_TYPE' => 'video/mp4'], self::FILM);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    public function testVideoUploadsAreRateLimited(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $user = $this->factory()->create('media-video-limit@example.test');
+        $limiter = self::getContainer()->get('limiter.social_media_upload');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $limiter);
+        $limiter->create('user-' . $user->requireId())->consume(59);
+
+        $this->sendVideo($client, $user);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->sendVideo($client, $user);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
     }
 
     public function testRawImageBytesAreStaged(): void
@@ -146,6 +275,23 @@ final class SocialMediaControllerTest extends ApiTestCase
     private function imageHeaders(User $user): array
     {
         return [...$this->bearerFor($user), 'CONTENT_TYPE' => 'image/png'];
+    }
+
+    /** @param array<string, string> $headers */
+    private function sendVideo(KernelBrowser $client, User $user, string $query = '', array $headers = []): void
+    {
+        $headers = [...$this->bearerFor($user), 'CONTENT_TYPE' => 'video/mp4', ...$headers];
+        $client->request('POST', self::VIDEO . $query, [], [], $headers, self::FILM);
+    }
+
+    private function videoRoot(): string
+    {
+        return self::getContainer()->getParameter('social_video_directory');
+    }
+
+    private function removeStagedVideos(): void
+    {
+        new Filesystem()->remove($this->videoRoot());
     }
 
     private static function stringOf(mixed $value): string

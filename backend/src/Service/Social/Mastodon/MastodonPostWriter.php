@@ -9,6 +9,7 @@ use App\Enum\SocialNetwork;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Outbound\Fetch\Model\ApiRequestModel;
+use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfigurationInterface;
 use App\Service\Social\Mastodon\Support\MastodonStatusAction;
@@ -24,6 +25,7 @@ use App\Service\Social\Publishing\Model\PublishedPostModel;
 use App\Service\Social\Publishing\PostWriter\PostWriterInterface;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostNotFoundException;
+use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Model\PostDeletion;
 use App\Service\Social\Social\PostDeleter\PostDeleterInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -41,6 +43,7 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         private MastodonInstanceConfigurationInterface $instanceConfiguration,
         private MastodonContextReplies $replies,
         private MastodonMediaUploads $mediaUploads,
+        private MastodonVideoUploads $videoUploads,
     ) {
     }
 
@@ -59,8 +62,9 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
             ],
             null === $idempotencyKey ? [] : ['Idempotency-Key' => $idempotencyKey],
         );
-        $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::STATUSES_SCOPE);
+        $answer = $this->postStatus($account, $publication, $request);
         $this->mediaUploads->forgetAll($account, $publication->media);
+        $this->forgetVideo($account, $publication);
         $status = JsonNodeModel::fromValue($answer->json());
         $address = AbsoluteHttpUrl::keepIfAbsolute($status->string('uri'))
             ?? AbsoluteHttpUrl::keepIfAbsolute($status->string('url'))
@@ -85,16 +89,41 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         return PostDeletion::Deleted;
     }
 
+    /** A refusal may mean Mastodon no longer knows the video's media id, so the next send uploads it anew. */
+    private function postStatus(
+        SocialAccount $account,
+        PublicationModel $publication,
+        ApiRequestModel $request,
+    ): ApiResponseModel {
+        try {
+            return $this->mastodon->writeAs($account, $request, MastodonAccountApi::STATUSES_SCOPE);
+        } catch (SocialPostRefusedException $exception) {
+            $this->forgetVideo($account, $publication);
+
+            throw $exception;
+        }
+    }
+
+    private function forgetVideo(SocialAccount $account, PublicationModel $publication): void
+    {
+        if (null !== $publication->video) {
+            $this->videoUploads->forget($account, $publication->video);
+        }
+    }
+
     private function guardMedia(MediaLimitsModel $limits, PublicationModel $publication): void
     {
-        if ([] === $publication->media) {
+        if (!$publication->carriesFiles()) {
             return;
         }
         if ($publication->embed instanceof QuotedPostEmbedModel) {
-            throw new SocialMediaRefusedException('A post that quotes another takes no images.');
+            throw new SocialMediaRefusedException('A post that quotes another takes no files.');
         }
         if ($publication->embed instanceof LinkEmbedModel) {
-            throw new SocialMediaRefusedException('A post that shares a link takes no images.');
+            throw new SocialMediaRefusedException('A post that shares a link takes no files.');
+        }
+        if (null !== $publication->video) {
+            $limits->assertAllowsVideo($publication->video);
         }
         $limits->assertAllowsMedia($publication->media);
     }
@@ -105,6 +134,10 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
         PublicationModel $publication,
         MediaLimitsModel $limits,
     ): array {
+        if (null !== $publication->video) {
+            return ['media_ids' => [$this->videoUploads->ensureUploaded($account, $publication->video)]];
+        }
+
         return [] === $publication->media
             ? []
             : ['media_ids' => $this->mediaUploads->uploadAll($account, $publication->media, $limits)];

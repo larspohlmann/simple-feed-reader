@@ -34,9 +34,16 @@ final readonly class MediaUploadMemory
         }
 
         $reference = $upload();
-        $this->uploads->save($item->set($reference)->expiresAfter($keepSeconds));
+        $this->remember($account, $uploadKey, $reference, $keepSeconds);
 
         return $reference;
+    }
+
+    /** @param array<mixed> $reference */
+    public function remember(SocialAccount $account, string $uploadKey, array $reference, int $keepSeconds): void
+    {
+        $item = $this->uploads->getItem($this->buildCacheKey($account, $uploadKey));
+        $this->uploads->save($item->set($reference)->expiresAfter($keepSeconds));
     }
 
     public function forget(SocialAccount $account, string $uploadKey): void

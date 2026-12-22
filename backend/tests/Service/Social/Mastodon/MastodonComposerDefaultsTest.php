@@ -6,12 +6,14 @@ namespace App\Tests\Service\Social\Mastodon;
 
 use App\Service\Social\Mastodon\MastodonComposerDefaults;
 use App\Service\Social\Media\MediaStaging;
+use App\Service\Social\Media\VideoStaging;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
+use App\Service\Social\Publishing\Model\VideoLimitsModel;
 use App\Service\Social\Social\Model\PostContextModel;
 use App\Service\Social\Social\Model\SocialPostModel;
 use App\Tests\Support\RoutedHttpClient;
@@ -136,7 +138,16 @@ final class MastodonComposerDefaultsTest extends TestCase
             ->resolveDefaults(SocialAccounts::mastodon(), self::standalone(), self::noThreadStarter());
 
         self::assertEquals(
-            new MediaLimitsModel(6, MediaStaging::ACCEPTED_TYPES, 10_485_760, 33_177_600, 10_000, true, 10_485_760),
+            new MediaLimitsModel(
+                6,
+                MediaStaging::ACCEPTED_TYPES,
+                10_485_760,
+                33_177_600,
+                10_000,
+                true,
+                10_485_760,
+                self::fallbackVideo(),
+            ),
             $defaults->media,
         );
     }
@@ -178,7 +189,21 @@ final class MastodonComposerDefaultsTest extends TestCase
 
     private static function fallbackMedia(): MediaLimitsModel
     {
-        return new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 16_777_216, 33_177_600, 1500, true, 16_777_216);
+        return new MediaLimitsModel(
+            4,
+            MediaStaging::ACCEPTED_TYPES,
+            16_777_216,
+            33_177_600,
+            1500,
+            true,
+            16_777_216,
+            self::fallbackVideo(),
+        );
+    }
+
+    private static function fallbackVideo(): VideoLimitsModel
+    {
+        return new VideoLimitsModel(VideoStaging::ACCEPTED_TYPES, 103_809_024, null, 8_294_400);
     }
 
     private function answering(int $maxCharacters, string $privacy): RoutedHttpClient

@@ -28,10 +28,10 @@ trait PostDraftFields
     /** @var list<PostMediaItem> */
     #[Assert\Valid]
     #[Assert\Count(max: 10)]
-    #[Assert\Unique(message: 'Each image can be attached once.', normalizer: [PostMediaItem::class, 'readId'])]
+    #[Assert\Unique(message: 'Each file can be attached once.', normalizer: [PostMediaItem::class, 'readId'])]
     public array $media = [];
 
-    #[Assert\IsTrue(message: 'Write some text or attach an image.')]
+    #[Assert\IsTrue(message: 'Write some text or attach a file.')]
     public function hasTextOrMedia(): bool
     {
         return '' !== trim($this->draftText()) || [] !== $this->media;

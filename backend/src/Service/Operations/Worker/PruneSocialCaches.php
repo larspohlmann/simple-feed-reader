@@ -6,13 +6,15 @@ namespace App\Service\Operations\Worker;
 
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+use App\Service\Social\Media\StagedVideoStore;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
+use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
-/** A filesystem pool never drops an expired item by itself, so staged images, post keys, upload references and instance limits would pile up. */
+/** Neither a filesystem pool nor the video directory drops what has expired by itself. */
 #[AsPeriodicTask(frequency: '1 hour', schedule: 'worker')]
 final readonly class PruneSocialCaches
 {
@@ -28,6 +30,7 @@ final readonly class PruneSocialCaches
         CacheItemPoolInterface $mastodonInstances,
         #[Target('social.media_uploads.cache')]
         CacheItemPoolInterface $mediaUploads,
+        private StagedVideoStore $stagedVideos,
         private LoggerInterface $logger,
     ) {
         $this->pools = [
@@ -52,6 +55,12 @@ final readonly class PruneSocialCaches
                 continue;
             }
             ++$pruned;
+        }
+        try {
+            $pruned += $this->stagedVideos->pruneExpired();
+        } catch (IOExceptionInterface $exception) {
+            $this->logger->warning('Social videos not pruned', ['exception' => $exception]);
+            $failed = true;
         }
 
         return $failed ? RunVerdict::Failed : RunVerdict::fromWorkDone($pruned);

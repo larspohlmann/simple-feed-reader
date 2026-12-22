@@ -10,7 +10,6 @@ use App\Service\Outbound\Fetch\EgressProxySource\EgressProxySourceInterface;
 use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
 use App\Service\Outbound\Fetch\Exception\FetchException;
 use App\Service\Outbound\Fetch\Exception\ResponseTooLargeException;
-use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Outbound\Fetch\Model\ExchangeStepModel;
 use App\Service\Outbound\Fetch\Model\FetchAttemptModel;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
@@ -280,7 +279,7 @@ final readonly class ConcurrentRequestEngine
                 'headers' => $this->buildHeaders($attempt->ticket),
                 'max_redirects' => 0,
                 'timeout' => $request->timeoutSeconds,
-                'max_duration' => ApiBudgetModel::computeMaxDuration($request->timeoutSeconds),
+                'max_duration' => $request->maxDurationSeconds,
                 ...PersistentConnection::options(),
                 'on_progress' => static function (int $downloaded) use ($sizeLimit): void {
                     ResponseTooLargeException::throwIfExceeded($sizeLimit, $downloaded);

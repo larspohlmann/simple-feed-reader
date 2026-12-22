@@ -6,14 +6,51 @@ namespace App\Tests\Service\Social\Publishing\Model;
 
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Media\Model\StagedVideoModel;
+use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
+use App\Service\Social\Publishing\Model\VideoLimitsModel;
 use PHPUnit\Framework\TestCase;
 
 final class MediaLimitsModelTest extends TestCase
 {
     private const array TYPES = ['image/jpeg', 'image/png'];
+
+    public function testANetworkWithoutVideoLimitsTakesNoVideo(): void
+    {
+        $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false, 2_000_000);
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage('takes no video');
+
+        $limits->assertAllowsVideo(self::videoAttachment(''));
+    }
+
+    public function testAVideoWithinTheLimitsAndItsDescriptionPass(): void
+    {
+        self::videoTaking(maxAltText: 5, maxBytes: 4)->assertAllowsVideo(self::videoAttachment('äöüäö'));
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function testAVideoDescriptionOverTheLimitIsRefused(): void
+    {
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage('description holds 5');
+
+        self::videoTaking(maxAltText: 5, maxBytes: 4)->assertAllowsVideo(self::videoAttachment('äöüäöü'));
+    }
+
+    public function testAVideoOverItsOwnLimitsIsRefused(): void
+    {
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage('too large');
+
+        self::videoTaking(maxAltText: null, maxBytes: 3)->assertAllowsVideo(self::videoAttachment(''));
+    }
 
     public function testFiveImagesAreTooManyForFour(): void
     {
@@ -164,5 +201,18 @@ final class MediaLimitsModelTest extends TestCase
             new StagedMediaModel('id', 1, MediaType::Image, $mimeType, $bytes, 10, 10, $animated, 'data:'),
             $altText,
         );
+    }
+
+    private static function videoTaking(?int $maxAltText, int $maxBytes): MediaLimitsModel
+    {
+        return (new MediaLimitsModel(4, self::TYPES, 2_000_000, null, $maxAltText, false, 2_000_000))
+            ->withVideo(new VideoLimitsModel(['video/mp4'], $maxBytes, null, null));
+    }
+
+    private static function videoAttachment(string $altText): VideoAttachmentModel
+    {
+        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
+
+        return new VideoAttachmentModel($video, $altText);
     }
 }

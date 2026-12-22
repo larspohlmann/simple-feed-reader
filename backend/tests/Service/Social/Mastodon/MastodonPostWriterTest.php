@@ -9,13 +9,10 @@ use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Model\ImageCapsModel;
-use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonContextReplies;
-use App\Service\Social\Mastodon\MastodonMediaReadiness;
 use App\Service\Social\Mastodon\MastodonMediaUploads;
 use App\Service\Social\Mastodon\MastodonPostWriter;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
-use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
@@ -29,6 +26,8 @@ use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnavailableException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
@@ -39,6 +38,8 @@ use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialApiWiring;
+use App\Tests\Support\StagesVideoFiles;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -51,6 +52,7 @@ use Symfony\Component\Mime\MimeTypes;
 final class MastodonPostWriterTest extends TestCase
 {
     use AssignsEntityIds;
+    use StagesVideoFiles;
 
     private const string MEDIA = 'POST https://mastodon.example/api/v2/media';
     private const string STATUSES = 'POST https://mastodon.example/api/v1/statuses';
@@ -64,6 +66,7 @@ final class MastodonPostWriterTest extends TestCase
     private ImageFitterInterface&Stub $fitter;
     private MediaUploadMemory $uploads;
     private MockClock $clock;
+    private ArrayAdapter $videoUploads;
 
     protected function setUp(): void
     {
@@ -71,6 +74,7 @@ final class MastodonPostWriterTest extends TestCase
         $this->fitter->method('fitWithin')->willReturnArgument(0);
         $this->uploads = new MediaUploadMemory(new ArrayAdapter());
         $this->clock = new MockClock();
+        $this->videoUploads = new ArrayAdapter();
     }
 
     public function testPublishesAStandaloneStatus(): void
@@ -534,6 +538,31 @@ final class MastodonPostWriterTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{MockResponse}> */
+    public static function unansweredUploads(): iterable
+    {
+        yield '502' => [new MockResponse('{}', ['http_code' => Response::HTTP_BAD_GATEWAY])];
+        yield 'timeout' => [new MockResponse((static function (): \Generator {
+            yield '';
+        })())];
+    }
+
+    #[DataProvider('unansweredUploads')]
+    public function testAFailedImageUploadSaysNothingWasSent(MockResponse $answer): void
+    {
+        $http = new RoutedHttpClient([self::MEDIA => $answer]);
+
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                new PublicationModel(new PostDraftModel('Hi'))->withMedia([self::attachment('one', '')]),
+            );
+            self::fail('The upload must fail.');
+        } catch (SocialNetworkUnreachableException $exception) {
+            self::assertSame(SocialNetworkUnavailableException::class, $exception::class);
+        }
+    }
+
     public function testAQuoteWithMediaIsRefusedBeforeAnyUpload(): void
     {
         $http = new RoutedHttpClient([]);
@@ -548,6 +577,203 @@ final class MastodonPostWriterTest extends TestCase
         } finally {
             self::assertSame([], $http->requests);
         }
+    }
+
+    #[DataProvider('publicationsAVideoCannotGoOutWith')]
+    public function testAVideoIsRefusedBeforeAnyUpload(PublicationModel $publication, string $reason): void
+    {
+        $http = new RoutedHttpClient([]);
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage($reason);
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                $publication->withVideo($this->film()),
+            );
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    /** @return iterable<string, array{PublicationModel, string}> */
+    public static function publicationsAVideoCannotGoOutWith(): iterable
+    {
+        $quoted = SocialPostModel::onMastodon(SocialAccounts::mastodon(), '111');
+
+        yield 'a quote' => [self::quoting($quoted, new PostDraftModel('Q')), 'quotes another takes no files'];
+        yield 'a link' => [self::sharing('https://example.test/a', new PostDraftModel('L')), 'link takes no files'];
+    }
+
+    public function testAVideoTheInstanceDoesNotTakeIsRefusedBeforeAnyUpload(): void
+    {
+        $http = new RoutedHttpClient([]);
+        $instance = new MockResponse(
+            '{"configuration":{"media_attachments":{"video_size_limit":3}}}',
+        );
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage('This video is too large for this network.');
+        try {
+            $this->writerOnInstance($http, $instance)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                new PublicationModel(new PostDraftModel('V'))->withVideo($this->film()),
+            );
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    public function testAReplyCarriesTheVideo(): void
+    {
+        $http = new RoutedHttpClient([self::MEDIA => self::mediaAnswer('v1'), self::STATUSES => self::published()]);
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            self::replying(self::post(), new PostDraftModel('Hi'))->withVideo($this->film()),
+        );
+
+        self::assertSame(
+            ['status' => 'Hi', 'in_reply_to_id' => '110', 'media_ids' => ['v1']],
+            json_decode($http->requests[1]['body'], true),
+        );
+    }
+
+    public function testANewPostCarriesTheVideoOnceItIsProcessed(): void
+    {
+        $polls = [self::processing(), self::ready('v1')];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$polls): MockResponse {
+                return match (true) {
+                    str_ends_with($url, '/api/v2/media') => self::processingUpload('v1'),
+                    str_ends_with($url, '/api/v1/media/v1') => array_shift($polls) ?? self::fail('Too many polls.'),
+                    default => self::published(),
+                };
+            },
+        );
+
+        $this->writer($http)->publish(
+            self::withId(SocialAccounts::mastodon(), 5),
+            new PublicationModel(new PostDraftModel('Film'))->withVideo($this->film()),
+        );
+
+        self::assertSame(
+            ['status' => 'Film', 'media_ids' => ['v1']],
+            json_decode(array_last($http->requests)['body'] ?? '', true),
+        );
+    }
+
+    public function testASecondPostOfTheSameVideoUploadsItAgain(): void
+    {
+        $http = new RoutedHttpClient([self::MEDIA => self::mediaAnswer('v1'), self::STATUSES => self::published()]);
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $publication = new PublicationModel(new PostDraftModel('Again'))->withVideo($this->film());
+
+        $writer->publish($account, $publication);
+        $writer->publish($account, $publication);
+
+        self::assertCount(2, array_keys($http->requestLines(), self::MEDIA, true));
+    }
+
+    public function testAStatusMastodonRefusesDropsTheUploadedVideo(): void
+    {
+        $statuses = [
+            new MockResponse('{"error":"Media not found"}', ['http_code' => Response::HTTP_UNPROCESSABLE_ENTITY]),
+            self::published(),
+        ];
+        $http = self::instanceAnswering($statuses);
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $publication = new PublicationModel(new PostDraftModel('Film'))->withVideo($this->film());
+
+        try {
+            $writer->publish($account, $publication);
+            self::fail('The status must be refused.');
+        } catch (SocialPostRefusedException) {
+        }
+        $writer->publish($account, $publication);
+
+        self::assertCount(2, array_keys($http->requestLines(), self::MEDIA, true));
+    }
+
+    /** @return iterable<string, array{'video'|'gif'}> */
+    public static function filesMastodonProcesses(): iterable
+    {
+        yield 'video' => ['video'];
+        yield 'gif' => ['gif'];
+    }
+
+    /** Mastodon no longer serves a media once a status holds it, so a processed one is never asked about again. */
+    #[DataProvider('filesMastodonProcesses')]
+    public function testAResendAfterALostStatusAnswerGoesStraightToTheStatus(string $file): void
+    {
+        $statuses = [new MockResponse('', ['http_code' => Response::HTTP_BAD_GATEWAY]), self::published()];
+        $polls = [self::ready('v1')];
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$statuses, &$polls): MockResponse {
+                return match (true) {
+                    str_ends_with($url, '/api/v2/media') => self::processingUpload('v1'),
+                    str_ends_with($url, '/api/v1/media/v1') => array_shift($polls) ?? self::fail('Polled again.'),
+                    default => array_shift($statuses) ?? self::fail('Too many statuses.'),
+                };
+            },
+        );
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $post = new PublicationModel(new PostDraftModel('Film', idempotencyKey: 'key-7'));
+        $publication = 'video' === $file
+            ? $post->withVideo($this->film())
+            : $post->withMedia([self::animatedAttachment('gif')]);
+
+        try {
+            $writer->publish($account, $publication);
+            self::fail('The first status should fail.');
+        } catch (SocialNetworkUnreachableException) {
+        }
+        $writer->publish($account, $publication);
+
+        self::assertSame(
+            [self::MEDIA, 'GET https://mastodon.example/api/v1/media/v1', self::STATUSES, self::STATUSES],
+            $http->requestLines(),
+        );
+        self::assertContains('Idempotency-Key: key-7', $http->requests[2]['headers']);
+        self::assertContains('Idempotency-Key: key-7', $http->requests[3]['headers']);
+    }
+
+    /** @return iterable<string, array{int, string, string}> */
+    public static function refusedPolls(): iterable
+    {
+        yield 'processing failed' => [Response::HTTP_UNPROCESSABLE_ENTITY, '{"error":"Bad frames"}', 'Bad frames'];
+        yield 'forbidden' => [Response::HTTP_FORBIDDEN, '{"error":"No"}', 'Mastodon refused this file.'];
+    }
+
+    #[DataProvider('refusedPolls')]
+    public function testAGifRefusedWhileProcessingSaysWhyAndIsUploadedAnew(
+        int $status,
+        string $body,
+        string $reason,
+    ): void {
+        $http = RoutedHttpClient::answering(
+            static fn (string $method, string $url): MockResponse => str_ends_with($url, '/api/v2/media')
+                ? self::processingUpload('g1')
+                : new MockResponse($body, ['http_code' => $status]),
+        );
+        $writer = $this->writer($http);
+        $account = self::withId(SocialAccounts::mastodon(), 5);
+        $publication = new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]);
+
+        foreach (['first', 'second'] as $send) {
+            try {
+                $writer->publish($account, $publication);
+                self::fail('The ' . $send . ' send must be refused.');
+            } catch (\RuntimeException $exception) {
+                self::assertInstanceOf(SocialMediaRefusedException::class, $exception);
+                self::assertSame($reason, $exception->getMessage());
+            }
+        }
+
+        self::assertCount(2, array_keys($http->requestLines(), self::MEDIA, true));
     }
 
     public function testAnImageOverTheInstanceCapIsFitted(): void
@@ -668,8 +894,7 @@ final class MastodonPostWriterTest extends TestCase
 
             return self::mediaAnswer('m1');
         });
-        $api = SocialApiWiring::mastodonAccountApi($client);
-        $uploads = $this->mediaUploads($api);
+        $uploads = $this->mediaUploads($client);
 
         $uploads->uploadAll(
             self::withId(SocialAccounts::mastodon(), 5),
@@ -865,22 +1090,6 @@ final class MastodonPostWriterTest extends TestCase
         );
     }
 
-    public function testAGifTheInstanceRefusesWhileProcessingIsARefusedMedia(): void
-    {
-        $http = RoutedHttpClient::answering(
-            static fn (string $method, string $url): MockResponse => str_ends_with($url, '/api/v2/media')
-                ? self::processingUpload('g1')
-                : new MockResponse('{"error":"Bad"}', ['http_code' => Response::HTTP_UNPROCESSABLE_ENTITY]),
-        );
-
-        $this->expectException(SocialMediaRefusedException::class);
-
-        $this->writer($http)->publish(
-            self::withId(SocialAccounts::mastodon(), 5),
-            new PublicationModel(new PostDraftModel('Look'))->withMedia([self::animatedAttachment('gif')]),
-        );
-    }
-
     public function testAnAnimatedGifIsUploadedUnchangedAndNeverFitted(): void
     {
         $fitter = $this->createMock(ImageFitterInterface::class);
@@ -900,6 +1109,23 @@ final class MastodonPostWriterTest extends TestCase
         self::assertStringContainsString('Content-Type: image/gif', $http->requests[0]['body']);
         self::assertStringContainsString(self::GIF_BYTES, $http->requests[0]['body']);
         self::assertCount(2, $http->requests);
+    }
+
+    /** @param list<MockResponse> $statuses answered in turn; every upload succeeds */
+    private static function instanceAnswering(array $statuses): RoutedHttpClient
+    {
+        return RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$statuses): MockResponse {
+                return str_ends_with($url, '/api/v2/media')
+                    ? self::mediaAnswer('v1')
+                    : (array_shift($statuses) ?? self::fail('Too many statuses.'));
+            },
+        );
+    }
+
+    private function film(): VideoAttachmentModel
+    {
+        return new VideoAttachmentModel($this->stagedVideo('film'), 'A film');
     }
 
     private static function replying(SocialPostModel $post, PostDraftModel $draft): PublicationModel
@@ -986,18 +1212,17 @@ final class MastodonPostWriterTest extends TestCase
                 (new RoutedHttpClient([self::INSTANCE => $instance]))->client(),
             ),
             new MastodonContextReplies(SocialApiWiring::commentBodyRenderer()),
-            $this->mediaUploads(SocialApiWiring::mastodonAccountApi($http->client())),
+            $this->mediaUploads($http->client()),
+            SocialApiWiring::mastodonVideoUploads($http->client(), $this->clock, $this->videoUploads),
         );
     }
 
-    private function mediaUploads(MastodonAccountApi $api): MastodonMediaUploads
+    private function mediaUploads(MockHttpClient $http): MastodonMediaUploads
     {
         return new MastodonMediaUploads(
-            $api,
+            SocialApiWiring::mastodonUploadedMedia($http, $this->clock, $this->uploads),
             $this->fitter,
-            $this->uploads,
             new MimeTypes(),
-            new MastodonMediaReadiness($api, new MediaProcessingWait($this->clock)),
         );
     }
 

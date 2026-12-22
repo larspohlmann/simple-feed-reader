@@ -2,22 +2,22 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, WritableSignal, computed, inject, signal } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { Observable, Subject, Subscription, map, tap } from 'rxjs';
-import { SocialNetworkName } from '../../../core/social-network';
-import { parseProblem, problemText } from '../../../core/problem';
+import { SOCIAL_NETWORK_NAMES, SocialNetworkName } from '../../../core/social-network';
+import { Problem, outcomeIsUnproven, parseProblem, problemText } from '../../../core/problem';
 import { randomUuid } from '../../../shared/random-uuid';
 import { ComposeRequest } from './compose-request';
 import {
   ComposerContextDto,
   LemmyPostFieldsDto,
-  MediaLimitsDto,
   MastodonVisibility,
   PostDraftDto,
   PublishedPostDto,
 } from './composer-dto';
 import { ComposerApi } from './composer-api';
-import { Attachment, ComposerAttachments } from './composer-attachments';
+import { ComposerAttachments } from './composer-attachments';
 import { SentPost } from './composed-post';
 import { LemmyCommunityMemory } from './lemmy-community-memory';
+import { MediaNotice, findMediaWarning } from './media-fit';
 import { postLength } from './post-length';
 
 const SEND_FAILURE_KEYS: Readonly<Record<string, string | undefined>> = {
@@ -26,6 +26,9 @@ const SEND_FAILURE_KEYS: Readonly<Record<string, string | undefined>> = {
 };
 
 const STAGED_MEDIA_NOT_FOUND = 'staged_media_not_found';
+
+/** A gateway's page, a dropped connection, a crash: any other type is the app saying what happened. */
+const UNEXPLAINED_TYPES: ReadonlySet<string> = new Set(['about:blank', 'internal_error']);
 
 type ContextState =
   | { status: 'idle' }
@@ -106,7 +109,10 @@ export class ComposerLane {
     );
   });
 
-  readonly mediaWarning: Signal<string | null> = computed(() => this.findMediaWarning());
+  readonly mediaWarning: Signal<MediaNotice | null> = computed(() => {
+    const context = this.context();
+    return context === null ? null : findMediaWarning(context.media, this.attachments.items());
+  });
 
   constructor(
     readonly request: ComposeRequest,
@@ -162,6 +168,7 @@ export class ComposerLane {
   send(draft: SharedDraft, text: string): Observable<SentPost> {
     const context = this.requireContext();
     this.sendFailure.set(null);
+    const startedOnline = navigator.onLine;
     return this.api.send(this.request, this.draftFor(draft, context)).pipe(
       map((published) => this.sentAs(published, context, text)),
       tap({
@@ -169,7 +176,7 @@ export class ComposerLane {
           this.sentPost.set(sent);
           this.rememberCommunity(context);
         },
-        error: (error: HttpErrorResponse) => this.failSend(error),
+        error: (error: HttpErrorResponse) => this.failSend(error, startedOnline),
       }),
     );
   }
@@ -179,49 +186,12 @@ export class ComposerLane {
     this.loadFailure.complete();
   }
 
-  private failSend(error: HttpErrorResponse): void {
-    if (parseProblem(error).type === STAGED_MEDIA_NOT_FOUND) {
+  private failSend(error: HttpErrorResponse, startedOnline: boolean): void {
+    const problem = parseProblem(error);
+    if (problem.type === STAGED_MEDIA_NOT_FOUND) {
       this.attachments.markMissing(this.attachments.references().map(({ id }) => id));
     }
-    this.sendFailure.set(this.sendFailureMessage(error));
-  }
-
-  private findMediaWarning(): string | null {
-    const context = this.context();
-    const attached = this.attachments
-      .items()
-      .filter((item) => item.status !== 'failed' && item.status !== 'refused');
-    if (context === null || attached.length === 0) return null;
-    const limits = context.media;
-    if (limits === null) return 'social.composer.media.none';
-    if (attached.length > limits.maxAttachments) return 'social.composer.media.tooMany';
-    return this.findImageWarning(attached, limits);
-  }
-
-  private findImageWarning(attached: Attachment[], limits: MediaLimitsDto): string | null {
-    const staged = attached.flatMap((item) => item.staged ?? []);
-    if (staged.some((image) => !limits.mimeTypes.includes(image.mimeType))) {
-      return 'social.composer.media.type';
-    }
-    if (!limits.takesAnimatedGif && staged.some((image) => image.animated)) {
-      return 'social.composer.media.animated';
-    }
-    if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxAnimatedBytes))) {
-      return 'social.composer.media.animatedTooLarge';
-    }
-    const maxAltText = limits.maxAltText;
-    if (maxAltText !== null && attached.some((item) => item.altText.length > maxAltText)) {
-      return 'social.composer.media.altTooLong';
-    }
-    return null;
-  }
-
-  private isAnimatedFileOverCap(item: Attachment, maxAnimatedBytes: number): boolean {
-    return (
-      item.staged?.animated === true &&
-      item.source instanceof File &&
-      item.source.size > maxAnimatedBytes
-    );
+    this.sendFailure.set(this.sendFailureMessage(problem, startedOnline));
   }
 
   private adopt(context: ComposerContextDto): void {
@@ -285,12 +255,16 @@ export class ComposerLane {
     };
   }
 
-  private sendFailureMessage(error: HttpErrorResponse): string {
-    const problem = parseProblem(error);
+  private sendFailureMessage(problem: Problem, startedOnline: boolean): string {
     const key = SEND_FAILURE_KEYS[problem.type];
-    if (key === undefined || problem.serviceName === undefined)
-      return problemText(problem, this.i18n);
-    return this.i18n.translate(key, { serviceName: problem.serviceName });
+    if (key !== undefined && problem.serviceName !== undefined) {
+      return this.i18n.translate(key, { serviceName: problem.serviceName });
+    }
+    if (startedOnline && UNEXPLAINED_TYPES.has(problem.type) && outcomeIsUnproven(problem)) {
+      const serviceName = SOCIAL_NETWORK_NAMES[this.network];
+      return this.i18n.translate('social.composer.mayHaveSent', { serviceName });
+    }
+    return problemText(problem, this.i18n);
   }
 
   private messageOf(error: HttpErrorResponse): string {

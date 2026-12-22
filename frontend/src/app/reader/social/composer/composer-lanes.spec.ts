@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { anEntryComment } from '../../../../testing/entry-testing';
@@ -11,9 +11,12 @@ import { PostNetwork, PostNetworks } from '../post-networks.service';
 import { ComposerLanes } from './composer-lanes';
 import { ComposerAttachments } from './composer-attachments';
 import { ComposerMediaApi } from './composer-media-api';
-import { MediaLimitsDto, StagedMediaDto } from './composer-dto';
+import { MediaLimitsDto, StagedMediaDto, VideoLimitsDto } from './composer-dto';
+import { VideoFacts, readVideoFacts } from './video-facts';
 import { SentPost } from './composed-post';
 import { LemmyCommunityMemory } from './lemmy-community-memory';
+
+jest.mock('./video-facts');
 
 const QUOTED: PostComposerSubjectDto = {
   kind: 'post',
@@ -47,7 +50,7 @@ const DRAFT = { text: 'Hi', language: 'en' };
 
 describe('ComposerLanes', () => {
   let api: { context: jest.Mock; send: jest.Mock };
-  let mediaApi: { stageFile: jest.Mock; stageUrl: jest.Mock };
+  let mediaApi: { stageFile: jest.Mock; stageUrl: jest.Mock; stageVideo: jest.Mock };
   let memory: { recall: jest.Mock; remember: jest.Mock };
 
   const context = (overrides: Partial<ComposerContextDto> = {}): ComposerContextDto => ({
@@ -102,7 +105,7 @@ describe('ComposerLanes', () => {
       context: jest.fn(() => of(context())),
       send: jest.fn(() => of<PublishedPostDto>({ address: 'https://x/1', url: null })),
     };
-    mediaApi = { stageFile: jest.fn(), stageUrl: jest.fn() };
+    mediaApi = { stageFile: jest.fn(), stageUrl: jest.fn(), stageVideo: jest.fn() };
     memory = { recall: jest.fn(() => null), remember: jest.fn() };
   });
 
@@ -219,7 +222,7 @@ describe('ComposerLanes', () => {
     [
       503,
       'social_media_processing',
-      'The video service is still processing the GIF. Try again shortly.',
+      'The video service is still processing your upload. Try again shortly.',
     ],
     [429, 'bluesky_video_limit', 'Bluesky takes no more video uploads right now. Try again later.'],
     [422, 'bluesky_video_refused', 'Verify your email first.'],
@@ -277,6 +280,30 @@ describe('ComposerLanes', () => {
     lane.send(DRAFT, 'Hi').subscribe({ error: () => undefined });
 
     expect(lane.sendError()).toBe('The network is down');
+  });
+
+  const MAY_HAVE_SENT =
+    'Mastodon had trouble with your post, so it may or may not have been published. Check before sending it again.';
+
+  const sendErrorAfter = (failure: HttpErrorResponse) => {
+    api.send.mockReturnValue(throwError(() => failure));
+    const lane = initialised().primary();
+    lane.send(DRAFT, 'Hi').subscribe({ error: () => undefined });
+    return lane.sendError();
+  };
+
+  it.each([
+    ['a gateway timeout page', 504, '<html><title>504 Gateway Time-out</title></html>'],
+    ['a dropped connection', 0, null],
+    ['an unhandled server error', 500, { type: 'internal_error', title: 'x', status: 500 }],
+  ])('%s leaves open whether the post was sent', (_, status, body) => {
+    expect(sendErrorAfter(new HttpErrorResponse({ status, error: body }))).toBe(MAY_HAVE_SENT);
+  });
+
+  it('a send started offline never claims it may have been sent', () => {
+    jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+    expect(sendErrorAfter(new HttpErrorResponse({ status: 0 }))).toBe('Could not reach the server');
   });
 
   it('deactivating a lane clears its send error', () => {
@@ -669,6 +696,7 @@ describe('ComposerLanes', () => {
       maxPixels: null,
       maxAltText: null,
       takesAnimatedGif: false,
+      video: null,
     };
     const staged = (id: string, overrides: Partial<StagedMediaDto> = {}): StagedMediaDto => ({
       id,
@@ -696,7 +724,7 @@ describe('ComposerLanes', () => {
 
       attach(lanes, staged('a'), staged('b'));
 
-      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.tooMany');
+      expect(lanes.primary().mediaWarning()).toEqual({ key: 'social.composer.media.tooMany' });
     });
 
     it('warns on a lane without media', () => {
@@ -704,18 +732,18 @@ describe('ComposerLanes', () => {
 
       attach(lanes, staged('a'));
 
-      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.none');
+      expect(lanes.primary().mediaWarning()).toEqual({ key: 'social.composer.media.none' });
     });
 
     it('warns on a type the lane refuses and on an animated GIF it cannot take', () => {
       api.context.mockReturnValue(of(context({ media: LIMITS })));
       const lanes = initialised();
       const attachments = attach(lanes, staged('a', { mimeType: 'image/webp' }));
-      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.type');
+      expect(lanes.primary().mediaWarning()).toEqual({ key: 'social.composer.media.type' });
 
       attachments.remove(attachments.items()[0].key);
       attach(lanes, staged('b', { animated: true }));
-      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.animated');
+      expect(lanes.primary().mediaWarning()).toEqual({ key: 'social.composer.media.animated' });
     });
 
     it('sends no images field without images', () => {
@@ -762,7 +790,9 @@ describe('ComposerLanes', () => {
       attachments.remove(attachments.items()[0].key);
       mediaApi.stageFile.mockReturnValueOnce(of(animated));
       attachments.addFiles([gif(LIMITS.maxAnimatedBytes + 1)], 9);
-      expect(lanes.primary().mediaWarning()).toBe('social.composer.media.animatedTooLarge');
+      expect(lanes.primary().mediaWarning()).toEqual({
+        key: 'social.composer.media.animatedTooLarge',
+      });
 
       attachments.remove(attachments.items()[0].key);
       mediaApi.stageUrl.mockReturnValueOnce(of(animated));
@@ -773,6 +803,159 @@ describe('ComposerLanes', () => {
     it('offers the largest limit among its active lanes', () => {
       api.context.mockReturnValue(of(context({ media: LIMITS })));
       expect(initialised().attachLimit()).toBe(2);
+    });
+  });
+
+  describe('a video', () => {
+    const VIDEO_LIMITS: VideoLimitsDto = {
+      mimeTypes: ['video/mp4'],
+      maxBytes: 60_000_000,
+      maxDurationMs: 180_000,
+      maxPixels: 2_000_000,
+    };
+    const limits = (video: VideoLimitsDto | null): MediaLimitsDto => ({
+      maxAttachments: 4,
+      mimeTypes: ['image/jpeg'],
+      maxBytes: 1_000_000,
+      maxAnimatedBytes: 5_000_000,
+      maxPixels: 1,
+      maxAltText: 5,
+      takesAnimatedGif: false,
+      video,
+    });
+    const FACTS: VideoFacts = { width: 1000, height: 1000, durationMs: 60_000, preview: null };
+    const STAGED: StagedMediaDto = {
+      id: 'v',
+      mediaType: 'video',
+      mimeType: 'video/mp4',
+      width: 1000,
+      height: 1000,
+      animated: false,
+      preview: null,
+    };
+
+    interface Clip {
+      size?: number;
+      facts?: Partial<VideoFacts>;
+      staged?: Partial<StagedMediaDto>;
+    }
+
+    async function attach({ size = 1, facts, staged }: Clip = {}): Promise<ComposerAttachments> {
+      jest.mocked(readVideoFacts).mockResolvedValue({ ...FACTS, ...facts });
+      mediaApi.stageVideo.mockReturnValue(of(new HttpResponse({ body: { ...STAGED, ...staged } })));
+      const file = new File(['x'], 'a.mp4', { type: 'video/mp4' });
+      Object.defineProperty(file, 'size', { value: size });
+      const attachments = TestBed.inject(ComposerAttachments);
+      attachments.addVideo(file);
+      await new Promise((resolve) => setTimeout(resolve));
+      return attachments;
+    }
+
+    const warningFor = async (video: VideoLimitsDto | null, clip: Clip = {}) => {
+      api.context.mockReturnValue(of(context({ media: limits(video) })));
+      const lanes = initialised();
+      await attach(clip);
+      return lanes.primary().mediaWarning();
+    };
+
+    const twoLanes = (bluesky: number, mastodon: number): ComposerLanes => {
+      api.context.mockImplementation((request: ComposeRequest) =>
+        of(
+          context({
+            media: limits({
+              ...VIDEO_LIMITS,
+              maxBytes: request.network === 'bluesky' ? bluesky : mastodon,
+            }),
+          }),
+        ),
+      );
+      const lanes = initialised(LINK, BOTH);
+      lanes.toggle('bluesky');
+      return lanes;
+    };
+
+    it('takes the largest video cap of its active lanes, none without video', () => {
+      const lanes = twoLanes(30_000_000, 40_000_000);
+      expect(lanes.videoCap()).toBe(40_000_000);
+
+      lanes.toggle('mastodon');
+      expect(lanes.videoCap()).toBe(30_000_000);
+    });
+
+    it('has no video cap while no lane takes video', () => {
+      api.context.mockReturnValue(of(context({ media: limits(null) })));
+
+      expect(initialised().videoCap()).toBe(0);
+    });
+
+    it('warns only the lane whose cap the video exceeds', async () => {
+      const lanes = twoLanes(30_000_000, 60_000_000);
+
+      await attach({ size: 30_000_001 });
+
+      expect(laneOf(lanes, 'bluesky').mediaWarning()).toEqual({
+        key: 'social.composer.media.videoTooLarge',
+        params: { megabytes: 30 },
+      });
+      expect(laneOf(lanes, 'mastodon').mediaWarning()).toBeNull();
+    });
+
+    it('judges a video by the video limits alone, whatever the images may be', async () => {
+      expect(await warningFor(VIDEO_LIMITS)).toBeNull();
+    });
+
+    it.each([
+      { name: 'videoNone', video: null, clip: {} },
+      { name: 'videoType', video: VIDEO_LIMITS, clip: { staged: { mimeType: 'video/webm' } } },
+      {
+        name: 'videoTooLarge',
+        video: VIDEO_LIMITS,
+        clip: { size: 60_000_001 },
+        params: { megabytes: 60 },
+      },
+      {
+        name: 'videoTooLong',
+        video: VIDEO_LIMITS,
+        clip: { facts: { durationMs: 180_001 } },
+        params: { minutes: 3 },
+      },
+      { name: 'videoTooManyPixels', video: VIDEO_LIMITS, clip: { facts: { width: 2001 } } },
+    ])('warns $name', async ({ name, video, clip, params }) => {
+      expect(await warningFor(video, clip)).toEqual({
+        key: `social.composer.media.${name}`,
+        ...(params && { params }),
+      });
+    });
+
+    it('rounds the limits down, so a warning never promises too much', async () => {
+      const video = { ...VIDEO_LIMITS, maxBytes: 59_900_000, maxDurationMs: 179_000 };
+
+      expect(await warningFor(video, { size: 60_000_000 })).toEqual(
+        expect.objectContaining({ params: { megabytes: 59 } }),
+      );
+      TestBed.inject(ComposerAttachments).remove(
+        TestBed.inject(ComposerAttachments).items()[0].key,
+      );
+      await attach({ facts: { durationMs: 180_000 } });
+      expect(TestBed.inject(ComposerLanes).primary().mediaWarning()).toEqual(
+        expect.objectContaining({ params: { minutes: 2 } }),
+      );
+    });
+
+    it('warns about nothing it does not know', async () => {
+      const unknown = { width: null, height: null, durationMs: null };
+
+      expect(await warningFor(VIDEO_LIMITS, { facts: unknown })).toBeNull();
+    });
+
+    it("warns on a video's description over the lane's limit", async () => {
+      api.context.mockReturnValue(of(context({ media: limits(VIDEO_LIMITS) })));
+      const lanes = initialised();
+      const attachments = await attach();
+
+      attachments.writeAlt(attachments.items()[0].key, 'A long cat');
+
+      expect(lanes.primary().mediaWarning()).toEqual({ key: 'social.composer.media.altTooLong' });
     });
   });
 });

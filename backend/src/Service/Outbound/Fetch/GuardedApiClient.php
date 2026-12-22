@@ -28,7 +28,9 @@ final readonly class GuardedApiClient
     /** @throws FetchException */
     public function send(ApiRequestModel $request): ApiResponseModel
     {
-        return $this->sendWithin($request, ApiBudgetModel::waitingUpTo($request->timeoutSeconds));
+        $budget = new ApiBudgetModel($request->timeoutSeconds, $request->maxDurationSeconds, ResponseSizeLimit::Api);
+
+        return $this->sendWithin($request, $budget);
     }
 
     /** @throws FetchException */

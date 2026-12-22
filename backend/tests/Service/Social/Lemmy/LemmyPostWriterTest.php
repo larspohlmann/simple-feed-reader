@@ -10,6 +10,8 @@ use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Social\Lemmy\LemmyOwnPosts;
 use App\Service\Social\Lemmy\LemmyPosts;
 use App\Service\Social\Lemmy\LemmyPostWriter;
+use App\Service\Social\Media\Model\StagedVideoModel;
+use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
 use App\Service\Social\Publishing\Exception\SocialPostTitleTooShortException;
@@ -22,6 +24,7 @@ use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
@@ -313,6 +316,21 @@ final class LemmyPostWriterTest extends TestCase
             $this->writer($http)->publish($this->account(), new PublicationModel($draft));
             self::fail('Lemmy must refuse media.');
         } catch (SocialMediaRefusedException) {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    public function testAVideoIsRefusedBeforeAnyCall(): void
+    {
+        $http = new RoutedHttpClient([]);
+        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
+        $publication = $this->replying('42', null, new PostDraftModel('Look'))
+            ->withVideo(new VideoAttachmentModel($video, ''));
+
+        $this->expectException(SocialMediaRefusedException::class);
+        try {
+            $this->writer($http)->publish($this->account(), $publication);
+        } finally {
             self::assertSame([], $http->requests);
         }
     }

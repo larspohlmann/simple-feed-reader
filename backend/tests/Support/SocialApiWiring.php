@@ -47,6 +47,8 @@ use App\Service\Social\Mastodon\MastodonReplyParents;
 use App\Service\Social\Mastodon\MastodonSearchSource;
 use App\Service\Social\Mastodon\MastodonStatusLookup;
 use App\Service\Social\Mastodon\MastodonTimelineSource;
+use App\Service\Social\Mastodon\MastodonUploadedMedia;
+use App\Service\Social\Mastodon\MastodonVideoUploads;
 use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Social\SearchAnswers;
@@ -173,6 +175,22 @@ final class SocialApiWiring
     public static function mastodonInstanceConfiguration(HttpClientInterface $http): MastodonInstanceConfiguration
     {
         return new MastodonInstanceConfiguration(self::mastodonAccountApi($http), self::mastodonApiClient($http));
+    }
+
+    public static function mastodonVideoUploads(
+        HttpClientInterface $http,
+        ClockInterface $clock,
+        ArrayAdapter $uploads,
+    ): MastodonVideoUploads {
+        return new MastodonVideoUploads(self::mastodonUploadedMedia($http, $clock, new MediaUploadMemory($uploads)));
+    }
+
+    public static function mastodonUploadedMedia(
+        HttpClientInterface $http,
+        ClockInterface $clock,
+        MediaUploadMemory $uploads,
+    ): MastodonUploadedMedia {
+        return new MastodonUploadedMedia(self::mastodonAccountApi($http), $uploads, new MediaProcessingWait($clock));
     }
 
     public static function lemmyAccountApi(HttpClientInterface $http): LemmyAccountApi

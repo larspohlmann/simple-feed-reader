@@ -6,6 +6,7 @@ namespace App\Tests\Service\Social\Mastodon\MastodonInstanceConfiguration;
 
 use App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfiguration;
 use App\Service\Social\Mastodon\Model\MastodonInstanceLimitsModel;
+use App\Service\Social\Publishing\Model\VideoLimitsModel;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialApiWiring;
@@ -62,6 +63,46 @@ final class MastodonInstanceConfigurationTest extends TestCase
         self::assertNull($limits->declaredMaxCharacters);
         self::assertFalse($limits->answered);
         self::assertSame(4, $limits->media->maxAttachments);
+    }
+
+    public function testTheInstancesVideoLimitsAreRead(): void
+    {
+        $limits = $this->read(self::instanceTaking(['image/png', 'video/mp4', 'video/ogg'], [
+            'video_size_limit' => 41_943_040,
+            'video_matrix_limit' => 2_304_000,
+        ]));
+
+        self::assertEquals(new VideoLimitsModel(['video/mp4'], 41_943_040, null, 2_304_000), $limits->media->video);
+    }
+
+    public function testUndeclaredVideoLimitsFallBack(): void
+    {
+        $limits = $this->read(new MockResponse('{}'));
+
+        self::assertEquals(
+            new VideoLimitsModel(['video/mp4', 'video/quicktime', 'video/webm'], 103_809_024, null, 8_294_400),
+            $limits->media->video,
+        );
+    }
+
+    public function testAnInstanceThatTakesNoVideoTypeOffersNoVideo(): void
+    {
+        $limits = $this->read(self::instanceTaking(['image/png', 'video/ogg'], []));
+
+        self::assertNull($limits->media->video);
+    }
+
+    /**
+     * @param list<string>       $types
+     * @param array<string, int> $limits
+     */
+    private static function instanceTaking(array $types, array $limits): MockResponse
+    {
+        $attachments = ['supported_mime_types' => $types, ...$limits];
+
+        return new MockResponse(
+            json_encode(['configuration' => ['media_attachments' => $attachments]], \JSON_THROW_ON_ERROR),
+        );
     }
 
     private function read(MockResponse $instance): MastodonInstanceLimitsModel

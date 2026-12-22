@@ -92,6 +92,7 @@ final class ComposerContextJsonTest extends TestCase
                 'maxPixels' => null,
                 'maxAltText' => 1500,
                 'takesAnimatedGif' => true,
+                'video' => null,
             ],
             $row['media'],
         );

@@ -22,7 +22,9 @@ use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
 use App\Service\Social\Media\StagedMediaStore;
+use App\Service\Social\Media\StagedVideoStore;
 use App\Service\Social\Publishing\ComposerContexts;
+use App\Service\Social\Publishing\DraftMedia;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
 use App\Service\Social\Publishing\Model\ComposerKind;
 use App\Service\Social\Publishing\Model\EntryThreadModel;
@@ -62,6 +64,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class SocialResponsesTest extends DbTestCase
 {
@@ -559,7 +562,10 @@ final class SocialResponsesTest extends DbTestCase
                 new ServiceLocator(['mastodon' => static fn (): FakeComposerDefaults => new FakeComposerDefaults()]),
                 SocialRuleWiring::postAddresses(),
             ),
-            new PostWriting($guard, $network, new StagedMediaStore(new ArrayAdapter())),
+            new PostWriting($guard, $network, new DraftMedia(
+                new StagedVideoStore(new Filesystem(), new MockClock(), sys_get_temp_dir() . '/no-staged-videos'),
+                new StagedMediaStore(new ArrayAdapter()),
+            )),
             $this->countsCache,
             $this->comments,
             $shareRecorder ?? $this->shareRecorder(),

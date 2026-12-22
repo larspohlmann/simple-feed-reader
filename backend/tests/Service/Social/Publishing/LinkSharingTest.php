@@ -20,7 +20,9 @@ use App\Service\Social\Bluesky\BlueskyPostResolver;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\StagedMediaStore;
+use App\Service\Social\Media\StagedVideoStore;
 use App\Service\Social\Publishing\ComposerContexts;
+use App\Service\Social\Publishing\DraftMedia;
 use App\Service\Social\Publishing\Exception\SocialPostTextMissingException;
 use App\Service\Social\Publishing\LinkSharing;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
@@ -62,6 +64,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class LinkSharingTest extends DbTestCase
@@ -529,7 +532,10 @@ final class LinkSharingTest extends DbTestCase
         return new LinkSharing(
             $chooser,
             new UrlNormalizer(),
-            new PostWriting($guard, $writers, new StagedMediaStore(new ArrayAdapter())),
+            new PostWriting($guard, $writers, new DraftMedia(
+                new StagedVideoStore(new Filesystem(), new MockClock(), sys_get_temp_dir() . '/no-staged-videos'),
+                new StagedMediaStore(new ArrayAdapter()),
+            )),
             new SharedPostQuoteFinder($posts, $postAddresses),
             new ComposerContexts(
                 $accounts,

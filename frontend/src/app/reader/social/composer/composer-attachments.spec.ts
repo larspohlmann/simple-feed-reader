@@ -1,10 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType, HttpResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ComposerAttachments, MAX_STAGED_BYTES } from './composer-attachments';
 import { StagedMediaDto } from './composer-dto';
 import { ComposerMediaApi } from './composer-media-api';
+import { VideoFacts, readVideoFacts } from './video-facts';
+
+jest.mock('./video-facts');
 
 const staged = (id: string): StagedMediaDto => ({
   id,
@@ -20,11 +23,11 @@ const problem = (status: number, type: string) =>
   new HttpErrorResponse({ status, error: { type, title: 'No', detail: 'Nope' } });
 
 describe('ComposerAttachments', () => {
-  let api: { stageFile: jest.Mock; stageUrl: jest.Mock };
+  let api: { stageFile: jest.Mock; stageUrl: jest.Mock; stageVideo: jest.Mock };
   let attachments: ComposerAttachments;
 
   beforeEach(() => {
-    api = { stageFile: jest.fn(), stageUrl: jest.fn() };
+    api = { stageFile: jest.fn(), stageUrl: jest.fn(), stageVideo: jest.fn() };
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [ComposerAttachments, { provide: ComposerMediaApi, useValue: api }],
@@ -237,5 +240,184 @@ describe('ComposerAttachments', () => {
     expect(api.stageFile).toHaveBeenCalledTimes(2);
     expect(attachments.items()[1]).toMatchObject({ status: 'refused', error: refused.error });
     expect(attachments.failed()).toBe(true);
+  });
+
+  describe('video', () => {
+    const facts: VideoFacts = {
+      width: 1920,
+      height: 1080,
+      durationMs: 42_000,
+      preview: 'data:image/jpeg;base64,frame',
+    };
+    const stagedVideo: StagedMediaDto = {
+      id: 'v',
+      mediaType: 'video',
+      mimeType: 'video/mp4',
+      width: 1920,
+      height: 1080,
+      animated: false,
+      preview: null,
+    };
+    const answered = new HttpResponse({ status: 201, body: stagedVideo });
+    const progress = (loaded: number) => ({ type: HttpEventType.UploadProgress, loaded });
+    const clip = (size = 20_000_000) => {
+      const video = new File(['x'], 'clip.mp4', { type: 'video/mp4' });
+      Object.defineProperty(video, 'size', { value: size });
+      return video;
+    };
+    const factsRead = () => new Promise((resolve) => setTimeout(resolve));
+
+    beforeEach(() => {
+      jest.mocked(readVideoFacts).mockReset().mockResolvedValue(facts);
+    });
+
+    it('shows uploading while the facts are read, then sends the file with them', async () => {
+      const source = clip(MAX_STAGED_BYTES + 1);
+      api.stageVideo.mockReturnValue(of(answered));
+
+      attachments.addVideo(source);
+
+      expect(attachments.items()[0]).toMatchObject({
+        kind: 'video',
+        status: 'uploading',
+        share: null,
+        facts: null,
+      });
+      expect(attachments.hasVideo()).toBe(true);
+      expect(api.stageVideo).not.toHaveBeenCalled();
+
+      await factsRead();
+
+      expect(api.stageVideo).toHaveBeenCalledWith(source, facts);
+      expect(attachments.items()[0]).toMatchObject({
+        status: 'ready',
+        staged: stagedVideo,
+        facts,
+        share: null,
+      });
+      expect(attachments.references()).toEqual([{ id: 'v', altText: '' }]);
+    });
+
+    it('has no video while only images are attached', () => {
+      api.stageFile.mockReturnValue(of(staged('a')));
+
+      attachments.addFiles([file('a')], 4);
+
+      expect(attachments.items()[0]).toMatchObject({ kind: 'image', share: null, facts: null });
+      expect(attachments.hasVideo()).toBe(false);
+    });
+
+    it('reports the share of the bytes sent', async () => {
+      const upload = new Subject();
+      api.stageVideo.mockReturnValue(upload);
+      attachments.addVideo(clip());
+      await factsRead();
+
+      upload.next({ type: HttpEventType.Sent });
+      expect(attachments.items()[0].share).toBeNull();
+      upload.next(progress(12_000_000));
+      expect(attachments.items()[0]).toMatchObject({ status: 'uploading', share: 0.6 });
+      upload.next(progress(20_000_100));
+      expect(attachments.items()[0].share).toBe(1);
+      upload.next(answered);
+
+      expect(attachments.items()[0]).toMatchObject({ status: 'ready', share: null });
+    });
+
+    it('reports no share of an empty file as not a number', async () => {
+      const upload = new Subject();
+      api.stageVideo.mockReturnValue(upload);
+      attachments.addVideo(clip(0));
+      await factsRead();
+
+      upload.next(progress(0));
+
+      expect(attachments.items()[0].share).toBe(0);
+    });
+
+    it('shows the problem of a refused video', async () => {
+      api.stageVideo.mockReturnValue(throwError(() => problem(413, 'social_video_too_large')));
+
+      attachments.addVideo(clip());
+      await factsRead();
+
+      expect(attachments.items()[0]).toMatchObject({
+        status: 'failed',
+        error: 'This video is too large. Videos can be up to 60 MB.',
+        share: null,
+      });
+    });
+
+    it('sends the whole file again on retry', async () => {
+      const source = clip();
+      const first = new Subject();
+      api.stageVideo.mockReturnValueOnce(first).mockReturnValueOnce(new Subject());
+      attachments.addVideo(source);
+      await factsRead();
+      first.next(progress(12_000_000));
+      first.error(problem(502, 'about:blank'));
+
+      attachments.retry(attachments.items()[0].key);
+
+      expect(attachments.items()[0]).toMatchObject({ status: 'uploading', share: null });
+      expect(api.stageVideo).toHaveBeenCalledTimes(2);
+      expect(api.stageVideo).toHaveBeenLastCalledWith(source, facts);
+      expect(readVideoFacts).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the upload when the attachment is removed', async () => {
+      const upload = new Subject();
+      api.stageVideo.mockReturnValue(upload);
+      attachments.addVideo(clip());
+      await factsRead();
+
+      attachments.remove(attachments.items()[0].key);
+
+      expect(upload.observed).toBe(false);
+      expect(attachments.items()).toEqual([]);
+    });
+
+    it('stops the upload when the composer closes', async () => {
+      const upload = new Subject();
+      api.stageVideo.mockReturnValue(upload);
+      attachments.addVideo(clip());
+      await factsRead();
+
+      TestBed.resetTestingModule();
+
+      expect(upload.observed).toBe(false);
+    });
+
+    it('sends nothing when removed while the facts are read', async () => {
+      attachments.addVideo(clip());
+
+      attachments.remove(attachments.items()[0].key);
+      await factsRead();
+
+      expect(api.stageVideo).not.toHaveBeenCalled();
+      expect(attachments.items()).toEqual([]);
+    });
+
+    it('sends nothing when the composer closes while the facts are read', async () => {
+      attachments.addVideo(clip());
+
+      TestBed.resetTestingModule();
+      await factsRead();
+
+      expect(api.stageVideo).not.toHaveBeenCalled();
+    });
+
+    it('marks a lost video as failed and uploads it anew', async () => {
+      api.stageVideo.mockReturnValue(of(answered));
+      attachments.addVideo(clip());
+      await factsRead();
+
+      attachments.markMissing(['v']);
+      expect(attachments.items()[0]).toMatchObject({ status: 'failed', staged: null });
+      attachments.retry(attachments.items()[0].key);
+
+      expect(api.stageVideo).toHaveBeenCalledTimes(2);
+      expect(attachments.items()[0]).toMatchObject({ status: 'ready', staged: stagedVideo });
+    });
   });
 });

@@ -41,6 +41,10 @@ export class ComposerLanes {
   readonly attachLimit = computed(() =>
     Math.max(0, ...this.active().map((lane) => lane.context()?.media?.maxAttachments ?? 0)),
   );
+  /** The largest video any active lane takes, in bytes; 0 while none takes video. */
+  readonly videoCap = computed(() =>
+    Math.max(0, ...this.active().map((lane) => lane.context()?.media?.video?.maxBytes ?? 0)),
+  );
   /** The lane whose subject the dialog shows: the first active one with a context, the picked one ahead. */
   readonly primary = computed(() => {
     const picked = this.picked();

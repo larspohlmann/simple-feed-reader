@@ -43,12 +43,26 @@ final class RoutedHttpClient
             $this->requests[] = [
                 'method' => $method,
                 'url' => $url,
-                'body' => \is_string($options['body'] ?? null) ? $options['body'] : '',
+                'body' => self::readBody($options['body'] ?? ''),
                 'headers' => $headers,
             ];
 
             return ($this->answer)($method, $url, $headers);
         });
+    }
+
+    /** A streamed body arrives as the closure the client reads it through. */
+    private static function readBody(mixed $body): string
+    {
+        if (!$body instanceof \Closure) {
+            return \is_string($body) ? $body : '';
+        }
+        $read = '';
+        while (\is_string($chunk = $body(16372)) && '' !== $chunk) {
+            $read .= $chunk;
+        }
+
+        return $read;
     }
 
     /** @return list<string> */
