@@ -28,7 +28,6 @@ export async function stubAiPage(page: Page, configs: readonly AiConfig[]): Prom
   await stubAiConfigs(page, configs);
 }
 
-/** `readRequestCount` tells how often the page asked for the list. */
 export async function stubOfferedModels(
   page: Page,
   configId: number,

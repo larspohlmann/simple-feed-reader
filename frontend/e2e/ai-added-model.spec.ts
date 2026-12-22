@@ -21,17 +21,17 @@ for (const viewport of [DESKTOP, PHONE]) {
     await pickModelToAdd(page);
 
     // The banner opens where the block starts.
-    await page
-      .locator('app-ai-provider-block')
-      .evaluate(
-        (block, top) => window.scrollBy(0, block.getBoundingClientRect().top - top),
-        BLOCK_TOP_BEHIND_BAR,
-      );
+    const block = page.locator('app-ai-provider-block');
+    await block.evaluate(
+      (element, top) => window.scrollBy(0, element.getBoundingClientRect().top - top),
+      BLOCK_TOP_BEHIND_BAR,
+    );
+    const topBar = await boxOf(page.locator('app-settings-shell .bar'));
+    expect((await boxOf(block)).y).toBeLessThan(topBar.y + topBar.height);
     await saveModelToAdd(page);
 
     await expect(page.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
     const banner = await boxOf(page.locator('.added'));
-    const topBar = await boxOf(page.locator('app-settings-shell .bar'));
     expect(Math.round(banner.y)).toBeGreaterThanOrEqual(topBar.y + topBar.height);
     expect(banner.y + banner.height).toBeLessThanOrEqual(viewport.height);
   });

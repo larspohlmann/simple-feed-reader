@@ -20,7 +20,6 @@ function recordModelRequests(page: Page): string[] {
   return requests;
 }
 
-/** Answers a switch to SPARE with success, once `release` settles. */
 async function stubSwitch(page: Page, release?: Promise<void>): Promise<void> {
   await page.route(
     (url) => url.pathname === `/api/me/ai/configs/${SPARE.id}/active`,
