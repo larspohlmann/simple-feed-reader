@@ -119,6 +119,15 @@ app-disclosure {
   font-size: var(--fs-sm);
 }
 
+.badge.is-missing {
+  background: var(--bg-warning);
+  color: var(--warning);
+}
+
+.finish-setup {
+  margin: 0;
+}
+
 .acts {
   width: 100%;
   display: flex;

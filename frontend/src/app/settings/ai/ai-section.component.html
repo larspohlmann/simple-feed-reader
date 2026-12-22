@@ -22,8 +22,12 @@
         @if (ai.configs().length) {
           <ul class="configs">
             @for (config of ai.configs(); track config.id) {
-              <li class="config-row" [class.is-active]="config.active">
-                <app-disclosure appearance="drill-in">
+              <li #configRow class="config-row" [class.is-active]="config.active">
+                <app-disclosure
+                  appearance="drill-in"
+                  [startOpen]="opensOnPicker(config)"
+                  (opened)="offerModels(config)"
+                >
                   <div summary class="summary-line">
                     <span class="label">{{ label(config) }}</span>
                     @if (config.active) {
@@ -33,6 +37,10 @@
                       <span class="model"
                         >{{ 'settings.ai.model' | transloco }}: {{ config.model }}</span
                       >
+                    } @else {
+                      <span class="badge is-missing">{{
+                        'settings.ai.configs.noModel' | transloco
+                      }}</span>
                     }
                   </div>
 
@@ -67,6 +75,8 @@
                           {{ 'common.cancel' | transloco }}
                         </app-button>
                       </div>
+                    } @else if (!config.model) {
+                      <p class="finish-setup">{{ 'settings.ai.configs.finishSetup' | transloco }}</p>
                     } @else {
                       @if (offersAnyToggle(config)) {
                         <div class="reasoning-toggle">
@@ -160,7 +170,7 @@
                       }
                     }
 
-                    @if (ai.choosingModelFor() === config.id && ai.models().length) {
+                    @if (showsPicker(config)) {
                       <div class="model-picker">
                         <div class="model-kind">
                           <app-segmented-choice
@@ -214,20 +224,31 @@
 
                     @if (renamingId() !== config.id) {
                       <div class="acts">
-                        <app-button
-                          class="activate"
-                          [disabled]="config.active || !config.ready || ai.busy()"
-                          (click)="ai.activate(config.id)"
-                        >
-                          {{ 'settings.ai.configs.activate' | transloco }}
-                        </app-button>
-                        <app-button
-                          class="change-model"
-                          [disabled]="ai.busy()"
-                          (click)="ai.loadModels(config.id)"
-                        >
-                          {{ 'settings.ai.configs.changeModel' | transloco }}
-                        </app-button>
+                        @if (config.model) {
+                          <app-button
+                            class="activate"
+                            [disabled]="config.active || !config.ready || ai.busy()"
+                            (click)="ai.activate(config.id)"
+                          >
+                            {{ 'settings.ai.configs.activate' | transloco }}
+                          </app-button>
+                          <app-button
+                            class="change-model"
+                            [disabled]="ai.busy()"
+                            (click)="ai.loadModels(config.id)"
+                          >
+                            {{ 'settings.ai.configs.changeModel' | transloco }}
+                          </app-button>
+                        } @else if (!showsPicker(config)) {
+                          <app-button
+                            variant="primary"
+                            class="change-model"
+                            [disabled]="ai.busy()"
+                            (click)="ai.loadModels(config.id)"
+                          >
+                            {{ 'settings.ai.configs.chooseModel' | transloco }}
+                          </app-button>
+                        }
                         <app-button
                           class="duplicate"
                           [disabled]="ai.busy()"

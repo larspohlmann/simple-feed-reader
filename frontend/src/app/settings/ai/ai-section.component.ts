@@ -1,12 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   Signal,
+  afterNextRender,
   computed,
   inject,
   linkedSignal,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -44,6 +48,7 @@ import {
   ModelKind,
   SCORING_FAMILIES,
 } from './ai-settings.service';
+import { connectionSetup } from './connection-setup';
 
 function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
   return MODEL_KINDS.filter((kind) => models.some((model) => model.kind === kind));
@@ -86,6 +91,8 @@ export class AiSectionComponent {
   private readonly i18n = inject(TranslocoService);
   private readonly failureText = inject(AiFailureText);
   private readonly language = inject(LanguageService);
+  private readonly injector = inject(Injector);
+  private readonly configRows = viewChildren<ElementRef<HTMLElement>>('configRow');
 
   readonly newName = signal('');
   readonly newBaseUrl = signal('');
@@ -159,6 +166,11 @@ export class AiSectionComponent {
 
   readonly activeReady = this.ai.activeReady;
   readonly activeModel = computed(() => this.activeConfig()?.model ?? null);
+
+  private readonly unfinishedId = computed(() => {
+    const setup = connectionSetup(this.ai.configs());
+    return setup.state === 'modelless' ? setup.connection.id : null;
+  });
 
   /** Folds the provider group to a one-line summary once a ready active
    *  connection exists; shows the full manager otherwise. Starts `false`, so a
@@ -243,7 +255,18 @@ export class AiSectionComponent {
         baseUrl: this.newBaseUrl().trim(),
         apiKey: this.newApiKey().trim(),
       },
-      () => this.clearDraft(),
+      () => {
+        this.clearDraft();
+        this.revealAddedRow();
+      },
+    );
+  }
+
+  private revealAddedRow(): void {
+    const added = this.ai.configs().findIndex(({ id }) => id === this.ai.choosingModelFor());
+    afterNextRender(
+      () => this.configRows()[added]?.nativeElement.scrollIntoView({ block: 'nearest' }),
+      { injector: this.injector },
     );
   }
 
@@ -253,6 +276,19 @@ export class AiSectionComponent {
     this.newName.set('');
     this.newBaseUrl.set('');
     this.newApiKey.set('');
+  }
+
+  opensOnPicker(config: AiConfig): boolean {
+    return config.id === this.ai.choosingModelFor() || config.id === this.unfinishedId();
+  }
+
+  showsPicker(config: AiConfig): boolean {
+    return config.id === this.ai.choosingModelFor() && this.ai.models().length > 0;
+  }
+
+  offerModels(config: AiConfig): void {
+    if (config.model || config.id === this.ai.choosingModelFor()) return;
+    this.ai.loadModels(config.id);
   }
 
   saveModel(id: number): void {
