@@ -1,4 +1,5 @@
 import { expect, Page } from '@playwright/test';
+import { MODEL_IN_USE, stubAiConfigs } from './ai-models';
 import { DESKTOP, Surface } from './first-line';
 import { ONE_ENTRY, ORGANISE, stubMagazine } from './icon-rows';
 
@@ -7,32 +8,15 @@ export interface SettingsRow extends Surface {
   open: (page: Page) => Promise<void>;
 }
 
-const READY_PROVIDER = {
-  id: 1,
-  name: 'Existing provider',
-  baseUrl: 'https://existing.example.test/v1',
-  apiKeyHint: '9876',
-  model: 'some-model',
-  kind: 'llm',
-  ready: true,
-  active: true,
-  suppressReasoning: true,
-  batchConcurrency: 1,
-  capabilities: { reasons: true, prompt: true, profile: 'own', tuningFields: [] },
-};
-
-/** The AI section folded to its one-line summary of the active, ready provider. */
+/** The AI section with a model in use: its status row and the row of that model. */
 export const AI_CONNECTION: SettingsRow = {
   viewport: DESKTOP,
   stub: async (page) => {
     await stubMagazine(page, ONE_ENTRY);
-    await page.route(
-      (url) => url.pathname === '/api/me/ai',
-      (route) => route.fulfill({ json: { configs: [READY_PROVIDER], activeId: 1 } }),
-    );
+    await stubAiConfigs(page, [MODEL_IN_USE]);
   },
   path: '/settings/ai',
-  open: (page) => expect(page.locator('.conn.provider-summary .conn-who')).toBeVisible(),
+  open: (page) => expect(page.locator('app-ai-status .status.is-ready')).toBeVisible(),
 };
 
 /** The health error dialog, opened by a retry that still fails. */

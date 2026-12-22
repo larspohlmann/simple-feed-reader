@@ -1,5 +1,12 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { presetLocalStorage, STUB_PROFILE } from './support/auth';
+import {
+  MODEL_IN_USE,
+  pickModelToAdd,
+  saveModelToAdd,
+  stubAddingModel,
+  stubAiConfigs,
+} from './support/ai-models';
 import { countTextLines } from './support/first-line';
 import { boxOf, rightEdge } from './support/geometry';
 import { stubOneFeedReader } from './support/reader';
@@ -70,6 +77,17 @@ const NOTIFICATIONS: Notification[] = [
       return toast;
     },
   },
+  {
+    name: 'added-model banner',
+    raise: async (page) => {
+      await stubAiConfigs(page, [MODEL_IN_USE]);
+      await stubAddingModel(page, MODEL_IN_USE);
+      await page.goto('/settings/ai');
+      await pickModelToAdd(page);
+      await saveModelToAdd(page);
+      return page.locator('app-ai-section .added');
+    },
+  },
 ];
 
 for (const { name, raise } of NOTIFICATIONS) {
@@ -85,7 +103,7 @@ for (const { name, raise } of NOTIFICATIONS) {
         await expect(row).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
 
-        const message = await boxOf(row.locator('.notice-message, .text, .msg'));
+        const message = await boxOf(row.locator('.notice-message, .text, .msg, .added-text'));
         expect(message.width).toBeGreaterThan(READABLE_MESSAGE_WIDTH);
         const controls = await row.locator('button, a').all();
         expect(controls.length).toBeGreaterThan(0);
