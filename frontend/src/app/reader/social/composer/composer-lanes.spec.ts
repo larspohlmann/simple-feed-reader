@@ -282,6 +282,30 @@ describe('ComposerLanes', () => {
     expect(lane.sendError()).toBe('The network is down');
   });
 
+  const MAY_HAVE_SENT =
+    'Mastodon had trouble with your post, so it may or may not have been published. Check before sending it again.';
+
+  const sendErrorAfter = (failure: HttpErrorResponse) => {
+    api.send.mockReturnValue(throwError(() => failure));
+    const lane = initialised().primary();
+    lane.send(DRAFT, 'Hi').subscribe({ error: () => undefined });
+    return lane.sendError();
+  };
+
+  it.each([
+    ['a gateway timeout page', 504, '<html><title>504 Gateway Time-out</title></html>'],
+    ['a dropped connection', 0, null],
+    ['an unhandled server error', 500, { type: 'internal_error', title: 'x', status: 500 }],
+  ])('%s leaves open whether the post was sent', (_, status, body) => {
+    expect(sendErrorAfter(new HttpErrorResponse({ status, error: body }))).toBe(MAY_HAVE_SENT);
+  });
+
+  it('a send started offline never claims it may have been sent', () => {
+    jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+    expect(sendErrorAfter(new HttpErrorResponse({ status: 0 }))).toBe('Could not reach the server');
+  });
+
   it('deactivating a lane clears its send error', () => {
     api.send.mockReturnValue(throwError(refusal));
     const lane = initialised().primary();

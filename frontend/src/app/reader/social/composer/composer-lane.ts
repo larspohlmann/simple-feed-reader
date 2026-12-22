@@ -2,8 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, WritableSignal, computed, inject, signal } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { Observable, Subject, Subscription, map, tap } from 'rxjs';
-import { SocialNetworkName } from '../../../core/social-network';
-import { parseProblem, problemText } from '../../../core/problem';
+import { SOCIAL_NETWORK_NAMES, SocialNetworkName } from '../../../core/social-network';
+import { Problem, outcomeIsUnproven, parseProblem, problemText } from '../../../core/problem';
 import { randomUuid } from '../../../shared/random-uuid';
 import { ComposeRequest } from './compose-request';
 import {
@@ -26,6 +26,9 @@ const SEND_FAILURE_KEYS: Readonly<Record<string, string | undefined>> = {
 };
 
 const STAGED_MEDIA_NOT_FOUND = 'staged_media_not_found';
+
+/** A gateway's page, a dropped connection, a crash: any other type is the app saying what happened. */
+const UNEXPLAINED_TYPES: ReadonlySet<string> = new Set(['about:blank', 'internal_error']);
 
 type ContextState =
   | { status: 'idle' }
@@ -165,6 +168,7 @@ export class ComposerLane {
   send(draft: SharedDraft, text: string): Observable<SentPost> {
     const context = this.requireContext();
     this.sendFailure.set(null);
+    const startedOnline = navigator.onLine;
     return this.api.send(this.request, this.draftFor(draft, context)).pipe(
       map((published) => this.sentAs(published, context, text)),
       tap({
@@ -172,7 +176,7 @@ export class ComposerLane {
           this.sentPost.set(sent);
           this.rememberCommunity(context);
         },
-        error: (error: HttpErrorResponse) => this.failSend(error),
+        error: (error: HttpErrorResponse) => this.failSend(error, startedOnline),
       }),
     );
   }
@@ -182,11 +186,11 @@ export class ComposerLane {
     this.loadFailure.complete();
   }
 
-  private failSend(error: HttpErrorResponse): void {
+  private failSend(error: HttpErrorResponse, startedOnline: boolean): void {
     if (parseProblem(error).type === STAGED_MEDIA_NOT_FOUND) {
       this.attachments.markMissing(this.attachments.references().map(({ id }) => id));
     }
-    this.sendFailure.set(this.sendFailureMessage(error));
+    this.sendFailure.set(this.sendFailureMessage(parseProblem(error), startedOnline));
   }
 
   private adopt(context: ComposerContextDto): void {
@@ -250,12 +254,16 @@ export class ComposerLane {
     };
   }
 
-  private sendFailureMessage(error: HttpErrorResponse): string {
-    const problem = parseProblem(error);
+  private sendFailureMessage(problem: Problem, startedOnline: boolean): string {
     const key = SEND_FAILURE_KEYS[problem.type];
-    if (key === undefined || problem.serviceName === undefined)
-      return problemText(problem, this.i18n);
-    return this.i18n.translate(key, { serviceName: problem.serviceName });
+    if (key !== undefined && problem.serviceName !== undefined) {
+      return this.i18n.translate(key, { serviceName: problem.serviceName });
+    }
+    if (startedOnline && UNEXPLAINED_TYPES.has(problem.type) && outcomeIsUnproven(problem)) {
+      const serviceName = SOCIAL_NETWORK_NAMES[this.network];
+      return this.i18n.translate('social.composer.mayHaveSent', { serviceName });
+    }
+    return problemText(problem, this.i18n);
   }
 
   private messageOf(error: HttpErrorResponse): string {
