@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 /**
- * A determinate bar, 2px unless its user sets `--progress-height`. Zero layout shift, so it sits in the app bar permanently
+ * A determinate bar, 2px unless its user sets `--progress-hairline-height`. Zero layout shift, so it sits in the app bar permanently
  * and upgrades EVERY refresh — not just the onboarding sweep — from "an icon is
  * spinning" to "this much of it is done".
  *

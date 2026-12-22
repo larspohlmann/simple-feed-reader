@@ -99,6 +99,13 @@ To start a restore:
 5. Type `REPLACE` in the confirmation field.
 6. Click **Replace this account**.
 
+You can use other pages while the restore runs. A small pill shows how far it
+is, tells you how it ended, and takes you back to the backup page, which shows
+the running restore instead of the file picker. Only one restore runs at a
+time. Do not close or reload the tab: the browser holds the file, so the
+restore ends with it, and the browser warns you first. Signing out also ends
+the restore.
+
 The account address of the backup does not have to agree with the address of
 the account you are signed in to. You can restore your own file into a new
 account on another instance.

@@ -1,11 +1,11 @@
 .bar {
-  height: var(--progress-height, var(--space-0));
-  background: var(--progress-track, var(--border));
+  height: var(--progress-hairline-height, var(--space-0));
+  background: var(--progress-hairline-track, var(--border));
 }
 
 span {
   display: block;
   height: 100%;
-  background: var(--progress-fill, var(--accent));
+  background: var(--progress-hairline-fill, var(--accent));
   transition: width 0.3s ease-out;
 }
