@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
+import { TokenStore } from '../../core/auth/token.store';
 import { RestoreCounts, RestoreResult } from '../settings.models';
 import { SettingsApi } from '../settings-api';
 import { BackupArchive } from './backup-archive';
@@ -235,5 +236,55 @@ describe('BackupRestoreRun', () => {
     expect(run.progress()).toBeNull();
     expect(run.canContinue()).toBe(false);
     await expect(run.continue()).rejects.toThrow();
+  });
+
+  it('refuses to start or reset while a restore is running', async () => {
+    api.startAccountRestore.mockReturnValue(NEVER);
+    void run.run(fakeArchive(1));
+    expect(run.running()).toBe(true);
+
+    await expect(run.run(fakeArchive(1))).rejects.toThrow();
+    expect(() => run.reset()).toThrow();
+    await Promise.resolve();
+    expect(api.startAccountRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no further part once another account signs in', async () => {
+    const start = new Subject<RestoreResult>();
+    api.startAccountRestore.mockReturnValue(start);
+    const abandoned = run.run(fakeArchive(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    TestBed.inject(TokenStore).set('someone-else');
+    TestBed.tick();
+    expect(run.running()).toBe(false);
+    expect(run.progress()).toBeNull();
+
+    start.next(result({ tags: 1 }));
+    start.complete();
+    await abandoned;
+
+    expect(api.restoreEntryPart).not.toHaveBeenCalled();
+    expect(run.outcome()).toBeNull();
+    expect(run.progress()).toBeNull();
+  });
+
+  it('warns before the tab closes, only while a restore is running', async () => {
+    const start = new Subject<RestoreResult>();
+    api.startAccountRestore.mockReturnValue(start);
+    const closing = (): boolean => {
+      TestBed.tick();
+      return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    };
+    expect(closing()).toBe(false);
+
+    const running = run.run(fakeArchive(0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(closing()).toBe(true);
+
+    start.next(result({}));
+    start.complete();
+    await running;
+    expect(closing()).toBe(false);
   });
 });
