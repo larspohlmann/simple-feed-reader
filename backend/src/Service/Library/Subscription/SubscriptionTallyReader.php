@@ -12,12 +12,9 @@ use App\Repository\RecommendationItemRepository;
 use App\Repository\SocialNotificationRepository;
 use App\Repository\SubscriptionEntryCountRepository;
 use App\Repository\UnreadCountRepository;
-use App\Repository\YourStreamEntryRepository;
-use App\Repository\YourStreamSettingsRepository;
-use App\Repository\YourStreamWordRepository;
+use App\Service\Curation\YourStream\YourStreamTallyReader;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Library\Subscription\Model\UnreadTotalsModel;
-use App\Service\Library\Subscription\Model\YourStreamTallyModel;
 
 final readonly class SubscriptionTallyReader
 {
@@ -29,9 +26,7 @@ final readonly class SubscriptionTallyReader
         private EntryShareRepository $entryShares,
         private EntryListRepository $entryList,
         private SocialNotificationRepository $socialNotifications,
-        private YourStreamSettingsRepository $streamSettings,
-        private YourStreamEntryRepository $streamEntries,
-        private YourStreamWordRepository $streamWords,
+        private YourStreamTallyReader $yourStreamTallies,
     ) {
     }
 
@@ -53,22 +48,8 @@ final readonly class SubscriptionTallyReader
                 $this->unreadCounts->perFeedGroup($userId, $perSubscription),
             ),
             $this->socialNotifications->countUnseenGroups($user),
-            $this->countStream($userId),
+            $this->yourStreamTallies->readTally($userId),
         );
-    }
-
-    private function countStream(int $userId): YourStreamTallyModel
-    {
-        if (!$this->streamSettings->findTuningForUser($userId)->isEnabled()) {
-            return YourStreamTallyModel::unavailable();
-        }
-
-        $tally = $this->streamEntries->countMembersAndUnread($userId);
-        if (0 === $tally->entryCount && !$this->streamWords->hasWordsForUser($userId)) {
-            return YourStreamTallyModel::unavailable();
-        }
-
-        return $tally;
     }
 
     /** @return array{favorites: int, kept: int, shared: int, viewed: int, liked: int} */

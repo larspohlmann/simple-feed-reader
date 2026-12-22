@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Http;
 
 use App\Http\SubscriptionCountsJson;
+use App\Service\Curation\YourStream\Model\YourStreamTallyModel;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Library\Subscription\Model\UnreadTotalsModel;
-use App\Service\Library\Subscription\Model\YourStreamTallyModel;
 use App\Tests\Support\SubscriptionTallies;
 use PHPUnit\Framework\TestCase;
 

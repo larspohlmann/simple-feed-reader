@@ -10,8 +10,10 @@ use App\Dto\Entry\MarkYourStreamReadRequest;
 use App\Entity\User;
 use App\Http\EntryPage;
 use App\Http\ListSourceHeaders;
+use App\Http\YourStreamTallyJson;
 use App\Repository\EntryListSort;
 use App\Repository\YourStreamEntryRepository;
+use App\Service\Curation\YourStream\YourStreamTallyReader;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Reading\YourStreamMarkReadService;
@@ -32,6 +34,7 @@ final readonly class YourStreamEntriesController
         private EntryPage $entryPage,
         private YourStreamMarkReadService $markRead,
         private ListSourceHeaders $sourceHeaders,
+        private YourStreamTallyReader $tallies,
     ) {
     }
 
@@ -48,6 +51,12 @@ final readonly class YourStreamEntriesController
         return $this->sourceHeaders->addUncachedHeaders(
             new JsonResponse($this->entryPage->from($rows, $listPage->limit, EntryListSort::PublishedDate)),
         );
+    }
+
+    #[Route('/count', name: 'api_entries_your_stream_count', methods: ['GET'])]
+    public function count(#[CurrentUser] User $user): JsonResponse
+    {
+        return new JsonResponse(YourStreamTallyJson::from($this->tallies->readTally($user->requireId())));
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]

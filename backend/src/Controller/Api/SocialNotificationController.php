@@ -9,7 +9,9 @@ use App\Dto\Social\MarkNotificationsSeenRequest;
 use App\Dto\Social\RefreshNotificationsRequest;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
+use App\Http\NotificationCountsJson;
 use App\Http\SocialNotificationsJson;
+use App\Repository\SocialNotificationRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Notification\NotificationList;
@@ -32,6 +34,7 @@ final readonly class SocialNotificationController
         private NotificationSeenMarker $seenMarker,
         private NotificationRefresh $notificationRefresh,
         private RateLimitGuard $rateLimitGuard,
+        private SocialNotificationRepository $socialNotifications,
         #[Target]
         private RateLimiterFactoryInterface $socialWritesLimiter,
         #[Target]
@@ -46,6 +49,12 @@ final readonly class SocialNotificationController
         #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] ?int $cursor = null,
     ): JsonResponse {
         return new JsonResponse(SocialNotificationsJson::page($this->notificationList->page($user, $network, $cursor)));
+    }
+
+    #[Route('/count', name: 'api_me_notifications_count', methods: ['GET'])]
+    public function count(#[CurrentUser] User $user): JsonResponse
+    {
+        return new JsonResponse(NotificationCountsJson::from($this->socialNotifications->countUnseenGroups($user)));
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::None)]

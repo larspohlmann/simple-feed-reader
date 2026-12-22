@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Subscription\Model;
 
+use App\Service\Curation\YourStream\Model\YourStreamTallyModel;
+
 final readonly class SubscriptionTalliesModel
 {
     /**

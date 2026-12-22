@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Service\Curation\YourStream\Model\YourStreamTallyModel;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Library\Subscription\Model\UnreadTotalsModel;
-use App\Service\Library\Subscription\Model\YourStreamTallyModel;
 
 final class SubscriptionTallies
 {
