@@ -106,11 +106,9 @@ $text: text-primary, text-secondary, text-muted;
   @if $step < 0 {
     $media: map.get($range, media-rest) - map.get($range, media-dim) * math.abs($step);
     $label: math.round(255 * $media);
-    $ink-label: math.round(255 * (0.55 + 0.45 * $media));
 
     --media-brightness: #{$media};
     --on-media-scrim: #{rgb($label, $label, $label, 0.92)};
-    --on-photo-ink: #{rgb($ink-label, $ink-label, $ink-label, 0.84)};
     --user-colour-brightness: #{1 - $user-colour-dim * math.abs($step)};
   }
 }
@@ -129,7 +127,7 @@ $text: text-primary, text-secondary, text-muted;
 // attribute the no-flash script and BrightnessService write. Step 0 has no
 // block: the base block in tokens.scss is the palette verbatim. A named theme
 // carries one more attribute, so its blocks outrank the unnamed theme's.
-@mixin theme-steps($theme, $palette, $theme-name: null) {
+@mixin theme-steps($theme, $palette, $theme-name: null, $photo-text: null) {
   $range: map.get($ranges, $theme);
   $name-attribute: if(sass($theme-name): "[data-theme-name='#{$theme-name}']"; else: '');
 
@@ -137,6 +135,10 @@ $text: text-primary, text-secondary, text-muted;
     @if $step != 0 {
       :root#{$name-attribute}[data-theme='#{$theme}'][data-brightness='#{$step}'] {
         @include step($palette, $step, $range);
+
+        @if $photo-text {
+          --on-photo-ink: #{scale($photo-text, $step, $colour-dim, $colour-brighten)};
+        }
       }
     }
   }

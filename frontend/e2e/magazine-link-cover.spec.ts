@@ -66,7 +66,7 @@ test.describe('over a pure white picture', () => {
   test.use({ viewport: PHONE });
 
   for (const theme of ['classic', 'graphite'] as const) {
-    for (const { mode, step } of BRIGHTNESS_STEPS) {
+    for (const { mode, step, readable } of BRIGHTNESS_STEPS) {
       test(`${theme} keeps the text readable in ${mode} at brightness ${step}`, async ({
         page,
       }) => {
@@ -84,7 +84,7 @@ test.describe('over a pure white picture', () => {
         );
         for (const part of ['small', 'strong', '.description']) {
           const contrast = await contrastOverBrightest(cover.locator(part), scrim);
-          expect(contrast, part).toBeGreaterThanOrEqual(4.5);
+          expect(contrast, part).toBeGreaterThanOrEqual(readable);
         }
       });
     }

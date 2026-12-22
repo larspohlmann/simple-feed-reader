@@ -73,7 +73,7 @@ test.describe('over a pure white picture', () => {
   test.use({ viewport: PHONE });
 
   for (const theme of ['classic', 'graphite'] as const) {
-    for (const { mode, step } of BRIGHTNESS_STEPS) {
+    for (const { mode, step, readable, visible } of BRIGHTNESS_STEPS) {
       test(`${theme} keeps the text readable in ${mode} at brightness ${step}`, async ({
         page,
       }) => {
@@ -100,9 +100,9 @@ test.describe('over a pure white picture', () => {
         const title = await contrastOverBrightest(card.locator('.title'), scrim);
         const when = await contrastOverBrightest(card.locator('.when'), scrim);
         const tick = await contrastOverBrightest(readTick.locator('app-icon'), scrim);
-        expect(title, 'headline').toBeGreaterThanOrEqual(4.5);
-        expect(when, 'time').toBeGreaterThanOrEqual(4.5);
-        expect(tick, 'active read tick').toBeGreaterThanOrEqual(3);
+        expect(title, 'headline').toBeGreaterThanOrEqual(readable);
+        expect(when, 'time').toBeGreaterThanOrEqual(readable);
+        expect(tick, 'active read tick').toBeGreaterThanOrEqual(visible);
 
         const label = card.locator('.pill .name');
         const glyph = card.locator('.pill app-tag-glyph app-icon');
@@ -118,8 +118,8 @@ test.describe('over a pure white picture', () => {
         );
         const labelContrast = await contrastOverBrightest(label, behindLabel);
         const glyphContrast = await contrastOverBrightest(glyph, behindGlyph);
-        expect(labelContrast, 'tag label').toBeGreaterThanOrEqual(4.5);
-        expect(glyphContrast, 'tag glyph').toBeGreaterThanOrEqual(3);
+        expect(labelContrast, 'tag label').toBeGreaterThanOrEqual(readable);
+        expect(glyphContrast, 'tag glyph').toBeGreaterThanOrEqual(visible);
       });
     }
   }

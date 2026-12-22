@@ -409,7 +409,7 @@ any one component's stylesheet.
 
 `--media-scrim` / `--on-media-scrim` (`theme/tokens.scss`) are the background and text colour of a label laid over a picture, whose colours are the picture's, not the theme's: the Short badge and the reader's play glyph.
 
-`--photo-ink` / `--on-photo-ink` are the ink and the text colour of a magazine card whose picture fills it (Backdrop and Link cover, §5). The ink is a neutral near-black in every theme (#3174, #3180): a tinted one shows as a colour cast over the picture, and pure black hides too much of it. Dimming steps scale `--on-photo-ink` 45% as fast as `--on-media-scrim`, because the text has to keep 4.5:1 over a pure white picture at every step (`e2e/magazine-backdrop.spec.ts`). `--on-photo-accent` and `--on-photo-focus-ring` are its accent tint and focus ring; the ring is `none` on a coarse pointer too.
+`--photo-ink` / `--on-photo-ink` are the ink and the text colour of a magazine card whose picture fills it (Backdrop and Link cover, §5). The ink is a neutral near-black in every theme (#3174, #3180): a tinted one shows as a colour cast over the picture, and pure black hides too much of it. `--on-photo-ink` is the theme's own dark text colour (#3184): `--text-primary` in dark; in light, whose text is near-black, the same theme's dark `--text-primary`, dimmed at the rate of the colour tokens. It keeps 4.5:1 over a pure white picture at the default brightness and above; dimming eases it, like the text on the page (`e2e/magazine-backdrop.spec.ts`). `--on-photo-accent` and `--on-photo-focus-ring` are its accent tint and focus ring; the ring is `none` on a coarse pointer too.
 
 `--lightbox-scrim` (`rgb(0 0 0 / 92%)`) is the image lightbox's backdrop: near-black in every theme, with the page faintly visible behind it.
 
@@ -453,7 +453,7 @@ picture outshines the dimmed text. One guarded rule in `styles/_base.scss`
 applies it as a `filter` to `img`, `video` and `iframe`, and squared to `audio`,
 whose light native chrome must recede harder than a photo. Dimming steps scale
 `--on-media-scrim` by the same factor, so a label over a picture (Open in reader,
-the Short badge) dims with it (#2622), and `--on-photo-ink` 45% as fast (#3148, #3182). Dimming steps also
+the Short badge) dims with it (#2622). Dimming steps also
 emit `--user-colour-brightness` (8 % per step, both themes) for any element
 carrying `.user-colour` (an inline colour the palette cannot reach, e.g. a tag
 glyph). To retune, edit the rate constants and `$ranges`
