@@ -1,6 +1,5 @@
-@use '../../../theme/breakpoints' as bp;
-@use '../../../theme/glass-rim';
 @use '../../../theme/icon-lead';
+@use '../../../theme/inset-panel';
 
 :host {
   display: block;
@@ -35,6 +34,10 @@
   padding-block: var(--row-pad-comfy-y);
   padding-inline-start: var(--panel-inset-x);
   cursor: pointer;
+}
+
+.choice:has([aria-disabled='true']) {
+  cursor: default;
 }
 
 /* The ring goes round the label, because the radio is unseen during a check. */
@@ -140,15 +143,11 @@ app-error-banner {
 }
 
 .settings {
-  @include glass-rim.filled(var(--surface-2));
+  @include inset-panel.under-row;
 
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  margin-block: var(--space-1) var(--space-3);
-  margin-inline: calc(var(--panel-inset-x) + var(--icon-sm) + var(--space-3)) var(--panel-inset-x);
-  padding: var(--space-4);
-  border-radius: var(--radius);
 }
 
 form {
@@ -165,12 +164,6 @@ app-field {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-@media (width <= bp.$bp-sm) {
-  .settings {
-    margin-inline-start: var(--panel-inset-x);
-  }
 }
 
 @media (pointer: coarse) {

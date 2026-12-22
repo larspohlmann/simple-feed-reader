@@ -793,7 +793,7 @@ describe('AiSettingsService', () => {
 
     service.stopPicking();
 
-    expect(service.failure()?.scope).toEqual({ action: 'row', configId: 2 });
+    expect(service.failure()?.scope).toEqual({ action: 'activate', configId: 2 });
   });
 
   it('keeps marking the latest switch when an earlier one answers', () => {
@@ -805,5 +805,67 @@ describe('AiSettingsService', () => {
     expect(service.switchingTo()).toBe(3);
     ctrl.expectOne(`${base}/api/me/ai/configs/3/active`).flush(aiConfig({ id: 3, active: true }));
     expect(service.switchingTo()).toBeNull();
+  });
+
+  it('loads the models only while their own request runs', () => {
+    const models = `${base}/api/me/ai/configs/1/models`;
+    expect(service.loadingModels()).toBe(false);
+
+    service.loadModels(1);
+    expect(service.loadingModels()).toBe(true);
+    ctrl.expectOne(models).flush(null, serverError);
+    expect(service.loadingModels()).toBe(false);
+
+    service.activate(2);
+    expect(service.loadingModels()).toBe(false);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/active`).flush(aiConfig({ id: 2, active: true }));
+
+    service.loadModels(1);
+    ctrl.expectOne(models).flush({ models: [offered('gpt-4o')] });
+    expect(service.loadingModels()).toBe(false);
+
+    service.loadModels(1);
+    ctrl.expectOne(models);
+    service.stopPicking();
+    expect(service.loadingModels()).toBe(false);
+  });
+
+  it('keeps loading when a newer list replaces an older one', () => {
+    service.loadModels(1);
+    const older = ctrl.expectOne(`${base}/api/me/ai/configs/1/models`);
+
+    service.loadModelsToAdd(2);
+
+    expect(older.cancelled).toBe(true);
+    expect(service.loadingModels()).toBe(true);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/models`).flush({ models: [] });
+    expect(service.loadingModels()).toBe(false);
+  });
+
+  it.each([
+    ['choose', (): void => service.loadModels(1)],
+    ['add', (): void => service.loadModelsToAdd(1)],
+  ])('closes the %s picker of a row it deletes', (_purpose, open) => {
+    service.configs.set([usableAiConfig({ id: 1 }), usableAiConfig({ id: 2 })]);
+    open();
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/models`).flush({ models: [offered('gpt-4o')] });
+
+    service.remove(1);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1`).flush(null);
+
+    expect(service.picking()).toBeNull();
+    expect(service.models()).toEqual([]);
+  });
+
+  it('keeps the picker of another row when it deletes one', () => {
+    service.configs.set([usableAiConfig({ id: 1 }), usableAiConfig({ id: 2 })]);
+    service.loadModels(2);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/models`).flush({ models: [offered('gpt-4o')] });
+
+    service.remove(1);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1`).flush(null);
+
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 2 });
+    expect(service.models()).toEqual([offered('gpt-4o')]);
   });
 });

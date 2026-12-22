@@ -58,6 +58,7 @@ export class ModelPickerComponent {
 
   readonly provider = input.required<string>();
   readonly inputId = input.required<string>();
+  readonly groupLabel = input.required<string>();
   readonly currentKind = input<ModelKind>('llm');
   readonly saveLabel = input.required<string>();
   readonly cancelLabel = input.required<string>();

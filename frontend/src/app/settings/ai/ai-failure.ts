@@ -52,6 +52,7 @@ export type AiFailureScope =
   | { readonly action: 'load' }
   | { readonly action: 'add' }
   | { readonly action: 'addModel'; readonly sourceId: number }
+  | { readonly action: 'activate'; readonly configId: number }
   | { readonly action: 'row'; readonly configId: number };
 
 export interface ScopedAiFailure {

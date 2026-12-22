@@ -104,6 +104,8 @@ export class AiSettingsService {
   readonly defaultMaxBatchSize = signal<number | null>(null);
   readonly picking = signal<ModelPicking | null>(null);
   readonly switchingTo = signal<number | null>(null);
+  private readonly modelListRequests = new PendingRequests();
+  readonly loadingModels = this.modelListRequests.any;
   private readonly pending = new PendingRequests();
   readonly busy = this.pending.any;
   readonly loaded = signal(false);
@@ -225,9 +227,7 @@ export class AiSettingsService {
   setReasoning(id: number, suppressReasoning: boolean): void {
     this.run(
       { action: 'row', configId: id },
-      this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/reasoning`, {
-        suppressReasoning,
-      }),
+      this.putConfig(id, 'reasoning', { suppressReasoning }),
       (config) => this.upsert(config),
     );
   }
@@ -235,9 +235,7 @@ export class AiSettingsService {
   setSlowModel(id: number, slowModel: boolean): void {
     this.run(
       { action: 'row', configId: id },
-      this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/slow-model`, {
-        slowModel,
-      }),
+      this.putConfig(id, 'slow-model', { slowModel }),
       (config) => this.upsert(config),
     );
   }
@@ -245,9 +243,7 @@ export class AiSettingsService {
   setMaxBatchSize(id: number, maxBatchSize: number | null): void {
     this.run(
       { action: 'row', configId: id },
-      this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/max-batch-size`, {
-        maxBatchSize,
-      }),
+      this.putConfig(id, 'max-batch-size', { maxBatchSize }),
       (config) => this.upsert(config),
     );
   }
@@ -258,9 +254,7 @@ export class AiSettingsService {
 
     this.run(
       { action: 'row', configId: id },
-      this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/batch-concurrency`, {
-        batchConcurrency,
-      }),
+      this.putConfig(id, 'batch-concurrency', { batchConcurrency }),
       (config) => {
         this.upsert(config);
         this.savedConcurrencyId.set(config.id);
@@ -272,10 +266,10 @@ export class AiSettingsService {
   activate(id: number): void {
     this.switchingTo.set(id);
     this.run(
-      { action: 'row', configId: id },
-      this.http
-        .put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/active`, {})
-        .pipe(finalize(() => this.switchingTo.update((latest) => (latest === id ? null : latest)))),
+      { action: 'activate', configId: id },
+      this.putConfig(id, 'active', {}).pipe(
+        finalize(() => this.switchingTo.update((latest) => (latest === id ? null : latest))),
+      ),
       (config) => this.upsert(config),
     );
   }
@@ -298,11 +292,12 @@ export class AiSettingsService {
     this.modelListRequest?.unsubscribe();
     this.picking.set(picking);
     this.models.set([]);
+    const release = this.modelListRequests.start();
     this.modelListRequest = this.run(
       scope,
-      this.http.get<{ models: AiModel[] }>(
-        `${this.base}/api/me/ai/configs/${picking.configId}/models`,
-      ),
+      this.http
+        .get<{ models: AiModel[] }>(`${this.base}/api/me/ai/configs/${picking.configId}/models`)
+        .pipe(finalize(release)),
       (answer) => this.models.set(answer.models),
     );
   }
@@ -322,11 +317,15 @@ export class AiSettingsService {
   }
 
   private putName(id: number, name: string | null): Observable<AiConfig> {
-    return this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/name`, { name });
+    return this.putConfig(id, 'name', { name });
   }
 
   private putModel(id: number, model: string): Observable<AiConfig> {
-    return this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/model`, { model });
+    return this.putConfig(id, 'model', { model });
+  }
+
+  private putConfig(id: number, part: string, body: object): Observable<AiConfig> {
+    return this.http.put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/${part}`, body);
   }
 
   /** Replaces the row by id when it exists, so a sibling row's write never
@@ -351,6 +350,7 @@ export class AiSettingsService {
   }
 
   private drop(id: number): void {
+    if (this.picking()?.configId === id) this.stopPicking();
     this.configs.set(this.configs().filter((each) => each.id !== id));
     this.applyAvailability();
     this.summaryAvailability.refresh();

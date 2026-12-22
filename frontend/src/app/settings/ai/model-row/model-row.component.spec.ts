@@ -3,7 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { usableAiConfig } from '../../../../testing/ai-config-testing';
-import { failedModelRow, modelListStub, offeredModel } from '../../../../testing/model-list-stub';
+import {
+  failedModelRow,
+  modelListStub,
+  offeredModel,
+  refusedSwitch,
+} from '../../../../testing/model-list-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ConfirmData } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { AiProvider } from '../ai-providers';
@@ -155,13 +160,75 @@ describe('ModelRowComponent', () => {
     expect(host.querySelector('app-spinner')).toBeNull();
   });
 
+  describe('arrow keys', () => {
+    let neighbours: HTMLInputElement[];
+
+    beforeEach(() => {
+      show();
+      neighbours = [false, true, false].map((disabled) => {
+        const neighbour = document.createElement('input');
+        Object.assign(neighbour, { type: 'radio', name: 'ai-model-in-use', disabled });
+        document.body.appendChild(neighbour);
+        return neighbour;
+      });
+      radio().focus();
+    });
+
+    afterEach(() => neighbours.forEach((neighbour) => neighbour.remove()));
+
+    function pressKey(key: string, modifiers: KeyboardEventInit = {}): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true, ...modifiers });
+      radio().dispatchEvent(event);
+      return event;
+    }
+
+    it.each([
+      ['ArrowDown', 0],
+      ['ArrowRight', 0],
+      ['ArrowUp', 2],
+      ['ArrowLeft', 2],
+    ])('%s only moves the focus, past disabled radios and round the ends', (key, target) => {
+      const event = pressKey(key);
+
+      expect(document.activeElement).toBe(neighbours[target]);
+      expect(event.defaultPrevented).toBe(true);
+      expect(ai.activate).not.toHaveBeenCalled();
+    });
+
+    it('comes round to the first radio from the last', () => {
+      neighbours.forEach((neighbour) => document.body.prepend(neighbour));
+
+      pressKey('ArrowDown');
+
+      expect(document.activeElement).toBe(neighbours[2]);
+    });
+
+    it('leaves other keys and shortcuts to the browser', () => {
+      expect(pressKey(' ').defaultPrevented).toBe(false);
+      expect(pressKey('Tab').defaultPrevented).toBe(false);
+      expect(pressKey('ArrowLeft', { altKey: true }).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(radio());
+    });
+  });
+
+  it('says that it takes no switch while a write runs, and stays reachable', () => {
+    show();
+    expect(radio().getAttribute('aria-disabled')).toBe('false');
+
+    ai.busy.set(true);
+    fixture.detectChanges();
+
+    expect(radio().getAttribute('aria-disabled')).toBe('true');
+    expect(radio().disabled).toBe(false);
+  });
+
   it('shows a refused switch with a way out', () => {
     show();
-    ai.failure.set(failedModelRow(8));
+    ai.failure.set(refusedSwitch(8));
     fixture.detectChanges();
     expect(banner()).toBeNull();
 
-    ai.failure.set(failedModelRow(7));
+    ai.failure.set(refusedSwitch(7));
     fixture.detectChanges();
     expect(banner()?.textContent).toContain('The provider refused the model.');
     expect(chevron().getAttribute('aria-expanded')).toBe('false');
@@ -172,15 +239,38 @@ describe('ModelRowComponent', () => {
     expect(chevron().getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('offers one "Change model" when a write fails in the opened row', () => {
+  it('offers one "Change model" when a switch is refused in the opened row', () => {
     show();
     open();
-    ai.failure.set(failedModelRow(7));
+    ai.failure.set(refusedSwitch(7));
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('The provider refused the model.');
     expect(banner()?.querySelector('button')).toBeNull();
     expect(button('Change model')).toBeDefined();
+  });
+
+  it('shows a refused switch beside an open picker, not in it', () => {
+    show();
+    startPicking();
+    ai.failure.set(refusedSwitch(7));
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('app-error-banner')).toHaveLength(1);
+    expect(host.querySelector('app-ai-model-picker app-error-banner')).toBeNull();
+  });
+
+  it('offers no other model when another write of the row fails', () => {
+    show();
+    ai.failure.set(failedModelRow(8));
+    fixture.detectChanges();
+    expect(banner()).toBeNull();
+
+    ai.failure.set(failedModelRow(7));
+    fixture.detectChanges();
+
+    expect(banner()?.textContent).toContain('The provider refused the model.');
+    expect(banner()?.querySelector('button')).toBeNull();
   });
 
   it('opens its settings with the chevron', () => {
@@ -194,6 +284,8 @@ describe('ModelRowComponent', () => {
     expect(chevron().getAttribute('aria-expanded')).toBe('true');
     const settings = document.getElementById(chevron().getAttribute('aria-controls') ?? '');
     expect(settings?.querySelector('app-ai-model-tuning')).not.toBeNull();
+    expect(settings?.getAttribute('role')).toBe('group');
+    expect(settings?.getAttribute('aria-label')).toBe('Settings for acme/chat-1');
     expect(['Change model', 'Rename', 'Delete'].map((label) => !!button(label))).toEqual([
       true,
       true,
@@ -210,6 +302,7 @@ describe('ModelRowComponent', () => {
     startPicking();
     expect(picker()?.provider()).toBe('OpenRouter');
     expect(picker()?.inputId()).toBe('ai-model-7');
+    expect(picker()?.groupLabel()).toBe('Change model');
     expect(picker()?.currentKind()).toBe('scoring');
     expect(button('Change model')).toBeUndefined();
 
@@ -395,10 +488,14 @@ describe('ModelRowComponent', () => {
       press('Remove');
       expect(askedFor()).toEqual({
         title: 'Remove OpenRouter?',
-        message: `${removal} ${last}`,
+        message: 'The provider is removed from this list. Its stored key is deleted too.',
         confirmLabel: 'Remove',
         danger: true,
       });
+
+      showAlone({ model: null }, { apiKeyHint: null });
+      press('Remove');
+      expect(askedFor().message).toBe('The provider is removed from this list.');
       expect(ai.remove).not.toHaveBeenCalled();
 
       answer('confirmed');

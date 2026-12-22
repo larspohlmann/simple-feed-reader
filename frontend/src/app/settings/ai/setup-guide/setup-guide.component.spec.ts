@@ -27,6 +27,7 @@ const failedList = (configId: number): ScopedAiFailure => ({
 describe('SetupGuideComponent', () => {
   let ai: {
     models: WritableSignal<readonly AiModel[]>;
+    loadingModels: WritableSignal<boolean>;
     busy: WritableSignal<boolean>;
     failure: WritableSignal<ScopedAiFailure | null>;
     activeConfig: WritableSignal<AiConfig | undefined>;
@@ -39,6 +40,7 @@ describe('SetupGuideComponent', () => {
   beforeEach(() => {
     ai = {
       models: signal<readonly AiModel[]>([]),
+      loadingModels: signal(false),
       busy: signal(false),
       failure: signal<ScopedAiFailure | null>(null),
       activeConfig: signal<AiConfig | undefined>(undefined),
@@ -119,6 +121,7 @@ describe('SetupGuideComponent', () => {
 
     expect(picker().provider()).toBe('OpenRouter');
     expect(picker().inputId()).toBe('ai-model-7');
+    expect(picker().groupLabel()).toBe('Model');
     expect(picker().currentKind()).toBe('scoring');
   });
 

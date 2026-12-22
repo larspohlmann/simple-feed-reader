@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { ScopedAiFailure } from '../app/settings/ai/ai-failure';
+import { AiFailure, ScopedAiFailure } from '../app/settings/ai/ai-failure';
 import { AiConfig, AiModel, ModelPicking } from '../app/settings/ai/ai-settings.service';
 import { EVERY_RECOMMENDATION_CAPABILITY } from './recommendation-capabilities';
 
@@ -19,6 +19,7 @@ export function modelListStub() {
     isPicking: (purpose: ModelPicking['purpose'], configId: number): boolean =>
       picking()?.purpose === purpose && picking()?.configId === configId,
     models: signal<readonly AiModel[]>([]),
+    loadingModels: signal(false),
     busy: signal(false),
     failure: signal<ScopedAiFailure | null>(null),
     switchingTo: signal<number | null>(null),
@@ -35,7 +36,18 @@ export function modelListStub() {
   };
 }
 
+const refusedModel: AiFailure = {
+  kind: 'provider',
+  detail: 'The provider refused the model.',
+  fieldErrors: [],
+};
+
 export const failedModelRow = (configId: number): ScopedAiFailure => ({
   scope: { action: 'row', configId },
-  failure: { kind: 'provider', detail: 'The provider refused the model.', fieldErrors: [] },
+  failure: refusedModel,
+});
+
+export const refusedSwitch = (configId: number): ScopedAiFailure => ({
+  scope: { action: 'activate', configId },
+  failure: refusedModel,
 });

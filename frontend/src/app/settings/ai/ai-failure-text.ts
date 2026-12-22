@@ -24,6 +24,12 @@ export class AiFailureText {
     return this.message(scoped.failure);
   }
 
+  forActivation(scoped: ScopedAiFailure | null, configId: number): string | null {
+    if (scoped?.scope.action !== 'activate' || scoped.scope.configId !== configId) return null;
+
+    return this.message(scoped.failure);
+  }
+
   message(failure: AiFailure): string {
     if (!SERVER_TEXT_KINDS.has(failure.kind)) return this.errorText(failure.kind);
     if (failure.fieldErrors.length) return this.fieldText(failure);

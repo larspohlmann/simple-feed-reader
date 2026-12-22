@@ -36,10 +36,18 @@ const rerankerModel = (id: string): AiModel =>
   });
 
 describe('ModelPickerComponent', () => {
-  let ai: { models: WritableSignal<readonly AiModel[]>; busy: WritableSignal<boolean> };
+  let ai: {
+    models: WritableSignal<readonly AiModel[]>;
+    loadingModels: WritableSignal<boolean>;
+    busy: WritableSignal<boolean>;
+  };
 
   function mount(): ComponentFixture<ModelPickerComponent> {
-    ai = { models: signal<readonly AiModel[]>([]), busy: signal(false) };
+    ai = {
+      models: signal<readonly AiModel[]>([]),
+      loadingModels: signal(false),
+      busy: signal(false),
+    };
     localStorage.clear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -54,6 +62,7 @@ describe('ModelPickerComponent', () => {
     const fixture = TestBed.createComponent(ModelPickerComponent);
     fixture.componentRef.setInput('provider', 'OpenRouter');
     fixture.componentRef.setInput('inputId', 'ai-model-1');
+    fixture.componentRef.setInput('groupLabel', 'Change model');
     fixture.componentRef.setInput('saveLabel', 'Use model');
     fixture.componentRef.setInput('cancelLabel', 'Not now');
     fixture.detectChanges();
@@ -386,8 +395,17 @@ describe('ModelPickerComponent', () => {
     expect(fixture.componentInstance.chosenModel()).toBeNull();
   });
 
-  it('says it is asking while no list is here', () => {
+  it('is a group named by its host', () => {
+    const picker = (mount().nativeElement as HTMLElement).querySelector('.model-picker');
+
+    expect(picker?.getAttribute('role')).toBe('group');
+    expect(picker?.getAttribute('aria-label')).toBe('Change model');
+  });
+
+  it('says it is asking while the list loads', () => {
     const fixture = mount();
+    ai.loadingModels.set(true);
+    fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('.model-picker')?.textContent).toContain(
@@ -401,16 +419,20 @@ describe('ModelPickerComponent', () => {
 
   it('announces through one status region that outlives its text', () => {
     const fixture = mount();
+    ai.loadingModels.set(true);
+    fixture.detectChanges();
     const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
     expect(status?.textContent).toContain('Asking OpenRouter for its models…');
 
     ai.models.set([offered('gpt-4o')]);
+    ai.loadingModels.set(false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="status"]')).toBe(status);
     expect(status?.childElementCount).toBe(0);
     expect(status?.textContent).toBe('');
 
     ai.models.set([]);
+    ai.loadingModels.set(true);
     fixture.detectChanges();
     expect(status?.textContent).toContain('Asking OpenRouter for its models…');
   });
@@ -421,7 +443,10 @@ describe('ModelPickerComponent', () => {
     document.body.appendChild(host);
     fixture.componentRef.setInput('failure', 'The provider did not answer.');
     fixture.detectChanges();
-    fixture.componentInstance.retry.subscribe(() => fixture.componentRef.setInput('failure', null));
+    fixture.componentInstance.retry.subscribe(() => {
+      fixture.componentRef.setInput('failure', null);
+      ai.loadingModels.set(true);
+    });
 
     button(host, '.retry-models').focus();
     button(host, '.retry-models').click();
@@ -513,6 +538,7 @@ describe('ModelPickerComponent', () => {
     const fixture = mount();
 
     ai.busy.set(true);
+    ai.loadingModels.set(true);
     fixture.detectChanges();
 
     expect(button(fixture.nativeElement as HTMLElement, '.cancel-picker').disabled).toBe(false);

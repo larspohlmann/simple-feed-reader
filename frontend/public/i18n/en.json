@@ -468,7 +468,9 @@
         "deleteMessage": "The model and its settings are removed from this list.",
         "deleteInUse": "It is the model in use, so AI features stop until you select another one.",
         "deleteLast": "It is the last model from {{provider}}, so the stored key is deleted too.",
-        "removeTitle": "Remove {{provider}}?"
+        "removeTitle": "Remove {{provider}}?",
+        "removeMessage": "The provider is removed from this list.",
+        "removeKey": "Its stored key is deleted too."
       },
       "saveModel": "Save model",
       "ready": "AI features are available and use {{model}}.",

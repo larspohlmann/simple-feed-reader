@@ -8,7 +8,9 @@
           name="ai-model-in-use"
           [class.is-checking]="checking()"
           [checked]="config().active"
+          [attr.aria-disabled]="ai.busy()"
           (click)="switchTo($event)"
+          (keydown)="moveRadioFocus($event)"
         />
         @if (checking()) {
           <app-spinner [size]="16" [decorative]="true" />
@@ -70,8 +72,8 @@
   </div>
 }
 
-@if (!showsPicker() && failure(); as message) {
-  @let offersChange = config().model !== null && !open();
+@if (refusal() ?? (showsPicker() ? null : failure()); as message) {
+  @let offersChange = refusal() !== null && !open();
   <app-error-banner
     [message]="message"
     [actionLabel]="offersChange ? ('settings.ai.row.changeModel' | transloco) : null"
@@ -80,13 +82,19 @@
 }
 
 @if (open() && config().model; as model) {
-  <div class="settings" [id]="settingsId()">
+  <div
+    class="settings"
+    role="group"
+    [id]="settingsId()"
+    [attr.aria-label]="'settings.ai.row.settings' | transloco: { model }"
+  >
     <app-ai-model-tuning [config]="config()" />
 
     @if (showsPicker()) {
       <app-ai-model-picker
         [provider]="provider().label"
         [inputId]="'ai-model-' + config().id"
+        [groupLabel]="'settings.ai.row.changeModel' | transloco"
         [currentKind]="config().kind"
         [saveLabel]="'settings.ai.row.saveModel' | transloco"
         [cancelLabel]="'common.cancel' | transloco"

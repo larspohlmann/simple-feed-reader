@@ -1,8 +1,11 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { aiConfig, usableAiConfig } from '../../../../testing/ai-config-testing';
 import { modelListStub, offeredModel } from '../../../../testing/model-list-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { API_BASE_URL } from '../../../core/api';
 import { ScopedAiFailure } from '../ai-failure';
 import { groupByProvider } from '../ai-providers';
 import { AiConfig, AiSettingsService } from '../ai-settings.service';
@@ -94,6 +97,7 @@ describe('ProviderBlockComponent', () => {
     expect(addLink()).toBeNull();
     expect(picker()?.provider()).toBe('OpenRouter');
     expect(picker()?.inputId()).toBe('ai-model-add-7');
+    expect(picker()?.groupLabel()).toBe('Add another model from OpenRouter');
     expect(picker()?.currentKind()).toBe('scoring');
     expect(host.querySelector('.save-model')?.textContent?.trim()).toBe('Add model');
 
@@ -163,6 +167,16 @@ describe('ProviderBlockComponent', () => {
     expect(finish).toHaveBeenCalledWith(9);
   });
 
+  it('moves the focus to the heading when the add leaves an unfinished row', () => {
+    show(first);
+    startAdding();
+
+    ai.picking.set(null);
+    show(first, aiConfig({ ...openRouter, id: 9 }));
+
+    expect(document.activeElement).toBe(host.querySelector('h3'));
+  });
+
   it('moves the focus into the picker and back to the link', () => {
     show(first);
     addLink()?.focus();
@@ -172,5 +186,48 @@ describe('ProviderBlockComponent', () => {
     ai.picking.set(null);
     fixture.detectChanges();
     expect(document.activeElement).toBe(addLink());
+  });
+});
+
+describe('ProviderBlockComponent with the real service', () => {
+  it.each([
+    ['add', '.add-model'],
+    ['choose', '.change-model button'],
+  ])('keeps "Try again" in the %s picker when another write follows', (_purpose, opener) => {
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '' },
+        AiSettingsService,
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(ProviderBlockComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    const click = (selector: string): void => {
+      (host.querySelector(selector) as HTMLElement).click();
+      fixture.detectChanges();
+    };
+    TestBed.inject(AiSettingsService).configs.set([first, second]);
+    fixture.componentRef.setInput('provider', groupByProvider([first, second])[0]);
+    fixture.detectChanges();
+
+    click('.chevron');
+    click(opener);
+    expect(host.querySelector('app-ai-model-picker app-spinner')).not.toBeNull();
+    http
+      .expectOne('/api/me/ai/configs/7/models')
+      .flush(null, { status: 429, statusText: 'Too Many Requests' });
+    fixture.detectChanges();
+    expect(host.querySelector('.retry-models')).not.toBeNull();
+
+    (host.querySelectorAll('input[type=radio]')[1] as HTMLElement).click();
+    fixture.detectChanges();
+    http.expectOne('/api/me/ai/configs/8/active');
+
+    expect(host.querySelector('.retry-models')).not.toBeNull();
+    expect(host.querySelector('app-ai-model-picker app-spinner')).toBeNull();
   });
 });

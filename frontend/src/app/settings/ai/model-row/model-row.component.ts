@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ButtonComponent } from '../../../shared/button/button.component';
+import { ConfirmData } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { FieldComponent } from '../../../shared/field/field.component';
@@ -23,6 +24,7 @@ import { AiConfig, AiSettingsService } from '../ai-settings.service';
 import { handOverFocus } from '../focus-hand-over';
 import { ModelPickerComponent } from '../model-picker/model-picker.component';
 import { ModelTuningComponent } from '../model-tuning/model-tuning.component';
+import { moveRadioFocus } from './move-radio-focus';
 
 @Component({
   selector: 'app-ai-model-row',
@@ -55,6 +57,7 @@ export class ModelRowComponent {
   readonly finish = output<number>();
 
   readonly value = inputValue;
+  readonly moveRadioFocus = moveRadioFocus;
   private readonly expanded = signal(false);
   readonly renaming = signal(false);
   readonly renameText = signal('');
@@ -73,7 +76,14 @@ export class ModelRowComponent {
     }),
   );
 
+  readonly refusal = computed(() =>
+    this.failureText.forActivation(this.ai.failure(), this.config().id),
+  );
+
   private readonly isOnlyModel = computed(() => this.provider().models.length === 1);
+  private readonly takesKeyAlong = computed(
+    () => this.isOnlyModel() && this.provider().apiKeyHint !== null,
+  );
 
   constructor() {
     const chevron = computed(() => this.chevron()?.nativeElement);
@@ -122,10 +132,15 @@ export class ModelRowComponent {
   }
 
   confirmDelete(model: string): void {
-    this.confirmRemoval(
-      this.i18n.translate('settings.ai.row.deleteTitle', { model }),
-      this.i18n.translate('settings.ai.row.delete'),
-    );
+    this.confirmRemoval({
+      title: this.i18n.translate('settings.ai.row.deleteTitle', { model }),
+      message: this.buildMessage([
+        'deleteMessage',
+        this.config().active ? 'deleteInUse' : null,
+        this.takesKeyAlong() ? 'deleteLast' : null,
+      ]),
+      confirmLabel: this.i18n.translate('settings.ai.row.delete'),
+    });
   }
 
   removeUnfinished(): void {
@@ -134,28 +149,22 @@ export class ModelRowComponent {
       return;
     }
 
-    this.confirmRemoval(
-      this.i18n.translate('settings.ai.row.removeTitle', { provider: this.provider().label }),
-      this.i18n.translate('settings.ai.row.remove'),
-    );
+    this.confirmRemoval({
+      title: this.i18n.translate('settings.ai.row.removeTitle', {
+        provider: this.provider().label,
+      }),
+      message: this.buildMessage(['removeMessage', this.takesKeyAlong() ? 'removeKey' : null]),
+      confirmLabel: this.i18n.translate('settings.ai.row.remove'),
+    });
   }
 
-  private confirmRemoval(title: string, confirmLabel: string): void {
-    this.confirm.confirmThen(
-      { title, message: this.buildRemovalMessage(), confirmLabel, danger: true },
-      () => this.ai.remove(this.config().id),
-    );
+  private confirmRemoval(question: ConfirmData): void {
+    this.confirm.confirmThen({ ...question, danger: true }, () => this.ai.remove(this.config().id));
   }
 
-  private buildRemovalMessage(): string {
-    const takesKeyAlong = this.isOnlyModel() && this.provider().apiKeyHint !== null;
-    const sentences = [
-      'deleteMessage',
-      this.config().active ? 'deleteInUse' : null,
-      takesKeyAlong ? 'deleteLast' : null,
-    ].filter((sentence) => sentence !== null);
-
+  private buildMessage(sentences: readonly (string | null)[]): string {
     return sentences
+      .filter((sentence) => sentence !== null)
       .map((sentence) =>
         this.i18n.translate(`settings.ai.row.${sentence}`, { provider: this.provider().label }),
       )

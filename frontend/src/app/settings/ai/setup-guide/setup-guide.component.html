@@ -52,6 +52,7 @@
     <app-ai-model-picker
       [provider]="provider()"
       [inputId]="'ai-model-' + row.id"
+      [groupLabel]="'settings.ai.guide.stepModel' | transloco"
       [currentKind]="row.kind"
       [saveLabel]="'settings.ai.guide.' + saveKey | transloco"
       [cancelLabel]="'settings.ai.guide.notNow' | transloco"

@@ -1071,14 +1071,14 @@ describe('AiSectionComponent', () => {
     expect(banners(listCard(fixture))).toEqual([]);
   });
 
-  it('shows a failed row write inside that row', () => {
+  it.each(['row', 'activate'] as const)('shows a failed %s write inside that row', (action) => {
     const fixture = mountWithConfigs([aiConfig({ id: 7 }), aiConfig({ id: 8 })]);
     expandRow(fixture, 1);
 
     ai.failure.set(
       scoped(
         { kind: 'provider', detail: 'That address did not answer.', fieldErrors: [] },
-        { action: 'row', configId: 8 },
+        { action, configId: 8 },
       ),
     );
     fixture.detectChanges();

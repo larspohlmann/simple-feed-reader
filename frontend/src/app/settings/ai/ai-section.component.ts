@@ -230,7 +230,7 @@ export class AiSectionComponent {
 
   private failureFor(configId: number): string | null {
     const scoped = this.ai.failure();
-    if (!scoped || scoped.scope.action !== 'row') return null;
+    if (!scoped || !('configId' in scoped.scope)) return null;
     if (scoped.scope.configId !== configId) return null;
 
     return this.failureText.message(scoped.failure);

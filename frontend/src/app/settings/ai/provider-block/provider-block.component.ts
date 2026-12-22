@@ -28,6 +28,7 @@ export class ProviderBlockComponent {
   readonly ai = inject(AiSettingsService);
   private readonly failureText = inject(AiFailureText);
   private readonly picker = viewChild(ModelPickerComponent);
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly addLink = viewChild<ElementRef<HTMLElement>>('addLink');
 
   readonly provider = input.required<AiProvider>();
@@ -50,7 +51,7 @@ export class ProviderBlockComponent {
   constructor() {
     handOverFocus(
       this.picker,
-      computed(() => this.addLink()?.nativeElement),
+      computed(() => (this.addLink() ?? this.heading()).nativeElement),
     );
   }
 

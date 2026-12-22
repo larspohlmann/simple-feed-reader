@@ -1,6 +1,6 @@
 <section [attr.aria-labelledby]="headingId()">
   <div class="head">
-    <h3 [id]="headingId()">{{ provider().label }}</h3>
+    <h3 #heading tabindex="-1" [id]="headingId()">{{ provider().label }}</h3>
     @let keyText = provider().apiKeyHint ? 'keyEnding' : 'noKey';
     <span class="key">{{
       'settings.ai.block.' + keyText | transloco: { hint: provider().apiKeyHint }
@@ -17,6 +17,7 @@
         [provider]="provider().label"
         [inputId]="'ai-model-add-' + source().id"
         [currentKind]="source().kind"
+        [groupLabel]="'settings.ai.block.addAnother' | transloco: { provider: provider().label }"
         [saveLabel]="'settings.ai.block.addModel' | transloco"
         [cancelLabel]="'common.cancel' | transloco"
         [failure]="addFailure()"

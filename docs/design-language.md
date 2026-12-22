@@ -1093,6 +1093,15 @@ sets `anywhere` again on that text.
 
 ---
 
+### The inset panel (`theme/_inset-panel.scss`)
+
+What opens under a row of a settings list, such as a model's settings or the
+picker that adds a model, sits in a raised box that starts where the row's text
+does; on a phone it takes the whole width. `under-row` draws the box and its
+margins; the surface lays out what is inside.
+
+---
+
 ### `<app-warning-box>`
 
 The app's one warning callout: a neutral card on `--surface-1` ringed in amber
