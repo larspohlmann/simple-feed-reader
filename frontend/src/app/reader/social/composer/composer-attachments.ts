@@ -1,20 +1,26 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
-import { Observable, Subscription, finalize } from 'rxjs';
+import { Observable, Subscription, filter, finalize, from, map, of, switchMap, tap } from 'rxjs';
 import { parseProblem, problemText } from '../../../core/problem';
 import { randomUuid } from '../../../shared/random-uuid';
 import { ComposerMediaApi } from './composer-media-api';
 import { MediaReferenceDto, StagedMediaDto } from './composer-dto';
+import { VideoFacts, readVideoFacts } from './video-facts';
 
 export interface Attachment {
   key: string;
+  kind: 'image' | 'video';
   status: 'uploading' | 'ready' | 'failed' | 'refused';
   staged: StagedMediaDto | null;
   altText: string;
   error: string | null;
   source: File | string;
+  /** The part of an uploading video's bytes already sent, 0 to 1. */
+  share: number | null;
+  /** What the browser read from a video; its preview, as the server sends none. */
+  facts: VideoFacts | null;
 }
 
 type Settled = (accepted: boolean) => void;
@@ -32,24 +38,29 @@ export class ComposerAttachments {
 
   readonly items = this.list.asReadonly();
   readonly uploading = computed(() => this.list().some((item) => item.status === 'uploading'));
+  readonly hasVideo = computed(() => this.list().some((item) => item.kind === 'video'));
   readonly failed = computed(() =>
     this.list().some((item) => item.status === 'failed' || item.status === 'refused'),
   );
 
   addFiles(files: File[], limit: number): number {
     const room = Math.max(0, limit - this.list().length);
-    for (const file of files.slice(0, room)) this.stage(file);
+    for (const file of files.slice(0, room)) this.stage(file, 'image');
     return Math.max(0, files.length - room);
   }
 
   /** Answers true once the address staged as an image; otherwise false, and it adds nothing. */
   addUrl(url: string): Observable<boolean> {
     return new Observable<boolean>((answer) => {
-      this.stage(url, (accepted) => {
+      this.stage(url, 'image', (accepted) => {
         answer.next(accepted);
         answer.complete();
       });
     });
+  }
+
+  addVideo(file: File): void {
+    this.stage(file, 'video');
   }
 
   remove(key: string): void {
@@ -63,7 +74,7 @@ export class ComposerAttachments {
     const item = this.list().find((candidate) => candidate.key === key);
     if (item === undefined || item.status !== 'failed') return;
     this.update(key, { status: 'uploading', error: null, staged: null });
-    this.request(key, item.source);
+    this.request(item);
   }
 
   writeAlt(key: string, text: string): void {
@@ -87,26 +98,32 @@ export class ComposerAttachments {
     );
   }
 
-  private stage(source: File | string, settled?: Settled): void {
-    const key = randomUuid();
-    this.list.update((items) => [
-      ...items,
-      { key, status: 'uploading', staged: null, altText: '', error: null, source },
-    ]);
-    this.request(key, source, settled);
+  private stage(source: File | string, kind: Attachment['kind'], settled?: Settled): void {
+    const attachment: Attachment = {
+      key: randomUuid(),
+      kind,
+      status: 'uploading',
+      staged: null,
+      altText: '',
+      error: null,
+      source,
+      share: null,
+      facts: null,
+    };
+    this.list.update((items) => [...items, attachment]);
+    this.request(attachment, settled);
   }
 
-  private request(key: string, source: File | string, settled?: Settled): void {
-    if (source instanceof File && source.size > MAX_STAGED_BYTES) {
+  private request(attachment: Attachment, settled?: Settled): void {
+    const { key } = attachment;
+    if (this.isOverImageCap(attachment)) {
       this.update(key, {
         status: 'failed',
         error: this.i18n.translate('problem.social_media_too_large'),
       });
       return;
     }
-    const staging = (
-      typeof source === 'string' ? this.api.stageUrl(source) : this.api.stageFile(source)
-    )
+    const staging = this.upload(attachment)
       .pipe(
         takeUntilDestroyed(this.destroyed),
         finalize(() => settled?.(this.isReady(key))),
@@ -116,10 +133,10 @@ export class ComposerAttachments {
           this.inFlight.delete(key);
           const refusal = this.refusalFor(key, staged);
           if (refusal !== null) {
-            this.update(key, { status: 'refused', staged: null, error: refusal });
+            this.update(key, { status: 'refused', staged: null, error: refusal, share: null });
             return;
           }
-          this.update(key, { status: 'ready', staged, error: null });
+          this.update(key, { status: 'ready', staged, error: null, share: null });
         },
         error: (error: HttpErrorResponse) => {
           this.inFlight.delete(key);
@@ -130,10 +147,40 @@ export class ComposerAttachments {
           this.update(key, {
             status: 'failed',
             error: problemText(parseProblem(error), this.i18n),
+            share: null,
           });
         },
       });
     if (!staging.closed) this.inFlight.set(key, staging);
+  }
+
+  private isOverImageCap({ kind, source }: Attachment): boolean {
+    return kind === 'image' && source instanceof File && source.size > MAX_STAGED_BYTES;
+  }
+
+  private upload(attachment: Attachment): Observable<StagedMediaDto> {
+    const { kind, source } = attachment;
+    if (typeof source === 'string') return this.api.stageUrl(source);
+    return kind === 'video' ? this.uploadVideo(attachment, source) : this.api.stageFile(source);
+  }
+
+  private uploadVideo(attachment: Attachment, file: File): Observable<StagedMediaDto> {
+    return this.readFacts(attachment, file).pipe(
+      switchMap((facts) => this.api.stageVideo(file, facts)),
+      tap((event) => this.showShare(attachment.key, event, file.size)),
+      filter((event) => event.type === HttpEventType.Response),
+      map((response) => response.body as StagedMediaDto),
+    );
+  }
+
+  private readFacts({ key, facts }: Attachment, file: File): Observable<VideoFacts> {
+    if (facts !== null) return of(facts);
+    return from(readVideoFacts(file)).pipe(tap((read) => this.update(key, { facts: read })));
+  }
+
+  private showShare(key: string, event: HttpEvent<StagedMediaDto>, size: number): void {
+    if (event.type !== HttpEventType.UploadProgress) return;
+    this.update(key, { share: Math.min(1, event.loaded / size) });
   }
 
   private refusalFor(key: string, staged: StagedMediaDto): string | null {

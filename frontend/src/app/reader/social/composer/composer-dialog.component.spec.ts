@@ -1607,6 +1607,7 @@ describe('ComposerDialogComponent', () => {
       maxPixels: null,
       maxAltText: 1500,
       takesAnimatedGif: true,
+      video: null,
     };
     const staged = (id: string): StagedMediaDto => ({
       id,

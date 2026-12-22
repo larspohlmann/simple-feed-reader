@@ -669,6 +669,7 @@ describe('ComposerLanes', () => {
       maxPixels: null,
       maxAltText: null,
       takesAnimatedGif: false,
+      video: null,
     };
     const staged = (id: string, overrides: Partial<StagedMediaDto> = {}): StagedMediaDto => ({
       id,
