@@ -1401,8 +1401,8 @@ describe('ReaderViewComponent', () => {
       ...element.querySelectorAll<HTMLButtonElement>('.corner-actions .corner-flag'),
     ];
 
-    it('puts Keep first and Favourite right of it, off: outline and not pressed', () => {
-      const [keep, favourite] = discs(mount(entry()).nativeElement as HTMLElement);
+    it('puts Favourite first and Keep right of it, off: outline and not pressed', () => {
+      const [favourite, keep] = discs(mount(entry()).nativeElement as HTMLElement);
 
       expect(keep.getAttribute('aria-label')).toBe('Keep');
       expect(favourite.getAttribute('aria-label')).toBe('Favorite');
@@ -1413,7 +1413,7 @@ describe('ReaderViewComponent', () => {
       }
     });
 
-    it('puts the share disc left of Keep', () => {
+    it('puts the share disc left of Favourite', () => {
       const element = mount(entry()).nativeElement as HTMLElement;
 
       const [first] = element.querySelectorAll<HTMLButtonElement>('.corner-actions button');
@@ -1431,7 +1431,7 @@ describe('ReaderViewComponent', () => {
     });
 
     it('keeps and favourites the entry like the toolbar does', () => {
-      const [keep, favourite] = discs(mount(entry()).nativeElement as HTMLElement);
+      const [favourite, keep] = discs(mount(entry()).nativeElement as HTMLElement);
       entryActions.keep.mockClear();
       entryActions.favorite.mockClear();
 
@@ -1450,13 +1450,13 @@ describe('ReaderViewComponent', () => {
         expect(labelDisc(mount(entry()).nativeElement as HTMLElement)).toBeNull();
       });
 
-      it('follows the favourite disc once the entry is kept, off while it carries no label', () => {
+      it('follows the keep disc once the entry is kept, off while it carries no label', () => {
         const element = mount(entry({ isKept: true })).nativeElement as HTMLElement;
 
         const buttons = [...element.querySelectorAll<HTMLButtonElement>('.corner-actions button')];
         const disc = labelDisc(element)!;
         expect(buttons.indexOf(disc)).toBe(buttons.length - 1);
-        expect(buttons[buttons.length - 2].getAttribute('aria-label')).toBe('Favorite');
+        expect(buttons[buttons.length - 2].getAttribute('aria-label')).toBe('Keep');
         expect(disc.getAttribute('aria-haspopup')).toBe('menu');
         expect(disc.classList).not.toContain('on');
       });
@@ -1837,6 +1837,49 @@ describe('ReaderViewComponent', () => {
       expect(keep.getAttribute('aria-pressed')).toBe('false');
       expect(fillOf(favourite)).toBe(true);
       expect(fillOf(keep)).toBe(false);
+    });
+
+    describe('the label button in the toolbar (#3152)', () => {
+      const barLabels = (element: HTMLElement) =>
+        [...element.querySelectorAll('.bar button.flag-toggle')].map((button) =>
+          button.getAttribute('aria-label'),
+        );
+
+      it('is absent while the entry is neither kept nor a favourite', () => {
+        expect(barLabels(mount(entry()).nativeElement as HTMLElement)).toEqual([
+          'Keep',
+          'Favorite',
+        ]);
+      });
+
+      it.each([
+        ['kept', { isKept: true }],
+        ['a favourite', { isFavorite: true }],
+      ])('leads Keep once the entry turns %s', (_, flag) => {
+        const fixture = mount(entry());
+        fixture.componentRef.setInput('entry', entry(flag));
+        fixture.detectChanges();
+
+        expect(barLabels(fixture.nativeElement as HTMLElement)).toEqual([
+          'Labels',
+          'Keep',
+          'Favorite',
+        ]);
+      });
+
+      it('opens the label menu under itself', () => {
+        const open = jest
+          .spyOn(TestBed.inject(LabelMenu), 'open')
+          .mockImplementation(() => undefined);
+        const kept = entry({ isKept: true });
+        const button = (mount(kept).nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+          '.bar [aria-label="Labels"]',
+        )!;
+
+        button.click();
+
+        expect(open).toHaveBeenCalledWith(kept, button, expect.anything());
+      });
     });
 
     it('offers favourite and keep in the full-screen toolbar too', () => {

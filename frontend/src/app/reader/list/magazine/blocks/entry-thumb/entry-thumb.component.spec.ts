@@ -88,7 +88,7 @@ describe('EntryThumbComponent', () => {
     const favorite = jest.fn();
     entryActions.favorite.mockImplementation(favorite);
     const buttons = fixture.nativeElement.querySelectorAll('app-entry-actions button');
-    (buttons[1] as HTMLElement).click();
+    (buttons[2] as HTMLElement).click();
     expect(favorite).toHaveBeenCalled();
   });
 

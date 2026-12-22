@@ -34,41 +34,15 @@
     />
   </button>
 }
-@if (labelsShown() && labelMenu() === 'list') {
+@if (order() === 'list') {
+  <ng-container [ngTemplateOutlet]="labelButton" />
+  <ng-container [ngTemplateOutlet]="keepButton" />
+  <ng-container [ngTemplateOutlet]="favoriteButton" />
+} @else {
+  <ng-container [ngTemplateOutlet]="favoriteButton" />
+  <ng-container [ngTemplateOutlet]="keepButton" />
   <ng-container [ngTemplateOutlet]="labelButton" />
 }
-<button
-  type="button"
-  [attr.aria-label]="'reader.favorite' | transloco"
-  [attr.title]="
-    (entry().isFavorite ? 'reader.actionHint.favoriteRemove' : 'reader.actionHint.favoriteAdd')
-      | transloco
-  "
-  [appFlagToggle]="entry().isFavorite"
-  [appFlagToggleBusy]="!entry().stateLoaded"
-  (click)="$event.stopPropagation(); actions.favorite(entry())"
-  (keydown.enter)="$event.stopPropagation()"
-  (keydown.space)="$event.stopPropagation()"
->
-  <app-icon name="star" [size]="size()" [fill]="entry().isFavorite" />
-</button>
-@if (like() === 'after-favorite') {
-  <app-entry-like [entry]="entry()" [size]="size()" />
-}
-<button
-  type="button"
-  [attr.aria-label]="'reader.keep' | transloco"
-  [attr.title]="
-    (entry().isKept ? 'reader.actionHint.keepRemove' : 'reader.actionHint.keepAdd') | transloco
-  "
-  [appFlagToggle]="entry().isKept"
-  [appFlagToggleBusy]="!entry().stateLoaded"
-  (click)="$event.stopPropagation(); actions.keep(entry())"
-  (keydown.enter)="$event.stopPropagation()"
-  (keydown.space)="$event.stopPropagation()"
->
-  <app-icon name="bookmark" [size]="size()" [fill]="entry().isKept" />
-</button>
 @if (entry().isShared) {
   <button
     type="button"
@@ -95,9 +69,6 @@
 >
   <app-icon name="check" [size]="size()" />
 </button>
-@if (labelsShown() && labelMenu() === 'article') {
-  <ng-container [ngTemplateOutlet]="labelButton" />
-}
 @if (entry().social?.isOwn || entry().isOwnLemmyPost) {
   <button
     type="button"
@@ -111,21 +82,55 @@
     <app-icon name="delete" [size]="size()" />
   </button>
 }
-<ng-template #labelButton>
+<ng-template #favoriteButton>
   <button
-    #labelTrigger
     type="button"
-    class="flag-toggle"
-    aria-haspopup="menu"
-    [attr.aria-expanded]="labelPicker.isOpenAt(labelTrigger)"
-    [attr.aria-label]="'reader.labels.menu' | transloco"
-    [attr.title]="'reader.labels.menu' | transloco"
-    [appBusy]="!entry().stateLoaded"
-    [class.on]="entry().labels.length > 0"
-    (click)="$event.stopPropagation(); labelPicker.open(entry(), labelTrigger, actions)"
+    [attr.aria-label]="'reader.favorite' | transloco"
+    [attr.title]="
+      (entry().isFavorite ? 'reader.actionHint.favoriteRemove' : 'reader.actionHint.favoriteAdd')
+        | transloco
+    "
+    [appFlagToggle]="entry().isFavorite"
+    [appFlagToggleBusy]="!entry().stateLoaded"
+    (click)="$event.stopPropagation(); actions.favorite(entry())"
     (keydown.enter)="$event.stopPropagation()"
     (keydown.space)="$event.stopPropagation()"
   >
-    <app-icon name="label" [size]="size()" [fill]="entry().labels.length > 0" />
+    <app-icon name="star" [size]="size()" [fill]="entry().isFavorite" />
   </button>
+  @if (like() === 'after-favorite') {
+    <app-entry-like [entry]="entry()" [size]="size()" />
+  }
+</ng-template>
+<ng-template #keepButton>
+  <button
+    type="button"
+    [attr.aria-label]="'reader.keep' | transloco"
+    [attr.title]="
+      (entry().isKept ? 'reader.actionHint.keepRemove' : 'reader.actionHint.keepAdd') | transloco
+    "
+    [appFlagToggle]="entry().isKept"
+    [appFlagToggleBusy]="!entry().stateLoaded"
+    (click)="$event.stopPropagation(); actions.keep(entry())"
+    (keydown.enter)="$event.stopPropagation()"
+    (keydown.space)="$event.stopPropagation()"
+  >
+    <app-icon name="bookmark" [size]="size()" [fill]="entry().isKept" />
+  </button>
+</ng-template>
+<ng-template #labelButton>
+  @if (labelsShown()) {
+    <button
+      type="button"
+      [appLabelButton]="entry()"
+      [appLabelButtonBusy]="!entry().stateLoaded"
+      [attr.aria-label]="'reader.labels.menu' | transloco"
+      [attr.title]="'reader.labels.menu' | transloco"
+      (click)="$event.stopPropagation()"
+      (keydown.enter)="$event.stopPropagation()"
+      (keydown.space)="$event.stopPropagation()"
+    >
+      <app-icon name="label" [size]="size()" [fill]="entry().labels.length > 0" />
+    </button>
+  }
 </ng-template>

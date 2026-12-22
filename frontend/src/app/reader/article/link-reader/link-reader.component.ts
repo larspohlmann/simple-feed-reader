@@ -37,10 +37,8 @@ import { ListActionDirective } from '../../../shared/list-action/list-action.dir
 import { injectOffline } from '../../../offline/connectivity.service';
 import { type TrailingPart } from '../reading/reading-scope.service';
 
-const MARK_BUTTONS = [
-  { mark: 'kept', icon: 'bookmark', labelKey: 'reader.keep' },
-  { mark: 'favorite', icon: 'star', labelKey: 'reader.favorite' },
-] as const;
+const KEEP = { mark: 'kept', icon: 'bookmark', labelKey: 'reader.keep' } as const;
+const FAVORITE = { mark: 'favorite', icon: 'star', labelKey: 'reader.favorite' } as const;
 
 /** A link card's page in the reader, with only the chrome a page that is no entry has. */
 @Component({
@@ -73,7 +71,9 @@ export class LinkReaderComponent implements OnChanges {
   readonly back = output<void>();
 
   protected readonly source = inject(LinkArticleSource);
-  protected readonly markButtons = MARK_BUTTONS;
+  /** Ordered as the article view that takes this page's place once it is saved. */
+  protected readonly barMarks = [KEEP, FAVORITE];
+  protected readonly cornerMarks = [FAVORITE, KEEP];
   protected readonly swap = inject(PageArticleSwap);
   protected readonly savingMark = computed(() => {
     const save = this.swap.saving();

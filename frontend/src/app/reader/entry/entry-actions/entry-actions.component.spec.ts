@@ -29,7 +29,7 @@ import { provideConnectivityForTest } from '../../../../testing/connectivity-tes
       [size]="size()"
       [audio]="audio()"
       [like]="likePlacement()"
-      [labelMenu]="labelMenu()"
+      [order]="order()"
     />
   </article>`,
   providers: [{ provide: EntryActionHandler, useExisting: forwardRef(() => HostComponent) }],
@@ -39,7 +39,7 @@ class HostComponent implements EntryActionHandler {
   readonly size = signal<'sm' | 'md'>('sm');
   readonly audio = signal(true);
   readonly likePlacement = signal<'first' | 'after-favorite' | 'none'>('none');
-  readonly labelMenu = signal<'list' | 'article'>('list');
+  readonly order = signal<'list' | 'article'>('list');
   likeAnswer = new Subject<void>();
   cardOpened = false;
   favoriteCount = 0;
@@ -139,12 +139,12 @@ const episode = (): EntryDto =>
 describe('EntryActionsComponent', () => {
   let player: StubAudioPlayer;
   const detailsOf = jest.fn((): Observable<TrackDetails> => EMPTY);
-  let labelMenu: { open: jest.Mock; isOpenAt: jest.Mock; closeWithin: jest.Mock };
+  let labelMenu: { open: jest.Mock; isOpenAt: jest.Mock; closeAt: jest.Mock };
 
   beforeEach(() => {
     player = new StubAudioPlayer();
     detailsOf.mockClear();
-    labelMenu = { open: jest.fn(), isOpenAt: jest.fn(() => false), closeWithin: jest.fn() };
+    labelMenu = { open: jest.fn(), isOpenAt: jest.fn(() => false), closeAt: jest.fn() };
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
       providers: [
@@ -194,7 +194,7 @@ describe('EntryActionsComponent', () => {
         expect(button.disabled).toBe(false);
         expect(button.hasAttribute('aria-busy')).toBe(false);
       }
-      toggles(fixture)[0].click();
+      toggles(fixture)[1].click();
       expect(fixture.componentInstance.favoriteCount).toBe(1);
     });
   });
@@ -203,16 +203,16 @@ describe('EntryActionsComponent', () => {
     const labels = (fixture: ReturnType<typeof mount>) =>
       buttons(fixture).map((button) => button.getAttribute('aria-label'));
 
-    it('leads the star on every favorite row', () => {
+    it('leads keep on every favorite row, the star after them', () => {
       expect(labels(mount(anEntry({ isFavorite: true })))).toEqual([
         'Labels',
-        'Favorite',
         'Keep',
+        'Favorite',
         'Toggle read',
       ]);
     });
 
-    it('leads the star on every kept row', () => {
+    it('leads every kept row', () => {
       expect(labels(mount(anEntry({ isKept: true })))[0]).toBe('Labels');
     });
 
@@ -236,19 +236,19 @@ describe('EntryActionsComponent', () => {
       expect(labels(fixture)).not.toContain('Labels');
     });
 
-    it('follows the tick in the article header of a kept entry', () => {
+    it('follows keep in the action row of an article', () => {
       const fixture = TestBed.createComponent(HostComponent);
       fixture.componentInstance.entry.set(anEntry({ isKept: true }));
-      fixture.componentInstance.labelMenu.set('article');
+      fixture.componentInstance.order.set('article');
       fixture.detectChanges();
 
-      expect(labels(fixture)).toEqual(['Favorite', 'Keep', 'Toggle read', 'Labels']);
+      expect(labels(fixture)).toEqual(['Favorite', 'Keep', 'Labels', 'Toggle read']);
     });
 
-    it('appears in the article header once the entry turns favorite', () => {
+    it('appears in the action row of an article once the entry turns favorite', () => {
       const fixture = TestBed.createComponent(HostComponent);
       fixture.componentInstance.entry.set(anEntry({ isFavorite: false, isKept: false }));
-      fixture.componentInstance.labelMenu.set('article');
+      fixture.componentInstance.order.set('article');
       fixture.detectChanges();
       expect(labels(fixture)).not.toContain('Labels');
 
@@ -293,11 +293,11 @@ describe('EntryActionsComponent', () => {
 
     it('closes its menu when the row leaves the page', () => {
       const fixture = mount(anEntry({ isFavorite: true }));
-      const host = fixture.nativeElement.querySelector('app-entry-actions');
+      const [button] = buttons(fixture);
 
       fixture.destroy();
 
-      expect(labelMenu.closeWithin).toHaveBeenCalledWith(host);
+      expect(labelMenu.closeAt).toHaveBeenCalledWith(button);
     });
 
     it('reads no list on screen, so a Trending story’s rows follow the same rule', () => {
@@ -340,14 +340,14 @@ describe('EntryActionsComponent', () => {
 
   it('renders the three actions with their labels', () => {
     const labels = buttons(mount()).map((button) => button.getAttribute('aria-label'));
-    expect(labels).toEqual(['Favorite', 'Keep', 'Toggle read']);
+    expect(labels).toEqual(['Keep', 'Favorite', 'Toggle read']);
   });
 
   it('reports each action state through aria-pressed', () => {
     // The third toggle is the tick: it reflects "viewed", not "read" (#482).
     const fixture = mount(anEntry({ isFavorite: true, isKept: false, isViewed: true }));
     const pressed = toggles(fixture).map((button) => button.getAttribute('aria-pressed'));
-    expect(pressed).toEqual(['true', 'false', 'true']);
+    expect(pressed).toEqual(['false', 'true', 'true']);
   });
 
   it('marks every active toggle the same way, the tick one included', () => {
@@ -374,7 +374,7 @@ describe('EntryActionsComponent', () => {
 
   it('emits the entry and does not open the card', () => {
     const fixture = mount();
-    const [favorite, keep, read] = buttons(fixture);
+    const [keep, favorite, read] = buttons(fixture);
 
     favorite.click();
     keep.click();
@@ -389,7 +389,7 @@ describe('EntryActionsComponent', () => {
 
   it('favorites exactly once on Enter, and does not open the card', () => {
     const fixture = mount();
-    const [favorite] = buttons(fixture);
+    const [, favorite] = buttons(fixture);
 
     pressEnter(favorite);
     fixture.detectChanges();
@@ -400,7 +400,7 @@ describe('EntryActionsComponent', () => {
 
   it('favorites exactly once on Space, and does not open the card', () => {
     const fixture = mount();
-    const [favorite] = buttons(fixture);
+    const [, favorite] = buttons(fixture);
 
     pressSpace(favorite);
     fixture.detectChanges();
@@ -454,16 +454,16 @@ describe('EntryActionsComponent', () => {
 
     it('says what each click will do while the toggles are off', () => {
       expect(titles(anEntry({ isFavorite: false, isKept: false, isViewed: false }))).toEqual([
-        'Add to favourites',
         'Keep — never deleted when old entries are cleaned up',
+        'Add to favourites',
         'Mark as read — adds it to Recently read',
       ]);
     });
 
     it('says what each click will undo while the toggles are on', () => {
       expect(titles(anEntry({ isFavorite: true, isKept: true, isViewed: true }))).toEqual([
-        'Remove from favourites',
         'Stop keeping — old-entry cleanup may delete it again',
+        'Remove from favourites',
         'Remove from Recently read',
       ]);
     });
@@ -476,7 +476,7 @@ describe('EntryActionsComponent', () => {
     ] as const)('words the %s like (liked: %s) for its network', (network, isLiked, title) => {
       const like = buttons(
         mountLiking(anEntry({ social: { network, isLiked, canLike: true, isOwn: false } })),
-      )[1];
+      )[2];
       expect(like.getAttribute('title')).toBe(title);
     });
 
@@ -495,9 +495,9 @@ describe('EntryActionsComponent', () => {
       transloco.setActiveLang('de');
       fixture.detectChanges();
       expect(buttons(fixture).map((button) => button.getAttribute('title'))).toEqual([
+        'Merken — wird beim Aufräumen alter Einträge nie gelöscht',
         'Zu Favoriten hinzufügen',
         'Auf Bluesky liken — ein öffentliches Like, das der Autor sieht',
-        'Merken — wird beim Aufräumen alter Einträge nie gelöscht',
         'Als gelesen markieren — landet in „Zuletzt gelesen“',
       ]);
     });
@@ -548,8 +548,8 @@ describe('EntryActionsComponent', () => {
       expect(labels(mount(episode()))).toEqual([
         'Play',
         'Add to playlist',
-        'Favorite',
         'Keep',
+        'Favorite',
         'Toggle read',
       ]);
     });
@@ -574,7 +574,7 @@ describe('EntryActionsComponent', () => {
       fixture.componentInstance.entry.set(episode());
       fixture.componentInstance.audio.set(false);
       fixture.detectChanges();
-      expect(labels(fixture)).toEqual(['Favorite', 'Keep', 'Toggle read']);
+      expect(labels(fixture)).toEqual(['Keep', 'Favorite', 'Toggle read']);
     });
 
     it('plays the episode without opening the card, by click, Enter or Space', () => {
@@ -656,7 +656,7 @@ describe('EntryActionsComponent', () => {
       const labels = buttons(mountLiking(blueskyPost())).map((button) =>
         button.getAttribute('aria-label'),
       );
-      expect(labels).toEqual(['Favorite', 'Like on Bluesky', 'Keep', 'Toggle read']);
+      expect(labels).toEqual(['Keep', 'Favorite', 'Like on Bluesky', 'Toggle read']);
     });
 
     it('names the undo once liked, pressed and filled', () => {
@@ -670,38 +670,38 @@ describe('EntryActionsComponent', () => {
           },
         }),
       );
-      const like = buttons(fixture)[1];
+      const like = buttons(fixture)[2];
       expect(like.getAttribute('aria-label')).toBe('Unlike on Mastodon');
       expect(like.getAttribute('aria-pressed')).toBe('true');
       expect(like.textContent).toContain('thumb_up');
       expect(
-        fixture.debugElement.queryAll(By.directive(IconComponent))[1].componentInstance.fill(),
+        fixture.debugElement.queryAll(By.directive(IconComponent))[2].componentInstance.fill(),
       ).toBe(true);
     });
 
     it('likes without opening the card', () => {
       const fixture = mountLiking(blueskyPost());
 
-      buttons(fixture)[1].click();
+      buttons(fixture)[2].click();
 
       expect(fixture.componentInstance.liked).toBe(fixture.componentInstance.entry());
       expect(fixture.componentInstance.cardOpened).toBe(false);
     });
 
     it('shows the like count on the like button', () => {
-      const like = buttons(mountLiking({ ...blueskyPost(), likeCount: 47 }))[1];
+      const like = buttons(mountLiking({ ...blueskyPost(), likeCount: 47 }))[2];
       expect(like.querySelector('.count')?.textContent?.trim()).toBe('47');
       expect(like.getAttribute('aria-label')).toBe('Like on Bluesky, 47 likes');
     });
 
     it('shows a zero like count on the like button', () => {
-      const like = buttons(mountLiking({ ...blueskyPost(), likeCount: 0 }))[1];
+      const like = buttons(mountLiking({ ...blueskyPost(), likeCount: 0 }))[2];
       expect(like.querySelector('.count')?.textContent?.trim()).toBe('0');
     });
 
     it('shows the pending dots in place of the thumb until the like settles', () => {
       const fixture = mountLiking({ ...blueskyPost(), likeCount: 4 });
-      const like = () => buttons(fixture)[1];
+      const like = () => buttons(fixture)[2];
 
       like().click();
       fixture.detectChanges();
@@ -719,7 +719,7 @@ describe('EntryActionsComponent', () => {
 
     it('drops the dots when the like fails and sends nothing while pending', () => {
       const fixture = mountLiking(blueskyPost());
-      const like = () => buttons(fixture)[1];
+      const like = () => buttons(fixture)[2];
       const sent = jest.spyOn(fixture.componentInstance, 'like');
 
       like().click();
@@ -731,7 +731,7 @@ describe('EntryActionsComponent', () => {
     });
 
     it('shows no number on the like button while the count is unknown', () => {
-      const like = buttons(mountLiking(blueskyPost()))[1];
+      const like = buttons(mountLiking(blueskyPost()))[2];
       expect(like.querySelector('.count')).toBeNull();
       expect(like.getAttribute('aria-label')).toBe('Like on Bluesky');
     });
@@ -741,7 +741,7 @@ describe('EntryActionsComponent', () => {
         likeCount: 1,
         social: { network: 'mastodon', isLiked: false, canLike: false, isOwn: false },
       });
-      const like = buttons(mountLiking(post))[1];
+      const like = buttons(mountLiking(post))[2];
 
       expect(like.getAttribute('aria-label')).toBe('Like, 1 like');
       expect(like.querySelector('.count')?.textContent?.trim()).toBe('1');
@@ -751,9 +751,9 @@ describe('EntryActionsComponent', () => {
       const fixture = mountLiking(anEntry({ social: null, myVote: null }));
 
       expect(buttons(fixture).map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Keep',
         'Favorite',
         'Like',
-        'Keep',
         'Toggle read',
       ]);
     });

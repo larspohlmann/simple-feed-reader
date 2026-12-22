@@ -1,9 +1,8 @@
-import { Component, DestroyRef, ElementRef, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from './entry-action-handler';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent, IconSize } from '../../../shared/icon/icon.component';
-import { BusyDirective } from '../../../shared/busy/busy.directive';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
 import { EntryDto } from '../../models';
 import { EmbedDetailsApi } from '../../embed-details-api';
@@ -12,7 +11,7 @@ import { embedMediaOfUrl } from '../../audio/embed-media';
 import { EntryAudio } from '../../audio/entry-audio';
 import { EntryLikeComponent } from '../entry-like/entry-like.component';
 import { ListenLauncher } from '../../audio/listen-launcher';
-import { LabelMenu } from '../../labels/label-menu.service';
+import { LabelButtonDirective } from '../../labels/label-button.directive';
 import { isLabellable } from '../../labels/labellable';
 import { injectOffline } from '../../../offline/connectivity.service';
 
@@ -24,7 +23,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
     EntryLikeComponent,
     TranslocoPipe,
     FlagToggleDirective,
-    BusyDirective,
+    LabelButtonDirective,
     NgTemplateOutlet,
   ],
   templateUrl: './entry-actions.component.html',
@@ -41,8 +40,8 @@ export class EntryActionsComponent {
   /** Off in the article view, whose own Listen row offers the same two controls. */
   readonly audio = input(true);
   readonly like = input<'first' | 'after-favorite' | 'none'>('after-favorite');
-  /** Where the label button of a favorite or kept entry goes: `list` leads the star, `article` follows the tick. */
-  readonly labelMenu = input<'list' | 'article'>('list');
+  /** `list` reads label, keep, favorite; `article` favorite, keep, label. */
+  readonly order = input<'list' | 'article'>('list');
   protected readonly entryAudio = new EntryAudio(
     {
       entry: this.entry,
@@ -55,11 +54,5 @@ export class EntryActionsComponent {
     inject(ListenLauncher),
   );
   protected readonly actions = inject(EntryActionHandler);
-  protected readonly labelPicker = inject(LabelMenu);
   protected readonly labelsShown = computed(() => isLabellable(this.entry()));
-
-  constructor() {
-    const host: HTMLElement = inject(ElementRef).nativeElement;
-    inject(DestroyRef).onDestroy(() => this.labelPicker.closeWithin(host));
-  }
 }

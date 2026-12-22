@@ -55,11 +55,10 @@ export class LabelMenu {
     return this.openAnchor() === anchor;
   }
 
-  /** Closes the popover when its trigger lies within `host`, which is leaving the page: a row that leaves its label's
-   *  list takes its menu with it rather than leaving it floating at nothing. */
-  closeWithin(host: HTMLElement): void {
-    const anchor = this.openAnchor();
-    if (anchor !== null && host.contains(anchor)) this.popover?.dispose();
+  /** Closes the popover of a trigger that is leaving the page: a row that leaves its label's list takes its menu
+   *  with it rather than leaving it floating at nothing. */
+  closeAt(anchor: HTMLElement): void {
+    if (this.isOpenAt(anchor)) this.popover?.dispose();
   }
 
   private openRow(row: LabelledRow, anchor: HTMLElement, positions: ConnectedPosition[]): void {
