@@ -1170,9 +1170,10 @@ clearing its timer; there is no queue. There is only one toast, so
 `ToastService` is injected directly rather than opened against a template
 reference.
 
-**The persistent modes.** `durationMs: null` and `width: 'fixed'` exist for one
-caller, and adding a second is a design decision, not a convenience: the
-For-You run pill (#398). A recommendation run takes minutes and the user
+**The persistent modes.** `durationMs: null` and `width: 'fixed'` exist for two
+callers, and adding a third is a design decision, not a convenience: the
+For-You run pill (#398), and the backup restore pill, which `BackupRestorePill`
+raises when the backup page is left mid-restore and takes down on return. A recommendation run takes minutes and the user
 navigates away from it, so its progress readout is `ForYouProgressComponent`
 hosted as `content` with no dismiss timer, and `RecommendationsService` puts the
 ready message in the same slot when the run ends. `width: 'fixed'` pins the pane

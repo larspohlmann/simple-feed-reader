@@ -1,5 +1,5 @@
 .bar {
-  height: var(--space-0);
+  height: var(--progress-hairline-height, var(--space-0));
   background: var(--border);
 }
 
