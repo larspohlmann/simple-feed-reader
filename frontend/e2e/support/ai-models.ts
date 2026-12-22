@@ -42,19 +42,25 @@ const ADDED_ID = 90;
 
 /** Answers the calls that add OFFERED_LLM beside `source`: its model list, a copy, the copy's name and model. */
 export async function stubAddingModel(page: Page, source: AiConfig): Promise<void> {
-  const copy: AiConfig = { ...source, id: ADDED_ID, active: false };
+  const copy: AiConfig = { ...source, id: ADDED_ID, active: false, model: null, ready: false };
   await stubOfferedModels(page, source.id, [OFFERED_LLM]);
   await page.route(
     (url) => url.pathname === `/api/me/ai/configs/${source.id}/duplicate`,
-    (route) => route.fulfill({ status: 201, json: copy }),
+    (route) => route.fulfill({ status: 201, json: { ...copy, name: 'Copy' } }),
+  );
+  await stubFillingConfiguration(page, { ...copy, name: null });
+}
+
+/** Answers the calls that turn `unfinished` into OFFERED_LLM: its name and its model. */
+export async function stubFillingConfiguration(page: Page, unfinished: AiConfig): Promise<void> {
+  await page.route(
+    (url) => url.pathname === `/api/me/ai/configs/${unfinished.id}/name`,
+    (route) => route.fulfill({ json: { ...unfinished, name: null } }),
   );
   await page.route(
-    (url) => url.pathname === `/api/me/ai/configs/${ADDED_ID}/name`,
-    (route) => route.fulfill({ json: copy }),
-  );
-  await page.route(
-    (url) => url.pathname === `/api/me/ai/configs/${ADDED_ID}/model`,
-    (route) => route.fulfill({ json: { ...copy, model: OFFERED_LLM.id } }),
+    (url) => url.pathname === `/api/me/ai/configs/${unfinished.id}/model`,
+    (route) =>
+      route.fulfill({ json: { ...unfinished, name: null, model: OFFERED_LLM.id, ready: true } }),
   );
 }
 

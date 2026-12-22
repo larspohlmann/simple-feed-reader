@@ -28,7 +28,6 @@ export class ProviderBlockComponent {
   readonly ai = inject(AiSettingsService);
   private readonly failureText = inject(AiFailureText);
   private readonly picker = viewChild(ModelPickerComponent);
-  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly addLink = viewChild<ElementRef<HTMLElement>>('addLink');
 
   readonly provider = input.required<AiProvider>();
@@ -40,9 +39,7 @@ export class ProviderBlockComponent {
   readonly source = computed(() => this.provider().models[0]);
   readonly headingId = computed(() => `ai-provider-${this.source().id}`);
   readonly keyId = computed(() => `ai-provider-key-${this.source().id}`);
-  readonly offersAnotherModel = computed(() =>
-    this.provider().models.every((config) => config.model !== null),
-  );
+  readonly offersAnotherModel = computed(() => this.source().model !== null);
 
   readonly addFailure = computed(() =>
     this.failureText.forPicker(this.ai.failure(), {
@@ -54,11 +51,12 @@ export class ProviderBlockComponent {
   constructor() {
     handOverFocus(
       this.picker,
-      computed(() => (this.addLink() ?? this.heading()).nativeElement),
+      computed(() => this.addLink()?.nativeElement),
     );
   }
 
-  addModel(sourceId: number, model: string): void {
-    this.ai.addModel(sourceId, model, (config) => this.added.emit(config));
+  addModel(model: string): void {
+    const slot = { sourceId: this.source().id, spare: this.provider().spares.at(0) ?? null };
+    this.ai.addModel(slot, model, (config) => this.added.emit(config));
   }
 }

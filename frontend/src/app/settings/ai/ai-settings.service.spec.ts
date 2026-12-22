@@ -531,7 +531,7 @@ describe('AiSettingsService', () => {
     const onAdded = jest.fn();
     startAdding();
 
-    service.addModel(1, 'acme/new', onAdded);
+    service.addModel({ sourceId: 1, spare: null }, 'acme/new', onAdded);
     const copy = ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`);
     expect(copy.request.method).toBe('POST');
     expect(copy.request.body).toEqual({});
@@ -561,7 +561,7 @@ describe('AiSettingsService', () => {
     const onAdded = jest.fn();
     startAdding();
 
-    service.addModel(1, 'acme/new', onAdded);
+    service.addModel({ sourceId: 1, spare: null }, 'acme/new', onAdded);
     ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(null, serverError);
 
     expect(service.configs()).toEqual([usableAiConfig({ id: 1 })]);
@@ -571,34 +571,59 @@ describe('AiSettingsService', () => {
     expect(onAdded).not.toHaveBeenCalled();
   });
 
-  it('leaves the copy as an unfinished row when its model is refused', () => {
+  it('keeps the copy and the picker when its model is refused', () => {
     const onAdded = jest.fn();
     startAdding();
 
-    service.addModel(1, 'acme/new', onAdded);
+    service.addModel({ sourceId: 1, spare: null }, 'acme/new', onAdded);
     ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(unfinishedCopy);
     ctrl.expectOne(`${base}/api/me/ai/configs/9/name`).flush(aiConfig({ id: 9 }));
     expect(service.configs()).toEqual([usableAiConfig({ id: 1 })]);
     ctrl.expectOne(`${base}/api/me/ai/configs/9/model`).flush(null, serverError);
 
     expect(service.configs()).toEqual([usableAiConfig({ id: 1 }), aiConfig({ id: 9 })]);
-    expect(service.failure()?.scope).toEqual({ action: 'row', configId: 9 });
-    expect(service.picking()).toBeNull();
+    expect(service.failure()?.scope).toEqual({ action: 'addModel', configId: 1 });
+    expect(service.picking()).toEqual({ purpose: 'add', configId: 1 });
     expect(service.busy()).toBe(false);
     expect(onAdded).not.toHaveBeenCalled();
   });
 
-  it('stops after a refused name, leaving the copy behind', () => {
+  it('stops after a refused name, keeping the copy and the picker', () => {
     startAdding();
 
-    service.addModel(1, 'acme/new', jest.fn());
+    service.addModel({ sourceId: 1, spare: null }, 'acme/new', jest.fn());
     ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(unfinishedCopy);
     ctrl.expectOne(`${base}/api/me/ai/configs/9/name`).flush(null, serverError);
 
     ctrl.expectNone(`${base}/api/me/ai/configs/9/model`);
     expect(service.configs()).toEqual([usableAiConfig({ id: 1 }), unfinishedCopy]);
-    expect(service.failure()?.scope).toEqual({ action: 'row', configId: 9 });
+    expect(service.failure()?.scope).toEqual({ action: 'addModel', configId: 1 });
+    expect(service.picking()).toEqual({ purpose: 'add', configId: 1 });
+  });
+
+  it('fills a spare configuration instead of copying', () => {
+    const onAdded = jest.fn();
+    startAdding();
+    service.configs.set([usableAiConfig({ id: 1 }), unfinishedCopy]);
+
+    service.addModel({ sourceId: 1, spare: unfinishedCopy }, 'acme/new', onAdded);
+    ctrl.expectNone(`${base}/api/me/ai/configs/1/duplicate`);
+    ctrl.expectOne(`${base}/api/me/ai/configs/9/name`).flush(aiConfig({ id: 9 }));
+    const added = usableAiConfig({ id: 9, model: 'acme/new' });
+    ctrl.expectOne(`${base}/api/me/ai/configs/9/model`).flush(added);
+
+    expect(onAdded.mock.calls).toEqual([[added]]);
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 }), added]);
     expect(service.picking()).toBeNull();
+  });
+
+  it('leaves the name of an unnamed spare alone', () => {
+    startAdding();
+
+    service.addModel({ sourceId: 1, spare: aiConfig({ id: 9 }) }, 'acme/new', jest.fn());
+
+    ctrl.expectNone(`${base}/api/me/ai/configs/9/name`);
+    ctrl.expectOne(`${base}/api/me/ai/configs/9/model`).flush(usableAiConfig({ id: 9 }));
   });
 
   it('opens the picker while the list loads', () => {
@@ -720,7 +745,7 @@ describe('AiSettingsService', () => {
     ['is refused late', serverError],
   ])("leaves another row's picker open when adding a model %s", (_outcome, refusal) => {
     startAdding();
-    service.addModel(1, 'acme/new', jest.fn());
+    service.addModel({ sourceId: 1, spare: null }, 'acme/new', jest.fn());
     ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(unfinishedCopy);
     ctrl.expectOne(`${base}/api/me/ai/configs/9/name`).flush(aiConfig({ id: 9 }));
     service.loadModels(2);
