@@ -40,7 +40,10 @@ import { SidebarViewsComponent } from './sidebar-views.component';
 import { TagNode, keepsSavedFirst, tagNodesById } from '../../state/subscription-derivations';
 import { TagDragSession } from '../../tag-drag-session';
 import { SocialSection, isSavedArticlesFeed } from '../../state/social-sections';
-import { NO_NOTIFICATION_COUNTS, NotificationCounts } from '../../state/notification-counts';
+import { ForYouCountStore } from '../../state/for-you-count.store';
+import { YourStreamCountStore } from '../../state/your-stream-count.store';
+import { NotificationCountStore } from '../../notifications/notification-count.store';
+import { TrendingCountStore } from '../../trending/trending-count.store';
 import {
   Selection,
   searchTermOf,
@@ -51,7 +54,6 @@ import {
 import { selectionQueryParams } from '../../query/selection-params';
 import { FeedGroupName } from '../../../core/feed-group';
 import { SavedSearchDto, SubscriptionDto } from '../../models';
-import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
 import { FollowedStoryDto } from '../../trending/trending.models';
 import { isSubscriptionDrag } from '../../drag-payload';
 import { RefreshService } from '../../state/refresh.service';
@@ -102,19 +104,19 @@ const FEEDS_COLLAPSED_KEY = 'sfr.feeds.collapsed';
 export class SidebarComponent {
   protected readonly selectionQueryParams = selectionQueryParams;
   protected readonly manage = inject(ManageActions);
+  protected readonly forYouCount = inject(ForYouCountStore);
+  protected readonly yourStreamCount = inject(YourStreamCountStore);
+  protected readonly notificationCount = inject(NotificationCountStore);
+  protected readonly trendingCount = inject(TrendingCountStore);
 
   readonly tagTree = input.required<TagNode[]>();
   private readonly tagNodeById = computed(() => tagNodesById(this.tagTree()));
   readonly untagged = input.required<SubscriptionDto[]>();
   readonly socialSections = input<SocialSection[]>([]);
-  readonly notificationCounts = input<NotificationCounts>(NO_NOTIFICATION_COUNTS);
   readonly totalUnread = input.required<number>();
   readonly sharedCount = input(0);
   readonly likedCount = input(0);
   readonly viewedCount = input(0);
-  readonly forYouUnread = input(0);
-  readonly trendingStories = input(0);
-  readonly yourStream = input<YourStreamTallyDto>(NO_YOUR_STREAM_TALLY);
   readonly groupUnread = input<Readonly<Record<FeedGroupName, number>>>({ tags: 0, feeds: 0 });
   readonly activeStoryId = input<number | null>(null);
   readonly followedStories = input<FollowedStoryDto[]>([]);

@@ -40,7 +40,6 @@ import { ReaderTabTitle } from './reader-tab-title.service';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
-import { injectSidebarBadges } from './sidebar-badges';
 import { flattenTagTree } from '../state/subscription-derivations';
 import { StoryLayerComponent } from './story-layer/story-layer.component';
 import { RefreshService } from '../state/refresh.service';
@@ -163,7 +162,6 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly manage = inject(ManageActions);
   readonly tagActions = inject(TagActions);
   readonly subs = inject(SubscriptionsStore);
-  protected readonly badges = injectSidebarBadges();
   readonly refreshSvc = inject(RefreshService);
   readonly recs = inject(RecommendationsService);
   readonly savedSearchesStore = inject(SavedSearchesStore);

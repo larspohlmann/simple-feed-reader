@@ -109,14 +109,14 @@
           section="for-you"
           [selection]="selection()"
           [totalUnread]="totalUnread()"
-          [forYouUnread]="forYouUnread()"
-          [yourStream]="yourStream()"
+          [forYouUnread]="forYouCount.unread()"
+          [yourStream]="yourStreamCount.tally()"
         />
         <app-sidebar-views
           section="trending"
           [selection]="selection()"
           [totalUnread]="totalUnread()"
-          [trendingStories]="trendingStories()"
+          [trendingStories]="trendingCount.stories()"
         />
         <app-sidebar-followed-stories
           [stories]="followedStories()"
@@ -208,7 +208,7 @@
       <app-sidebar-social-section
         [attr.inert]="offlineInert()"
         [section]="section"
-        [notificationsUnseen]="notificationCounts().get(section.network) ?? 0"
+        [notificationsUnseen]="notificationCount.counts().get(section.network) ?? 0"
         [selection]="selection()"
         [organising]="organising()"
         (composing)="closeDrawer.emit()"

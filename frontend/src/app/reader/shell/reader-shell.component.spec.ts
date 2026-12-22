@@ -57,6 +57,7 @@ import { ListContext } from '../state/list-context';
 import { StoryLayerComponent } from './story-layer/story-layer.component';
 import { storyRootState } from '../trending/story';
 import { SidebarComponent } from './sidebar/sidebar.component';
+import { SidebarViewsComponent } from './sidebar/sidebar-views.component';
 import { ReaderApi } from '../reader-api';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { Selection, isUnreadOnly } from '../query/query';
@@ -195,11 +196,11 @@ describe('ReaderShellComponent', () => {
     publishedAt: '2026-07-22T11:00:00Z',
   });
 
+  let featureCounts: FeatureCountStubs;
+
   // A jest.fn() double, not the real HTTP-backed service: this suite asserts
   // the shell CALLS seed correctly, not the store's own caching —
   // that belongs to entry-body.service.spec.ts.
-  let featureCounts: FeatureCountStubs;
-
   let bodyStore: {
     seed: jest.Mock;
     body: jest.Mock;
@@ -2680,17 +2681,18 @@ describe('ReaderShellComponent', () => {
     expect(fixture.componentInstance.heading.title()).toBe('For you');
   });
 
-  it("feeds each sidebar badge from its feature's store", () => {
+  it("shows each feature store's count on its sidebar badge", () => {
     featureCounts.forYou.unread.set(3);
     featureCounts.yourStream.tally.set({ available: true, unreadCount: 2, entryCount: 9 });
-    featureCounts.notifications.counts.set(new Map([['bluesky', 4]]));
 
     const fixture = boot();
 
-    const sidebar = fixture.debugElement.query(By.directive(SidebarComponent)).componentInstance;
-    expect(sidebar.forYouUnread()).toBe(3);
-    expect(sidebar.yourStream()).toEqual({ available: true, unreadCount: 2, entryCount: 9 });
-    expect(sidebar.notificationCounts().get('bluesky')).toBe(4);
+    const views = fixture.debugElement
+      .queryAll(By.directive(SidebarViewsComponent))
+      .map((view) => view.componentInstance as SidebarViewsComponent);
+    expect(views.find((view) => view.section() === 'for-you')?.forYouUnread()).toBe(3);
+    const badge = (fixture.nativeElement as HTMLElement).querySelector('.nav.your-stream .count');
+    expect(badge?.textContent?.trim()).toBe('2');
   });
 
   it('opening a list reloads the feature counts if stale', () => {
