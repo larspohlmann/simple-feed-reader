@@ -2656,6 +2656,19 @@ clears its error. See `frontend/src/app/settings/admin/mail/mail-section.compone
 for the reference implementation. Adopt it when a form is next touched, not as
 a sweep.
 
+**The AI page's own patterns (#3176).** Two patterns live in `settings/ai/`,
+because no other page uses them. Move one to `shared/` when a second page needs it.
+
+- *Radio list with settings rows* (`model-row/`): the rows of all providers are
+  one native radio group. The label fills the line; the chevron beside it opens
+  that row's settings in the inset panel. The dot shows what the server has
+  confirmed: during the check a spinner takes the radio's place, and a refusal
+  shows under its row. Arrow keys only move the focus, because each selection asks the
+  provider; Space selects.
+- *Two-step header* (`setup-guide/`): an ordered list with a numbered disc per
+  step. The open step has the accent disc and `aria-current="step"`, a finished
+  one a check mark. The steps are not buttons. The step that opens takes the focus.
+
 ---
 
 ## 4. Enforcement and escape hatches

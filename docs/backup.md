@@ -238,7 +238,7 @@ These rows belong to your account. A backup drops each of them completely.
 
 | Data | Why the file leaves it out |
 |---|---|
-| `AiProviderSettings` | Your AI connections: the endpoint and the API key. A backup is a file you handle, store and send. A key must not travel in such a file. Your AI connections stay in the account, and a restore does not touch them. |
+| `AiProviderSettings` | Your AI providers and models: the address, the API key and the model's settings. A backup is a file you handle, store and send. A key must not travel in such a file. They stay in the account, and a restore does not touch them. |
 | `SocialAccount` | Your connected Bluesky and Mastodon accounts and their credentials. A backup is a file that leaves the server, and a credential is bound to this instance's key. A restore does not touch your connected accounts; reconnect them there. |
 | `SocialFeed` | Which of your feeds are the private timeline, lists and custom feeds of a connected Bluesky or Mastodon account. They belong to that account, which the file leaves out, so the export also leaves out their feeds, subscriptions and posts. Your Saved from … feeds are not among them: they are yours and travel in the file. After a restore, reconnect the account and add them again in the import picker. |
 | `SocialLike` | Your likes of Bluesky and Mastodon posts, given through a connected account. They belong to that account, which the file leaves out. The likes themselves stay on the networks. |
@@ -251,8 +251,8 @@ These rows belong to your account. A backup drops each of them completely.
 | `UserIdentity` | Your links to Google and Apple sign-in. A restore writes what the file says, and the file comes from you. See section 7. |
 | `ActionToken` | Short-lived tokens for address verification and password reset. Each token lives for minutes and works once. |
 | `RecommendationSettings` | Your "For you" settings: the guidance prompt, the learned profile, the caps and limits, and the batch size. They are quick to set again after a restore, and not worth carrying in a file you handle and send. |
-| `StorySettings` | Which AI connection writes your Trending story text, and whether stories get their own titles. The connection is one the file leaves out, and the switch is quick to set again after a restore. |
-| `SummarySettings` | Whether articles get AI summaries, and which AI connection writes them. The connection is one the file leaves out, and the switch is quick to set again after a restore. |
+| `StorySettings` | Which AI model writes your Trending story text, and whether stories get their own titles. The model is one the file leaves out, and the switch is quick to set again after a restore. |
+| `SummarySettings` | Whether articles get AI summaries, and which AI model writes them. The model is one the file leaves out, and the switch is quick to set again after a restore. |
 | `ArticleSummary` | The AI summaries you had written for articles and for pages opened in the link reader. It is regenerable AI output, so the file leaves it out. Summarise again after a restore. |
 | `OpenedPage` | The web pages you opened by their address: the address, the title and when the server last loaded it. A row goes 30 days after that, a reopen out of the browser's cache does not count, and it only holds the page's summary, which the file leaves out too. Your AI call log keeps its own copy of the title, text and summary until newer runs push it out; the file does not carry that log either. An address can carry a private token, and a backup is a file you handle and send. Open the page again after a restore. |
 | `StoryAiRun` | The calls and costs of the AI tasks that write your Trending stories. It is history, and has no meaning once the restore replaces the stories. |
@@ -299,7 +299,7 @@ picker.
 | `emailVerifiedAt` | The date this instance proved you control your address. Written by the verify-email and sign-in-with-provider flows, never by you. A restore runs against an account this instance already verified or did not. |
 | `accountLimits.trialEndsAt` | The end of the trial period this instance gave the account. The instance decides its own terms. |
 | `accountLimits.maxSubscriptions` | The subscription limit an administrator gave the account. If the file carried it, you could write your own limit. |
-| `activeAiProviderSettings` | The pointer to the AI connection in use. It points at data that section 6.2 drops in full. |
+| `activeAiProviderSettings` | The pointer to the AI model in use. It points at data that section 6.2 drops in full. |
 | `recommendationSettings` | The pointer to your "For you" settings row. It points at data that section 6.2 drops in full. |
 | `passkeyOfferAnsweredAt` | Whether you have already been offered a passkey. It records that the app showed you the offer, not a setting you chose. A restore into a fresh account should let that account see the offer. |
 
@@ -381,7 +381,7 @@ The same rule applies to your Google and Apple sign-in links (`UserIdentity` in
 section 6.2). If a restore wrote them, a user could attach the identity of
 another person to their own account.
 
-Your sign-in, your password, your roles and your AI connections stay in the
+Your sign-in, your password, your roles and your AI providers and models stay in the
 account through a restore. The restore does not delete them, and it does not
 change them.
 
