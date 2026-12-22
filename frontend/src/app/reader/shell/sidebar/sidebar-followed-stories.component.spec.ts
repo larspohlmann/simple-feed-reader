@@ -152,16 +152,13 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
       expect(rowTexts(fixture)[0]).toBe('Headline 8');
     });
 
-    it('holds the order while open, and ranks again on the next open', () => {
+    it('moves a story down as soon as its articles are read', () => {
       const fixture = mount([story(1, { unreadCount: 2 }), story(2, { unreadCount: 3 })]);
       expand(fixture);
-
-      update(fixture, [story(1, { unreadCount: 2 }), story(2, { unreadCount: 1 })]);
       expect(rowTexts(fixture)).toEqual(['Headline 2', 'Headline 1']);
-      expect(root(fixture).querySelector('.followed-row .count')?.textContent?.trim()).toBe('1');
 
-      expand(fixture);
-      expand(fixture);
+      update(fixture, [story(1, { unreadCount: 2 }), story(2, { unreadCount: 0 })]);
+
       expect(rowTexts(fixture)).toEqual(['Headline 1', 'Headline 2']);
     });
 

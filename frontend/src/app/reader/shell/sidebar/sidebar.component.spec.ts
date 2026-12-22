@@ -2259,23 +2259,12 @@ describe('SidebarComponent', () => {
       expect(terms(fixture)).toEqual(['busier', 'busy', 'quiet', 'oldest']);
     });
 
-    it('keeps the frozen order when a count drops (no reshuffle on read)', () => {
+    it('moves a saved search down as soon as its count drops', () => {
       const fixture = mount({ savedSearches: [saved(1, 'a', 3), saved(2, 'b', 5)] });
       openSaved(fixture);
-      expect(terms(fixture)).toEqual(['b', 'a']); // 5 before 3
-      // A read drops b's count below a's; the order must stay frozen while open.
-      fixture.componentRef.setInput('savedSearches', [saved(1, 'a', 3), saved(2, 'b', 1)]);
-      fixture.detectChanges();
       expect(terms(fixture)).toEqual(['b', 'a']);
-    });
-
-    it('re-ranks on the next section open', () => {
-      const fixture = mount({ savedSearches: [saved(1, 'a', 3), saved(2, 'b', 5)] });
-      openSaved(fixture); // b, a
       fixture.componentRef.setInput('savedSearches', [saved(1, 'a', 3), saved(2, 'b', 1)]);
       fixture.detectChanges();
-      openSaved(fixture); // close
-      openSaved(fixture); // open again -> re-rank: a(3) before b(1)
       expect(terms(fixture)).toEqual(['a', 'b']);
     });
 
