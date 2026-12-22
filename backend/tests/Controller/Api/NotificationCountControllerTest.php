@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
-use App\Entity\SocialAccount;
 use App\Enum\SocialNotificationKind;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\SocialAccounts;
+use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\SocialNotificationRows;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,10 +20,11 @@ final class NotificationCountControllerTest extends ApiTestCase
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('notification-count@example.test');
         $other = $this->factory()->create('notification-count-other@example.test');
-        $bluesky = $this->persisted(SocialAccounts::blueskyOf($user));
-        $mastodon = $this->persisted(SocialAccounts::mastodonOf($user));
-        $othersBluesky = $this->persisted(SocialAccounts::blueskyOf($other));
-        $rows = new SocialNotificationRows($this->entityManager());
+        $entityManager = $this->entityManager();
+        $bluesky = SocialFeeds::persistedAccount($entityManager, SocialAccounts::blueskyOf($user));
+        $mastodon = SocialFeeds::persistedAccount($entityManager, SocialAccounts::mastodonOf($user));
+        $othersBluesky = SocialFeeds::persistedAccount($entityManager, SocialAccounts::blueskyOf($other));
+        $rows = new SocialNotificationRows($entityManager);
         $rows->add($bluesky, SocialNotificationKind::Like, 'at://x/1');
         $rows->add($bluesky, SocialNotificationKind::Like, 'at://x/1');
         $rows->add($bluesky, SocialNotificationKind::Like, 'at://x/2');
@@ -61,13 +62,5 @@ final class NotificationCountControllerTest extends ApiTestCase
         $client->request('GET', self::ENDPOINT);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
-    }
-
-    private function persisted(SocialAccount $account): SocialAccount
-    {
-        $this->entityManager()->persist($account);
-        $this->entityManager()->flush();
-
-        return $account;
     }
 }

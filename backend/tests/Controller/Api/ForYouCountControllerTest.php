@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
-use App\Entity\Entry;
 use App\Entity\EntryState;
-use App\Entity\Feed;
 use App\Entity\RecommendationItem;
 use App\Entity\RecommendationRun;
-use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\RecommendationEngineKind;
 use App\Tests\Support\ApiTestCase;
@@ -55,12 +52,11 @@ final class ForYouCountControllerTest extends ApiTestCase
     private function seedPicks(User $user): void
     {
         $when = new \DateTimeImmutable('2026-07-01T00:00:00Z');
-        $feed = new Feed('https://example.com/for-you-count.xml');
-        $this->entityManager()->persist($feed);
-        $this->entityManager()->persist(new Subscription($user, $feed, $when));
-        $readPick = $this->entry($feed, 'read-pick');
-        $unreadPick = $this->entry($feed, 'unread-pick');
-        $this->entry($feed, 'not-a-pick');
+        $fixtures = RecommendationRunFixtures::fromContainer(self::getContainer());
+        $feed = $fixtures->subscribedFeed($user);
+        $readPick = $fixtures->entry($feed, 'read-pick', 3);
+        $unreadPick = $fixtures->entry($feed, 'unread-pick', 2);
+        $fixtures->entry($feed, 'not-a-pick', 1);
         $state = new EntryState($user, $readPick);
         $state->hide($when);
         $this->entityManager()->persist($state);
@@ -77,14 +73,5 @@ final class ForYouCountControllerTest extends ApiTestCase
         $run->complete(new \DateTimeImmutable('2026-08-07T09:05:00Z'));
 
         return $run;
-    }
-
-    private function entry(Feed $feed, string $guid): Entry
-    {
-        $createdAt = new \DateTimeImmutable('2026-07-01T00:00:00Z');
-        $entry = new Entry($feed, $guid, null, $guid, $createdAt, $createdAt);
-        $this->entityManager()->persist($entry);
-
-        return $entry;
     }
 }
