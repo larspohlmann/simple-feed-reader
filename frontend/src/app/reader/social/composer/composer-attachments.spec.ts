@@ -345,7 +345,7 @@ describe('ComposerAttachments', () => {
 
       expect(attachments.items()[0]).toMatchObject({
         status: 'failed',
-        error: 'Nope',
+        error: 'This video is too large. Videos can be up to 60 MB.',
         share: null,
       });
     });

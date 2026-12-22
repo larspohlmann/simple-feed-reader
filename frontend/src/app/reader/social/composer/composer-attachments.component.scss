@@ -42,7 +42,17 @@
   }
 }
 
-.gif-badge {
+.waiting {
+  position: absolute;
+}
+
+.upload {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+}
+
+.badge {
   position: absolute;
   inset-block-end: var(--space-1);
   inset-inline-start: var(--space-1);

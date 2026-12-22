@@ -4,22 +4,38 @@ import { SOCIAL_NETWORK_NAMES } from '../../../core/social-network';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { inputValue } from '../../../shared/input-value';
+import { ProgressHairlineComponent } from '../../../shared/progress-hairline/progress-hairline.component';
 import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
-import { ComposerAttachments } from './composer-attachments';
-import { ACCEPTED_IMAGE_TYPES, ComposerImageIntake } from './composer-image-intake';
+import { Attachment, ComposerAttachments } from './composer-attachments';
+import {
+  ACCEPTED_IMAGE_TYPES,
+  ACCEPTED_VIDEO_TYPES,
+  ComposerMediaIntake,
+} from './composer-media-intake';
 import { ComposerLane } from './composer-lane';
+import { formatDuration } from '../../format';
 
 @Component({
   selector: 'app-composer-attachments',
-  imports: [ButtonComponent, IconComponent, SpinnerComponent, TranslocoPipe],
+  imports: [
+    ButtonComponent,
+    IconComponent,
+    ProgressHairlineComponent,
+    SpinnerComponent,
+    TranslocoPipe,
+  ],
   templateUrl: './composer-attachments.component.html',
   styleUrl: './composer-attachments.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ComposerAttachmentsComponent {
   protected readonly attachments = inject(ComposerAttachments);
-  protected readonly intake = inject(ComposerImageIntake);
-  protected readonly acceptedTypes = ACCEPTED_IMAGE_TYPES;
+  protected readonly intake = inject(ComposerMediaIntake);
+  protected readonly acceptedTypes = computed(() =>
+    this.intake.takesVideo()
+      ? `${ACCEPTED_IMAGE_TYPES},${ACCEPTED_VIDEO_TYPES}`
+      : ACCEPTED_IMAGE_TYPES,
+  );
   readonly lanes = input.required<readonly ComposerLane[]>();
   readonly disabled = input(false);
 
@@ -37,6 +53,18 @@ export class ComposerAttachmentsComponent {
   ): { network: string; used: number; max: number; over: boolean }[] {
     const used = altText.length;
     return this.altLimits().map((limit) => ({ ...limit, used, over: used > limit.max }));
+  }
+
+  protected previewSource({ kind, facts, staged }: Attachment): string | null {
+    return (kind === 'video' ? facts?.preview : staged?.preview) ?? null;
+  }
+
+  protected formatLength(durationMs: number): string {
+    return formatDuration(durationMs / 1000);
+  }
+
+  protected percent(share: number): number {
+    return Math.round(share * 100);
   }
 
   protected pickFiles(input: HTMLInputElement): void {

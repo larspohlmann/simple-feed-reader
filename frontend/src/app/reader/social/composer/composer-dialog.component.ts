@@ -32,7 +32,7 @@ import { SentPost } from './composed-post';
 import { ComposerLane, SharedDraft } from './composer-lane';
 import { ComposerAttachments } from './composer-attachments';
 import { ComposerAttachmentsComponent } from './composer-attachments.component';
-import { ComposerImageIntake } from './composer-image-intake';
+import { ComposerMediaIntake } from './composer-media-intake';
 import { ComposerLanes } from './composer-lanes';
 import { ComposerSubjectComponent } from './composer-subject.component';
 import { LemmyPostFieldsComponent } from './lemmy-post-fields.component';
@@ -70,14 +70,14 @@ import { postLength } from './post-length';
   templateUrl: './composer-dialog.component.html',
   styleUrl: './composer-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ComposerLanes, ComposerAttachments, ComposerImageIntake],
+  providers: [ComposerLanes, ComposerAttachments, ComposerMediaIntake],
 })
 export class ComposerDialogComponent {
   protected readonly ref = inject<DialogRef<SentPost[]>>(DialogRef);
   protected readonly request = inject<ComposeRequest>(DIALOG_DATA);
   protected readonly lanes = inject(ComposerLanes);
   private readonly attachments = inject(ComposerAttachments);
-  protected readonly intake = inject(ComposerImageIntake);
+  protected readonly intake = inject(ComposerMediaIntake);
   private readonly language = inject(LanguageService).lang;
   private readonly textField = viewChild<ElementRef<HTMLTextAreaElement>>('textField');
 

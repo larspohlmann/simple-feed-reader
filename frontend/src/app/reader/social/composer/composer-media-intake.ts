@@ -4,34 +4,42 @@ import { EMPTY, Observable, filter, map } from 'rxjs';
 import { SOCIAL_NETWORK_NAMES } from '../../../core/social-network';
 import { matchesAccept } from '../../../shared/file-drop/matches-accept';
 import { ComposerAttachments } from './composer-attachments';
+import { MediaNotice, megabytesWithin } from './media-fit';
 import { ComposerLanes } from './composer-lanes';
 
 export const ACCEPTED_IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif';
-const IMAGE_ADDRESS = /^https?:\/\/\S+$/i;
+export const ACCEPTED_VIDEO_TYPES = 'video/mp4,video/quicktime,video/webm';
+const UNTYPED_VIDEO_NAMES = '.mp4,.mov,.webm';
+const WEB_ADDRESS = /^https?:\/\/\S+$/i;
+const IMAGE_FILE_PATH = /\.(jpe?g|png|webp|gif)([?#]|$)/i;
 
 /**
- * Takes images from the picker, a drop and the clipboard into the dialog's attachments.
+ * Takes images or one video from the picker, a drop and the clipboard into the dialog's attachments.
  * While the composer is open it holds every file drag in the window, backdrop included.
  */
 @Injectable()
-export class ComposerImageIntake {
+export class ComposerMediaIntake {
   private readonly attachments = inject(ComposerAttachments);
   private readonly lanes = inject(ComposerLanes);
   private readonly zone = inject(NgZone);
   private dragDepth = 0;
+  private readonly lastRefusal = signal<MediaNotice | null>(null);
 
   readonly locked = signal(false);
   readonly leftOut = signal(0);
   readonly dragging = signal(false);
+  /** Why the last file or address was not taken. */
+  readonly refusal = this.lastRefusal.asReadonly();
+  readonly takesVideo = computed(() => this.lanes.videoCap() > 0);
   readonly takesMedia = computed(() =>
     this.lanes.active().some((lane) => lane.context()?.media != null),
   );
   readonly warnings = computed(() =>
     this.lanes.active().flatMap((lane) => {
-      const key = lane.mediaWarning();
-      return key === null
+      const warning = lane.mediaWarning();
+      return warning === null
         ? []
-        : [{ key, lane: lane.network, network: SOCIAL_NETWORK_NAMES[lane.network] }];
+        : [{ ...warning, lane: lane.network, network: SOCIAL_NETWORK_NAMES[lane.network] }];
     }),
   );
 
@@ -56,33 +64,93 @@ export class ComposerImageIntake {
   }
 
   pick(files: File[]): void {
-    if (!this.takesImagesNow()) return;
-    const images = files.filter((file) => matchesAccept(file, ACCEPTED_IMAGE_TYPES));
-    if (images.length === 0) return;
-    this.leftOut.set(this.attachments.addFiles(images, this.lanes.attachLimit()));
+    if (!this.takesMediaNow()) return;
+    this.forgetLastPick();
+    const media = files.filter((file) => this.isTaken(file));
+    const video = media.find((file) => this.isVideo(file));
+    if (video !== undefined) {
+      this.takeVideo(video, media.length);
+    } else if (media.length > 0) {
+      this.takeImages(media);
+    }
   }
 
   /** Emits the pasted text once it turned out to be an image address and became an attachment. */
   paste(event: ClipboardEvent): Observable<string> {
-    if (!this.takesImagesNow()) return EMPTY;
+    if (!this.takesMediaNow()) return EMPTY;
     const files = Array.from(event.clipboardData?.files ?? []);
-    if (files.some((file) => matchesAccept(file, ACCEPTED_IMAGE_TYPES))) {
+    if (files.some((file) => this.isTaken(file))) {
       event.preventDefault();
       this.pick(files);
       return EMPTY;
     }
     const pasted = event.clipboardData?.getData('text/plain') ?? '';
-    if (!IMAGE_ADDRESS.test(pasted.trim())) return EMPTY;
-    return this.attachments.addUrl(pasted.trim()).pipe(
+    return WEB_ADDRESS.test(pasted.trim()) ? this.takeAddress(pasted) : EMPTY;
+  }
+
+  remove(key: string): void {
+    this.attachments.remove(key);
+    this.lastRefusal.set(null);
+  }
+
+  private takeImages(images: File[]): void {
+    if (this.attachments.hasVideo()) {
+      this.refuse({ key: 'social.composer.media.besideVideo' });
+      return;
+    }
+    this.leftOut.set(this.attachments.addFiles(images, this.lanes.attachLimit()));
+  }
+
+  private takeVideo(video: File, pickedCount: number): void {
+    if (pickedCount > 1 || this.attachments.items().length > 0) {
+      this.refuse({ key: 'social.composer.media.videoAlone' });
+      return;
+    }
+    const cap = this.lanes.videoCap();
+    if (video.size > cap) {
+      const params = { megabytes: megabytesWithin(cap) };
+      this.refuse({ key: 'social.composer.media.videoOverCap', params });
+      return;
+    }
+    this.attachments.addVideo(video);
+  }
+
+  /** Beside a video only an address that names an image file is refused; any other is text. */
+  private takeAddress(pasted: string): Observable<string> {
+    const address = pasted.trim();
+    this.forgetLastPick();
+    if (this.attachments.hasVideo()) {
+      if (IMAGE_FILE_PATH.test(address)) this.refuse({ key: 'social.composer.media.besideVideo' });
+      return EMPTY;
+    }
+    return this.attachments.addUrl(address).pipe(
       filter(Boolean),
       map(() => pasted),
     );
   }
 
+  private refuse(notice: MediaNotice): void {
+    this.lastRefusal.set(notice);
+  }
+
+  private forgetLastPick(): void {
+    this.lastRefusal.set(null);
+    this.leftOut.set(0);
+  }
+
+  private isTaken(file: File): boolean {
+    if (matchesAccept(file, ACCEPTED_IMAGE_TYPES)) return true;
+    return this.takesVideo() && this.isVideo(file);
+  }
+
+  private isVideo(file: File): boolean {
+    return matchesAccept(file, file.type === '' ? UNTYPED_VIDEO_NAMES : ACCEPTED_VIDEO_TYPES);
+  }
+
   private enterDrag(event: DragEvent): void {
     if (!this.carriesFiles(event)) return;
     event.preventDefault();
-    if (!this.takesImagesNow()) return;
+    if (!this.takesMediaNow()) return;
     this.dragDepth += 1;
     this.dragging.set(true);
   }
@@ -91,7 +159,7 @@ export class ComposerImageIntake {
   private overDrag(event: DragEvent): void {
     if (!this.carriesFiles(event)) return;
     event.preventDefault();
-    if (this.takesImagesNow() || event.dataTransfer === null) return;
+    if (this.takesMediaNow() || event.dataTransfer === null) return;
     event.dataTransfer.dropEffect = 'none';
   }
 
@@ -108,7 +176,7 @@ export class ComposerImageIntake {
     this.pick(Array.from(event.dataTransfer?.files ?? []));
   }
 
-  private takesImagesNow(): boolean {
+  private takesMediaNow(): boolean {
     return this.takesMedia() && !this.locked();
   }
 

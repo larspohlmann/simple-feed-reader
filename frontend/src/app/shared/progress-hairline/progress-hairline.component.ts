@@ -24,6 +24,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
         aria-valuemin="0"
         aria-valuemax="100"
         [attr.aria-valuenow]="percent()"
+        [attr.aria-label]="label()"
       >
         <span [style.width.%]="percent()"></span>
       </div>
@@ -35,6 +36,7 @@ export class ProgressHairlineComponent {
   readonly active = input.required<boolean>();
   /** 0..1, straight from RefreshService.progress(). */
   readonly value = input.required<number>();
+  readonly label = input<string | null>(null);
 
   readonly percent = computed(() => Math.round(Math.min(1, Math.max(0, this.value())) * 100));
 }

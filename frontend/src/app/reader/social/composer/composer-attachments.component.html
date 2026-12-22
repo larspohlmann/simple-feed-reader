@@ -3,15 +3,36 @@
     @for (item of attachments.items(); track item.key; let index = $index) {
       <li class="attachment" [class.failed]="item.status === 'failed' || item.status === 'refused'">
         <div class="thumb">
-          @if (item.staged?.preview; as preview) {
+          @let waiting = item.status === 'uploading' && item.share === null;
+          @if (previewSource(item); as preview) {
             <img [src]="preview" alt="" />
-          } @else if (item.status === 'uploading') {
-            <app-spinner [size]="20" />
-          } @else {
-            <app-icon name="broken_image" size="lg" />
+          } @else if (!waiting) {
+            <app-icon [name]="item.kind === 'video' ? 'movie' : 'broken_image'" size="lg" />
+          }
+          @if (waiting) {
+            <app-spinner class="waiting" [size]="20" />
+          }
+          @if (item.share !== null) {
+            @let label =
+              'social.composer.media.videoUploading' | transloco: { percent: percent(item.share) };
+            <app-progress-hairline
+              class="upload"
+              [active]="true"
+              [value]="item.share"
+              [label]="label"
+            />
           }
           @if (item.staged?.animated) {
-            <span class="gif-badge">GIF</span>
+            <span class="badge gif-badge">GIF</span>
+          }
+          @if (item.status === 'ready' && item.facts?.durationMs; as durationMs) {
+            @let length = formatLength(durationMs);
+            <span
+              class="badge length-badge"
+              role="img"
+              [attr.aria-label]="'social.composer.media.videoLabel' | transloco: { length }"
+              >{{ length }}</span
+            >
           }
         </div>
         <div class="details">
@@ -28,7 +49,12 @@
               class="alt"
               [value]="item.altText"
               [disabled]="disabled()"
-              [placeholder]="'social.composer.media.altPlaceholder' | transloco"
+              [placeholder]="
+                (item.kind === 'video'
+                  ? 'social.composer.media.videoAltPlaceholder'
+                  : 'social.composer.media.altPlaceholder'
+                ) | transloco
+              "
               [attr.aria-label]="
                 'social.composer.media.altLabel' | transloco: { number: index + 1 }
               "
@@ -51,7 +77,7 @@
           class="remove"
           [disabled]="disabled()"
           [attr.aria-label]="'social.composer.media.remove' | transloco: { number: index + 1 }"
-          (click)="attachments.remove(item.key)"
+          (click)="intake.remove(item.key)"
         >
           <app-icon name="close" size="sm" />
         </button>
@@ -67,7 +93,7 @@
       type="file"
       multiple
       tabindex="-1"
-      [accept]="acceptedTypes"
+      [accept]="acceptedTypes()"
       (change)="pickFiles(picker)"
     />
     <app-button
@@ -78,9 +104,19 @@
       (click)="picker.click()"
     >
       <app-icon name="add_photo_alternate" size="sm" />
-      {{ 'social.composer.media.attach' | transloco }}
+      {{
+        (intake.takesVideo()
+          ? 'social.composer.media.attachWithVideo'
+          : 'social.composer.media.attach'
+        ) | transloco
+      }}
     </app-button>
   </div>
+}
+@if (intake.refusal(); as refusal) {
+  <p class="media-note warning refusal-note" role="alert">
+    {{ refusal.key | transloco: refusal.params }}
+  </p>
 }
 @if (intake.leftOut() > 0) {
   <p class="media-note">
@@ -102,7 +138,7 @@
     @if (intake.warnings().length > 1) {
       <strong>{{ warning.network }}</strong>
     }
-    <span>{{ warning.key | transloco }}</span>
+    <span>{{ warning.key | transloco: warning.params }}</span>
   </p>
 }
 @if (intake.dragging()) {

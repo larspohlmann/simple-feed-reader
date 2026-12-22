@@ -9,15 +9,15 @@ import { ComposeRequest } from './compose-request';
 import {
   ComposerContextDto,
   LemmyPostFieldsDto,
-  MediaLimitsDto,
   MastodonVisibility,
   PostDraftDto,
   PublishedPostDto,
 } from './composer-dto';
 import { ComposerApi } from './composer-api';
-import { Attachment, ComposerAttachments } from './composer-attachments';
+import { ComposerAttachments } from './composer-attachments';
 import { SentPost } from './composed-post';
 import { LemmyCommunityMemory } from './lemmy-community-memory';
+import { MediaNotice, findMediaWarning } from './media-fit';
 import { postLength } from './post-length';
 
 const SEND_FAILURE_KEYS: Readonly<Record<string, string | undefined>> = {
@@ -106,7 +106,10 @@ export class ComposerLane {
     );
   });
 
-  readonly mediaWarning: Signal<string | null> = computed(() => this.findMediaWarning());
+  readonly mediaWarning: Signal<MediaNotice | null> = computed(() => {
+    const context = this.context();
+    return context === null ? null : findMediaWarning(context.media, this.attachments.items());
+  });
 
   constructor(
     readonly request: ComposeRequest,
@@ -184,44 +187,6 @@ export class ComposerLane {
       this.attachments.markMissing(this.attachments.references().map(({ id }) => id));
     }
     this.sendFailure.set(this.sendFailureMessage(error));
-  }
-
-  private findMediaWarning(): string | null {
-    const context = this.context();
-    const attached = this.attachments
-      .items()
-      .filter((item) => item.status !== 'failed' && item.status !== 'refused');
-    if (context === null || attached.length === 0) return null;
-    const limits = context.media;
-    if (limits === null) return 'social.composer.media.none';
-    if (attached.length > limits.maxAttachments) return 'social.composer.media.tooMany';
-    return this.findImageWarning(attached, limits);
-  }
-
-  private findImageWarning(attached: Attachment[], limits: MediaLimitsDto): string | null {
-    const staged = attached.flatMap((item) => item.staged ?? []);
-    if (staged.some((image) => !limits.mimeTypes.includes(image.mimeType))) {
-      return 'social.composer.media.type';
-    }
-    if (!limits.takesAnimatedGif && staged.some((image) => image.animated)) {
-      return 'social.composer.media.animated';
-    }
-    if (attached.some((item) => this.isAnimatedFileOverCap(item, limits.maxAnimatedBytes))) {
-      return 'social.composer.media.animatedTooLarge';
-    }
-    const maxAltText = limits.maxAltText;
-    if (maxAltText !== null && attached.some((item) => item.altText.length > maxAltText)) {
-      return 'social.composer.media.altTooLong';
-    }
-    return null;
-  }
-
-  private isAnimatedFileOverCap(item: Attachment, maxAnimatedBytes: number): boolean {
-    return (
-      item.staged?.animated === true &&
-      item.source instanceof File &&
-      item.source.size > maxAnimatedBytes
-    );
   }
 
   private adopt(context: ComposerContextDto): void {
