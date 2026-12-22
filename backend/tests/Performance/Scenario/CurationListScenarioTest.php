@@ -40,7 +40,11 @@ final class CurationListScenarioTest extends PerfTestCase
         $members = $this->service(YourStreamEntryRepository::class);
         $userId = $this->mainUser()->requireId();
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $members->listMembers($userId, new EntryListPage()));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $members->listMembers($userId, new EntryListPage()),
+            new PlanPin('YourStreamEntryRepository::listMembers', 'entry', 'PRIMARY'),
+        );
     }
 
     public function testSavedSearchTallies(): void

@@ -7,11 +7,13 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\InclusionChange;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Pagination\EntryCursor;
 use App\Repository\CollapseScope;
+use App\Repository\DatabasePlatform;
 use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListPage;
 use App\Repository\EntryListRow;
@@ -20,6 +22,8 @@ use App\Repository\YourStreamEntryRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
+use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class YourStreamEntryRepositoryTest extends DbTestCase
 {
@@ -38,6 +42,63 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         $streamEntries = self::getContainer()->get(YourStreamEntryRepository::class);
         self::assertInstanceOf(YourStreamEntryRepository::class, $streamEntries);
         $this->streamEntries = $streamEntries;
+    }
+
+    /** @param \Closure(YourStreamEntryRepository, int): mixed $read */
+    #[DataProvider('provideStreamReads')]
+    public function testSqliteStartsEveryReadFromTheMembersAndNotFromEveryEntry(\Closure $read): void
+    {
+        $connection = $this->entityManager->getConnection();
+        if (DatabasePlatform::isMySql($connection)) {
+            self::markTestSkipped('EXPLAIN QUERY PLAN is SQLite only.');
+        }
+        $this->entityManager->flush();
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $read($this->streamEntries, $this->user->requireId());
+
+        $statements = $recorder->queriesMatching('your_stream_entry');
+        self::assertCount(1, $statements);
+        self::assertStringStartsWith('SELECT /*+ JOIN_PREFIX(', $statements[0]);
+        if (preg_match('/your_stream_entry (\w+)/', $statements[0], $member) !== 1) {
+            self::fail('no membership alias in ' . $statements[0]);
+        }
+        $this->forgetPlannerStatistics($connection);
+        $firstStep = $connection->fetchAssociative('EXPLAIN QUERY PLAN ' . $statements[0]);
+        self::assertIsArray($firstStep);
+        self::assertIsString($firstStep['detail']);
+        self::assertStringStartsWith('SEARCH ' . $member[1] . ' ', $firstStep['detail']);
+    }
+
+    /** Statistics of a few test rows let SQLite start anywhere; without any it plans as on a new install. */
+    private function forgetPlannerStatistics(Connection $connection): void
+    {
+        $connection->executeStatement('ANALYZE sqlite_schema');
+        $connection->executeStatement('DELETE FROM sqlite_stat1');
+        $connection->executeStatement('ANALYZE sqlite_schema');
+    }
+
+    /** @return iterable<string, array{\Closure(YourStreamEntryRepository, int): mixed}> */
+    public static function provideStreamReads(): iterable
+    {
+        yield 'the list' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->listMembers($userId, new EntryListPage()),
+        ];
+        yield 'the unread list' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->listMembers($userId, new EntryListPage(onlyUnread: true)),
+        ];
+        yield 'the tally' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->countMembersAndUnread($userId),
+        ];
+        yield 'mark all read' => [
+            static fn (YourStreamEntryRepository $streamEntries, int $userId): mixed
+                => $streamEntries->findUnreadMemberIdsUpTo($userId, new \DateTimeImmutable('2026-11-28T00:00:00Z')),
+        ];
     }
 
     public function testACopyOutsideTheStreamNeverHidesTheMemberCopyAndMemberCopiesCollapse(): void
@@ -63,6 +124,21 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         self::assertSame([$memberCopy->requireId(), $earlierMember->requireId()], $listed);
         $tally = $this->streamEntries->countMembersAndUnread($this->user->requireId());
         self::assertSame([2, 2], [$tally->unreadCount, $tally->entryCount]);
+    }
+
+    public function testAMemberCopyFromASwitchedOutSubscriptionNeverHidesTheVisibleCopy(): void
+    {
+        $this->member($this->firstFeed, 'https://example.com/shared');
+        $visibleCopy = $this->member($this->secondFeed, 'https://example.com/shared');
+        $switchedOut = $this->entityManager->getRepository(Subscription::class)
+            ->findOneBy(['user' => $this->user, 'feed' => $this->firstFeed]);
+        self::assertInstanceOf(Subscription::class, $switchedOut);
+        $switchedOut->changeInclusions(new InclusionChange(yourStream: false));
+        $this->entityManager->flush();
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame([$visibleCopy->requireId()], EntryListRow::collectEntryIds($rows));
     }
 
     public function testTheTallyPicksOneSurvivorPerCopyGroupWhateverItsReadStateAndCountsItsUnreadOnly(): void

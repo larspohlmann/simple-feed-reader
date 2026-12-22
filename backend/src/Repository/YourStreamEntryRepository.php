@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\EntryPlanHint;
+use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\YourStreamEntry;
@@ -11,6 +13,7 @@ use App\Enum\InclusionSurface;
 use App\Service\Library\Subscription\Model\YourStreamTallyModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -47,7 +50,7 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         $this->projection->applyCursor($qb, $page->cursor, $ordering);
 
         /** @var list<array<array-key, mixed>> $rows */
-        $rows = $qb->getQuery()->getResult();
+        $rows = $this->buildMemberQuery($qb)->getResult();
 
         return $this->duplicates->attachFoldedShares(
             $this->rowHydrator->hydrateRows($rows),
@@ -62,15 +65,14 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         $qb = $this->projection->unreadEntriesQueryBuilder($userId)
             ->select('e.id')
             ->andWhere('e.dates.effectiveDate <= :until')
-            ->andWhere(\sprintf(
-                'EXISTS (SELECT 1 FROM %s matchedMember WHERE matchedMember.entry = e AND matchedMember.user = :user'
-                . ' AND matchedMember.matchedAt <= :until)',
-                YourStreamEntry::class,
-            ))
+            ->andWhere(EntryPlanHint::STREAM_MEMBER_DQL_ALIAS . '.matchedAt <= :until')
             ->setParameter('until', $until);
         $this->restrictToMembers($qb, $this->memberScope(), $userId);
 
-        return $this->projection->scalarIds($qb);
+        /** @var list<array{id: int}> $rows */
+        $rows = $this->buildMemberQuery($qb)->getScalarResult();
+
+        return $this->projection->toIds($rows);
     }
 
     public function countMembersAndUnread(int $userId): YourStreamTallyModel
@@ -83,14 +85,31 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         $this->restrictToMembers($qb, $this->foldingScope(), $userId);
 
         /** @var array{entryCount: int|string, unreadCount: int|string|null} $row */
-        $row = $qb->getQuery()->getSingleResult();
+        $row = $this->buildMemberQuery($qb)->getSingleResult();
 
         return YourStreamTallyModel::available((int) $row['unreadCount'], (int) $row['entryCount']);
     }
 
+    /** @return Query<mixed, mixed> */
+    private function buildMemberQuery(QueryBuilder $qb): Query
+    {
+        $query = $qb->getQuery();
+        EntryPlanHintWalker::apply($query, EntryPlanHint::StreamMemberWalk);
+
+        return $query;
+    }
+
+    /** A join, not EXISTS: SQLite cannot start from an EXISTS and reads every entry of a short stream (#3165). */
     private function restrictToMembers(QueryBuilder $qb, CollapseScope $scope, int $userId): void
     {
-        $this->applyMembership($qb, EntryAliases::primary());
+        $member = EntryPlanHint::STREAM_MEMBER_DQL_ALIAS;
+        $qb->join(
+            YourStreamEntry::class,
+            $member,
+            'ON',
+            \sprintf('%1$s.entry = e AND %1$s.user = :user', $member),
+        );
+        $this->restrictToVisible($qb, EntryAliases::primary());
         $this->collapse->apply($qb, $scope, $userId);
     }
 
@@ -116,6 +135,11 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
             $aliases->entry,
             $member,
         ));
+        $this->restrictToVisible($qb, $aliases);
+    }
+
+    private function restrictToVisible(QueryBuilder $qb, EntryAliases $aliases): void
+    {
         InclusionScopeDql::restrict($qb, $aliases->subscription, InclusionSurface::YourStream);
         MutedEntryDql::restrict($qb, $aliases);
         ThreadRootDql::restrict($qb, $aliases);
