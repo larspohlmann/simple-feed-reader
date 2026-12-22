@@ -10,7 +10,12 @@ import { SearchFieldComponent } from '../search-field/search-field.component';
 import { signal } from '@angular/core';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { LayoutService } from '../../layout.service';
-import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { notificationCountsFrom } from '../../state/notification-counts';
+import {
+  provideFeatureCountStubs,
+  stubNotificationCount,
+} from '../../../../testing/feature-count-testing';
+import { NotificationCountStore } from '../../notifications/notification-count.store';
 import { ConnectivityService } from '../../../offline/connectivity.service';
 
 describe('ReaderHeaderComponent', () => {
@@ -32,6 +37,7 @@ describe('ReaderHeaderComponent', () => {
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: AuthService, useValue: auth },
         { provide: LayoutService, useValue: layout },
+        provideFeatureCountStubs(),
       ],
     });
   });
@@ -141,13 +147,9 @@ describe('ReaderHeaderComponent', () => {
 
     function createWith(unseen: Unseen, admin = false) {
       auth.isAdmin = () => admin;
-      const total = unseen.reduce((sum, row) => sum + row.unseenCount, 0);
-      TestBed.overrideProvider(SubscriptionsStore, {
-        useValue: {
-          unseenNotifications: signal(unseen),
-          unseenNotificationsTotal: signal(total),
-        },
-      });
+      const notifications = stubNotificationCount();
+      notifications.counts.set(notificationCountsFrom(unseen));
+      TestBed.overrideProvider(NotificationCountStore, { useValue: notifications });
       return create();
     }
 

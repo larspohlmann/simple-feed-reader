@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, computed, effect, inject } from '@angular/core';
-import { SubscriptionsStore } from '../state/subscriptions.store';
+import { NotificationCountStore } from '../notifications/notification-count.store';
 
 const BADGED_VECTOR_HREF = 'favicon-unseen.svg?v=1';
 const BADGED_RASTER_HREF = 'favicon-unseen-32.png?v=1';
@@ -19,7 +19,7 @@ export class FaviconUnseenDot {
   );
 
   constructor() {
-    const unseenTotal = inject(SubscriptionsStore).unseenNotificationsTotal;
+    const unseenTotal = inject(NotificationCountStore).unseenTotal;
     const anyUnseen = computed(() => unseenTotal() > 0);
     effect(() => (anyUnseen() ? this.showBadged() : this.showPlain()));
     inject(DestroyRef).onDestroy(() => this.showPlain());

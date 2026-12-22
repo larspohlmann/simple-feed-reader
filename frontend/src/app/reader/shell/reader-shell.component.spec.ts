@@ -101,6 +101,13 @@ import { aReaderArticle, aReaderFailure } from '../../../testing/reader-content-
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { provideTrendingCountStub } from '../../../testing/trending-count-testing';
+import {
+  FeatureCountStubs,
+  provideFeatureCountStubs,
+  stubForYouCount,
+  stubNotificationCount,
+  stubYourStreamCount,
+} from '../../../testing/feature-count-testing';
 
 describe('ReaderShellComponent', () => {
   let screen: {
@@ -191,6 +198,8 @@ describe('ReaderShellComponent', () => {
   // A jest.fn() double, not the real HTTP-backed service: this suite asserts
   // the shell CALLS seed correctly, not the store's own caching —
   // that belongs to entry-body.service.spec.ts.
+  let featureCounts: FeatureCountStubs;
+
   let bodyStore: {
     seed: jest.Mock;
     body: jest.Mock;
@@ -211,6 +220,11 @@ describe('ReaderShellComponent', () => {
         }),
       ),
       retry: jest.fn(),
+    };
+    featureCounts = {
+      forYou: stubForYouCount(),
+      yourStream: stubYourStreamCount(),
+      notifications: stubNotificationCount(),
     };
     sessionStorage.clear(); // OnboardingSkip persists here; don't leak across tests
     localStorage.clear(); // LanguageService caches the lang; a de test must not leak into the next
@@ -257,6 +271,7 @@ describe('ReaderShellComponent', () => {
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         provideTrendingCountStub(),
+        provideFeatureCountStubs(featureCounts),
         {
           provide: ActivatedRoute,
           useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -2665,6 +2680,34 @@ describe('ReaderShellComponent', () => {
     expect(fixture.componentInstance.heading.title()).toBe('For you');
   });
 
+  it("feeds each sidebar badge from its feature's store", () => {
+    featureCounts.forYou.unread.set(3);
+    featureCounts.yourStream.tally.set({ available: true, unreadCount: 2, entryCount: 9 });
+    featureCounts.notifications.counts.set(new Map([['bluesky', 4]]));
+
+    const fixture = boot();
+
+    const sidebar = fixture.debugElement.query(By.directive(SidebarComponent)).componentInstance;
+    expect(sidebar.forYouUnread()).toBe(3);
+    expect(sidebar.yourStream()).toEqual({ available: true, unreadCount: 2, entryCount: 9 });
+    expect(sidebar.notificationCounts().get('bluesky')).toBe(4);
+  });
+
+  it('opening a list reloads the feature counts if stale', () => {
+    const fixture = boot();
+    const reloads = [
+      featureCounts.forYou.reloadIfStale,
+      featureCounts.yourStream.reloadIfStale,
+      featureCounts.notifications.reloadIfStale,
+    ];
+    for (const reload of reloads) expect(reload).toHaveBeenCalledTimes(1);
+
+    qp.next(convertToParamMap({ view: 'favorites' }));
+    fixture.detectChanges();
+
+    for (const reload of reloads) expect(reload).toHaveBeenCalledTimes(2);
+  });
+
   it('hosts the notification list for a notifications selection', () => {
     const fixture = boot();
     qp.next(convertToParamMap({ view: 'notifications', network: 'bluesky' }));
@@ -2685,7 +2728,8 @@ describe('ReaderShellComponent', () => {
   // feed already do. Otherwise the same number is described two ways.
   it('titles the for-you count as unread, matching the sidebar badge', () => {
     localStorage.setItem('sfr.user.1.unread-only', '1');
-    const fixture = boot({}, 7);
+    featureCounts.forYou.unread.set(7);
+    const fixture = boot();
     TestBed.inject(RecommendationsService).report.set({
       status: 'completed',
       batchesTotal: 1,
@@ -4171,6 +4215,7 @@ describe('ReaderShellComponent', () => {
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
           provideTrendingCountStub(),
+          provideFeatureCountStubs(featureCounts),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -4233,6 +4278,7 @@ describe('ReaderShellComponent', () => {
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
           provideTrendingCountStub(),
+          provideFeatureCountStubs(featureCounts),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -4362,6 +4408,7 @@ describe('ReaderShellComponent', () => {
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
           provideTrendingCountStub(),
+          provideFeatureCountStubs(featureCounts),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -5747,6 +5794,7 @@ describe('ReaderShellComponent', () => {
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
           provideTrendingCountStub(),
+          provideFeatureCountStubs(featureCounts),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },

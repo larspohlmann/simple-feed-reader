@@ -54,7 +54,6 @@ const ONE_ACCOUNT: SocialSection = {
   entryCount: 0,
   saved: null,
   showsHandles: false,
-  notificationsUnseen: 0,
   accounts: [
     {
       accountId: 3,
@@ -183,7 +182,10 @@ describe('SidebarSocialSectionComponent', () => {
     });
 
     it('passes the unseen count', () => {
-      const root = element(mount({ ...ONE_ACCOUNT, unreadCount: 3, notificationsUnseen: 4 }));
+      const fixture = mount({ ...ONE_ACCOUNT, unreadCount: 3 });
+      fixture.componentRef.setInput('notificationsUnseen', 4);
+      fixture.detectChanges();
+      const root = element(fixture);
 
       expect(bellOf(root)?.querySelector('.badge')?.textContent?.trim()).toBe('4');
       expect(root.querySelector('.section-count')?.textContent?.trim()).toBe('3');
@@ -330,7 +332,6 @@ describe('SidebarSocialSectionComponent', () => {
       entryCount: 0,
       saved: null,
       showsHandles: false,
-      notificationsUnseen: 0,
       networkAccounts: [],
       groups: { search: socialFeedGroup([], 0), profile: socialFeedGroup([], 0) },
       accounts: [
@@ -354,7 +355,6 @@ describe('SidebarSocialSectionComponent', () => {
       entryCount: 0,
       saved: null,
       showsHandles: true,
-      notificationsUnseen: 0,
       networkAccounts: [],
       groups: { search: socialFeedGroup([], 0), profile: socialFeedGroup([], 0) },
       accounts: [
@@ -409,7 +409,6 @@ describe('SidebarSocialSectionComponent', () => {
       entryCount: 0,
       saved: null,
       showsHandles: true,
-      notificationsUnseen: 0,
       networkAccounts: [],
       groups: { search: socialFeedGroup([], 0), profile: socialFeedGroup([], 0) },
       accounts: [
@@ -438,7 +437,6 @@ describe('SidebarSocialSectionComponent', () => {
       entryCount: 0,
       saved: null,
       showsHandles: false,
-      notificationsUnseen: 0,
       networkAccounts: [],
       groups: { search: socialFeedGroup([], 0), profile: socialFeedGroup([], 0) },
       accounts: [{ accountId: 3, handle: null, subscriptions: [excluded(1)] }],
@@ -627,7 +625,6 @@ describe('SidebarSocialSectionComponent', () => {
       entryCount: 0,
       saved: null,
       showsHandles: false,
-      notificationsUnseen: 0,
       networkAccounts: [],
       accounts: [],
       groups: { search: socialFeedGroup([], 0), profile: socialFeedGroup([person(7, 'Amy')], 0) },
@@ -651,7 +648,6 @@ describe('SidebarSocialSectionComponent', () => {
       entryCount: 0,
       saved: null,
       showsHandles: false,
-      notificationsUnseen: 0,
       networkAccounts: [],
     };
 
@@ -931,7 +927,6 @@ describe('SidebarSocialSectionComponent', () => {
         entryCount: 0,
         saved: null,
         showsHandles: false,
-        notificationsUnseen: 0,
         networkAccounts: [],
       };
       expandProfiles('bluesky');
@@ -971,7 +966,6 @@ describe('SidebarSocialSectionComponent', () => {
         entryCount: 0,
         saved: null,
         showsHandles: false,
-        notificationsUnseen: 0,
         networkAccounts: [],
       };
       expandProfiles('bluesky');

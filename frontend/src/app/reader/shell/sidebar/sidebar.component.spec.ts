@@ -14,6 +14,9 @@ import { RefreshService } from '../../state/refresh.service';
 import { RecommendationsService } from '../../state/recommendations.service';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { SidebarComponent } from './sidebar.component';
+import { SocialAccountRefDto } from '../../social-feed';
+import { NO_NOTIFICATION_COUNTS, NotificationCounts } from '../../state/notification-counts';
+import { SidebarNotificationsBellComponent } from './sidebar-notifications-bell.component';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { DropData } from './sidebar-drops';
 import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
@@ -163,6 +166,7 @@ function inputDefaults() {
     likedCount: 0,
     trendingStories: 0,
     yourStream: NO_YOUR_STREAM_TALLY,
+    notificationCounts: NO_NOTIFICATION_COUNTS,
     groupUnread: { tags: 0, feeds: 0 },
     selection: { kind: 'all', unread: true } satisfies Selection,
     loading: false,
@@ -197,6 +201,7 @@ function mount(
     likedCount: number;
     trendingStories: number;
     yourStream: YourStreamTallyDto;
+    notificationCounts: NotificationCounts;
     groupUnread: Readonly<Record<FeedGroupName, number>>;
     selection: Selection;
     user: CurrentUser | null;
@@ -3247,7 +3252,6 @@ describe('organise mode', () => {
       entryCount: 0,
       saved: null,
       showsHandles: false,
-      notificationsUnseen: 0,
       accounts: [
         {
           accountId: 3,
@@ -3281,6 +3285,29 @@ describe('organise mode', () => {
 
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
+
+    it("gives each network's bell its own count", () => {
+      const networkAccounts: SocialAccountRefDto[] = [
+        {
+          id: 3,
+          network: 'bluesky',
+          handle: '@alice.bsky.social',
+          status: 'connected',
+          serviceUrl: 'https://example.test',
+        },
+      ];
+      const fixture = mount({
+        socialSections: [
+          { ...section, networkAccounts },
+          { ...section, network: 'mastodon', networkAccounts },
+        ],
+        notificationCounts: new Map([['bluesky', 4]]),
+      });
+
+      const bells = fixture.debugElement.queryAll(By.directive(SidebarNotificationsBellComponent));
+
+      expect(bells.map((bell) => bell.componentInstance.count())).toEqual([4, 0]);
+    });
 
     it("start a post on a network from its '+', giving the drawer way first", () => {
       textPosts.open.mockReset();

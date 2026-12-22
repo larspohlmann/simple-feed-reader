@@ -40,6 +40,7 @@ import { SidebarViewsComponent } from './sidebar-views.component';
 import { TagNode, keepsSavedFirst, tagNodesById } from '../../state/subscription-derivations';
 import { TagDragSession } from '../../tag-drag-session';
 import { SocialSection, isSavedArticlesFeed } from '../../state/social-sections';
+import { NO_NOTIFICATION_COUNTS, NotificationCounts } from '../../state/notification-counts';
 import {
   Selection,
   searchTermOf,
@@ -106,6 +107,7 @@ export class SidebarComponent {
   private readonly tagNodeById = computed(() => tagNodesById(this.tagTree()));
   readonly untagged = input.required<SubscriptionDto[]>();
   readonly socialSections = input<SocialSection[]>([]);
+  readonly notificationCounts = input<NotificationCounts>(NO_NOTIFICATION_COUNTS);
   readonly totalUnread = input.required<number>();
   readonly sharedCount = input(0);
   readonly likedCount = input(0);

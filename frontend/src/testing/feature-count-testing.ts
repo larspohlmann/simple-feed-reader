@@ -1,12 +1,13 @@
-import { Provider, signal } from '@angular/core';
+import { Provider, computed, signal } from '@angular/core';
 import { NotificationCountStore } from '../app/reader/notifications/notification-count.store';
 import { ForYouCountStore } from '../app/reader/state/for-you-count.store';
 import {
   NO_NOTIFICATION_COUNTS,
   NotificationCounts,
+  totalUnseen,
+  unseenNetworks,
 } from '../app/reader/state/notification-counts';
 import { YourStreamCountStore } from '../app/reader/state/your-stream-count.store';
-import { NotificationCountDto } from '../app/reader/models';
 import { NO_YOUR_STREAM_TALLY } from '../app/reader/sidebar-totals';
 
 export function stubForYouCount() {
@@ -28,10 +29,11 @@ export function stubYourStreamCount() {
 }
 
 export function stubNotificationCount() {
+  const counts = signal<NotificationCounts>(NO_NOTIFICATION_COUNTS);
   return {
-    counts: signal<NotificationCounts>(NO_NOTIFICATION_COUNTS),
-    unseenNetworks: signal<readonly NotificationCountDto[]>([]),
-    unseenTotal: signal(0),
+    counts,
+    unseenNetworks: computed(() => unseenNetworks(counts())),
+    unseenTotal: computed(() => totalUnseen(counts())),
     load: jest.fn(),
     reloadIfStale: jest.fn(),
   } satisfies Pick<NotificationCountStore, keyof NotificationCountStore>;

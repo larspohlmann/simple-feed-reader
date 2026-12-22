@@ -37,14 +37,6 @@ import {
   untaggedSubscriptions,
 } from './subscription-derivations';
 import {
-  NO_NOTIFICATION_COUNTS,
-  NotificationCounts,
-  notificationCountsFrom,
-  sameNotificationCounts,
-  totalUnseen,
-  unseenNetworks,
-} from './notification-counts';
-import {
   NO_UNREAD_TOTALS,
   UnreadTotals,
   sameUnreadTotals,
@@ -88,14 +80,6 @@ export class SubscriptionsStore {
   /** The server's per-scope unread totals: each badge counts its own scope. */
   readonly unreadTotals = this.storedUnreadTotals.asReadonly();
 
-  private readonly storedNotificationCounts = signal<NotificationCounts>(NO_NOTIFICATION_COUNTS, {
-    equal: sameNotificationCounts,
-  });
-  /** Unseen social notifications per network; only the server moves them (#2240). */
-  readonly notificationCounts = this.storedNotificationCounts.asReadonly();
-  readonly unseenNotifications = computed(() => unseenNetworks(this.notificationCounts()));
-  readonly unseenNotificationsTotal = computed(() => totalUnseen(this.notificationCounts()));
-
   readonly tagTree = computed(() =>
     buildTagTree(this.subscriptions(), this.tags.tags(), this.unreadTotals().tags),
   );
@@ -120,10 +104,7 @@ export class SubscriptionsStore {
     };
   });
   readonly socialSections = computed(() =>
-    buildSocialSections(this.subscriptions(), this.socialAccounts(), {
-      unread: this.unreadTotals(),
-      notifications: this.notificationCounts(),
-    }),
+    buildSocialSections(this.subscriptions(), this.socialAccounts(), this.unreadTotals()),
   );
   readonly totalUnread = computed(() => this.unreadTotals().allItems);
   readonly forYouUnread = computed(() => this.unreadTotals().forYou);
@@ -146,7 +127,6 @@ export class SubscriptionsStore {
       this.api.subscriptions(),
       (response) => {
         this.applyCounts(response);
-        this.adoptNotificationCounts(response);
         this.adoptUnreadTotals(response);
         this.loading.set(false);
         this.resolved.set(true);
@@ -167,7 +147,6 @@ export class SubscriptionsStore {
     this.socialAccounts.set([]);
     this.lemmyHosts.set([]);
     this.storedUnreadTotals.set(NO_UNREAD_TOTALS);
-    this.storedNotificationCounts.set(NO_NOTIFICATION_COUNTS);
     this.loading.set(false);
     this.error.set(null);
     this.resolved.set(false);
@@ -253,7 +232,6 @@ export class SubscriptionsStore {
   ): void {
     const missedEdits = this.edits.since();
     this.loads.run(fetch(), (response) => {
-      this.adoptNotificationCounts(response);
       // The server counted before the user's edit, so adopting those counts
       // would put its badge back up.
       const missed = missedEdits();
@@ -261,11 +239,6 @@ export class SubscriptionsStore {
       if (!missed.rows) apply(response);
       if (missed.rows || missed.totals) whenOvertaken();
     });
-  }
-
-  /** Only the server moves the notification counts, so even an overtaken answer carries the latest. */
-  private adoptNotificationCounts(response: SidebarTotalsDto): void {
-    this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
   }
 
   private adoptUnreadTotals(response: SidebarTotalsDto): void {

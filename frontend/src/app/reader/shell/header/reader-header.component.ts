@@ -27,7 +27,7 @@ import { SearchFieldComponent } from '../search-field/search-field.component';
 import { ForYouProgressComponent } from '../../list/for-you-progress/for-you-progress.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { RefreshService } from '../../state/refresh.service';
-import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { NotificationCountStore } from '../../notifications/notification-count.store';
 import { pluralKey } from '../../../core/i18n/plural-key';
 import { LayoutService } from '../../layout.service';
 import { TagDto } from '../../models';
@@ -109,10 +109,10 @@ export class ReaderHeaderComponent {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly notificationCount = inject(NotificationCountStore);
   private readonly faviconDot = inject(FaviconUnseenDot);
-  protected readonly unseenNotifications = this.subscriptions.unseenNotifications;
-  protected readonly unseenTotal = this.subscriptions.unseenNotificationsTotal;
+  protected readonly unseenNotifications = this.notificationCount.unseenNetworks;
+  protected readonly unseenTotal = this.notificationCount.unseenTotal;
   protected readonly badgeText = computed(() => badgeCount(this.unseenTotal()));
   protected readonly accountLabel = computed(() => {
     const count = this.unseenTotal();

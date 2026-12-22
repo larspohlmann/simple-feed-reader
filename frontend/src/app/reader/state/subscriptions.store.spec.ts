@@ -23,13 +23,7 @@ import {
   tagsInTreeOrder,
   untaggedSubscriptions,
 } from './subscription-derivations';
-import {
-  NotificationCountDto,
-  SubscriptionDto,
-  SubscriptionTagDto,
-  TagDto,
-  UnreadTotalsDto,
-} from '../models';
+import { SubscriptionDto, SubscriptionTagDto, TagDto, UnreadTotalsDto } from '../models';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../sidebar-totals';
 import { anEntry } from '../../../testing/entry-testing';
 import { makeSubscription } from '../testing/subscription.factory';
@@ -86,7 +80,6 @@ interface CountTotals {
   viewed?: number;
   yourStream?: YourStreamTallyDto;
   unreadTotals?: Partial<UnreadTotalsDto>;
-  notifications?: NotificationCountDto[];
 }
 
 const unreadTotalsDto = (over: Partial<UnreadTotalsDto> = {}): UnreadTotalsDto => ({
@@ -107,7 +100,7 @@ const counts = <Row>(subscriptions: Row[], totals: CountTotals = {}) => ({
   viewedCount: totals.viewed ?? 0,
   yourStream: totals.yourStream ?? { available: false, unreadCount: 0, entryCount: 0 },
   unreadTotals: unreadTotalsDto(totals.unreadTotals),
-  notifications: totals.notifications ?? [],
+  notifications: [],
 });
 
 describe('subscription derivations', () => {
@@ -501,16 +494,6 @@ describe('SubscriptionsStore', () => {
     expect(store.yourStream()).toBe(held);
   });
 
-  it('holds the notification counts the full load carries', () => {
-    store.load();
-    ctrl
-      .expectOne('https://api.test/api/subscriptions')
-      .flush(counts([sub(1, 3)], { notifications: [{ network: 'bluesky', unseenCount: 4 }] }));
-
-    expect(store.notificationCounts().get('bluesky')).toBe(4);
-    expect(store.unseenNotificationsTotal()).toBe(4);
-  });
-
   it('cancels an older subscription request when a newer load starts', () => {
     store.load();
     const olderRequest = ctrl.expectOne('https://api.test/api/subscriptions');
@@ -604,18 +587,6 @@ describe('SubscriptionsStore', () => {
       expect(store.sharedCount()).toBe(0);
       expect(store.viewedCount()).toBe(0);
       expect(store.resolved()).toBe(false);
-    });
-
-    it('forgets the notification counts', () => {
-      store.load();
-      ctrl
-        .expectOne('https://api.test/api/subscriptions')
-        .flush(counts([sub(1, 3)], { notifications: [{ network: 'bluesky', unseenCount: 4 }] }));
-
-      tokens.clear();
-      TestBed.tick();
-
-      expect(store.unseenNotificationsTotal()).toBe(0);
     });
 
     it('abandons a subscription request from the previous user', () => {
@@ -964,7 +935,6 @@ describe('SubscriptionsStore', () => {
           entryCount: 120,
           saved: null,
           showsHandles: false,
-          notificationsUnseen: 0,
         },
         {
           network: 'mastodon',
@@ -978,7 +948,6 @@ describe('SubscriptionsStore', () => {
           entryCount: 160,
           saved: null,
           showsHandles: false,
-          notificationsUnseen: 0,
         },
       ]);
     });
@@ -1330,20 +1299,6 @@ describe('SubscriptionsStore counts-only reload', () => {
 
     expect(store.totalUnread()).toBe(7);
     expect(store.subscriptions()[0].unreadCount).toBe(4);
-  });
-
-  it('takes notification counts from a counts tick even when overtaken by a local edit', () => {
-    settleAndAge([sub(1, 2)]);
-
-    store.reloadCountsIfStale();
-    store.bumpCount('favorites', 1);
-    ctrl.expectOne(countsUrl).flush(
-      countsBody([{ id: 1, unreadCount: 2 }], {
-        notifications: [{ network: 'mastodon', unseenCount: 2 }],
-      }),
-    );
-
-    expect(store.unseenNotifications()).toEqual([{ network: 'mastodon', unseenCount: 2 }]);
   });
 
   it('fetches the cheap counts endpoint, not the full list', () => {

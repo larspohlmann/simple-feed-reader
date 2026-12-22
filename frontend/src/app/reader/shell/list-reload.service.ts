@@ -7,6 +7,9 @@ import { EntriesStore } from '../state/entries.store';
 import { RefreshService } from '../state/refresh.service';
 import { RecommendationsService } from '../state/recommendations.service';
 import { SavedSearchesStore } from '../state/saved-searches.store';
+import { ForYouCountStore } from '../state/for-you-count.store';
+import { YourStreamCountStore } from '../state/your-stream-count.store';
+import { NotificationCountStore } from '../notifications/notification-count.store';
 import { ListPreferences } from '../list/list-preferences.service';
 import { queryFromSelection } from '../query/entry-query';
 import { ListContext } from '../state/list-context';
@@ -15,6 +18,9 @@ import { ListContext } from '../state/list-context';
 @Injectable()
 export class ListReload {
   private readonly subs = inject(SubscriptionsStore);
+  private readonly forYouCount = inject(ForYouCountStore);
+  private readonly yourStreamCount = inject(YourStreamCountStore);
+  private readonly notificationCount = inject(NotificationCountStore);
   private readonly tags = inject(TagsStore);
   private readonly entries = inject(EntriesStore);
   private readonly refreshSvc = inject(RefreshService);
@@ -36,6 +42,9 @@ export class ListReload {
         this.routeList.clearLeaving();
         this.entries.load(query);
         this.subs.loadIfStale();
+        this.forYouCount.reloadIfStale();
+        this.yourStreamCount.reloadIfStale();
+        this.notificationCount.reloadIfStale();
       });
     });
 

@@ -208,6 +208,7 @@
       <app-sidebar-social-section
         [attr.inert]="offlineInert()"
         [section]="section"
+        [notificationsUnseen]="notificationCounts().get(section.network) ?? 0"
         [selection]="selection()"
         [organising]="organising()"
         (composing)="closeDrawer.emit()"
