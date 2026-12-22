@@ -632,16 +632,19 @@ describe('AiSectionComponent with the real service', () => {
 
   describe('after a failed first load', () => {
     const retry = (): HTMLElement | null => host.querySelector('app-error-banner .action');
+    const message = (): string | undefined =>
+      host.querySelector('app-error-banner .text')?.textContent?.trim();
 
     beforeEach(() => failList());
 
     it('loads again on request, one request at a time, and holds the focus until it works', () => {
       press('app-error-banner .action');
       press('app-error-banner .action');
+      expect(message()).toBe('Loading…');
       expect(document.activeElement).toBe(retry());
 
       failList();
-      expect(retry()).not.toBeNull();
+      expect(message()).toBe('Something went wrong. Try again.');
       expect(document.activeElement).toBe(retry());
 
       press('app-error-banner .action');

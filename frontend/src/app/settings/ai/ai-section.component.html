@@ -8,7 +8,7 @@
       <app-error-banner
         #loadBanner
         class="state"
-        [message]="message"
+        [message]="ai.busy() ? ('common.loading' | transloco) : message"
         [actionLabel]="'settings.ai.picker.retry' | transloco"
         (action)="retryLoad()"
       />
