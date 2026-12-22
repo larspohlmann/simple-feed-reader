@@ -132,6 +132,40 @@ async function stubInstanceSettings(page) {
     });
   });
 }
+const fakeAiModel = (id, baseUrl, apiKeyHint, model, over = {}) => ({
+  id,
+  name: null,
+  baseUrl,
+  apiKeyHint,
+  model,
+  kind: 'llm',
+  ready: true,
+  active: false,
+  suppressReasoning: true,
+  suppressionRefused: false,
+  batchConcurrency: 4,
+  slowModel: false,
+  maxBatchSize: null,
+  capabilities: { reasons: true, prompt: true, profile: 'own', tuningFields: [] },
+  ...over,
+});
+const OPENROUTER = 'https://openrouter.ai/api/v1';
+// The real page shows the last four characters of the account's API keys.
+async function stubAiModels(page) {
+  await page.route(/\/api\/me\/ai$/, (route) =>
+    route.fulfill({
+      json: {
+        configs: [
+          fakeAiModel(1, OPENROUTER, '1234', 'qwen/qwen3.7-flash', { active: true }),
+          fakeAiModel(2, OPENROUTER, '1234', '~typesafe/jev-latest', { kind: 'scoring' }),
+          fakeAiModel(3, 'http://localhost:11434/v1', null, 'qwen3.5:9b'),
+        ],
+        activeId: 1,
+        defaultMaxBatchSize: 100,
+      },
+    }),
+  );
+}
 // The real page shows this instance's proxy host and username.
 async function stubProxy(page) {
   await page.route(/\/api\/admin\/proxy$/, (route) =>
@@ -561,7 +595,7 @@ const SETS = {
     desktop('settings-email-light', '/settings/email'),
     desktop('settings-account-light', '/settings/account'),
     desktop('settings-import-light', '/settings/import'),
-    desktop('settings-ai-dark', '/settings/ai', { theme: 'dark' }),
+    desktop('settings-ai-dark', '/settings/ai', { theme: 'dark', stub: stubAiModels }),
     phone('mobile-settings-light', '/settings'),
     // A phone's list header leaves a tag's name three letters, so the phone lists stay on All items.
     phone('mobile-magazine-light', '/', { ...magazine, startAt: 3 }),
