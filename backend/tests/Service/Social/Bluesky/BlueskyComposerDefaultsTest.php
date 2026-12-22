@@ -10,6 +10,7 @@ use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
+use App\Service\Social\Publishing\Model\VideoLimitsModel;
 use App\Service\Social\Social\Model\SocialPostModel;
 use App\Tests\Support\SocialApiWiring;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +48,16 @@ final class BlueskyComposerDefaultsTest extends TestCase
         );
 
         self::assertEquals(
-            new MediaLimitsModel(4, MediaStaging::ACCEPTED_TYPES, 2_000_000, null, null, true, 20_000_000),
+            new MediaLimitsModel(
+                4,
+                MediaStaging::ACCEPTED_TYPES,
+                2_000_000,
+                null,
+                null,
+                true,
+                20_000_000,
+                new VideoLimitsModel(['video/mp4', 'video/quicktime', 'video/webm'], 300_000_000, 600_000, null),
+            ),
             $defaults->media,
         );
     }

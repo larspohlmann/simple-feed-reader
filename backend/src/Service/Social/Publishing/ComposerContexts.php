@@ -6,6 +6,7 @@ namespace App\Service\Social\Publishing;
 
 use App\Entity\SocialAccount;
 use App\Repository\SocialAccountRepository;
+use App\Service\Social\Media\VideoStaging;
 use App\Service\Social\Publishing\ComposerDefaults\ComposerDefaultsInterface;
 use App\Service\Social\Publishing\Model\ComposerContextModel;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
@@ -43,7 +44,7 @@ final readonly class ComposerContexts
 
     public function buildReplyContext(SocialPostModel $post, ResponseTargetModel $target): ComposerContextModel
     {
-        $defaults = $this->selectDefaults($post->account)->resolveDefaults(
+        $defaults = $this->resolveDefaults(
             $post->account,
             self::startPublication()->withReplyTo($post),
             $this->buildThreadStarterLookup($target, $post),
@@ -55,7 +56,7 @@ final readonly class ComposerContexts
 
     public function buildQuoteContext(SocialPostModel $post, string $quote): ComposerContextModel
     {
-        $defaults = $this->selectDefaults($post->account)->resolveDefaults(
+        $defaults = $this->resolveDefaults(
             $post->account,
             self::startPublication()->withEmbed(new QuotedPostEmbedModel($post)),
             self::noThreadStarter(),
@@ -67,7 +68,7 @@ final readonly class ComposerContexts
 
     public function buildLinkContext(SocialAccount $account, SharedLinkModel $link): ComposerContextModel
     {
-        $defaults = $this->selectDefaults($account)->resolveDefaults(
+        $defaults = $this->resolveDefaults(
             $account,
             self::startPublication()->withEmbed(new LinkEmbedModel($link->url, $link->title)),
             self::noThreadStarter(),
@@ -86,7 +87,7 @@ final readonly class ComposerContexts
 
     public function buildTextPostContext(SocialAccount $account): ComposerContextModel
     {
-        $defaults = $this->selectDefaults($account)->resolveDefaults(
+        $defaults = $this->resolveDefaults(
             $account,
             self::startPublication(),
             self::noThreadStarter(),
@@ -129,9 +130,24 @@ final readonly class ComposerContexts
         );
     }
 
-    private function selectDefaults(SocialAccount $account): ComposerDefaultsInterface
-    {
-        return $this->defaults->get($account->getNetwork()->value);
+    /**
+     * The network's defaults, its video limit lowered to what this server takes.
+     *
+     * @param \Closure(): ?SocialPostModel $threadStarter
+     */
+    private function resolveDefaults(
+        SocialAccount $account,
+        PublicationModel $publication,
+        \Closure $threadStarter,
+    ): ComposerDefaultsModel {
+        $defaults = $this->defaults->get($account->getNetwork()->value)
+            ->resolveDefaults($account, $publication, $threadStarter);
+        $media = $defaults->media;
+        if (null === $media?->video) {
+            return $defaults;
+        }
+
+        return $defaults->withMedia($media->withVideo($media->video->withMaxBytesAtMost(VideoStaging::MAX_BYTES)));
     }
 
     private static function startPublication(): PublicationModel

@@ -81,6 +81,12 @@ final class SocialTextPostControllerTest extends ApiTestCase
                 'maxPixels' => 33_177_600,
                 'maxAltText' => 1500,
                 'takesAnimatedGif' => true,
+                'video' => [
+                    'mimeTypes' => ['video/mp4', 'video/quicktime', 'video/webm'],
+                    'maxBytes' => 60_000_000,
+                    'maxDurationMs' => null,
+                    'maxPixels' => 8_294_400,
+                ],
             ],
             'kind' => 'post',
             'text' => '',
@@ -97,7 +103,15 @@ final class SocialTextPostControllerTest extends ApiTestCase
         $client->request('GET', self::COMPOSER . 'bluesky');
 
         self::assertResponseIsSuccessful();
-        self::assertSame(BlueskyPostWriter::MAX_GRAPHEMES, $this->payload($client)['maxCharacters']);
+        $context = $this->payload($client);
+        self::assertSame(BlueskyPostWriter::MAX_GRAPHEMES, $context['maxCharacters']);
+        self::assertIsArray($context['media']);
+        self::assertSame([
+            'mimeTypes' => ['video/mp4', 'video/quicktime', 'video/webm'],
+            'maxBytes' => 60_000_000,
+            'maxDurationMs' => 600_000,
+            'maxPixels' => null,
+        ], $context['media']['video']);
         self::assertSame([], $this->http->requests);
     }
 

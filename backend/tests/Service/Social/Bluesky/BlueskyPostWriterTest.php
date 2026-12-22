@@ -17,6 +17,8 @@ use App\Service\Social\Bluesky\BlueskyPostWriter;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Media\Model\StagedVideoModel;
+use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\EntryThreadModel;
@@ -26,6 +28,7 @@ use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
@@ -600,6 +603,31 @@ final class BlueskyPostWriterTest extends TestCase
 
         self::assertArrayNotHasKey('rkey', self::createRecordBody($http));
         self::assertSame([self::SESSION, self::CREATE_RECORD], $http->requestLines());
+    }
+
+    #[DataProvider('publicationsAVideoCannotGoOutWith')]
+    public function testAVideoIsRefusedBeforeAnyCall(PublicationModel $publication, string $reason): void
+    {
+        $http = new RoutedHttpClient([]);
+        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage($reason);
+        try {
+            $this->writer($http)->publish(
+                SocialApiWiring::blueskyAccount(),
+                $publication->withVideo(new VideoAttachmentModel($video, '')),
+            );
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    /** @return iterable<string, array{PublicationModel, string}> */
+    public static function publicationsAVideoCannotGoOutWith(): iterable
+    {
+        yield 'a link' => [self::sharing('https://example.test/a', new PostDraftModel('L')), 'link takes no files'];
+        yield 'not sent yet' => [new PublicationModel(new PostDraftModel('V')), 'cannot be sent to Bluesky yet'];
     }
 
     private function rememberedRecordKey(): string

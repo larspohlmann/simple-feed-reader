@@ -18,6 +18,7 @@ final readonly class PublicationModel
         public ?LemmyCommunityPostModel $lemmy = null,
         public ?EntryThreadModel $thread = null,
         public array $media = [],
+        public ?VideoAttachmentModel $video = null,
     ) {
     }
 
@@ -44,6 +45,12 @@ final readonly class PublicationModel
     public function withMedia(array $media): self
     {
         return clone($this, ['media' => $media]);
+    }
+
+    #[\NoDiscard]
+    public function withVideo(VideoAttachmentModel $video): self
+    {
+        return clone($this, ['video' => $video]);
     }
 
     #[\NoDiscard]

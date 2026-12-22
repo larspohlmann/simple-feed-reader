@@ -67,6 +67,19 @@ final class CachedMastodonInstanceConfigurationTest extends TestCase
         $cached->readLimits(SocialAccounts::mastodon());
     }
 
+    public function testLimitsCachedByAnEarlierReleaseAreReadAgain(): void
+    {
+        $pool = new ArrayAdapter();
+        $item = $pool->getItem(hash('xxh128', SocialAccounts::mastodon()->getServiceUrl()));
+        $pool->save($item->set(self::unansweredLimits()));
+        $inner = $this->createMock(MastodonInstanceConfigurationInterface::class);
+        $inner->expects($this->once())->method('readLimits')->willReturn(self::limits());
+
+        $limits = (new CachedMastodonInstanceConfiguration($inner, $pool))->readLimits(SocialAccounts::mastodon());
+
+        self::assertTrue($limits->answered);
+    }
+
     private static function limits(?int $declared = 1000): MastodonInstanceLimitsModel
     {
         return new MastodonInstanceLimitsModel(1000, self::mediaLimits(), $declared, true);

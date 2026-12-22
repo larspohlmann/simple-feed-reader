@@ -19,6 +19,8 @@ use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Media\Model\StagedVideoModel;
+use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\EntryThreadModel;
@@ -29,6 +31,7 @@ use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
@@ -39,6 +42,7 @@ use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialApiWiring;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -548,6 +552,34 @@ final class MastodonPostWriterTest extends TestCase
         } finally {
             self::assertSame([], $http->requests);
         }
+    }
+
+    #[DataProvider('publicationsAVideoCannotGoOutWith')]
+    public function testAVideoIsRefusedBeforeAnyUpload(PublicationModel $publication, string $reason): void
+    {
+        $http = new RoutedHttpClient([]);
+        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage($reason);
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                $publication->withVideo(new VideoAttachmentModel($video, '')),
+            );
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    /** @return iterable<string, array{PublicationModel, string}> */
+    public static function publicationsAVideoCannotGoOutWith(): iterable
+    {
+        $quoted = SocialPostModel::onMastodon(SocialAccounts::mastodon(), '111');
+
+        yield 'a quote' => [self::quoting($quoted, new PostDraftModel('Q')), 'quotes another takes no files'];
+        yield 'a link' => [self::sharing('https://example.test/a', new PostDraftModel('L')), 'link takes no files'];
+        yield 'not sent yet' => [new PublicationModel(new PostDraftModel('V')), 'cannot be sent to Mastodon yet'];
     }
 
     public function testAnImageOverTheInstanceCapIsFitted(): void

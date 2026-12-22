@@ -39,7 +39,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleterInterface
 {
     private const string NO_QUOTES = 'Lemmy takes no quotes.';
-    private const string NO_MEDIA = 'Lemmy takes no images here.';
+    private const string NO_MEDIA = 'Lemmy takes no files here.';
     private const string UNREADABLE_DELETION = 'This is not a Lemmy post or comment this reader can delete.';
     private const int LANDING_WAIT_SECONDS = 30;
     private const int LANDING_POLL_SECONDS = 4;
@@ -55,7 +55,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
 
     public function publish(SocialAccount $account, PublicationModel $publication): PublishedPostModel
     {
-        if ([] !== $publication->draft->media) {
+        if ([] !== $publication->draft->media || null !== $publication->video) {
             throw new SocialMediaRefusedException(self::NO_MEDIA);
         }
         if ($publication->embed instanceof QuotedPostEmbedModel) {

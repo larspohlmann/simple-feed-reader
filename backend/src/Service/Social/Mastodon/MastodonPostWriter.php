@@ -87,14 +87,17 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
 
     private function guardMedia(MediaLimitsModel $limits, PublicationModel $publication): void
     {
-        if ([] === $publication->media) {
+        if ([] === $publication->media && null === $publication->video) {
             return;
         }
         if ($publication->embed instanceof QuotedPostEmbedModel) {
-            throw new SocialMediaRefusedException('A post that quotes another takes no images.');
+            throw new SocialMediaRefusedException('A post that quotes another takes no files.');
         }
         if ($publication->embed instanceof LinkEmbedModel) {
-            throw new SocialMediaRefusedException('A post that shares a link takes no images.');
+            throw new SocialMediaRefusedException('A post that shares a link takes no files.');
+        }
+        if (null !== $publication->video) {
+            throw new SocialMediaRefusedException('A video cannot be sent to Mastodon yet.');
         }
         $limits->assertAllowsMedia($publication->media);
     }

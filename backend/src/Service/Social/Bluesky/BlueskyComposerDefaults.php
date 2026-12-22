@@ -8,11 +8,13 @@ use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
 use App\Service\Social\Media\MediaStaging;
+use App\Service\Social\Media\VideoStaging;
 use App\Service\Social\Publishing\ComposerDefaults\ComposerDefaultsInterface;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
+use App\Service\Social\Publishing\Model\VideoLimitsModel;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: SocialNetwork::Bluesky->value)]
@@ -21,6 +23,8 @@ final readonly class BlueskyComposerDefaults implements ComposerDefaultsInterfac
     private const int MAX_IMAGES = 4;
     private const int MAX_IMAGE_BYTES = 2_000_000;
     private const int MAX_ANIMATED_BYTES = 20_000_000;
+    private const int MAX_VIDEO_BYTES = 300_000_000;
+    private const int MAX_VIDEO_DURATION_MS = 600_000;
 
     public function resolveDefaults(
         SocialAccount $account,
@@ -44,6 +48,12 @@ final readonly class BlueskyComposerDefaults implements ComposerDefaultsInterfac
             maxAltText: null,
             takesAnimatedGif: true,
             maxAnimatedBytes: self::MAX_ANIMATED_BYTES,
+            video: new VideoLimitsModel(
+                VideoStaging::ACCEPTED_TYPES,
+                self::MAX_VIDEO_BYTES,
+                self::MAX_VIDEO_DURATION_MS,
+                null,
+            ),
         );
     }
 }

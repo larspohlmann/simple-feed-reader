@@ -22,7 +22,8 @@ final readonly class CachedMastodonInstanceConfiguration implements MastodonInst
 
     public function readLimits(SocialAccount $account): MastodonInstanceLimitsModel
     {
-        $item = $this->pool->getItem(hash('xxh128', $account->getServiceUrl()));
+        // v2: limits an earlier release cached lack the video property and fail when it is read.
+        $item = $this->pool->getItem('v2.' . hash('xxh128', $account->getServiceUrl()));
         $stored = $item->get();
         if ($stored instanceof MastodonInstanceLimitsModel) {
             return $stored;
