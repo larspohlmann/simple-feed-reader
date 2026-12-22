@@ -78,6 +78,19 @@ describe('ProviderBlockComponent', () => {
     ).toEqual(['acme/chat-1', 'acme/chat-2']);
   });
 
+  it('describes the section and its link with the key, apart from a second key for the address', () => {
+    show(first);
+    const key = host.querySelector('.key');
+    expect(key?.id).toBeTruthy();
+    expect(host.querySelector('section')?.getAttribute('aria-describedby')).toBe(key?.id);
+    expect(addLink()?.getAttribute('aria-describedby')).toBe(key?.id);
+
+    const firstId = key?.id;
+    show({ ...second, apiKeyHint: '4f2a' });
+
+    expect(host.querySelector('.key')?.id).not.toBe(firstId);
+  });
+
   it('says so when the provider has no key', () => {
     show({ ...first, apiKeyHint: null });
 

@@ -39,6 +39,7 @@ export class ProviderBlockComponent {
   /** The model whose address and key a further one copies. */
   readonly source = computed(() => this.provider().models[0]);
   readonly headingId = computed(() => `ai-provider-${this.source().id}`);
+  readonly keyId = computed(() => `ai-provider-key-${this.source().id}`);
   readonly offersAnotherModel = computed(() => !hasUnfinishedModel(this.provider()));
 
   readonly addFailure = computed(() =>

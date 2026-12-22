@@ -1,8 +1,8 @@
-<section [attr.aria-labelledby]="headingId()">
+<section [attr.aria-labelledby]="headingId()" [attr.aria-describedby]="keyId()">
   <div class="head">
     <h3 #heading tabindex="-1" [id]="headingId()">{{ provider().label }}</h3>
     @let keyText = provider().apiKeyHint ? 'keyEnding' : 'noKey';
-    <span class="key">{{
+    <span class="key" [id]="keyId()">{{
       'settings.ai.block.' + keyText | transloco: { hint: provider().apiKeyHint }
     }}</span>
   </div>
@@ -31,6 +31,7 @@
       #addLink
       type="button"
       class="add-model"
+      [attr.aria-describedby]="keyId()"
       [disabled]="ai.busy()"
       (click)="ai.loadModelsToAdd(source().id)"
     >
