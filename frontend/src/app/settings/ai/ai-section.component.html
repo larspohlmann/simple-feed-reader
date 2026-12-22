@@ -13,7 +13,7 @@
             {{ active.model }} · {{ 'settings.ai.provider.connected' | transloco }}
           </span>
         </div>
-        <app-button class="manage" (click)="managing.set(true)">
+        <app-button class="manage" (click)="manage()">
           {{ 'settings.ai.provider.manage' | transloco }}
         </app-button>
       </div>
@@ -25,7 +25,7 @@
               <li #configRow class="config-row" [class.is-active]="config.active">
                 <app-disclosure
                   appearance="drill-in"
-                  [startOpen]="opensOnPicker(config)"
+                  [startOpen]="opensByItself(config)"
                   (opened)="offerModels(config)"
                 >
                   <div summary class="summary-line">
@@ -242,7 +242,7 @@
                           <app-button
                             variant="primary"
                             class="change-model"
-                            [disabled]="ai.busy()"
+                            [loading]="ai.busy()"
                             (click)="ai.loadModels(config.id)"
                           >
                             {{ 'settings.ai.configs.chooseModel' | transloco }}

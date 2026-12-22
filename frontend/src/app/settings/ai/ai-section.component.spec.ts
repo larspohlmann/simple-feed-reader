@@ -936,27 +936,25 @@ describe('AiSectionComponent', () => {
     expect(row(fixture, 1).querySelector('.saved')).toBeNull();
   });
 
-  it('disables activation for a row that is already active, or while busy', () => {
+  it('disables activation for the active row, and for every row while busy', () => {
     const fixture = mount();
     ai.configs.set([usableConfig({ id: 1, active: true }), usableConfig({ id: 2 })]);
-    ai.busy.set(true);
     // A ready active connection folds the provider group to its summary, so the
     // per-connection rows only exist once the manager is opened (#541).
     fixture.componentInstance.managing.set(true);
     fixture.detectChanges();
-
     flushReady();
+    const disabled = (): boolean[] =>
+      [0, 1].map(
+        (index) =>
+          (row(fixture, index).querySelector('.activate button') as HTMLButtonElement).disabled,
+      );
+    expect(disabled()).toEqual([true, false]);
 
-    (row(fixture, 0).querySelector('summary') as HTMLElement).click();
-    (row(fixture, 1).querySelector('summary') as HTMLElement).click();
+    ai.busy.set(true);
     fixture.detectChanges();
 
-    expect((row(fixture, 0).querySelector('.activate button') as HTMLButtonElement).disabled).toBe(
-      true,
-    );
-    expect((row(fixture, 1).querySelector('.activate button') as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(disabled()).toEqual([true, true]);
   });
 
   it('renames a configuration', () => {
@@ -1184,6 +1182,8 @@ describe('AiSectionComponent', () => {
   });
 
   describe('a connection without a model', () => {
+    stubScrollIntoView();
+
     const details = (fixture: ComponentFixture<AiSectionComponent>, index: number) =>
       row(fixture, index).querySelector('details') as HTMLDetailsElement;
 
@@ -1192,6 +1192,20 @@ describe('AiSectionComponent', () => {
       ai.configs.set(configs);
       fixture.detectChanges();
       return fixture;
+    };
+
+    /** The add request lands: the service holds the new row and its models, then runs the callback. */
+    const landAdd = (
+      fixture: ComponentFixture<AiSectionComponent>,
+      configs: readonly AiConfig[],
+      addedId: number,
+    ): void => {
+      fixture.componentInstance.newBaseUrl.set('https://api.example.test/v1');
+      fixture.componentInstance.add();
+      ai.configs.set(configs);
+      ai.choosingModelFor.set(addedId);
+      (ai.add.mock.calls.at(-1)?.[1] as () => void)();
+      fixture.detectChanges();
     };
 
     it('badges only the row without a model', () => {
@@ -1245,13 +1259,13 @@ describe('AiSectionComponent', () => {
       expect(ai.loadModels).not.toHaveBeenCalled();
     });
 
-    it('opens the row being given a model beside an active one, and keeps it open once saved', () => {
+    it('opens the row just added beside an active one, and keeps it open once saved', () => {
       const active = usableConfig({ id: 1, active: true });
-      const fixture = show([active, aiConfig({ id: 2 })]);
+      const fixture = show([active]);
       flushReady();
       fixture.componentInstance.managing.set(true);
-      ai.choosingModelFor.set(2);
       fixture.detectChanges();
+      landAdd(fixture, [active, aiConfig({ id: 2 })], 2);
       expect(details(fixture, 1).open).toBe(true);
 
       ai.configs.set([active, usableConfig({ id: 2 })]);
@@ -1301,22 +1315,55 @@ describe('AiSectionComponent', () => {
       expect(ai.loadModels).toHaveBeenCalledWith(1);
     });
 
-    describe('just added', () => {
-      stubScrollIntoView();
+    it('leaves the rows the reader opened open while another row gets its models', () => {
+      const fixture = show([usableConfig({ id: 1 }), usableConfig({ id: 2 })]);
+      expandRow(fixture, 0);
+      expandRow(fixture, 1);
 
+      ai.choosingModelFor.set(1);
+      fixture.detectChanges();
+      ai.choosingModelFor.set(2);
+      fixture.detectChanges();
+
+      expect(details(fixture, 0).open).toBe(true);
+      expect(details(fixture, 1).open).toBe(true);
+    });
+
+    it('keeps the first row open when another one gets a model', () => {
+      const fixture = show([aiConfig({ id: 1 }), aiConfig({ id: 2 })]);
+      ai.configs.set([aiConfig({ id: 1 }), usableConfig({ id: 2 })]);
+      fixture.detectChanges();
+
+      expect(details(fixture, 0).open).toBe(true);
+    });
+
+    it('shows its row closed again under Manage once the setup is finished', () => {
+      const fixture = show([aiConfig({ id: 1 })]);
+      ai.configs.set([usableConfig({ id: 1, active: true })]);
+      fixture.detectChanges();
+      flushReady();
+      (fixture.nativeElement.querySelector('.manage') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(details(fixture, 0).open).toBe(false);
+    });
+
+    it('shows that its models are loading', () => {
+      const fixture = show([aiConfig({ id: 1 })]);
+      ai.busy.set(true);
+      fixture.detectChanges();
+
+      expect(row(fixture, 0).querySelector('.change-model app-spinner')).not.toBeNull();
+    });
+
+    describe('just added', () => {
       it('scrolls into view', () => {
         const fixture = show([aiConfig({ id: 1 })]);
-        fixture.componentInstance.newBaseUrl.set('https://api.example.test/v1');
-        fixture.componentInstance.add();
+        landAdd(fixture, [aiConfig({ id: 1 }), aiConfig({ id: 2 })], 2);
 
-        ai.configs.set([aiConfig({ id: 1 }), aiConfig({ id: 2 })]);
-        ai.choosingModelFor.set(2);
-        (ai.add.mock.calls[0][1] as () => void)();
-        fixture.detectChanges();
-
-        expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts).toEqual([
+        expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts.at(-1)).toBe(
           row(fixture, 1),
-        ]);
+        );
       });
     });
   });

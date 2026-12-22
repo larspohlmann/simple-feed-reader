@@ -59,8 +59,9 @@ function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
  *  one active; this component only reflects that (activation is decided
  *  server-side).
  *
- *  The model list is fetched on demand per row, not up front: each fetch is
- *  an outbound call to that row's provider against a shared rate budget. */
+ *  The model list is fetched per row, when a row without a model opens or the
+ *  reader asks for it, never for all rows up front: each fetch is an outbound
+ *  call to that row's provider against a shared rate budget. */
 @Component({
   selector: 'app-ai-section',
   imports: [
@@ -172,6 +173,15 @@ export class AiSectionComponent {
     return setup.state === 'modelless' ? setup.connection.id : null;
   });
 
+  /** Only grows while the manager is shown: dropping an id would close a row the reader is using. */
+  private readonly selfOpenedIds = linkedSignal<number | null, ReadonlySet<number>>({
+    source: () => this.unfinishedId(),
+    computation: (id, previous) => {
+      const opened = previous?.value ?? new Set<number>();
+      return id === null ? opened : new Set([...opened, id]);
+    },
+  });
+
   /** Folds the provider group to a one-line summary once a ready active
    *  connection exists; shows the full manager otherwise. Starts `false`, so a
    *  first-time account (no ready connection) opens expanded for setup.
@@ -257,15 +267,17 @@ export class AiSectionComponent {
       },
       () => {
         this.clearDraft();
-        this.revealAddedRow();
+        this.revealAddedRow(this.ai.choosingModelFor());
       },
     );
   }
 
-  private revealAddedRow(): void {
-    const added = this.ai.configs().findIndex(({ id }) => id === this.ai.choosingModelFor());
+  private revealAddedRow(addedId: number | null): void {
+    if (addedId === null) return;
+    this.selfOpenedIds.update((opened) => new Set([...opened, addedId]));
+    const position = this.ai.configs().findIndex(({ id }) => id === addedId);
     afterNextRender(
-      () => this.configRows()[added]?.nativeElement.scrollIntoView({ block: 'nearest' }),
+      () => this.configRows()[position]?.nativeElement.scrollIntoView({ block: 'nearest' }),
       { injector: this.injector },
     );
   }
@@ -278,8 +290,13 @@ export class AiSectionComponent {
     this.newApiKey.set('');
   }
 
-  opensOnPicker(config: AiConfig): boolean {
-    return config.id === this.ai.choosingModelFor() || config.id === this.unfinishedId();
+  opensByItself(config: AiConfig): boolean {
+    return this.selfOpenedIds().has(config.id);
+  }
+
+  manage(): void {
+    this.selfOpenedIds.set(new Set());
+    this.managing.set(true);
   }
 
   showsPicker(config: AiConfig): boolean {

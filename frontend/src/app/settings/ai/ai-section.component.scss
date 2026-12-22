@@ -62,6 +62,10 @@ app-searchable-select {
   width: 100%;
 }
 
+.config-row {
+  scroll-margin-top: var(--bar-h);
+}
+
 .config-row.is-active {
   background: var(--accent-soft);
 }
