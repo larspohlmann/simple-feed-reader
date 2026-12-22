@@ -814,7 +814,8 @@
       "api": "API",
       "loading": "wird geprüft…",
       "unavailable": "nicht verfügbar",
-      "stale": "Dein Browser führt einen älteren Build aus als der Server. Lade die Seite neu.",
+      "stale": "Dein Browser führt einen älteren Build aus als der Server.",
+      "loadNewVersion": "Neue Version laden",
       "updatePill": "Update",
       "updatePillLabel": "Update verfügbar: Version {{version}}",
       "update": {

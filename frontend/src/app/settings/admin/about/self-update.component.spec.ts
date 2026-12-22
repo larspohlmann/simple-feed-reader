@@ -455,6 +455,18 @@ describe('SelfUpdateComponent', () => {
     expect(updateStatus).toHaveBeenCalledTimes(2);
   });
 
+  it('scrolls the log of a running update along with its progress', () => {
+    updateStatus.mockReturnValue(of(status('running', { log: 'Pulling' })));
+    const fixture = mount();
+    const log = element(fixture).querySelector('pre.log')!;
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 640 });
+
+    updateStatus.mockReturnValue(of(status('running', { log: 'Pulling\nStarting' })));
+    advancePoll(fixture);
+
+    expect(log.scrollTop).toBe(640);
+  });
+
   it('stops polling once nothing is in progress', () => {
     updateStatus.mockReturnValue(of(status('idle')));
     const fixture = mount();

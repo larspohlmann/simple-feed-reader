@@ -63,8 +63,15 @@
 }
 
 .stale {
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
   padding: var(--space-3) var(--panel-inset-x) var(--space-4);
   color: var(--text-muted);
   font-size: var(--fs-sm);
+}
+
+.stale-note {
+  margin: 0;
 }

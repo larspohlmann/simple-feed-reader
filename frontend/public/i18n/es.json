@@ -814,7 +814,8 @@
       "api": "API",
       "loading": "comprobando…",
       "unavailable": "no disponible",
-      "stale": "Tu navegador ejecuta una versión más antigua que la del servidor. Recarga la página para actualizar.",
+      "stale": "Tu navegador ejecuta una versión más antigua que la del servidor.",
+      "loadNewVersion": "Cargar la nueva versión",
       "updatePill": "Actualizar",
       "updatePillLabel": "Actualización disponible: versión {{version}}",
       "update": {

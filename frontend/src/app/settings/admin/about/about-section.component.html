@@ -64,7 +64,12 @@
       }
 
       @if (staleBundle()) {
-        <p class="stale">{{ 'settings.about.stale' | transloco }}</p>
+        <div class="stale">
+          <p class="stale-note">{{ 'settings.about.stale' | transloco }}</p>
+          <app-button variant="primary" (click)="loadNewVersion()">
+            {{ 'settings.about.loadNewVersion' | transloco }}
+          </app-button>
+        </div>
       }
       <app-self-update />
     }

@@ -1716,6 +1716,12 @@ section collapses it when it re-opens.
 
 ---
 
+### `[appFollowEnd]` (`shared/follow-end/`, #3160)
+
+Put it on a scroll box whose text grows, with that text as its value: `<pre [appFollowEnd]="log">`.
+The box stays at its end as text arrives, stops once the reader scrolls up, and follows again from
+the end. Used by the running update's log in Settings → About.
+
 ### `<app-feed-exclusion-marker>`
 
 The eye badge on a hidden row's lead (see *Hidden-feed favicon*): `role="img"`,
