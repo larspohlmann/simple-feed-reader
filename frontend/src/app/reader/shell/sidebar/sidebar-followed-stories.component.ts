@@ -44,15 +44,14 @@ export class SidebarFollowedStoriesComponent {
   protected readonly unreadTotal = computed(() =>
     this.stories().reduce((sum, story) => sum + story.unreadCount, 0),
   );
-  private readonly unreadFirst = unreadFirstRows(this.stories);
+  private readonly unreadFirst = computed(() => unreadFirstRows(this.stories()));
   protected readonly storyList = cappedRows({
-    rows: this.unreadFirst.ordered,
+    rows: this.unreadFirst,
     isPinned: (story) => story.id === this.activeStoryId(),
   });
 
   toggle(): void {
     this.expanded.update((open) => !open);
-    this.unreadFirst.rankAgain();
     this.storyList.collapse();
   }
 }
