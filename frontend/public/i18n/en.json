@@ -357,10 +357,10 @@
     },
     "forYou": {
       "title": "For You",
-      "needsConnection": "For You needs an AI connection with a chosen model.",
+      "needsConnection": "For You needs an AI model.",
       "guide": {
         "title": "Configure the recommendations",
-        "step1": "These are the settings above. They are shown because the active AI connection is ready and has a model chosen.",
+        "step1": "These are the settings above. They are shown because AI is on.",
         "step2": "Choose a capable model on the AI page with “Change model”. qwen3.7-flash is a good default — it gives a strong quality-to-price ratio.",
         "step3": "Pick an auto-generate schedule, or keep “Only manually”. A schedule needs the background worker or the maintenance cron.",
         "step4": "Optional: open “Expert settings” to adjust the history caps, the article and pick limits, and the guidance prompt.",
@@ -665,10 +665,10 @@
       },
       "setUp": "Set up AI",
       "notice": {
-        "modelless": "Your AI connection {{name}} has no model yet.",
+        "modelless": "{{provider}} is connected, but no model is chosen.",
         "modellessAction": "Choose a model",
-        "inactive": "None of your AI connections is active.",
-        "inactiveAction": "Choose one"
+        "inactive": "No AI model is in use.",
+        "inactiveAction": "Select one"
       }
     },
     "social": {
@@ -802,7 +802,7 @@
       "statusFailed": "The last attempt failed: {{error}}",
       "statusUnreadable": "The run's status could not be read. Generate now checks it again.",
       "generateNow": "Generate now",
-      "chooseConnection": "No connection can build your profile. Choose one below, or add an LLM connection under AI.",
+      "chooseConnection": "No model can build your profile. Choose one below, or add an LLM under AI.",
       "schedule": "Regenerate",
       "scheduleDesc": "How often a new profile is built. A scheduled run is skipped while your reading is unchanged.",
       "scheduleManual": "Only manually",
@@ -811,10 +811,10 @@
       "schedule24": "Every day",
       "schedule48": "Every 2 days",
       "schedule168": "Every week",
-      "connection": "Connection",
-      "connectionDesc": "The LLM connection that writes your profile.",
-      "connectionActive": "The active connection",
-      "connectionUnusable": "A connection that can no longer build profiles",
+      "connection": "Model",
+      "connectionDesc": "The LLM that writes your profile.",
+      "connectionActive": "The model in use",
+      "connectionUnusable": "A model that can no longer build profiles",
       "keptCap": "Kept in history",
       "viewedCap": "Viewed in history",
       "save": "Save",
@@ -827,10 +827,10 @@
       "caption": "How your LLM helps with Trending.",
       "titles": "Titles and synopses",
       "titlesDesc": "Your LLM writes a headline and a short synopsis for each Trending story. Without it, each story shows its most representative headline and no synopsis.",
-      "connection": "Connection",
-      "connectionDesc": "The LLM connection that writes titles and synopses.",
-      "connectionActive": "The active connection",
-      "connectionUnusable": "A connection that can no longer write text",
+      "connection": "Model",
+      "connectionDesc": "The LLM that writes titles and synopses.",
+      "connectionActive": "The model in use",
+      "connectionUnusable": "A model that can no longer write text",
       "saved": "Story settings saved"
     },
     "summaries": {
@@ -838,11 +838,11 @@
       "caption": "Short summaries of the articles you read, written by your LLM.",
       "enabled": "AI summaries",
       "enabledDesc": "Adds a Summary link to articles. Each article is summarised once, when you first ask, and the summary is kept.",
-      "needsConnection": "Article summaries need an AI connection with a chosen model.",
-      "connection": "Connection",
-      "connectionDesc": "The LLM connection that writes summaries.",
-      "connectionActive": "The active connection",
-      "connectionUnusable": "A connection that can no longer write text",
+      "needsConnection": "Article summaries need an AI model.",
+      "connection": "Model",
+      "connectionDesc": "The LLM that writes summaries.",
+      "connectionActive": "The model in use",
+      "connectionUnusable": "A model that can no longer write text",
       "saved": "Summary settings saved"
     },
     "statistics": {
@@ -2469,8 +2469,8 @@
       "failed": "The summary could not be written.",
       "retry": "Retry",
       "problem": {
-        "summaries_unavailable": "Summaries are switched off, or no connection can write them.",
-        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in Settings → Article summaries.",
+        "summaries_unavailable": "Summaries are switched off, or no model can write them.",
+        "summary_connection_rejected": "The chosen model can no longer write summaries. Pick another in Settings → Article summaries.",
         "summary_in_progress": "This summary is already being written. Try again in a moment.",
         "summary_source_too_short": "The article is too short to summarize.",
         "summary_empty": "The model wrote no summary.",
@@ -2479,7 +2479,7 @@
         "ai_provider_busy": "The AI provider is busy. Try again shortly.",
         "ai_provider_rejected": "The AI provider could not be reached or refused the request.",
         "ai_provider_runaway": "The model did not stop writing.",
-        "ai_key_unreadable": "The connection’s API key can no longer be read. Enter it again in the AI settings."
+        "ai_key_unreadable": "The provider's API key can no longer be read. Connect it again in the AI settings."
       }
     }
   },

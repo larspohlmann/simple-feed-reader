@@ -5,8 +5,10 @@
     @let current = setup();
     @switch (current.state) {
       @case ('modelless') {
+        {{ needs() }}
         {{
-          'settings.ai.notice.modelless' | transloco: { name: connectionLabel(current.connection) }
+          'settings.ai.notice.modelless'
+            | transloco: { provider: providerLabel(current.connection.baseUrl) }
         }}
         <a routerLink="/settings/ai">{{ 'settings.ai.notice.modellessAction' | transloco }}</a>
       }

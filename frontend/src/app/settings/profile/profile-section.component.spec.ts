@@ -139,7 +139,9 @@ describe('ProfileSectionComponent', () => {
   it('asks for a connection instead of offering Generate now when none can build the profile', () => {
     const fixture = mount(profileState({ connection: null, candidates: [] }));
 
-    expect(byTestId(fixture, 'choose-connection')?.textContent).toContain('Choose one');
+    expect(byTestId(fixture, 'choose-connection')?.textContent).toContain(
+      'No model can build your profile. Choose one below, or add an LLM under AI.',
+    );
     expect(byTestId(fixture, 'generate-now')).toBeNull();
   });
 
@@ -242,7 +244,7 @@ describe('ProfileSectionComponent', () => {
     ).map((option) => option.textContent?.trim());
 
     expect(options).toEqual([
-      'The active connection',
+      'The model in use',
       'Home LLM · qwen3-14b',
       'api.openai.com · gpt-4o',
     ]);
@@ -255,7 +257,7 @@ describe('ProfileSectionComponent', () => {
       '[data-testid="connection-unusable"]',
     ) as HTMLOptionElement;
 
-    expect(unusable.textContent?.trim()).toBe('A connection that can no longer build profiles');
+    expect(unusable.textContent?.trim()).toBe('A model that can no longer build profiles');
     expect(unusable.disabled).toBe(true);
     expect(select.selectedOptions[0]).toBe(unusable);
   });

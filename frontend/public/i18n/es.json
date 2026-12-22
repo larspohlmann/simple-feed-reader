@@ -357,10 +357,10 @@
     },
     "forYou": {
       "title": "Para ti",
-      "needsConnection": "Para ti necesita una conexión de IA con un modelo elegido.",
+      "needsConnection": "Para ti necesita un modelo de IA.",
       "guide": {
         "title": "Configurar las recomendaciones",
-        "step1": "Estos son los ajustes de arriba. Se muestran porque la conexión de IA activa está lista y tiene un modelo elegido.",
+        "step1": "Estos son los ajustes de arriba. Se muestran porque la IA está activada.",
         "step2": "Elige un modelo capaz en la página de IA con “Cambiar modelo”. qwen3.7-flash es una buena opción por defecto: ofrece una muy buena relación calidad-precio.",
         "step3": "Elige una programación de generación automática, o deja “Solo manualmente”. Una programación necesita el worker en segundo plano o el cron de mantenimiento.",
         "step4": "Opcional: abre “Configuración avanzada” para ajustar los límites del historial, los límites de artículos y selecciones, y el prompt de orientación.",
@@ -665,10 +665,10 @@
       },
       "setUp": "Configurar la IA",
       "notice": {
-        "modelless": "Tu conexión de IA {{name}} aún no tiene modelo.",
+        "modelless": "{{provider}} está conectado, pero no hay ningún modelo elegido.",
         "modellessAction": "Elegir un modelo",
-        "inactive": "Ninguna de tus conexiones de IA está activa.",
-        "inactiveAction": "Elegir una"
+        "inactive": "No hay ningún modelo de IA en uso.",
+        "inactiveAction": "Seleccionar uno"
       }
     },
     "social": {
@@ -802,7 +802,7 @@
       "statusFailed": "El último intento falló: {{error}}",
       "statusUnreadable": "No se pudo leer el estado de la ejecución. Generar ahora lo vuelve a comprobar.",
       "generateNow": "Generar ahora",
-      "chooseConnection": "Ninguna conexión puede crear tu perfil. Elige una abajo o añade una conexión LLM en IA.",
+      "chooseConnection": "Ningún modelo puede crear tu perfil. Elige uno abajo o añade un LLM en IA.",
       "schedule": "Regenerar",
       "scheduleDesc": "Con qué frecuencia se crea un perfil nuevo. Una ejecución programada se omite mientras tus lecturas no cambien.",
       "scheduleManual": "Solo manualmente",
@@ -811,10 +811,10 @@
       "schedule24": "Cada día",
       "schedule48": "Cada 2 días",
       "schedule168": "Cada semana",
-      "connection": "Conexión",
-      "connectionDesc": "La conexión LLM que escribe tu perfil.",
-      "connectionActive": "La conexión activa",
-      "connectionUnusable": "Una conexión que ya no puede crear perfiles",
+      "connection": "Modelo",
+      "connectionDesc": "El LLM que escribe tu perfil.",
+      "connectionActive": "El modelo en uso",
+      "connectionUnusable": "Un modelo que ya no puede crear perfiles",
       "keptCap": "Conservados en el historial",
       "viewedCap": "Vistos en el historial",
       "save": "Guardar",
@@ -827,10 +827,10 @@
       "caption": "Cómo ayuda tu LLM en Tendencias.",
       "titles": "Títulos y resúmenes",
       "titlesDesc": "Tu LLM escribe un titular y un breve resumen para cada noticia de Tendencias. Sin él, cada noticia muestra su titular más representativo, sin resumen.",
-      "connection": "Conexión",
-      "connectionDesc": "La conexión LLM que escribe los títulos y los resúmenes.",
-      "connectionActive": "La conexión activa",
-      "connectionUnusable": "Una conexión que ya no puede escribir texto",
+      "connection": "Modelo",
+      "connectionDesc": "El LLM que escribe los títulos y los resúmenes.",
+      "connectionActive": "El modelo en uso",
+      "connectionUnusable": "Un modelo que ya no puede escribir texto",
       "saved": "Ajustes de las noticias guardados"
     },
     "summaries": {
@@ -838,11 +838,11 @@
       "caption": "Resúmenes breves de los artículos que lees, escritos por tu LLM.",
       "enabled": "Resúmenes con IA",
       "enabledDesc": "Añade un enlace “Resumen” a los artículos. Cada artículo se resume una sola vez, cuando lo pides por primera vez, y el resumen se conserva.",
-      "needsConnection": "Los resúmenes de artículos necesitan una conexión de IA con un modelo elegido.",
-      "connection": "Conexión",
-      "connectionDesc": "La conexión LLM que escribe los resúmenes.",
-      "connectionActive": "La conexión activa",
-      "connectionUnusable": "Una conexión que ya no puede escribir texto",
+      "needsConnection": "Los resúmenes de artículos necesitan un modelo de IA.",
+      "connection": "Modelo",
+      "connectionDesc": "El LLM que escribe los resúmenes.",
+      "connectionActive": "El modelo en uso",
+      "connectionUnusable": "Un modelo que ya no puede escribir texto",
       "saved": "Ajustes de resúmenes guardados"
     },
     "statistics": {
@@ -2469,8 +2469,8 @@
       "failed": "No se pudo escribir el resumen.",
       "retry": "Reintentar",
       "problem": {
-        "summaries_unavailable": "Los resúmenes están desactivados, o ninguna conexión puede escribirlos.",
-        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en Configuración → Resúmenes de artículos.",
+        "summaries_unavailable": "Los resúmenes están desactivados, o ningún modelo puede escribirlos.",
+        "summary_connection_rejected": "El modelo elegido ya no puede escribir resúmenes. Elige otro en Configuración → Resúmenes de artículos.",
         "summary_in_progress": "Este resumen ya se está escribiendo. Vuelve a intentarlo en un momento.",
         "summary_source_too_short": "El artículo es demasiado corto para resumirlo.",
         "summary_empty": "El modelo no escribió ningún resumen.",
@@ -2479,7 +2479,7 @@
         "ai_provider_busy": "El proveedor de IA está saturado. Vuelve a intentarlo en breve.",
         "ai_provider_rejected": "No se pudo contactar con el proveedor de IA o rechazó la solicitud.",
         "ai_provider_runaway": "El modelo no dejó de escribir.",
-        "ai_key_unreadable": "La clave de API de la conexión ya no se puede leer. Vuelve a introducirla en los ajustes de IA."
+        "ai_key_unreadable": "La clave de API del proveedor ya no se puede leer. Vuelve a conectarlo en los ajustes de IA."
       }
     }
   },

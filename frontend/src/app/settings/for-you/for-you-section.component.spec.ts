@@ -60,7 +60,7 @@ describe('ForYouSectionComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const hint = element.querySelector('.needs-connection') as HTMLElement;
 
-    expect(hint.textContent).toContain('For You needs an AI connection');
+    expect(hint.textContent).toContain('For You needs an AI model.');
     expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/ai');
     expect(element.querySelector('app-profile-section')).toBeNull();
     expect(element.querySelector('app-recommendation-settings-card')).toBeNull();
@@ -79,7 +79,7 @@ describe('ForYouSectionComponent', () => {
     expect(steps).toHaveLength(5);
     expect(steps[1].textContent).toContain('on the AI page');
     expect(steps[0].textContent).toContain(
-      'These are the settings above. They are shown because the active AI connection is ready and has a model chosen.',
+      'These are the settings above. They are shown because AI is on.',
     );
   });
 

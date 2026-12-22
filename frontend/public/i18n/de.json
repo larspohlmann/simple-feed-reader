@@ -357,10 +357,10 @@
     },
     "forYou": {
       "title": "Für dich",
-      "needsConnection": "Für dich braucht eine KI-Verbindung mit gewähltem Modell.",
+      "needsConnection": "Für dich braucht ein KI-Modell.",
       "guide": {
         "title": "Empfehlungen einstellen",
-        "step1": "Das sind die Einstellungen oben. Sie erscheinen, weil die aktive KI-Verbindung bereit ist und ein Modell gewählt ist.",
+        "step1": "Das sind die Einstellungen oben. Sie erscheinen, weil die KI an ist.",
         "step2": "Wähle auf der KI-Seite mit „Modell ändern“ ein leistungsfähiges Modell. qwen3.7-flash ist eine gute Voreinstellung — es bietet ein starkes Verhältnis von Qualität zu Preis.",
         "step3": "Wähle einen Zeitplan für „Für dich“ oder belasse es bei „Nur manuell“. Ein Zeitplan braucht den Hintergrund-Worker oder den Wartungs-Cron.",
         "step4": "Optional: Öffne die „Experteneinstellungen“, um Historien-Limits, Artikel- und Auswahl-Grenzen sowie den Leitprompt anzupassen.",
@@ -665,10 +665,10 @@
       },
       "setUp": "KI einrichten",
       "notice": {
-        "modelless": "Deine KI-Verbindung {{name}} hat noch kein Modell.",
+        "modelless": "{{provider}} ist verbunden, aber es ist noch kein Modell gewählt.",
         "modellessAction": "Modell wählen",
-        "inactive": "Keine deiner KI-Verbindungen ist aktiv.",
-        "inactiveAction": "Eine wählen"
+        "inactive": "Kein KI-Modell ist in Verwendung.",
+        "inactiveAction": "Eines auswählen"
       }
     },
     "social": {
@@ -802,7 +802,7 @@
       "statusFailed": "Der letzte Versuch ist fehlgeschlagen: {{error}}",
       "statusUnreadable": "Der Status des Laufs konnte nicht gelesen werden. „Jetzt erstellen“ prüft ihn erneut.",
       "generateNow": "Jetzt erstellen",
-      "chooseConnection": "Keine Verbindung kann dein Profil erstellen. Wähle unten eine aus oder füge unter KI eine LLM-Verbindung hinzu.",
+      "chooseConnection": "Kein Modell kann dein Profil erstellen. Wähle unten eines aus oder füge unter KI ein LLM hinzu.",
       "schedule": "Neu erstellen",
       "scheduleDesc": "Wie oft ein neues Profil erstellt wird. Ein geplanter Lauf entfällt, solange sich dein Lesen nicht ändert.",
       "scheduleManual": "Nur manuell",
@@ -811,10 +811,10 @@
       "schedule24": "Täglich",
       "schedule48": "Alle 2 Tage",
       "schedule168": "Wöchentlich",
-      "connection": "Verbindung",
-      "connectionDesc": "Die LLM-Verbindung, die dein Profil schreibt.",
-      "connectionActive": "Die aktive Verbindung",
-      "connectionUnusable": "Eine Verbindung, die keine Profile mehr erstellen kann",
+      "connection": "Modell",
+      "connectionDesc": "Das LLM, das dein Profil schreibt.",
+      "connectionActive": "Das Modell in Verwendung",
+      "connectionUnusable": "Ein Modell, das keine Profile mehr erstellen kann",
       "keptCap": "Aufbewahrte in der Historie",
       "viewedCap": "Angesehene in der Historie",
       "save": "Speichern",
@@ -827,10 +827,10 @@
       "caption": "Wie dein LLM bei „Im Trend“ hilft.",
       "titles": "Titel und Zusammenfassungen",
       "titlesDesc": "Dein LLM schreibt für jede Story in „Im Trend“ eine eigene Schlagzeile und eine kurze Zusammenfassung. Ohne es zeigt jede Story ihre repräsentativste Schlagzeile und keine Zusammenfassung.",
-      "connection": "Verbindung",
-      "connectionDesc": "Die LLM-Verbindung, die Titel und Zusammenfassungen schreibt.",
-      "connectionActive": "Die aktive Verbindung",
-      "connectionUnusable": "Eine Verbindung, die keinen Text mehr schreiben kann",
+      "connection": "Modell",
+      "connectionDesc": "Das LLM, das Titel und Zusammenfassungen schreibt.",
+      "connectionActive": "Das Modell in Verwendung",
+      "connectionUnusable": "Ein Modell, das keinen Text mehr schreiben kann",
       "saved": "Story-Einstellungen gespeichert"
     },
     "summaries": {
@@ -838,11 +838,11 @@
       "caption": "Kurze Zusammenfassungen der Artikel, die du liest, geschrieben von deinem LLM.",
       "enabled": "KI-Zusammenfassungen",
       "enabledDesc": "Zeigt bei Artikeln einen Link „Zusammenfassung“. Jeder Artikel wird einmal zusammengefasst, sobald du zum ersten Mal danach fragst, und die Zusammenfassung bleibt gespeichert.",
-      "needsConnection": "Artikelzusammenfassungen brauchen eine KI-Verbindung mit gewähltem Modell.",
-      "connection": "Verbindung",
-      "connectionDesc": "Die LLM-Verbindung, die Zusammenfassungen schreibt.",
-      "connectionActive": "Die aktive Verbindung",
-      "connectionUnusable": "Eine Verbindung, die keinen Text mehr schreiben kann",
+      "needsConnection": "Artikelzusammenfassungen brauchen ein KI-Modell.",
+      "connection": "Modell",
+      "connectionDesc": "Das LLM, das Zusammenfassungen schreibt.",
+      "connectionActive": "Das Modell in Verwendung",
+      "connectionUnusable": "Ein Modell, das keinen Text mehr schreiben kann",
       "saved": "Einstellungen für Zusammenfassungen gespeichert"
     },
     "statistics": {
@@ -2469,8 +2469,8 @@
       "failed": "Die Zusammenfassung konnte nicht geschrieben werden.",
       "retry": "Erneut versuchen",
       "problem": {
-        "summaries_unavailable": "Zusammenfassungen sind ausgeschaltet, oder keine Verbindung kann sie schreiben.",
-        "summary_connection_rejected": "Die gewählte Verbindung kann keine Zusammenfassungen mehr schreiben. Wähle eine andere unter Einstellungen → Artikelzusammenfassungen.",
+        "summaries_unavailable": "Zusammenfassungen sind ausgeschaltet, oder kein Modell kann sie schreiben.",
+        "summary_connection_rejected": "Das gewählte Modell kann keine Zusammenfassungen mehr schreiben. Wähle ein anderes unter Einstellungen → Artikelzusammenfassungen.",
         "summary_in_progress": "Diese Zusammenfassung wird schon geschrieben. Versuch es gleich noch einmal.",
         "summary_source_too_short": "Der Artikel ist zu kurz für eine Zusammenfassung.",
         "summary_empty": "Das Modell hat keine Zusammenfassung geschrieben.",
@@ -2479,7 +2479,7 @@
         "ai_provider_busy": "Der KI-Anbieter ist ausgelastet. Versuch es gleich noch einmal.",
         "ai_provider_rejected": "Der KI-Anbieter war nicht erreichbar oder hat die Anfrage abgelehnt.",
         "ai_provider_runaway": "Das Modell hat nicht aufgehört zu schreiben.",
-        "ai_key_unreadable": "Der API-Schlüssel der Verbindung kann nicht mehr gelesen werden. Gib ihn in den KI-Einstellungen neu ein."
+        "ai_key_unreadable": "Der API-Schlüssel des Anbieters kann nicht mehr gelesen werden. Verbinde ihn in den KI-Einstellungen erneut."
       }
     }
   },

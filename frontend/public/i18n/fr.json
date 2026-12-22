@@ -357,10 +357,10 @@
     },
     "forYou": {
       "title": "Pour vous",
-      "needsConnection": "Pour vous a besoin d'une connexion IA avec un modèle choisi.",
+      "needsConnection": "Pour vous a besoin d'un modèle d'IA.",
       "guide": {
         "title": "Configurer les recommandations",
-        "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que la connexion IA active est prête et qu'un modèle est choisi.",
+        "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que l'IA est activée.",
         "step2": "Choisissez un modèle performant sur la page IA avec « Changer de modèle ». qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix.",
         "step3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
         "step4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
@@ -665,10 +665,10 @@
       },
       "setUp": "Configurer l'IA",
       "notice": {
-        "modelless": "Votre connexion IA {{name}} n'a pas encore de modèle.",
+        "modelless": "{{provider}} est connecté, mais aucun modèle n'est choisi.",
         "modellessAction": "Choisir un modèle",
-        "inactive": "Aucune de vos connexions IA n'est active.",
-        "inactiveAction": "En choisir une"
+        "inactive": "Aucun modèle d'IA n'est utilisé.",
+        "inactiveAction": "En sélectionner un"
       }
     },
     "social": {
@@ -802,7 +802,7 @@
       "statusFailed": "La dernière tentative a échoué : {{error}}",
       "statusUnreadable": "Le statut du cycle n'a pas pu être lu. « Générer maintenant » le vérifie à nouveau.",
       "generateNow": "Générer maintenant",
-      "chooseConnection": "Aucune connexion ne peut construire votre profil. Choisissez-en une ci-dessous, ou ajoutez une connexion LLM sous IA.",
+      "chooseConnection": "Aucun modèle ne peut construire votre profil. Choisissez-en un ci-dessous, ou ajoutez un LLM sous IA.",
       "schedule": "Régénérer",
       "scheduleDesc": "La fréquence de construction d'un nouveau profil. Un cycle planifié est ignoré tant que vos lectures n'ont pas changé.",
       "scheduleManual": "Manuellement uniquement",
@@ -811,10 +811,10 @@
       "schedule24": "Tous les jours",
       "schedule48": "Tous les 2 jours",
       "schedule168": "Toutes les semaines",
-      "connection": "Connexion",
-      "connectionDesc": "La connexion LLM qui rédige votre profil.",
-      "connectionActive": "La connexion active",
-      "connectionUnusable": "Une connexion qui ne peut plus construire de profils",
+      "connection": "Modèle",
+      "connectionDesc": "Le LLM qui rédige votre profil.",
+      "connectionActive": "Le modèle utilisé",
+      "connectionUnusable": "Un modèle qui ne peut plus construire de profils",
       "keptCap": "Mis de côté dans l'historique",
       "viewedCap": "Consultés dans l'historique",
       "save": "Enregistrer",
@@ -827,10 +827,10 @@
       "caption": "Comment votre LLM contribue à Tendances.",
       "titles": "Titres et résumés",
       "titlesDesc": "Votre LLM rédige un titre et un court résumé pour chaque sujet de Tendances. Sans lui, chaque sujet affiche son titre le plus représentatif, sans résumé.",
-      "connection": "Connexion",
-      "connectionDesc": "La connexion LLM qui rédige les titres et les résumés.",
-      "connectionActive": "La connexion active",
-      "connectionUnusable": "Une connexion qui ne peut plus rédiger de texte",
+      "connection": "Modèle",
+      "connectionDesc": "Le LLM qui rédige les titres et les résumés.",
+      "connectionActive": "Le modèle utilisé",
+      "connectionUnusable": "Un modèle qui ne peut plus rédiger de texte",
       "saved": "Réglages des sujets enregistrés"
     },
     "summaries": {
@@ -838,11 +838,11 @@
       "caption": "De courts résumés des articles que vous lisez, rédigés par votre LLM.",
       "enabled": "Résumés par IA",
       "enabledDesc": "Ajoute un lien « Résumé » aux articles. Chaque article est résumé une seule fois, à votre première demande, et le résumé est conservé.",
-      "needsConnection": "Les résumés d’articles ont besoin d’une connexion IA avec un modèle choisi.",
-      "connection": "Connexion",
-      "connectionDesc": "La connexion LLM qui rédige les résumés.",
-      "connectionActive": "La connexion active",
-      "connectionUnusable": "Une connexion qui ne peut plus rédiger de texte",
+      "needsConnection": "Les résumés d’articles ont besoin d’un modèle d’IA.",
+      "connection": "Modèle",
+      "connectionDesc": "Le LLM qui rédige les résumés.",
+      "connectionActive": "Le modèle utilisé",
+      "connectionUnusable": "Un modèle qui ne peut plus rédiger de texte",
       "saved": "Paramètres des résumés enregistrés"
     },
     "statistics": {
@@ -2469,8 +2469,8 @@
       "failed": "Le résumé n’a pas pu être rédigé.",
       "retry": "Réessayer",
       "problem": {
-        "summaries_unavailable": "Les résumés sont désactivés, ou aucune connexion ne peut les rédiger.",
-        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans Paramètres → Résumés d’articles.",
+        "summaries_unavailable": "Les résumés sont désactivés, ou aucun modèle ne peut les rédiger.",
+        "summary_connection_rejected": "Le modèle choisi ne peut plus rédiger de résumés. Choisissez-en un autre dans Paramètres → Résumés d’articles.",
         "summary_in_progress": "Ce résumé est déjà en cours de rédaction. Réessayez dans un instant.",
         "summary_source_too_short": "L’article est trop court pour être résumé.",
         "summary_empty": "Le modèle n’a rédigé aucun résumé.",
@@ -2479,7 +2479,7 @@
         "ai_provider_busy": "Le fournisseur d’IA est surchargé. Réessayez dans un instant.",
         "ai_provider_rejected": "Le fournisseur d’IA est injoignable ou a refusé la requête.",
         "ai_provider_runaway": "Le modèle ne s’est pas arrêté d’écrire.",
-        "ai_key_unreadable": "La clé API de la connexion ne peut plus être lue. Saisissez-la à nouveau dans les paramètres IA."
+        "ai_key_unreadable": "La clé d’API du fournisseur ne peut plus être lue. Connectez-le à nouveau dans les paramètres IA."
       }
     }
   },
