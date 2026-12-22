@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds video to your Bluesky and Mastodon posts, and full-image cards to the magazine view.
+
+**Video in your posts.** Attach, drop or paste one MP4, MOV or WebM video of up to 60 MB into a new post, reply or quote. Unlike with images, location data in the file is not removed. If you run your own reverse proxy, raise its upload limit to 64 MB and its timeout to 240 seconds.
+
+**Full-image magazine cards.** Articles with a large photo can now fill the whole card, with the headline over the picture. Links shared in social posts can get the same look, and large lead articles come up more often.
+
+**One backup restore at a time.** A running restore shows its progress on every page, and leaving the backup page no longer lets you start a second one.
+
 ## [v1.15.1] - 2026-12-21
 
 ### Highlights
