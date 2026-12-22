@@ -257,8 +257,6 @@ describe('ComposerAttachments', () => {
       height: 1080,
       animated: false,
       preview: null,
-      durationMs: 42_000,
-      sizeBytes: 20_000_000,
     };
     const answered = new HttpResponse({ status: 201, body: stagedVideo });
     const progress = (loaded: number) => ({ type: HttpEventType.UploadProgress, loaded });

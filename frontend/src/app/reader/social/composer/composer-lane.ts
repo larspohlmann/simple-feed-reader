@@ -187,10 +187,11 @@ export class ComposerLane {
   }
 
   private failSend(error: HttpErrorResponse, startedOnline: boolean): void {
-    if (parseProblem(error).type === STAGED_MEDIA_NOT_FOUND) {
+    const problem = parseProblem(error);
+    if (problem.type === STAGED_MEDIA_NOT_FOUND) {
       this.attachments.markMissing(this.attachments.references().map(({ id }) => id));
     }
-    this.sendFailure.set(this.sendFailureMessage(parseProblem(error), startedOnline));
+    this.sendFailure.set(this.sendFailureMessage(problem, startedOnline));
   }
 
   private adopt(context: ComposerContextDto): void {

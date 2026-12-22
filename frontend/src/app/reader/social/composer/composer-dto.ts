@@ -68,9 +68,6 @@ export interface StagedMediaDto {
   height: number | null;
   animated: boolean;
   preview: string | null;
-  /** A video's answer only. */
-  durationMs?: number | null;
-  sizeBytes?: number;
 }
 
 export interface MediaReferenceDto {
