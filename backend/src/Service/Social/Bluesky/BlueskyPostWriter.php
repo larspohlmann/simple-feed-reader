@@ -147,7 +147,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
     private function buildEmbedField(SocialAccount $account, PublicationModel $publication): array
     {
         $embed = $publication->embed;
-        $media = $this->findMediaEmbed($account, $publication);
+        $media = $this->prepareMediaEmbed($account, $publication);
         if (null !== $media) {
             return ['embed' => $embed instanceof QuotedPostEmbedModel
                 ? self::buildQuoteWithMedia($embed, $media)
@@ -161,8 +161,8 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         };
     }
 
-    /** @return array<string, mixed>|null the embed for the publication's files, which this uploads */
-    private function findMediaEmbed(SocialAccount $account, PublicationModel $publication): ?array
+    /** @return array<string, mixed>|null the embed for the publication's files */
+    private function prepareMediaEmbed(SocialAccount $account, PublicationModel $publication): ?array
     {
         if (null !== $publication->video) {
             return $this->buildVideoEmbed($account, $publication->video);

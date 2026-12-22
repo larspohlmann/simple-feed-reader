@@ -406,6 +406,31 @@ final class BlueskyVideoUploadsTest extends TestCase
         }
     }
 
+    public function testAChangedDescriptionDoesNotUploadTheVideoAgain(): void
+    {
+        $http = $this->videoService([self::completed()]);
+        $uploads = $this->uploads($http);
+        $video = $this->stagedVideo('film');
+
+        $uploads->uploadVideo(self::account(), new VideoAttachmentModel($video, 'A film'));
+        $blob = $uploads->uploadVideo(self::account(), new VideoAttachmentModel($video, 'A better word'));
+
+        self::assertSame(self::BLOB, $blob);
+        self::assertSame(1, $this->countRequests($http, self::START));
+    }
+
+    public function testEveryByteIsSentWhateverPartCountBlueskyNames(): void
+    {
+        $http = $this->videoService(
+            [self::completed()],
+            self::json(['jobId' => 'job-1', 'partSizeBytes' => 4, 'partCount' => 1]),
+        );
+
+        $this->uploads($http)->uploadVideo(self::account(), $this->film('filmfilm!'));
+
+        self::assertSame(['film', 'film', '!'], self::partsSent($http));
+    }
+
     public function testAVideoOfUnknownSizeStatesNone(): void
     {
         $http = $this->videoService([self::completed()]);

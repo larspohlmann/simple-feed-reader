@@ -76,7 +76,7 @@ final readonly class BlueskyVideoUploads
      */
     public function uploadVideo(SocialAccount $account, VideoAttachmentModel $video): array
     {
-        return $this->upload($account, new FileVideoSource($video));
+        return $this->upload($account, new FileVideoSource($video->video));
     }
 
     /** @return array<mixed> */
@@ -138,10 +138,8 @@ final readonly class BlueskyVideoUploads
         ]));
         $job = self::requireAccepted($start);
         $jobId = self::requireJobId($job->string('jobId'));
-        $namedCount = $job->int('partCount');
-        $splitInto = max(1, $namedCount ?? (int) ceil($sizeBytes / self::UNNAMED_PART_BYTES));
-        $partSize = max(1, $job->int('partSizeBytes') ?? (int) ceil($sizeBytes / $splitInto));
-        $partCount = $namedCount ?? (int) ceil($sizeBytes / $partSize);
+        $partSize = self::computePartSize($job, $sizeBytes);
+        $partCount = (int) ceil($sizeBytes / $partSize);
         for ($part = 1; $part <= $partCount; ++$part) {
             $url = sprintf('%suploadPart?jobId=%s&partNumber=%d', self::VIDEO_XRPC, rawurlencode($jobId), $part);
             self::requireAccepted($this->askVideoService($token, ApiRequestModel::postBytes(
@@ -152,6 +150,14 @@ final readonly class BlueskyVideoUploads
         }
 
         return $this->finishUpload($token, $jobId);
+    }
+
+    /** Bluesky's part size where it names one; otherwise the file split by its part count, or into bounded parts. */
+    private static function computePartSize(JsonNodeModel $job, int $sizeBytes): int
+    {
+        $splitInto = max(1, $job->int('partCount') ?? (int) ceil($sizeBytes / self::UNNAMED_PART_BYTES));
+
+        return max(1, $job->int('partSizeBytes') ?? (int) ceil($sizeBytes / $splitInto));
     }
 
     private function finishUpload(string $token, string $jobId): string

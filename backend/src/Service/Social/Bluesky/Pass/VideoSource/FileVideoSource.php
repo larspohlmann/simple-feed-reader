@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Bluesky\Pass\VideoSource;
 
-use App\Service\Social\Publishing\Model\VideoAttachmentModel;
+use App\Service\Social\Media\Model\StagedVideoModel;
 use Symfony\Component\Filesystem\Exception\IOException;
 
 /** A staged video, never read whole: only the part asked for is in memory. */
 final readonly class FileVideoSource implements VideoSourceInterface
 {
-    public function __construct(private VideoAttachmentModel $attachment)
+    public function __construct(private StagedVideoModel $video)
     {
     }
 
     public function uploadKey(): string
     {
-        return $this->attachment->uploadKey();
+        return $this->video->id;
     }
 
     public function name(): string
@@ -27,27 +27,27 @@ final readonly class FileVideoSource implements VideoSourceInterface
             default => 'mp4',
         };
 
-        return $this->attachment->video->id . '.' . $extension;
+        return $this->video->id . '.' . $extension;
     }
 
     public function mimeType(): string
     {
-        return $this->attachment->video->mimeType;
+        return $this->video->mimeType;
     }
 
     public function sizeBytes(): int
     {
-        return $this->attachment->video->sizeBytes;
+        return $this->video->sizeBytes;
     }
 
     public function dimensions(): ?array
     {
-        return $this->attachment->video->facts->dimensions();
+        return $this->video->facts->dimensions();
     }
 
     public function readPart(int $offset, int $length): string
     {
-        $path = $this->attachment->video->path;
+        $path = $this->video->path;
         $expected = max(0, min($length, $this->sizeBytes() - $offset));
         $part = is_readable($path) ? file_get_contents($path, offset: $offset, length: $expected) : false;
         if (false === $part || \strlen($part) !== $expected) {
