@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http;
 
-use App\Enum\SocialNetwork;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 
 /**
@@ -63,28 +62,8 @@ final class SubscriptionCountsJson
             'likedCount' => $tallies->flagCounts['liked'],
             'viewedCount' => $tallies->flagCounts['viewed'],
             'unreadTotals' => UnreadTotalsJson::from($tallies->unreadTotals),
-            'notifications' => self::notificationCounts($tallies->notificationsUnseen),
-            'yourStream' => [
-                'available' => $tallies->yourStream->available,
-                'unreadCount' => $tallies->yourStream->unreadCount,
-                'entryCount' => $tallies->yourStream->entryCount,
-            ],
+            'notifications' => NotificationCountsJson::from($tallies->notificationsUnseen)['networks'],
+            'yourStream' => YourStreamTallyJson::from($tallies->yourStream),
         ];
-    }
-
-    /**
-     * @param array<string, int> $unseenByNetwork
-     * @return list<array{network: string, unseenCount: int}>
-     */
-    private static function notificationCounts(array $unseenByNetwork): array
-    {
-        $counts = [];
-        foreach (SocialNetwork::cases() as $network) {
-            if (isset($unseenByNetwork[$network->value])) {
-                $counts[] = ['network' => $network->value, 'unseenCount' => $unseenByNetwork[$network->value]];
-            }
-        }
-
-        return $counts;
     }
 }
