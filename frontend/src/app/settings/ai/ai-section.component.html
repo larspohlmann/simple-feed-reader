@@ -45,13 +45,10 @@
                   </div>
 
                   <div class="config-body">
-                    @if (config.apiKeyHint) {
-                      <span class="hint">{{
-                        'settings.ai.storedKey' | transloco: { hint: config.apiKeyHint }
-                      }}</span>
-                    } @else {
-                      <span class="hint">{{ 'settings.ai.noStoredKey' | transloco }}</span>
-                    }
+                    <span class="hint">{{
+                      (config.apiKeyHint ? 'settings.ai.storedKey' : 'settings.ai.noStoredKey')
+                        | transloco: { hint: config.apiKeyHint }
+                    }}</span>
 
                     @if (renamingId() === config.id) {
                       <app-field [label]="'settings.ai.configs.namePlaceholder' | transloco">
@@ -76,7 +73,9 @@
                         </app-button>
                       </div>
                     } @else if (!config.model) {
-                      <p class="finish-setup">{{ 'settings.ai.configs.finishSetup' | transloco }}</p>
+                      <p class="finish-setup">
+                        {{ 'settings.ai.configs.finishSetup' | transloco }}
+                      </p>
                     } @else {
                       @if (offersAnyToggle(config)) {
                         <div class="reasoning-toggle">
@@ -227,7 +226,7 @@
                         @if (config.model) {
                           <app-button
                             class="activate"
-                            [disabled]="config.active || !config.ready || ai.busy()"
+                            [disabled]="config.active || ai.busy()"
                             (click)="ai.activate(config.id)"
                           >
                             {{ 'settings.ai.configs.activate' | transloco }}

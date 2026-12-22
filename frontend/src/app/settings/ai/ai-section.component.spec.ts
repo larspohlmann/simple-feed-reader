@@ -348,7 +348,10 @@ describe('AiSectionComponent', () => {
 
   it('renders the noStoredKey sentence for an empty hint, and the storedKey sentence otherwise', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 1, apiKeyHint: '' }), usableConfig({ id: 2, apiKeyHint: '1234' })]);
+    ai.configs.set([
+      usableConfig({ id: 1, apiKeyHint: '' }),
+      usableConfig({ id: 2, apiKeyHint: '1234' }),
+    ]);
     fixture.detectChanges();
     expandRow(fixture, 0);
     expandRow(fixture, 1);
@@ -935,10 +938,7 @@ describe('AiSectionComponent', () => {
 
   it('disables activation for a row that is already active, or while busy', () => {
     const fixture = mount();
-    ai.configs.set([
-      usableConfig({ id: 1, active: true }),
-      usableConfig({ id: 2 }),
-    ]);
+    ai.configs.set([usableConfig({ id: 1, active: true }), usableConfig({ id: 2 })]);
     ai.busy.set(true);
     // A ready active connection folds the provider group to its summary, so the
     // per-connection rows only exist once the manager is opened (#541).
@@ -1144,7 +1144,10 @@ describe('AiSectionComponent', () => {
 
   it('carries the label and active badge on the collapsed summary', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 1, name: 'My provider', active: true, ready: false }), usableConfig({ id: 2 })]);
+    ai.configs.set([
+      usableConfig({ id: 1, name: 'My provider', active: true, ready: false }),
+      usableConfig({ id: 2 }),
+    ]);
     fixture.detectChanges();
 
     const activeSummary = row(fixture, 0).querySelector('summary') as HTMLElement;
