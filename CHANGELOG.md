@@ -10,6 +10,20 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.15.3] - 2026-12-22
+
+## What's Changed
+* fix(#3174): make the overlay of full-image magazine cards pure black by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3175
+* feat(#3176): guided AI setup with providers, models and one-click switching by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3177
+* fix(#3178): keep a configuration without a model unseen beside a model by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3179
+* fix(#3180): make the overlay of full-image magazine cards a neutral near-black by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3181
+* fix(#3182): soften the text on full-image magazine cards by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3183
+* fix(#3184): give full-image magazine cards the theme's text colour by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3185
+* fix(#3186): give card text the page background colour in light mode by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3187
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.15.2...v1.15.3
+
 ## [v1.15.2] - 2026-12-22
 
 ### Highlights
