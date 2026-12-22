@@ -19,6 +19,7 @@ use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\VideoAttachmentModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnavailableException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Filesystem\Exception\IOException;
@@ -97,7 +98,9 @@ final readonly class BlueskyVideoUploads
         $job = $this->uploads->ensureUploaded(
             $account,
             $jobKey,
-            fn (): array => ['jobId' => $this->sendInParts($token, $source)],
+            fn (): array => ['jobId' => SocialNetworkUnavailableException::whileUploading(
+                fn (): string => $this->sendInParts($token, $source),
+            )],
             self::KEEP_SECONDS,
         );
 

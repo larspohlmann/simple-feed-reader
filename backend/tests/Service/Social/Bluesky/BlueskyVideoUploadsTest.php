@@ -15,6 +15,7 @@ use App\Service\Social\Media\Model\StagedVideoModel;
 use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\VideoAttachmentModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnavailableException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\RoutedHttpClient;
@@ -368,13 +369,41 @@ final class BlueskyVideoUploadsTest extends TestCase
         try {
             $uploads->uploadVideo(self::account(), $film);
             self::fail('The second part must fail.');
-        } catch (SocialNetworkUnreachableException) {
+        } catch (SocialNetworkUnavailableException) {
             self::assertSame(1, $this->countRequests($http, self::START));
         }
 
         self::assertSame(self::BLOB, $uploads->uploadVideo(self::account(), $film));
         self::assertSame(2, $this->countRequests($http, self::START));
         self::assertSame(['film', 'film', 'film', 'film'], self::partsSent($http));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function uploadStepsThatMayGoUnanswered(): iterable
+    {
+        foreach (['startUpload', 'uploadPart', 'finishUpload'] as $step) {
+            yield $step . ': 502' => [$step, '502'];
+            yield $step . ': timeout' => [$step, 'timeout'];
+        }
+    }
+
+    #[DataProvider('uploadStepsThatMayGoUnanswered')]
+    public function testAFailedUploadStepSaysNothingWasSent(string $failingStep, string $failure): void
+    {
+        $uploads = $this->uploads($this->videoServiceFailingAt($failingStep, $failure));
+
+        $sends = [
+            fn (): array => $uploads->uploadVideo(self::account(), $this->film('film')),
+            static fn (): array => $uploads->uploadGif(self::account(), self::gif('GIF89a')),
+        ];
+        foreach ($sends as $upload) {
+            try {
+                $upload();
+                self::fail('The upload must fail.');
+            } catch (SocialNetworkUnreachableException $exception) {
+                self::assertSame(SocialNetworkUnavailableException::class, $exception::class);
+            }
+        }
     }
 
     public function testAVideoOfUnknownSizeStatesNone(): void
@@ -496,6 +525,31 @@ final class BlueskyVideoUploadsTest extends TestCase
                 };
             },
         );
+    }
+
+    private function videoServiceFailingAt(string $failingStep, string $failure): RoutedHttpClient
+    {
+        return RoutedHttpClient::answering(
+            static function (string $method, string $url) use ($failingStep, $failure): MockResponse {
+                return match (true) {
+                    str_ends_with($url, 'createSession') => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+                    str_contains($url, 'getServiceAuth') => self::json(['token' => 'service-token']),
+                    str_contains($url, $failingStep) => self::failedAnswer($failure),
+                    str_ends_with($url, 'startUpload') => self::json(['jobId' => 'job-1']),
+                    str_contains($url, 'uploadPart') => self::json([]),
+                    default => self::fail('Unrouted request: ' . $method . ' ' . $url),
+                };
+            },
+        );
+    }
+
+    private static function failedAnswer(string $failure): MockResponse
+    {
+        return 'timeout' === $failure
+            ? new MockResponse((static function (): \Generator {
+                yield '';
+            })())
+            : new MockResponse('{}', ['http_code' => Response::HTTP_BAD_GATEWAY]);
     }
 
     private function uploads(RoutedHttpClient $http): BlueskyVideoUploads
