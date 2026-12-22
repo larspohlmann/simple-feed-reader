@@ -11,20 +11,27 @@ use App\Service\Social\Bluesky\Exception\BlueskyVideoRefusedException;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Media\Model\StagedVideoModel;
+use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialApiWiring;
+use App\Tests\Support\StagesVideoFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 final class BlueskyVideoUploadsTest extends TestCase
 {
     use AssignsEntityIds;
+    use StagesVideoFiles;
 
     private const string SERVICE_AUTH = 'GET https://pds.example.test/xrpc/com.atproto.server.getServiceAuth'
         . '?aud=did:web:pds.example.test&lxm=com.atproto.repo.uploadBlob&exp=1797769800';
@@ -288,6 +295,178 @@ final class BlueskyVideoUploadsTest extends TestCase
         self::assertSame(32, $this->countRequests($http, self::STATUS));
     }
 
+    public function testAVideoIsReadPartByPartFromItsFile(): void
+    {
+        $bytes = self::filmBytes(25_000_000);
+        $http = $this->videoService(
+            [self::completed()],
+            self::json(['jobId' => 'job-1', 'partSizeBytes' => 10_000_000, 'partCount' => 3]),
+        );
+
+        $blob = $this->uploads($http)->uploadVideo(self::account(), $this->film($bytes));
+
+        self::assertSame(self::BLOB, $blob);
+        self::assertSame([
+            'sizeBytes' => 25_000_000,
+            'mimeType' => 'video/mp4',
+            'name' => 'clip.mp4',
+            'width' => 640,
+            'height' => 360,
+        ], self::startSent($http));
+        $parts = self::partsSent($http);
+        self::assertSame([10_000_000, 10_000_000, 5_000_000], array_map(\strlen(...), $parts));
+        self::assertSame(hash('sha256', $bytes), hash('sha256', implode('', $parts)));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, list<int>}> */
+    public static function jobsWithoutAPartSize(): iterable
+    {
+        yield 'nothing named' => [['jobId' => 'job-1'], [8_333_334, 8_333_334, 8_333_332]];
+        yield 'only a count' => [['jobId' => 'job-1', 'partCount' => 4], [6_250_000, 6_250_000, 6_250_000, 6_250_000]];
+    }
+
+    /**
+     * @param array<string, mixed> $job
+     * @param list<int>            $sizes
+     */
+    #[DataProvider('jobsWithoutAPartSize')]
+    public function testAVideoWithoutANamedPartSizeIsSentInBoundedParts(array $job, array $sizes): void
+    {
+        $bytes = self::filmBytes(25_000_000);
+        $http = $this->videoService([self::completed()], self::json($job));
+
+        $this->uploads($http)->uploadVideo(self::account(), $this->film($bytes));
+
+        $parts = self::partsSent($http);
+        self::assertSame($sizes, array_map(\strlen(...), $parts));
+        self::assertSame(hash('sha256', $bytes), hash('sha256', implode('', $parts)));
+    }
+
+    public function testAVideoWhosePartFailedStartsOver(): void
+    {
+        $sentParts = 0;
+        $http = RoutedHttpClient::answering(
+            static function (string $method, string $url) use (&$sentParts): MockResponse {
+                return match (true) {
+                    str_ends_with($url, 'createSession') => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+                    str_contains($url, 'getServiceAuth') => self::json(['token' => 'service-token']),
+                    str_ends_with($url, 'startUpload') => self::json(
+                        ['jobId' => 'job-1', 'partSizeBytes' => 4, 'partCount' => 2],
+                    ),
+                    str_contains($url, 'uploadPart') => 2 === ++$sentParts
+                        ? new MockResponse('{}', ['http_code' => Response::HTTP_BAD_GATEWAY])
+                        : self::json([]),
+                    str_ends_with($url, 'finishUpload') => self::json(['completedJobId' => 'job-1']),
+                    str_contains($url, 'getJobStatus') => self::completed(),
+                    default => self::fail('Unrouted request: ' . $method . ' ' . $url),
+                };
+            },
+        );
+        $uploads = $this->uploads($http);
+        $film = $this->film('filmfilm');
+
+        try {
+            $uploads->uploadVideo(self::account(), $film);
+            self::fail('The second part must fail.');
+        } catch (SocialNetworkUnreachableException) {
+            self::assertSame(1, $this->countRequests($http, self::START));
+        }
+
+        self::assertSame(self::BLOB, $uploads->uploadVideo(self::account(), $film));
+        self::assertSame(2, $this->countRequests($http, self::START));
+        self::assertSame(['film', 'film', 'film', 'film'], self::partsSent($http));
+    }
+
+    public function testAVideoOfUnknownSizeStatesNone(): void
+    {
+        $http = $this->videoService([self::completed()]);
+        $film = new VideoAttachmentModel($this->stagedVideo('film', new VideoFactsModel(640, null, null)), '');
+
+        $this->uploads($http)->uploadVideo(self::account(), $film);
+
+        self::assertSame(['sizeBytes' => 4, 'mimeType' => 'video/mp4', 'name' => 'clip.mp4'], self::startSent($http));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function typesAndNames(): iterable
+    {
+        yield 'QuickTime' => ['video/quicktime', 'clip.mov'];
+        yield 'WebM' => ['video/webm', 'clip.webm'];
+    }
+
+    #[DataProvider('typesAndNames')]
+    public function testAVideoIsNamedAfterItsType(string $mimeType, string $name): void
+    {
+        $http = $this->videoService([self::completed()]);
+        $staged = $this->stagedVideo('film');
+        $typed = new StagedVideoModel('clip', 1, $mimeType, $staged->path, 4, $staged->facts);
+
+        $this->uploads($http)->uploadVideo(self::account(), new VideoAttachmentModel($typed, ''));
+
+        self::assertSame($name, self::startSent($http)['name']);
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function unreadableFiles(): iterable
+    {
+        yield 'shorter than staged' => [false];
+        yield 'gone' => [true];
+    }
+
+    #[DataProvider('unreadableFiles')]
+    public function testAPartThatCannotBeReadIsOurOwnFailure(bool $isGone): void
+    {
+        $http = $this->videoService([self::completed()]);
+        $staged = $this->stagedVideo('film');
+        $path = $isGone ? $staged->path . '-gone' : $staged->path;
+        $broken = new StagedVideoModel('clip', 1, 'video/mp4', $path, 8, $staged->facts);
+
+        $this->expectException(IOException::class);
+
+        try {
+            $this->uploads($http)->uploadVideo(self::account(), new VideoAttachmentModel($broken, ''));
+        } finally {
+            self::assertSame(0, $this->countRequests($http, self::FINISH));
+        }
+    }
+
+    public function testAFailedVideoJobDoesNotSpeakOfAGif(): void
+    {
+        $failed = self::json(['jobStatus' => ['jobId' => 'job-1', 'state' => 'JOB_STATE_FAILED']]);
+
+        $this->expectException(BlueskyVideoRefusedException::class);
+        $this->expectExceptionMessage('Bluesky could not process this video.');
+
+        $this->uploads($this->videoService([$failed]))->uploadVideo(self::account(), $this->film('film'));
+    }
+
+    public function testAStillProcessingUploadSpeaksOfAVideo(): void
+    {
+        $this->expectException(MediaStillProcessingException::class);
+        $this->expectExceptionMessage('Bluesky is still processing the video. Try again shortly.');
+
+        $this->uploads($this->videoService([]))->uploadVideo(self::account(), $this->film('film'));
+    }
+
+    public function testAPartMayTakeAMinuteToArrive(): void
+    {
+        $part = self::json([]);
+        $http = RoutedHttpClient::answering(static fn (string $method, string $url): MockResponse => match (true) {
+            str_ends_with($url, 'createSession') => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            str_contains($url, 'getServiceAuth') => self::json(['token' => 'service-token']),
+            str_ends_with($url, 'startUpload') => self::json(['jobId' => 'job-1']),
+            str_contains($url, 'uploadPart') => $part,
+            str_ends_with($url, 'finishUpload') => self::json([]),
+            str_contains($url, 'getJobStatus') => self::completed(),
+            default => self::fail('Unrouted request: ' . $method . ' ' . $url),
+        });
+
+        $this->uploads($http)->uploadVideo(self::account(), $this->film('film'));
+
+        $options = $part->getRequestOptions();
+        self::assertSame([60.0, 60.0], [$options['timeout'], $options['max_duration']]);
+    }
+
     /**
      * @param list<MockResponse> $statuses answered in turn to getJobStatus
      * @param MockResponse|null $start answer to startUpload; a two-part job when null
@@ -345,6 +524,41 @@ final class BlueskyVideoUploadsTest extends TestCase
     private static function json(array $body): MockResponse
     {
         return new MockResponse(json_encode($body, \JSON_THROW_ON_ERROR));
+    }
+
+    private function film(string $bytes): VideoAttachmentModel
+    {
+        return new VideoAttachmentModel($this->stagedVideo($bytes), 'A film');
+    }
+
+    /** Bytes that differ from part to part, so a part read at the wrong offset shows. */
+    private static function filmBytes(int $length): string
+    {
+        return substr(str_repeat(implode('', range('a', 'w')), intdiv($length, 23) + 1), 0, $length);
+    }
+
+    /** @return array<mixed> */
+    private static function startSent(RoutedHttpClient $http): array
+    {
+        foreach ($http->requests as $request) {
+            if (str_ends_with($request['url'], 'startUpload')) {
+                $start = json_decode($request['body'], true);
+                self::assertIsArray($start);
+
+                return $start;
+            }
+        }
+
+        self::fail('No upload was started.');
+    }
+
+    /** @return list<string> */
+    private static function partsSent(RoutedHttpClient $http): array
+    {
+        return array_column(array_values(array_filter(
+            $http->requests,
+            static fn (array $request): bool => str_contains($request['url'], 'uploadPart'),
+        )), 'body');
     }
 
     private static function account(): SocialAccount

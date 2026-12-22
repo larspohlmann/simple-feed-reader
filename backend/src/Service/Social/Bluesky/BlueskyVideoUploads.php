@@ -10,15 +10,20 @@ use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Social\Bluesky\Exception\BlueskyVideoLimitReachedException;
 use App\Service\Social\Bluesky\Exception\BlueskyVideoRefusedException;
+use App\Service\Social\Bluesky\Pass\VideoSource\FileVideoSource;
+use App\Service\Social\Bluesky\Pass\VideoSource\GifSource;
+use App\Service\Social\Bluesky\Pass\VideoSource\VideoSourceInterface;
 use App\Service\Social\Bluesky\Support\BlueskyBlob;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
 use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
+use App\Service\Social\Publishing\Model\VideoAttachmentModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Filesystem\Exception\IOException;
 
-/** Uploads an animated GIF to Bluesky's video service, which turns it into the video blob a post embeds. */
+/** Uploads a video or an animated GIF to Bluesky's video service, which turns it into the blob a post embeds. */
 final readonly class BlueskyVideoUploads
 {
     private const string VIDEO_XRPC = 'https://video.bsky.app/xrpc/app.bsky.video.';
@@ -26,7 +31,8 @@ final readonly class BlueskyVideoUploads
     private const string UPLOAD_BLOB_METHOD = 'com.atproto.repo.uploadBlob';
     private const int SERVICE_TOKEN_SECONDS = 1800;
     private const int KEEP_SECONDS = 1800;
-    private const float PART_TIMEOUT_SECONDS = 30.0;
+    private const float PART_TRANSFER_SECONDS = 60.0;
+    private const int UNNAMED_PART_BYTES = 10_000_000;
     private const string JOB_FAILED = 'JOB_STATE_FAILED';
     private const array LIMIT_ERRORS = ['DailyLimitExceeded', 'TooManyOpenUploads'];
     private const array REFUSAL_ERRORS = [
@@ -56,28 +62,47 @@ final readonly class BlueskyVideoUploads
      */
     public function uploadGif(SocialAccount $account, MediaAttachmentModel $gif): array
     {
+        return $this->upload($account, new GifSource($gif));
+    }
+
+    /**
+     * @return array<mixed> the blob to embed
+     *
+     * @throws BlueskyVideoLimitReachedException
+     * @throws BlueskyVideoRefusedException
+     * @throws MediaStillProcessingException when the job is not done after 30 seconds; a retry resumes it
+     * @throws IOException when the staged file cannot be read
+     */
+    public function uploadVideo(SocialAccount $account, VideoAttachmentModel $video): array
+    {
+        return $this->upload($account, new FileVideoSource($video));
+    }
+
+    /** @return array<mixed> */
+    private function upload(SocialAccount $account, VideoSourceInterface $source): array
+    {
         return $this->uploads->ensureUploaded(
             $account,
-            $gif->uploadKey(),
-            fn (): array => $this->awaitBlob($account, $gif),
+            $source->uploadKey(),
+            fn (): array => $this->awaitBlob($account, $source),
             self::KEEP_SECONDS,
         );
     }
 
     /** @return array<string, mixed> */
-    private function awaitBlob(SocialAccount $account, MediaAttachmentModel $gif): array
+    private function awaitBlob(SocialAccount $account, VideoSourceInterface $source): array
     {
         $token = $this->fetchServiceToken($account);
-        $jobKey = $gif->uploadKey() . "\nvideo-job";
+        $jobKey = $source->uploadKey() . "\nvideo-job";
         $job = $this->uploads->ensureUploaded(
             $account,
             $jobKey,
-            fn (): array => ['jobId' => $this->sendGifInParts($token, $gif)],
+            fn (): array => ['jobId' => $this->sendInParts($token, $source)],
             self::KEEP_SECONDS,
         );
 
         try {
-            return $this->pollBlob($token, self::requireJobId($job['jobId'] ?? null));
+            return $this->pollBlob($token, self::requireJobId($job['jobId'] ?? null), $source);
         } catch (BlueskyVideoRefusedException $exception) {
             $this->uploads->forget($account, $jobKey);
 
@@ -99,27 +124,28 @@ final readonly class BlueskyVideoUploads
             ?? throw new SocialNetworkUnreachableException('Bluesky gave no token for its video service.');
     }
 
-    private function sendGifInParts(string $token, MediaAttachmentModel $gif): string
+    private function sendInParts(string $token, VideoSourceInterface $source): string
     {
+        $sizeBytes = $source->sizeBytes();
         $start = $this->askVideoService($token, ApiRequestModel::postJson(self::VIDEO_XRPC . 'startUpload', [
-            'sizeBytes' => \strlen($gif->media->bytes),
-            'mimeType' => 'image/gif',
-            'name' => $gif->media->id . '.gif',
-            'width' => $gif->media->width,
-            'height' => $gif->media->height,
+            'sizeBytes' => $sizeBytes,
+            'mimeType' => $source->mimeType(),
+            'name' => $source->name(),
+            ...($source->dimensions() ?? []),
         ]));
         $job = self::requireAccepted($start);
         $jobId = self::requireJobId($job->string('jobId'));
-        $partSize = max(1, $job->int('partSizeBytes') ?? \strlen($gif->media->bytes));
-        $partCount = $job->int('partCount') ?? 1;
+        $namedCount = $job->int('partCount');
+        $splitInto = max(1, $namedCount ?? (int) ceil($sizeBytes / self::UNNAMED_PART_BYTES));
+        $partSize = max(1, $job->int('partSizeBytes') ?? (int) ceil($sizeBytes / $splitInto));
+        $partCount = $namedCount ?? (int) ceil($sizeBytes / $partSize);
         for ($part = 1; $part <= $partCount; ++$part) {
-            $bytes = substr($gif->media->bytes, ($part - 1) * $partSize, $partSize);
             $url = sprintf('%suploadPart?jobId=%s&partNumber=%d', self::VIDEO_XRPC, rawurlencode($jobId), $part);
             self::requireAccepted($this->askVideoService($token, ApiRequestModel::postBytes(
                 $url,
-                $bytes,
+                $source->readPart(($part - 1) * $partSize, $partSize),
                 'application/octet-stream',
-            )->waitingUpTo(self::PART_TIMEOUT_SECONDS)));
+            )->transferringUpTo(self::PART_TRANSFER_SECONDS)));
         }
 
         return $this->finishUpload($token, $jobId);
@@ -141,13 +167,13 @@ final readonly class BlueskyVideoUploads
      * @throws BlueskyVideoRefusedException
      * @throws MediaStillProcessingException
      */
-    private function pollBlob(string $token, string $jobId): array
+    private function pollBlob(string $token, string $jobId, VideoSourceInterface $source): array
     {
         $url = self::VIDEO_XRPC . 'getJobStatus?jobId=' . rawurlencode($jobId);
 
         return $this->wait->awaitResult(
-            fn (): ?array => $this->findFinishedBlob($token, $url),
-            'Bluesky is still processing the animation. Try again shortly.',
+            fn (): ?array => $this->findFinishedBlob($token, $url, $source),
+            'Bluesky is still processing the video. Try again shortly.',
         );
     }
 
@@ -156,7 +182,7 @@ final readonly class BlueskyVideoUploads
      *
      * @throws BlueskyVideoRefusedException
      */
-    private function findFinishedBlob(string $token, string $url): ?array
+    private function findFinishedBlob(string $token, string $url, VideoSourceInterface $source): ?array
     {
         $answer = $this->askVideoService($token, ApiRequestModel::get($url));
         $jobStatus = self::requireAccepted($answer)->node('jobStatus');
@@ -167,11 +193,18 @@ final readonly class BlueskyVideoUploads
         }
         if (self::JOB_FAILED === $jobStatus->string('state') || null !== $jobStatus->string('error')) {
             throw new BlueskyVideoRefusedException(
-                $jobStatus->string('message') ?? 'Bluesky could not make a video of this GIF.',
+                $jobStatus->string('message') ?? self::describeFailedJob($source),
             );
         }
 
         return null;
+    }
+
+    private static function describeFailedJob(VideoSourceInterface $source): string
+    {
+        return 'image/gif' === $source->mimeType()
+            ? 'Bluesky could not make a video of this GIF.'
+            : 'Bluesky could not process this video.';
     }
 
     private function askVideoService(string $token, ApiRequestModel $request): ApiResponseModel

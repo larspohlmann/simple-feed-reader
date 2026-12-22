@@ -37,10 +37,11 @@ final readonly class BlueskyImageEmbeds
         if ($carriesFiles && $publication->embed instanceof LinkEmbedModel) {
             throw new SocialMediaRefusedException('A post that shares a link takes no files.');
         }
+        $limits = BlueskyComposerDefaults::buildMediaLimits();
         if (null !== $publication->video) {
-            throw new SocialMediaRefusedException('A video cannot be sent to Bluesky yet.');
+            $limits->assertAllowsVideo($publication->video);
         }
-        BlueskyComposerDefaults::buildMediaLimits()->assertAllowsMedia($publication->media);
+        $limits->assertAllowsMedia($publication->media);
     }
 
     /**

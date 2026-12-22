@@ -13,4 +13,12 @@ final readonly class VideoFactsModel
         public ?int $durationMs,
     ) {
     }
+
+    /** @return array{width: int, height: int}|null */
+    public function dimensions(): ?array
+    {
+        return null === $this->width || null === $this->height
+            ? null
+            : ['width' => $this->width, 'height' => $this->height];
+    }
 }

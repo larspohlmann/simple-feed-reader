@@ -8,15 +8,21 @@ use App\Entity\User;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
+use App\Service\Social\Media\Model\StagedVideoModel;
+use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Media\StagedMediaStore;
+use App\Service\Social\Media\StagedVideoStore;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\PngImageFactory;
+use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SocialApiWiring;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 final class SocialTextPostControllerTest extends ApiTestCase
 {
@@ -203,6 +209,52 @@ final class SocialTextPostControllerTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
+    public function testAStagedVideoReachesTheBlueskyPostsEmbed(): void
+    {
+        $blob = ['$type' => 'blob', 'ref' => ['$link' => 'bafkrei-film'], 'mimeType' => 'video/mp4'];
+        $json = static fn (array $body): MockResponse => new MockResponse(json_encode($body, \JSON_THROW_ON_ERROR));
+        $client = $this->clientAnsweredBy(
+            ['pds.example.test', 'video.bsky.app'],
+            RoutedHttpClient::answering(static fn (string $method, string $url): MockResponse => match (true) {
+                str_ends_with($url, 'createSession') => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+                str_contains($url, 'getServiceAuth') => $json(['token' => 'service-token']),
+                str_ends_with($url, 'startUpload') => $json(['jobId' => 'job-1']),
+                str_contains($url, 'uploadPart') => $json([]),
+                str_ends_with($url, 'finishUpload') => $json([]),
+                str_contains($url, 'getJobStatus') => $json(['jobStatus' => ['blob' => $blob]]),
+                str_ends_with($url, 'createRecord') => $json(
+                    ['uri' => 'at://did:plc:alice/app.bsky.feed.post/3new', 'cid' => 'bafy-new'],
+                ),
+                default => self::fail('Unrouted request: ' . $method . ' ' . $url),
+            }),
+        );
+        $user = $this->signIn($client, 'text-post-video@example.test');
+        $this->blueskyAccountOf($user);
+        $video = $this->stageVideoFor($client, $user);
+
+        try {
+            $this->send($client, [
+                'network' => 'bluesky',
+                'text' => '',
+                'media' => [['id' => $video->id, 'altText' => 'A film']],
+            ]);
+        } finally {
+            new Filesystem()->remove(\dirname($video->path));
+        }
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $created = json_decode(array_last($this->http->requests)['body'] ?? '', true);
+        self::assertIsArray($created);
+        self::assertIsArray($created['record']);
+        self::assertSame([
+            '$type' => 'app.bsky.embed.video',
+            'video' => $blob,
+            'alt' => 'A film',
+            'aspectRatio' => ['width' => 640, 'height' => 360],
+            'presentation' => 'default',
+        ], $created['record']['embed']);
+    }
+
     public function testABlankPostWithoutMediaIsStillRefused(): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, []);
@@ -321,6 +373,20 @@ final class SocialTextPostControllerTest extends ApiTestCase
         );
 
         return $stagedId;
+    }
+
+    private function stageVideoFor(KernelBrowser $client, User $user): StagedVideoModel
+    {
+        $store = $client->getContainer()->get(StagedVideoStore::class);
+        self::assertInstanceOf(StagedVideoStore::class, $store);
+        $id = Uuid::v7()->toRfc4122();
+        $path = $store->prepareVideoPath($user->requireId(), $id);
+        file_put_contents($path, 'film');
+        $facts = new VideoFactsModel(640, 360, 1500);
+        $video = new StagedVideoModel($id, $user->requireId(), 'video/mp4', $path, 4, $facts);
+        $store->saveVideo($video);
+
+        return $video;
     }
 
     /** @param array<string, mixed> $body */

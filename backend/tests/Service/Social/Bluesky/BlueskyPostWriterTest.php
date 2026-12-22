@@ -17,7 +17,6 @@ use App\Service\Social\Bluesky\BlueskyPostWriter;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
-use App\Service\Social\Media\Model\StagedVideoModel;
 use App\Service\Social\Media\Model\VideoFactsModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
@@ -40,6 +39,7 @@ use App\Service\Social\Social\SharedPageCards;
 use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialApiWiring;
+use App\Tests\Support\StagesVideoFiles;
 use App\Tests\Support\StubFeedFetcher;
 use App\Tests\Support\StubGuardedImageDownloader;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -52,6 +52,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class BlueskyPostWriterTest extends TestCase
 {
+    use StagesVideoFiles;
+
     private const string POST_URI = 'at://did:plc:bob/app.bsky.feed.post/3abc';
     private const string REPLY_URI = 'at://did:plc:alice/app.bsky.feed.post/3rep';
     private const string ROOT_URI = 'at://did:plc:carol/app.bsky.feed.post/3root';
@@ -605,29 +607,117 @@ final class BlueskyPostWriterTest extends TestCase
         self::assertSame([self::SESSION, self::CREATE_RECORD], $http->requestLines());
     }
 
-    #[DataProvider('publicationsAVideoCannotGoOutWith')]
-    public function testAVideoIsRefusedBeforeAnyCall(PublicationModel $publication, string $reason): void
+    public function testAVideoOnALinkPostIsRefused(): void
     {
         $http = new RoutedHttpClient([]);
-        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
+        $link = self::sharing(self::ARTICLE_URL, new PostDraftModel('L'));
 
         $this->expectException(SocialMediaRefusedException::class);
-        $this->expectExceptionMessage($reason);
+        $this->expectExceptionMessage('link takes no files');
+
         try {
             $this->writer($http)->publish(
                 SocialApiWiring::blueskyAccount(),
-                $publication->withVideo(new VideoAttachmentModel($video, '')),
+                $link->withVideo(new VideoAttachmentModel($this->stagedVideo('film'), '')),
             );
         } finally {
             self::assertSame([], $http->requests);
         }
     }
 
-    /** @return iterable<string, array{PublicationModel, string}> */
-    public static function publicationsAVideoCannotGoOutWith(): iterable
+    public function testAVideoOverBlueskysLimitsIsRefusedBeforeAnyCall(): void
     {
-        yield 'a link' => [self::sharing('https://example.test/a', new PostDraftModel('L')), 'link takes no files'];
-        yield 'not sent yet' => [new PublicationModel(new PostDraftModel('V')), 'cannot be sent to Bluesky yet'];
+        $http = new RoutedHttpClient([]);
+        $long = $this->stagedVideo('film', new VideoFactsModel(640, 360, 600_001));
+
+        $this->expectException(SocialMediaRefusedException::class);
+        $this->expectExceptionMessage('too long');
+
+        try {
+            $this->writer($http)->publish(
+                SocialApiWiring::blueskyAccount(),
+                new PublicationModel(new PostDraftModel('V'))->withVideo(new VideoAttachmentModel($long, '')),
+            );
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    public function testAVideoPostEmbedsItsBlob(): void
+    {
+        $http = $this->creatingWithVideo();
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            new PublicationModel(new PostDraftModel('Watch'))->withVideo($this->film()),
+        );
+
+        self::assertSame([
+            '$type' => 'app.bsky.embed.video',
+            'video' => self::VIDEO_BLOB,
+            'alt' => 'A film',
+            'aspectRatio' => ['width' => 640, 'height' => 360],
+            'presentation' => 'default',
+        ], self::recordSent($http)['embed']);
+        self::assertNotContains(self::UPLOAD_BLOB, $http->requestLines());
+    }
+
+    public function testAVideoOfUnknownSizeCarriesNoAspectRatio(): void
+    {
+        $http = $this->creatingWithVideo();
+        $video = $this->stagedVideo('film', new VideoFactsModel(null, 360, null));
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            new PublicationModel(new PostDraftModel('Watch'))->withVideo(new VideoAttachmentModel($video, '')),
+        );
+
+        $embed = self::recordSent($http)['embed'];
+        self::assertIsArray($embed);
+        self::assertSame('app.bsky.embed.video', $embed['$type']);
+        self::assertArrayNotHasKey('aspectRatio', $embed);
+    }
+
+    public function testAReplyCarriesItsVideo(): void
+    {
+        $http = $this->creatingWithVideo();
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::replying(self::post(), new PostDraftModel('See'))->withVideo($this->film()),
+        );
+
+        $record = self::recordSent($http);
+        self::assertIsArray($record['reply']);
+        self::assertIsArray($record['embed']);
+        self::assertSame(self::VIDEO_BLOB, $record['embed']['video']);
+    }
+
+    public function testAQuoteCarriesItsVideoBesideTheRecord(): void
+    {
+        $http = $this->creatingWithVideo();
+        $quoted = SocialPostModel::onBluesky(SocialApiWiring::blueskyAccount(), self::ROOT_URI, 'bafy-root');
+
+        $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::quoting($quoted, new PostDraftModel('Both'))->withVideo($this->film()),
+        );
+
+        $embed = self::recordSent($http)['embed'];
+        self::assertIsArray($embed);
+        self::assertSame('app.bsky.embed.recordWithMedia', $embed['$type']);
+        self::assertSame(
+            ['$type' => 'app.bsky.embed.record', 'record' => ['uri' => self::ROOT_URI, 'cid' => 'bafy-root']],
+            $embed['record'],
+        );
+        self::assertIsArray($embed['media']);
+        self::assertSame('app.bsky.embed.video', $embed['media']['$type']);
+        self::assertSame(self::VIDEO_BLOB, $embed['media']['video']);
+    }
+
+    private function film(): VideoAttachmentModel
+    {
+        return new VideoAttachmentModel($this->stagedVideo('film'), 'A film');
     }
 
     private function rememberedRecordKey(): string

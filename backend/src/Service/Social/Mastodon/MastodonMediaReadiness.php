@@ -30,7 +30,7 @@ final readonly class MastodonMediaReadiness
     {
         $this->wait->awaitResult(
             fn (): ?true => Response::HTTP_PARTIAL_CONTENT === $this->askStatus($account, $mediaId) ? null : true,
-            'Mastodon is still processing the animation. Try again shortly.',
+            'Mastodon is still processing the video. Try again shortly.',
         );
     }
 
