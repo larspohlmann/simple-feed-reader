@@ -6,7 +6,7 @@ namespace App\Service\Operations\Worker;
 
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
-use App\Service\Social\Media\VideoUploads;
+use App\Service\Social\Media\StagedVideoStore;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\PruneableInterface;
@@ -30,7 +30,7 @@ final readonly class PruneSocialCaches
         CacheItemPoolInterface $mastodonInstances,
         #[Target('social.media_uploads.cache')]
         CacheItemPoolInterface $mediaUploads,
-        private VideoUploads $videoUploads,
+        private StagedVideoStore $stagedVideos,
         private LoggerInterface $logger,
     ) {
         $this->pools = [
@@ -57,7 +57,7 @@ final readonly class PruneSocialCaches
             ++$pruned;
         }
         try {
-            $pruned += $this->videoUploads->pruneExpired();
+            $pruned += $this->stagedVideos->pruneExpired();
         } catch (IOExceptionInterface $exception) {
             $this->logger->warning('Social videos not pruned', ['exception' => $exception]);
             $failed = true;

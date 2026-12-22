@@ -14,7 +14,6 @@ use App\Service\Social\Media\Exception\NotAnImageUrlException;
 use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use App\Service\Social\Media\Exception\VideoStorageFullException;
 use App\Service\Social\Media\Exception\VideoTooLargeException;
-use App\Service\Social\Media\Exception\VideoUploadIncompleteException;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -68,11 +67,6 @@ final readonly class SocialMediaProblems implements ExceptionProblemsInterface
                 'social_video_storage_full',
                 'There is no room to stage this video',
                 Response::HTTP_INSUFFICIENT_STORAGE,
-            ),
-            VideoUploadIncompleteException::class => new MessageProblem(
-                'social_video_upload_incomplete',
-                'The video upload is not complete',
-                Response::HTTP_CONFLICT,
             ),
         ];
     }

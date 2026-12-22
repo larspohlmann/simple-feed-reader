@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Worker;
 
-use App\Entity\User;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Worker\PruneSocialCaches;
-use App\Service\Social\Media\Model\VideoFactsModel;
-use App\Service\Social\Media\VideoUploads;
-use App\Tests\Support\AssignsEntityIds;
-use App\Tests\Support\BuildsVideoUploads;
+use App\Service\Social\Media\StagedVideoStore;
+use App\Tests\Support\BuildsVideoStaging;
 use App\Tests\Support\PruneableCachePool;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -21,8 +18,7 @@ use Symfony\Component\Filesystem\Filesystem;
 
 final class PruneSocialCachesTest extends TestCase
 {
-    use AssignsEntityIds;
-    use BuildsVideoUploads;
+    use BuildsVideoStaging;
 
     private string $directory;
     private MockClock $clock;
@@ -93,21 +89,18 @@ final class PruneSocialCachesTest extends TestCase
         )());
     }
 
-    public function testExpiredVideoUploadsAreRemovedAndFreshOnesKept(): void
+    public function testExpiredVideosAreRemovedAndFreshOnesKept(): void
     {
-        $videos = $this->videos();
-        $user = new User('prune-video@example.test', new \DateTimeImmutable('2026-12-20'));
-        self::assignId($user, 7);
-        $expired = $videos->startUpload($user, new VideoFactsModel(100, null, null, null));
-        $this->clock->modify('+23 hours');
-        $fresh = $videos->startUpload($user, new VideoFactsModel(100, null, null, null));
-        $this->clock->modify('+2 hours');
+        $expired = $this->directory . '/7/expired';
+        $fresh = $this->directory . '/7/fresh';
+        new Filesystem()->mkdir([$expired, $fresh]);
+        touch($expired, $this->clock->now()->getTimestamp() - 86_400);
 
-        $verdict = $this->pruneOnlyVideos($videos, new NullLogger());
+        $verdict = $this->pruneOnlyVideos(new NullLogger());
 
         self::assertSame(RunVerdict::Worked, $verdict);
-        self::assertDirectoryDoesNotExist($this->directory . '/7/' . $expired->id);
-        self::assertDirectoryExists($this->directory . '/7/' . $fresh->id);
+        self::assertDirectoryDoesNotExist($expired);
+        self::assertDirectoryExists($fresh);
     }
 
     public function testAVideoDirectoryThatCannotBeReadFailsTheRunWithAWarning(): void
@@ -116,17 +109,17 @@ final class PruneSocialCachesTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')->with('Social videos not pruned');
 
-        self::assertSame(RunVerdict::Failed, $this->pruneOnlyVideos($this->videos(), $logger));
+        self::assertSame(RunVerdict::Failed, $this->pruneOnlyVideos($logger));
     }
 
-    private function pruneOnlyVideos(VideoUploads $videos, LoggerInterface $logger): RunVerdict
+    private function pruneOnlyVideos(LoggerInterface $logger): RunVerdict
     {
         $pruning = new PruneSocialCaches(
             new ArrayAdapter(),
             new ArrayAdapter(),
             new ArrayAdapter(),
             new ArrayAdapter(),
-            $videos,
+            $this->videos(),
             $logger,
         );
         $verdict = $pruning();
@@ -135,8 +128,8 @@ final class PruneSocialCachesTest extends TestCase
         return $verdict;
     }
 
-    private function videos(): VideoUploads
+    private function videos(): StagedVideoStore
     {
-        return $this->videoUploads($this->directory, $this->clock);
+        return $this->videoStore($this->directory, $this->clock);
     }
 }

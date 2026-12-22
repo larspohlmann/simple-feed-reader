@@ -260,7 +260,7 @@ services:
         arguments:
             $hostConcurrency: '%fetch_host_concurrency%'
 
-    App\Service\Social\Media\VideoFiles:
+    App\Service\Social\Media\StagedVideoStore:
         arguments:
             $directory: '%social_video_directory%'
 

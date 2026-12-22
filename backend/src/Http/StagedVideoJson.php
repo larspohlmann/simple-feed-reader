@@ -26,7 +26,7 @@ final class StagedVideoJson
             'width' => $video->facts->width,
             'height' => $video->facts->height,
             'durationMs' => $video->facts->durationMs,
-            'sizeBytes' => $video->facts->sizeBytes,
+            'sizeBytes' => $video->sizeBytes,
             'animated' => false,
             'preview' => null,
         ];

@@ -8,8 +8,8 @@ use App\Enum\PlannedTask;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SocialCachesTickSweep;
 use App\Service\Operations\Worker\PruneSocialCaches;
-use App\Service\Social\Media\VideoUploads;
-use App\Tests\Support\BuildsVideoUploads;
+use App\Service\Social\Media\StagedVideoStore;
+use App\Tests\Support\BuildsVideoStaging;
 use App\Tests\Support\PruneableCachePool;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -17,7 +17,7 @@ use Symfony\Component\Clock\MockClock;
 
 final class SocialCachesTickSweepTest extends KernelTestCase
 {
-    use BuildsVideoUploads;
+    use BuildsVideoStaging;
 
     public function testTheTickSweepNamesItsTask(): void
     {
@@ -29,7 +29,7 @@ final class SocialCachesTickSweepTest extends KernelTestCase
         $pool = new PruneableCachePool();
         self::getContainer()->set(
             PruneSocialCaches::class,
-            new PruneSocialCaches($pool, $pool, $pool, $pool, $this->emptyVideoUploads(), new NullLogger()),
+            new PruneSocialCaches($pool, $pool, $pool, $pool, $this->emptyVideoStore(), new NullLogger()),
         );
 
         self::assertSame(RunVerdict::Worked, $this->sweep()->run(new \DateTimeImmutable('+1 minute')));
@@ -41,9 +41,9 @@ final class SocialCachesTickSweepTest extends KernelTestCase
         self::assertSame(RunVerdict::NothingDue, $this->sweep()->idleReport());
     }
 
-    private function emptyVideoUploads(): VideoUploads
+    private function emptyVideoStore(): StagedVideoStore
     {
-        return $this->videoUploads(self::videoDirectory(), new MockClock());
+        return $this->videoStore(self::videoDirectory(), new MockClock());
     }
 
     private function sweep(): SocialCachesTickSweep
