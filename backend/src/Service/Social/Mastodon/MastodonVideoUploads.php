@@ -42,10 +42,7 @@ final readonly class MastodonVideoUploads
                 )->transferringUpTo(self::TRANSFER_SECONDS),
             );
         } catch (UploadUnreadableException | MimeInvalidArgumentException $exception) {
-            throw new StagedMediaNotFoundException(
-                'The staged video can no longer be read. Add it again.',
-                previous: $exception,
-            );
+            throw StagedMediaNotFoundException::fromUnreadableVideo($exception);
         }
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Bluesky\Pass\VideoSource;
 
+use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use Symfony\Component\Filesystem\Exception\IOException;
 
 /** What Bluesky's video service is sent, read one part at a time. */
@@ -23,6 +24,7 @@ interface VideoSourceInterface
     /**
      * @return string $length bytes from $offset, or as many as sizeBytes() leaves after it
      *
+     * @throws StagedMediaNotFoundException when the file behind the source is gone
      * @throws IOException
      */
     public function readPart(int $offset, int $length): string;

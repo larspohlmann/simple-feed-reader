@@ -9,6 +9,7 @@ use App\Service\Social\Bluesky\BlueskyVideoUploads;
 use App\Service\Social\Bluesky\Exception\BlueskyVideoLimitReachedException;
 use App\Service\Social\Bluesky\Exception\BlueskyVideoRefusedException;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
+use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
 use App\Service\Social\Media\Model\StagedVideoModel;
@@ -460,28 +461,35 @@ final class BlueskyVideoUploadsTest extends TestCase
         self::assertSame($name, self::startSent($http)['name']);
     }
 
-    /** @return iterable<string, array{bool}> */
-    public static function unreadableFiles(): iterable
-    {
-        yield 'shorter than staged' => [false];
-        yield 'gone' => [true];
-    }
-
-    #[DataProvider('unreadableFiles')]
-    public function testAPartThatCannotBeReadIsOurOwnFailure(bool $isGone): void
+    public function testAShortPartOfAStagedFileIsOurOwnFailure(): void
     {
         $http = $this->videoService([self::completed()]);
         $staged = $this->stagedVideo('film');
-        $path = $isGone ? $staged->path . '-gone' : $staged->path;
-        $broken = new StagedVideoModel('clip', 1, 'video/mp4', $path, 8, $staged->facts);
+        $short = new StagedVideoModel('clip', 1, 'video/mp4', $staged->path, 8, $staged->facts);
 
         $this->expectException(IOException::class);
 
         try {
-            $this->uploads($http)->uploadVideo(self::account(), new VideoAttachmentModel($broken, ''));
+            $this->uploads($http)->uploadVideo(self::account(), new VideoAttachmentModel($short, ''));
         } finally {
             self::assertSame(0, $this->countRequests($http, self::FINISH));
         }
+    }
+
+    public function testAVanishedFileAsksForTheVideoAgain(): void
+    {
+        $http = $this->videoService([self::completed()]);
+        $video = $this->film('film');
+        unlink($video->video->path);
+
+        try {
+            $this->uploads($http)->uploadVideo(self::account(), $video);
+            self::fail('There is nothing to upload.');
+        } catch (StagedMediaNotFoundException $exception) {
+            self::assertSame('The staged video can no longer be read. Add it again.', $exception->getMessage());
+        }
+
+        self::assertSame(0, $this->countRequests($http, self::FINISH));
     }
 
     public function testAFailedVideoJobDoesNotSpeakOfAGif(): void

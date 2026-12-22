@@ -15,6 +15,7 @@ use App\Service\Social\Bluesky\Pass\VideoSource\GifSource;
 use App\Service\Social\Bluesky\Pass\VideoSource\VideoSourceInterface;
 use App\Service\Social\Bluesky\Support\BlueskyBlob;
 use App\Service\Social\Media\Exception\MediaStillProcessingException;
+use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
@@ -72,7 +73,8 @@ final readonly class BlueskyVideoUploads
      * @throws BlueskyVideoLimitReachedException
      * @throws BlueskyVideoRefusedException
      * @throws MediaStillProcessingException when the job is not done after 30 seconds; a retry resumes it
-     * @throws IOException when the staged file cannot be read
+     * @throws StagedMediaNotFoundException when the staged file is gone
+     * @throws IOException when the staged file is there but cannot be read
      */
     public function uploadVideo(SocialAccount $account, VideoAttachmentModel $video): array
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Bluesky\Pass\VideoSource;
 
+use App\Service\Social\Media\Exception\StagedMediaNotFoundException;
 use App\Service\Social\Media\Model\StagedVideoModel;
 use Symfony\Component\Filesystem\Exception\IOException;
 
@@ -51,7 +52,10 @@ final readonly class FileVideoSource implements VideoSourceInterface
         $expected = max(0, min($length, $this->sizeBytes() - $offset));
         $part = is_readable($path) ? file_get_contents($path, offset: $offset, length: $expected) : false;
         if (false === $part || \strlen($part) !== $expected) {
-            throw new IOException('The staged video cannot be read.', path: $path);
+            clearstatcache(true, $path);
+            throw is_file($path)
+                ? new IOException('The staged video cannot be read.', path: $path)
+                : StagedMediaNotFoundException::fromUnreadableVideo();
         }
 
         return $part;
