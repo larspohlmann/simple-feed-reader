@@ -84,24 +84,25 @@ describe('AiConnectionNoticeComponent', () => {
   });
 
   it.each([
-    ['My provider', 'Your AI connection My provider has no model yet.'],
-    [null, 'Your AI connection api.example.test has no model yet.'],
-  ])('names the connection %s that lacks a model', (name, text) => {
-    const fixture = mount('Needs a connection.', [aiConfig({ name })]);
+    ['https://api.openai.com/v1', 'OpenAI'],
+    ['https://api.example.test/v1', 'api.example.test'],
+  ])('says what needs a model and names the provider at %s', (baseUrl, provider) => {
+    const fixture = mount('Needs a model.', [aiConfig({ baseUrl, name: 'My pick' })]);
     const hint = element(fixture).querySelector('.needs-connection') as HTMLElement;
 
-    expect(hint.textContent).toContain(text);
-    expect(hint.textContent).not.toContain('Needs a connection.');
+    expect(hint.textContent?.replace(/\s+/g, ' ')).toContain(
+      `Needs a model. ${provider} is connected, but no model is chosen.`,
+    );
     expect(hint.querySelector('a')?.textContent).toContain('Choose a model');
     expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/ai');
   });
 
-  it('says that no connection is active when one has a model', () => {
-    const fixture = mount('Needs a connection.', [usableAiConfig()]);
+  it('says that no model is in use when one could be', () => {
+    const fixture = mount('Needs a model.', [usableAiConfig()]);
     const hint = element(fixture).querySelector('.needs-connection') as HTMLElement;
 
-    expect(hint.textContent).toContain('None of your AI connections is active.');
-    expect(hint.querySelector('a')?.textContent).toContain('Choose one');
+    expect(hint.textContent).toContain('No AI model is in use.');
+    expect(hint.querySelector('a')?.textContent).toContain('Select one');
     expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/ai');
   });
 

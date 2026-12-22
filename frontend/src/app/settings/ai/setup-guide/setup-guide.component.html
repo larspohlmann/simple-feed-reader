@@ -1,0 +1,66 @@
+<!-- WebKit drops the list semantics with the markers, so the role is not redundant. -->
+<ol class="steps" role="list" [attr.aria-label]="'settings.ai.guide.stepsLabel' | transloco">
+  <li
+    #providerStep
+    tabindex="-1"
+    [class.is-current]="!onModelStep()"
+    [class.is-done]="onModelStep()"
+    [attr.aria-current]="onModelStep() ? null : 'step'"
+  >
+    <span class="disc" aria-hidden="true">
+      @if (onModelStep()) {
+        <app-icon name="check" size="sm" />
+      } @else {
+        1
+      }
+    </span>
+    <span class="step-label">
+      @if (onModelStep()) {
+        {{ 'settings.ai.guide.connected' | transloco: { provider: provider() } }}
+      } @else {
+        {{ 'settings.ai.guide.stepProvider' | transloco }}
+      }
+    </span>
+  </li>
+  <li
+    #modelStep
+    tabindex="-1"
+    [class.is-current]="onModelStep()"
+    [attr.aria-current]="onModelStep() ? 'step' : null"
+  >
+    <span class="disc" aria-hidden="true">2</span>
+    <span class="step-label">{{ 'settings.ai.guide.stepModel' | transloco }}</span>
+  </li>
+</ol>
+
+<div class="body">
+  @if (connection(); as row) {
+    <p class="intro">
+      @if (ai.models().length; as count) {
+        <span>{{
+          pluralKey('settings.ai.guide.models', count) | transloco: { provider: provider(), count }
+        }}</span>{{ ' ' }}
+      }
+      @if (modelInUse(); as current) {
+        <span>{{ 'settings.ai.guide.keepsUsing' | transloco: { current } }}</span>
+      } @else {
+        <span>{{ 'settings.ai.guide.offUntilChosen' | transloco }}</span>
+      }
+    </p>
+    @let saveKey = modelInUse() ? 'addModel' : 'useModel';
+    <app-ai-model-picker
+      [provider]="provider()"
+      [inputId]="'ai-model-' + row.id"
+      [groupLabel]="'settings.ai.guide.stepModel' | transloco"
+      [currentKind]="row.kind"
+      [saveLabel]="'settings.ai.guide.' + saveKey | transloco"
+      [cancelLabel]="'settings.ai.guide.notNow' | transloco"
+      [failure]="pickerFailure()"
+      (save)="saveModel(row.id, $event)"
+      (retry)="ai.loadModels(row.id)"
+      (dismiss)="dismiss.emit()"
+    />
+  } @else {
+    <app-ai-provider-form (connected)="connected.emit($event)" (dismiss)="dismiss.emit()" />
+  }
+</div>

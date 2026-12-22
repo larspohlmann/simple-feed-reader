@@ -1,0 +1,76 @@
+@use '../../../theme/icon-lead';
+@use '../../../theme/inset-panel';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+section {
+  padding-block: var(--panel-inset-y) var(--space-2);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-3);
+  padding: 0 var(--panel-inset-x) var(--space-1);
+}
+
+h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.key {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* The icon stands in the radios' column, so the label starts where the model ids do. */
+.add-model {
+  @include icon-lead.first-line('> app-icon', '> .add-label');
+
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--row-pad-comfy-y) var(--panel-inset-x);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.add-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.add-model:hover:not(:disabled) .add-label {
+  text-decoration: underline;
+}
+
+.add-model:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+.add-model:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.adding {
+  @include inset-panel.under-row;
+}
+
+@media (pointer: coarse) {
+  .add-model {
+    min-height: var(--tap-target);
+  }
+}

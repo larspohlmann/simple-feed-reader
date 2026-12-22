@@ -163,7 +163,7 @@ against what you favorite, keep and read.
 ## Your stream
 
 New articles that match the words standing out in what you favorite, keep,
-like and share, and in your saved searches. It needs no AI connection; its
+like and share, and in your saved searches. It needs no AI model; its
 settings turn it on or off, set how strict the match is and show the words.
 
 ![Your stream](screenshots/your-stream-light.webp)
@@ -267,9 +267,10 @@ OPML in and out, and a full account backup you can restore on another instance.
 
 ![Import, export and backup](screenshots/settings-import-light.webp)
 
-### AI connection
+### AI model
 
-Choose the AI provider that powers summaries and recommendations.
+Connect AI providers, and choose the model that powers summaries and
+recommendations.
 
 ![AI recommendation settings, dark theme](screenshots/settings-ai-dark.webp)
 

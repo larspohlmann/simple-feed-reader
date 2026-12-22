@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { ButtonComponent, ButtonVariant } from './button.component';
 
 @Component({
@@ -112,5 +113,15 @@ describe('ButtonComponent', () => {
     fixture.componentInstance.loading.set(true);
     fixture.detectChanges();
     expect(buttonOf(fixture).classList).not.toContain('off');
+  });
+
+  it('focuses its real button', async () => {
+    const fixture = await mount();
+    document.body.appendChild(fixture.nativeElement);
+
+    fixture.debugElement.query(By.directive(ButtonComponent)).componentInstance.focus();
+
+    expect(document.activeElement).toBe(buttonOf(fixture));
+    fixture.nativeElement.remove();
   });
 });

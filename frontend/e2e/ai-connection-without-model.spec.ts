@@ -1,54 +1,46 @@
 import { test, expect } from '@playwright/test';
-import { stubAccountProfile, stubAuthToken } from './support/auth';
+import { aiConfig } from '../src/testing/ai-config-testing';
+import { OFFERED_LLM, stubAiPage, stubOfferedModels } from './support/ai-models';
+import { DESKTOP, expectNear, PHONE } from './support/first-line';
+import { rightEdge } from './support/geometry';
 
-/** Stubbed connection and model list, so the spec owns every value it asserts on. */
-const CAPABILITIES = { reasons: true, prompt: true, profile: 'own', tuningFields: [] };
+const WITHOUT_MODEL = aiConfig({ id: 1 });
 
-const CONFIG = {
-  id: 1,
-  name: 'Stubbed provider',
-  baseUrl: 'https://stubbed.example.test/v1',
-  apiKeyHint: '9876',
-  model: null,
-  kind: 'llm',
-  ready: false,
-  active: false,
-  suppressReasoning: true,
-  suppressionRefused: false,
-  batchConcurrency: 1,
-  slowModel: false,
-  maxBatchSize: null,
-  capabilities: CAPABILITIES,
-};
-
-test('a connection without a model opens on its model picker by itself', async ({ page }) => {
-  let modelRequests = 0;
-  await stubAuthToken(page);
-  await stubAccountProfile(page, {});
-  await page.route(
-    (url) => url.pathname === '/api/me/ai',
-    (route) =>
-      route.fulfill({
-        status: 200,
-        json: { configs: [CONFIG], activeId: null, defaultMaxBatchSize: 50 },
-      }),
-  );
-  await page.route(
-    (url) => url.pathname === `/api/me/ai/configs/${CONFIG.id}/models`,
-    (route) => {
-      modelRequests += 1;
-      return route.fulfill({
-        status: 200,
-        json: {
-          models: [{ id: 'acme/chat-1', kind: 'llm', family: null, capabilities: CAPABILITIES }],
-        },
-      });
-    },
-  );
+test('a provider without a model opens on the second step by itself', async ({ page }) => {
+  await stubAiPage(page, [WITHOUT_MODEL]);
+  const { readRequestCount } = await stubOfferedModels(page, WITHOUT_MODEL.id, [OFFERED_LLM]);
   await page.goto('/settings/ai');
 
-  const row = page.locator('.config-row');
-  await expect(row.getByText('No model chosen')).toBeVisible();
-  await expect(row.locator('.model-picker')).toBeVisible();
-  expect(modelRequests).toBe(1);
+  const guide = page.locator('app-ai-setup-guide');
+  const step = guide.locator('[aria-current=step]');
+  await expect(step.locator('.step-label')).toHaveText('Model');
+  await expect(step).toBeFocused();
+  await expect(step).toHaveCSS('outline-style', 'none');
+  await expect(guide.locator('app-searchable-select')).toBeVisible();
+  expect(readRequestCount()).toBe(1);
+
+  await guide.getByRole('button', { name: 'Not now' }).click();
+
+  await expect(page.getByText('No model chosen yet', { exact: true })).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  const status = page.locator('app-ai-status [role=status]');
+  await expect(status).toBeFocused();
+  await expect(status).toHaveCSS('outline-style', 'none');
+  expect(readRequestCount()).toBe(1);
 });
+
+for (const viewport of [DESKTOP, PHONE]) {
+  test(`the unfinished row's buttons end where the status button does at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await stubAiPage(page, [WITHOUT_MODEL]);
+    await stubOfferedModels(page, WITHOUT_MODEL.id, [OFFERED_LLM]);
+    await page.goto('/settings/ai');
+    await page.getByRole('button', { name: 'Not now' }).click();
+
+    const statusButton = page.locator('app-ai-status').getByRole('button');
+    const removeButton = page.getByRole('button', { name: 'Remove', exact: true });
+    expectNear(await rightEdge(removeButton), await rightEdge(statusButton), 'right edge');
+  });
+}

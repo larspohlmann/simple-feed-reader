@@ -112,7 +112,11 @@ const SURFACES: SlotSurface[] = [
     expected: ['button.sm > app-icon.alone'],
   },
   { name: 'the health error dialog', ...HEALTH_DIALOG, expected: ['.hero > .hero-icon'] },
-  { name: 'the AI connection', ...AI_CONNECTION, expected: ['.conn > .conn-dot'] },
+  {
+    name: 'the AI model in use',
+    ...AI_CONNECTION,
+    expected: ['.status > .mark', '.choice > .mark'],
+  },
   { name: 'the Gmail hint', ...GMAIL_HINT, expected: ['.gmail-hint > app-icon'] },
   {
     name: 'the list header',

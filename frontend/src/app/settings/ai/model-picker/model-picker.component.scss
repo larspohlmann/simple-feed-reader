@@ -1,0 +1,49 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.model-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  outline: none;
+}
+
+app-field,
+app-searchable-select,
+app-error-banner {
+  display: block;
+  width: 100%;
+}
+
+.model-kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.hint,
+.loading {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Always rendered, so a screen reader hears its text arrive; empty, it gives its gap back. */
+.loading:empty {
+  margin-block-end: calc(-1 * var(--space-3));
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -1,0 +1,72 @@
+<form novalidate (submit)="connect($event)">
+  <app-field
+    [label]="'settings.ai.guide.provider' | transloco"
+    [hint]="hosted() ? address() : null"
+  >
+    <select (change)="chooseProvider(value($event))">
+      <option value="" disabled selected>
+        {{ 'settings.ai.guide.chooseProvider' | transloco }}
+      </option>
+      @for (preset of hostedPresets; track preset.id) {
+        <option [value]="preset.id">{{ preset.label }}</option>
+      }
+      <optgroup [label]="'settings.ai.guide.localGroup' | transloco">
+        @for (preset of localPresets; track preset.id) {
+          <option [value]="preset.id">{{ preset.label }}</option>
+        }
+      </optgroup>
+      <option value="other">{{ 'settings.ai.guide.other' | transloco }}</option>
+    </select>
+  </app-field>
+
+  @if (providerId()) {
+    @if (!hosted()) {
+      @let addressHint = preset() ? 'localAddressHint' : 'addressHint';
+      <app-field
+        [label]="'settings.ai.guide.address' | transloco"
+        [hint]="'settings.ai.guide.' + addressHint | transloco"
+      >
+        <input
+          type="url"
+          autocomplete="off"
+          [value]="address()"
+          (input)="address.set(value($event))"
+        />
+      </app-field>
+    }
+
+    @let apiKeyHint = hosted() ? 'apiKeyHint' : 'apiKeyOptionalHint';
+    <app-field
+      [label]="'settings.ai.guide.apiKey' | transloco"
+      [hint]="'settings.ai.guide.' + apiKeyHint | transloco"
+    >
+      <app-password-input>
+        <input
+          type="password"
+          autocomplete="off"
+          [value]="apiKey()"
+          (input)="apiKey.set(value($event))"
+        />
+      </app-password-input>
+    </app-field>
+  }
+
+  @if (failure(); as message) {
+    <app-error-banner [message]="message" />
+  }
+
+  <div class="acts">
+    <app-button
+      type="submit"
+      variant="primary"
+      class="connect"
+      [loading]="ai.busy()"
+      [disabled]="!canConnect()"
+    >
+      {{ 'settings.ai.guide.connect' | transloco }}
+    </app-button>
+    <app-button variant="ghost" class="cancel" [disabled]="ai.busy()" (click)="cancel()">
+      {{ 'common.cancel' | transloco }}
+    </app-button>
+  </div>
+</form>

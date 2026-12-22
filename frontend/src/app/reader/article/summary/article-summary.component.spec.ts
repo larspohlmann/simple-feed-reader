@@ -435,9 +435,7 @@ describe('ArticleSummaryComponent', () => {
     render();
 
     const banner = element.querySelector('app-error-banner')!;
-    expect(banner.textContent).toContain(
-      'Summaries are switched off, or no connection can write them.',
-    );
+    expect(banner.textContent).toContain('Summaries are switched off, or no model can write them.');
     expect(banner.querySelector('.action')!.textContent!.trim()).toBe('Retry');
   });
 

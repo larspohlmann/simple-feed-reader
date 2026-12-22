@@ -177,7 +177,7 @@ screenshots; the [gallery](screenshots.md) has more.
 - Each story is one card with its sources and shares, when it started and when
   its last article joined. Open it to read everything that covered it as a
   list of its own.
-- With an LLM connection, each story gets its own headline and a short
+- With an LLM, each story gets its own headline and a short
   synopsis; without one, its most representative headline stands.
 - Follow a story to keep it in the sidebar, hide one you don't care about, or
   turn Trending off in Settings → Trending.
@@ -186,7 +186,7 @@ screenshots; the [gallery](screenshots.md) has more.
 
 - New articles that match the words standing out in what you favorite, keep,
   like and share, and in your saved searches, compared with everything your feeds
-  bring in. No AI connection is needed.
+  bring in. No AI model is needed.
 - Settings → Your stream turns it on or off, sets how strict the match is in five
   steps, and shows the word list.
 
@@ -195,12 +195,17 @@ screenshots; the [gallery](screenshots.md) has more.
 - A ranked selection of your unread articles, based on what you favorite,
   share, keep, and read, and on the posts you like or upvote on your social
   networks.
-- You choose the provider: any OpenAI-compatible API works, including local
-  models via LM Studio or Ollama — your data can stay on your own machine.
+- Settings → AI guides you through the setup: choose a provider from a list or
+  enter an address, then choose a model. Any OpenAI-compatible API works,
+  including local models via LM Studio or Ollama — your data can stay on your
+  own machine.
 - Or let TypeSafe's Jev (System One, directly or through OpenRouter) score
   every unread article: one yes/no judgement per article, ranked by
   probability, built on your reading profile.
-- The reading profile is built by an LLM connection of your choice in
+- Keep several models, from one provider or more, and switch with one click.
+  The provider is asked first whether it still offers the new model; if that
+  check fails, the old one stays in use.
+- The reading profile is built by an LLM of your choice in
   Settings → For You, by hand or on its own schedule.
 - A free-text guidance prompt steers the picks (topics to prefer or avoid);
   runs start manually or on a schedule.

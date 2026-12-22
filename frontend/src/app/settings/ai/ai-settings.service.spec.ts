@@ -14,19 +14,11 @@ import {
   NO_SUMMARY_AVAILABILITY,
   SummaryAvailabilityService,
 } from '../../core/summary-availability.service';
-import { EVERY_RECOMMENDATION_CAPABILITY } from '../../../testing/recommendation-capabilities';
 import { API_BASE_URL } from '../../core/api';
-import { AiConfigList, AiModel, AiSettingsService } from './ai-settings.service';
-import { aiConfig } from '../../../testing/ai-config-testing';
+import { AiConfigList, AiSettingsService } from './ai-settings.service';
+import { aiConfig, offeredModel, usableAiConfig } from '../../../testing/ai-config-testing';
 
 const base = 'https://api.test';
-
-const offered = (id: string): AiModel => ({
-  id,
-  kind: 'llm',
-  family: null,
-  capabilities: EVERY_RECOMMENDATION_CAPABILITY,
-});
 
 describe('AiSettingsService', () => {
   let service: AiSettingsService;
@@ -73,7 +65,6 @@ describe('AiSettingsService', () => {
     request.flush(list);
 
     expect(service.configs()).toEqual(list.configs);
-    expect(service.activeId()).toBe(2);
     expect(service.defaultMaxBatchSize()).toBe(140);
     expect(availability.ready()).toBe(true);
     expect(availability.model()).toBe('gpt-4o');
@@ -119,12 +110,12 @@ describe('AiSettingsService', () => {
 
     request.flush({
       ...aiConfig({ id: 7, name: 'My provider' }),
-      models: [offered('gpt-4o'), offered('gpt-4o-mini')],
+      models: [offeredModel('gpt-4o'), offeredModel('gpt-4o-mini')],
     });
 
     expect(service.configs()).toEqual([aiConfig({ id: 7, name: 'My provider' })]);
-    expect(service.models()).toEqual([offered('gpt-4o'), offered('gpt-4o-mini')]);
-    expect(service.choosingModelFor()).toBe(7);
+    expect(service.models()).toEqual([offeredModel('gpt-4o'), offeredModel('gpt-4o-mini')]);
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 7 });
   });
 
   // A second, non-active configuration must not disturb the availability the
@@ -139,11 +130,10 @@ describe('AiSettingsService', () => {
     service.add({ name: null, baseUrl: 'https://other.test/v1', apiKey: 'sk-other' }, jest.fn());
     ctrl
       .expectOne(`${base}/api/me/ai/configs`)
-      .flush({ ...aiConfig({ id: 2 }), models: [offered('claude')] });
+      .flush({ ...aiConfig({ id: 2 }), models: [offeredModel('claude')] });
 
     expect(availability.ready()).toBe(true);
     expect(availability.model()).toBe('gpt-4o');
-    expect(service.activeId()).toBe(1);
   });
 
   it('loads models for a configuration and opens its picker', () => {
@@ -151,10 +141,10 @@ describe('AiSettingsService', () => {
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/3/models`);
     expect(request.request.method).toBe('GET');
 
-    request.flush({ models: [offered('gpt-4o')] });
+    request.flush({ models: [offeredModel('gpt-4o')] });
 
-    expect(service.models()).toEqual([offered('gpt-4o')]);
-    expect(service.choosingModelFor()).toBe(3);
+    expect(service.models()).toEqual([offeredModel('gpt-4o')]);
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 3 });
   });
 
   it('drops a model list still on its way once another one is asked for', () => {
@@ -164,8 +154,10 @@ describe('AiSettingsService', () => {
 
     expect(slow.cancelled).toBe(true);
     expect(service.busy()).toBe(true);
-    ctrl.expectOne(`${base}/api/me/ai/configs/4/models`).flush({ models: [offered('gpt-4o')] });
-    expect(service.choosingModelFor()).toBe(4);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/4/models`)
+      .flush({ models: [offeredModel('gpt-4o')] });
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 4 });
     expect(service.busy()).toBe(false);
   });
 
@@ -175,10 +167,10 @@ describe('AiSettingsService', () => {
     service.loadModels(3);
     const slow = ctrl.expectOne(`${base}/api/me/ai/configs/3/models`);
 
-    add.flush({ ...aiConfig({ id: 8 }), models: [offered('gpt-4o')] });
+    add.flush({ ...aiConfig({ id: 8 }), models: [offeredModel('gpt-4o')] });
 
     expect(slow.cancelled).toBe(true);
-    expect(service.choosingModelFor()).toBe(8);
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 8 });
     expect(service.busy()).toBe(false);
   });
 
@@ -196,7 +188,6 @@ describe('AiSettingsService', () => {
     expect(service.configs()).toEqual([
       aiConfig({ id: 5, model: 'gpt-4o', ready: true, active: true }),
     ]);
-    expect(service.activeId()).toBe(5);
     expect(availability.ready()).toBe(true);
     expect(availability.model()).toBe('gpt-4o');
   });
@@ -353,24 +344,7 @@ describe('AiSettingsService', () => {
       aiConfig({ id: 1, active: false, ready: true, model: 'gpt-4o' }),
       aiConfig({ id: 2, active: true, ready: true, model: 'claude' }),
     ]);
-    expect(service.activeId()).toBe(2);
     expect(availability.model()).toBe('claude');
-  });
-
-  it('duplicates a configuration and adds the copy to the list', () => {
-    service.configs.set([
-      aiConfig({ id: 1, name: 'Work OpenAI', active: true, ready: true, model: 'gpt-4o' }),
-    ]);
-
-    service.duplicate(1);
-    const request = ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`);
-    expect(request.request.method).toBe('POST');
-
-    request.flush(aiConfig({ id: 2, name: 'Copy of Work OpenAI' }));
-
-    expect(service.configs().map((each) => each.id)).toEqual([1, 2]);
-    expect(service.configs()[1].name).toBe('Copy of Work OpenAI');
-    expect(service.configs()[1].active).toBe(false);
   });
 
   it('drops a configuration and resets availability when the active one is removed', () => {
@@ -394,7 +368,6 @@ describe('AiSettingsService', () => {
 
     expect(summaryAvailability.summaries()).toEqual({ available: false, model: null });
     expect(service.configs()).toEqual([]);
-    expect(service.activeId()).toBeNull();
     expect(availability.ready()).toBe(false);
     expect(availability.model()).toBeNull();
   });
@@ -438,7 +411,6 @@ describe('AiSettingsService', () => {
     expect(service.configs()).toEqual([
       aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
     ]);
-    expect(service.activeId()).toBe(1);
     expect(availability.ready()).toBe(true);
   });
 
@@ -505,7 +477,7 @@ describe('AiSettingsService', () => {
 
     ctrl
       .expectOne(`${base}/api/me/ai/configs`)
-      .flush({ ...aiConfig({ id: 4 }), models: [offered('gpt-4o')] });
+      .flush({ ...aiConfig({ id: 4 }), models: [offeredModel('gpt-4o')] });
 
     expect(onAdded).toHaveBeenCalledTimes(1);
     expect(service.failure()).toBeNull();
@@ -542,5 +514,344 @@ describe('AiSettingsService', () => {
     service.activate(3);
     expect(service.failure()).toBeNull();
     ctrl.expectOne(`${base}/api/me/ai/configs/3/active`).flush(aiConfig({ id: 3, active: true }));
+  });
+
+  const serverError = { status: 500, statusText: 'Server Error' };
+  const unfinishedCopy = aiConfig({ id: 9, name: 'Copy' });
+
+  const startAdding = (): void => {
+    service.configs.set([usableAiConfig({ id: 1 })]);
+    service.loadModelsToAdd(1);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/1/models`)
+      .flush({ models: [offeredModel('acme/new')] });
+  };
+
+  it('adds a model with three calls in order', () => {
+    const onAdded = jest.fn();
+    startAdding();
+
+    service.addModel(1, 'acme/new', onAdded);
+    const copy = ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`);
+    expect(copy.request.method).toBe('POST');
+    expect(copy.request.body).toEqual({});
+    copy.flush(unfinishedCopy);
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 })]);
+
+    const rename = ctrl.expectOne(`${base}/api/me/ai/configs/9/name`);
+    expect(rename.request.method).toBe('PUT');
+    expect(rename.request.body).toEqual({ name: null });
+    rename.flush(aiConfig({ id: 9 }));
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 })]);
+
+    const choice = ctrl.expectOne(`${base}/api/me/ai/configs/9/model`);
+    expect(choice.request.method).toBe('PUT');
+    expect(choice.request.body).toEqual({ model: 'acme/new' });
+    expect(service.busy()).toBe(true);
+    const added = usableAiConfig({ id: 9, model: 'acme/new' });
+    choice.flush(added);
+
+    expect(onAdded.mock.calls).toEqual([[added]]);
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 }), added]);
+    expect(service.picking()).toBeNull();
+    expect(service.busy()).toBe(false);
+  });
+
+  it('writes nothing after a refused copy', () => {
+    const onAdded = jest.fn();
+    startAdding();
+
+    service.addModel(1, 'acme/new', onAdded);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(null, serverError);
+
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 })]);
+    expect(service.failure()?.scope).toEqual({ action: 'addModel', configId: 1 });
+    expect(service.picking()).toEqual({ purpose: 'add', configId: 1 });
+    expect(service.busy()).toBe(false);
+    expect(onAdded).not.toHaveBeenCalled();
+  });
+
+  it('leaves the copy as an unfinished row when its model is refused', () => {
+    const onAdded = jest.fn();
+    startAdding();
+
+    service.addModel(1, 'acme/new', onAdded);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(unfinishedCopy);
+    ctrl.expectOne(`${base}/api/me/ai/configs/9/name`).flush(aiConfig({ id: 9 }));
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 })]);
+    ctrl.expectOne(`${base}/api/me/ai/configs/9/model`).flush(null, serverError);
+
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 }), aiConfig({ id: 9 })]);
+    expect(service.failure()?.scope).toEqual({ action: 'row', configId: 9 });
+    expect(service.picking()).toBeNull();
+    expect(service.busy()).toBe(false);
+    expect(onAdded).not.toHaveBeenCalled();
+  });
+
+  it('stops after a refused name, leaving the copy behind', () => {
+    startAdding();
+
+    service.addModel(1, 'acme/new', jest.fn());
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(unfinishedCopy);
+    ctrl.expectOne(`${base}/api/me/ai/configs/9/name`).flush(null, serverError);
+
+    ctrl.expectNone(`${base}/api/me/ai/configs/9/model`);
+    expect(service.configs()).toEqual([usableAiConfig({ id: 1 }), unfinishedCopy]);
+    expect(service.failure()?.scope).toEqual({ action: 'row', configId: 9 });
+    expect(service.picking()).toBeNull();
+  });
+
+  it('opens the picker while the list loads', () => {
+    service.loadModels(3);
+    ctrl.expectOne(`${base}/api/me/ai/configs/3/models`).flush({ models: [offeredModel('old')] });
+
+    service.loadModelsToAdd(1);
+    expect(service.picking()).toEqual({ purpose: 'add', configId: 1 });
+    expect(service.isPicking('add', 1)).toBe(true);
+    expect(service.isPicking('choose', 1)).toBe(false);
+    expect(service.models()).toEqual([]);
+
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/1/models`)
+      .flush({ models: [offeredModel('gpt-4o')] });
+    expect(service.models()).toEqual([offeredModel('gpt-4o')]);
+  });
+
+  it('keeps the picker on a failed list, scoped by its purpose', () => {
+    service.loadModelsToAdd(1);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/models`).flush(null, serverError);
+
+    expect(service.picking()).toEqual({ purpose: 'add', configId: 1 });
+    expect(service.failure()?.scope).toEqual({ action: 'addModel', configId: 1 });
+
+    service.loadModels(1);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/models`).flush(null, serverError);
+
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 1 });
+    expect(service.failure()?.scope).toEqual({ action: 'row', configId: 1 });
+  });
+
+  it('forgets a cancelled list', () => {
+    service.loadModels(1);
+    const request = ctrl.expectOne(`${base}/api/me/ai/configs/1/models`);
+
+    service.stopPicking();
+
+    expect(request.cancelled).toBe(true);
+    expect(service.busy()).toBe(false);
+    expect(service.picking()).toBeNull();
+    expect(service.models()).toEqual([]);
+  });
+
+  it('stays busy with another write when a finished list is put away', () => {
+    service.loadModels(1);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/1/models`)
+      .flush({ models: [offeredModel('gpt-4o')] });
+    service.activate(2);
+
+    service.stopPicking();
+
+    expect(service.busy()).toBe(true);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/active`).flush(aiConfig({ id: 2, active: true }));
+  });
+
+  it('closes the picker once a model is chosen', () => {
+    const onChosen = jest.fn();
+    service.loadModels(5);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/5/models`)
+      .flush({ models: [offeredModel('gpt-4o')] });
+
+    service.chooseModel(5, 'gpt-4o', onChosen);
+    ctrl.expectOne(`${base}/api/me/ai/configs/5/model`).flush(null, serverError);
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 5 });
+    expect(onChosen).not.toHaveBeenCalled();
+
+    service.chooseModel(5, 'gpt-4o', onChosen);
+    const chosen = usableAiConfig({ id: 5 });
+    ctrl.expectOne(`${base}/api/me/ai/configs/5/model`).flush(chosen);
+
+    expect(service.picking()).toBeNull();
+    expect(onChosen.mock.calls).toEqual([[chosen]]);
+  });
+
+  it('marks the row it switches to', () => {
+    service.activate(2);
+    expect(service.switchingTo()).toBe(2);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/active`).flush(aiConfig({ id: 2, active: true }));
+    expect(service.switchingTo()).toBeNull();
+
+    service.activate(3);
+    expect(service.switchingTo()).toBe(3);
+    ctrl.expectOne(`${base}/api/me/ai/configs/3/active`).flush(null, serverError);
+    expect(service.switchingTo()).toBeNull();
+  });
+
+  it('tells when the first list is here', () => {
+    const seen: number[] = [];
+    const onLoaded = jest.fn(() => seen.push(service.configs().length));
+
+    service.load(onLoaded);
+    ctrl.expectOne(`${base}/api/me/ai`).flush(null, serverError);
+    expect(onLoaded).not.toHaveBeenCalled();
+
+    service.load(onLoaded);
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [aiConfig()], activeId: null });
+    expect(seen).toEqual([1]);
+  });
+
+  it("leaves another row's picker open when a model is chosen", () => {
+    service.loadModels(1);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/1/models`)
+      .flush({ models: [offeredModel('gpt-4o')] });
+    service.chooseModel(1, 'gpt-4o');
+    service.loadModels(2);
+
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/model`).flush(usableAiConfig({ id: 1 }));
+
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 2 });
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/models`).flush({ models: [] });
+  });
+
+  it.each([
+    ['succeeds', null],
+    ['is refused late', serverError],
+  ])("leaves another row's picker open when adding a model %s", (_outcome, refusal) => {
+    startAdding();
+    service.addModel(1, 'acme/new', jest.fn());
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/duplicate`).flush(unfinishedCopy);
+    ctrl.expectOne(`${base}/api/me/ai/configs/9/name`).flush(aiConfig({ id: 9 }));
+    service.loadModels(2);
+
+    const choice = ctrl.expectOne(`${base}/api/me/ai/configs/9/model`);
+    if (refusal) choice.flush(null, refusal);
+    else choice.flush(usableAiConfig({ id: 9 }));
+
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 2 });
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/models`).flush({ models: [] });
+  });
+
+  it('stays busy until the write beside a cancelled list answers', () => {
+    service.activate(2);
+    service.loadModels(1);
+    const list = ctrl.expectOne(`${base}/api/me/ai/configs/1/models`);
+
+    service.stopPicking();
+
+    expect(list.cancelled).toBe(true);
+    expect(service.busy()).toBe(true);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/active`).flush(aiConfig({ id: 2, active: true }));
+    expect(service.busy()).toBe(false);
+  });
+
+  it('is no longer busy by the time it tells the caller', () => {
+    const seen: boolean[] = [];
+
+    service.load(() => seen.push(service.busy()));
+    ctrl.expectOne(`${base}/api/me/ai`).flush({ configs: [], activeId: null });
+
+    expect(seen).toEqual([false]);
+  });
+
+  it.each([
+    ['choose', (): void => service.loadModels(1)],
+    ['add', (): void => service.loadModelsToAdd(1)],
+  ])('forgets the failure of the %s picker it closes', (_purpose, open) => {
+    open();
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/models`).flush(null, serverError);
+
+    service.stopPicking();
+
+    expect(service.failure()).toBeNull();
+  });
+
+  it('keeps an unrelated failure when the picker closes', () => {
+    service.loadModels(1);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1/models`).flush({ models: [] });
+    service.activate(2);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/active`).flush(null, serverError);
+
+    service.stopPicking();
+
+    expect(service.failure()?.scope).toEqual({ action: 'activate', configId: 2 });
+  });
+
+  it('keeps marking the latest switch when an earlier one answers', () => {
+    service.activate(2);
+    service.activate(3);
+
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/active`).flush(aiConfig({ id: 2, active: true }));
+
+    expect(service.switchingTo()).toBe(3);
+    ctrl.expectOne(`${base}/api/me/ai/configs/3/active`).flush(aiConfig({ id: 3, active: true }));
+    expect(service.switchingTo()).toBeNull();
+  });
+
+  it('loads the models only while their own request runs', () => {
+    const models = `${base}/api/me/ai/configs/1/models`;
+    expect(service.loadingModels()).toBe(false);
+
+    service.loadModels(1);
+    expect(service.loadingModels()).toBe(true);
+    ctrl.expectOne(models).flush(null, serverError);
+    expect(service.loadingModels()).toBe(false);
+
+    service.activate(2);
+    expect(service.loadingModels()).toBe(false);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/active`).flush(aiConfig({ id: 2, active: true }));
+
+    service.loadModels(1);
+    ctrl.expectOne(models).flush({ models: [offeredModel('gpt-4o')] });
+    expect(service.loadingModels()).toBe(false);
+
+    service.loadModels(1);
+    ctrl.expectOne(models);
+    service.stopPicking();
+    expect(service.loadingModels()).toBe(false);
+  });
+
+  it('keeps loading when a newer list replaces an older one', () => {
+    service.loadModels(1);
+    const older = ctrl.expectOne(`${base}/api/me/ai/configs/1/models`);
+
+    service.loadModelsToAdd(2);
+
+    expect(older.cancelled).toBe(true);
+    expect(service.loadingModels()).toBe(true);
+    ctrl.expectOne(`${base}/api/me/ai/configs/2/models`).flush({ models: [] });
+    expect(service.loadingModels()).toBe(false);
+  });
+
+  it.each([
+    ['choose', (): void => service.loadModels(1)],
+    ['add', (): void => service.loadModelsToAdd(1)],
+  ])('closes the %s picker of a row it deletes', (_purpose, open) => {
+    service.configs.set([usableAiConfig({ id: 1 }), usableAiConfig({ id: 2 })]);
+    open();
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/1/models`)
+      .flush({ models: [offeredModel('gpt-4o')] });
+
+    service.remove(1);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1`).flush(null);
+
+    expect(service.picking()).toBeNull();
+    expect(service.models()).toEqual([]);
+  });
+
+  it('keeps the picker of another row when it deletes one', () => {
+    service.configs.set([usableAiConfig({ id: 1 }), usableAiConfig({ id: 2 })]);
+    service.loadModels(2);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/2/models`)
+      .flush({ models: [offeredModel('gpt-4o')] });
+
+    service.remove(1);
+    ctrl.expectOne(`${base}/api/me/ai/configs/1`).flush(null);
+
+    expect(service.picking()).toEqual({ purpose: 'choose', configId: 2 });
+    expect(service.models()).toEqual([offeredModel('gpt-4o')]);
   });
 });

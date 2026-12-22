@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  viewChild,
 } from '@angular/core';
 import { SpinnerComponent } from '../spinner/spinner.component';
 
@@ -74,6 +75,8 @@ export class ButtonComponent {
    */
   readonly focusInitial = input(false, { transform: booleanAttribute });
 
+  private readonly button = viewChild.required<ElementRef<HTMLElement>>('button');
+
   protected readonly inert = computed(() => this.loading() || this.disabled());
 
   /**
@@ -90,5 +93,9 @@ export class ButtonComponent {
       },
       { capture: true },
     );
+  }
+
+  focus(): void {
+    this.button().nativeElement.focus();
   }
 }

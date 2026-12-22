@@ -1,0 +1,81 @@
+@if (offersAnyToggle()) {
+  <div class="toggles">
+    @if (offersField('suppressReasoning')) {
+      <span class="toggle">
+        <label>
+          <input
+            type="checkbox"
+            [checked]="config().suppressReasoning"
+            [disabled]="ai.busy()"
+            (change)="toggleReasoning($event)"
+          />
+          <span>{{ 'settings.ai.tuning.reasoning' | transloco }}</span>
+        </label>
+        <app-info-tip
+          [text]="'settings.ai.tuning.info.reasoning' | transloco"
+          [label]="'settings.ai.tuning.reasoning' | transloco"
+        />
+      </span>
+      @if (config().suppressReasoning && config().suppressionRefused) {
+        <span class="hint">{{ 'settings.ai.tuning.reasoningRefused' | transloco }}</span>
+      }
+    }
+    @if (offersField('slowModel')) {
+      <span class="toggle">
+        <label>
+          <input
+            type="checkbox"
+            [checked]="config().slowModel"
+            [disabled]="ai.busy()"
+            (change)="toggleSlowModel($event)"
+          />
+          <span>{{ 'settings.ai.tuning.slowModel' | transloco }}</span>
+        </label>
+        <app-info-tip
+          [text]="'settings.ai.tuning.info.slowModel' | transloco"
+          [label]="'settings.ai.tuning.slowModel' | transloco"
+        />
+      </span>
+    }
+    @if (offersField('maxBatchSize')) {
+      <span class="toggle">
+        <label>
+          <span>{{ 'settings.ai.tuning.maxBatchSize' | transloco }}</span>
+          <input
+            type="number"
+            min="5"
+            max="200"
+            class="batch-cap"
+            [placeholder]="defaultMaxBatchSize()"
+            [value]="config().maxBatchSize ?? ''"
+            [disabled]="ai.busy()"
+            (change)="setMaxBatchSize($event)"
+          />
+        </label>
+        <app-info-tip
+          [text]="
+            'settings.ai.tuning.info.maxBatchSize' | transloco: { default: defaultMaxBatchSize() }
+          "
+          [label]="'settings.ai.tuning.maxBatchSize' | transloco"
+        />
+      </span>
+    }
+  </div>
+}
+@if (offersField('batchConcurrency')) {
+  <app-field
+    [label]="'settings.ai.tuning.batchConcurrency' | transloco"
+    [info]="'settings.ai.tuning.info.batchConcurrency' | transloco"
+  >
+    <select [disabled]="ai.busy()" (change)="setBatchConcurrency($event)">
+      @for (option of concurrencyOptions; track option) {
+        <option [value]="option" [selected]="config().batchConcurrency === option">
+          {{ option }}
+        </option>
+      }
+    </select>
+  </app-field>
+  @if (ai.savedConcurrencyId() === config().id) {
+    <span class="saved">{{ 'settings.ai.tuning.saved' | transloco }}</span>
+  }
+}

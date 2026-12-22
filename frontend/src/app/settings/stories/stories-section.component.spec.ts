@@ -70,6 +70,18 @@ describe('StoriesSectionComponent', () => {
     );
   });
 
+  it('offers the model in use first, on a row named Model', () => {
+    const fixture = mount();
+    const element = fixture.nativeElement as HTMLElement;
+    const select = byTestId(fixture, 'story-connection').querySelector('select')!;
+
+    expect(select.options[0].textContent?.trim()).toBe('The model in use');
+    expect(element.textContent).toContain('The LLM that writes titles and synopses.');
+    expect(
+      byTestId(fixture, 'story-connection').closest('app-settings-row')!.textContent,
+    ).toContain('Model');
+  });
+
   it('choosing a connection saves its id', () => {
     const fixture = mount();
     const select = byTestId(fixture, 'story-connection').querySelector('select')!;
@@ -117,7 +129,7 @@ describe('StoriesSectionComponent', () => {
       '[data-testid="connection-unusable"]',
     ) as HTMLOptionElement;
     expect(option.disabled).toBe(true);
-    expect(option.textContent).toContain('A connection that can no longer write text');
+    expect(option.textContent).toContain('A model that can no longer write text');
   });
 
   it('offers no unusable option for a stored pick that is a candidate', () => {

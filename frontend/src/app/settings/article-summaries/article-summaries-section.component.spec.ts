@@ -50,7 +50,7 @@ describe('ArticleSummariesSectionComponent', () => {
 
     expect(element.querySelector('app-summaries-section')).toBeNull();
     expect(element.querySelector('.needs-connection')?.textContent).toContain(
-      'Article summaries need an AI connection with a chosen model.',
+      'Article summaries need an AI model.',
     );
     http.expectNone('/api/me/ai/summaries');
   });

@@ -1,0 +1,72 @@
+@use '../../../theme/icon-lead';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.status {
+  @include icon-lead.first-line('> .mark', '> .words');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  outline: none;
+  scroll-margin-top: var(--bar-h);
+}
+
+.mark {
+  @include icon-lead.padded-slot(var(--icon-sm), var(--space-1));
+
+  border-radius: var(--radius-pill);
+  background: var(--surface-0);
+  color: var(--text-muted);
+}
+
+.words {
+  flex: 1 1 20ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.text,
+ol {
+  color: var(--text-secondary);
+}
+
+ol {
+  margin: var(--space-3) 0 0;
+  padding-inline-start: var(--space-5);
+}
+
+app-button {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.is-ready .mark {
+  background: var(--bg-success);
+  color: var(--success);
+}
+
+/* The panel does not clip, so the fill takes the panel's upper corners. */
+.is-modelless,
+.is-inactive {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--bg-warning);
+}
+
+.is-modelless .mark,
+.is-inactive .mark {
+  background: var(--surface-1);
+  color: var(--warning);
+}

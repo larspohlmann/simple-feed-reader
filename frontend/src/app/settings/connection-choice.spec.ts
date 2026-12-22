@@ -13,8 +13,22 @@ describe('connectionLabel', () => {
     expect(connectionLabel(candidate())).toBe('Local · qwen');
   });
 
-  it('falls back to the host without a name and omits a missing model', () => {
-    expect(connectionLabel(candidate({ name: null, model: null }))).toBe('localhost:1234');
+  it('names the provider without a name of its own', () => {
+    const unnamed = { name: null, baseUrl: 'https://openrouter.ai/api/v1' };
+
+    expect(connectionLabel(candidate(unnamed))).toBe('OpenRouter · qwen');
+  });
+
+  it('falls back to the host of an unknown provider and omits a missing model', () => {
+    const unknown = { name: null, baseUrl: 'http://shiva.local:1234/v1', model: null };
+
+    expect(connectionLabel(candidate(unknown))).toBe('shiva.local:1234');
+  });
+
+  it('shows an address that is no URL as it is', () => {
+    expect(connectionLabel(candidate({ name: null, baseUrl: 'not a url' }))).toBe(
+      'not a url · qwen',
+    );
   });
 });
 

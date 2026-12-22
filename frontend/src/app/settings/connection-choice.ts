@@ -2,6 +2,7 @@ import { Signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { skip } from 'rxjs';
 import { AiConfig } from './ai/ai-settings.service';
+import { providerLabel } from './ai/provider-presets';
 
 export interface ConnectionChoice {
   readonly id: number;
@@ -11,7 +12,7 @@ export interface ConnectionChoice {
 }
 
 export function connectionLabel(connection: ConnectionChoice): string {
-  const name = connection.name ?? new URL(connection.baseUrl).host;
+  const name = connection.name ?? providerLabel(connection.baseUrl);
   return connection.model ? `${name} · ${connection.model}` : name;
 }
 

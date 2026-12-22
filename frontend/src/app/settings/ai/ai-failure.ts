@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { parseProblem } from '../../core/problem';
+import type { ModelPicking } from './ai-settings.service';
 
 /** What went wrong, in terms the section can act on.
  *
@@ -48,14 +49,26 @@ export const SERVER_TEXT_KINDS: ReadonlySet<AiFailureKind> = new Set<AiFailureKi
 /** Which surface a failure belongs to, so each renders its own banner instead
  *  of one shared line above the wrong card. Assigned by the service, which
  *  knows the call -- never by the mapper below, which sees only the response. */
-export type AiFailureScope =
-  | { readonly action: 'load' }
-  | { readonly action: 'add' }
-  | { readonly action: 'row'; readonly configId: number };
+export type AiFailureScope = { readonly action: 'load' | 'add' } | ConfigFailureScope;
+
+interface ConfigFailureScope {
+  readonly action: 'addModel' | 'activate' | 'row';
+  readonly configId: number;
+}
 
 export interface ScopedAiFailure {
   readonly failure: AiFailure;
   readonly scope: AiFailureScope;
+}
+
+export function pickerScope({ purpose, configId }: ModelPicking): ConfigFailureScope {
+  return { action: purpose === 'add' ? 'addModel' : 'row', configId };
+}
+
+export function isPickerFailure(scope: AiFailureScope, picking: ModelPicking): boolean {
+  const { action, configId } = pickerScope(picking);
+
+  return scope.action === action && scope.configId === configId;
 }
 
 export function aiFailure(error: HttpErrorResponse): AiFailure {

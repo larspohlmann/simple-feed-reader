@@ -144,7 +144,7 @@
       "lead": "Lade alles herunter, was diesem Konto gehört, in einer Datei, oder ersetze dieses Konto durch ein Backup von einer anderen Instanz.",
       "export": "Backup herunterladen",
       "preparing": "Wird vorbereitet…",
-      "restoreLead": "Die Wiederherstellung ersetzt die Feeds, Tags, Artikel und Einstellungen dieses Kontos durch das Backup. Login, Passwort und KI-Verbindungen bleiben erhalten.",
+      "restoreLead": "Die Wiederherstellung ersetzt die Feeds, Tags, Artikel und Einstellungen dieses Kontos durch das Backup. Login, Passwort sowie KI-Anbieter und -Modelle bleiben erhalten.",
       "dropLabel": "Backup-Datei hierher ziehen",
       "previewing": "Datei wird geprüft…",
       "reportTitle": "Diese Wiederherstellung wird:",
@@ -357,10 +357,10 @@
     },
     "forYou": {
       "title": "Für dich",
-      "needsConnection": "Für dich braucht eine KI-Verbindung mit gewähltem Modell.",
+      "needsConnection": "Für dich braucht ein KI-Modell.",
       "guide": {
         "title": "Empfehlungen einstellen",
-        "step1": "Das sind die Einstellungen oben. Sie erscheinen, weil die aktive KI-Verbindung bereit ist und ein Modell gewählt ist.",
+        "step1": "Das sind die Einstellungen oben. Sie erscheinen, weil die KI an ist.",
         "step2": "Wähle auf der KI-Seite mit „Modell ändern“ ein leistungsfähiges Modell. qwen3.7-flash ist eine gute Voreinstellung — es bietet ein starkes Verhältnis von Qualität zu Preis.",
         "step3": "Wähle einen Zeitplan für „Für dich“ oder belasse es bei „Nur manuell“. Ein Zeitplan braucht den Hintergrund-Worker oder den Wartungs-Cron.",
         "step4": "Optional: Öffne die „Experteneinstellungen“, um Historien-Limits, Artikel- und Auswahl-Grenzen sowie den Leitprompt anzupassen.",
@@ -396,13 +396,6 @@
     },
     "ai": {
       "title": "KI",
-      "lead": "Verbinde einen OpenAI-kompatiblen Endpunkt. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.",
-      "baseUrl": "Endpunkt",
-      "baseUrlHint": "Die vollständige API-Basis, inklusive Versionspfad — zum Beispiel https://api.openai.com/v1",
-      "apiKey": "API-Schlüssel",
-      "apiKeyHint": "Lass das Feld leer, wenn der Anbieter keinen Schlüssel braucht, zum Beispiel ein lokaler Modell-Server. Der Schlüssel wird einmal gesendet und verschlüsselt gespeichert. Gib ihn erneut ein, um ihn zu ersetzen.",
-      "storedKey": "Ein Schlüssel mit der Endung {{hint}} ist gespeichert.",
-      "noStoredKey": "Es ist kein Schlüssel gespeichert — dieser Endpunkt wird ohne Schlüssel verwendet.",
       "model": "Modell",
       "modelPlaceholder": "Modell auswählen",
       "modelHint": {
@@ -427,68 +420,107 @@
         "decision": "Die Bewertung eines Entscheidungsmodells ist die Wahrscheinlichkeit, dass du den Artikel lesen willst.",
         "reranker": "Die Bewertung eines Rerankers ordnet nur die Artikel eines Laufs untereinander."
       },
-      "saveModel": "Modell speichern",
-      "ready": "KI-Funktionen sind verfügbar und nutzen {{model}}.",
-      "provider": {
-        "title": "Anbieter",
-        "caption": "Die Verbindung, die deine KI-Funktionen nutzen.",
-        "connected": "verbunden und bereit",
-        "manage": "Verwalten",
-        "done": "Fertig"
+      "picker": {
+        "loading": "Modelle von {{provider}} werden abgerufen…",
+        "retry": "Erneut versuchen"
       },
-      "diagnostics": {
-        "title": "Diagnose",
-        "caption": "Laufverlauf und Protokolle. Standardmäßig eingeklappt."
-      },
-      "addTitle": "Konfiguration hinzufügen",
-      "addIntro": "Funktioniert mit jedem OpenAI-kompatiblen LLM-Endpunkt und mit Bewertungsmodellen, die jeden Artikel bewerten, statt eine Liste zu schreiben: Füge OpenRouter (https://openrouter.ai/api/v1) für beides hinzu oder den eigenen Endpunkt von TypeSafe für dessen Jev.",
-      "configs": {
-        "active": "Aktiv",
-        "activate": "Diesen verwenden",
-        "noModel": "Kein Modell gewählt",
-        "finishSetup": "Wähle ein Modell, um diese Verbindung fertig einzurichten.",
-        "chooseModel": "Modell wählen",
-        "changeModel": "Modell ändern",
-        "duplicate": "Duplizieren",
-        "rename": "Umbenennen",
-        "renameSave": "Namen speichern",
-        "delete": "Löschen",
-        "deleteConfirmTitle": "Diese Konfiguration löschen?",
-        "deleteConfirmMessage": "Das löscht den Endpunkt, den gespeicherten Schlüssel und das Modell. KI-Funktionen stehen nicht mehr zur Verfügung, wenn dies die aktive Konfiguration war.",
-        "namePlaceholder": "Optionaler Name",
-        "add": "Konfiguration hinzufügen",
+      "tuning": {
         "reasoning": "Das Modell nicht nachdenken lassen",
         "reasoningRefused": "Dieses Modell lehnt die Bitte ab, nicht nachzudenken, deshalb stellt der Reader sie ihm nicht mehr.",
         "slowModel": "Langsames oder lokales Modell",
         "maxBatchSize": "Maximale Batchgröße",
         "batchConcurrency": "Parallele Anfragen",
-        "saved": "Gespeichert"
+        "saved": "Gespeichert",
+        "info": {
+          "reasoning": "Bittet das Modell, ohne separate Denkphase zu antworten — das spart Zeit und Tokens. Lehnt ein Modell diese Bitte ab, wird es erneut ohne sie gefragt, und der Reader merkt sich das. Schalte es für einen lokalen Endpunkt aus, der die Bitte ignoriert: Dort verkleinert es nur den Platz für die Antwort.",
+          "slowModel": "Gibt diesem Modell deutlich mehr Zeit zum Antworten: eine Stunde für eine ganze Antwort und fünfzehn Minuten bis zum ersten Token. Aktiviere es für einen lokalen Modell-Server, der minutenlang nachdenkt, bevor er antwortet. Lass es für einen gehosteten Anbieter aus — dort bedeutet lange Stille, dass die Anfrage hängt und schnell abgebrochen werden soll. Die langen Limits gelten nur, wenn ein Worker die Empfehlungs-Ticks ausführt; eine Web-Anfrage wird vom Webserver lange vorher abgebrochen.",
+          "maxBatchSize": "Wie viele Artikel eine Anfrage dem Modell höchstens zur Bewertung vorlegt. Eine kürzere Liste behält ein kleines Modell leichter im Überblick und begrenzt, was ein außer Kontrolle geratener Lauf kosten kann — ein lokales 4B-Modell bekam pro Batch 45 Artikel vorgelegt, beantwortete acht Batches korrekt und verlor dann beim neunten den Faden: Es erfand immer neue IDs, bis ihm für die Antwort der Platz ausging. Die Geschmacks-Historie wird aber bei jedem Batch erneut mitgeschickt — ein niedrigerer Wert bedeutet also auch mehr Anfragen und mehr Prompt-Tokens über den gesamten Lauf. Leer lassen, um den Standardwert von {{default}} zu verwenden.",
+          "batchConcurrency": "Wie viele Batch-Anfragen ein Lauf gleichzeitig sendet (1–8). Ein gehosteter Anbieter verkraftet meist 4–8 und beendet den Lauf schneller; ein lokaler Modell-Server läuft oft am besten mit 1. Senke den Wert, wenn der Anbieter dich drosselt."
+        }
+      },
+      "block": {
+        "keyEnding": "Schlüssel endet auf {{hint}}",
+        "noKey": "kein Schlüssel",
+        "addAnother": "Weiteres Modell von {{provider}} hinzufügen",
+        "addModel": "Modell hinzufügen"
+      },
+      "row": {
+        "inUse": "In Verwendung",
+        "checking": "Wird bei {{provider}} geprüft…",
+        "unfinished": "Noch kein Modell gewählt",
+        "chooseModel": "Modell wählen",
+        "remove": "Entfernen",
+        "settings": "Einstellungen für {{model}}",
+        "changeModel": "Modell ändern",
+        "saveModel": "Modell speichern",
+        "rename": "Umbenennen",
+        "renameLabel": "Name (optional)",
+        "renameSave": "Namen speichern",
+        "delete": "Löschen",
+        "deleteTitle": "{{model}} löschen?",
+        "deleteMessage": "Das Modell und seine Einstellungen werden aus dieser Liste entfernt.",
+        "deleteInUse": "Es ist das Modell in Verwendung, deshalb stehen die KI-Funktionen still, bis du ein anderes auswählst.",
+        "deleteLast": "Es ist das letzte Modell von {{provider}}, deshalb wird auch der gespeicherte Schlüssel gelöscht.",
+        "deletePicked": "Einstellungsseiten, auf denen du es ausgewählt hast, nutzen wieder das Modell in Verwendung.",
+        "removeTitle": "{{provider}} entfernen?",
+        "removeMessage": "Der Anbieter wird aus dieser Liste entfernt.",
+        "removeKey": "Sein gespeicherter Schlüssel wird ebenfalls gelöscht."
+      },
+      "page": {
+        "title": "KI-Modell",
+        "caption": "Das Modell hinter „Für dich“, Artikelzusammenfassungen und Stories im Trend.",
+        "connectAnother": "Weiteren Anbieter verbinden",
+        "modelInUse": "Modell in Verwendung"
+      },
+      "status": {
+        "offTitle": "Die KI ist aus",
+        "offText": "Es ist noch kein Anbieter verbunden.",
+        "offStep1": "Verbinde einen Anbieter: Wähle ihn aus und gib deinen Schlüssel ein.",
+        "offStep2": "Wähle das Modell, das die Arbeit macht.",
+        "connect": "Anbieter verbinden",
+        "notReadyTitle": "Die KI ist noch nicht bereit",
+        "notReadyText": "{{provider}} ist verbunden, aber es ist noch kein Modell gewählt.",
+        "chooseModel": "Modell wählen",
+        "noneTitle": "Kein Modell in Verwendung",
+        "noneText": "Wähle unten eines aus.",
+        "onTitle": "Die KI ist an",
+        "onText": "Verwendet wird {{model}} von {{provider}}.",
+        "switchHint": "Zum Wechseln wählst du unten ein anderes Modell aus."
+      },
+      "added": {
+        "text": "{{model}} ist hinzugefügt. Die KI nutzt weiter {{current}}.",
+        "switch": "Jetzt wechseln",
+        "keep": "Nicht wechseln"
+      },
+      "explanation": {
+        "providers": "Ein Anbieter ist ein Dienst, der KI-Modelle betreibt: ein Unternehmen wie OpenRouter oder OpenAI oder ein Programm auf deinem eigenen Rechner wie Ollama. Jede OpenAI-kompatible API funktioniert.",
+        "inUse": "Die KI-Funktionen nutzen das eine Modell, das du hier auswählst. Für das Profil, die Stories im Trend und die Artikelzusammenfassungen kannst du auf deren Einstellungsseiten jeweils ein eigenes Modell wählen.",
+        "scoringTitle": "Ein Bewertungsmodell verwenden",
+        "scoringIntro": "Ein Bewertungsmodell bewertet jeden Artikel für dich, statt eine Liste mit Begründungen zu schreiben. Für dein Leseprofil braucht es ein LLM, richte also zuerst eines ein.",
+        "scoringStep1": "Verbinde OpenRouter oder wähle „Andere Adresse…“ und gib https://api.typesafe.ai/v1 mit einem TypeSafe-Schlüssel ein.",
+        "scoringStep2": "Wähle über der Modellliste „Bewertungsmodell“ und dann ein Modell mit dem Hinweis „Entscheidungsmodell“ (zum Beispiel ~typesafe/jev-latest) oder „Reranker“ (zum Beispiel cohere/rerank-4-fast).",
+        "scoringStep3": "Öffne Einstellungen → Für dich und wähle unter Profil dein LLM.",
+        "scoringStep4": "Wähle das Bewertungsmodell oben in der Liste aus. Die Empfehlungen tragen dann eine Bewertung, aber keine Begründung."
+      },
+      "diagnostics": {
+        "title": "Diagnose",
+        "caption": "Laufverlauf und Protokolle. Standardmäßig eingeklappt."
       },
       "errors": {
-        "provider": "Der Anbieter konnte nicht genutzt werden. Prüfe den Endpunkt und den Schlüssel.",
-        "unreadableKey": "Der gespeicherte API-Schlüssel dieses Kontos kann nicht mehr gelesen werden. Ein neuer Versuch hilft nicht — gib den Schlüssel erneut ein, damit die KI-Funktionen wieder verfügbar sind.",
+        "provider": "Der Anbieter konnte nicht genutzt werden. Prüfe die Adresse und den Schlüssel.",
+        "unreadableKey": "Der gespeicherte API-Schlüssel kann nicht mehr gelesen werden. Verbinde den Anbieter erneut und lösche seine alten Modelle.",
         "rateLimited": "Zu viele Anfragen an den Anbieter. Warte einige Minuten und versuche es erneut.",
-        "notConfigured": "Speichere zuerst einen Endpunkt.",
-        "limit": "Du hast die maximale Anzahl gespeicherter Konfigurationen erreicht.",
+        "notConfigured": "Verbinde zuerst einen Anbieter.",
+        "limit": "Du hast die maximale Anzahl gespeicherter Modelle erreicht.",
         "validation": "Prüfe die eingegebenen Werte.",
         "unknown": "Etwas ist schiefgelaufen. Versuche es erneut."
       },
       "fields": {
-        "name": "Optionaler Name",
-        "baseUrl": "Endpunkt",
+        "name": "Name",
+        "baseUrl": "Adresse",
         "apiKey": "API-Schlüssel"
       },
       "info": {
-        "actionsLabel": "Was diese Buttons tun",
-        "rowActions": "„Diesen verwenden“ macht diese Konfiguration zur aktiven — das Aktiv-Abzeichen markiert sie, und KI-Funktionen nutzen immer die aktive Konfiguration. „Modell ändern“ („Modell wählen“, solange keines gespeichert ist) lädt die Modellliste vom Endpunkt, damit du eines auswählen kannst. „Duplizieren“ kopiert die Konfiguration samt gespeichertem Schlüssel — nützlich, um ein zweites Modell parallel auszuprobieren. „Umbenennen“ ändert den Namen in dieser Liste. „Löschen“ entfernt den Endpunkt, den gespeicherten Schlüssel und das Modell; KI-Funktionen stehen nicht mehr zur Verfügung, wenn es die aktive Konfiguration war.",
-        "reasoning": "Bittet das Modell, ohne separate Denkphase zu antworten — das spart Zeit und Tokens. Lehnt ein Modell diese Bitte ab, wird es erneut ohne sie gefragt, und der Reader merkt sich das. Schalte es für einen lokalen Endpunkt aus, der die Bitte ignoriert: Dort verkleinert es nur den Platz für die Antwort.",
-        "slowModel": "Gibt dieser Verbindung deutlich mehr Zeit zum Antworten: eine Stunde für eine ganze Antwort und fünfzehn Minuten bis zum ersten Token. Aktiviere es für einen lokalen Modell-Server, der minutenlang nachdenkt, bevor er antwortet. Lass es für einen gehosteten Anbieter aus — dort bedeutet lange Stille, dass die Verbindung tot ist und schnell scheitern soll. Die langen Limits gelten nur, wenn ein Worker die Empfehlungs-Ticks ausführt; eine Web-Anfrage wird vom Webserver lange vorher abgebrochen.",
-        "maxBatchSize": "Wie viele Artikel eine Anfrage dem Modell höchstens zur Bewertung vorlegt. Eine kürzere Liste behält ein kleines Modell leichter im Überblick und begrenzt, was ein außer Kontrolle geratener Lauf kosten kann — ein lokales 4B-Modell bekam pro Batch 45 Artikel vorgelegt, beantwortete acht Batches korrekt und verlor dann beim neunten den Faden: Es erfand immer neue IDs, bis ihm für die Antwort der Platz ausging. Die Geschmacks-Historie wird aber bei jedem Batch erneut mitgeschickt — ein niedrigerer Wert bedeutet also auch mehr Anfragen und mehr Prompt-Tokens über den gesamten Lauf. Leer lassen, um den Standardwert von {{default}} zu verwenden.",
-        "batchConcurrency": "Wie viele Batch-Anfragen ein Lauf gleichzeitig sendet (1–8). Ein gehosteter Anbieter verkraftet meist 4–8 und beendet den Lauf schneller; ein lokaler Modell-Server läuft oft am besten mit 1. Senke den Wert, wenn der Anbieter dich drosselt.",
-        "modelPicker": "Die Liste wird live vom Endpunkt dieser Konfiguration geladen. Wähle zuerst LLM oder Bewertungsmodell, dann das Modell, das die KI-Funktionen nutzen sollen — die Konfiguration ist einsatzbereit, sobald ein Modell gespeichert ist. Ein Bewertungsmodell bewertet jeden Artikel, ohne Begründungen zu schreiben, und übernimmt dein Leseprofil aus Einstellungen → Für dich.",
-        "name": "Ein freier Name für diese Konfiguration, nur in dieser Liste sichtbar. Leer lassen, um stattdessen den Host des Endpunkts anzuzeigen.",
-        "baseUrl": "Die Basis-URL einer OpenAI-kompatiblen API, inklusive Versionspfad — zum Beispiel https://api.openai.com/v1 für OpenAI selbst oder die Adresse eines lokalen Servers wie LM Studio. Jeder Anbieter, der die OpenAI-Chat-API spricht, funktioniert.",
-        "apiKey": "Optional — ein lokaler Modell-Server wie LM Studio oder Ollama braucht keinen Schlüssel, du kannst das Feld also leer lassen. Der Schlüssel wird einmal gesendet und verschlüsselt gespeichert; er wird nie wieder angezeigt. Danach zeigt die Liste nur seine letzten Zeichen, damit du Schlüssel unterscheiden kannst. Gib einen neuen Schlüssel ein, um den gespeicherten zu ersetzen.",
         "autoGenerate": "Wie oft ein neuer „Für dich“-Lauf von selbst startet. Der Zeitplan braucht den Hintergrund-Worker (Docker) oder den Wartungs-Cron — ohne beides startet nichts von selbst, und unten erscheint eine Notiz mit dem Aufruf, um Läufe extern auszulösen. „Nur manuell“ schaltet den Zeitplan ab; Läufe lassen sich weiterhin selbst starten.",
         "lookback": "Wie viele Tage ein Lauf zurückblickt, um Kandidaten-Artikel zu finden. Nur ungelesene Artikel in diesem Zeitraum kommen infrage; „Max. Artikel“ begrenzt, wie viele davon ein Lauf übernimmt.",
         "guidance": "Dein eigener Steuertext für die Auswahl — bevorzugte Themen, unerwünschte Themen, Tonalität. Er wird zusätzlich zum festen Prompt unten gesendet. Leer bedeutet der eingebaute Standard (als Platzhalter sichtbar); „Auf Standard zurücksetzen“ leert dein Feld.",
@@ -507,19 +539,28 @@
       },
       "guide": {
         "title": "Schritt-für-Schritt-Einrichtung",
-        "intro": "Zwei kurze Anleitungen: einen KI-Endpunkt verbinden und die Empfehlungen optional von einem Bewertungsmodell bewerten lassen.",
-        "connectionTitle": "KI-Verbindung einrichten",
-        "connectionStep1": "Öffne unten „Konfiguration hinzufügen“.",
-        "connectionStep2": "Trage den Endpunkt einer OpenAI-kompatiblen API ein — zum Beispiel https://api.openai.com/v1.",
-        "connectionStep3": "Trage den API-Schlüssel für diesen Endpunkt ein.",
-        "connectionStep4": "Drücke „Konfiguration hinzufügen“, wähle dann ein Modell aus der Liste, die sich öffnet, und speichere es.",
-        "connectionStep5": "Die erste Verbindung mit Modell wird von selbst aktiv. Bei jeder weiteren drückst du „Diesen verwenden“.",
-        "scoringTitle": "Ein Bewertungsmodell verwenden",
-        "scoringStep1": "Ein Bewertungsmodell bewertet jeden Artikel für dich, statt eine Liste mit Begründungen zu schreiben. Für dein Leseprofil braucht es eine LLM-Verbindung — richte also zuerst wie oben eine ein.",
-        "scoringStep2": "Öffne „Konfiguration hinzufügen“ und trage https://openrouter.ai/api/v1 mit deinem OpenRouter-Schlüssel ein oder den eigenen Endpunkt von TypeSafe mit einem TypeSafe-Schlüssel.",
-        "scoringStep3": "Drücke „Konfiguration hinzufügen“, wähle über der Modellliste, die sich öffnet, „Bewertungsmodell“, wähle ein Modell mit dem Hinweis „Entscheidungsmodell“ (zum Beispiel ~typesafe/jev-latest) oder „Reranker“ (zum Beispiel cohere/rerank-4-fast) und speichere es.",
-        "scoringStep4": "Öffne Einstellungen → Für dich und wähle unter Profil deine LLM-Verbindung.",
-        "scoringStep5": "Drücke „Diesen verwenden“. Die Empfehlungen tragen dann eine Bewertung, aber keine Begründung."
+        "stepsLabel": "Einrichtungsschritte",
+        "stepProvider": "Anbieter und Schlüssel",
+        "stepModel": "Modell",
+        "connected": "{{provider}} verbunden",
+        "provider": "Anbieter",
+        "chooseProvider": "Anbieter wählen",
+        "localGroup": "Auf deinem eigenen Rechner",
+        "other": "Andere Adresse…",
+        "address": "Adresse",
+        "addressHint": "Die vollständige Adresse einer OpenAI-kompatiblen API, inklusive Versionspfad.",
+        "localAddressHint": "Diese Adresse öffnet der Server, auf dem dieser Reader läuft, nicht dein Browser. Läuft der Reader in Docker, ersetze localhost durch host.docker.internal.",
+        "apiKey": "API-Schlüssel",
+        "apiKeyHint": "Wird verschlüsselt gespeichert und nie wieder angezeigt.",
+        "apiKeyOptionalHint": "Lass das Feld leer, wenn der Server keinen Schlüssel braucht. Ein Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.",
+        "connect": "Verbinden",
+        "modelsOne": "{{provider}} bietet {{count}} Modell an.",
+        "modelsOther": "{{provider}} bietet {{count}} Modelle an.",
+        "offUntilChosen": "Die KI bleibt aus, bis du eines wählst.",
+        "keepsUsing": "Die KI nutzt weiter {{current}}, bis du wechselst.",
+        "useModel": "Dieses Modell verwenden",
+        "addModel": "Modell hinzufügen",
+        "notNow": "Nicht jetzt"
       },
       "runKind": {
         "for_you": "Für dich",
@@ -528,7 +569,6 @@
         "summary": "Zusammenfassungen"
       },
       "recommendations": {
-        "title": "Empfehlungen",
         "forYouTitle": "Für dich",
         "forYouCaption": "Wie dein persönlicher Feed aufgebaut wird.",
         "showScoreAndReasons": "Bewertung und Begründung anzeigen",
@@ -627,10 +667,10 @@
       },
       "setUp": "KI einrichten",
       "notice": {
-        "modelless": "Deine KI-Verbindung {{name}} hat noch kein Modell.",
+        "modelless": "{{provider}} ist verbunden, aber es ist noch kein Modell gewählt.",
         "modellessAction": "Modell wählen",
-        "inactive": "Keine deiner KI-Verbindungen ist aktiv.",
-        "inactiveAction": "Eine wählen"
+        "inactive": "Kein KI-Modell ist in Verwendung.",
+        "inactiveAction": "Eines auswählen"
       }
     },
     "social": {
@@ -764,7 +804,7 @@
       "statusFailed": "Der letzte Versuch ist fehlgeschlagen: {{error}}",
       "statusUnreadable": "Der Status des Laufs konnte nicht gelesen werden. „Jetzt erstellen“ prüft ihn erneut.",
       "generateNow": "Jetzt erstellen",
-      "chooseConnection": "Keine Verbindung kann dein Profil erstellen. Wähle unten eine aus oder füge unter KI eine LLM-Verbindung hinzu.",
+      "chooseConnection": "Kein Modell kann dein Profil erstellen. Wähle unten eines aus oder füge unter KI ein LLM hinzu.",
       "schedule": "Neu erstellen",
       "scheduleDesc": "Wie oft ein neues Profil erstellt wird. Ein geplanter Lauf entfällt, solange sich dein Lesen nicht ändert.",
       "scheduleManual": "Nur manuell",
@@ -773,10 +813,10 @@
       "schedule24": "Täglich",
       "schedule48": "Alle 2 Tage",
       "schedule168": "Wöchentlich",
-      "connection": "Verbindung",
-      "connectionDesc": "Die LLM-Verbindung, die dein Profil schreibt.",
-      "connectionActive": "Die aktive Verbindung",
-      "connectionUnusable": "Eine Verbindung, die keine Profile mehr erstellen kann",
+      "connection": "Modell",
+      "connectionDesc": "Das LLM, das dein Profil schreibt.",
+      "connectionActive": "Das Modell in Verwendung",
+      "connectionUnusable": "Ein Modell, das keine Profile mehr erstellen kann",
       "keptCap": "Aufbewahrte in der Historie",
       "viewedCap": "Angesehene in der Historie",
       "save": "Speichern",
@@ -789,10 +829,10 @@
       "caption": "Wie dein LLM bei „Im Trend“ hilft.",
       "titles": "Titel und Zusammenfassungen",
       "titlesDesc": "Dein LLM schreibt für jede Story in „Im Trend“ eine eigene Schlagzeile und eine kurze Zusammenfassung. Ohne es zeigt jede Story ihre repräsentativste Schlagzeile und keine Zusammenfassung.",
-      "connection": "Verbindung",
-      "connectionDesc": "Die LLM-Verbindung, die Titel und Zusammenfassungen schreibt.",
-      "connectionActive": "Die aktive Verbindung",
-      "connectionUnusable": "Eine Verbindung, die keinen Text mehr schreiben kann",
+      "connection": "Modell",
+      "connectionDesc": "Das LLM, das Titel und Zusammenfassungen schreibt.",
+      "connectionActive": "Das Modell in Verwendung",
+      "connectionUnusable": "Ein Modell, das keinen Text mehr schreiben kann",
       "saved": "Story-Einstellungen gespeichert"
     },
     "summaries": {
@@ -800,11 +840,11 @@
       "caption": "Kurze Zusammenfassungen der Artikel, die du liest, geschrieben von deinem LLM.",
       "enabled": "KI-Zusammenfassungen",
       "enabledDesc": "Zeigt bei Artikeln einen Link „Zusammenfassung“. Jeder Artikel wird einmal zusammengefasst, sobald du zum ersten Mal danach fragst, und die Zusammenfassung bleibt gespeichert.",
-      "needsConnection": "Artikelzusammenfassungen brauchen eine KI-Verbindung mit gewähltem Modell.",
-      "connection": "Verbindung",
-      "connectionDesc": "Die LLM-Verbindung, die Zusammenfassungen schreibt.",
-      "connectionActive": "Die aktive Verbindung",
-      "connectionUnusable": "Eine Verbindung, die keinen Text mehr schreiben kann",
+      "needsConnection": "Artikelzusammenfassungen brauchen ein KI-Modell.",
+      "connection": "Modell",
+      "connectionDesc": "Das LLM, das Zusammenfassungen schreibt.",
+      "connectionActive": "Das Modell in Verwendung",
+      "connectionUnusable": "Ein Modell, das keinen Text mehr schreiben kann",
       "saved": "Einstellungen für Zusammenfassungen gespeichert"
     },
     "statistics": {
@@ -2431,8 +2471,8 @@
       "failed": "Die Zusammenfassung konnte nicht geschrieben werden.",
       "retry": "Erneut versuchen",
       "problem": {
-        "summaries_unavailable": "Zusammenfassungen sind ausgeschaltet, oder keine Verbindung kann sie schreiben.",
-        "summary_connection_rejected": "Die gewählte Verbindung kann keine Zusammenfassungen mehr schreiben. Wähle eine andere unter Einstellungen → Artikelzusammenfassungen.",
+        "summaries_unavailable": "Zusammenfassungen sind ausgeschaltet, oder kein Modell kann sie schreiben.",
+        "summary_connection_rejected": "Das gewählte Modell kann keine Zusammenfassungen mehr schreiben. Wähle ein anderes unter Einstellungen → Artikelzusammenfassungen.",
         "summary_in_progress": "Diese Zusammenfassung wird schon geschrieben. Versuch es gleich noch einmal.",
         "summary_source_too_short": "Der Artikel ist zu kurz für eine Zusammenfassung.",
         "summary_empty": "Das Modell hat keine Zusammenfassung geschrieben.",
@@ -2441,7 +2481,7 @@
         "ai_provider_busy": "Der KI-Anbieter ist ausgelastet. Versuch es gleich noch einmal.",
         "ai_provider_rejected": "Der KI-Anbieter war nicht erreichbar oder hat die Anfrage abgelehnt.",
         "ai_provider_runaway": "Das Modell hat nicht aufgehört zu schreiben.",
-        "ai_key_unreadable": "Der API-Schlüssel der Verbindung kann nicht mehr gelesen werden. Gib ihn in den KI-Einstellungen neu ein."
+        "ai_key_unreadable": "Der API-Schlüssel des Anbieters kann nicht mehr gelesen werden. Verbinde den Anbieter in den KI-Einstellungen erneut."
       }
     }
   },

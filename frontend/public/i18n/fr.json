@@ -144,7 +144,7 @@
       "lead": "Téléchargez tout ce que possède ce compte dans un seul fichier, ou remplacez ce compte par une sauvegarde provenant d'une autre instance.",
       "export": "Télécharger la sauvegarde",
       "preparing": "Préparation…",
-      "restoreLead": "La restauration remplace les flux, étiquettes, articles et paramètres de ce compte par ceux de la sauvegarde. Votre identifiant, votre mot de passe et vos connexions IA sont conservés.",
+      "restoreLead": "La restauration remplace les flux, étiquettes, articles et paramètres de ce compte par ceux de la sauvegarde. Votre identifiant, votre mot de passe ainsi que vos fournisseurs et modèles IA sont conservés.",
       "dropLabel": "Déposez un fichier de sauvegarde ici",
       "previewing": "Vérification du fichier…",
       "reportTitle": "Cette restauration va :",
@@ -357,10 +357,10 @@
     },
     "forYou": {
       "title": "Pour vous",
-      "needsConnection": "Pour vous a besoin d'une connexion IA avec un modèle choisi.",
+      "needsConnection": "Pour vous a besoin d'un modèle d'IA.",
       "guide": {
         "title": "Configurer les recommandations",
-        "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que la connexion IA active est prête et qu'un modèle est choisi.",
+        "step1": "Ce sont les paramètres ci-dessus. Ils s'affichent parce que l'IA est activée.",
         "step2": "Choisissez un modèle performant sur la page IA avec « Changer de modèle ». qwen3.7-flash est un bon choix par défaut — il offre un excellent rapport qualité-prix.",
         "step3": "Choisissez une planification de génération automatique, ou gardez « Manuellement uniquement ». Une planification nécessite le worker en arrière-plan ou le cron de maintenance.",
         "step4": "Facultatif : ouvrez « Paramètres avancés » pour ajuster les plafonds d'historique, les limites d'articles et de sélections, et le prompt d'orientation.",
@@ -396,13 +396,6 @@
     },
     "ai": {
       "title": "IA",
-      "lead": "Connectez un point de terminaison compatible OpenAI. La clé est stockée chiffrée et n'est plus jamais affichée.",
-      "baseUrl": "Point de terminaison",
-      "baseUrlHint": "La racine complète de l'API, chemin de version compris — par exemple https://api.openai.com/v1",
-      "apiKey": "Clé d'API",
-      "apiKeyHint": "Laissez vide si le fournisseur n'exige pas de clé, comme un serveur de modèles local. La clé est envoyée une seule fois et stockée chiffrée. Saisissez-la à nouveau pour la remplacer.",
-      "storedKey": "Une clé se terminant par {{hint}} est enregistrée.",
-      "noStoredKey": "Aucune clé n'est enregistrée — ce point de terminaison est utilisé sans clé.",
       "model": "Modèle",
       "modelPlaceholder": "Choisir un modèle",
       "modelHint": {
@@ -427,68 +420,107 @@
         "decision": "La note d'un modèle de décision est la probabilité que vous vouliez lire l'article.",
         "reranker": "La note d'un reclasseur ne fait que classer entre eux les articles d'un même cycle."
       },
-      "saveModel": "Enregistrer le modèle",
-      "ready": "Les fonctions d'IA sont disponibles et utilisent {{model}}.",
-      "provider": {
-        "title": "Fournisseur",
-        "caption": "La connexion qu'utilisent vos fonctions d'IA.",
-        "connected": "connecté et prêt",
-        "manage": "Gérer",
-        "done": "Terminé"
+      "picker": {
+        "loading": "Récupération des modèles auprès de {{provider}}…",
+        "retry": "Réessayer"
       },
-      "diagnostics": {
-        "title": "Diagnostic",
-        "caption": "Historique des cycles et journaux. Replié par défaut."
-      },
-      "addTitle": "Ajouter une configuration",
-      "addIntro": "Fonctionne avec tout point de terminaison LLM compatible OpenAI et avec les modèles de notation, qui évaluent chaque article au lieu de rédiger une liste : ajoutez OpenRouter (https://openrouter.ai/api/v1) pour les deux, ou le point de terminaison de TypeSafe pour son Jev.",
-      "configs": {
-        "active": "Active",
-        "activate": "Utiliser celle-ci",
-        "noModel": "Aucun modèle choisi",
-        "finishSetup": "Choisissez un modèle pour terminer la configuration de cette connexion.",
-        "chooseModel": "Choisir un modèle",
-        "changeModel": "Changer de modèle",
-        "duplicate": "Dupliquer",
-        "rename": "Renommer",
-        "renameSave": "Enregistrer le nom",
-        "delete": "Supprimer",
-        "deleteConfirmTitle": "Supprimer cette configuration ?",
-        "deleteConfirmMessage": "Cela supprime le point de terminaison, la clé enregistrée et le modèle. Les fonctions d'IA s'arrêtent si c'était la configuration active.",
-        "namePlaceholder": "Nom facultatif",
-        "add": "Ajouter la configuration",
+      "tuning": {
         "reasoning": "Demander au modèle de ne pas raisonner",
         "reasoningRefused": "Ce modèle refuse qu'on lui demande de ne pas raisonner, le lecteur ne le lui demande donc plus.",
         "slowModel": "Modèle lent ou local",
         "maxBatchSize": "Taille maximale des lots",
         "batchConcurrency": "Requêtes parallèles",
-        "saved": "Enregistré"
+        "saved": "Enregistré",
+        "info": {
+          "reasoning": "Demande au modèle de répondre sans phase de raisonnement distincte, ce qui économise du temps et des jetons. Un modèle qui refuse est interrogé à nouveau sans cette demande, et le lecteur s'en souvient. Désactivez-le pour un point de terminaison local qui l'ignore : il ne ferait que réduire la place disponible pour la réponse.",
+          "slowModel": "Laisse beaucoup plus de temps à ce modèle pour répondre : une heure pour une réponse complète, et quinze minutes avant le premier jeton. Activez-le pour un serveur de modèles local qui réfléchit plusieurs minutes avant de répondre. Laissez-le désactivé pour un fournisseur hébergé, où un long silence signifie que la requête a échoué et qu'il vaut mieux l'interrompre vite. Ces délais longs ne s'appliquent que lorsqu'un worker exécute les cycles de recommandations — une requête web est coupée par le serveur web bien avant.",
+          "maxBatchSize": "Le nombre maximal d'articles qu'une requête peut demander au modèle de noter. Une liste plus courte est plus facile à suivre pour un petit modèle, et limite ce que peut coûter une réponse qui s'emballe — un modèle local de 4B recevant 45 articles par lot a répondu correctement à huit lots, puis s'est perdu au neuvième et a inventé des identifiants jusqu'à manquer de place pour répondre. L'historique de goûts est toutefois renvoyé avec chaque lot, donc un plafond plus bas implique aussi plus de requêtes et plus de jetons de prompt sur l'ensemble du cycle. Laissez vide pour utiliser la valeur par défaut de {{default}}.",
+          "batchConcurrency": "Le nombre de requêtes de lots qu'un cycle envoie en même temps (1–8). Un fournisseur hébergé supporte généralement 4–8 et termine un cycle plus vite ; un serveur de modèles local fonctionne souvent mieux avec 1. Baissez cette valeur si le fournisseur vous limite."
+        }
+      },
+      "block": {
+        "keyEnding": "clé se terminant par {{hint}}",
+        "noKey": "aucune clé",
+        "addAnother": "Ajouter un autre modèle de {{provider}}",
+        "addModel": "Ajouter le modèle"
+      },
+      "row": {
+        "inUse": "Utilisé",
+        "checking": "Vérification auprès de {{provider}}…",
+        "unfinished": "Aucun modèle choisi pour l'instant",
+        "chooseModel": "Choisir un modèle",
+        "remove": "Retirer",
+        "settings": "Paramètres de {{model}}",
+        "changeModel": "Changer de modèle",
+        "saveModel": "Enregistrer le modèle",
+        "rename": "Renommer",
+        "renameLabel": "Nom (facultatif)",
+        "renameSave": "Enregistrer le nom",
+        "delete": "Supprimer",
+        "deleteTitle": "Supprimer {{model}} ?",
+        "deleteMessage": "Le modèle et ses paramètres sont retirés de cette liste.",
+        "deleteInUse": "C'est le modèle utilisé, les fonctions d'IA s'arrêtent donc jusqu'à ce que vous en sélectionniez un autre.",
+        "deleteLast": "C'est le dernier modèle de {{provider}}, la clé enregistrée est donc supprimée aussi.",
+        "deletePicked": "Les pages de paramètres où vous l'avez choisi reviennent au modèle utilisé.",
+        "removeTitle": "Retirer {{provider}} ?",
+        "removeMessage": "Le fournisseur est retiré de cette liste.",
+        "removeKey": "Sa clé enregistrée est supprimée aussi."
+      },
+      "page": {
+        "title": "Modèle d'IA",
+        "caption": "Le modèle qui fait fonctionner Pour vous, les résumés d'articles et les sujets de Tendances.",
+        "connectAnother": "Connecter un autre fournisseur",
+        "modelInUse": "Modèle utilisé"
+      },
+      "status": {
+        "offTitle": "L'IA est désactivée",
+        "offText": "Aucun fournisseur n'est encore connecté.",
+        "offStep1": "Connectez un fournisseur : choisissez-le et saisissez votre clé.",
+        "offStep2": "Choisissez le modèle qui fera le travail.",
+        "connect": "Connecter un fournisseur",
+        "notReadyTitle": "L'IA n'est pas encore prête",
+        "notReadyText": "{{provider}} est connecté, mais aucun modèle n'est choisi.",
+        "chooseModel": "Choisir un modèle",
+        "noneTitle": "Aucun modèle n'est utilisé",
+        "noneText": "Sélectionnez-en un ci-dessous.",
+        "onTitle": "L'IA est activée",
+        "onText": "Modèle utilisé : {{model}} de {{provider}}.",
+        "switchHint": "Pour en changer, sélectionnez un autre modèle ci-dessous."
+      },
+      "added": {
+        "text": "{{model}} est ajouté. L'IA utilise toujours {{current}}.",
+        "switch": "Passer à ce modèle",
+        "keep": "Garder l'actuel"
+      },
+      "explanation": {
+        "providers": "Un fournisseur est un service qui fait tourner des modèles d'IA : une entreprise comme OpenRouter ou OpenAI, ou un programme sur votre propre machine comme Ollama. Toute API compatible OpenAI convient.",
+        "inUse": "Les fonctions d'IA utilisent l'unique modèle que vous sélectionnez ici. Pour le profil, les sujets de Tendances et les résumés d'articles, vous pouvez choisir un autre modèle sur leurs pages de paramètres.",
+        "scoringTitle": "Utiliser un modèle de notation",
+        "scoringIntro": "Un modèle de notation évalue chaque article pour vous au lieu de rédiger une liste justifiée. Il a besoin d'un LLM pour votre profil de lecture : configurez-en d'abord un.",
+        "scoringStep1": "Connectez OpenRouter, ou choisissez « Autre adresse… » et saisissez https://api.typesafe.ai/v1 avec une clé TypeSafe.",
+        "scoringStep2": "Choisissez « Modèle de notation » au-dessus de la liste de modèles, puis un modèle marqué « Modèle de décision » (par exemple ~typesafe/jev-latest) ou « Reclasseur » (par exemple cohere/rerank-4-fast).",
+        "scoringStep3": "Ouvrez Paramètres → Pour vous et choisissez votre LLM sous Profil.",
+        "scoringStep4": "Sélectionnez le modèle de notation dans la liste ci-dessus. Les sélections portent alors une note, mais pas de justification."
+      },
+      "diagnostics": {
+        "title": "Diagnostic",
+        "caption": "Historique des cycles et journaux. Replié par défaut."
       },
       "errors": {
-        "provider": "Le fournisseur n'a pas pu être utilisé. Vérifiez le point de terminaison et la clé.",
-        "unreadableKey": "La clé d'API enregistrée pour ce compte ne peut plus être lue. Réessayer n'y changera rien — saisissez à nouveau la clé pour rétablir les fonctions d'IA.",
+        "provider": "Le fournisseur n'a pas pu être utilisé. Vérifiez l'adresse et la clé.",
+        "unreadableKey": "La clé d'API enregistrée ne peut plus être lue. Connectez à nouveau le fournisseur et supprimez ses anciens modèles.",
         "rateLimited": "Trop de requêtes envoyées au fournisseur. Patientez quelques minutes et réessayez.",
-        "notConfigured": "Enregistrez d'abord un point de terminaison.",
-        "limit": "Vous avez atteint le nombre maximal de configurations enregistrées.",
+        "notConfigured": "Connectez d'abord un fournisseur.",
+        "limit": "Vous avez atteint le nombre maximal de modèles enregistrés.",
         "validation": "Vérifiez les valeurs saisies.",
         "unknown": "Une erreur s'est produite. Réessayez."
       },
       "fields": {
-        "name": "Nom facultatif",
-        "baseUrl": "Point de terminaison",
+        "name": "Nom",
+        "baseUrl": "Adresse",
         "apiKey": "Clé d'API"
       },
       "info": {
-        "actionsLabel": "À quoi servent ces boutons",
-        "rowActions": "« Utiliser celle-ci » fait de cette configuration la configuration active — le badge Active la signale, et les fonctions d'IA utilisent toujours la configuration active. « Changer de modèle » (« Choisir un modèle » tant qu'aucun n'est enregistré) récupère la liste des modèles auprès du point de terminaison pour que vous puissiez en choisir un. « Dupliquer » copie la configuration avec sa clé enregistrée — pratique pour essayer un second modèle en parallèle. « Renommer » change le libellé affiché dans cette liste. « Supprimer » efface le point de terminaison, la clé enregistrée et le modèle ; les fonctions d'IA s'arrêtent si c'était la configuration active.",
-        "reasoning": "Demande au modèle de répondre sans phase de raisonnement distincte, ce qui économise du temps et des jetons. Un modèle qui refuse est interrogé à nouveau sans cette demande, et le lecteur s'en souvient. Désactivez-le pour un point de terminaison local qui l'ignore : il ne ferait que réduire la place disponible pour la réponse.",
-        "slowModel": "Laisse beaucoup plus de temps à cette connexion pour répondre : une heure pour une réponse complète, et quinze minutes avant le premier jeton. Activez-le pour un serveur de modèles local qui réfléchit plusieurs minutes avant de répondre. Laissez-le désactivé pour un fournisseur hébergé, où un long silence signifie que la connexion est morte et doit échouer vite. Ces délais longs ne s'appliquent que lorsqu'un worker exécute les cycles de recommandations — une requête web est coupée par le serveur web bien avant.",
-        "maxBatchSize": "Le nombre maximal d'articles qu'une requête peut demander au modèle de noter. Une liste plus courte est plus facile à suivre pour un petit modèle, et limite ce que peut coûter une réponse qui s'emballe — un modèle local de 4B recevant 45 articles par lot a répondu correctement à huit lots, puis s'est perdu au neuvième et a inventé des identifiants jusqu'à manquer de place pour répondre. L'historique de goûts est toutefois renvoyé avec chaque lot, donc un plafond plus bas implique aussi plus de requêtes et plus de jetons de prompt sur l'ensemble du cycle. Laissez vide pour utiliser la valeur par défaut de {{default}}.",
-        "batchConcurrency": "Le nombre de requêtes de lots qu'un cycle envoie en même temps (1–8). Un fournisseur hébergé supporte généralement 4–8 et termine un cycle plus vite ; un serveur de modèles local fonctionne souvent mieux avec 1. Baissez cette valeur si le fournisseur vous limite.",
-        "modelPicker": "La liste est récupérée en direct auprès du point de terminaison de cette configuration. Choisissez d'abord LLM ou modèle de notation, puis le modèle que les fonctions d'IA doivent utiliser — la configuration est prête dès qu'un modèle est enregistré. Un modèle de notation évalue chaque article sans écrire de justification et prend votre profil de lecture dans Paramètres → Pour vous.",
-        "name": "Un libellé libre pour cette configuration, affiché uniquement dans cette liste. Laissez vide pour afficher à la place l'hôte du point de terminaison.",
-        "baseUrl": "L'URL racine d'une API compatible OpenAI, chemin de version compris — par exemple https://api.openai.com/v1 pour OpenAI, ou l'adresse d'un serveur local comme LM Studio. Tout fournisseur qui parle l'API de chat d'OpenAI fonctionne.",
-        "apiKey": "Facultatif — un serveur de modèles local comme LM Studio ou Ollama n'a pas besoin de clé, vous pouvez donc laisser le champ vide. La clé est envoyée une seule fois au serveur et stockée chiffrée ; elle n'est plus jamais affichée. Ensuite, la liste n'en montre que les derniers caractères pour distinguer les clés. Saisissez une nouvelle clé pour remplacer celle enregistrée.",
         "autoGenerate": "La fréquence à laquelle un nouveau cycle « Pour vous » démarre de lui-même. La planification nécessite le worker en arrière-plan (Docker) ou le cron de maintenance — sans l'un d'eux, rien ne démarre tout seul et une note apparaît ci-dessous avec l'appel permettant de déclencher les cycles depuis l'extérieur. « Manuellement uniquement » désactive la planification ; vous pouvez toujours lancer un cycle vous-même.",
         "lookback": "Le nombre de jours en arrière où un cycle cherche des articles candidats. Seuls les articles non lus dans cette fenêtre sont pris en compte ; « Articles maximum » plafonne le nombre qu'un cycle peut en prendre.",
         "guidance": "Votre propre texte d'orientation pour les sélections — sujets à privilégier, sujets à éviter, ton. Il est envoyé en plus du prompt fixe ci-dessous. Laissez vide pour utiliser la valeur par défaut intégrée (affichée comme texte indicatif) ; « Réinitialiser le prompt » efface votre texte.",
@@ -507,19 +539,28 @@
       },
       "guide": {
         "title": "Configuration pas à pas",
-        "intro": "Deux courts tutoriels : connecter un point de terminaison d'IA et, en option, faire noter les recommandations par un modèle de notation.",
-        "connectionTitle": "Configurer la connexion IA",
-        "connectionStep1": "Ouvrez « Ajouter une configuration » ci-dessous.",
-        "connectionStep2": "Saisissez le point de terminaison d'une API compatible OpenAI — par exemple https://api.openai.com/v1.",
-        "connectionStep3": "Saisissez la clé d'API de ce point de terminaison.",
-        "connectionStep4": "Appuyez sur « Ajouter la configuration », puis choisissez un modèle dans la liste qui s'ouvre et enregistrez-le.",
-        "connectionStep5": "La première connexion dotée d'un modèle devient active d'elle-même. Pour toute autre, appuyez sur « Utiliser celle-ci ».",
-        "scoringTitle": "Utiliser un modèle de notation",
-        "scoringStep1": "Un modèle de notation évalue chaque article pour vous au lieu de rédiger une liste justifiée. Il a besoin d'une connexion LLM pour votre profil de lecture : configurez-en d'abord une comme ci-dessus.",
-        "scoringStep2": "Ouvrez « Ajouter une configuration » et saisissez https://openrouter.ai/api/v1 avec votre clé OpenRouter, ou le point de terminaison de TypeSafe avec une clé TypeSafe.",
-        "scoringStep3": "Appuyez sur « Ajouter la configuration », choisissez « Modèle de notation » au-dessus de la liste de modèles qui s'ouvre, sélectionnez un modèle marqué « Modèle de décision » (par exemple ~typesafe/jev-latest) ou « Reclasseur » (par exemple cohere/rerank-4-fast), et enregistrez-le.",
-        "scoringStep4": "Ouvrez Paramètres → Pour vous et choisissez votre connexion LLM sous Profil.",
-        "scoringStep5": "Appuyez sur « Utiliser celle-ci ». Les sélections portent alors une note mais pas de justification."
+        "stepsLabel": "Étapes de configuration",
+        "stepProvider": "Fournisseur et clé",
+        "stepModel": "Modèle",
+        "connected": "{{provider}} connecté",
+        "provider": "Fournisseur",
+        "chooseProvider": "Choisir un fournisseur",
+        "localGroup": "Sur votre propre machine",
+        "other": "Autre adresse…",
+        "address": "Adresse",
+        "addressHint": "L'adresse complète d'une API compatible OpenAI, chemin de version compris.",
+        "localAddressHint": "Cette adresse est ouverte par le serveur qui héberge ce lecteur, pas par votre navigateur. Si le lecteur s'exécute dans Docker, remplacez localhost par host.docker.internal.",
+        "apiKey": "Clé d'API",
+        "apiKeyHint": "Stockée chiffrée et plus jamais affichée.",
+        "apiKeyOptionalHint": "Laissez vide si le serveur n'exige pas de clé. Une clé est stockée chiffrée et n'est plus jamais affichée.",
+        "connect": "Connecter",
+        "modelsOne": "{{provider}} propose {{count}} modèle.",
+        "modelsOther": "{{provider}} propose {{count}} modèles.",
+        "offUntilChosen": "L'IA reste désactivée tant que vous n'en choisissez pas un.",
+        "keepsUsing": "L'IA continue d'utiliser {{current}} jusqu'à ce que vous en changiez.",
+        "useModel": "Utiliser ce modèle",
+        "addModel": "Ajouter le modèle",
+        "notNow": "Pas maintenant"
       },
       "runKind": {
         "for_you": "Pour vous",
@@ -528,7 +569,6 @@
         "summary": "Résumés"
       },
       "recommendations": {
-        "title": "Recommandations",
         "forYouTitle": "Pour vous",
         "forYouCaption": "Comment votre flux personnel est construit.",
         "showScoreAndReasons": "Afficher la note et la justification",
@@ -627,10 +667,10 @@
       },
       "setUp": "Configurer l'IA",
       "notice": {
-        "modelless": "Votre connexion IA {{name}} n'a pas encore de modèle.",
+        "modelless": "{{provider}} est connecté, mais aucun modèle n'est choisi.",
         "modellessAction": "Choisir un modèle",
-        "inactive": "Aucune de vos connexions IA n'est active.",
-        "inactiveAction": "En choisir une"
+        "inactive": "Aucun modèle d'IA n'est utilisé.",
+        "inactiveAction": "En sélectionner un"
       }
     },
     "social": {
@@ -764,7 +804,7 @@
       "statusFailed": "La dernière tentative a échoué : {{error}}",
       "statusUnreadable": "Le statut du cycle n'a pas pu être lu. « Générer maintenant » le vérifie à nouveau.",
       "generateNow": "Générer maintenant",
-      "chooseConnection": "Aucune connexion ne peut construire votre profil. Choisissez-en une ci-dessous, ou ajoutez une connexion LLM sous IA.",
+      "chooseConnection": "Aucun modèle ne peut construire votre profil. Choisissez-en un ci-dessous, ou ajoutez un LLM sous IA.",
       "schedule": "Régénérer",
       "scheduleDesc": "La fréquence de construction d'un nouveau profil. Un cycle planifié est ignoré tant que vos lectures n'ont pas changé.",
       "scheduleManual": "Manuellement uniquement",
@@ -773,10 +813,10 @@
       "schedule24": "Tous les jours",
       "schedule48": "Tous les 2 jours",
       "schedule168": "Toutes les semaines",
-      "connection": "Connexion",
-      "connectionDesc": "La connexion LLM qui rédige votre profil.",
-      "connectionActive": "La connexion active",
-      "connectionUnusable": "Une connexion qui ne peut plus construire de profils",
+      "connection": "Modèle",
+      "connectionDesc": "Le LLM qui rédige votre profil.",
+      "connectionActive": "Le modèle utilisé",
+      "connectionUnusable": "Un modèle qui ne peut plus construire de profils",
       "keptCap": "Mis de côté dans l'historique",
       "viewedCap": "Consultés dans l'historique",
       "save": "Enregistrer",
@@ -789,10 +829,10 @@
       "caption": "Comment votre LLM contribue à Tendances.",
       "titles": "Titres et résumés",
       "titlesDesc": "Votre LLM rédige un titre et un court résumé pour chaque sujet de Tendances. Sans lui, chaque sujet affiche son titre le plus représentatif, sans résumé.",
-      "connection": "Connexion",
-      "connectionDesc": "La connexion LLM qui rédige les titres et les résumés.",
-      "connectionActive": "La connexion active",
-      "connectionUnusable": "Une connexion qui ne peut plus rédiger de texte",
+      "connection": "Modèle",
+      "connectionDesc": "Le LLM qui rédige les titres et les résumés.",
+      "connectionActive": "Le modèle utilisé",
+      "connectionUnusable": "Un modèle qui ne peut plus rédiger de texte",
       "saved": "Réglages des sujets enregistrés"
     },
     "summaries": {
@@ -800,11 +840,11 @@
       "caption": "De courts résumés des articles que vous lisez, rédigés par votre LLM.",
       "enabled": "Résumés par IA",
       "enabledDesc": "Ajoute un lien « Résumé » aux articles. Chaque article est résumé une seule fois, à votre première demande, et le résumé est conservé.",
-      "needsConnection": "Les résumés d’articles ont besoin d’une connexion IA avec un modèle choisi.",
-      "connection": "Connexion",
-      "connectionDesc": "La connexion LLM qui rédige les résumés.",
-      "connectionActive": "La connexion active",
-      "connectionUnusable": "Une connexion qui ne peut plus rédiger de texte",
+      "needsConnection": "Les résumés d’articles ont besoin d’un modèle d’IA.",
+      "connection": "Modèle",
+      "connectionDesc": "Le LLM qui rédige les résumés.",
+      "connectionActive": "Le modèle utilisé",
+      "connectionUnusable": "Un modèle qui ne peut plus rédiger de texte",
       "saved": "Paramètres des résumés enregistrés"
     },
     "statistics": {
@@ -2431,8 +2471,8 @@
       "failed": "Le résumé n’a pas pu être rédigé.",
       "retry": "Réessayer",
       "problem": {
-        "summaries_unavailable": "Les résumés sont désactivés, ou aucune connexion ne peut les rédiger.",
-        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans Paramètres → Résumés d’articles.",
+        "summaries_unavailable": "Les résumés sont désactivés, ou aucun modèle ne peut les rédiger.",
+        "summary_connection_rejected": "Le modèle choisi ne peut plus rédiger de résumés. Choisissez-en un autre dans Paramètres → Résumés d’articles.",
         "summary_in_progress": "Ce résumé est déjà en cours de rédaction. Réessayez dans un instant.",
         "summary_source_too_short": "L’article est trop court pour être résumé.",
         "summary_empty": "Le modèle n’a rédigé aucun résumé.",
@@ -2441,7 +2481,7 @@
         "ai_provider_busy": "Le fournisseur d’IA est surchargé. Réessayez dans un instant.",
         "ai_provider_rejected": "Le fournisseur d’IA est injoignable ou a refusé la requête.",
         "ai_provider_runaway": "Le modèle ne s’est pas arrêté d’écrire.",
-        "ai_key_unreadable": "La clé API de la connexion ne peut plus être lue. Saisissez-la à nouveau dans les paramètres IA."
+        "ai_key_unreadable": "La clé d’API du fournisseur ne peut plus être lue. Connectez-le à nouveau dans les paramètres IA."
       }
     }
   },

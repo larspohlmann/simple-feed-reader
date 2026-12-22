@@ -144,7 +144,7 @@
       "lead": "Download everything this account owns as one file, or replace this account with a backup from another instance.",
       "export": "Download backup",
       "preparing": "Preparing…",
-      "restoreLead": "Restoring replaces this account's feeds, tags, articles and settings with the backup. Your login, password and AI connections stay.",
+      "restoreLead": "Restoring replaces this account's feeds, tags, articles and settings with the backup. Your login, password, and AI providers and models stay.",
       "dropLabel": "Drop a backup file here",
       "previewing": "Checking the file…",
       "reportTitle": "This restore will:",
@@ -357,10 +357,10 @@
     },
     "forYou": {
       "title": "For You",
-      "needsConnection": "For You needs an AI connection with a chosen model.",
+      "needsConnection": "For You needs an AI model.",
       "guide": {
         "title": "Configure the recommendations",
-        "step1": "These are the settings above. They are shown because the active AI connection is ready and has a model chosen.",
+        "step1": "These are the settings above. They are shown because AI is on.",
         "step2": "Choose a capable model on the AI page with “Change model”. qwen3.7-flash is a good default — it gives a strong quality-to-price ratio.",
         "step3": "Pick an auto-generate schedule, or keep “Only manually”. A schedule needs the background worker or the maintenance cron.",
         "step4": "Optional: open “Expert settings” to adjust the history caps, the article and pick limits, and the guidance prompt.",
@@ -396,13 +396,6 @@
     },
     "ai": {
       "title": "AI",
-      "lead": "Connect an OpenAI-compatible endpoint. The key is stored encrypted and is never shown again.",
-      "baseUrl": "Endpoint",
-      "baseUrlHint": "The full API root, including any version path — for example https://api.openai.com/v1",
-      "apiKey": "API key",
-      "apiKeyHint": "Leave it empty if the provider needs no key, such as a local model server. The key is sent once and stored encrypted. Enter it again to replace it.",
-      "storedKey": "A key ending in {{hint}} is stored.",
-      "noStoredKey": "No key is stored — this endpoint is used without one.",
       "model": "Model",
       "modelPlaceholder": "Select a model",
       "modelHint": {
@@ -427,68 +420,107 @@
         "decision": "A decision model's score is the probability that you want to read the article.",
         "reranker": "A reranker's score only ranks the articles of one run against each other."
       },
-      "saveModel": "Save model",
-      "ready": "AI features are available and use {{model}}.",
-      "provider": {
-        "title": "Provider",
-        "caption": "The connection your AI features use.",
-        "connected": "connected and ready",
-        "manage": "Manage",
-        "done": "Done"
+      "picker": {
+        "loading": "Asking {{provider}} for its models…",
+        "retry": "Try again"
       },
-      "diagnostics": {
-        "title": "Diagnostics",
-        "caption": "Run history and logs. Collapsed by default."
-      },
-      "addTitle": "Add a configuration",
-      "addIntro": "Works with any OpenAI-compatible LLM endpoint and with scoring models, which rate each article instead of writing a list: add OpenRouter (https://openrouter.ai/api/v1) for both, or TypeSafe's own endpoint for its Jev.",
-      "configs": {
-        "active": "Active",
-        "activate": "Use this one",
-        "noModel": "No model chosen",
-        "finishSetup": "Choose a model to finish setting up this connection.",
-        "chooseModel": "Choose model",
-        "changeModel": "Change model",
-        "duplicate": "Duplicate",
-        "rename": "Rename",
-        "renameSave": "Save name",
-        "delete": "Delete",
-        "deleteConfirmTitle": "Delete this configuration?",
-        "deleteConfirmMessage": "This deletes the endpoint, the stored key and the model. AI features stop if this was the active configuration.",
-        "namePlaceholder": "Optional name",
-        "add": "Add configuration",
+      "tuning": {
         "reasoning": "Ask the model not to reason",
         "reasoningRefused": "This model refuses to be asked not to reason, so the reader no longer asks it.",
         "slowModel": "Slow or local model",
         "maxBatchSize": "Maximum batch size",
         "batchConcurrency": "Parallel requests",
-        "saved": "Saved"
+        "saved": "Saved",
+        "info": {
+          "reasoning": "Asks the model to answer without a separate reasoning phase, which saves time and tokens. A model that refuses this is asked again without it, and the reader remembers that. Turn it off for a local endpoint that ignores it: there it only shrinks the room for the answer.",
+          "slowModel": "Gives this model much longer to answer: an hour for a whole reply, and fifteen minutes before the first token. Turn it on for a local model server that thinks for minutes before it answers. Leave it off for a hosted provider, where a long silence means the request is dead and should fail quickly. The long limits only apply when a worker runs the recommendation ticks — a web request is cut off by the web server long before them.",
+          "maxBatchSize": "The most articles one request may ask the model to score. A shorter list is easier for a small model to keep in order, and it limits what one runaway reply can cost — a 4B local model given 45 articles per batch answered eight batches correctly, then lost its place on the ninth and kept inventing ids until it ran out of room to reply. The taste history is re-sent with every batch, though, so a lower cap also means more requests and more prompt tokens over the whole run. Leave it empty to use the default of {{default}}.",
+          "batchConcurrency": "How many batch requests one run sends at the same time (1–8). A hosted provider usually copes with 4–8 and finishes a run faster; a local model server is often best at 1. Lower it if the provider rate-limits you."
+        }
+      },
+      "block": {
+        "keyEnding": "key ending in {{hint}}",
+        "noKey": "no key",
+        "addAnother": "Add another model from {{provider}}",
+        "addModel": "Add model"
+      },
+      "row": {
+        "inUse": "In use",
+        "checking": "Checking with {{provider}}…",
+        "unfinished": "No model chosen yet",
+        "chooseModel": "Choose a model",
+        "remove": "Remove",
+        "settings": "Settings for {{model}}",
+        "changeModel": "Change model",
+        "saveModel": "Save model",
+        "rename": "Rename",
+        "renameLabel": "Name (optional)",
+        "renameSave": "Save name",
+        "delete": "Delete",
+        "deleteTitle": "Delete {{model}}?",
+        "deleteMessage": "The model and its settings are removed from this list.",
+        "deleteInUse": "It is the model in use, so AI features stop until you select another one.",
+        "deleteLast": "It is the last model from {{provider}}, so the stored key is deleted too.",
+        "deletePicked": "Settings pages that picked it go back to the model in use.",
+        "removeTitle": "Remove {{provider}}?",
+        "removeMessage": "The provider is removed from this list.",
+        "removeKey": "Its stored key is deleted too."
+      },
+      "page": {
+        "title": "AI model",
+        "caption": "The model that works for For You, article summaries and trending stories.",
+        "connectAnother": "Connect another provider",
+        "modelInUse": "Model in use"
+      },
+      "status": {
+        "offTitle": "AI is off",
+        "offText": "No provider is connected yet.",
+        "offStep1": "Connect a provider: choose it and enter your key.",
+        "offStep2": "Choose the model that does the work.",
+        "connect": "Connect a provider",
+        "notReadyTitle": "AI is not ready yet",
+        "notReadyText": "{{provider}} is connected, but no model is chosen.",
+        "chooseModel": "Choose a model",
+        "noneTitle": "No model is in use",
+        "noneText": "Select one below.",
+        "onTitle": "AI is on",
+        "onText": "Using {{model}} from {{provider}}.",
+        "switchHint": "Select another model below to switch."
+      },
+      "added": {
+        "text": "{{model}} is added. AI still uses {{current}}.",
+        "switch": "Switch to it",
+        "keep": "Keep"
+      },
+      "explanation": {
+        "providers": "A provider is a service that runs AI models: a company such as OpenRouter or OpenAI, or a program on your own machine such as Ollama. Any OpenAI-compatible API works.",
+        "inUse": "AI features use the one model you select here. The profile, trending stories and article summaries can each pick their own model on their settings pages.",
+        "scoringTitle": "Use a scoring model",
+        "scoringIntro": "A scoring model rates every article for you instead of writing a list with reasons. It needs an LLM for your reading profile, so set one up first.",
+        "scoringStep1": "Connect OpenRouter, or choose “Other address…” and enter https://api.typesafe.ai/v1 with a TypeSafe key.",
+        "scoringStep2": "Choose “Scoring model” above the model list and pick a model tagged “Decision model” (for example ~typesafe/jev-latest) or “Reranker” (for example cohere/rerank-4-fast).",
+        "scoringStep3": "Open Settings → For You and choose your LLM under Profile.",
+        "scoringStep4": "Select the scoring model in the list above. The picks then carry a score but no reasons."
+      },
+      "diagnostics": {
+        "title": "Diagnostics",
+        "caption": "Run history and logs. Collapsed by default."
       },
       "errors": {
-        "provider": "The provider could not be used. Check the endpoint and the key.",
-        "unreadableKey": "This account's stored API key cannot be read any more. Retrying will not help — enter the key again to restore AI features.",
+        "provider": "The provider could not be used. Check the address and the key.",
+        "unreadableKey": "The stored API key can no longer be read. Connect the provider again and delete its old models.",
         "rateLimited": "Too many requests to the provider. Wait a few minutes and try again.",
-        "notConfigured": "Save an endpoint first.",
-        "limit": "You have reached the maximum number of saved configurations.",
+        "notConfigured": "Connect a provider first.",
+        "limit": "You have reached the maximum number of saved models.",
         "validation": "Check the values you entered.",
         "unknown": "Something went wrong. Try again."
       },
       "fields": {
-        "name": "Optional name",
-        "baseUrl": "Endpoint",
+        "name": "Name",
+        "baseUrl": "Address",
         "apiKey": "API key"
       },
       "info": {
-        "actionsLabel": "What these buttons do",
-        "rowActions": "“Use this one” makes this configuration the active one — the Active badge marks it, and AI features always use the active configuration. “Change model” (“Choose model” until one is saved) fetches the model list from the endpoint so you can pick one. “Duplicate” copies the configuration together with its stored key — useful for trying a second model side by side. “Rename” changes the label shown in this list. “Delete” removes the endpoint, the stored key and the model; AI features stop if it was the active configuration.",
-        "reasoning": "Asks the model to answer without a separate reasoning phase, which saves time and tokens. A model that refuses this is asked again without it, and the reader remembers that. Turn it off for a local endpoint that ignores it: there it only shrinks the room for the answer.",
-        "slowModel": "Gives this connection much longer to answer: an hour for a whole reply, and fifteen minutes before the first token. Turn it on for a local model server that thinks for minutes before it answers. Leave it off for a hosted provider, where a long silence means the connection is dead and should fail quickly. The long limits only apply when a worker runs the recommendation ticks — a web request is cut off by the web server long before them.",
-        "maxBatchSize": "The most articles one request may ask the model to score. A shorter list is easier for a small model to keep in order, and it limits what one runaway reply can cost — a 4B local model given 45 articles per batch answered eight batches correctly, then lost its place on the ninth and kept inventing ids until it ran out of room to reply. The taste history is re-sent with every batch, though, so a lower cap also means more requests and more prompt tokens over the whole run. Leave it empty to use the default of {{default}}.",
-        "batchConcurrency": "How many batch requests one run sends at the same time (1–8). A hosted provider usually copes with 4–8 and finishes a run faster; a local model server is often best at 1. Lower it if the provider rate-limits you.",
-        "modelPicker": "The list is fetched live from this configuration's endpoint. Choose LLM or scoring model first, then the model AI features should use — the configuration is ready once a model is saved. A scoring model rates each article without writing reasons and takes your reading profile from Settings → For You.",
-        "name": "A free label for this configuration, shown only in this list. Leave it empty to show the endpoint's host instead.",
-        "baseUrl": "The root URL of an OpenAI-compatible API, including the version path — for example https://api.openai.com/v1 for OpenAI itself, or the address of a local server such as LM Studio. Any provider that speaks the OpenAI chat API works.",
-        "apiKey": "Optional — a local model server such as LM Studio or Ollama needs no key, so you may leave the field empty. The key is sent to the server once and stored encrypted; it is never shown again. Afterwards the list only shows its last characters so you can tell keys apart. Enter a new key to replace the stored one.",
         "autoGenerate": "How often a new “For you” run starts on its own. The schedule needs the background worker (Docker) or the maintenance cron — without one, nothing starts by itself and a note appears below with the call to trigger runs externally. “Only manually” disables the schedule; you can always start a run yourself.",
         "lookback": "How many days back a run looks for candidate articles. Only unread articles inside this window are considered; “Maximum articles” caps how many of them one run may take.",
         "guidance": "Your own steering text for the picks — topics to prefer, topics to avoid, tone. It is sent on top of the fixed prompt below. Leave it empty to use the built-in default (shown as the placeholder); “Reset to default” clears your text.",
@@ -507,19 +539,28 @@
       },
       "guide": {
         "title": "Step-by-step setup",
-        "intro": "Two short walkthroughs: connect an AI endpoint, and optionally let a scoring model rate the recommendations.",
-        "connectionTitle": "Configure the AI connection",
-        "connectionStep1": "Open “Add a configuration” below.",
-        "connectionStep2": "Enter the endpoint of an OpenAI-compatible API — for example https://api.openai.com/v1.",
-        "connectionStep3": "Enter the API key for that endpoint.",
-        "connectionStep4": "Press “Add configuration”, then choose a model from the list that opens and save it.",
-        "connectionStep5": "The first connection with a model becomes active on its own. For any other, press “Use this one”.",
-        "scoringTitle": "Use a scoring model",
-        "scoringStep1": "A scoring model rates every article for you instead of writing a list with reasons. It needs an LLM connection for your reading profile, so set one up first as above.",
-        "scoringStep2": "Open “Add a configuration” and enter https://openrouter.ai/api/v1 with your OpenRouter key, or TypeSafe's own endpoint with a TypeSafe key.",
-        "scoringStep3": "Press “Add configuration”, choose “Scoring model” above the model list that opens, pick a model tagged “Decision model” (for example ~typesafe/jev-latest) or “Reranker” (for example cohere/rerank-4-fast), and save it.",
-        "scoringStep4": "Open Settings → For You and choose your LLM connection under Profile.",
-        "scoringStep5": "Press “Use this one”. The picks then carry a score but no reasons."
+        "stepsLabel": "Setup steps",
+        "stepProvider": "Provider and key",
+        "stepModel": "Model",
+        "connected": "{{provider}} connected",
+        "provider": "Provider",
+        "chooseProvider": "Choose a provider",
+        "localGroup": "On your own machine",
+        "other": "Other address…",
+        "address": "Address",
+        "addressHint": "The full address of an OpenAI-compatible API, including any version path.",
+        "localAddressHint": "The server running this reader opens this address, not your browser. If the reader runs in Docker, replace localhost with host.docker.internal.",
+        "apiKey": "API key",
+        "apiKeyHint": "Stored encrypted and never shown again.",
+        "apiKeyOptionalHint": "Leave it empty if the server needs no key. A key is stored encrypted and never shown again.",
+        "connect": "Connect",
+        "modelsOne": "{{provider}} offers {{count}} model.",
+        "modelsOther": "{{provider}} offers {{count}} models.",
+        "offUntilChosen": "AI stays off until you choose one.",
+        "keepsUsing": "AI keeps using {{current}} until you switch.",
+        "useModel": "Use this model",
+        "addModel": "Add model",
+        "notNow": "Not now"
       },
       "runKind": {
         "for_you": "For you",
@@ -528,7 +569,6 @@
         "summary": "Summaries"
       },
       "recommendations": {
-        "title": "Recommendations",
         "forYouTitle": "For You",
         "forYouCaption": "How your personal feed is built.",
         "showScoreAndReasons": "Show score and reasons",
@@ -627,10 +667,10 @@
       },
       "setUp": "Set up AI",
       "notice": {
-        "modelless": "Your AI connection {{name}} has no model yet.",
+        "modelless": "{{provider}} is connected, but no model is chosen.",
         "modellessAction": "Choose a model",
-        "inactive": "None of your AI connections is active.",
-        "inactiveAction": "Choose one"
+        "inactive": "No AI model is in use.",
+        "inactiveAction": "Select one"
       }
     },
     "social": {
@@ -764,7 +804,7 @@
       "statusFailed": "The last attempt failed: {{error}}",
       "statusUnreadable": "The run's status could not be read. Generate now checks it again.",
       "generateNow": "Generate now",
-      "chooseConnection": "No connection can build your profile. Choose one below, or add an LLM connection under AI.",
+      "chooseConnection": "No model can build your profile. Choose one below, or add an LLM under AI.",
       "schedule": "Regenerate",
       "scheduleDesc": "How often a new profile is built. A scheduled run is skipped while your reading is unchanged.",
       "scheduleManual": "Only manually",
@@ -773,10 +813,10 @@
       "schedule24": "Every day",
       "schedule48": "Every 2 days",
       "schedule168": "Every week",
-      "connection": "Connection",
-      "connectionDesc": "The LLM connection that writes your profile.",
-      "connectionActive": "The active connection",
-      "connectionUnusable": "A connection that can no longer build profiles",
+      "connection": "Model",
+      "connectionDesc": "The LLM that writes your profile.",
+      "connectionActive": "The model in use",
+      "connectionUnusable": "A model that can no longer build profiles",
       "keptCap": "Kept in history",
       "viewedCap": "Viewed in history",
       "save": "Save",
@@ -789,10 +829,10 @@
       "caption": "How your LLM helps with Trending.",
       "titles": "Titles and synopses",
       "titlesDesc": "Your LLM writes a headline and a short synopsis for each Trending story. Without it, each story shows its most representative headline and no synopsis.",
-      "connection": "Connection",
-      "connectionDesc": "The LLM connection that writes titles and synopses.",
-      "connectionActive": "The active connection",
-      "connectionUnusable": "A connection that can no longer write text",
+      "connection": "Model",
+      "connectionDesc": "The LLM that writes titles and synopses.",
+      "connectionActive": "The model in use",
+      "connectionUnusable": "A model that can no longer write text",
       "saved": "Story settings saved"
     },
     "summaries": {
@@ -800,11 +840,11 @@
       "caption": "Short summaries of the articles you read, written by your LLM.",
       "enabled": "AI summaries",
       "enabledDesc": "Adds a Summary link to articles. Each article is summarised once, when you first ask, and the summary is kept.",
-      "needsConnection": "Article summaries need an AI connection with a chosen model.",
-      "connection": "Connection",
-      "connectionDesc": "The LLM connection that writes summaries.",
-      "connectionActive": "The active connection",
-      "connectionUnusable": "A connection that can no longer write text",
+      "needsConnection": "Article summaries need an AI model.",
+      "connection": "Model",
+      "connectionDesc": "The LLM that writes summaries.",
+      "connectionActive": "The model in use",
+      "connectionUnusable": "A model that can no longer write text",
       "saved": "Summary settings saved"
     },
     "statistics": {
@@ -2431,8 +2471,8 @@
       "failed": "The summary could not be written.",
       "retry": "Retry",
       "problem": {
-        "summaries_unavailable": "Summaries are switched off, or no connection can write them.",
-        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in Settings → Article summaries.",
+        "summaries_unavailable": "Summaries are switched off, or no model can write them.",
+        "summary_connection_rejected": "The chosen model can no longer write summaries. Pick another in Settings → Article summaries.",
         "summary_in_progress": "This summary is already being written. Try again in a moment.",
         "summary_source_too_short": "The article is too short to summarize.",
         "summary_empty": "The model wrote no summary.",
@@ -2441,7 +2481,7 @@
         "ai_provider_busy": "The AI provider is busy. Try again shortly.",
         "ai_provider_rejected": "The AI provider could not be reached or refused the request.",
         "ai_provider_runaway": "The model did not stop writing.",
-        "ai_key_unreadable": "The connection’s API key can no longer be read. Enter it again in the AI settings."
+        "ai_key_unreadable": "The provider's API key can no longer be read. Connect it again in the AI settings."
       }
     }
   },

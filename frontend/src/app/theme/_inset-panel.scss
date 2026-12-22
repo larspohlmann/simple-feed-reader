@@ -1,0 +1,16 @@
+@use 'breakpoints' as bp;
+@use 'glass-rim';
+
+// The panel a settings list opens under a row, in line with the row's text; a phone gives it the whole width.
+@mixin under-row {
+  @include glass-rim.filled(var(--surface-2));
+
+  margin-block: var(--space-1) var(--space-3);
+  margin-inline: calc(var(--panel-inset-x) + var(--icon-sm) + var(--space-3)) var(--panel-inset-x);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+
+  @media (width <= bp.$bp-sm) {
+    margin-inline-start: var(--panel-inset-x);
+  }
+}
