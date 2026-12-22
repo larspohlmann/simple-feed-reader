@@ -1,6 +1,4 @@
-import { DOCUMENT } from '@angular/common';
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -23,7 +21,7 @@ import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
 import { AiFailureText } from '../ai-failure-text';
 import { AiProvider } from '../ai-providers';
 import { AiConfig, AiSettingsService } from '../ai-settings.service';
-import { handOverFocus } from '../focus-hand-over';
+import { handOverFocus, takeLostFocus } from '../focus-hand-over';
 import { ModelPickerComponent } from '../model-picker/model-picker.component';
 import { ModelTuningComponent } from '../model-tuning/model-tuning.component';
 import { moveRadioFocus } from './move-radio-focus';
@@ -95,7 +93,10 @@ export class ModelRowComponent {
       computed(() => this.renameInput()?.nativeElement),
       chevron,
     );
-    this.catchFocusAfterRefusal();
+    // The added banner's switch button is disabled during the check, and the browser then drops its focus.
+    takeLostFocus(
+      computed(() => (this.refusal() === null ? undefined : this.radio()?.nativeElement)),
+    );
   }
 
   /** The browser moves the dot on a click; undone here, it follows `active`, which the server decides. */
@@ -159,17 +160,6 @@ export class ModelRowComponent {
       }),
       message: this.buildMessage(['removeMessage', this.takesKeyAlong() ? 'removeKey' : null]),
       confirmLabel: this.i18n.translate('settings.ai.row.remove'),
-    });
-  }
-
-  /** The added banner's switch button is disabled during the check, and the browser then drops its focus. */
-  private catchFocusAfterRefusal(): void {
-    const document = inject(DOCUMENT);
-
-    afterRenderEffect(() => {
-      const isRefused = this.refusal() !== null;
-      if (isRefused && document.activeElement === document.body)
-        this.radio()?.nativeElement.focus();
     });
   }
 

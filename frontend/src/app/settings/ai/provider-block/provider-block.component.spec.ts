@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { aiConfig, usableAiConfig } from '../../../../testing/ai-config-testing';
-import { modelListStub, offeredModel } from '../../../../testing/model-list-stub';
+import { aiConfig, offeredModel, usableAiConfig } from '../../../../testing/ai-config-testing';
+import { modelListStub } from '../../../../testing/model-list-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
 import { ScopedAiFailure } from '../ai-failure';
@@ -17,8 +17,8 @@ const openRouter = { baseUrl: 'https://openrouter.ai/api/v1', apiKeyHint: '8d37'
 const first = usableAiConfig({ ...openRouter, id: 7, model: 'acme/chat-1', kind: 'scoring' });
 const second = usableAiConfig({ ...openRouter, id: 8, model: 'acme/chat-2' });
 
-const failedAdd = (sourceId: number): ScopedAiFailure => ({
-  scope: { action: 'addModel', sourceId },
+const failedAdd = (configId: number): ScopedAiFailure => ({
+  scope: { action: 'addModel', configId },
   failure: { kind: 'provider', detail: 'The provider did not answer.', fieldErrors: [] },
 });
 

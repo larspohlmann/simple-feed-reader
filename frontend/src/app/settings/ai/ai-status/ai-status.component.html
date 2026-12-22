@@ -27,7 +27,7 @@
       @case ('ready') {
         <p class="title">{{ 'settings.ai.status.onTitle' | transloco }}</p>
         <p class="text">
-          @if (modelInUse(); as config) {
+          @if (ai.activeConfig(); as config) {
             {{
               'settings.ai.status.onText'
                 | transloco: { model: config.model, provider: providerLabel(config.baseUrl) }

@@ -1,52 +1,28 @@
-import { WritableSignal, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { aiConfig, usableAiConfig } from '../../../../testing/ai-config-testing';
-import { EVERY_RECOMMENDATION_CAPABILITY } from '../../../../testing/recommendation-capabilities';
+import { aiConfig, offeredModel, usableAiConfig } from '../../../../testing/ai-config-testing';
+import { failedModelRow, modelListStub } from '../../../../testing/model-list-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
-import { ScopedAiFailure } from '../ai-failure';
-import { AiConfig, AiModel, AiSettingsService } from '../ai-settings.service';
+import { AiConfig, AiSettingsService } from '../ai-settings.service';
 import { ModelPickerComponent } from '../model-picker/model-picker.component';
 import { ProviderFormComponent } from '../provider-form/provider-form.component';
 import { SetupGuideComponent } from './setup-guide.component';
 
-const offered = (id: string): AiModel => ({
-  id,
-  kind: 'llm',
-  family: null,
-  capabilities: EVERY_RECOMMENDATION_CAPABILITY,
-});
-
 const unfinished = aiConfig({ id: 7, baseUrl: 'https://openrouter.ai/api/v1' });
 
-const failedList = (configId: number): ScopedAiFailure => ({
-  scope: { action: 'row', configId },
-  failure: { kind: 'provider', detail: 'The provider did not answer.', fieldErrors: [] },
+const setupStub = () => ({
+  ...modelListStub(),
+  activeConfig: signal<AiConfig | undefined>(undefined),
 });
 
 describe('SetupGuideComponent', () => {
-  let ai: {
-    models: WritableSignal<readonly AiModel[]>;
-    loadingModels: WritableSignal<boolean>;
-    busy: WritableSignal<boolean>;
-    failure: WritableSignal<ScopedAiFailure | null>;
-    activeConfig: WritableSignal<AiConfig | undefined>;
-    chooseModel: jest.Mock<void, [number, string, (config: AiConfig) => void]>;
-    loadModels: jest.Mock;
-  };
+  let ai: ReturnType<typeof setupStub>;
   let fixture: ComponentFixture<SetupGuideComponent>;
   let host: HTMLElement;
 
   beforeEach(() => {
-    ai = {
-      models: signal<readonly AiModel[]>([]),
-      loadingModels: signal(false),
-      busy: signal(false),
-      failure: signal<ScopedAiFailure | null>(null),
-      activeConfig: signal<AiConfig | undefined>(undefined),
-      chooseModel: jest.fn(),
-      loadModels: jest.fn(),
-    };
+    ai = setupStub();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [{ provide: AiSettingsService, useValue: ai }],
@@ -87,7 +63,7 @@ describe('SetupGuideComponent', () => {
   });
 
   it('moves to the model', () => {
-    ai.models.set([offered('one'), offered('two'), offered('three')]);
+    ai.models.set([offeredModel('one'), offeredModel('two'), offeredModel('three')]);
     show(unfinished);
 
     expect(stepLabels()).toEqual(['OpenRouter connected', 'Model']);
@@ -102,13 +78,13 @@ describe('SetupGuideComponent', () => {
     show(unfinished);
     expect(introText()).toBe('AI stays off until you choose one.');
 
-    ai.models.set([offered('one')]);
+    ai.models.set([offeredModel('one')]);
     fixture.detectChanges();
     expect(introText()).toBe('OpenRouter offers 1 model. AI stays off until you choose one.');
   });
 
   it('says what stays in use while another model is', () => {
-    ai.models.set([offered('one')]);
+    ai.models.set([offeredModel('one')]);
     ai.activeConfig.set(usableAiConfig({ id: 2, active: true, model: 'gpt-6' }));
     show(unfinished);
 
@@ -128,7 +104,7 @@ describe('SetupGuideComponent', () => {
   it('saves the pick and reports it', () => {
     const finished = jest.fn();
     fixture.componentInstance.finished.subscribe(finished);
-    ai.models.set([offered('one')]);
+    ai.models.set([offeredModel('one')]);
     show(unfinished);
 
     picker().chosenModel.set('one');
@@ -145,14 +121,14 @@ describe('SetupGuideComponent', () => {
 
   it("shows the row's failure and retries the list", () => {
     show(unfinished);
-    ai.failure.set(failedList(8));
+    ai.failure.set(failedModelRow(8));
     fixture.detectChanges();
     expect(host.querySelector('app-error-banner')).toBeNull();
 
-    ai.failure.set(failedList(7));
+    ai.failure.set(failedModelRow(7));
     fixture.detectChanges();
     expect(host.querySelector('app-ai-model-picker app-error-banner')?.textContent).toContain(
-      'The provider did not answer.',
+      'The provider refused the model.',
     );
 
     (host.querySelector('.retry-models button') as HTMLButtonElement).click();

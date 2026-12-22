@@ -11,7 +11,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { AiFailureText } from '../ai-failure-text';
-import { AiProvider, hasUnfinishedModel } from '../ai-providers';
+import { AiProvider } from '../ai-providers';
 import { AiConfig, AiSettingsService } from '../ai-settings.service';
 import { handOverFocus } from '../focus-hand-over';
 import { ModelPickerComponent } from '../model-picker/model-picker.component';
@@ -40,7 +40,9 @@ export class ProviderBlockComponent {
   readonly source = computed(() => this.provider().models[0]);
   readonly headingId = computed(() => `ai-provider-${this.source().id}`);
   readonly keyId = computed(() => `ai-provider-key-${this.source().id}`);
-  readonly offersAnotherModel = computed(() => !hasUnfinishedModel(this.provider()));
+  readonly offersAnotherModel = computed(() =>
+    this.provider().models.every((config) => config.model !== null),
+  );
 
   readonly addFailure = computed(() =>
     this.failureText.forPicker(this.ai.failure(), {

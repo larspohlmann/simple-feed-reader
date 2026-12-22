@@ -37,9 +37,8 @@
   @if (connection(); as row) {
     <p class="intro">
       @if (ai.models().length; as count) {
-        @let countKey = count === 1 ? 'modelsOne' : 'modelsOther';
         <span>{{
-          'settings.ai.guide.' + countKey | transloco: { provider: provider(), count }
+          pluralKey('settings.ai.guide.models', count) | transloco: { provider: provider(), count }
         }}</span>{{ ' ' }}
       }
       @if (modelInUse(); as current) {

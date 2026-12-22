@@ -3,33 +3,23 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
-import {
-  EVERY_RECOMMENDATION_CAPABILITY,
-  SCORING_RECOMMENDATION_CAPABILITIES,
-} from '../../../../testing/recommendation-capabilities';
+import { offeredModel } from '../../../../testing/ai-config-testing';
+import { SCORING_RECOMMENDATION_CAPABILITIES } from '../../../../testing/recommendation-capabilities';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { AiModel, AiSettingsService, ModelKind } from '../ai-settings.service';
 import { ModelPickerComponent } from './model-picker.component';
 
-const offered = (id: string, over: Partial<AiModel> = {}): AiModel => ({
-  id,
-  kind: 'llm',
-  family: null,
-  capabilities: EVERY_RECOMMENDATION_CAPABILITY,
-  ...over,
-});
-
 const decisionModel = (id: string): AiModel =>
-  offered(id, {
+  offeredModel(id, {
     kind: 'scoring',
     family: 'decision',
     capabilities: SCORING_RECOMMENDATION_CAPABILITIES,
   });
 
 const rerankerModel = (id: string): AiModel =>
-  offered(id, {
+  offeredModel(id, {
     kind: 'scoring',
     family: 'reranker',
     capabilities: SCORING_RECOMMENDATION_CAPABILITIES,
@@ -112,7 +102,10 @@ describe('ModelPickerComponent', () => {
 
   it('marks a scoring model that would borrow its profile and write no reasons, and leaves an LLM bare', () => {
     const fixture = mount();
-    const picker = openPicker(fixture, 'llm', [offered('gpt-4o'), decisionModel('jev-latest')]);
+    const picker = openPicker(fixture, 'llm', [
+      offeredModel('gpt-4o'),
+      decisionModel('jev-latest'),
+    ]);
     const hints = (): (string | undefined)[] =>
       renderedOptions(fixture, picker).map((option) => option.hint);
 
@@ -128,7 +121,10 @@ describe('ModelPickerComponent', () => {
 
   it("shows the family beside a scoring model's id, and keeps it and the hint once chosen", () => {
     const fixture = mount();
-    const picker = openPicker(fixture, 'scoring', [offered('gpt-4o'), decisionModel('jev-latest')]);
+    const picker = openPicker(fixture, 'scoring', [
+      offeredModel('gpt-4o'),
+      decisionModel('jev-latest'),
+    ]);
 
     (picker.querySelector('app-searchable-select .trigger') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -155,7 +151,7 @@ describe('ModelPickerComponent', () => {
   it("opens on the kind of the row's model and lists only that kind", () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'scoring', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       decisionModel('~typesafe/jev-latest'),
     ]);
 
@@ -173,7 +169,7 @@ describe('ModelPickerComponent', () => {
   it('lists the other kind once it is picked, and drops the model picked under the first', () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       decisionModel('~typesafe/jev-latest'),
     ]);
     expect(optionLabels(fixture, picker)).toEqual(['gpt-4o']);
@@ -202,7 +198,7 @@ describe('ModelPickerComponent', () => {
 
   it('says so when the provider offers no scoring models, and ties the reason to the kind control', () => {
     const fixture = mount();
-    const picker = openPicker(fixture, 'llm', [offered('gpt-4o')]);
+    const picker = openPicker(fixture, 'llm', [offeredModel('gpt-4o')]);
     const reason = picker.querySelector('.model-kind .hint') as HTMLElement;
 
     expect(kindButtons(picker).map((button) => button.disabled)).toEqual([false, true]);
@@ -215,7 +211,7 @@ describe('ModelPickerComponent', () => {
   it('describes no reason on the kind control while the provider offers both kinds', () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       decisionModel('~typesafe/jev-latest'),
     ]);
 
@@ -226,11 +222,11 @@ describe('ModelPickerComponent', () => {
 
   it("opens a new list on its current model's kind, whatever the last list showed", () => {
     const fixture = mount();
-    openPicker(fixture, 'scoring', [offered('gpt-4o'), decisionModel('~typesafe/jev-latest')]);
+    openPicker(fixture, 'scoring', [offeredModel('gpt-4o'), decisionModel('~typesafe/jev-latest')]);
     expect(fixture.componentInstance.modelKind()).toBe('scoring');
 
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       decisionModel('~typesafe/jev-latest'),
     ]);
 
@@ -241,13 +237,13 @@ describe('ModelPickerComponent', () => {
   it('returns to the current kind when a new list arrives after the reader switched kinds', () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       decisionModel('~typesafe/jev-latest'),
     ]);
     kindButtons(picker)[1].click();
     fixture.detectChanges();
 
-    ai.models.set([offered('gpt-4o'), decisionModel('~typesafe/jev-latest')]);
+    ai.models.set([offeredModel('gpt-4o'), decisionModel('~typesafe/jev-latest')]);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.modelKind()).toBe('llm');
@@ -257,7 +253,7 @@ describe('ModelPickerComponent', () => {
   it("explains a scoring model's score only while scoring models are listed", () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       decisionModel('~typesafe/jev-latest'),
     ]);
     expect(picker.querySelector('.scoring-hint')).toBeNull();
@@ -298,7 +294,7 @@ describe('ModelPickerComponent', () => {
   it('explains each family again in the language the reader switches to', () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       rerankerModel('cohere/rerank-4-fast'),
       decisionModel('~typesafe/jev-latest'),
     ]);
@@ -325,7 +321,7 @@ describe('ModelPickerComponent', () => {
   it('tags each scoring model with its family again in the language the reader switches to', () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       rerankerModel('cohere/rerank-4-fast'),
       decisionModel('~typesafe/jev-latest'),
     ]);
@@ -351,7 +347,7 @@ describe('ModelPickerComponent', () => {
   it('tags each scoring model with its family beside its id', () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'scoring', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       rerankerModel('cohere/rerank-4-fast'),
       decisionModel('~typesafe/jev-latest'),
     ]);
@@ -365,7 +361,7 @@ describe('ModelPickerComponent', () => {
   it("keeps the reader's kind while a row is written", () => {
     const fixture = mount();
     const picker = openPicker(fixture, 'llm', [
-      offered('gpt-4o'),
+      offeredModel('gpt-4o'),
       decisionModel('~typesafe/jev-latest'),
     ]);
     kindButtons(picker)[1].click();
@@ -386,10 +382,10 @@ describe('ModelPickerComponent', () => {
 
   it('drops the pick when a new list arrives', () => {
     const fixture = mount();
-    openPicker(fixture, 'llm', [offered('gpt-4o')]);
+    openPicker(fixture, 'llm', [offeredModel('gpt-4o')]);
     fixture.componentInstance.chosenModel.set('gpt-4o');
 
-    ai.models.set([offered('gpt-4o')]);
+    ai.models.set([offeredModel('gpt-4o')]);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.chosenModel()).toBeNull();
@@ -424,7 +420,7 @@ describe('ModelPickerComponent', () => {
     const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
     expect(status?.textContent).toContain('Asking OpenRouter for its models…');
 
-    ai.models.set([offered('gpt-4o')]);
+    ai.models.set([offeredModel('gpt-4o')]);
     ai.loadingModels.set(false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="status"]')).toBe(status);
@@ -455,7 +451,7 @@ describe('ModelPickerComponent', () => {
     expect(host.querySelector('.retry-models')).toBeNull();
     expect(document.activeElement).toBe(host.querySelector('.model-picker'));
 
-    ai.models.set([offered('gpt-4o')]);
+    ai.models.set([offeredModel('gpt-4o')]);
     fixture.detectChanges();
 
     expect(document.activeElement).toBe(host.querySelector('.model-picker'));
@@ -487,7 +483,7 @@ describe('ModelPickerComponent', () => {
 
   it('keeps the pick when the save failed', () => {
     const fixture = mount();
-    const picker = openPicker(fixture, 'llm', [offered('gpt-4o')]);
+    const picker = openPicker(fixture, 'llm', [offeredModel('gpt-4o')]);
     fixture.componentInstance.chosenModel.set('gpt-4o');
 
     fixture.componentRef.setInput('failure', 'The model was refused.');
@@ -505,7 +501,7 @@ describe('ModelPickerComponent', () => {
 
   it('emits the pick', () => {
     const fixture = mount();
-    const picker = openPicker(fixture, 'llm', [offered('gpt-4o')]);
+    const picker = openPicker(fixture, 'llm', [offeredModel('gpt-4o')]);
     const saved = jest.fn();
     fixture.componentInstance.save.subscribe(saved);
     expect(button(picker, '.save-model').textContent?.trim()).toBe('Use model');
@@ -525,7 +521,7 @@ describe('ModelPickerComponent', () => {
 
   it('cannot be cancelled while a pick is being saved', () => {
     const fixture = mount();
-    const picker = openPicker(fixture, 'llm', [offered('gpt-4o')]);
+    const picker = openPicker(fixture, 'llm', [offeredModel('gpt-4o')]);
     expect(button(picker, '.cancel-picker').textContent?.trim()).toBe('Not now');
 
     ai.busy.set(true);

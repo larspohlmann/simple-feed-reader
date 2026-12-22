@@ -4,9 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { aiConfig, usableAiConfig } from '../../../testing/ai-config-testing';
+import { aiConfig, offeredModel, usableAiConfig } from '../../../testing/ai-config-testing';
 import { stubScrollIntoView } from '../../../testing/article-islands-testing';
-import { modelListStub, offeredModel, refusedSwitch } from '../../../testing/model-list-stub';
+import { modelListStub, refusedSwitch } from '../../../testing/model-list-stub';
 import { recommendationState } from '../../../testing/recommendation-settings';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';

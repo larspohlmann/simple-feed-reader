@@ -1,6 +1,4 @@
-import { DOCUMENT } from '@angular/common';
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -26,7 +24,7 @@ import { groupByProvider } from './ai-providers';
 import { AiConfig, AiSettingsService } from './ai-settings.service';
 import { AiStatusComponent } from './ai-status/ai-status.component';
 import { connectionSetup } from './connection-setup';
-import { catchLostFocus } from './focus-hand-over';
+import { catchLostFocus, takeLostFocus } from './focus-hand-over';
 import { ProviderBlockComponent } from './provider-block/provider-block.component';
 import { SetupGuideComponent } from './setup-guide/setup-guide.component';
 
@@ -96,9 +94,22 @@ export class AiSectionComponent {
     () => this.ai.configs().find((config) => config.id === this.addedId()) ?? null,
   );
 
+  /** A new object for each added model, so the next one takes the focus although the button stays. */
+  private readonly addedNotice = computed(() => {
+    const [keepButton] = this.keepButtons();
+    if (this.addedId() === null || !keepButton) return undefined;
+
+    return {
+      focus: () => {
+        keepButton.focus();
+        this.addedBanner()?.nativeElement.scrollIntoView({ block: 'nearest' });
+      },
+    };
+  });
+
   constructor() {
     // Ahead of the others, which would take the focus an added model left behind.
-    this.focusAddedOnce();
+    takeLostFocus(this.addedNotice);
     const parts = computed(() => [
       ...this.loadBanners(),
       ...this.setupGuides(),
@@ -150,19 +161,6 @@ export class AiSectionComponent {
 
   private load(): void {
     this.ai.load(() => this.resumeSetup());
-  }
-
-  private focusAddedOnce(): void {
-    const document = inject(DOCUMENT);
-
-    afterRenderEffect(() => {
-      const [keepButton] = this.keepButtons();
-      const focusIsLost = document.activeElement === document.body;
-      if (this.addedId() === null || !focusIsLost || !keepButton) return;
-
-      keepButton.focus();
-      this.addedBanner()?.nativeElement.scrollIntoView({ block: 'nearest' });
-    });
   }
 
   private resumeSetup(): void {

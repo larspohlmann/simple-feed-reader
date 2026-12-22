@@ -61,12 +61,7 @@
       >
         {{ 'settings.ai.row.chooseModel' | transloco }}
       </app-button>
-      <app-button
-        variant="danger-outline"
-        class="remove"
-        [disabled]="ai.busy()"
-        (click)="removeUnfinished()"
-      >
+      <app-button variant="danger-outline" [disabled]="ai.busy()" (click)="removeUnfinished()">
         {{ 'settings.ai.row.remove' | transloco }}
       </app-button>
     </span>
@@ -116,10 +111,10 @@
           />
         </app-field>
         <div class="acts">
-          <app-button type="submit" variant="primary" class="save-name" [disabled]="ai.busy()">
+          <app-button type="submit" variant="primary" [disabled]="ai.busy()">
             {{ 'settings.ai.row.renameSave' | transloco }}
           </app-button>
-          <app-button variant="ghost" class="cancel-rename" (click)="renaming.set(false)">
+          <app-button variant="ghost" (click)="renaming.set(false)">
             {{ 'common.cancel' | transloco }}
           </app-button>
         </div>
@@ -129,7 +124,7 @@
         <app-button class="change-model" [disabled]="ai.busy()" (click)="changeModel()">
           {{ 'settings.ai.row.changeModel' | transloco }}
         </app-button>
-        <app-button class="rename" (click)="startRename()">
+        <app-button (click)="startRename()">
           {{ 'settings.ai.row.rename' | transloco }}
         </app-button>
         <app-button

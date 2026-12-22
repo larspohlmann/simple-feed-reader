@@ -26,7 +26,3 @@ export function groupByProvider(configs: readonly AiConfig[]): readonly AiProvid
 
   return [...providers.values()];
 }
-
-export function hasUnfinishedModel(provider: AiProvider): boolean {
-  return provider.models.some((config) => config.model === null);
-}

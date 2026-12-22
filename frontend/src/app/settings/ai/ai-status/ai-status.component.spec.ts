@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { aiConfig, usableAiConfig } from '../../../../testing/ai-config-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -11,7 +11,12 @@ const spare = usableAiConfig({ ...openRouter, id: 2, model: 'acme/chat-2' });
 const unfinished = aiConfig({ ...openRouter, id: 7 });
 
 describe('AiStatusComponent', () => {
-  const ai = { configs: signal<readonly AiConfig[]>([]), busy: signal(false) };
+  const configs = signal<readonly AiConfig[]>([]);
+  const ai = {
+    configs,
+    activeConfig: computed(() => configs().find((config) => config.active)),
+    busy: signal(false),
+  };
   let fixture: ComponentFixture<AiStatusComponent>;
   let host: HTMLElement;
 

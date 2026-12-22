@@ -7,6 +7,7 @@
     @if (loadFailure(); as message) {
       <app-error-banner
         #loadBanner
+        class="state"
         [message]="message"
         [actionLabel]="'settings.ai.picker.retry' | transloco"
         (action)="retryLoad()"

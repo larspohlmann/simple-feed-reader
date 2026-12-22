@@ -7,7 +7,13 @@ import {
 } from '../../core/ai-availability.service';
 import { API_BASE_URL } from '../../core/api';
 import { SummaryAvailabilityService } from '../../core/summary-availability.service';
-import { AiFailureScope, ScopedAiFailure, aiFailure, isPickerFailure } from './ai-failure';
+import {
+  AiFailureScope,
+  ScopedAiFailure,
+  aiFailure,
+  isPickerFailure,
+  pickerScope,
+} from './ai-failure';
 import { PendingRequests } from './pending-requests';
 
 /** An LLM writes a list with reasons; a scoring model rates each article. */
@@ -103,8 +109,7 @@ export class AiSettingsService {
   readonly defaultMaxBatchSize = signal<number | null>(null);
   readonly picking = signal<ModelPicking | null>(null);
   readonly switchingTo = signal<number | null>(null);
-  private readonly modelListRequests = new PendingRequests();
-  readonly loadingModels = this.modelListRequests.any;
+  readonly loadingModels = signal(false);
   private readonly pending = new PendingRequests();
   readonly busy = this.pending.any;
   readonly loaded = signal(false);
@@ -160,11 +165,11 @@ export class AiSettingsService {
   }
 
   loadModels(id: number): void {
-    this.fetchModels({ purpose: 'choose', configId: id }, { action: 'row', configId: id });
+    this.fetchModels({ purpose: 'choose', configId: id });
   }
 
   loadModelsToAdd(sourceId: number): void {
-    this.fetchModels({ purpose: 'add', configId: sourceId }, { action: 'addModel', sourceId });
+    this.fetchModels({ purpose: 'add', configId: sourceId });
   }
 
   stopPicking(): void {
@@ -207,7 +212,9 @@ export class AiSettingsService {
 
     this.run(
       () =>
-        latestCopy ? { action: 'row', configId: latestCopy.id } : { action: 'addModel', sourceId },
+        latestCopy
+          ? { action: 'row', configId: latestCopy.id }
+          : { action: 'addModel', configId: sourceId },
       request,
       (config) => {
         this.upsert(config);
@@ -281,16 +288,16 @@ export class AiSettingsService {
     );
   }
 
-  private fetchModels(picking: ModelPicking, scope: AiFailureScope): void {
+  private fetchModels(picking: ModelPicking): void {
     this.modelListRequest?.unsubscribe();
     this.picking.set(picking);
     this.models.set([]);
-    const release = this.modelListRequests.start();
+    this.loadingModels.set(true);
     this.modelListRequest = this.run(
-      scope,
+      pickerScope(picking),
       this.http
         .get<{ models: AiModel[] }>(`${this.base}/api/me/ai/configs/${picking.configId}/models`)
-        .pipe(finalize(release)),
+        .pipe(finalize(() => this.loadingModels.set(false))),
       (answer) => this.models.set(answer.models),
     );
   }
@@ -350,7 +357,7 @@ export class AiSettingsService {
   }
 
   private applyAvailability(): void {
-    const active = this.configs().find((each) => each.active);
+    const active = this.activeConfig();
     this.availability.apply({
       ready: active?.ready ?? false,
       model: active?.model ?? null,

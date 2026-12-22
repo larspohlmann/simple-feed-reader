@@ -37,7 +37,6 @@ export class AiStatusComponent {
 
   readonly setup = computed(() => connectionSetup(this.ai.configs()));
   readonly icon = computed(() => ICONS[this.setup().state]);
-  readonly modelInUse = computed(() => this.ai.configs().find((config) => config.active));
   readonly offersSwitch = computed(
     () => this.ai.configs().filter((config) => config.ready).length > 1,
   );

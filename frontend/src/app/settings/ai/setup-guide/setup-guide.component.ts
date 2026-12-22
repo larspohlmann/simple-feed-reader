@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { pluralKey } from '../../../core/i18n/plural-key';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { AiFailureText } from '../ai-failure-text';
 import { AiConfig, AiSettingsService } from '../ai-settings.service';
@@ -39,6 +40,8 @@ export class SetupGuideComponent {
   readonly onModelStep = computed(() => this.connection() !== null);
   readonly provider = computed(() => providerLabel(this.connection()?.baseUrl ?? ''));
   readonly modelInUse = computed(() => this.ai.activeConfig()?.model ?? null);
+
+  protected readonly pluralKey = pluralKey;
 
   readonly pickerFailure = computed(() => {
     const connection = this.connection();

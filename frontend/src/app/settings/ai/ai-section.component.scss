@@ -8,11 +8,6 @@
   min-width: 0;
 }
 
-app-error-banner {
-  display: block;
-  padding: var(--panel-inset-y) var(--panel-inset-x);
-}
-
 .added {
   @include notice-row.row;
 

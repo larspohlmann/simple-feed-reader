@@ -1,17 +1,11 @@
 import type { Page } from '@playwright/test';
 import type { AiConfig, AiModel } from '../../src/app/settings/ai/ai-settings.service';
-import { usableAiConfig } from '../../src/testing/ai-config-testing';
-import { EVERY_RECOMMENDATION_CAPABILITY } from '../../src/testing/recommendation-capabilities';
+import { offeredModel, usableAiConfig } from '../../src/testing/ai-config-testing';
 import { stubAccountProfile, stubAuthToken } from './auth';
 
 export const MODEL_IN_USE = usableAiConfig({ id: 1, model: 'acme/chat-1', active: true });
 
-export const OFFERED_LLM: AiModel = {
-  id: 'acme/chat-1',
-  kind: 'llm',
-  family: null,
-  capabilities: EVERY_RECOMMENDATION_CAPABILITY,
-};
+export const OFFERED_LLM = offeredModel('acme/chat-1');
 
 export async function stubAiConfigs(page: Page, configs: readonly AiConfig[]): Promise<void> {
   const activeId = configs.find((config) => config.active)?.id ?? null;

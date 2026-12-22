@@ -1,14 +1,6 @@
 import { signal } from '@angular/core';
 import { AiFailure, ScopedAiFailure } from '../app/settings/ai/ai-failure';
 import { AiConfig, AiModel, ModelPicking } from '../app/settings/ai/ai-settings.service';
-import { EVERY_RECOMMENDATION_CAPABILITY } from './recommendation-capabilities';
-
-export const offeredModel = (id: string): AiModel => ({
-  id,
-  kind: 'llm',
-  family: null,
-  capabilities: EVERY_RECOMMENDATION_CAPABILITY,
-});
 
 /** What the model rows and the provider blocks read from and ask of `AiSettingsService`. */
 export function modelListStub() {

@@ -2,13 +2,8 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
-import { usableAiConfig } from '../../../../testing/ai-config-testing';
-import {
-  failedModelRow,
-  modelListStub,
-  offeredModel,
-  refusedSwitch,
-} from '../../../../testing/model-list-stub';
+import { offeredModel, usableAiConfig } from '../../../../testing/ai-config-testing';
+import { failedModelRow, modelListStub, refusedSwitch } from '../../../../testing/model-list-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ConfirmData } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { AiProvider } from '../ai-providers';

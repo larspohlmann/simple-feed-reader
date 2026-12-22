@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterRenderEffect, inject, Signal, untracked } from '@angular/core';
+import { afterRenderEffect, computed, inject, Signal, untracked } from '@angular/core';
 
 interface Focusable {
   focus(): void;
@@ -10,16 +10,20 @@ export function handOverFocus(
   area: Signal<Focusable | undefined>,
   opener: Signal<Focusable | undefined>,
 ): void {
+  afterRenderEffect(() => area()?.focus());
+  catchLostFocus(
+    computed(() => [area()].filter((part) => part !== undefined)),
+    opener,
+  );
+}
+
+/** Focuses `target` when it appears while nothing has the focus. */
+export function takeLostFocus(target: Signal<Focusable | undefined>): void {
   const document = inject(DOCUMENT);
-  let wasShown = false;
 
   afterRenderEffect(() => {
-    const shown = area();
-    const focusIsLost = document.activeElement === document.body;
-
-    if (shown) shown.focus();
-    else if (wasShown && focusIsLost) untracked(opener)?.focus();
-    wasShown = shown !== undefined;
+    const shown = target();
+    if (document.activeElement === document.body) shown?.focus();
   });
 }
 
