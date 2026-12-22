@@ -19,7 +19,7 @@ import { recommendationState } from '../../../testing/recommendation-settings';
 import { AiFailure, ScopedAiFailure } from './ai-failure';
 import { AiSectionComponent } from './ai-section.component';
 import { AiConfig, AiModel, AiSettingsService } from './ai-settings.service';
-import { aiConfig } from '../../../testing/ai-config-testing';
+import { aiConfig, usableAiConfig } from '../../../testing/ai-config-testing';
 
 interface AiSettingsStub {
   configs: WritableSignal<readonly AiConfig[]>;
@@ -204,10 +204,7 @@ describe('AiSectionComponent', () => {
       .flush({ totalCostNanoCredits: null, months: [], latest: null });
   };
 
-  const usableConfig = (over: Partial<AiConfig> = {}): AiConfig =>
-    aiConfig({ model: 'gpt-4o', ready: true, ...over });
-
-  const CONFIG = usableConfig({ id: 7 });
+  const CONFIG = usableAiConfig({ id: 7 });
 
   const mountWithConfigs = (configs: readonly AiConfig[]): ComponentFixture<AiSectionComponent> => {
     const fixture = mount();
@@ -257,7 +254,10 @@ describe('AiSectionComponent', () => {
 
   it('shows the active badge only on the active row', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 1, active: true, ready: false }), usableConfig({ id: 2 })]);
+    ai.configs.set([
+      usableAiConfig({ id: 1, active: true, ready: false }),
+      usableAiConfig({ id: 2 }),
+    ]);
     ai.activeId.set(1);
     fixture.detectChanges();
 
@@ -290,7 +290,7 @@ describe('AiSectionComponent', () => {
     );
     expect(fixture.componentInstance.newApiKey()).toBe('sk-secret');
 
-    (ai.add.mock.calls[0][1] as () => void)();
+    (ai.add.mock.calls[0][1] as (id: number) => void)(1);
 
     expect(fixture.componentInstance.newName()).toBe('');
     expect(fixture.componentInstance.newBaseUrl()).toBe('');
@@ -349,8 +349,8 @@ describe('AiSectionComponent', () => {
   it('renders the noStoredKey sentence for an empty hint, and the storedKey sentence otherwise', () => {
     const fixture = mount();
     ai.configs.set([
-      usableConfig({ id: 1, apiKeyHint: '' }),
-      usableConfig({ id: 2, apiKeyHint: '1234' }),
+      usableAiConfig({ id: 1, apiKeyHint: '' }),
+      usableAiConfig({ id: 2, apiKeyHint: '1234' }),
     ]);
     fixture.detectChanges();
     expandRow(fixture, 0);
@@ -689,7 +689,7 @@ describe('AiSectionComponent', () => {
 
   it('activates a configuration', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 1, ready: true })]);
+    ai.configs.set([usableAiConfig({ id: 1 })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -712,7 +712,7 @@ describe('AiSectionComponent', () => {
   it('toggles the reasoning preference for a row', () => {
     const fixture = mount();
     const setReasoning = jest.spyOn(ai, 'setReasoning').mockImplementation(() => undefined);
-    ai.configs.set([usableConfig({ id: 7, suppressReasoning: true })]);
+    ai.configs.set([usableAiConfig({ id: 7, suppressReasoning: true })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -731,7 +731,7 @@ describe('AiSectionComponent', () => {
 
   it('shows the refusal note while reasoning is suppressed for a model that refused it', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 7, suppressReasoning: true, suppressionRefused: true })]);
+    ai.configs.set([usableAiConfig({ id: 7, suppressReasoning: true, suppressionRefused: true })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -748,7 +748,7 @@ describe('AiSectionComponent', () => {
     'hides the refusal note with reasoning suppression %s and refusal %s',
     (suppressReasoning, suppressionRefused) => {
       const fixture = mount();
-      ai.configs.set([usableConfig({ id: 7, suppressReasoning, suppressionRefused })]);
+      ai.configs.set([usableAiConfig({ id: 7, suppressReasoning, suppressionRefused })]);
       fixture.detectChanges();
 
       expandRow(fixture, 0);
@@ -760,7 +760,7 @@ describe('AiSectionComponent', () => {
   it('toggles the slow-model preference for a row', () => {
     const fixture = mount();
     const setSlowModel = jest.spyOn(ai, 'setSlowModel').mockImplementation(() => undefined);
-    ai.configs.set([usableConfig({ id: 7, slowModel: false })]);
+    ai.configs.set([usableAiConfig({ id: 7, slowModel: false })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -779,7 +779,7 @@ describe('AiSectionComponent', () => {
 
   it('offers no tuning control in a row whose engine reads none, and keeps its actions', () => {
     const fixture = mountWithConfigs([
-      usableConfig({ id: 7, capabilities: NO_RECOMMENDATION_CAPABILITIES }),
+      usableAiConfig({ id: 7, capabilities: NO_RECOMMENDATION_CAPABILITIES }),
     ]);
 
     expect(row(fixture, 0).querySelector('.reasoning-toggle')).toBeNull();
@@ -789,7 +789,7 @@ describe('AiSectionComponent', () => {
 
   it('offers each row control by its own field', () => {
     const fixture = mountWithConfigs([
-      usableConfig({
+      usableAiConfig({
         id: 7,
         slowModel: false,
         capabilities: {
@@ -812,7 +812,7 @@ describe('AiSectionComponent', () => {
 
   it('renders the stored batch cap in the number input', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 7, maxBatchSize: 30 })]);
+    ai.configs.set([usableAiConfig({ id: 7, maxBatchSize: 30 })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -824,7 +824,7 @@ describe('AiSectionComponent', () => {
 
   it('shows the backend default as the placeholder when the batch cap is null', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 7, maxBatchSize: null })]);
+    ai.configs.set([usableAiConfig({ id: 7, maxBatchSize: null })]);
     ai.defaultMaxBatchSize.set(140);
     fixture.detectChanges();
 
@@ -838,7 +838,7 @@ describe('AiSectionComponent', () => {
   it('sends the entered batch cap on change', () => {
     const fixture = mount();
     const setMaxBatchSize = jest.spyOn(ai, 'setMaxBatchSize').mockImplementation(() => undefined);
-    ai.configs.set([usableConfig({ id: 7, maxBatchSize: null })]);
+    ai.configs.set([usableAiConfig({ id: 7, maxBatchSize: null })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -853,7 +853,7 @@ describe('AiSectionComponent', () => {
   it('sends null, not NaN, when the batch cap field is cleared', () => {
     const fixture = mount();
     const setMaxBatchSize = jest.spyOn(ai, 'setMaxBatchSize').mockImplementation(() => undefined);
-    ai.configs.set([usableConfig({ id: 7, maxBatchSize: 30 })]);
+    ai.configs.set([usableAiConfig({ id: 7, maxBatchSize: 30 })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -872,7 +872,7 @@ describe('AiSectionComponent', () => {
    */
   it('keeps the two per-connection checkboxes independent', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 7, suppressReasoning: false, slowModel: true })]);
+    ai.configs.set([usableAiConfig({ id: 7, suppressReasoning: false, slowModel: true })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -888,7 +888,7 @@ describe('AiSectionComponent', () => {
     const setBatchConcurrency = jest
       .spyOn(ai, 'setBatchConcurrency')
       .mockImplementation(() => undefined);
-    ai.configs.set([usableConfig({ id: 7, batchConcurrency: 1 })]);
+    ai.configs.set([usableAiConfig({ id: 7, batchConcurrency: 1 })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -924,7 +924,7 @@ describe('AiSectionComponent', () => {
 
   it('shows a saved confirmation only on the row that just saved its concurrency', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 7 }), usableConfig({ id: 8 })]);
+    ai.configs.set([usableAiConfig({ id: 7 }), usableAiConfig({ id: 8 })]);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.saved')).toBeNull();
@@ -938,7 +938,7 @@ describe('AiSectionComponent', () => {
 
   it('disables activation for the active row, and for every row while busy', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 1, active: true }), usableConfig({ id: 2 })]);
+    ai.configs.set([usableAiConfig({ id: 1, active: true }), usableAiConfig({ id: 2 })]);
     // A ready active connection folds the provider group to its summary, so the
     // per-connection rows only exist once the manager is opened (#541).
     fixture.componentInstance.managing.set(true);
@@ -1133,7 +1133,7 @@ describe('AiSectionComponent', () => {
 
   it('collapses a row by default', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 1 })]);
+    ai.configs.set([usableAiConfig({ id: 1 })]);
     fixture.detectChanges();
 
     const details = row(fixture, 0).querySelector('details') as HTMLDetailsElement;
@@ -1143,8 +1143,8 @@ describe('AiSectionComponent', () => {
   it('carries the label and active badge on the collapsed summary', () => {
     const fixture = mount();
     ai.configs.set([
-      usableConfig({ id: 1, name: 'My provider', active: true, ready: false }),
-      usableConfig({ id: 2 }),
+      usableAiConfig({ id: 1, name: 'My provider', active: true, ready: false }),
+      usableAiConfig({ id: 2 }),
     ]);
     fixture.detectChanges();
 
@@ -1167,7 +1167,7 @@ describe('AiSectionComponent', () => {
 
   it('reveals the action bar with all five buttons once the row is expanded', () => {
     const fixture = mount();
-    ai.configs.set([usableConfig({ id: 1, ready: true })]);
+    ai.configs.set([usableAiConfig({ id: 1 })]);
     fixture.detectChanges();
 
     expandRow(fixture, 0);
@@ -1204,12 +1204,12 @@ describe('AiSectionComponent', () => {
       fixture.componentInstance.add();
       ai.configs.set(configs);
       ai.choosingModelFor.set(addedId);
-      (ai.add.mock.calls.at(-1)?.[1] as () => void)();
+      (ai.add.mock.calls.at(-1)?.[1] as (id: number) => void)(addedId);
       fixture.detectChanges();
     };
 
     it('badges only the row without a model', () => {
-      const fixture = show([aiConfig({ id: 1 }), usableConfig({ id: 2 })]);
+      const fixture = show([aiConfig({ id: 1 }), usableAiConfig({ id: 2 })]);
 
       expect(row(fixture, 0).querySelector('.badge.is-missing')?.textContent?.trim()).toBe(
         'No model chosen',
@@ -1225,7 +1225,7 @@ describe('AiSectionComponent', () => {
     });
 
     it('opens no row by itself when another connection has a model', () => {
-      const fixture = show([aiConfig({ id: 1 }), usableConfig({ id: 2, active: true })]);
+      const fixture = show([aiConfig({ id: 1 }), usableAiConfig({ id: 2, active: true })]);
       flushReady();
       fixture.componentInstance.managing.set(true);
       fixture.detectChanges();
@@ -1252,7 +1252,7 @@ describe('AiSectionComponent', () => {
     });
 
     it('loads nothing when a row with a model opens', () => {
-      const fixture = show([usableConfig({ id: 1 })]);
+      const fixture = show([usableAiConfig({ id: 1 })]);
       expandRow(fixture, 0);
       details(fixture, 0).dispatchEvent(new Event('toggle'));
 
@@ -1260,7 +1260,7 @@ describe('AiSectionComponent', () => {
     });
 
     it('opens the row just added beside an active one, and keeps it open once saved', () => {
-      const active = usableConfig({ id: 1, active: true });
+      const active = usableAiConfig({ id: 1, active: true });
       const fixture = show([active]);
       flushReady();
       fixture.componentInstance.managing.set(true);
@@ -1268,7 +1268,7 @@ describe('AiSectionComponent', () => {
       landAdd(fixture, [active, aiConfig({ id: 2 })], 2);
       expect(details(fixture, 1).open).toBe(true);
 
-      ai.configs.set([active, usableConfig({ id: 2 })]);
+      ai.configs.set([active, usableAiConfig({ id: 2 })]);
       fixture.detectChanges();
 
       expect(details(fixture, 1).open).toBe(true);
@@ -1316,7 +1316,7 @@ describe('AiSectionComponent', () => {
     });
 
     it('leaves the rows the reader opened open while another row gets its models', () => {
-      const fixture = show([usableConfig({ id: 1 }), usableConfig({ id: 2 })]);
+      const fixture = show([usableAiConfig({ id: 1 }), usableAiConfig({ id: 2 })]);
       expandRow(fixture, 0);
       expandRow(fixture, 1);
 
@@ -1331,7 +1331,7 @@ describe('AiSectionComponent', () => {
 
     it('keeps the first row open when another one gets a model', () => {
       const fixture = show([aiConfig({ id: 1 }), aiConfig({ id: 2 })]);
-      ai.configs.set([aiConfig({ id: 1 }), usableConfig({ id: 2 })]);
+      ai.configs.set([aiConfig({ id: 1 }), usableAiConfig({ id: 2 })]);
       fixture.detectChanges();
 
       expect(details(fixture, 0).open).toBe(true);
@@ -1339,7 +1339,7 @@ describe('AiSectionComponent', () => {
 
     it('shows its row closed again under Manage once the setup is finished', () => {
       const fixture = show([aiConfig({ id: 1 })]);
-      ai.configs.set([usableConfig({ id: 1, active: true })]);
+      ai.configs.set([usableAiConfig({ id: 1, active: true })]);
       fixture.detectChanges();
       flushReady();
       (fixture.nativeElement.querySelector('.manage') as HTMLElement).click();
@@ -1356,15 +1356,13 @@ describe('AiSectionComponent', () => {
       expect(row(fixture, 0).querySelector('.change-model app-spinner')).not.toBeNull();
     });
 
-    describe('just added', () => {
-      it('scrolls into view', () => {
-        const fixture = show([aiConfig({ id: 1 })]);
-        landAdd(fixture, [aiConfig({ id: 1 }), aiConfig({ id: 2 })], 2);
+    it('scrolls a row just added into view', () => {
+      const fixture = show([aiConfig({ id: 1 })]);
+      landAdd(fixture, [aiConfig({ id: 1 }), aiConfig({ id: 2 })], 2);
 
-        expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts.at(-1)).toBe(
-          row(fixture, 1),
-        );
-      });
+      expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts.at(-1)).toBe(
+        row(fixture, 1),
+      );
     });
   });
 

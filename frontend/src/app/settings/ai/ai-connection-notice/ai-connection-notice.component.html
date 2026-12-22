@@ -2,9 +2,12 @@
   <app-error-banner [message]="message" />
 } @else if (needs() && ai.loaded()) {
   <p class="needs-connection">
-    @switch (setup().state) {
+    @let current = setup();
+    @switch (current.state) {
       @case ('modelless') {
-        {{ 'settings.ai.notice.modelless' | transloco: { name: modellessName() } }}
+        {{
+          'settings.ai.notice.modelless' | transloco: { name: connectionLabel(current.connection) }
+        }}
         <a routerLink="/settings/ai">{{ 'settings.ai.notice.modellessAction' | transloco }}</a>
       }
       @case ('inactive') {

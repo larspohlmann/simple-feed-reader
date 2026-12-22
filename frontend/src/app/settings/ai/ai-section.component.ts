@@ -48,7 +48,7 @@ import {
   ModelKind,
   SCORING_FAMILIES,
 } from './ai-settings.service';
-import { connectionSetup } from './connection-setup';
+import { ConnectionSetup, connectionSetup } from './connection-setup';
 
 function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
   return MODEL_KINDS.filter((kind) => models.some((model) => model.kind === kind));
@@ -168,17 +168,12 @@ export class AiSectionComponent {
   readonly activeReady = this.ai.activeReady;
   readonly activeModel = computed(() => this.activeConfig()?.model ?? null);
 
-  private readonly unfinishedId = computed(() => {
-    const setup = connectionSetup(this.ai.configs());
-    return setup.state === 'modelless' ? setup.connection.id : null;
-  });
-
   /** Only grows while the manager is shown: dropping an id would close a row the reader is using. */
-  private readonly selfOpenedIds = linkedSignal<number | null, ReadonlySet<number>>({
-    source: () => this.unfinishedId(),
-    computation: (id, previous) => {
+  private readonly selfOpenedIds = linkedSignal<ConnectionSetup, ReadonlySet<number>>({
+    source: () => connectionSetup(this.ai.configs()),
+    computation: (setup, previous) => {
       const opened = previous?.value ?? new Set<number>();
-      return id === null ? opened : new Set([...opened, id]);
+      return setup.state === 'modelless' ? new Set([...opened, setup.connection.id]) : opened;
     },
   });
 
@@ -265,19 +260,17 @@ export class AiSectionComponent {
         baseUrl: this.newBaseUrl().trim(),
         apiKey: this.newApiKey().trim(),
       },
-      () => {
+      (id) => {
         this.clearDraft();
-        this.revealAddedRow(this.ai.choosingModelFor());
+        this.revealAddedRow(id);
       },
     );
   }
 
-  private revealAddedRow(addedId: number | null): void {
-    if (addedId === null) return;
+  private revealAddedRow(addedId: number): void {
     this.selfOpenedIds.update((opened) => new Set([...opened, addedId]));
-    const position = this.ai.configs().findIndex(({ id }) => id === addedId);
     afterNextRender(
-      () => this.configRows()[position]?.nativeElement.scrollIntoView({ block: 'nearest' }),
+      () => this.configRows().at(-1)?.nativeElement.scrollIntoView({ block: 'nearest' }),
       { injector: this.injector },
     );
   }

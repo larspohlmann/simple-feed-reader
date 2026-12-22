@@ -1,6 +1,5 @@
 import { AiConfig } from './ai-settings.service';
 
-/** What an account's AI setup still needs before a feature can use it. */
 export type ConnectionSetup =
   | { readonly state: 'missing' }
   | { readonly state: 'modelless'; readonly connection: AiConfig }

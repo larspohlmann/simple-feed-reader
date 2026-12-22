@@ -1,9 +1,9 @@
-import { aiConfig } from '../../../testing/ai-config-testing';
+import { aiConfig, usableAiConfig } from '../../../testing/ai-config-testing';
 import { connectionSetup } from './connection-setup';
 
 describe('connectionSetup', () => {
   const modelless = aiConfig({ id: 1 });
-  const usable = aiConfig({ id: 2, model: 'gpt-4o', ready: true });
+  const usable = usableAiConfig({ id: 2 });
 
   it('is missing without connections', () => {
     expect(connectionSetup([])).toEqual({ state: 'missing' });

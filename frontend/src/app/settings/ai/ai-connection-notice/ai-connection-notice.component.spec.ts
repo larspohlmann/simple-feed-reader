@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { aiConfig } from '../../../../testing/ai-config-testing';
+import { aiConfig, usableAiConfig } from '../../../../testing/ai-config-testing';
 import { aiSettingsStub } from '../../../../testing/ai-settings-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ScopedAiFailure } from '../ai-failure';
@@ -97,7 +97,7 @@ describe('AiConnectionNoticeComponent', () => {
   });
 
   it('says that no connection is active when one has a model', () => {
-    const fixture = mount('Needs a connection.', [aiConfig({ model: 'gpt-4o', ready: true })]);
+    const fixture = mount('Needs a connection.', [usableAiConfig()]);
     const hint = element(fixture).querySelector('.needs-connection') as HTMLElement;
 
     expect(hint.textContent).toContain('None of your AI connections is active.');

@@ -124,7 +124,7 @@ export class AiSettingsService {
    * so this is how it learns the values are safe to clear. A rejected add
    * leaves the form exactly as the account typed it.
    */
-  add(draft: AiDraft, onAdded: () => void): void {
+  add(draft: AiDraft, onAdded: (id: number) => void): void {
     this.run(
       { action: 'add' },
       this.http.post<AiConfig & { models: AiModel[] }>(`${this.base}/api/me/ai/configs`, {
@@ -138,7 +138,7 @@ export class AiSettingsService {
         this.upsert(configuration);
         this.models.set(models);
         this.choosingModelFor.set(configuration.id);
-        onAdded();
+        onAdded(configuration.id);
       },
     );
   }

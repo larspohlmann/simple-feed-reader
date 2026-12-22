@@ -20,8 +20,5 @@ export class AiConnectionNoticeComponent {
   private readonly failureText = inject(AiFailureText);
   readonly loadFailure = computed(() => this.failureText.forAction(this.ai.failure(), 'load'));
   readonly setup = computed(() => connectionSetup(this.ai.configs()));
-  readonly modellessName = computed(() => {
-    const setup = this.setup();
-    return setup.state === 'modelless' ? connectionLabel(setup.connection) : '';
-  });
+  protected readonly connectionLabel = connectionLabel;
 }
