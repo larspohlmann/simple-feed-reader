@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signInAsAdmin } from './support/auth';
+import { stubAccountProfile, stubAuthToken } from './support/auth';
 
 /** Stubbed connection and model list, so the spec owns every value it asserts on. */
 const CAPABILITIES = { reasons: true, prompt: true, profile: 'own', tuningFields: [] };
@@ -23,6 +23,8 @@ const CONFIG = {
 
 test('a connection without a model opens on its model picker by itself', async ({ page }) => {
   let modelRequests = 0;
+  await stubAuthToken(page);
+  await stubAccountProfile(page, {});
   await page.route(
     (url) => url.pathname === '/api/me/ai',
     (route) =>
@@ -43,9 +45,6 @@ test('a connection without a model opens on its model picker by itself', async (
       });
     },
   );
-  const signedIn = await signInAsAdmin(page);
-  test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
-
   await page.goto('/settings/ai');
 
   const row = page.locator('.config-row');
