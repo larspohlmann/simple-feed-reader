@@ -355,14 +355,24 @@ describe('ModelPickerComponent', () => {
 
   it("keeps the reader's kind while a row is written", () => {
     const fixture = mount();
-    openPicker(fixture, 'llm', [offered('gpt-4o'), decisionModel('~typesafe/jev-latest')]);
-    fixture.componentInstance.chosenModel.set('gpt-4o');
-
-    fixture.componentRef.setInput('currentKind', 'scoring');
+    const picker = openPicker(fixture, 'llm', [
+      offered('gpt-4o'),
+      decisionModel('~typesafe/jev-latest'),
+    ]);
+    kindButtons(picker)[1].click();
+    fixture.detectChanges();
+    (picker.querySelector('app-searchable-select .trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (picker.querySelector('[role="option"]') as HTMLElement).click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.modelKind()).toBe('llm');
-    expect(fixture.componentInstance.chosenModel()).toBe('gpt-4o');
+    for (const written of ['scoring', 'llm'] as const) {
+      fixture.componentRef.setInput('currentKind', written);
+      fixture.detectChanges();
+    }
+
+    expect(fixture.componentInstance.modelKind()).toBe('scoring');
+    expect(fixture.componentInstance.chosenModel()).toBe('~typesafe/jev-latest');
   });
 
   it('drops the pick when a new list arrives', () => {
@@ -387,6 +397,39 @@ describe('ModelPickerComponent', () => {
     expect(host.querySelector('app-searchable-select')).toBeNull();
     expect(host.querySelector('.save-model')).toBeNull();
     expect(host.querySelector('.retry-models')).toBeNull();
+  });
+
+  it('announces through one status region that outlives its text', () => {
+    const fixture = mount();
+    const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
+    expect(status?.textContent).toContain('Asking OpenRouter for its models…');
+
+    ai.models.set([offered('gpt-4o')]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="status"]')).toBe(status);
+    expect(status?.childElementCount).toBe(0);
+    expect(status?.textContent).toBe('');
+
+    ai.models.set([]);
+    fixture.detectChanges();
+    expect(status?.textContent).toContain('Asking OpenRouter for its models…');
+  });
+
+  it('keeps the focus in the picker when the pressed retry goes away', () => {
+    const fixture = mount();
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('failure', 'The provider did not answer.');
+    fixture.detectChanges();
+    fixture.componentInstance.retry.subscribe(() => fixture.componentRef.setInput('failure', null));
+
+    button(host, '.retry-models').focus();
+    button(host, '.retry-models').click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.retry-models')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('[role="status"]'));
+    host.remove();
   });
 
   it('offers a retry when the list failed', () => {

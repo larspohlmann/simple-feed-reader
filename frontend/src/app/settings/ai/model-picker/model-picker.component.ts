@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { RecommendationCapabilities } from '../../../core/ai-availability.service';
@@ -52,6 +54,7 @@ export class ModelPickerComponent {
   readonly ai = inject(AiSettingsService);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
+  private readonly status = viewChild.required<ElementRef<HTMLElement>>('status');
 
   readonly provider = input.required<string>();
   readonly inputId = input.required<string>();
@@ -119,6 +122,11 @@ export class ModelPickerComponent {
   saveChosenModel(): void {
     const model = this.chosenModel();
     if (model) this.save.emit(model);
+  }
+
+  retryLoading(): void {
+    this.retry.emit();
+    this.status().nativeElement.focus();
   }
 
   private openingKind(models: readonly AiModel[]): ModelKind {

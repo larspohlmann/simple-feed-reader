@@ -1,4 +1,11 @@
 <div class="model-picker">
+  <p #status class="loading" role="status" tabindex="-1">
+    @if (!ai.models().length && !failure()) {
+      <app-spinner [decorative]="true" />
+      <span>{{ 'settings.ai.picker.loading' | transloco: { provider: provider() } }}</span>
+    }
+  </p>
+
   @if (ai.models().length) {
     <div class="model-kind">
       <app-segmented-choice
@@ -34,11 +41,6 @@
         (valueChange)="chosenModel.set($event)"
       />
     </app-field>
-  } @else if (!failure()) {
-    <p class="loading" role="status">
-      <app-spinner [decorative]="true" />
-      <span>{{ 'settings.ai.picker.loading' | transloco: { provider: provider() } }}</span>
-    </p>
   }
 
   @if (failure(); as message) {
@@ -56,7 +58,7 @@
         {{ saveLabel() }}
       </app-button>
     } @else if (failure()) {
-      <app-button variant="primary" class="retry-models" (click)="retry.emit()">
+      <app-button variant="primary" class="retry-models" (click)="retryLoading()">
         {{ 'settings.ai.picker.retry' | transloco }}
       </app-button>
     }
