@@ -42,12 +42,12 @@ use App\Service\Social\Lemmy\LemmyTimelineSource;
 use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonApiClient;
 use App\Service\Social\Mastodon\MastodonInstanceConfiguration\MastodonInstanceConfiguration;
-use App\Service\Social\Mastodon\MastodonMediaReadiness;
 use App\Service\Social\Mastodon\MastodonPrivateFeedRule;
 use App\Service\Social\Mastodon\MastodonReplyParents;
 use App\Service\Social\Mastodon\MastodonSearchSource;
 use App\Service\Social\Mastodon\MastodonStatusLookup;
 use App\Service\Social\Mastodon\MastodonTimelineSource;
+use App\Service\Social\Mastodon\MastodonUploadedMedia;
 use App\Service\Social\Mastodon\MastodonVideoUploads;
 use App\Service\Social\Media\MediaProcessingWait;
 use App\Service\Social\Media\MediaUploadMemory;
@@ -183,14 +183,18 @@ final class SocialApiWiring
         ClockInterface $clock,
         ArrayAdapter $uploads,
     ): MastodonVideoUploads {
-        $mastodon = self::mastodonAccountApi($http);
-
         return new MastodonVideoUploads(
-            $mastodon,
-            new MediaUploadMemory($uploads),
+            self::mastodonUploadedMedia($http, $clock, new MediaUploadMemory($uploads)),
             new MimeTypes(),
-            new MastodonMediaReadiness($mastodon, new MediaProcessingWait($clock)),
         );
+    }
+
+    public static function mastodonUploadedMedia(
+        HttpClientInterface $http,
+        ClockInterface $clock,
+        MediaUploadMemory $uploads,
+    ): MastodonUploadedMedia {
+        return new MastodonUploadedMedia(self::mastodonAccountApi($http), $uploads, new MediaProcessingWait($clock));
     }
 
     public static function lemmyAccountApi(HttpClientInterface $http): LemmyAccountApi

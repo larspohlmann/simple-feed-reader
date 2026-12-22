@@ -179,7 +179,7 @@ final class MastodonVideoUploadsTest extends TestCase
             self::fail('The video is gone.');
         } catch (SocialNetworkUnreachableException $exception) {
             self::assertSame(
-                'Mastodon no longer has the uploaded video. Send again to upload it anew.',
+                'Mastodon no longer has the uploaded file. Send again to upload it anew.',
                 $exception->getMessage(),
             );
         }
@@ -211,7 +211,7 @@ final class MastodonVideoUploadsTest extends TestCase
         $http = new RoutedHttpClient([self::MEDIA => new MockResponse('{}')]);
 
         $this->expectException(SocialNetworkUnreachableException::class);
-        $this->expectExceptionMessage('Mastodon gave no id for an uploaded video.');
+        $this->expectExceptionMessage('Mastodon gave no id for an uploaded file.');
         $this->uploads($http)->ensureUploaded(self::account(), $this->film('film'));
     }
 
