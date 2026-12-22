@@ -60,12 +60,13 @@ export class ListReload {
         if (slice === 0) return; // nothing has reported yet
         if (!this.onboarding.sweeping() && running) return; // manual refresh: wait for finish
         this.subscriptionReload.afterImport();
-        this.notificationCount.load();
         this.savedSearchesStore.load();
-        // A refresh never touches tags, so reload them once when the run
-        // finishes rather than on every onboarding slice (onDone reloaded them;
-        // the old slice effect did not reload them at all).
-        if (!running) this.tags.load();
+        // Once when the run finishes, not on every onboarding slice: a refresh never
+        // touches tags, and the notification count is only due then (#2914).
+        if (!running) {
+          this.tags.load();
+          this.notificationCount.load();
+        }
         this.entries.load(queryFromSelection(this.selection()));
       });
     });
