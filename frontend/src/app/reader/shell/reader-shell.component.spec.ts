@@ -105,9 +105,7 @@ import { provideTrendingCountStub } from '../../../testing/trending-count-testin
 import {
   FeatureCountStubs,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../../testing/feature-count-testing';
 
 describe('ReaderShellComponent', () => {
@@ -217,11 +215,7 @@ describe('ReaderShellComponent', () => {
       ),
       retry: jest.fn(),
     };
-    featureCounts = {
-      forYou: stubForYouCount(),
-      yourStream: stubYourStreamCount(),
-      notifications: stubNotificationCount(),
-    };
+    featureCounts = stubFeatureCounts();
     sessionStorage.clear(); // OnboardingSkip persists here; don't leak across tests
     localStorage.clear(); // LanguageService caches the lang; a de test must not leak into the next
     localStorage.setItem('sfr.jwt', 'signed.in.token');

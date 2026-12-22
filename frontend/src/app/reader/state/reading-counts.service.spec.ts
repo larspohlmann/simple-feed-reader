@@ -2,9 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   FeatureCountStubs,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../../testing/feature-count-testing';
 import { MarkReadTarget } from '../query/mark-read-target';
 import { ReadingCounts } from './reading-counts.service';
@@ -18,11 +16,7 @@ describe('ReadingCounts (#2914)', () => {
   beforeEach(() => {
     subscriptions.reloadCountsQuietly.mockReset();
     subscriptions.markTargetRead.mockReset();
-    featureCounts = {
-      forYou: stubForYouCount(),
-      yourStream: stubYourStreamCount(),
-      notifications: stubNotificationCount(),
-    };
+    featureCounts = stubFeatureCounts();
     TestBed.configureTestingModule({
       providers: [
         { provide: SubscriptionsStore, useValue: subscriptions },

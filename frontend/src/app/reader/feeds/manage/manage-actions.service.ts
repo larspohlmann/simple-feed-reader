@@ -30,9 +30,6 @@ import {
   surfacesIn,
 } from '../../feed-exclusions';
 
-/** A tag switched out of these keeps its feeds out, so retagging a feed moves their counts. */
-const SURFACES_COUNTED_THROUGH_TAGS: readonly ExclusionSurface[] = ['forYou', 'yourStream'];
-
 /** The single place one feed's management dialog is opened and its side effects applied.
  *  Both the settings sections and the sidebar (via the shell) call these, so an
  *  action behaves identically wherever it is triggered. Dialogs perform their own
@@ -62,8 +59,14 @@ export class ManageActions {
         return;
       }
       if (!updated) return;
-      this.subscriptionReload.afterWrite(changedSurfaces(subscription, updated));
-      if (searchQueryOf(updated) !== searchQueryOf(subscription)) this.requeried(subscription);
+      const switched = changedSurfaces(subscription, updated);
+      const isRequeried = searchQueryOf(updated) !== searchQueryOf(subscription);
+      this.subscriptionReload.afterWrite(switched);
+      // A retag moves what For you and Your stream count; a new query deletes posts they counted.
+      if (isRequeried || isRetagged(subscription, updated)) {
+        this.subscriptionReload.loadUnswitchedCounts(switched);
+      }
+      if (isRequeried) this.requeried(subscription);
     });
   }
 
@@ -221,12 +224,13 @@ function searchQueryOf(subscription: SubscriptionDto): string | null {
 }
 
 function changedSurfaces(before: SubscriptionDto, after: SubscriptionDto): ExclusionSurface[] {
-  const retagged = tagKey(before) !== tagKey(after);
   return EXCLUSION_SURFACES.filter(
-    (surface) =>
-      (retagged && SURFACES_COUNTED_THROUGH_TAGS.includes(surface)) ||
-      isIncludedIn(before, surface) !== isIncludedIn(after, surface),
+    (surface) => isIncludedIn(before, surface) !== isIncludedIn(after, surface),
   );
+}
+
+function isRetagged(before: SubscriptionDto, after: SubscriptionDto): boolean {
+  return tagKey(before) !== tagKey(after);
 }
 
 function tagKey(subscription: SubscriptionDto): string {

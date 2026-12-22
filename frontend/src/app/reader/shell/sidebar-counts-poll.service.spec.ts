@@ -18,9 +18,7 @@ import {
 import {
   FeatureCountStubs,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../../testing/feature-count-testing';
 
 describe('SidebarCountsPoll', () => {
@@ -95,11 +93,7 @@ describe('SidebarCountsPoll', () => {
     loadFollowed = jest.fn();
     badge = stubTrendingCount();
     reloadLabels = jest.fn();
-    featureCounts = {
-      forYou: stubForYouCount(),
-      yourStream: stubYourStreamCount(),
-      notifications: stubNotificationCount(),
-    };
+    featureCounts = stubFeatureCounts();
     TestBed.configureTestingModule({
       providers: [
         SidebarCountsPoll,

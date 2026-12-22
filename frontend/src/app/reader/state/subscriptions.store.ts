@@ -13,7 +13,7 @@ import { StaleGatedLoad } from './stale-gated-load';
 import { LocalEdits } from './local-edits';
 import { SubscriptionRows } from './subscription-rows';
 import { buildSocialSections, isEmptySavedFeed, isSocialFeed } from './social-sections';
-import { hasSidebarBadge, rowsCountedBy, unreadTotalsWithListRead } from './list-read-badges';
+import { hasSubscriptionBadge, rowsCountedBy, unreadTotalsWithListRead } from './list-read-badges';
 import { MarkReadTarget } from '../query/mark-read-target';
 import {
   EntryDto,
@@ -295,7 +295,7 @@ export class SubscriptionsStore {
 
   /** Drops the marked list's own badge at once; every other badge waits for the recount. */
   markTargetRead(target: MarkReadTarget): void {
-    if (!hasSidebarBadge(target)) return;
+    if (!hasSubscriptionBadge(target)) return;
     this.loads.stamp();
     const counted = rowsCountedBy(target);
     if (counted) {

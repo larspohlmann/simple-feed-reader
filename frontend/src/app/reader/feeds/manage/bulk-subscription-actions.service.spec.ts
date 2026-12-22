@@ -17,10 +17,9 @@ import { provideTrendingCountStub } from '../../../../testing/trending-count-tes
 
 import {
   FeatureCountStubs,
+  countFeatureLoads,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../../../testing/feature-count-testing';
 
 const BASE = 'https://api.test';
@@ -45,18 +44,8 @@ describe('BulkSubscriptionActions', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   let featureCounts: FeatureCountStubs;
-  const featureLoads = () => [
-    featureCounts.forYou.load.mock.calls.length,
-    featureCounts.yourStream.load.mock.calls.length,
-    featureCounts.notifications.load.mock.calls.length,
-  ];
-
   function setup(options: { confirmAnswer?: 'confirmed' | 'cancelled' } = {}) {
-    featureCounts = {
-      forYou: stubForYouCount(),
-      yourStream: stubYourStreamCount(),
-      notifications: stubNotificationCount(),
-    };
+    featureCounts = stubFeatureCounts();
     const closed = new ReplaySubject<unknown>(1);
     const dialogOpen = jest.fn<
       { closed: ReplaySubject<unknown> },
@@ -170,7 +159,7 @@ describe('BulkSubscriptionActions', () => {
     http.expectOne(`${BASE}/api/subscriptions/bulk`).flush({ subscriptions: [] });
 
     expect(reloadSubscriptions).toHaveBeenCalledTimes(1);
-    expect(featureLoads()).toEqual([1, 1, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   it('asks only the switched surface count after a bulk patch of a flag', () => {
@@ -179,7 +168,7 @@ describe('BulkSubscriptionActions', () => {
     actions.bulkSetFlags([1], { includeInYourStream: false }).subscribe();
     http.expectOne(`${BASE}/api/subscriptions/bulk`).flush({ subscriptions: [] });
 
-    expect(featureLoads()).toEqual([0, 1, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([0, 1, 0]);
   });
 
   it('asks the user to type the count from five feeds up', () => {
@@ -284,7 +273,7 @@ describe('BulkSubscriptionActions', () => {
 
     expect(reloadSubscriptions).toHaveBeenCalled();
     expect(reloadLabels).toHaveBeenCalledTimes(1);
-    expect(featureLoads()).toEqual([1, 1, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
     http.expectOne(`${BASE}/api/trending/followed`).flush({ stories: [] });
   });
 });

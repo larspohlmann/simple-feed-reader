@@ -1429,7 +1429,7 @@ describe('SubscriptionsStore counts-only reload', () => {
       ]);
     });
 
-    it('leaves every badge as it was for a list the sidebar does not count', () => {
+    it('leaves every badge as it was for a list the subscriptions hold no badge for', () => {
       const totalsBefore = store.unreadTotals();
       const rowsBefore = store.subscriptions();
 
@@ -1441,7 +1441,7 @@ describe('SubscriptionsStore counts-only reload', () => {
       expect(store.subscriptions()).toBe(rowsBefore);
     });
 
-    it('adopts a counts answer in flight after marking a list the sidebar does not count', () => {
+    it('adopts a counts answer in flight after marking a list the subscriptions hold no badge for', () => {
       store.reloadCountsQuietly();
       const inFlight = ctrl.expectOne(countsUrl);
 

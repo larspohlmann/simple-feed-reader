@@ -36,7 +36,7 @@ const TOTALS_WITH_LIST_READ: TotalsWithListRead = {
   'trending-story': null,
 };
 
-export function hasSidebarBadge(target: MarkReadTarget): boolean {
+export function hasSubscriptionBadge(target: MarkReadTarget): boolean {
   return TOTALS_WITH_LIST_READ[target.scope] !== null;
 }
 

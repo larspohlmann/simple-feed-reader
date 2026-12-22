@@ -16,21 +16,16 @@ import {
 } from '../../../testing/trending-count-testing';
 import {
   FeatureCountStubs,
+  countFeatureLoads,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../../testing/feature-count-testing';
 
 const followedStories = { load: jest.fn() };
 let badge = stubTrendingCount();
 let featureCounts: FeatureCountStubs;
 beforeEach(() => {
-  featureCounts = {
-    forYou: stubForYouCount(),
-    yourStream: stubYourStreamCount(),
-    notifications: stubNotificationCount(),
-  };
+  featureCounts = stubFeatureCounts();
   followedStories.load.mockClear();
   badge = stubTrendingCount();
 });
@@ -45,9 +40,7 @@ describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface
   /** How often the subscription, For you, Your stream and notification counts were asked for. */
   const countLoads = () => [
     reloadCountsQuietly.mock.calls.length,
-    featureCounts.forYou.load.mock.calls.length,
-    featureCounts.yourStream.load.mock.calls.length,
-    featureCounts.notifications.load.mock.calls.length,
+    ...countFeatureLoads(featureCounts),
   ];
   const expectedLoads: Record<NetworkExcludingSurface, number[]> = {
     allItems: [1, 0, 0, 0],

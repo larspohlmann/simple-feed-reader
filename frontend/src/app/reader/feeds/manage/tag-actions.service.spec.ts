@@ -17,10 +17,9 @@ import { makeTag } from '../../testing/tag.factory';
 import { provideTrendingCountStub } from '../../../../testing/trending-count-testing';
 import {
   FeatureCountStubs,
+  countFeatureLoads,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../../../testing/feature-count-testing';
 
 const tag: TagDto = makeTag(3, 'Tech', { position: 0 });
@@ -32,18 +31,8 @@ describe('TagActions', () => {
   let closed: unknown;
   const open = jest.fn(() => ({ closed: of(closed) }));
 
-  const featureLoads = () => [
-    featureCounts.forYou.load.mock.calls.length,
-    featureCounts.yourStream.load.mock.calls.length,
-    featureCounts.notifications.load.mock.calls.length,
-  ];
-
   beforeEach(() => {
-    featureCounts = {
-      forYou: stubForYouCount(),
-      yourStream: stubYourStreamCount(),
-      notifications: stubNotificationCount(),
-    };
+    featureCounts = stubFeatureCounts();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -73,7 +62,7 @@ describe('TagActions', () => {
     http.expectOne('https://api.test/api/tags/3').flush(null);
     expect(tagSpy).toHaveBeenCalled();
     expect(subSpy).toHaveBeenCalled();
-    expect(featureLoads()).toEqual([1, 1, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   describe('setTagInclusion', () => {
@@ -100,7 +89,7 @@ describe('TagActions', () => {
         includeInForYou: false,
       });
       testRequest.flush({ tag: { ...subtag, includeInForYou: false } });
-      expect(featureLoads()).toEqual([1, 0, 0]);
+      expect(countFeatureLoads(featureCounts)).toEqual([1, 0, 0]);
     });
 
     it('resends the live tag, not the snapshot the caller holds', () => {
@@ -203,7 +192,7 @@ describe('TagActions', () => {
     expect(testRequest.request.body).toEqual({ tagIds: [3, 1, 2] });
     testRequest.flush({ tags: [] });
     expect(spy).toHaveBeenCalled();
-    expect(featureLoads()).toEqual([0, 0, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([0, 0, 0]);
   });
 
   it('reorderTags: repositions only the listed siblings and keeps every other tag', () => {
@@ -257,7 +246,7 @@ describe('TagActions', () => {
       expect(reorder.request.body).toEqual({ tagIds: [2, 1] });
       reorder.flush({ tags: [] });
       http.expectNone('https://api.test/api/tags/2');
-      expect(featureLoads()).toEqual([0, 0, 0]);
+      expect(countFeatureLoads(featureCounts)).toEqual([0, 0, 0]);
     });
 
     it('re-parents, then writes the new sibling order, then reloads tags and feeds', () => {
@@ -272,7 +261,7 @@ describe('TagActions', () => {
       reorder.flush({ tags: [] });
       expect(tagsLoad).toHaveBeenCalled();
       expect(subscriptionsLoad).toHaveBeenCalled();
-      expect(featureLoads()).toEqual([1, 1, 0]);
+      expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
     });
 
     it('shows the new parent at once', () => {
@@ -316,6 +305,22 @@ describe('TagActions', () => {
       data: { kind: 'create', parentId: expectedParentId },
       panelClass: 'app-dialog',
     });
+  });
+
+  it('editTag: reloads tags, subs, For you and Your stream once the dialog saved', () => {
+    closed = { ...tag, name: 'Technology' };
+    const tagSpy = jest
+      .spyOn(TestBed.inject(TagsStore), 'load')
+      .mockImplementation(() => undefined);
+    const subSpy = jest
+      .spyOn(TestBed.inject(SubscriptionsStore), 'reloadQuietly')
+      .mockImplementation(() => undefined);
+
+    service.editTag(tag);
+
+    expect(tagSpy).toHaveBeenCalledTimes(1);
+    expect(subSpy).toHaveBeenCalledTimes(1);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   it('editTag: opens the dialog editing the tag', () => {

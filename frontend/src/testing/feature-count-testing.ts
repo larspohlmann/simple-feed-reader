@@ -45,6 +45,21 @@ export interface FeatureCountStubs {
   notifications: ReturnType<typeof stubNotificationCount>;
 }
 
+export function stubFeatureCounts(): FeatureCountStubs {
+  return {
+    forYou: stubForYouCount(),
+    yourStream: stubYourStreamCount(),
+    notifications: stubNotificationCount(),
+  };
+}
+
+/** How often For you, Your stream and the notifications were asked for, in that order. */
+export function countFeatureLoads(stubs: FeatureCountStubs): number[] {
+  return [stubs.forYou, stubs.yourStream, stubs.notifications].map(
+    (stub) => stub.load.mock.calls.length,
+  );
+}
+
 /** Count stores that ask nothing; a stub passed in is one a spec can drive and assert on. */
 export function provideFeatureCountStubs(stubs: Partial<FeatureCountStubs> = {}): Provider[] {
   return [

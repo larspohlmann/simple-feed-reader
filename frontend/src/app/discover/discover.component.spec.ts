@@ -10,9 +10,7 @@ import { DiscoverComponent } from './discover.component';
 import {
   FeatureCountStubs,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../testing/feature-count-testing';
 
 const CATALOG = {
@@ -95,11 +93,7 @@ describe('DiscoverComponent', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
-    featureCounts = {
-      forYou: stubForYouCount(),
-      yourStream: stubYourStreamCount(),
-      notifications: stubNotificationCount(),
-    };
+    featureCounts = stubFeatureCounts();
     await TestBed.configureTestingModule({
       imports: [DiscoverComponent, provideTranslocoTesting()],
       providers: [

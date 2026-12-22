@@ -33,6 +33,12 @@ export class SubscriptionReload {
     changed.forEach((surface) => this.entries.reloadIfShowing(surface));
   }
 
+  /** For a write that moved For you and Your stream; `afterWrite` has asked for a switched one. */
+  loadUnswitchedCounts(switched: readonly ExclusionSurface[]): void {
+    if (!switched.includes('forYou')) this.forYouCount.load();
+    if (!switched.includes('yourStream')) this.yourStreamCount.load();
+  }
+
   /** A subscribe or unsubscribe moves which favorites and kept posts count, the label tallies' among them. */
   afterMembershipChange(): void {
     this.subscriptions.reloadQuietly();

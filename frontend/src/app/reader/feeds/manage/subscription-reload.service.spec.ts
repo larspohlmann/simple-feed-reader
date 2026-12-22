@@ -16,10 +16,9 @@ import {
 } from '../../../../testing/trending-count-testing';
 import {
   FeatureCountStubs,
+  countFeatureLoads,
   provideFeatureCountStubs,
-  stubForYouCount,
-  stubNotificationCount,
-  stubYourStreamCount,
+  stubFeatureCounts,
 } from '../../../../testing/feature-count-testing';
 
 describe('SubscriptionReload', () => {
@@ -35,11 +34,7 @@ describe('SubscriptionReload', () => {
 
   beforeEach(() => {
     badge = stubTrendingCount();
-    featureCounts = {
-      forYou: stubForYouCount(),
-      yourStream: stubYourStreamCount(),
-      notifications: stubNotificationCount(),
-    };
+    featureCounts = stubFeatureCounts();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -125,12 +120,6 @@ describe('SubscriptionReload', () => {
     expect(badge.load).not.toHaveBeenCalled();
   });
 
-  const featureLoads = () => [
-    featureCounts.forYou.load.mock.calls.length,
-    featureCounts.yourStream.load.mock.calls.length,
-    featureCounts.notifications.load.mock.calls.length,
-  ];
-
   it.each<{ changed: ExclusionSurface[]; loads: number[] }>([
     { changed: [], loads: [0, 0, 0] },
     { changed: ['allItems', 'savedSearches', 'trending'], loads: [0, 0, 0] },
@@ -142,14 +131,26 @@ describe('SubscriptionReload', () => {
     ({ changed, loads }) => {
       reload.afterWrite(changed);
 
-      expect(featureLoads()).toEqual(loads);
+      expect(countFeatureLoads(featureCounts)).toEqual(loads);
     },
   );
+
+  it.each<{ switched: ExclusionSurface[]; loads: number[] }>([
+    { switched: [], loads: [1, 1, 0] },
+    { switched: ['forYou'], loads: [0, 1, 0] },
+    { switched: ['yourStream'], loads: [1, 0, 0] },
+  ])('asks the counts a write moved without switching $switched', ({ switched, loads }) => {
+    reload.loadUnswitchedCounts(switched);
+
+    expect(countFeatureLoads(featureCounts)).toEqual(loads);
+    expect(reloadSubscriptions).not.toHaveBeenCalled();
+    expect(reloadIfShowing).not.toHaveBeenCalled();
+  });
 
   it('asks For you and Your stream again after a subscribe or unsubscribe', () => {
     reload.afterMembershipChange();
 
-    expect(featureLoads()).toEqual([1, 1, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   it('refreshes the subscriptions, For you and Your stream after a feed or tag moved', () => {
@@ -157,7 +158,7 @@ describe('SubscriptionReload', () => {
 
     expect(reloadSubscriptions).toHaveBeenCalledTimes(1);
     expect(fullLoad).not.toHaveBeenCalled();
-    expect(featureLoads()).toEqual([1, 1, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
     expect(reloadLabels).not.toHaveBeenCalled();
     expect(badge.load).not.toHaveBeenCalled();
   });
@@ -167,6 +168,6 @@ describe('SubscriptionReload', () => {
 
     expect(fullLoad).toHaveBeenCalledTimes(1);
     expect(reloadSubscriptions).not.toHaveBeenCalled();
-    expect(featureLoads()).toEqual([1, 1, 0]);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 });
