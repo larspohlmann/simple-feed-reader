@@ -5,8 +5,8 @@ import type {
 } from '../src/app/reader/notifications/notification.models';
 import type { SocialAccountRefDto } from '../src/app/reader/social-feed';
 import { aSubscription } from '../src/testing/subscription-testing';
-import { presetLocalStorage } from './support/auth';
-import { stubOneFeedReader, subscriptionsJson } from './support/reader';
+import { presetLocalStorage, stubAccountProfile } from './support/auth';
+import { stubFeatureCounts, stubOneFeedReader, subscriptionsJson } from './support/reader';
 
 /**
  * #2240: each network's sidebar card head carries a notifications bell with the
@@ -225,6 +225,21 @@ test('the network head carries a bell with the unseen count', async ({ page }) =
 
 test('a failing notification count leaves the feeds and the other badges', async ({ page }) => {
   await stubNotifications(page);
+  await stubAccountProfile(
+    page,
+    {},
+    {
+      profile: {
+        ai: {
+          ready: true,
+          model: 'stub',
+          capabilities: null,
+          summaries: { available: false, model: null },
+        },
+      },
+    },
+  );
+  await stubFeatureCounts(page, { forYou: 3 });
   await page.route('**/api/me/notifications/count', (route) => route.fulfill({ status: 500 }));
   const failedCount = page.waitForResponse('**/api/me/notifications/count');
   await openReader(page);
@@ -233,6 +248,10 @@ test('a failing notification count leaves the feeds and the other badges', async
   const bluesky = networkCard(page, 'bluesky');
   await expect(bluesky.getByTestId('sidebar-social-bluesky')).toBeVisible();
   await expect(bluesky.locator('.section-rest .section-count')).toHaveText('51');
+  const feedRow = bluesky.locator('app-sidebar-feed-row a.nav');
+  await expect(feedRow.locator('.name')).toHaveText('Bluesky Home');
+  await expect(feedRow.locator('.count')).toHaveText('41');
+  await expect(page.locator('app-sidebar-views a.for-you .count')).toHaveText('3');
   await expect(bluesky.locator('app-sidebar-notifications-bell a')).toBeVisible();
   await expect(bluesky.locator('app-sidebar-notifications-bell .badge')).toHaveCount(0);
 });
