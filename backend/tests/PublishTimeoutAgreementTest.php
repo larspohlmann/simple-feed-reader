@@ -81,7 +81,7 @@ final class PublishTimeoutAgreementTest extends TestCase
         );
     }
 
-    /** As nginx picks it: an exact match, else the first matching regex, else the longest prefix. */
+    /** As nginx picks it: an exact match, else the first matching regex unless the longest prefix is "^~", else that. */
     private function selectLocationBody(string $file, string $path): string
     {
         $contents = file_get_contents(\dirname(__DIR__, 2) . '/' . $file);
@@ -91,6 +91,7 @@ final class PublishTimeoutAgreementTest extends TestCase
         $longestPrefix = '';
         $prefixBody = null;
         $regexBody = null;
+        $skipsRegexes = false;
         foreach ($locations as [, $modifier, $pattern, $body]) {
             $pattern = trim($pattern, '"');
             if ('=' === $modifier && $pattern === $path) {
@@ -103,10 +104,10 @@ final class PublishTimeoutAgreementTest extends TestCase
                 '=' !== $modifier && str_starts_with($path, $pattern)
                 && \strlen($pattern) > \strlen($longestPrefix)
             ) {
-                [$longestPrefix, $prefixBody] = [$pattern, $body];
+                [$longestPrefix, $prefixBody, $skipsRegexes] = [$pattern, $body, '^~' === $modifier];
             }
         }
-        $selected = $regexBody ?? $prefixBody;
+        $selected = $skipsRegexes ? $prefixBody : $regexBody ?? $prefixBody;
         self::assertNotNull($selected, sprintf('No location of %s serves %s', $file, $path));
 
         return $selected;
