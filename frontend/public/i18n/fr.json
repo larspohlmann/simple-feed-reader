@@ -431,6 +431,45 @@
         "loading": "Récupération des modèles auprès de {{provider}}…",
         "retry": "Réessayer"
       },
+      "tuning": {
+        "reasoning": "Demander au modèle de ne pas raisonner",
+        "reasoningRefused": "Ce modèle refuse qu'on lui demande de ne pas raisonner, le lecteur ne le lui demande donc plus.",
+        "slowModel": "Modèle lent ou local",
+        "maxBatchSize": "Taille maximale des lots",
+        "batchConcurrency": "Requêtes parallèles",
+        "saved": "Enregistré",
+        "info": {
+          "reasoning": "Demande au modèle de répondre sans phase de raisonnement distincte, ce qui économise du temps et des jetons. Un modèle qui refuse est interrogé à nouveau sans cette demande, et le lecteur s'en souvient. Désactivez-le pour un point de terminaison local qui l'ignore : il ne ferait que réduire la place disponible pour la réponse.",
+          "slowModel": "Laisse beaucoup plus de temps à ce modèle pour répondre : une heure pour une réponse complète, et quinze minutes avant le premier jeton. Activez-le pour un serveur de modèles local qui réfléchit plusieurs minutes avant de répondre. Laissez-le désactivé pour un fournisseur hébergé, où un long silence signifie que la requête est morte et doit échouer vite. Ces délais longs ne s'appliquent que lorsqu'un worker exécute les cycles de recommandations — une requête web est coupée par le serveur web bien avant.",
+          "maxBatchSize": "Le nombre maximal d'articles qu'une requête peut demander au modèle de noter. Une liste plus courte est plus facile à suivre pour un petit modèle, et limite ce que peut coûter une réponse qui s'emballe — un modèle local de 4B recevant 45 articles par lot a répondu correctement à huit lots, puis s'est perdu au neuvième et a inventé des identifiants jusqu'à manquer de place pour répondre. L'historique de goûts est toutefois renvoyé avec chaque lot, donc un plafond plus bas implique aussi plus de requêtes et plus de jetons de prompt sur l'ensemble du cycle. Laissez vide pour utiliser la valeur par défaut de {{default}}.",
+          "batchConcurrency": "Le nombre de requêtes de lots qu'un cycle envoie en même temps (1–8). Un fournisseur hébergé supporte généralement 4–8 et termine un cycle plus vite ; un serveur de modèles local fonctionne souvent mieux avec 1. Baissez cette valeur si le fournisseur vous limite."
+        }
+      },
+      "block": {
+        "keyEnding": "clé se terminant par {{hint}}",
+        "noKey": "aucune clé",
+        "addAnother": "Ajouter un autre modèle de {{provider}}",
+        "addModel": "Ajouter le modèle"
+      },
+      "row": {
+        "inUse": "Utilisé",
+        "checking": "Vérification auprès de {{provider}}…",
+        "unfinished": "Aucun modèle choisi pour l'instant",
+        "chooseModel": "Choisir un modèle",
+        "remove": "Retirer",
+        "settings": "Paramètres de {{model}}",
+        "changeModel": "Changer de modèle",
+        "saveModel": "Enregistrer le modèle",
+        "rename": "Renommer",
+        "renameLabel": "Nom (facultatif)",
+        "renameSave": "Enregistrer le nom",
+        "delete": "Supprimer",
+        "deleteTitle": "Supprimer {{model}} ?",
+        "deleteMessage": "Le modèle et ses paramètres sont retirés de cette liste.",
+        "deleteInUse": "C'est le modèle utilisé, les fonctions d'IA s'arrêtent donc jusqu'à ce que vous en sélectionniez un autre.",
+        "deleteLast": "C'est le dernier modèle de {{provider}}, la clé enregistrée est donc supprimée aussi.",
+        "removeTitle": "Retirer {{provider}} ?"
+      },
       "saveModel": "Enregistrer le modèle",
       "ready": "Les fonctions d'IA sont disponibles et utilisent {{model}}.",
       "provider": {

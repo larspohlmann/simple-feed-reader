@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
-import { isPickerFailure } from '../ai-failure';
 import { AiFailureText } from '../ai-failure-text';
 import { AiConfig, AiSettingsService } from '../ai-settings.service';
 import { ModelPickerComponent } from '../model-picker/model-picker.component';
@@ -43,11 +42,12 @@ export class SetupGuideComponent {
 
   readonly pickerFailure = computed(() => {
     const connection = this.connection();
-    const scoped = this.ai.failure();
-    if (!connection || !scoped) return null;
-    if (!isPickerFailure(scoped.scope, { purpose: 'choose', configId: connection.id })) return null;
+    if (!connection) return null;
 
-    return this.failureText.message(scoped.failure);
+    return this.failureText.forPicker(this.ai.failure(), {
+      purpose: 'choose',
+      configId: connection.id,
+    });
   });
 
   constructor() {

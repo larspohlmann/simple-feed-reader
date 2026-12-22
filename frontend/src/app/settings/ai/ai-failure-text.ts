@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import { AiFailure, SERVER_TEXT_KINDS, ScopedAiFailure } from './ai-failure';
+import { AiFailure, SERVER_TEXT_KINDS, ScopedAiFailure, isPickerFailure } from './ai-failure';
+import { ModelPicking } from './ai-settings.service';
 
 /** The server's own sentence for kinds whose next move is "correct the form
  *  and retry"; the rest keep a translated message, since the backend's prose
@@ -13,6 +14,12 @@ export class AiFailureText {
 
   forAction(scoped: ScopedAiFailure | null, action: 'load' | 'add'): string | null {
     if (!scoped || scoped.scope.action !== action) return null;
+
+    return this.message(scoped.failure);
+  }
+
+  forPicker(scoped: ScopedAiFailure | null, picking: ModelPicking): string | null {
+    if (!scoped || !isPickerFailure(scoped.scope, picking)) return null;
 
     return this.message(scoped.failure);
   }

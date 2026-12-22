@@ -431,6 +431,45 @@
         "loading": "Modelle von {{provider}} werden abgerufen…",
         "retry": "Erneut versuchen"
       },
+      "tuning": {
+        "reasoning": "Das Modell nicht nachdenken lassen",
+        "reasoningRefused": "Dieses Modell lehnt die Bitte ab, nicht nachzudenken, deshalb stellt der Reader sie ihm nicht mehr.",
+        "slowModel": "Langsames oder lokales Modell",
+        "maxBatchSize": "Maximale Batchgröße",
+        "batchConcurrency": "Parallele Anfragen",
+        "saved": "Gespeichert",
+        "info": {
+          "reasoning": "Bittet das Modell, ohne separate Denkphase zu antworten — das spart Zeit und Tokens. Lehnt ein Modell diese Bitte ab, wird es erneut ohne sie gefragt, und der Reader merkt sich das. Schalte es für einen lokalen Endpunkt aus, der die Bitte ignoriert: Dort verkleinert es nur den Platz für die Antwort.",
+          "slowModel": "Gibt diesem Modell deutlich mehr Zeit zum Antworten: eine Stunde für eine ganze Antwort und fünfzehn Minuten bis zum ersten Token. Aktiviere es für einen lokalen Modell-Server, der minutenlang nachdenkt, bevor er antwortet. Lass es für einen gehosteten Anbieter aus — dort bedeutet lange Stille, dass die Anfrage tot ist und schnell scheitern soll. Die langen Limits gelten nur, wenn ein Worker die Empfehlungs-Ticks ausführt; eine Web-Anfrage wird vom Webserver lange vorher abgebrochen.",
+          "maxBatchSize": "Wie viele Artikel eine Anfrage dem Modell höchstens zur Bewertung vorlegt. Eine kürzere Liste behält ein kleines Modell leichter im Überblick und begrenzt, was ein außer Kontrolle geratener Lauf kosten kann — ein lokales 4B-Modell bekam pro Batch 45 Artikel vorgelegt, beantwortete acht Batches korrekt und verlor dann beim neunten den Faden: Es erfand immer neue IDs, bis ihm für die Antwort der Platz ausging. Die Geschmacks-Historie wird aber bei jedem Batch erneut mitgeschickt — ein niedrigerer Wert bedeutet also auch mehr Anfragen und mehr Prompt-Tokens über den gesamten Lauf. Leer lassen, um den Standardwert von {{default}} zu verwenden.",
+          "batchConcurrency": "Wie viele Batch-Anfragen ein Lauf gleichzeitig sendet (1–8). Ein gehosteter Anbieter verkraftet meist 4–8 und beendet den Lauf schneller; ein lokaler Modell-Server läuft oft am besten mit 1. Senke den Wert, wenn der Anbieter dich drosselt."
+        }
+      },
+      "block": {
+        "keyEnding": "Schlüssel endet auf {{hint}}",
+        "noKey": "kein Schlüssel",
+        "addAnother": "Weiteres Modell von {{provider}} hinzufügen",
+        "addModel": "Modell hinzufügen"
+      },
+      "row": {
+        "inUse": "In Verwendung",
+        "checking": "Wird bei {{provider}} geprüft…",
+        "unfinished": "Noch kein Modell gewählt",
+        "chooseModel": "Modell wählen",
+        "remove": "Entfernen",
+        "settings": "Einstellungen für {{model}}",
+        "changeModel": "Modell ändern",
+        "saveModel": "Modell speichern",
+        "rename": "Umbenennen",
+        "renameLabel": "Name (optional)",
+        "renameSave": "Namen speichern",
+        "delete": "Löschen",
+        "deleteTitle": "{{model}} löschen?",
+        "deleteMessage": "Das Modell und seine Einstellungen werden aus dieser Liste entfernt.",
+        "deleteInUse": "Es ist das Modell in Verwendung, deshalb stehen die KI-Funktionen still, bis du ein anderes auswählst.",
+        "deleteLast": "Es ist das letzte Modell von {{provider}}, deshalb wird auch der gespeicherte Schlüssel gelöscht.",
+        "removeTitle": "{{provider}} entfernen?"
+      },
       "saveModel": "Modell speichern",
       "ready": "KI-Funktionen sind verfügbar und nutzen {{model}}.",
       "provider": {

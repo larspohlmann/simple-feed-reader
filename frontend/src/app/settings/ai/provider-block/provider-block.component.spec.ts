@@ -1,0 +1,176 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { aiConfig, usableAiConfig } from '../../../../testing/ai-config-testing';
+import { modelListStub, offeredModel } from '../../../../testing/model-list-stub';
+import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { ScopedAiFailure } from '../ai-failure';
+import { groupByProvider } from '../ai-providers';
+import { AiConfig, AiSettingsService } from '../ai-settings.service';
+import { ModelPickerComponent } from '../model-picker/model-picker.component';
+import { ModelRowComponent } from '../model-row/model-row.component';
+import { ProviderBlockComponent } from './provider-block.component';
+
+const openRouter = { baseUrl: 'https://openrouter.ai/api/v1', apiKeyHint: '8d37' };
+const first = usableAiConfig({ ...openRouter, id: 7, model: 'acme/chat-1', kind: 'scoring' });
+const second = usableAiConfig({ ...openRouter, id: 8, model: 'acme/chat-2' });
+
+const failedAdd = (sourceId: number): ScopedAiFailure => ({
+  scope: { action: 'addModel', sourceId },
+  failure: { kind: 'provider', detail: 'The provider did not answer.', fieldErrors: [] },
+});
+
+describe('ProviderBlockComponent', () => {
+  let ai: ReturnType<typeof modelListStub>;
+  let fixture: ComponentFixture<ProviderBlockComponent>;
+  let host: HTMLElement;
+
+  beforeEach(() => {
+    ai = modelListStub();
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [{ provide: AiSettingsService, useValue: ai }],
+    });
+    fixture = TestBed.createComponent(ProviderBlockComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+  });
+
+  afterEach(() => host.remove());
+
+  function show(...configs: AiConfig[]): void {
+    fixture.componentRef.setInput('provider', groupByProvider(configs)[0]);
+    fixture.detectChanges();
+  }
+
+  const addLink = (): HTMLButtonElement | null => host.querySelector('.add-model');
+  const picker = (): ModelPickerComponent | undefined =>
+    fixture.debugElement.query(By.directive(ModelPickerComponent))?.componentInstance;
+
+  function press(selector: string): void {
+    const pressed = host.querySelector(selector) as HTMLButtonElement;
+    pressed.focus();
+    pressed.click();
+    fixture.detectChanges();
+  }
+
+  function startAdding(): void {
+    ai.picking.set({ purpose: 'add', configId: 7 });
+    ai.models.set([offeredModel('acme/chat-3')]);
+    fixture.detectChanges();
+  }
+
+  it('heads its models with the provider and its key', () => {
+    show(first, second);
+
+    const section = host.querySelector('section');
+    const heading = section?.querySelector('h3');
+    expect(heading?.textContent?.trim()).toBe('OpenRouter');
+    expect(heading?.id).toBeTruthy();
+    expect(section?.getAttribute('aria-labelledby')).toBe(heading?.id);
+    expect(host.querySelector('.key')?.textContent?.trim()).toBe('key ending in 8d37');
+    expect(
+      Array.from(host.querySelectorAll('app-ai-model-row .model')).map((model) =>
+        model.textContent?.trim(),
+      ),
+    ).toEqual(['acme/chat-1', 'acme/chat-2']);
+  });
+
+  it('says so when the provider has no key', () => {
+    show({ ...first, apiKeyHint: null });
+
+    expect(host.querySelector('.key')?.textContent?.trim()).toBe('no key');
+  });
+
+  it('adds another model', () => {
+    const added = jest.fn();
+    fixture.componentInstance.added.subscribe(added);
+    show(first, second);
+    expect(addLink()?.textContent).toContain('Add another model from OpenRouter');
+
+    press('.add-model');
+    expect(ai.loadModelsToAdd).toHaveBeenCalledWith(7);
+
+    startAdding();
+    expect(addLink()).toBeNull();
+    expect(picker()?.provider()).toBe('OpenRouter');
+    expect(picker()?.inputId()).toBe('ai-model-add-7');
+    expect(picker()?.currentKind()).toBe('scoring');
+    expect(host.querySelector('.save-model')?.textContent?.trim()).toBe('Add model');
+
+    picker()?.chosenModel.set('acme/chat-3');
+    fixture.detectChanges();
+    press('.save-model button');
+    expect(ai.addModel).toHaveBeenCalledWith(7, 'acme/chat-3', expect.any(Function));
+    expect(added).not.toHaveBeenCalled();
+
+    const copy = usableAiConfig({ ...openRouter, id: 9, model: 'acme/chat-3' });
+    ai.addModel.mock.calls[0][2](copy);
+    expect(added).toHaveBeenCalledWith(copy);
+
+    press('.cancel-picker button');
+    expect(ai.stopPicking).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a failed list in the picker and asks again', () => {
+    show(first, second);
+    ai.picking.set({ purpose: 'add', configId: 7 });
+    ai.failure.set(failedAdd(8));
+    fixture.detectChanges();
+    expect(host.querySelector('app-error-banner')).toBeNull();
+
+    ai.failure.set(failedAdd(7));
+    fixture.detectChanges();
+    expect(host.querySelectorAll('app-error-banner')).toHaveLength(1);
+    expect(host.querySelector('app-ai-model-picker app-error-banner')?.textContent).toContain(
+      'The provider did not answer.',
+    );
+
+    press('.retry-models button');
+    expect(ai.loadModelsToAdd).toHaveBeenCalledWith(7);
+  });
+
+  it('waits with a second model while a write runs', () => {
+    ai.busy.set(true);
+    show(first);
+
+    expect(addLink()?.disabled).toBe(true);
+  });
+
+  it('offers no second model while one is unfinished', () => {
+    show(first, aiConfig({ ...openRouter, id: 9 }));
+
+    expect(addLink()).toBeNull();
+  });
+
+  it('keeps the picker of a sibling flow apart', () => {
+    show(first, second);
+    ai.picking.set({ purpose: 'choose', configId: 7 });
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('app-ai-model-picker')).toHaveLength(1);
+    expect(host.querySelector('app-ai-model-row app-ai-model-picker')).not.toBeNull();
+    expect(addLink()).not.toBeNull();
+  });
+
+  it('passes on the wish to finish a model', () => {
+    const finish = jest.fn();
+    fixture.componentInstance.finish.subscribe(finish);
+    show(aiConfig({ ...openRouter, id: 9 }));
+
+    const row = fixture.debugElement.query(By.directive(ModelRowComponent));
+    (row.componentInstance as ModelRowComponent).finish.emit(9);
+
+    expect(finish).toHaveBeenCalledWith(9);
+  });
+
+  it('moves the focus into the picker and back to the link', () => {
+    show(first);
+    addLink()?.focus();
+    startAdding();
+    expect(document.activeElement).toBe(host.querySelector('.model-picker'));
+
+    ai.picking.set(null);
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(addLink());
+  });
+});

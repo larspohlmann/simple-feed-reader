@@ -1,0 +1,87 @@
+@use '../../../theme/breakpoints' as bp;
+@use '../../../theme/glass-rim';
+@use '../../../theme/icon-lead';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+section {
+  padding-block: var(--panel-inset-y) var(--space-2);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-3);
+  padding: 0 var(--panel-inset-x) var(--space-1);
+}
+
+h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.key {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* The icon stands in the radios' column, so the label starts where the model ids do. */
+.add-model {
+  @include icon-lead.first-line('> app-icon', '> .add-label');
+
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--row-pad-comfy-y) var(--panel-inset-x);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.add-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.add-model:hover:not(:disabled) .add-label {
+  text-decoration: underline;
+}
+
+.add-model:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+.add-model:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.adding {
+  @include glass-rim.filled(var(--surface-2));
+
+  margin-block: var(--space-1) var(--space-3);
+  margin-inline: calc(var(--panel-inset-x) + var(--icon-sm) + var(--space-3)) var(--panel-inset-x);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+}
+
+@media (width <= bp.$bp-sm) {
+  .adding {
+    margin-inline-start: var(--panel-inset-x);
+  }
+}
+
+@media (pointer: coarse) {
+  .add-model {
+    min-height: var(--tap-target);
+  }
+}

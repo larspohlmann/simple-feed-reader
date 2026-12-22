@@ -126,6 +126,10 @@ export class ModelPickerComponent {
 
   retryLoading(): void {
     this.retry.emit();
+    this.focus();
+  }
+
+  focus(): void {
     this.root().nativeElement.focus();
   }
 

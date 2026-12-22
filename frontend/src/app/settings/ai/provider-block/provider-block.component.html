@@ -1,0 +1,42 @@
+<section [attr.aria-labelledby]="headingId()">
+  <div class="head">
+    <h3 [id]="headingId()">{{ provider().label }}</h3>
+    @let keyText = provider().apiKeyHint ? 'keyEnding' : 'noKey';
+    <span class="key">{{
+      'settings.ai.block.' + keyText | transloco: { hint: provider().apiKeyHint }
+    }}</span>
+  </div>
+
+  @for (config of provider().models; track config.id) {
+    <app-ai-model-row [config]="config" [provider]="provider()" (finish)="finish.emit($event)" />
+  }
+
+  @if (ai.isPicking('add', source().id)) {
+    <div class="adding">
+      <app-ai-model-picker
+        [provider]="provider().label"
+        [inputId]="'ai-model-add-' + source().id"
+        [currentKind]="source().kind"
+        [saveLabel]="'settings.ai.block.addModel' | transloco"
+        [cancelLabel]="'common.cancel' | transloco"
+        [failure]="addFailure()"
+        (save)="addModel(source().id, $event)"
+        (retry)="ai.loadModelsToAdd(source().id)"
+        (dismiss)="ai.stopPicking()"
+      />
+    </div>
+  } @else if (offersAnotherModel()) {
+    <button
+      #addLink
+      type="button"
+      class="add-model"
+      [disabled]="ai.busy()"
+      (click)="ai.loadModelsToAdd(source().id)"
+    >
+      <app-icon name="add" size="sm" />
+      <span class="add-label">{{
+        'settings.ai.block.addAnother' | transloco: { provider: provider().label }
+      }}</span>
+    </button>
+  }
+</section>

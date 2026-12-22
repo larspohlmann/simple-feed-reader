@@ -431,6 +431,45 @@
         "loading": "Asking {{provider}} for its models…",
         "retry": "Try again"
       },
+      "tuning": {
+        "reasoning": "Ask the model not to reason",
+        "reasoningRefused": "This model refuses to be asked not to reason, so the reader no longer asks it.",
+        "slowModel": "Slow or local model",
+        "maxBatchSize": "Maximum batch size",
+        "batchConcurrency": "Parallel requests",
+        "saved": "Saved",
+        "info": {
+          "reasoning": "Asks the model to answer without a separate reasoning phase, which saves time and tokens. A model that refuses this is asked again without it, and the reader remembers that. Turn it off for a local endpoint that ignores it: there it only shrinks the room for the answer.",
+          "slowModel": "Gives this model much longer to answer: an hour for a whole reply, and fifteen minutes before the first token. Turn it on for a local model server that thinks for minutes before it answers. Leave it off for a hosted provider, where a long silence means the request is dead and should fail quickly. The long limits only apply when a worker runs the recommendation ticks — a web request is cut off by the web server long before them.",
+          "maxBatchSize": "The most articles one request may ask the model to score. A shorter list is easier for a small model to keep in order, and it limits what one runaway reply can cost — a 4B local model given 45 articles per batch answered eight batches correctly, then lost its place on the ninth and kept inventing ids until it ran out of room to reply. The taste history is re-sent with every batch, though, so a lower cap also means more requests and more prompt tokens over the whole run. Leave it empty to use the default of {{default}}.",
+          "batchConcurrency": "How many batch requests one run sends at the same time (1–8). A hosted provider usually copes with 4–8 and finishes a run faster; a local model server is often best at 1. Lower it if the provider rate-limits you."
+        }
+      },
+      "block": {
+        "keyEnding": "key ending in {{hint}}",
+        "noKey": "no key",
+        "addAnother": "Add another model from {{provider}}",
+        "addModel": "Add model"
+      },
+      "row": {
+        "inUse": "In use",
+        "checking": "Checking with {{provider}}…",
+        "unfinished": "No model chosen yet",
+        "chooseModel": "Choose a model",
+        "remove": "Remove",
+        "settings": "Settings for {{model}}",
+        "changeModel": "Change model",
+        "saveModel": "Save model",
+        "rename": "Rename",
+        "renameLabel": "Name (optional)",
+        "renameSave": "Save name",
+        "delete": "Delete",
+        "deleteTitle": "Delete {{model}}?",
+        "deleteMessage": "The model and its settings are removed from this list.",
+        "deleteInUse": "It is the model in use, so AI features stop until you select another one.",
+        "deleteLast": "It is the last model from {{provider}}, so the stored key is deleted too.",
+        "removeTitle": "Remove {{provider}}?"
+      },
       "saveModel": "Save model",
       "ready": "AI features are available and use {{model}}.",
       "provider": {

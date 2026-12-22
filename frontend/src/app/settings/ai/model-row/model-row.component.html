@@ -1,0 +1,137 @@
+@if (config().model; as model) {
+  <div class="line" [class.is-in-use]="config().active">
+    <label class="choice">
+      <span class="mark">
+        <!-- Stays in place during the check, only unseen: removing it would drop the focus. -->
+        <input
+          type="radio"
+          name="ai-model-in-use"
+          [class.is-checking]="checking()"
+          [checked]="config().active"
+          (click)="switchTo($event)"
+        />
+        @if (checking()) {
+          <app-spinner [size]="16" [decorative]="true" />
+        }
+      </span>
+      <span class="model">
+        {{ model }}
+        @if (config().name; as name) {
+          <span class="nickname">· {{ name }}</span>
+        }
+      </span>
+      <span class="side">
+        <span class="checking" role="status">
+          @if (checking()) {
+            {{ 'settings.ai.row.checking' | transloco: { provider: provider().label } }}
+          }
+        </span>
+        @if (config().kind === 'scoring') {
+          <span class="badge is-plain">{{ 'settings.ai.modelKind.scoring' | transloco }}</span>
+        }
+        @if (config().active) {
+          <span class="badge">{{ 'settings.ai.row.inUse' | transloco }}</span>
+        }
+      </span>
+    </label>
+    <button
+      #chevron
+      type="button"
+      class="chevron"
+      [attr.aria-label]="'settings.ai.row.settings' | transloco: { model }"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? settingsId() : null"
+      (click)="toggle()"
+    >
+      <app-icon [name]="open() ? 'expand_more' : 'chevron_right'" size="dense" />
+    </button>
+  </div>
+} @else {
+  <div class="line is-unfinished">
+    <span class="badge is-missing">{{ 'settings.ai.row.unfinished' | transloco }}</span>
+    <span class="acts">
+      <app-button
+        variant="accent-outline"
+        class="choose-model"
+        [disabled]="ai.busy()"
+        (click)="finish.emit(config().id)"
+      >
+        {{ 'settings.ai.row.chooseModel' | transloco }}
+      </app-button>
+      <app-button
+        variant="danger-outline"
+        class="remove"
+        [disabled]="ai.busy()"
+        (click)="removeUnfinished()"
+      >
+        {{ 'settings.ai.row.remove' | transloco }}
+      </app-button>
+    </span>
+  </div>
+}
+
+@if (!showsPicker() && failure(); as message) {
+  @let offersChange = config().model !== null && !open();
+  <app-error-banner
+    [message]="message"
+    [actionLabel]="offersChange ? ('settings.ai.row.changeModel' | transloco) : null"
+    (action)="changeModel()"
+  />
+}
+
+@if (open() && config().model; as model) {
+  <div class="settings" [id]="settingsId()">
+    <app-ai-model-tuning [config]="config()" />
+
+    @if (showsPicker()) {
+      <app-ai-model-picker
+        [provider]="provider().label"
+        [inputId]="'ai-model-' + config().id"
+        [currentKind]="config().kind"
+        [saveLabel]="'settings.ai.row.saveModel' | transloco"
+        [cancelLabel]="'common.cancel' | transloco"
+        [failure]="failure()"
+        (save)="ai.chooseModel(config().id, $event)"
+        (retry)="ai.loadModels(config().id)"
+        (dismiss)="ai.stopPicking()"
+      />
+    } @else if (renaming()) {
+      <form novalidate (submit)="saveName($event)">
+        <app-field [label]="'settings.ai.row.renameLabel' | transloco">
+          <input
+            #renameInput
+            type="text"
+            autocomplete="off"
+            [value]="renameText()"
+            (input)="renameText.set(value($event))"
+          />
+        </app-field>
+        <div class="acts">
+          <app-button type="submit" variant="primary" class="save-name" [disabled]="ai.busy()">
+            {{ 'settings.ai.row.renameSave' | transloco }}
+          </app-button>
+          <app-button variant="ghost" class="cancel-rename" (click)="renaming.set(false)">
+            {{ 'common.cancel' | transloco }}
+          </app-button>
+        </div>
+      </form>
+    } @else {
+      <div class="acts">
+        <app-button class="change-model" [disabled]="ai.busy()" (click)="changeModel()">
+          {{ 'settings.ai.row.changeModel' | transloco }}
+        </app-button>
+        <app-button class="rename" (click)="startRename()">
+          {{ 'settings.ai.row.rename' | transloco }}
+        </app-button>
+        <app-button
+          variant="danger-outline"
+          class="delete"
+          [disabled]="ai.busy()"
+          (click)="confirmDelete(model)"
+        >
+          {{ 'settings.ai.row.delete' | transloco }}
+        </app-button>
+      </div>
+    }
+  </div>
+}
