@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { AiFailure, ScopedAiFailure } from '../app/settings/ai/ai-failure';
-import { AiConfig, AiModel, ModelPicking } from '../app/settings/ai/ai-settings.service';
+import { AiConfig, AiModel, ModelPicking, ModelSlot } from '../app/settings/ai/ai-settings.service';
 
 /** What the model rows and the provider blocks read from and ask of `AiSettingsService`. */
 export function modelListStub() {
@@ -22,7 +22,7 @@ export function modelListStub() {
     loadModelsToAdd: jest.fn(),
     stopPicking: jest.fn(),
     chooseModel: jest.fn(),
-    addModel: jest.fn<void, [number, string, (config: AiConfig) => void]>(),
+    addModel: jest.fn<void, [ModelSlot, string, (config: AiConfig) => void]>(),
     rename: jest.fn(),
     remove: jest.fn(),
   };

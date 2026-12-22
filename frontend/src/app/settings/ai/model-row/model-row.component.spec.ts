@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
-import { offeredModel, usableAiConfig } from '../../../../testing/ai-config-testing';
+import { aiConfig, offeredModel, usableAiConfig } from '../../../../testing/ai-config-testing';
 import { failedModelRow, modelListStub, refusedSwitch } from '../../../../testing/model-list-stub';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ConfirmData } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -45,6 +45,7 @@ describe('ModelRowComponent', () => {
       label: 'OpenRouter',
       apiKeyHint: '8d37',
       models: [config, sibling],
+      spares: [],
       ...provider,
     });
     fixture.detectChanges();
@@ -518,12 +519,25 @@ describe('ModelRowComponent', () => {
       expect(ai.remove).toHaveBeenCalledWith(7);
     });
 
-    it('removes an unfinished row beside others without asking', () => {
-      show({ model: null });
-      press('Remove');
+    it.each([
+      ['the last model', {}, 'Delete'],
+      ['the unfinished row', { model: null }, 'Remove'],
+    ])("takes the provider's unseen configurations along with %s", (_row, over, label) => {
+      answer('confirmed');
+      showAlone(over, { spares: [aiConfig({ id: 21 }), aiConfig({ id: 22 })] });
+      if (label === 'Delete') open();
+      press(label);
 
-      expect(dialog.open).not.toHaveBeenCalled();
-      expect(ai.remove).toHaveBeenCalledWith(7);
+      expect(ai.remove.mock.calls).toEqual([[21], [22], [7]]);
+    });
+
+    it('leaves the unseen configurations when other models stay', () => {
+      answer('confirmed');
+      show({}, { spares: [aiConfig({ id: 21 })] });
+      open();
+      press('Delete');
+
+      expect(ai.remove.mock.calls).toEqual([[7]]);
     });
   });
 

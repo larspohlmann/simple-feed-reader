@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, Subscription, finalize, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, finalize, of, switchMap, tap } from 'rxjs';
 import {
   AiAvailabilityService,
   RecommendationCapabilities,
@@ -73,6 +73,12 @@ export interface AiDraft {
   readonly name: string | null;
   readonly baseUrl: string;
   readonly apiKey: string;
+}
+
+/** Where a further model goes: beside `sourceId`, into the provider's spare when it holds one. */
+export interface ModelSlot {
+  readonly sourceId: number;
+  readonly spare: AiConfig | null;
 }
 
 export interface ModelPicking {
@@ -187,41 +193,30 @@ export class AiSettingsService {
     });
   }
 
-  /** Duplicate, clear the copied name, set the model. The list gets the copy only once the
-   *  chain ends, so a half-made one never shows as an unfinished row. */
-  addModel(sourceId: number, model: string, onAdded: (config: AiConfig) => void): void {
-    let latestCopy: AiConfig | null = null;
-    const keep = (copy: AiConfig): void => void (latestCopy = copy);
+  /** Takes the slot's spare, or a duplicate; clears its name, sets the model. A refusal reports in
+   *  the picker, which stays open; what it left unfinished joins the list as a spare, never as a row. */
+  addModel(slot: ModelSlot, model: string, onAdded: (config: AiConfig) => void): void {
+    const { sourceId, spare } = slot;
+    let unfinished: AiConfig | null = null;
+    const keep = (latest: AiConfig): void => void (unfinished = latest);
 
-    const request = this.postDuplicate(sourceId).pipe(
-      tap(keep),
-      switchMap((copy) =>
-        this.putName(copy.id, null).pipe(
-          tap(keep),
-          switchMap(() => this.putModel(copy.id, model)),
-        ),
+    const request = (spare ? of(spare) : this.postDuplicate(sourceId).pipe(tap(keep))).pipe(
+      switchMap(({ id, name }) =>
+        name === null
+          ? this.putModel(id, model)
+          : this.putName(id, null).pipe(
+              tap(keep),
+              switchMap(() => this.putModel(id, model)),
+            ),
       ),
-      tap({
-        error: () => {
-          if (!latestCopy) return;
-          this.upsert(latestCopy);
-          this.closePicker('add', sourceId);
-        },
-      }),
+      tap({ error: () => unfinished && this.upsert(unfinished) }),
     );
 
-    this.run(
-      () =>
-        latestCopy
-          ? { action: 'row', configId: latestCopy.id }
-          : { action: 'addModel', configId: sourceId },
-      request,
-      (config) => {
-        this.upsert(config);
-        this.closePicker('add', sourceId);
-        onAdded(config);
-      },
-    );
+    this.run({ action: 'addModel', configId: sourceId }, request, (config) => {
+      this.upsert(config);
+      this.closePicker('add', sourceId);
+      onAdded(config);
+    });
   }
 
   rename(id: number, name: string | null): void {
@@ -366,7 +361,7 @@ export class AiSettingsService {
   }
 
   private run<T>(
-    scope: AiFailureScope | (() => AiFailureScope),
+    scope: AiFailureScope,
     request: Observable<T>,
     onSuccess: (value: T) => void,
   ): Subscription {
@@ -381,10 +376,7 @@ export class AiSettingsService {
       },
       error: (error: HttpErrorResponse) => {
         release();
-        this.failure.set({
-          failure: aiFailure(error),
-          scope: typeof scope === 'function' ? scope() : scope,
-        });
+        this.failure.set({ failure: aiFailure(error), scope });
       },
     });
   }

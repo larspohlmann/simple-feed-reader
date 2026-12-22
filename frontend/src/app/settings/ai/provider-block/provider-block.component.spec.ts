@@ -117,7 +117,11 @@ describe('ProviderBlockComponent', () => {
     picker()?.chosenModel.set('acme/chat-3');
     fixture.detectChanges();
     press('.save-model button');
-    expect(ai.addModel).toHaveBeenCalledWith(7, 'acme/chat-3', expect.any(Function));
+    expect(ai.addModel).toHaveBeenCalledWith(
+      { sourceId: 7, spare: null },
+      'acme/chat-3',
+      expect.any(Function),
+    );
     expect(added).not.toHaveBeenCalled();
 
     const copy = usableAiConfig({ ...openRouter, id: 9, model: 'acme/chat-3' });
@@ -153,10 +157,44 @@ describe('ProviderBlockComponent', () => {
     expect(addLink()?.disabled).toBe(true);
   });
 
-  it('offers no second model while one is unfinished', () => {
+  it('shows no configuration without a model beside a model, and fills it with the next one', () => {
+    const spare = aiConfig({ ...openRouter, id: 9, name: 'Copy of acme' });
+    show(first, spare);
+
+    expect(host.querySelectorAll('app-ai-model-row')).toHaveLength(1);
+    expect(host.textContent).not.toContain('No model chosen yet');
+    expect(addLink()).not.toBeNull();
+
+    startAdding();
+    picker()?.chosenModel.set('acme/chat-3');
+    fixture.detectChanges();
+    press('.save-model button');
+
+    expect(ai.addModel).toHaveBeenCalledWith(
+      { sourceId: 7, spare },
+      'acme/chat-3',
+      expect.any(Function),
+    );
+  });
+
+  it('offers no second model while the provider has none', () => {
+    show(aiConfig({ ...openRouter, id: 9 }));
+
+    expect(host.textContent).toContain('No model chosen yet');
+    expect(addLink()).toBeNull();
+  });
+
+  it('shows a refused add in the picker, which stays to try again', () => {
+    show(first);
+    startAdding();
+    ai.failure.set(failedAdd(7));
     show(first, aiConfig({ ...openRouter, id: 9 }));
 
-    expect(addLink()).toBeNull();
+    expect(host.querySelector('app-ai-model-picker app-error-banner')?.textContent).toContain(
+      'The provider did not answer.',
+    );
+    expect(host.querySelector('.save-model')).not.toBeNull();
+    expect(host.querySelectorAll('app-ai-model-row')).toHaveLength(1);
   });
 
   it('keeps the picker of a sibling flow apart', () => {
@@ -178,16 +216,6 @@ describe('ProviderBlockComponent', () => {
     (row.componentInstance as ModelRowComponent).finish.emit(9);
 
     expect(finish).toHaveBeenCalledWith(9);
-  });
-
-  it('moves the focus to the heading when the add leaves an unfinished row', () => {
-    show(first);
-    startAdding();
-
-    ai.picking.set(null);
-    show(first, aiConfig({ ...openRouter, id: 9 }));
-
-    expect(document.activeElement).toBe(host.querySelector('h3'));
   });
 
   it('moves the focus into the picker and back to the link', () => {

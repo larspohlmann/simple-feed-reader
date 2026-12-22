@@ -616,8 +616,8 @@ describe('AiSectionComponent with the real service', () => {
     press('app-ai-provider-block app-searchable-select .trigger');
     press('app-ai-provider-block [role="option"]');
     press('.save-model button');
-    const copy = { ...inUse, id: 2, active: false };
-    answer('/api/me/ai/configs/1/duplicate', copy);
+    const copy = { ...inUse, id: 2, active: false, model: null, ready: false };
+    answer('/api/me/ai/configs/1/duplicate', { ...copy, name: 'Copy' });
     answer('/api/me/ai/configs/2/name', copy);
     expect(host.querySelector('.added-text')?.textContent?.trim()).toBe('');
     answer('/api/me/ai/configs/2/model', added);

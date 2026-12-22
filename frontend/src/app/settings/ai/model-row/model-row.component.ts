@@ -150,11 +150,6 @@ export class ModelRowComponent {
   }
 
   removeUnfinished(): void {
-    if (!this.isOnlyModel()) {
-      this.ai.remove(this.config().id);
-      return;
-    }
-
     this.confirmRemoval({
       title: this.i18n.translate('settings.ai.row.removeTitle', {
         provider: this.provider().label,
@@ -164,8 +159,14 @@ export class ModelRowComponent {
     });
   }
 
+  /** The provider's last row takes its unseen configurations along, or the provider would come back. */
   private confirmRemoval(question: ConfirmData): void {
-    this.confirm.confirmThen({ ...question, danger: true }, () => this.ai.remove(this.config().id));
+    const unseen = this.isOnlyModel() ? this.provider().spares : [];
+    const removed = [...unseen, this.config()];
+
+    this.confirm.confirmThen({ ...question, danger: true }, () =>
+      removed.forEach((config) => this.ai.remove(config.id)),
+    );
   }
 
   private buildMessage(sentences: readonly (string | null)[]): string {
