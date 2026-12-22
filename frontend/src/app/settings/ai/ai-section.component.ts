@@ -67,9 +67,15 @@ export class AiSectionComponent {
   private readonly status = viewChild(AiStatusComponent);
   private readonly setupGuides = viewChildren(SetupGuideComponent);
   private readonly keepButtons = viewChildren<ButtonComponent>('keepButton');
+  private readonly loadBanners = viewChildren<ErrorBannerComponent>('loadBanner');
   private readonly addedBanner = viewChild<ElementRef<HTMLElement>>('addedBanner');
 
-  readonly loadFailure = computed(() => this.failureText.forAction(this.ai.failure(), 'load'));
+  /** Stays during a retry, which clears the failure at its start: the pressed button keeps the focus. */
+  readonly loadFailure = linkedSignal<string | null, string | null>({
+    source: () => this.failureText.forAction(this.ai.failure(), 'load'),
+    computation: (message, previous) =>
+      this.ai.loaded() ? null : (message ?? previous?.value ?? null),
+  });
   readonly providers = computed(() => groupByProvider(this.ai.configs()));
 
   private readonly guide = signal<GuideState>('closed');
@@ -94,13 +100,18 @@ export class AiSectionComponent {
     // Ahead of the others, which would take the focus an added model left behind.
     this.focusAddedOnce();
     const parts = computed(() => [
+      ...this.loadBanners(),
       ...this.setupGuides(),
       ...this.keepButtons(),
       ...this.ai.configs().map((config) => config.id),
     ]);
     catchLostFocus(parts, this.status);
 
-    this.ai.load(() => this.resumeSetup());
+    this.load();
+  }
+
+  retryLoad(): void {
+    if (!this.ai.busy()) this.load();
   }
 
   connect(): void {
@@ -135,6 +146,10 @@ export class AiSectionComponent {
 
   keep(): void {
     this.addedId.set(null);
+  }
+
+  private load(): void {
+    this.ai.load(() => this.resumeSetup());
   }
 
   private focusAddedOnce(): void {

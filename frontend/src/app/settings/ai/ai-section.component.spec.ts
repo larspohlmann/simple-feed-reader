@@ -174,7 +174,7 @@ describe('AiSectionComponent', () => {
   }
 
   describe('before the list is here', () => {
-    it('shows nothing but a load failure', () => {
+    it('shows nothing but a load failure and its retry', () => {
       expect(ai.load).toHaveBeenCalledTimes(1);
       expect(host.querySelector('app-ai-status')).toBeNull();
       expect(host.querySelector('app-ai-explanation')).toBeNull();
@@ -187,9 +187,10 @@ describe('AiSectionComponent', () => {
       });
       render();
 
-      expect(textOf('app-error-banner')).toBe('Something went wrong. Try again.');
+      expect(textOf('app-error-banner .text')).toBe('Something went wrong. Try again.');
       expect(host.querySelector('app-ai-status')).toBeNull();
-      expect(host.querySelector('button')).toBeNull();
+      expect(host.querySelectorAll('button')).toHaveLength(1);
+      expect(textOf('app-error-banner .action')).toBe('Try again');
     });
   });
 
@@ -203,6 +204,16 @@ describe('AiSectionComponent', () => {
     expect(host.querySelectorAll('.foot')).toHaveLength(1);
     expect(textOf('.foot')).toBe('Connect another provider');
     expect(host.querySelector('app-ai-explanation')).not.toBeNull();
+  });
+
+  it('groups the models of all providers as one choice', () => {
+    finishLoading(inUse, third, added);
+
+    const group = host.querySelector('[role="radiogroup"]');
+    expect(group?.getAttribute('aria-label')).toBe('Model in use');
+    expect(group?.querySelectorAll('app-ai-provider-block')).toHaveLength(2);
+    expect(group?.querySelectorAll('input[type=radio]')).toHaveLength(3);
+    expect(group?.querySelector('.foot')).toBeNull();
   });
 
   it('offers no further provider before the first', () => {
@@ -553,7 +564,11 @@ describe('AiSectionComponent', () => {
 });
 
 describe('AiSectionComponent with the real service', () => {
-  it('goes from "Add another model" to the banner', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<AiSectionComponent>;
+  let host: HTMLElement;
+
+  beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -562,24 +577,40 @@ describe('AiSectionComponent with the real service', () => {
         { provide: API_BASE_URL, useValue: '' },
       ],
     });
-    const http = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(AiSectionComponent);
-    const host = fixture.nativeElement as HTMLElement;
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AiSectionComponent);
+    host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);
-    const answer = (url: string, body: object): void => {
-      http.expectOne(url).flush(body);
-      fixture.detectChanges();
-    };
-    const press = (selector: string): void => {
-      const pressed = host.querySelector(selector) as HTMLElement;
-      pressed.focus();
-      pressed.click();
-      fixture.detectChanges();
-    };
+    fixture.detectChanges();
+  });
+
+  afterEach(() => host.remove());
+
+  function answer(url: string, body: object): void {
+    http.expectOne(url).flush(body);
+    fixture.detectChanges();
+  }
+
+  function answerList(...configs: AiConfig[]): void {
+    answer('/api/me/ai', { configs, activeId: null, defaultMaxBatchSize: 100 });
+  }
+
+  function failList(): void {
+    http.expectOne('/api/me/ai').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+  }
+
+  function press(selector: string): void {
+    const pressed = host.querySelector(selector) as HTMLElement;
+    pressed.focus();
+    pressed.click();
+    fixture.detectChanges();
+  }
+
+  it('goes from "Add another model" to the banner', () => {
     const offered: readonly AiModel[] = [offeredModel('acme/new')];
 
-    fixture.detectChanges();
-    answer('/api/me/ai', { configs: [inUse], activeId: 1, defaultMaxBatchSize: 100 });
+    answerList(inUse);
     press('.add-model');
     answer('/api/me/ai/configs/1/models', { models: offered });
     press('app-ai-provider-block app-searchable-select .trigger');
@@ -597,6 +628,38 @@ describe('AiSectionComponent with the real service', () => {
     expect(host.querySelectorAll('app-ai-model-row')).toHaveLength(2);
     expect(host.querySelector('app-ai-model-picker')).toBeNull();
     expect(document.activeElement).toBe(host.querySelector('.added .keep button'));
-    host.remove();
+  });
+
+  describe('after a failed first load', () => {
+    const retry = (): HTMLElement | null => host.querySelector('app-error-banner .action');
+
+    beforeEach(() => failList());
+
+    it('loads again on request, one request at a time, and holds the focus until it works', () => {
+      press('app-error-banner .action');
+      press('app-error-banner .action');
+      expect(document.activeElement).toBe(retry());
+
+      failList();
+      expect(retry()).not.toBeNull();
+      expect(document.activeElement).toBe(retry());
+
+      press('app-error-banner .action');
+      answerList(inUse);
+
+      expect(retry()).toBeNull();
+      expect(document.activeElement).toBe(host.querySelector('app-ai-status [role="status"]'));
+    });
+
+    it('opens the open step of the setup once the list is here', () => {
+      press('app-error-banner .action');
+      answerList(unfinished);
+
+      http.expectOne('/api/me/ai/configs/7/models');
+      const step = host.querySelector('app-ai-setup-guide [aria-current="step"]');
+      expect(step?.textContent).toContain('Model');
+      expect(document.activeElement).toBe(step);
+      expect(retry()).toBeNull();
+    });
   });
 });

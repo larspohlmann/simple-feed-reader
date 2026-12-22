@@ -5,7 +5,12 @@
     [caption]="'settings.ai.page.caption' | transloco"
   >
     @if (loadFailure(); as message) {
-      <app-error-banner [message]="message" />
+      <app-error-banner
+        #loadBanner
+        [message]="message"
+        [actionLabel]="'settings.ai.picker.retry' | transloco"
+        (action)="retryLoad()"
+      />
     }
 
     @if (ai.loaded()) {
@@ -48,14 +53,16 @@
           (dismiss)="leaveGuide()"
         />
       } @else {
-        @for (provider of providers(); track provider.key) {
-          <app-ai-provider-block
-            [provider]="provider"
-            (finish)="finish($event)"
-            (added)="announceAdded($event)"
-          />
-        }
         @if (providers().length) {
+          <div role="radiogroup" [attr.aria-label]="'settings.ai.page.modelInUse' | transloco">
+            @for (provider of providers(); track provider.key) {
+              <app-ai-provider-block
+                [provider]="provider"
+                (finish)="finish($event)"
+                (added)="announceAdded($event)"
+              />
+            }
+          </div>
           <div class="foot">
             <app-button [disabled]="ai.busy()" (click)="connect()">
               {{ 'settings.ai.page.connectAnother' | transloco }}

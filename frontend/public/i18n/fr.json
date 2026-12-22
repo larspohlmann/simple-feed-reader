@@ -468,7 +468,8 @@
       "page": {
         "title": "Modèle d'IA",
         "caption": "Le modèle qui fait fonctionner Pour vous, les résumés d'articles et les sujets de Tendances.",
-        "connectAnother": "Connecter un autre fournisseur"
+        "connectAnother": "Connecter un autre fournisseur",
+        "modelInUse": "Modèle utilisé"
       },
       "status": {
         "offTitle": "L'IA est désactivée",

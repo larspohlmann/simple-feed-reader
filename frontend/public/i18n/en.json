@@ -468,7 +468,8 @@
       "page": {
         "title": "AI model",
         "caption": "The model that works for For You, article summaries and trending stories.",
-        "connectAnother": "Connect another provider"
+        "connectAnother": "Connect another provider",
+        "modelInUse": "Model in use"
       },
       "status": {
         "offTitle": "AI is off",

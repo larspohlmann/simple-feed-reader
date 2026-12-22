@@ -468,7 +468,8 @@
       "page": {
         "title": "KI-Modell",
         "caption": "Das Modell hinter „Für dich“, Artikelzusammenfassungen und Stories im Trend.",
-        "connectAnother": "Weiteren Anbieter verbinden"
+        "connectAnother": "Weiteren Anbieter verbinden",
+        "modelInUse": "Modell in Verwendung"
       },
       "status": {
         "offTitle": "Die KI ist aus",
