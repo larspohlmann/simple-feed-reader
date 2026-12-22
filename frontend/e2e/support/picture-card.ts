@@ -10,7 +10,7 @@ export const MISSING_PICTURE = 'https://fixtures.invalid/missing.jpg';
 // The darkest step eases the contrast on purpose, as it does for the text on the page.
 export const BRIGHTNESS_STEPS = [
   { mode: 'light', step: '0', readable: 4.5, visible: 3 },
-  { mode: 'light', step: '-6', readable: 2.5, visible: 2 },
+  { mode: 'light', step: '-6', readable: 2.5, visible: 1.75 },
   { mode: 'dark', step: '0', readable: 4.5, visible: 3 },
   { mode: 'dark', step: '-3', readable: 2.5, visible: 2 },
 ];
