@@ -12,13 +12,17 @@ use App\Service\Social\Media\Model\MediaType;
 use App\Service\Social\Media\Model\StagedMediaModel;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnavailableException;
+use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\PngImageFactory;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialApiWiring;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 final class BlueskyImageEmbedsTest extends TestCase
 {
@@ -69,6 +73,36 @@ final class BlueskyImageEmbedsTest extends TestCase
             self::withId(SocialApiWiring::blueskyAccount(), 7),
             [self::attachment('one', '')],
         );
+    }
+
+    /** @return iterable<string, array{MockResponse}> */
+    public static function unansweredUploads(): iterable
+    {
+        yield '502' => [new MockResponse('{}', ['http_code' => Response::HTTP_BAD_GATEWAY])];
+        yield 'timeout' => [new MockResponse((static function (): \Generator {
+            yield '';
+        })())];
+    }
+
+    #[DataProvider('unansweredUploads')]
+    public function testAFailedImageUploadSaysNothingWasSent(MockResponse $answer): void
+    {
+        $fitter = $this->createStub(ImageFitterInterface::class);
+        $fitter->method('fitWithin')->willReturnArgument(0);
+        $http = new RoutedHttpClient([
+            self::SESSION => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            self::UPLOAD_BLOB => $answer,
+        ]);
+
+        try {
+            $this->embeds($http, $fitter)->prepareImages(
+                self::withId(SocialApiWiring::blueskyAccount(), 7),
+                [self::attachment('one', '')],
+            );
+            self::fail('The upload must fail.');
+        } catch (SocialNetworkUnreachableException $exception) {
+            self::assertSame(SocialNetworkUnavailableException::class, $exception::class);
+        }
     }
 
     private function uploading(): RoutedHttpClient

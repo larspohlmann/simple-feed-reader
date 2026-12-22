@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Social\Bluesky;
 
 use App\Entity\SocialAccount;
+use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Support\ImageMagicBytes;
@@ -14,6 +15,7 @@ use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnavailableException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 
 /** The images embed a Bluesky post carries: each image fitted under the blob cap and uploaded once per account. */
@@ -75,11 +77,9 @@ final readonly class BlueskyImageEmbeds
             } catch (ImageProcessingException $exception) {
                 throw new SocialMediaRefusedException('This image cannot be fitted for Bluesky.', 0, $exception);
             }
-            $answer = $this->sessions->uploadAs(
-                $account,
-                self::UPLOAD_BLOB,
-                $fitted,
-                ImageMagicBytes::detectType($fitted) ?? $attachment->media->mimeType,
+            $mimeType = ImageMagicBytes::detectType($fitted) ?? $attachment->media->mimeType;
+            $answer = SocialNetworkUnavailableException::whileUploading(
+                fn (): ApiResponseModel => $this->sessions->uploadAs($account, self::UPLOAD_BLOB, $fitted, $mimeType),
             );
 
             return BlueskyBlob::parse($answer->json()['blob'] ?? null)

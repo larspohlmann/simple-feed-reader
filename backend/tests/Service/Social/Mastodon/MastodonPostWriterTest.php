@@ -30,6 +30,7 @@ use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
 use App\Service\Social\Publishing\Model\VideoAttachmentModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnavailableException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
@@ -537,6 +538,31 @@ final class MastodonPostWriterTest extends TestCase
             self::fail('A token without write:media cannot attach images.');
         } catch (SocialTokenScopeMissingException $exception) {
             self::assertSame('write:media', $exception->missingScope);
+        }
+    }
+
+    /** @return iterable<string, array{MockResponse}> */
+    public static function unansweredUploads(): iterable
+    {
+        yield '502' => [new MockResponse('{}', ['http_code' => Response::HTTP_BAD_GATEWAY])];
+        yield 'timeout' => [new MockResponse((static function (): \Generator {
+            yield '';
+        })())];
+    }
+
+    #[DataProvider('unansweredUploads')]
+    public function testAFailedImageUploadSaysNothingWasSent(MockResponse $answer): void
+    {
+        $http = new RoutedHttpClient([self::MEDIA => $answer]);
+
+        try {
+            $this->writer($http)->publish(
+                self::withId(SocialAccounts::mastodon(), 5),
+                new PublicationModel(new PostDraftModel('Hi'))->withMedia([self::attachment('one', '')]),
+            );
+            self::fail('The upload must fail.');
+        } catch (SocialNetworkUnreachableException $exception) {
+            self::assertSame(SocialNetworkUnavailableException::class, $exception::class);
         }
     }
 

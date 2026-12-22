@@ -7,6 +7,7 @@ namespace App\Service\Social\Mastodon;
 use App\Entity\SocialAccount;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Outbound\Fetch\Model\ApiRequestModel;
+use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Outbound\Image\Exception\ImageProcessingException;
 use App\Service\Outbound\Image\ImageFitter\ImageFitterInterface;
 use App\Service\Outbound\Image\Support\ImageMagicBytes;
@@ -15,6 +16,7 @@ use App\Service\Social\Media\MediaUploadMemory;
 use App\Service\Social\Publishing\Exception\SocialMediaRefusedException;
 use App\Service\Social\Publishing\Model\MediaAttachmentModel;
 use App\Service\Social\Publishing\Model\MediaLimitsModel;
+use App\Service\Social\Social\Exception\SocialNetworkUnavailableException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\MimeTypesInterface;
@@ -98,7 +100,10 @@ final readonly class MastodonMediaUploads
         ];
         $request = ApiRequestModel::postStreamedForm($account->getServiceUrl() . self::MEDIA, new FormDataPart($fields))
             ->waitingUpTo(self::UPLOAD_TIMEOUT_SECONDS);
-        $answer = $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE);
+        $answer = SocialNetworkUnavailableException::whileUploading(
+            fn (): ApiResponseModel
+                => $this->mastodon->writeAs($account, $request, MastodonAccountApi::MEDIA_SCOPE),
+        );
         $id = JsonNodeModel::fromValue($answer->json())->string('id');
 
         return [
