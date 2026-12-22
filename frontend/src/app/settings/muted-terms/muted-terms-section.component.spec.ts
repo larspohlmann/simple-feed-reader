@@ -8,7 +8,7 @@ import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { LanguageService } from '../../core/i18n/language.service';
 import { EntriesStore } from '../../reader/state/entries.store';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { MutedTermDto } from './muted-terms-api';
 import { BACKFILL_POLL_MS, MutedTermsSectionComponent } from './muted-terms-section.component';
 import {
@@ -27,7 +27,7 @@ describe('MutedTermsSectionComponent', () => {
   let harness: RouterTestingHarness;
   let fixture: ComponentFixture<unknown>;
   const entries = { reload: jest.fn() };
-  const subscriptions = { reloadCountsQuietly: jest.fn() };
+  const readingCounts = { reload: jest.fn() };
   const badge = stubTrendingCount();
 
   async function mount(terms: MutedTermDto[], url = '/'): Promise<void> {
@@ -39,7 +39,7 @@ describe('MutedTermsSectionComponent', () => {
         provideRouter([{ path: '', component: MutedTermsSectionComponent }]),
         { provide: API_BASE_URL, useValue: '' },
         { provide: EntriesStore, useValue: entries },
-        { provide: SubscriptionsStore, useValue: subscriptions },
+        { provide: ReadingCounts, useValue: readingCounts },
         provideTrendingCountStub(badge),
       ],
     });
@@ -288,7 +288,7 @@ describe('MutedTermsSectionComponent', () => {
     expect(rows()).toHaveLength(1);
     expect(input().value).toBe('');
     expect(entries.reload).toHaveBeenCalledTimes(1);
-    expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(readingCounts.reload).toHaveBeenCalledTimes(1);
     expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
@@ -557,7 +557,7 @@ describe('MutedTermsSectionComponent', () => {
     fixture.detectChanges();
     expect(rows()).toHaveLength(0);
     expect(entries.reload).toHaveBeenCalledTimes(1);
-    expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(readingCounts.reload).toHaveBeenCalledTimes(1);
   });
 
   describe('backfill poll', () => {
@@ -615,7 +615,7 @@ describe('MutedTermsSectionComponent', () => {
       http.expectOne(URL).flush({ terms: [aTerm({ mutedCount: 9 })] });
       fixture.detectChanges();
       expect(entries.reload).toHaveBeenCalledTimes(1);
-      expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+      expect(readingCounts.reload).toHaveBeenCalledTimes(1);
     });
 
     it('keeps polling after a failed poll while a term still backfills', async () => {

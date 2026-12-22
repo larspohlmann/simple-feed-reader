@@ -21,6 +21,7 @@ import {
 } from './edit-subscription-dialog.component';
 import { AddFeedDialogComponent } from '../add-feed/add-feed-dialog.component';
 import { isSearchFeed } from '../../state/social-sections';
+import { sameMembers } from '../../state/same-members';
 import { unsubscribeConfirm } from './unsubscribe-messages';
 import {
   EXCLUSION_SURFACES,
@@ -59,8 +60,14 @@ export class ManageActions {
         return;
       }
       if (!updated) return;
-      this.subscriptionReload.afterWrite(changedSurfaces(subscription, updated));
-      if (searchQueryOf(updated) !== searchQueryOf(subscription)) this.requeried(subscription);
+      const switched = changedSurfaces(subscription, updated);
+      const isRequeried = searchQueryOf(updated) !== searchQueryOf(subscription);
+      this.subscriptionReload.afterWrite(switched);
+      // A retag moves what For you and Your stream count; a new query deletes posts they counted.
+      if (isRequeried || isRetagged(subscription, updated)) {
+        this.subscriptionReload.loadForYouAndYourStream();
+      }
+      if (isRequeried) this.requeried(subscription);
     });
   }
 
@@ -76,7 +83,9 @@ export class ManageActions {
         stored.id === subscription.id ? this.afterMove(stored, move) : stored,
       ),
     );
-    this.reloadSubscriptionsAfter(this.api.moveFeedToTag(subscription.id, move));
+    reloadAfter(this.api.moveFeedToTag(subscription.id, move), () =>
+      this.subscriptionReload.afterPlacementChange(),
+    );
   }
 
   private reloadSubscriptionsAfter(write$: Observable<unknown>): void {
@@ -219,4 +228,12 @@ function changedSurfaces(before: SubscriptionDto, after: SubscriptionDto): Exclu
   return EXCLUSION_SURFACES.filter(
     (surface) => isIncludedIn(before, surface) !== isIncludedIn(after, surface),
   );
+}
+
+function isRetagged(before: SubscriptionDto, after: SubscriptionDto): boolean {
+  return !sameMembers(tagIds(before), tagIds(after));
+}
+
+function tagIds(subscription: SubscriptionDto): ReadonlySet<number> {
+  return new Set(subscription.tags.map((tag) => tag.id));
 }

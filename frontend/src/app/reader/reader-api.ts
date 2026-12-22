@@ -40,6 +40,7 @@ import { parseListDebug } from './state/list-debug';
 import { StoryPageDto } from './trending/trending.models';
 import { BulkSubscriptionUpdate } from './subscription-bulk';
 import { TrendingApi } from './trending/trending-api';
+import { YourStreamTallyDto } from './state/your-stream-tally';
 import { listRequest } from './entry-list-request';
 
 export interface SubscribeRequest {
@@ -64,6 +65,18 @@ export class ReaderApi {
   /** The sidebar poll's cheap tick (#720): counts only, no feeds or tags. */
   subscriptionCounts(): Observable<SubscriptionCountsResponse> {
     return this.http.get<SubscriptionCountsResponse>(`${this.base}/api/subscriptions/counts`, {
+      context: retryingTransientGatewayErrors(),
+    });
+  }
+
+  forYouCount(): Observable<{ unreadCount: number }> {
+    return this.http.get<{ unreadCount: number }>(`${this.base}/api/recommendations/count`, {
+      context: retryingTransientGatewayErrors(),
+    });
+  }
+
+  yourStreamCount(): Observable<YourStreamTallyDto> {
+    return this.http.get<YourStreamTallyDto>(`${this.base}/api/entries/your-stream/count`, {
       context: retryingTransientGatewayErrors(),
     });
   }

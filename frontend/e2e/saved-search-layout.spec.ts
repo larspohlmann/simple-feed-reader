@@ -8,6 +8,7 @@ import {
   savedSearchesJson,
   savedSearchWire,
   stubEntryStates,
+  stubFeatureCounts,
   subscriptionsJson,
 } from './support/reader';
 
@@ -83,6 +84,7 @@ async function stubReader(page: Page): Promise<void> {
     }
     return json({});
   });
+  await stubFeatureCounts(page);
   await stubEntryStates(page, [ENTRY]);
 }
 

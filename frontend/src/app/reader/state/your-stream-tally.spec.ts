@@ -1,4 +1,4 @@
-import { NO_YOUR_STREAM_TALLY, sameYourStreamTally } from './sidebar-totals';
+import { NO_YOUR_STREAM_TALLY, sameYourStreamTally } from './your-stream-tally';
 
 describe('sameYourStreamTally', () => {
   const tally = { available: true, unreadCount: 3, entryCount: 8 };

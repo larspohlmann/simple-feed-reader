@@ -10,7 +10,7 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\YourStreamEntry;
 use App\Enum\InclusionSurface;
-use App\Service\Library\Subscription\Model\YourStreamTallyModel;
+use App\Service\Curation\YourStream\Model\YourStreamTallyModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Query;

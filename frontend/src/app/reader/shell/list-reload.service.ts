@@ -7,14 +7,22 @@ import { EntriesStore } from '../state/entries.store';
 import { RefreshService } from '../state/refresh.service';
 import { RecommendationsService } from '../state/recommendations.service';
 import { SavedSearchesStore } from '../state/saved-searches.store';
+import { ForYouCountStore } from '../state/for-you-count.store';
+import { YourStreamCountStore } from '../state/your-stream-count.store';
+import { NotificationCountStore } from '../notifications/notification-count.store';
 import { ListPreferences } from '../list/list-preferences.service';
 import { queryFromSelection } from '../query/entry-query';
 import { ListContext } from '../state/list-context';
+import { SubscriptionReload } from '../feeds/manage/subscription-reload.service';
 
 /** The single owner of list reloads (#502). Injected for its effects. */
 @Injectable()
 export class ListReload {
   private readonly subs = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
+  private readonly forYouCount = inject(ForYouCountStore);
+  private readonly yourStreamCount = inject(YourStreamCountStore);
+  private readonly notificationCount = inject(NotificationCountStore);
   private readonly tags = inject(TagsStore);
   private readonly entries = inject(EntriesStore);
   private readonly refreshSvc = inject(RefreshService);
@@ -36,6 +44,9 @@ export class ListReload {
         this.routeList.clearLeaving();
         this.entries.load(query);
         this.subs.loadIfStale();
+        this.forYouCount.reloadIfStale();
+        this.yourStreamCount.reloadIfStale();
+        this.notificationCount.reloadIfStale();
       });
     });
 
@@ -48,12 +59,14 @@ export class ListReload {
       untracked(() => {
         if (slice === 0) return; // nothing has reported yet
         if (!this.onboarding.sweeping() && running) return; // manual refresh: wait for finish
-        this.subs.load();
+        this.subscriptionReload.afterImport();
         this.savedSearchesStore.load();
-        // A refresh never touches tags, so reload them once when the run
-        // finishes rather than on every onboarding slice (onDone reloaded them;
-        // the old slice effect did not reload them at all).
-        if (!running) this.tags.load();
+        // Once when the run finishes, not on every onboarding slice: a refresh never
+        // touches tags, and the notification count is only due then (#2914).
+        if (!running) {
+          this.tags.load();
+          this.notificationCount.load();
+        }
         this.entries.load(queryFromSelection(this.selection()));
       });
     });
@@ -61,12 +74,8 @@ export class ListReload {
     // `completedStamp` starts at 0, the signal's initial value, not a completion, so a boot doesn't fire.
     effect(() => {
       if (this.recs.completedStamp() === 0) return;
-      untracked(() => this.subs.reloadCountsQuietly());
-    });
-
-    effect(() => {
-      if (this.recs.completedStamp() === 0) return;
       untracked(() => {
+        this.forYouCount.load();
         const selection = this.selection();
         if (selection.kind === 'for-you') this.entries.load(queryFromSelection(selection));
       });

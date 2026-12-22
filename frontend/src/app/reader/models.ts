@@ -31,7 +31,6 @@ export type {
   SavedEntryStateDto,
 } from './entry-state.models';
 export type {
-  NotificationCountDto,
   SidebarTotalsDto,
   SubscriptionCountsResponse,
   UnreadTotalsDto,

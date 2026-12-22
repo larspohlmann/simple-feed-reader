@@ -11,7 +11,6 @@ final class UnreadTotalsJson
     /**
      * @return array{
      *   allItems: int,
-     *   forYou: int,
      *   tags: list<array{id: int, unreadCount: int}>,
      *   networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>,
      *   groups: array{tags: int, feeds: int}
@@ -34,7 +33,6 @@ final class UnreadTotalsJson
 
         return [
             'allItems' => $totals->allItems,
-            'forYou' => $totals->forYou,
             'tags' => $tags,
             'networks' => $networks,
             'groups' => $totals->feedGroups,

@@ -7,7 +7,12 @@ import { aSubscription } from '../src/testing/subscription-testing';
 import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
 import { expectNear, measureToken } from './support/first-line';
-import { savedSearchWire, stubOneFeedReader, subscriptionsJson } from './support/reader';
+import {
+  savedSearchWire,
+  stubFeatureCounts,
+  stubOneFeedReader,
+  subscriptionsJson,
+} from './support/reader';
 
 /**
  * #2593: the sidebar's views stand in two groups whose rows share one regular-weight look, one counter
@@ -54,19 +59,20 @@ async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views):
     'Fixture feed',
     everyView ? [savedSearchWire({ id: 1, term: 'climate' })] : [],
   );
-  const base = subscriptionsJson(SUBSCRIPTIONS);
   const subscriptions = subscriptionsJson(SUBSCRIPTIONS, {
     favoritesCount: 53,
     keptCount: 33,
     sharedCount: 2,
     likedCount: 3,
     viewedCount: 788,
-    yourStream: { available: everyView, unreadCount: 18, entryCount: 18 },
-    unreadTotals: { ...base.unreadTotals, forYou: 46 },
   });
   await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) =>
     route.fulfill({ json: subscriptions }),
   );
+  await stubFeatureCounts(page, {
+    forYou: 46,
+    yourStream: { available: everyView, unreadCount: 18, entryCount: 18 },
+  });
   await page.route(/\/api\/tags(?:[?#]|$)/, (route) => route.fulfill({ json: { tags: [NEWS] } }));
   await page.route(/\/api\/labels(?:[?#]|$)/, (route) => route.fulfill({ json: LABELS }));
   await page.route(

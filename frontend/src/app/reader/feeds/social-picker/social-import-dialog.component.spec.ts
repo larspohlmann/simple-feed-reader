@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
 import { RefreshService } from '../../state/refresh.service';
-import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { SubscriptionReload } from '../manage/subscription-reload.service';
 import { TagsStore } from '../../state/tags.store';
 import { ConfirmData } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
@@ -33,7 +33,7 @@ const failingProxy = { recover: () => Promise.resolve('failed' as const) };
 describe('SocialImportDialogComponent', () => {
   let http: HttpTestingController;
   const close = jest.fn();
-  const subscriptionsStub = { load: jest.fn() };
+  const reloadStub = { afterImport: jest.fn() };
   const tagsStub = { load: jest.fn() };
   const refreshStub = { run: jest.fn() };
   const toastStub = { show: jest.fn() };
@@ -53,7 +53,7 @@ describe('SocialImportDialogComponent', () => {
         { provide: API_BASE_URL, useValue: BASE },
         { provide: DIALOG_DATA, useValue: { accountId: 4, network, handle: '@alice.bsky.social' } },
         { provide: DialogRef, useValue: { close } },
-        { provide: SubscriptionsStore, useValue: subscriptionsStub },
+        { provide: SubscriptionReload, useValue: reloadStub },
         { provide: TagsStore, useValue: tagsStub },
         { provide: RefreshService, useValue: refreshStub },
         { provide: ToastService, useValue: toastStub },
@@ -142,7 +142,7 @@ describe('SocialImportDialogComponent', () => {
 
   beforeEach(() => {
     close.mockReset();
-    subscriptionsStub.load.mockReset();
+    reloadStub.afterImport.mockReset();
     tagsStub.load.mockReset();
     refreshStub.run.mockReset();
     toastStub.show.mockReset();
@@ -503,7 +503,7 @@ describe('SocialImportDialogComponent', () => {
     });
     post.flush({ imported: 2, alreadySubscribed: 0, invalid: 0, skippedOverLimit: 0, removed: 0 });
 
-    expect(subscriptionsStub.load).toHaveBeenCalled();
+    expect(reloadStub.afterImport).toHaveBeenCalledTimes(1);
     expect(refreshStub.run).toHaveBeenCalledWith(expect.any(Function), { kind: 'neverFetched' });
   });
 
@@ -582,10 +582,23 @@ describe('SocialImportDialogComponent', () => {
       message: '2 added, 1 removed, 0 already subscribed. 1 not added: subscription limit reached.',
       durationMs: CONFIRMATION_DURATION_MS,
     });
-    expect(subscriptionsStub.load).toHaveBeenCalled();
+    expect(reloadStub.afterImport).toHaveBeenCalledTimes(1);
     expect(tagsStub.load).toHaveBeenCalled();
     expect(refreshStub.run).toHaveBeenCalledWith(expect.any(Function), { kind: 'neverFetched' });
     expect(close).toHaveBeenCalledWith(result);
+  });
+
+  it('reloads the counts again once the import has been fetched', () => {
+    const fixture = loaded(candidates({ follows: [follow()] }));
+    tick(fixture, 'did:plc:bob');
+    press(fixture, 'social-import-apply');
+    http
+      .expectOne(IMPORT)
+      .flush({ imported: 1, alreadySubscribed: 0, invalid: 0, skippedOverLimit: 0, removed: 0 });
+
+    refreshStub.run.mock.calls[0][0]();
+
+    expect(reloadStub.afterImport).toHaveBeenCalledTimes(2);
   });
 
   it('skips the refresh when nothing new was added', () => {
@@ -598,7 +611,7 @@ describe('SocialImportDialogComponent', () => {
       .flush({ imported: 0, alreadySubscribed: 0, invalid: 0, skippedOverLimit: 0, removed: 1 });
 
     expect(refreshStub.run).not.toHaveBeenCalled();
-    expect(subscriptionsStub.load).toHaveBeenCalled();
+    expect(reloadStub.afterImport).toHaveBeenCalledTimes(1);
   });
 
   it('shows the problem and retries the load', () => {

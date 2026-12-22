@@ -42,7 +42,7 @@
         }
         <app-sidebar-notifications-bell
           [network]="current.network"
-          [count]="current.notificationsUnseen"
+          [count]="notificationsUnseen()"
           [active]="notificationsActive()"
         />
       }

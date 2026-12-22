@@ -15,6 +15,11 @@ import {
   provideTrendingCountStub,
   stubTrendingCount,
 } from '../../../testing/trending-count-testing';
+import {
+  FeatureCountStubs,
+  provideFeatureCountStubs,
+  stubFeatureCounts,
+} from '../../../testing/feature-count-testing';
 
 describe('SidebarCountsPoll', () => {
   let reloadCounts: jest.Mock;
@@ -24,6 +29,7 @@ describe('SidebarCountsPoll', () => {
   let loadFollowed: jest.Mock;
   let badge: ReturnType<typeof stubTrendingCount>;
   let reloadLabels: jest.Mock;
+  let featureCounts: FeatureCountStubs;
   let fetchMock: jest.Mock;
 
   /** The marker the mocked web server serves. `null` means the file is missing
@@ -87,6 +93,7 @@ describe('SidebarCountsPoll', () => {
     loadFollowed = jest.fn();
     badge = stubTrendingCount();
     reloadLabels = jest.fn();
+    featureCounts = stubFeatureCounts();
     TestBed.configureTestingModule({
       providers: [
         SidebarCountsPoll,
@@ -102,6 +109,7 @@ describe('SidebarCountsPoll', () => {
         },
         provideTrendingCountStub(badge),
         { provide: LabelsStore, useValue: { reloadIfStale: reloadLabels } },
+        provideFeatureCountStubs(featureCounts),
       ],
     });
   });
@@ -210,6 +218,27 @@ describe('SidebarCountsPoll', () => {
     setVisibility('hidden');
     setVisibility('visible');
     expect(reloadLabels).toHaveBeenCalledTimes(2);
+  });
+
+  it('a tick reloads each feature count if stale', async () => {
+    await start(null);
+
+    await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
+
+    expect(featureCounts.forYou.reloadIfStale).toHaveBeenCalledTimes(1);
+    expect(featureCounts.yourStream.reloadIfStale).toHaveBeenCalledTimes(1);
+    expect(featureCounts.notifications.reloadIfStale).toHaveBeenCalledTimes(1);
+  });
+
+  it('regaining the tab reloads each feature count', async () => {
+    await start(null);
+
+    setVisibility('hidden');
+    setVisibility('visible');
+
+    expect(featureCounts.forYou.reloadIfStale).toHaveBeenCalledTimes(1);
+    expect(featureCounts.yourStream.reloadIfStale).toHaveBeenCalledTimes(1);
+    expect(featureCounts.notifications.reloadIfStale).toHaveBeenCalledTimes(1);
   });
 
   it('reloads the followed stories on tab regain even before the next build is due', async () => {

@@ -23,6 +23,8 @@ final class QueryRecorder implements Middleware
     /** @var list<string> */
     private array $queries = [];
 
+    private ?string $failingNeedle = null;
+
     public function wrap(Driver $driver): Driver
     {
         return new QueryRecorderDriver($driver, $this);
@@ -31,6 +33,15 @@ final class QueryRecorder implements Middleware
     public function record(string $sql): void
     {
         $this->queries[] = $sql;
+
+        if (null !== $this->failingNeedle && $this->contains($sql, $this->failingNeedle)) {
+            throw new SimulatedFailure(\sprintf('A statement containing "%s" was made to fail.', $this->failingNeedle));
+        }
+    }
+
+    public function failQueriesMatching(string $needle): void
+    {
+        $this->failingNeedle = $needle;
     }
 
     public function reset(): void
@@ -67,7 +78,12 @@ final class QueryRecorder implements Middleware
     {
         return array_values(array_filter(
             $this->queries,
-            static fn (string $sql): bool => str_contains(strtolower($sql), strtolower($needle)),
+            fn (string $sql): bool => $this->contains($sql, $needle),
         ));
+    }
+
+    private function contains(string $sql, string $needle): bool
+    {
+        return str_contains(strtolower($sql), strtolower($needle));
     }
 }

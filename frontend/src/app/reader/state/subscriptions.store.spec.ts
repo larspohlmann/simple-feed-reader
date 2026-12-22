@@ -23,14 +23,7 @@ import {
   tagsInTreeOrder,
   untaggedSubscriptions,
 } from './subscription-derivations';
-import {
-  NotificationCountDto,
-  SubscriptionDto,
-  SubscriptionTagDto,
-  TagDto,
-  UnreadTotalsDto,
-} from '../models';
-import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../sidebar-totals';
+import { SubscriptionDto, SubscriptionTagDto, TagDto, UnreadTotalsDto } from '../models';
 import { anEntry } from '../../../testing/entry-testing';
 import { makeSubscription } from '../testing/subscription.factory';
 import { makeTag } from '../testing/tag.factory';
@@ -84,14 +77,11 @@ interface CountTotals {
   shared?: number;
   liked?: number;
   viewed?: number;
-  yourStream?: YourStreamTallyDto;
   unreadTotals?: Partial<UnreadTotalsDto>;
-  notifications?: NotificationCountDto[];
 }
 
 const unreadTotalsDto = (over: Partial<UnreadTotalsDto> = {}): UnreadTotalsDto => ({
   allItems: 0,
-  forYou: 0,
   tags: [],
   networks: [],
   groups: { tags: 0, feeds: 0 },
@@ -105,9 +95,7 @@ const counts = <Row>(subscriptions: Row[], totals: CountTotals = {}) => ({
   sharedCount: totals.shared ?? 0,
   likedCount: totals.liked ?? 0,
   viewedCount: totals.viewed ?? 0,
-  yourStream: totals.yourStream ?? { available: false, unreadCount: 0, entryCount: 0 },
   unreadTotals: unreadTotalsDto(totals.unreadTotals),
-  notifications: totals.notifications ?? [],
 });
 
 describe('subscription derivations', () => {
@@ -398,10 +386,8 @@ describe('SubscriptionsStore', () => {
       subscriptions: [sub(1, 3, [tag(20, 'Tech')]), sub(2, 6, [tag(20, 'Tech')])],
       favoritesCount: 4,
       unreadTotals: unreadTotalsDto({ allItems: 4, tags: [{ id: 20, unreadCount: 4 }] }),
-      notifications: [],
       keptCount: 2,
       sharedCount: 3,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     expect(store.totalUnread()).toBe(4);
     expect(store.tagTree()[0].unreadCount).toBe(4);
@@ -433,84 +419,6 @@ describe('SubscriptionsStore', () => {
     expect(store.awaitingFirstRows()).toBe(false);
   });
 
-  it('takes Your stream tally from a counts reload', () => {
-    const tally = { available: true, unreadCount: 3, entryCount: 8 };
-    store.load();
-    ctrl.expectOne('https://api.test/api/subscriptions').flush(counts([sub(1, 3)]));
-    expect(store.yourStream().available).toBe(false);
-
-    store.reloadCountsQuietly();
-    ctrl
-      .expectOne('https://api.test/api/subscriptions/counts')
-      .flush({ ...counts([{ id: 1, unreadCount: 3, entryCount: 3 }]), yourStream: tally });
-
-    expect(store.yourStream()).toEqual(tally);
-  });
-
-  it('treats a full load without a Your stream tally as unavailable', () => {
-    store.load();
-    ctrl
-      .expectOne('https://api.test/api/subscriptions')
-      .flush(
-        counts([sub(1, 3)], { yourStream: { available: true, unreadCount: 3, entryCount: 8 } }),
-      );
-
-    store.load();
-    ctrl.expectOne('https://api.test/api/subscriptions').flush({
-      ...counts([sub(1, 3)], { favorites: 4 }),
-      yourStream: undefined,
-    });
-
-    expect(store.yourStream()).toEqual(NO_YOUR_STREAM_TALLY);
-    expect(store.favoritesCount()).toBe(4);
-  });
-
-  it('treats a counts answer without a Your stream tally as unavailable and still applies the rest', () => {
-    store.load();
-    ctrl
-      .expectOne('https://api.test/api/subscriptions')
-      .flush(
-        counts([sub(1, 3)], { yourStream: { available: true, unreadCount: 3, entryCount: 8 } }),
-      );
-
-    store.reloadCountsQuietly();
-    ctrl.expectOne('https://api.test/api/subscriptions/counts').flush({
-      ...counts([{ id: 1, unreadCount: 3, entryCount: 3 }], { favorites: 9 }),
-      yourStream: undefined,
-    });
-
-    expect(store.yourStream()).toEqual(NO_YOUR_STREAM_TALLY);
-    expect(store.favoritesCount()).toBe(9);
-  });
-
-  it('keeps the same Your stream tally across a counts poll that changed nothing', () => {
-    store.load();
-    ctrl
-      .expectOne('https://api.test/api/subscriptions')
-      .flush(
-        counts([sub(1, 3)], { yourStream: { available: true, unreadCount: 3, entryCount: 8 } }),
-      );
-    const held = store.yourStream();
-
-    store.reloadCountsQuietly();
-    ctrl.expectOne('https://api.test/api/subscriptions/counts').flush({
-      ...counts([{ id: 1, unreadCount: 3, entryCount: 3 }]),
-      yourStream: { available: true, unreadCount: 3, entryCount: 8 },
-    });
-
-    expect(store.yourStream()).toBe(held);
-  });
-
-  it('holds the notification counts the full load carries', () => {
-    store.load();
-    ctrl
-      .expectOne('https://api.test/api/subscriptions')
-      .flush(counts([sub(1, 3)], { notifications: [{ network: 'bluesky', unseenCount: 4 }] }));
-
-    expect(store.notificationCounts().get('bluesky')).toBe(4);
-    expect(store.unseenNotificationsTotal()).toBe(4);
-  });
-
   it('cancels an older subscription request when a newer load starts', () => {
     store.load();
     const olderRequest = ctrl.expectOne('https://api.test/api/subscriptions');
@@ -522,9 +430,7 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 0,
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto({ allItems: 5 }),
-      notifications: [],
     });
 
     expect(olderRequest.cancelled).toBe(true);
@@ -541,9 +447,7 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 0,
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
     });
     tokens.clear();
     TestBed.tick();
@@ -557,11 +461,9 @@ describe('SubscriptionsStore', () => {
       subscriptions: [],
       favoritesCount: 0,
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
       keptCount: 0,
       sharedCount: 0,
       viewedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     expect(store.resolved()).toBe(true);
 
@@ -572,11 +474,9 @@ describe('SubscriptionsStore', () => {
       subscriptions: [sub(1, 3)],
       favoritesCount: 0,
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
       keptCount: 0,
       sharedCount: 0,
       viewedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     expect(store.resolved()).toBe(true);
   });
@@ -588,11 +488,9 @@ describe('SubscriptionsStore', () => {
         subscriptions: [sub(1, 3)],
         favoritesCount: 2,
         unreadTotals: unreadTotalsDto(),
-        notifications: [],
         keptCount: 1,
         sharedCount: 2,
         viewedCount: 4,
-        yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
 
       tokens.clear();
@@ -604,18 +502,6 @@ describe('SubscriptionsStore', () => {
       expect(store.sharedCount()).toBe(0);
       expect(store.viewedCount()).toBe(0);
       expect(store.resolved()).toBe(false);
-    });
-
-    it('forgets the notification counts', () => {
-      store.load();
-      ctrl
-        .expectOne('https://api.test/api/subscriptions')
-        .flush(counts([sub(1, 3)], { notifications: [{ network: 'bluesky', unseenCount: 4 }] }));
-
-      tokens.clear();
-      TestBed.tick();
-
-      expect(store.unseenNotificationsTotal()).toBe(0);
     });
 
     it('abandons a subscription request from the previous user', () => {
@@ -637,11 +523,9 @@ describe('SubscriptionsStore', () => {
         subscriptions: [],
         favoritesCount: 0,
         unreadTotals: unreadTotalsDto(),
-        notifications: [],
         keptCount: 0,
         sharedCount: 0,
         viewedCount: 0,
-        yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
 
       tokens.clear();
@@ -653,11 +537,9 @@ describe('SubscriptionsStore', () => {
         subscriptions: [sub(2, 1)],
         favoritesCount: 0,
         unreadTotals: unreadTotalsDto(),
-        notifications: [],
         keptCount: 0,
         sharedCount: 0,
         viewedCount: 0,
-        yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
       expect(store.subscriptions().map((subscription) => subscription.id)).toEqual([2]);
       jest.useRealTimers();
@@ -672,10 +554,8 @@ describe('SubscriptionsStore', () => {
       subscriptions: [sub(1, 2)],
       favoritesCount: 0,
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     store.loadIfStale();
     ctrl.expectNone('https://api.test/api/subscriptions');
@@ -690,10 +570,8 @@ describe('SubscriptionsStore', () => {
       subscriptions: [sub(1, 3)],
       favoritesCount: 0,
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
 
     jest.useRealTimers();
@@ -706,9 +584,7 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 1,
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
     });
     store.bumpCount('favorites', 1);
     expect(store.favoritesCount()).toBe(2);
@@ -725,9 +601,7 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 0,
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
     });
     store.bumpCount('shared', -1);
     expect(store.sharedCount()).toBe(0);
@@ -762,10 +636,8 @@ describe('SubscriptionsStore', () => {
       subscriptions: [sub(1, 3, [tag(20, 'Tech')]), sub(2, 6)],
       favoritesCount: 0,
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     store.markArticleRead(anEntry({ subscriptionId: 1 }));
     expect(store.subscriptions().find((subscription) => subscription.id === 1)!.unreadCount).toBe(
@@ -827,10 +699,8 @@ describe('SubscriptionsStore', () => {
       subscriptions: [sub(1, 3), sub(2, 6)],
       favoritesCount: 0,
       unreadTotals: unreadTotalsDto(),
-      notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     store.patchLocal(1, { includeInAllItems: false });
     expect(
@@ -964,7 +834,6 @@ describe('SubscriptionsStore', () => {
           entryCount: 120,
           saved: null,
           showsHandles: false,
-          notificationsUnseen: 0,
         },
         {
           network: 'mastodon',
@@ -978,7 +847,6 @@ describe('SubscriptionsStore', () => {
           entryCount: 160,
           saved: null,
           showsHandles: false,
-          notificationsUnseen: 0,
         },
       ]);
     });
@@ -1206,11 +1074,9 @@ describe('SubscriptionsStore against an API that answers synchronously', () => {
     subscriptions: [sub(1, unread)],
     favoritesCount: 0,
     unreadTotals: unreadTotalsDto({ allItems: unread }),
-    notifications: [],
     keptCount: 0,
     sharedCount: 0,
     viewedCount: 0,
-    yourStream: { available: false, unreadCount: 0, entryCount: 0 },
   });
 
   it('keeps ticking after a response that never left the process', () => {
@@ -1332,20 +1198,6 @@ describe('SubscriptionsStore counts-only reload', () => {
     expect(store.subscriptions()[0].unreadCount).toBe(4);
   });
 
-  it('takes notification counts from a counts tick even when overtaken by a local edit', () => {
-    settleAndAge([sub(1, 2)]);
-
-    store.reloadCountsIfStale();
-    store.bumpCount('favorites', 1);
-    ctrl.expectOne(countsUrl).flush(
-      countsBody([{ id: 1, unreadCount: 2 }], {
-        notifications: [{ network: 'mastodon', unseenCount: 2 }],
-      }),
-    );
-
-    expect(store.unseenNotifications()).toEqual([{ network: 'mastodon', unseenCount: 2 }]);
-  });
-
   it('fetches the cheap counts endpoint, not the full list', () => {
     settleAndAge([sub(1, 2)]);
 
@@ -1381,19 +1233,6 @@ describe('SubscriptionsStore counts-only reload', () => {
 
     expect(store.unreadTotals().allItems).toBe(1);
     expect(store.unreadTotals().tags.get(20)).toBe(1);
-  });
-
-  it('adopts the For You unread count of a counts tick', () => {
-    settleAndAge([sub(1, 2)]);
-
-    store.reloadCountsIfStale();
-    ctrl.expectOne(countsUrl).flush(
-      countsBody([{ id: 1, unreadCount: 2 }], {
-        unreadTotals: { allItems: 1, forYou: 4, tags: [{ id: 20, unreadCount: 1 }] },
-      }),
-    );
-
-    expect(store.forYouUnread()).toBe(4);
   });
 
   it('keeps the same totals object when a tick changes none of them', () => {
@@ -1499,7 +1338,6 @@ describe('SubscriptionsStore counts-only reload', () => {
     };
     const unreadTotals = {
       allItems: 41,
-      forYou: 7,
       tags: [
         { id: 5, unreadCount: 12 },
         { id: 6, unreadCount: 9 },
@@ -1518,7 +1356,7 @@ describe('SubscriptionsStore counts-only reload', () => {
       ctrl.expectOne(list).flush({
         ...counts(
           [sub(1, 3, [tag(5, 'News')]), sub(2, 6, [tag(6, 'Tech')]), blueskySearch, blueskyProfile],
-          { unreadTotals, yourStream: { available: true, unreadCount: 3, entryCount: 30 } },
+          { unreadTotals },
         ),
         socialAccounts: [
           { id: 3, network: 'bluesky', handle: '@alice.bsky.social', status: 'connected' },
@@ -1591,26 +1429,19 @@ describe('SubscriptionsStore counts-only reload', () => {
       ]);
     });
 
-    it('zeroes For you and Your stream', () => {
-      store.markTargetRead({ scope: 'for-you' });
-      store.markTargetRead({ scope: 'your-stream' });
-
-      expect(store.forYouUnread()).toBe(0);
-      expect(store.yourStream()).toEqual({ available: true, unreadCount: 0, entryCount: 30 });
-      expect(store.totalUnread()).toBe(41);
-    });
-
-    it('leaves every badge as it was for a list the sidebar does not count', () => {
+    it('leaves every badge as it was for a list the subscriptions hold no badge for', () => {
       const totalsBefore = store.unreadTotals();
       const rowsBefore = store.subscriptions();
 
       store.markTargetRead({ scope: 'search', term: 'x' });
+      store.markTargetRead({ scope: 'for-you' });
+      store.markTargetRead({ scope: 'your-stream' });
 
       expect(store.unreadTotals()).toBe(totalsBefore);
       expect(store.subscriptions()).toBe(rowsBefore);
     });
 
-    it('adopts a counts answer in flight after marking a list the sidebar does not count', () => {
+    it('adopts a counts answer in flight after marking a list the subscriptions hold no badge for', () => {
       store.reloadCountsQuietly();
       const inFlight = ctrl.expectOne(countsUrl);
 

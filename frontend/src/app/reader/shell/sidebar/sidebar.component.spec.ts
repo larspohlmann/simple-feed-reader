@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { API_BASE_URL } from '../../../core/api';
 import { AuthService, CurrentUser } from '../../../core/auth/auth.service';
 import { AiAvailabilityService } from '../../../core/ai-availability.service';
@@ -14,6 +14,19 @@ import { RefreshService } from '../../state/refresh.service';
 import { RecommendationsService } from '../../state/recommendations.service';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { SidebarComponent } from './sidebar.component';
+import {
+  provideTrendingCountStub,
+  stubTrendingCount,
+} from '../../../../testing/trending-count-testing';
+import {
+  provideFeatureCountStubs,
+  stubForYouCount,
+  stubNotificationCount,
+  stubYourStreamCount,
+} from '../../../../testing/feature-count-testing';
+import { SocialAccountRefDto } from '../../social-feed';
+import { NotificationCounts } from '../../state/notification-counts';
+import { SidebarNotificationsBellComponent } from './sidebar-notifications-bell.component';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { DropData } from './sidebar-drops';
 import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
@@ -24,7 +37,7 @@ import { SocialSection, socialFeedGroup } from '../../state/social-sections';
 import { Selection } from '../../query/query';
 import { FeedGroupName } from '../../../core/feed-group';
 import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../models';
-import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
+import { YourStreamTallyDto } from '../../state/your-stream-tally';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { aFollowedStory } from '../../../../testing/entry-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -161,8 +174,6 @@ function inputDefaults() {
     totalUnread: 0,
     sharedCount: 0,
     likedCount: 0,
-    trendingStories: 0,
-    yourStream: NO_YOUR_STREAM_TALLY,
     groupUnread: { tags: 0, feeds: 0 },
     selection: { kind: 'all', unread: true } satisfies Selection,
     loading: false,
@@ -187,6 +198,22 @@ function clickSectionChevron(
     .click();
 }
 
+function provideBadgeCounts(counts: {
+  trendingStories?: number;
+  yourStream?: YourStreamTallyDto;
+  notificationCounts?: NotificationCounts;
+}): Provider[] {
+  const yourStream = stubYourStreamCount();
+  if (counts.yourStream) yourStream.tally.set(counts.yourStream);
+  const notifications = stubNotificationCount();
+  if (counts.notificationCounts) notifications.counts.set(counts.notificationCounts);
+  const trending = { ...stubTrendingCount(), stories: signal(counts.trendingStories ?? 0) };
+  return [
+    ...provideFeatureCountStubs({ yourStream, notifications }),
+    provideTrendingCountStub(trending),
+  ];
+}
+
 function mount(
   over: Partial<{
     tagTree: TagNode[];
@@ -197,6 +224,7 @@ function mount(
     likedCount: number;
     trendingStories: number;
     yourStream: YourStreamTallyDto;
+    notificationCounts: NotificationCounts;
     groupUnread: Readonly<Record<FeedGroupName, number>>;
     selection: Selection;
     user: CurrentUser | null;
@@ -233,6 +261,7 @@ function mount(
       { provide: ActionSheet, useValue: { open: jest.fn(() => of(over.sheetChoice)) } },
       { provide: TextPostComposer, useValue: textPosts },
       { provide: ConnectivityService, useValue: { offline: signal(over.offline ?? false) } },
+      provideBadgeCounts(over),
     ],
   });
   TestBed.inject(TagsStore).tags.set(flattenTagTree(over.tagTree ?? []).map((node) => node.tag));
@@ -2654,6 +2683,8 @@ describe('for-you row', () => {
   // signals — structural typing accepts them in place of the readonly ones
   // the real services expose.
   function mountWithAi(ready: boolean, running = false, forYouUnread = 0) {
+    const forYou = stubForYouCount();
+    forYou.unread.set(forYouUnread);
     TestBed.configureTestingModule({
       imports: [SidebarComponent, provideTranslocoTesting()],
       providers: [
@@ -2672,13 +2703,14 @@ describe('for-you row', () => {
           provide: RecommendationsService,
           useValue: { running: signal(running) },
         },
+        provideFeatureCountStubs({ forYou }),
+        provideTrendingCountStub(),
       ],
     });
     const fixture = TestBed.createComponent(SidebarComponent);
     fixture.componentRef.setInput('tagTree', []);
     fixture.componentRef.setInput('untagged', []);
     fixture.componentRef.setInput('totalUnread', 0);
-    fixture.componentRef.setInput('forYouUnread', forYouUnread);
     fixture.componentRef.setInput('selection', { kind: 'all', unread: true });
     fixture.componentRef.setInput('loading', false);
     fixture.componentRef.setInput('organising', false);
@@ -2772,6 +2804,8 @@ describe('organise mode', () => {
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: AuthService, useValue: { user: signal(account(null)) } },
         { provide: LayoutService, useValue: { isCoarse, isNarrow: signal(false) } },
+        provideFeatureCountStubs(),
+        provideTrendingCountStub(),
       ],
     });
     const fixture = TestBed.createComponent(SidebarComponent);
@@ -3121,6 +3155,8 @@ describe('organise mode', () => {
         { provide: AuthService, useValue: { user: signal(account(null)) } },
         { provide: LayoutService, useValue: { isCoarse, isNarrow: signal(false) } },
         { provide: ActionSheet, useValue: { open: jest.fn(() => of(undefined)) } },
+        provideFeatureCountStubs(),
+        provideTrendingCountStub(),
       ],
     });
     const fixture = TestBed.createComponent(SidebarComponent);
@@ -3161,6 +3197,8 @@ describe('organise mode', () => {
             useValue: { isCoarse: signal(coarse), isNarrow: signal(false) },
           },
           { provide: ActionSheet, useValue: { open: jest.fn(() => of(undefined)) } },
+          provideFeatureCountStubs(),
+          provideTrendingCountStub(),
         ],
       });
       const fixture = TestBed.createComponent(SidebarComponent);
@@ -3247,7 +3285,6 @@ describe('organise mode', () => {
       entryCount: 0,
       saved: null,
       showsHandles: false,
-      notificationsUnseen: 0,
       accounts: [
         {
           accountId: 3,
@@ -3281,6 +3318,29 @@ describe('organise mode', () => {
 
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
+
+    it("gives each network's bell its own count", () => {
+      const networkAccounts: SocialAccountRefDto[] = [
+        {
+          id: 3,
+          network: 'bluesky',
+          handle: '@alice.bsky.social',
+          status: 'connected',
+          serviceUrl: 'https://example.test',
+        },
+      ];
+      const fixture = mount({
+        socialSections: [
+          { ...section, networkAccounts },
+          { ...section, network: 'mastodon', networkAccounts },
+        ],
+        notificationCounts: new Map([['bluesky', 4]]),
+      });
+
+      const bells = fixture.debugElement.queryAll(By.directive(SidebarNotificationsBellComponent));
+
+      expect(bells.map((bell) => bell.componentInstance.count())).toEqual([4, 0]);
+    });
 
     it("start a post on a network from its '+', giving the drawer way first", () => {
       textPosts.open.mockReset();

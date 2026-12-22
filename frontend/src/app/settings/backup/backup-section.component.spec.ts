@@ -8,7 +8,7 @@ import { API_BASE_URL } from '../../core/api';
 import { BackupArchive, InvalidBackupArchiveError, openBackupArchive } from './backup-archive';
 import { BackupRestoreRun } from './backup-restore-run';
 import { BackupSectionComponent } from './backup-section.component';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { SubscriptionReload } from '../../reader/feeds/manage/subscription-reload.service';
 import { RefreshService } from '../../reader/state/refresh.service';
 
 jest.mock('./backup-archive', () => ({
@@ -27,7 +27,7 @@ function flushPromises(): Promise<void> {
 
 describe('BackupSectionComponent', () => {
   let ctrl: HttpTestingController;
-  const load = jest.fn();
+  const afterImport = jest.fn();
   const refreshRun = jest.fn();
 
   const previewResponse = {
@@ -47,7 +47,7 @@ describe('BackupSectionComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: SubscriptionsStore, useValue: { load } },
+        { provide: SubscriptionReload, useValue: { afterImport } },
         { provide: RefreshService, useValue: { run: refreshRun } },
       ],
     });
@@ -81,7 +81,7 @@ describe('BackupSectionComponent', () => {
   }
 
   beforeEach(() => {
-    load.mockReset();
+    afterImport.mockReset();
     refreshRun.mockReset();
     (openBackupArchive as jest.Mock).mockReset();
     // jsdom lacks these:
@@ -427,10 +427,28 @@ describe('BackupSectionComponent', () => {
     expect(component.file()).toBeNull();
     expect(component.typed()).toBe('');
     expect(component.preview()).toBeNull();
-    expect(load).toHaveBeenCalled();
+    expect(afterImport).toHaveBeenCalledTimes(1);
     expect(refreshRun).toHaveBeenCalledWith(expect.any(Function), { kind: 'neverFetched' });
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('2');
+  });
+
+  it('reloads the counts again once the import has been fetched', async () => {
+    const fixture = mount();
+    await chooseFile(fixture);
+    ctrl.expectOne('https://api.test/api/account/restore/preview').flush(previewResponse);
+    await flushPromises();
+
+    fixture.componentInstance.typed.set('REPLACE');
+    fixture.componentInstance.restore();
+    await flushPromises();
+    ctrl.expectOne('https://api.test/api/account/restore/start?confirm=REPLACE').flush({
+      loaded: { tags: 0, savedSearches: 0, feeds: 0, subscriptions: 0, entries: 0, entryStates: 0 },
+    });
+    await flushPromises();
+    refreshRun.mock.calls[0][0]();
+
+    expect(afterImport).toHaveBeenCalledTimes(2);
   });
 
   it('stops on a part failure, keeps the file selected and shows Continue', async () => {

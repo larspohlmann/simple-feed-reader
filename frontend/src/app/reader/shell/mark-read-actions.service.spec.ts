@@ -20,6 +20,7 @@ import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { ReadingCounts } from '../state/reading-counts.service';
 import { makeSubscription } from '../testing/subscription.factory';
 import { MarkReadActions } from './mark-read-actions.service';
 import { ListCover } from './list-cover';
@@ -48,7 +49,8 @@ describe('MarkReadActions recounting after a mark-read', () => {
 
   let actions: MarkReadActions;
   let subscriptions: SubscriptionsStore;
-  let reloadCountsQuietly: jest.SpyInstance;
+  let reloadReadingCounts: jest.SpyInstance;
+  let dropTargetBadge: jest.SpyInstance;
   let fullLoad: jest.SpyInstance;
   const currentSelection = signal<Selection | null>(null);
 
@@ -111,16 +113,16 @@ describe('MarkReadActions recounting after a mark-read', () => {
         favoritesCount: 0,
         keptCount: 0,
         viewedCount: 0,
-        yourStream: { available: false, unreadCount: 0, entryCount: 0 },
         unreadTotals: {
           allItems: 0,
-          forYou: 0,
           tags: [{ id: 5, unreadCount: 4 }],
           networks: [],
           groups: { tags: 0, feeds: 0 },
         },
       });
-    reloadCountsQuietly = jest.spyOn(subscriptions, 'reloadCountsQuietly').mockImplementation();
+    const readingCounts = TestBed.inject(ReadingCounts);
+    reloadReadingCounts = jest.spyOn(readingCounts, 'reload').mockImplementation();
+    dropTargetBadge = jest.spyOn(readingCounts, 'markTargetRead');
     fullLoad = jest.spyOn(subscriptions, 'load');
     actions = TestBed.inject(MarkReadActions);
   });
@@ -138,7 +140,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
   ])('leaves the badges to the server recount after marking $kind read', (selection) => {
     markSelectionRead(selection);
 
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
     expect(fullLoad).not.toHaveBeenCalled();
     expect(unreadCounts()).toEqual([4, 6, 8]);
   });
@@ -146,7 +148,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
   it("zeroes a feed's badge and recounts once after marking it read", () => {
     markSelectionRead({ kind: 'subscription', id: 1, unread: true });
 
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
     expect(fullLoad).not.toHaveBeenCalled();
     expect(unreadCounts()).toEqual([0, 6, 8]);
   });
@@ -159,14 +161,20 @@ describe('MarkReadActions recounting after a mark-read', () => {
     expect(unreadCounts()).toEqual([0, 6, 8]);
   });
 
-  it('asks for the counts again when the mark-read fails', () => {
+  it('drops the badge of the marked list through the reading counts', () => {
+    markSelectionRead({ kind: 'for-you', unread: true });
+
+    expect(dropTargetBadge).toHaveBeenCalledWith({ scope: 'for-you' });
+  });
+
+  it('asks for the counts again when marking all read fails', () => {
     jest
       .spyOn(TestBed.inject(ReaderApi), 'markRead')
       .mockReturnValue(throwError(() => new Error('offline')));
 
     markSelectionRead({ kind: 'subscription', id: 1, unread: true });
 
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(SavedSearchesStore).load).not.toHaveBeenCalled();
     expect(TestBed.inject(FollowedStoriesStore).recountUnread).not.toHaveBeenCalled();
   });
@@ -188,7 +196,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
 
     actions.confirmMarkAboveRead([1, 2], jest.fn());
 
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
     expect(fullLoad).not.toHaveBeenCalled();
   });
 
@@ -251,7 +259,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
       expect(TestBed.inject(EntryRowCache).markHiddenLocally).toHaveBeenCalledWith([7, 8]);
       expect(storyRows.load).toHaveBeenCalledWith({ view: 'all', storyId: 42 });
       expect(TestBed.inject(ListContext).entries.load).not.toHaveBeenCalled();
-      expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+      expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
     });
 
     it("marks the story's rows above read, in every list that shows them", () => {
@@ -306,7 +314,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
     const api = TestBed.inject(ReaderApi);
     markRead = jest.spyOn(api, 'markRead').mockReturnValue(of(undefined));
     markEntriesRead = jest.spyOn(api, 'markEntriesRead').mockReturnValue(of(undefined));
-    jest.spyOn(TestBed.inject(SubscriptionsStore), 'reloadCountsQuietly').mockImplementation();
+    jest.spyOn(TestBed.inject(ReadingCounts), 'reload').mockImplementation();
     preferences = TestBed.inject(PreferencesService);
     actions = TestBed.inject(MarkReadActions);
   };

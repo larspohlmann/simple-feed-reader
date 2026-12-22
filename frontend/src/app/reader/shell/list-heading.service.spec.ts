@@ -14,7 +14,6 @@ import { VisibilitySwitches } from '../state/visibility';
 import { makeTag } from '../testing/tag.factory';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { SocialSection, buildSocialSections, socialFeedGroup } from '../state/social-sections';
-import { NO_NOTIFICATION_COUNTS } from '../state/notification-counts';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { SubscriptionRows } from '../state/subscription-rows';
 import { TagNode, countDescendants, tagNodesById } from '../state/subscription-derivations';
@@ -24,6 +23,13 @@ import { makeNetworkSavedFeed, makeSubscription } from '../testing/subscription.
 import { TrendingBuiltAt } from '../trending/trending-built-at';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListHeading } from './list-heading.service';
+import { ForYouCountStore } from '../state/for-you-count.store';
+import { YourStreamCountStore } from '../state/your-stream-count.store';
+import {
+  provideFeatureCountStubs,
+  stubForYouCount,
+  stubYourStreamCount,
+} from '../../../testing/feature-count-testing';
 import { ListContext } from '../state/list-context';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { OpenStory } from '../state/open-story';
@@ -72,6 +78,7 @@ function listHeadingFor(subscription: SubscriptionDto, sections: SocialSection[]
       { provide: TrendingWindowService, useValue: { window: signal('day') } },
       { provide: ReadingLayoutService, useValue: { mode: signal('magazine') } },
       { provide: LabelsStore, useValue: {} },
+      provideFeatureCountStubs(),
     ],
   });
   return TestBed.inject(ListHeading);
@@ -85,7 +92,6 @@ const accountsOf = (...handles: string[]): SocialSection => ({
   entryCount: 0,
   saved: null,
   showsHandles: handles.length > 1,
-  notificationsUnseen: 0,
   accounts: handles.map((handle, index) => ({
     accountId: index + 1,
     handle,
@@ -181,12 +187,7 @@ describe("ListHeading for a network's combined view", () => {
     };
     return headingWith(selection, {
       subscriptions: signal(subscriptions),
-      socialSections: signal(
-        buildSocialSections(subscriptions, [], {
-          unread: NETWORK_TOTALS,
-          notifications: NO_NOTIFICATION_COUNTS,
-        }),
-      ),
+      socialSections: signal(buildSocialSections(subscriptions, [], NETWORK_TOTALS)),
     });
   }
 
@@ -344,6 +345,7 @@ function headingWith(
       { provide: TrendingWindowService, useValue: { window: signal('day') } },
       { provide: ReadingLayoutService, useValue: { mode: signal('magazine') } },
       { provide: LabelsStore, useValue: {} },
+      provideFeatureCountStubs(),
     ],
   });
   return TestBed.inject(ListHeading);
@@ -409,11 +411,12 @@ describe('ListHeading for a child tag (#1736)', () => {
 });
 
 describe('ListHeading for Your stream (#2582)', () => {
-  const streamHeading = (unread: boolean) =>
-    headingWith(
-      { kind: 'your-stream', unread },
-      { yourStream: signal({ available: true, unreadCount: 2, entryCount: 9 }) },
-    );
+  const streamHeading = (unread: boolean) => {
+    const yourStream = stubYourStreamCount();
+    yourStream.tally.set({ available: true, unreadCount: 2, entryCount: 9 });
+    TestBed.overrideProvider(YourStreamCountStore, { useValue: yourStream });
+    return headingWith({ kind: 'your-stream', unread }, {});
+  };
 
   it('is titled Your stream', () => {
     expect(streamHeading(false).title()).toBe('Your stream');
@@ -425,6 +428,21 @@ describe('ListHeading for Your stream (#2582)', () => {
 
   it('counts every entry with the switch off', () => {
     expect(streamHeading(false).titleCount()).toEqual({ value: 9, counts: 'items' });
+  });
+});
+
+describe('ListHeading for For you', () => {
+  it('counts the unread picks behind the unread switch', () => {
+    const forYou = stubForYouCount();
+    forYou.unread.set(4);
+    TestBed.overrideProvider(ForYouCountStore, { useValue: forYou });
+    TestBed.overrideProvider(RecommendationsService, {
+      useValue: { forYouTotal: signal(20) },
+    });
+
+    const heading = headingWith({ kind: 'for-you', unread: true }, {});
+
+    expect(heading.titleCount()).toEqual({ value: 4, counts: 'unread' });
   });
 });
 
@@ -565,6 +583,7 @@ describe('ListHeading for the Trending list (#2017)', () => {
         { provide: TrendingWindowService, useValue: { window: signal('day') } },
         { provide: ReadingLayoutService, useValue: { mode: signal('magazine') } },
         { provide: LabelsStore, useValue: {} },
+        provideFeatureCountStubs(),
       ],
     });
     return TestBed.inject(ListHeading);
@@ -606,6 +625,7 @@ describe('ListHeading last refreshed on Trending (#2264)', () => {
         { provide: VisibilitySwitchesStore, useValue: {} },
         { provide: ReadingLayoutService, useValue: { mode: signal('magazine') } },
         { provide: LabelsStore, useValue: {} },
+        provideFeatureCountStubs(),
       ],
     });
     return TestBed.inject(ListHeading);
@@ -651,6 +671,7 @@ describe("ListHeading over a Trending story's list (#2329)", () => {
         { provide: TrendingWindowService, useValue: { window: signal('day') } },
         { provide: ReadingLayoutService, useValue: { mode: signal('magazine') } },
         { provide: LabelsStore, useValue: {} },
+        provideFeatureCountStubs(),
       ],
     });
     return TestBed.inject(ListHeading);

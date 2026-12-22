@@ -9,8 +9,12 @@ import type {
   SubscriptionsResponse,
   UnreadTotalsDto,
 } from '../../src/app/reader/models';
+import type { NotificationCountDto } from '../../src/app/reader/notifications/notification.models';
 import type { TrackDetails } from '../../src/app/reader/audio/audio-track';
-import { NO_YOUR_STREAM_TALLY } from '../../src/app/reader/sidebar-totals';
+import {
+  NO_YOUR_STREAM_TALLY,
+  YourStreamTallyDto,
+} from '../../src/app/reader/state/your-stream-tally';
 import type { EntryDetailResponse } from '../../src/app/reader/state/completed-entry';
 import { pickEntryState } from '../../src/app/reader/state/entry-state';
 import { anEntry } from '../../src/testing/entry-testing';
@@ -118,9 +122,35 @@ export async function stubOneFeedApi(
   await page.route(/\/api\/entries(?:[?#]|$)/, json({ entries: [], nextCursor: null }));
   await page.route('**/api/version**', json({ version: 'dev' }));
   await page.route('**/api/recommendations/**', json({ run: null }));
+  await stubFeatureCounts(page);
   await page.route(/\/api\/saved-searches(?:[?#]|$)/, json(savedSearchesJson(...savedSearches)));
   await page.route('**/api/youtube/videos/**', json(NOTHING_KNOWN_OF_EMBED));
   await page.route('**/api/soundcloud/tracks/**', json(NOTHING_KNOWN_OF_EMBED));
+}
+
+/** The For you, Your stream and notification counts, each on its own endpoint. Call it after any
+ *  broader route that would swallow them: the last registered route answers. */
+export async function stubFeatureCounts(
+  page: Page,
+  {
+    forYou = 0,
+    yourStream = NO_YOUR_STREAM_TALLY,
+    notifications = [],
+  }: {
+    forYou?: number;
+    yourStream?: YourStreamTallyDto;
+    notifications?: NotificationCountDto[];
+  } = {},
+): Promise<void> {
+  await page.route('**/api/recommendations/count', (route) =>
+    route.fulfill({ json: { unreadCount: forYou } }),
+  );
+  await page.route('**/api/entries/your-stream/count', (route) =>
+    route.fulfill({ json: yourStream }),
+  );
+  await page.route('**/api/me/notifications/count', (route) =>
+    route.fulfill({ json: { networks: notifications } }),
+  );
 }
 
 const NOTHING_KNOWN_OF_EMBED: TrackDetails = {
@@ -185,8 +215,6 @@ export function subscriptionsJson(
     socialAccounts: [],
     lemmyHosts: [],
     unreadTotals: unreadTotalsOf(subscriptions),
-    notifications: [],
-    yourStream: NO_YOUR_STREAM_TALLY,
     ...totals,
   };
 }
@@ -203,7 +231,6 @@ function unreadTotalsOf(subscriptions: SubscriptionDto[]): UnreadTotalsDto {
     allItems: subscriptions
       .filter((subscription) => subscription.includeInAllItems)
       .reduce((total, subscription) => total + subscription.unreadCount, 0),
-    forYou: 0,
     tags: [...tagTotals].map(([id, unreadCount]) => ({ id, unreadCount })),
     networks: [],
     groups: {

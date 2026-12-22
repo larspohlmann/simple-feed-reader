@@ -2,7 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { ReaderApi } from '../../reader-api';
-import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { TagsStore } from '../../state/tags.store';
 import { TagDto, TagUpdate } from '../../models';
 import { ExclusionSurface, INCLUSION_FLAG } from '../../feed-exclusions';
@@ -20,7 +19,6 @@ export class TagActions {
   private readonly dialog = inject(Dialog);
   private readonly confirm = inject(ConfirmService);
   private readonly api = inject(ReaderApi);
-  private readonly subscriptions = inject(SubscriptionsStore);
   private readonly tags = inject(TagsStore);
   private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly tagPlacement = inject(TagPlacement);
@@ -91,6 +89,6 @@ export class TagActions {
 
   private reloadAfterTagChange(): void {
     this.tags.load();
-    this.subscriptions.reloadQuietly();
+    this.subscriptionReload.afterPlacementChange();
   }
 }

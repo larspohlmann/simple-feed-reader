@@ -11,7 +11,7 @@ import { formatLongDate } from '../../reader/format';
 import { RestorePreview, RestoreResult } from '../settings.models';
 import { SettingsApi } from '../settings-api';
 import { RefreshService } from '../../reader/state/refresh.service';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { SubscriptionReload } from '../../reader/feeds/manage/subscription-reload.service';
 import { BackupArchive, isOldFormatBackup, openBackupArchive } from './backup-archive';
 import { CLIENT_CHECK_FAILED, clientCheckFailed, restoreErrorProblem } from './backup-problem';
 import { BackupRestorePill } from './backup-restore-pill';
@@ -44,7 +44,7 @@ const FALLBACK_BACKUP_FILENAME = 'account-backup.zip';
 })
 export class BackupSectionComponent {
   private readonly api = inject(SettingsApi);
-  private readonly subs = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly refresh = inject(RefreshService);
   private readonly language = inject(LanguageService);
   private readonly transloco = inject(TranslocoService);
@@ -227,7 +227,7 @@ export class BackupSectionComponent {
     this.typed.set('');
     this.preview.set(null);
     this.releaseArchive();
-    this.subs.load();
-    this.refresh.run(() => this.subs.load(), { kind: 'neverFetched' });
+    this.subscriptionReload.afterImport();
+    this.refresh.run(() => this.subscriptionReload.afterImport(), { kind: 'neverFetched' });
   }
 }

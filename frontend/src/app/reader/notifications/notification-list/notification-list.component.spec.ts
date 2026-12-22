@@ -17,6 +17,10 @@ import { SocialNetworkName } from '../../../core/social-network';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { SocialSection } from '../../state/social-sections';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
+import {
+  provideFeatureCountStubs,
+  stubNotificationCount,
+} from '../../../../testing/feature-count-testing';
 import { NotificationRowComponent } from '../notification-row/notification-row.component';
 import { NotificationGroupDto, NotificationsPageDto } from '../notification.models';
 import { NotificationListComponent } from './notification-list.component';
@@ -58,10 +62,10 @@ describe('NotificationListComponent (#2240)', () => {
   let fixture: ComponentFixture<NotificationListComponent>;
   let http: HttpTestingController;
   let socialSections: WritableSignal<SocialSection[]>;
-  const reloadCountsQuietly = jest.fn();
+  let notificationCount: ReturnType<typeof stubNotificationCount>;
 
   beforeEach(() => {
-    reloadCountsQuietly.mockClear();
+    notificationCount = stubNotificationCount();
     socialSections = signal([]);
     TestBed.configureTestingModule({
       imports: [NotificationListComponent, provideTranslocoTesting()],
@@ -71,11 +75,11 @@ describe('NotificationListComponent (#2240)', () => {
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: ToastService, useValue: { showProblem: jest.fn() } },
+        provideFeatureCountStubs({ notifications: notificationCount }),
         {
           provide: SubscriptionsStore,
           useValue: {
             socialSections,
-            reloadCountsQuietly,
             socialAccounts: signal([]),
             lemmyHosts: signal([]),
           },
@@ -176,10 +180,10 @@ describe('NotificationListComponent (#2240)', () => {
 
     const poll = http.expectOne(refreshUrl);
     expect(poll.request.body).toEqual({ network: 'bluesky' });
-    expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(notificationCount.load).not.toHaveBeenCalled();
     poll.flush(null, { status: 204, statusText: 'No Content' });
     flushList(page([group(11), group(9)]));
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(notificationCount.load).toHaveBeenCalledTimes(1);
     expect(element.querySelectorAll('app-notification-row')).toHaveLength(2);
   });
 

@@ -7,6 +7,11 @@ import { provideTranslocoTesting } from '../../testing/transloco-testing';
 import { API_BASE_URL } from '../core/api';
 import { CatalogCategoryDto } from '../reader/feeds/catalog/catalog.models';
 import { DiscoverComponent } from './discover.component';
+import {
+  FeatureCountStubs,
+  provideFeatureCountStubs,
+  stubFeatureCounts,
+} from '../../testing/feature-count-testing';
 
 const CATALOG = {
   categories: [
@@ -83,10 +88,12 @@ const MULTI = {
 };
 
 describe('DiscoverComponent', () => {
+  let featureCounts: FeatureCountStubs;
   let fixture: ComponentFixture<DiscoverComponent>;
   let http: HttpTestingController;
 
   beforeEach(async () => {
+    featureCounts = stubFeatureCounts();
     await TestBed.configureTestingModule({
       imports: [DiscoverComponent, provideTranslocoTesting()],
       providers: [
@@ -94,6 +101,7 @@ describe('DiscoverComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
+        provideFeatureCountStubs(featureCounts),
       ],
     }).compileComponents();
 
@@ -182,7 +190,6 @@ describe('DiscoverComponent', () => {
         subscriptions: [],
         unreadTotals: {
           allItems: 0,
-          forYou: 0,
           tags: [],
           networks: [],
           groups: { tags: 0, feeds: 0 },
@@ -192,6 +199,10 @@ describe('DiscoverComponent', () => {
     http
       .match('https://api.test/api/tags')
       .forEach((followUpRequest) => followUpRequest.flush({ tags: [] }));
+
+    expect(featureCounts.forYou.load).toHaveBeenCalledTimes(1);
+    expect(featureCounts.yourStream.load).toHaveBeenCalledTimes(1);
+    expect(featureCounts.notifications.load).not.toHaveBeenCalled();
   });
 
   it('navigates into the reader after a successful subscribe', async () => {
@@ -216,7 +227,6 @@ describe('DiscoverComponent', () => {
         subscriptions: [],
         unreadTotals: {
           allItems: 0,
-          forYou: 0,
           tags: [],
           networks: [],
           groups: { tags: 0, feeds: 0 },

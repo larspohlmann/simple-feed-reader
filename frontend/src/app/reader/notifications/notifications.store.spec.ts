@@ -4,6 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
 import { ToastService } from '../../shared/toast/toast.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import {
+  provideFeatureCountStubs,
+  stubNotificationCount,
+} from '../../../testing/feature-count-testing';
 import { NotificationGroupDto, NotificationsPageDto } from './notification.models';
 import { NotificationsStore } from './notifications.store';
 
@@ -43,10 +47,12 @@ describe('NotificationsStore (#2240)', () => {
   let http: HttpTestingController;
   const showProblem = jest.fn();
   const reloadCountsQuietly = jest.fn();
+  let notificationCount: ReturnType<typeof stubNotificationCount>;
 
   beforeEach(() => {
     showProblem.mockClear();
     reloadCountsQuietly.mockClear();
+    notificationCount = stubNotificationCount();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -54,6 +60,7 @@ describe('NotificationsStore (#2240)', () => {
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: ToastService, useValue: { showProblem } },
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
+        provideFeatureCountStubs({ notifications: notificationCount }),
       ],
     });
     store = TestBed.inject(NotificationsStore);
@@ -114,7 +121,7 @@ describe('NotificationsStore (#2240)', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(store.groups().every((item) => item.seen)).toBe(true);
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(notificationCount.load).toHaveBeenCalledTimes(1);
     expect(store.marking()).toBe(false);
   });
 
@@ -131,7 +138,7 @@ describe('NotificationsStore (#2240)', () => {
 
     expect(showProblem).toHaveBeenCalledTimes(1);
     expect(showProblem).toHaveBeenCalledWith(expect.objectContaining({ status: 502 }));
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(notificationCount.load).toHaveBeenCalledTimes(1);
     expect(store.marking()).toBe(false);
     http
       .expectOne(list('bluesky'))
@@ -185,7 +192,7 @@ describe('NotificationsStore (#2240)', () => {
     expect(marking.cancelled).toBe(true);
     expect(store.marking()).toBe(false);
     expect(store.groups().map((item) => item.seen)).toEqual([false]);
-    expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(notificationCount.load).not.toHaveBeenCalled();
   });
 
   it('leaves a group newer than the marked position unseen after a mid-flight reload', () => {
@@ -247,10 +254,10 @@ describe('NotificationsStore (#2240)', () => {
       expect(poll.request.body).toEqual({ network: 'bluesky' });
       expect(store.loading()).toBe(true);
       http.expectNone(list('bluesky'));
-      expect(reloadCountsQuietly).not.toHaveBeenCalled();
+      expect(notificationCount.load).not.toHaveBeenCalled();
 
       poll.flush(null, { status: 204, statusText: 'No Content' });
-      expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+      expect(notificationCount.load).toHaveBeenCalledTimes(1);
       http.expectOne(list('bluesky')).flush(page([group(9), group(7)]));
       expect(ids()).toEqual([9, 7]);
       expect(store.loading()).toBe(false);
@@ -269,7 +276,7 @@ describe('NotificationsStore (#2240)', () => {
         );
 
       expect(showProblem).toHaveBeenCalledWith(expect.objectContaining({ status: 429 }));
-      expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+      expect(notificationCount.load).toHaveBeenCalledTimes(1);
       http.expectOne(list('bluesky')).flush(page([group(7)]));
       expect(ids()).toEqual([7]);
       expect(store.error()).toBeNull();
@@ -294,5 +301,15 @@ describe('NotificationsStore (#2240)', () => {
 
       http.expectNone(refreshUrl);
     });
+  });
+
+  it('marking seen reloads only the notification count', () => {
+    openWithUnseen();
+
+    store.markAllSeen();
+    http.expectOne(seenUrl).flush(null);
+
+    expect(notificationCount.load).toHaveBeenCalledTimes(1);
+    expect(reloadCountsQuietly).not.toHaveBeenCalled();
   });
 });

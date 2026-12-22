@@ -22,6 +22,13 @@ import { TranslocoService } from '@jsverse/transloco';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { provideTrendingCountStub } from '../../../../testing/trending-count-testing';
 
+import {
+  FeatureCountStubs,
+  countFeatureLoads,
+  provideFeatureCountStubs,
+  stubFeatureCounts,
+} from '../../../../testing/feature-count-testing';
+
 const BASE = 'https://api.test';
 
 const sub: SubscriptionDto = makeSubscription({
@@ -45,12 +52,14 @@ describe('ManageActions', () => {
   let service: ManageActions;
   let http: HttpTestingController;
   let closed: unknown;
+  let featureCounts: FeatureCountStubs;
   let savedSearchesLoad: jest.SpyInstance;
   let loadFollowedStories: jest.SpyInstance;
   let reloadLabels: jest.SpyInstance;
   const open = jest.fn(() => ({ closed: of(closed) }));
 
   beforeEach(() => {
+    featureCounts = stubFeatureCounts();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -58,6 +67,7 @@ describe('ManageActions', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         provideTrendingCountStub(),
+        provideFeatureCountStubs(featureCounts),
         { provide: Dialog, useValue: { open } },
       ],
     });
@@ -84,6 +94,36 @@ describe('ManageActions', () => {
     service.editSubscription(sub);
     expect(spy).toHaveBeenCalled();
     expect(savedSearchesLoad).not.toHaveBeenCalled();
+  });
+
+  it('asks For you and Your stream again after an edit that retagged the feed, without reloading a list', () => {
+    const reloadSubscriptions = jest
+      .spyOn(TestBed.inject(SubscriptionsStore), 'reloadQuietly')
+      .mockImplementation(() => undefined);
+    const reloadIfShowing = jest.spyOn(TestBed.inject(EntriesStore), 'reloadIfShowing');
+    const tagged: SubscriptionDto = { ...sub, tags: [{ ...tag, position: 0 }] };
+
+    closed = { ...tagged, tags: [] };
+    service.editSubscription(tagged);
+
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
+    expect(reloadSubscriptions).toHaveBeenCalledTimes(1);
+    expect(reloadIfShowing).not.toHaveBeenCalledWith('yourStream');
+  });
+
+  it.each([
+    ['the title', { customTitle: 'Renamed' }],
+    ['the tag order', { tags: [{ ...tag, position: 4 }] }],
+  ])('asks neither For you nor Your stream after an edit of only %s', (_, edit) => {
+    jest
+      .spyOn(TestBed.inject(SubscriptionsStore), 'reloadQuietly')
+      .mockImplementation(() => undefined);
+    const tagged: SubscriptionDto = { ...sub, tags: [{ ...tag, position: 0 }] };
+
+    closed = { ...tagged, ...edit };
+    service.editSubscription(tagged);
+
+    expect(countFeatureLoads(featureCounts)).toEqual([0, 0, 0]);
   });
 
   it('reloads saved searches after an edit that switched the saved-search flag', () => {
@@ -131,10 +171,12 @@ describe('ManageActions', () => {
     closed = search;
     service.editSubscription(search);
     expect(run).not.toHaveBeenCalled();
+    expect(countFeatureLoads(featureCounts)).toEqual([0, 0, 0]);
 
     closed = { ...search, social: { ...search.social, query: 'atom' } };
     service.editSubscription(search);
     expect(run).toHaveBeenCalledWith(undefined, { kind: 'feed', feedId: 90 });
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   it('reloads the entry list at once after a new query, even while another refresh runs', () => {
@@ -158,6 +200,7 @@ describe('ManageActions', () => {
     closed = { ...search, social: { ...search.social, query: 'atom' } };
     service.editSubscription(search);
     expect(reload).toHaveBeenCalledTimes(1);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   it('opens the unsubscribe confirmation when the edit dialog asks for it', () => {
@@ -181,6 +224,7 @@ describe('ManageActions', () => {
     http.expectOne('https://api.test/api/subscriptions/5').flush(null);
     expect(spy).toHaveBeenCalled();
     expect(reloadLabels).toHaveBeenCalledTimes(1);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   it("unsubscribe: names an unrenamed Home by the Home's label", () => {
@@ -231,6 +275,7 @@ describe('ManageActions', () => {
     expect(testRequest.request.body).toEqual({ fromTagId: 3, toTagId: 7, position: 1 });
     testRequest.flush({ subscription: tagged });
     expect(spy).toHaveBeenCalled();
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   it('moveFeedToTag: optimistically drops the source tag and adds the target', () => {
@@ -283,6 +328,7 @@ describe('ManageActions', () => {
     testRequest.flush({ subscription: { ...tagged, includeInAllItems: false } });
     expect(spy).toHaveBeenCalled();
     expect(savedSearchesLoad).not.toHaveBeenCalled();
+    expect(countFeatureLoads(featureCounts)).toEqual([0, 0, 0]);
   });
 
   it('setInclusion forYou: PATCHes the full body with the flag flipped and optimistically updates the store', () => {
@@ -302,6 +348,7 @@ describe('ManageActions', () => {
     testRequest.flush({ subscription: { ...tagged, includeInForYou: false } });
     expect(spy).toHaveBeenCalled();
     expect(savedSearchesLoad).not.toHaveBeenCalled();
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 0, 0]);
   });
 
   it('setInclusion savedSearches: PATCHes the flag, then reloads subscriptions and saved searches', () => {
@@ -370,6 +417,7 @@ describe('ManageActions', () => {
     expect(testRequest.request.body).toEqual({ subscriptionIds: [9, 8, 7] });
     testRequest.flush(null);
     expect(spy).toHaveBeenCalled();
+    expect(countFeatureLoads(featureCounts)).toEqual([0, 0, 0]);
   });
 
   it('reorderTagFeeds: PATCHes /api/tags/{id}/feed-order then reloads subs', () => {
@@ -382,6 +430,7 @@ describe('ManageActions', () => {
     expect(testRequest.request.body).toEqual({ subscriptionIds: [2, 1] });
     testRequest.flush(null);
     expect(spy).toHaveBeenCalled();
+    expect(countFeatureLoads(featureCounts)).toEqual([0, 0, 0]);
   });
 
   it('addFeed: opens the add-feed dialog and reloads on a successful subscribe', () => {
@@ -395,6 +444,7 @@ describe('ManageActions', () => {
     expect(open).toHaveBeenCalled();
     expect(spy).toHaveBeenCalled();
     expect(reloadLabels).toHaveBeenCalledTimes(1);
+    expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
   });
 
   describe('retryFeed', () => {
@@ -415,14 +465,12 @@ describe('ManageActions', () => {
       favoritesCount: 0,
       unreadTotals: {
         allItems: 0,
-        forYou: 0,
         tags: [],
         networks: [],
         groups: { tags: 0, feeds: 0 },
       },
       keptCount: 0,
       viewedCount: 0,
-      notifications: [],
     });
     const flushReload = (http: HttpTestingController): void => {
       http.expectOne(`${BASE}/api/subscriptions`).flush(emptyResponse());

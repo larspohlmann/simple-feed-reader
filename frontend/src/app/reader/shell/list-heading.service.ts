@@ -2,6 +2,8 @@ import { Injectable, computed, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { ForYouCountStore } from '../state/for-you-count.store';
+import { YourStreamCountStore } from '../state/your-stream-count.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { OpenStory } from '../state/open-story';
@@ -44,6 +46,8 @@ export class ListHeading {
   private readonly selection = this.list.selection;
   private readonly entries = this.list.entries;
   private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly forYouCount = inject(ForYouCountStore);
+  private readonly yourStreamCount = inject(YourStreamCountStore);
   private readonly openStory = inject(OpenStory);
   private readonly storyUnread = inject(StoryUnreadStore);
   private readonly followedStories = inject(FollowedStoriesStore);
@@ -261,9 +265,9 @@ export class ListHeading {
     liked: () => items(this.subscriptions.likedCount()),
     viewed: () => items(this.subscriptions.viewedCount()),
     'for-you': (selection) =>
-      bySwitch(selection, this.subscriptions.forYouUnread(), this.recommendations.forYouTotal()),
+      bySwitch(selection, this.forYouCount.unread(), this.recommendations.forYouTotal()),
     'your-stream': (selection) => {
-      const tally = this.subscriptions.yourStream();
+      const tally = this.yourStreamCount.tally();
       return bySwitch(selection, tally.unreadCount, tally.entryCount);
     },
     trending: () => items(this.entries.items().length),

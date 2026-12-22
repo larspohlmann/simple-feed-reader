@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Library\Subscription\Model;
+namespace App\Service\Curation\YourStream\Model;
 
 final readonly class YourStreamTallyModel
 {

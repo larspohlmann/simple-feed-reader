@@ -16,7 +16,7 @@ import {
 import { recommendationState } from '../../../testing/recommendation-settings';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { provideFeatureCountStubs, stubForYouCount } from '../../../testing/feature-count-testing';
 import { RecommendationSettingsCardComponent } from './recommendation-settings-card.component';
 import { RecommendationSettingsState } from './recommendation-settings.service';
 
@@ -46,6 +46,9 @@ describe('RecommendationSettingsCardComponent', () => {
     ).textContent!.trim();
   }
 
+  let forYouCount: ReturnType<typeof stubForYouCount>;
+  beforeEach(() => (forYouCount = stubForYouCount()));
+
   function mount(
     initial: RecommendationSettingsState = STATE,
     capabilities: RecommendationCapabilities = EVERY_RECOMMENDATION_CAPABILITY,
@@ -59,6 +62,7 @@ describe('RecommendationSettingsCardComponent', () => {
         { provide: API_BASE_URL, useValue: '' },
         { provide: Dialog, useValue: dialogStub },
         { provide: ToastService, useValue: toastStub },
+        provideFeatureCountStubs({ forYou: forYouCount }),
       ],
     });
     TestBed.inject(AiAvailabilityService).apply({ ready: true, model: 'gpt-4o', capabilities });
@@ -654,7 +658,6 @@ describe('RecommendationSettingsCardComponent', () => {
 
     it('purges, refreshes the recommendation status and shows the confirmation line', () => {
       const fixture = mount();
-      const reloadCounts = jest.spyOn(TestBed.inject(SubscriptionsStore), 'reloadCountsQuietly');
       dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
       fixture.componentInstance.confirmPurge();
@@ -684,7 +687,7 @@ describe('RecommendationSettingsCardComponent', () => {
       });
       fixture.detectChanges();
 
-      expect(reloadCounts).toHaveBeenCalledTimes(1);
+      expect(forYouCount.load).toHaveBeenCalledTimes(1);
       expect(fixture.nativeElement.textContent).toContain('Recommendations cleared.');
     });
 

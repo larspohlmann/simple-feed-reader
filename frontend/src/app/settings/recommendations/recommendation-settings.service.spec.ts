@@ -1,10 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { ReaderApi } from '../../reader/reader-api';
 import { RecommendationsService } from '../../reader/state/recommendations.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import {
+  provideFeatureCountStubs,
+  stubForYouCount,
+  stubYourStreamCount,
+} from '../../../testing/feature-count-testing';
 import {
   RecommendationSettingsService,
   RecommendationSettingsState,
@@ -53,17 +59,25 @@ function state(over: Partial<RecommendationSettingsState> = {}): RecommendationS
 describe('RecommendationSettingsService', () => {
   let service: RecommendationSettingsService;
   let http: HttpTestingController;
+  const subscriptions = { reloadCountsQuietly: jest.fn() };
+  const recommendations = { refreshStatus: jest.fn() };
+  let forYouCount: ReturnType<typeof stubForYouCount>;
+  let yourStreamCount: ReturnType<typeof stubYourStreamCount>;
 
   beforeEach(() => {
+    subscriptions.reloadCountsQuietly.mockReset();
+    forYouCount = stubForYouCount();
+    yourStreamCount = stubYourStreamCount();
     TestBed.configureTestingModule({
       providers: [
         RecommendationSettingsService,
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: BASE },
-        { provide: ReaderApi, useValue: {} },
-        { provide: RecommendationsService, useValue: {} },
-        { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
+        { provide: ReaderApi, useValue: { purgeRecommendations: () => of(undefined) } },
+        { provide: RecommendationsService, useValue: recommendations },
+        { provide: SubscriptionsStore, useValue: subscriptions },
+        provideFeatureCountStubs({ forYou: forYouCount, yourStream: yourStreamCount }),
       ],
     });
     service = TestBed.inject(RecommendationSettingsService);
@@ -76,6 +90,14 @@ describe('RecommendationSettingsService', () => {
     service.load();
     http.expectOne(ENDPOINT).flush(state(over));
   }
+
+  it('purging reloads only the for you count', () => {
+    service.purge();
+
+    expect(forYouCount.load).toHaveBeenCalledTimes(1);
+    expect(yourStreamCount.load).not.toHaveBeenCalled();
+    expect(subscriptions.reloadCountsQuietly).not.toHaveBeenCalled();
+  });
 
   it('saveInstant path: showScoreAndReasons issues an immediate PUT with the full body', () => {
     loadState();

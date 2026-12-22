@@ -1,4 +1,4 @@
-import { NotificationCountDto } from '../models';
+import { NotificationCountDto } from '../notifications/notification.models';
 import {
   NO_NOTIFICATION_COUNTS,
   notificationCountsFrom,

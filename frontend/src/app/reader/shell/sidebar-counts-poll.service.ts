@@ -8,6 +8,9 @@ import { TrendingCountStore } from '../trending/trending-count.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { ForYouCountStore } from '../state/for-you-count.store';
+import { YourStreamCountStore } from '../state/your-stream-count.store';
+import { NotificationCountStore } from '../notifications/notification-count.store';
 
 /** How long a visible page may sit untouched before the poll gives up on it: a
  *  reader left open with nobody at the screen. A hidden tab is never given up on.
@@ -43,8 +46,8 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
  * full reload instead, so a change made elsewhere is picked up when it's most
  * likely waiting.
  *
- * Reloads the two stores that hold every count (badges, list heading, tab
- * title all read them, #709), so one tick moves every surface at once.
+ * Reloads every store that holds a count (badges, list heading and tab title
+ * all read them, #709), so one tick moves every surface at once.
  *
  * Three rules stop it from being a background tax: a hidden tab ticks only every
  * `SIDEBAR_HIDDEN_POLL_INTERVAL_MS`, fetches counts without reading the marker (it
@@ -62,6 +65,9 @@ export class SidebarCountsPoll {
   private readonly followedStories = inject(FollowedStoriesStore);
   private readonly trendingCount = inject(TrendingCountStore);
   private readonly labels = inject(LabelsStore);
+  private readonly forYouCount = inject(ForYouCountStore);
+  private readonly yourStreamCount = inject(YourStreamCountStore);
+  private readonly notificationCount = inject(NotificationCountStore);
   private readonly zone = inject(NgZone);
   private readonly apiBase = inject(API_BASE_URL);
 
@@ -168,6 +174,7 @@ export class SidebarCountsPoll {
       this.followedStories.reloadIfStale();
       this.trendingCount.reloadIfStale();
       this.labels.reloadIfStale();
+      this.reloadFeatureCountsIfStale();
     });
   }
 
@@ -182,8 +189,15 @@ export class SidebarCountsPoll {
       this.followedStories.load();
       this.trendingCount.load();
       this.labels.reloadIfStale();
+      this.reloadFeatureCountsIfStale();
     });
     void this.refreshMarkerBaseline();
+  }
+
+  private reloadFeatureCountsIfStale(): void {
+    this.forYouCount.reloadIfStale();
+    this.yourStreamCount.reloadIfStale();
+    this.notificationCount.reloadIfStale();
   }
 
   private async refreshMarkerBaseline(): Promise<void> {

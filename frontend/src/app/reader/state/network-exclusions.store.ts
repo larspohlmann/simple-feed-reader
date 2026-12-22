@@ -6,11 +6,10 @@ import { toggled } from '../../core/toggled-set';
 import { ExclusionSurface } from '../feed-exclusions';
 import { NetworkExclusionSurface, NetworkExclusionsApi } from '../network-exclusions-api';
 import { EntriesStore } from './entries.store';
-import { FollowedStoriesStore } from './followed-stories.store';
 import { sameMembers } from './same-members';
 import { countsAreStale } from './sidebar-freshness';
 import { SubscriptionsStore } from './subscriptions.store';
-import { TrendingCountStore } from '../trending/trending-count.store';
+import { SubscriptionReload } from '../feeds/manage/subscription-reload.service';
 
 /** A surface's stored network switches, whatever default its store keeps. */
 export interface NetworkSwitchStore {
@@ -33,8 +32,7 @@ export class NetworkExclusionsStore implements NetworkSwitchStore {
   private readonly api = inject(NetworkExclusionsApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly entries = inject(EntriesStore);
-  private readonly followedStories = inject(FollowedStoriesStore);
-  private readonly trendingCount = inject(TrendingCountStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
 
   private readonly stored = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
     equal: sameMembers,
@@ -69,13 +67,14 @@ export class NetworkExclusionsStore implements NetworkSwitchStore {
     this.stored.update((current) => toggled(current, network));
     write.pipe(catchError(() => of(undefined))).subscribe(() => {
       this.load();
-      this.subscriptions.reloadCountsQuietly();
+      this.recount();
       this.entries.reloadIfShowing(this.surface);
-      if (this.surface === 'trending') {
-        this.followedStories.load();
-        this.trendingCount.load();
-      }
     });
+  }
+
+  private recount(): void {
+    if (this.surface === 'allItems') this.subscriptions.reloadCountsQuietly();
+    else this.subscriptionReload.reloadSurfaceCounts(this.surface);
   }
 }
 

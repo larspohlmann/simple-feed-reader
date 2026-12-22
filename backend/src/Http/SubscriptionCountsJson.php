@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http;
 
-use App\Enum\SocialNetwork;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 
 /**
@@ -17,13 +16,11 @@ final class SubscriptionCountsJson
      * @return array{
      *   subscriptions: list<array{id: int, unreadCount: int, entryCount: int}>,
      *   favoritesCount: int, keptCount: int, sharedCount: int, likedCount: int, viewedCount: int,
-     *   notifications: list<array{network: string, unseenCount: int}>,
-     *   yourStream: array{available: bool, unreadCount: int, entryCount: int},
      *   unreadTotals: array{
      *     allItems: int,
-     *     forYou: int,
      *     tags: list<array{id: int, unreadCount: int}>,
-     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>
+     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>,
+     *     groups: array{tags: int, feeds: int}
      *   }
      * }
      */
@@ -44,13 +41,11 @@ final class SubscriptionCountsJson
     /**
      * @return array{
      *   favoritesCount: int, keptCount: int, sharedCount: int, likedCount: int, viewedCount: int,
-     *   notifications: list<array{network: string, unseenCount: int}>,
-     *   yourStream: array{available: bool, unreadCount: int, entryCount: int},
      *   unreadTotals: array{
      *     allItems: int,
-     *     forYou: int,
      *     tags: list<array{id: int, unreadCount: int}>,
-     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>
+     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>,
+     *     groups: array{tags: int, feeds: int}
      *   }
      * }
      */
@@ -63,28 +58,6 @@ final class SubscriptionCountsJson
             'likedCount' => $tallies->flagCounts['liked'],
             'viewedCount' => $tallies->flagCounts['viewed'],
             'unreadTotals' => UnreadTotalsJson::from($tallies->unreadTotals),
-            'notifications' => self::notificationCounts($tallies->notificationsUnseen),
-            'yourStream' => [
-                'available' => $tallies->yourStream->available,
-                'unreadCount' => $tallies->yourStream->unreadCount,
-                'entryCount' => $tallies->yourStream->entryCount,
-            ],
         ];
-    }
-
-    /**
-     * @param array<string, int> $unseenByNetwork
-     * @return list<array{network: string, unseenCount: int}>
-     */
-    private static function notificationCounts(array $unseenByNetwork): array
-    {
-        $counts = [];
-        foreach (SocialNetwork::cases() as $network) {
-            if (isset($unseenByNetwork[$network->value])) {
-                $counts[] = ['network' => $network->value, 'unseenCount' => $unseenByNetwork[$network->value]];
-            }
-        }
-
-        return $counts;
     }
 }

@@ -20,7 +20,7 @@ import { TagGlyphComponent } from '../shared/tag-glyph/tag-glyph.component';
 import { OverlayPanelComponent } from '../shared/overlay-panel/overlay-panel.component';
 import { ScrollHosts } from '../shared/scroll-host/scroll-hosts.service';
 import { SpringJump } from '../shared/scroll-host/spring-jump.service';
-import { SubscriptionsStore } from '../reader/state/subscriptions.store';
+import { SubscriptionReload } from '../reader/feeds/manage/subscription-reload.service';
 import { TagsStore } from '../reader/state/tags.store';
 import { ActiveCategory } from './active-category';
 import { CatalogApi } from '../reader/feeds/catalog/catalog-api';
@@ -54,7 +54,7 @@ const JUMP_SETTLE_MS = 700;
 export class DiscoverComponent implements OnDestroy {
   private readonly api = inject(CatalogApi);
   private readonly router = inject(Router);
-  private readonly subs = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly tags = inject(TagsStore);
   private readonly skip = inject(OnboardingSkip);
   private readonly catalog = inject(CatalogStore);
@@ -191,7 +191,7 @@ export class DiscoverComponent implements OnDestroy {
     this.error.set(null);
     this.api.subscribe(ids).subscribe({
       next: () => {
-        this.subs.load();
+        this.subscriptionReload.afterImport();
         this.tags.load();
         this.submitting.set(false);
         void this.router.navigate(['/']);

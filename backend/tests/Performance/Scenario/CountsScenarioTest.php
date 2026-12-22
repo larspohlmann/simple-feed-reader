@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Scenario;
 
+use App\Repository\RecommendationItemRepository;
+use App\Repository\SocialNotificationRepository;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryFollowing;
+use App\Service\Curation\YourStream\YourStreamTallyReader;
 use App\Service\Library\Subscription\SubscriptionTallyReader;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
@@ -22,6 +25,39 @@ final class CountsScenarioTest extends PerfTestCase
             static fn () => $tallies->countTallies($user),
             new PlanPin('UnreadCountRepository::perSubscription', 'entry', 'idx_entry_feed_root'),
             new PlanPin('SubscriptionEntryCountRepository::forUser', 'entry', 'idx_entry_feed_root'),
+        );
+    }
+
+    public function testForYouBadgePoll(): void
+    {
+        $items = $this->service(RecommendationItemRepository::class);
+        $userId = $this->mainUser()->requireId();
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => $items->countForYou($userId),
+        );
+    }
+
+    public function testYourStreamBadgePoll(): void
+    {
+        $stream = $this->service(YourStreamTallyReader::class);
+        $userId = $this->mainUser()->requireId();
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => $stream->readTally($userId),
+        );
+    }
+
+    public function testNotificationsBadgePoll(): void
+    {
+        $notifications = $this->service(SocialNotificationRepository::class);
+        $user = $this->mainUser();
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => $notifications->countUnseenGroups($user),
         );
     }
 

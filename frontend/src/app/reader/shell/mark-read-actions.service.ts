@@ -8,7 +8,7 @@ import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.componen
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ReaderApi } from '../reader-api';
-import { SubscriptionsStore } from '../state/subscriptions.store';
+import { ReadingCounts } from '../state/reading-counts.service';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
@@ -27,7 +27,7 @@ export class MarkReadActions {
   private readonly preferences = inject(PreferencesService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(TranslocoService);
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly readingCounts = inject(ReadingCounts);
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
   private readonly trendingUnread = inject(TrendingUnreadStore);
@@ -97,9 +97,9 @@ export class MarkReadActions {
 
   private markAllReadNow(list: ListContext, target: MarkReadTarget): void {
     const until = list.entries.loadedAt() || wireTimestamp(new Date());
-    this.subscriptions.markTargetRead(target);
+    this.readingCounts.markTargetRead(target);
     const request = this.markReadRequest(target, until).pipe(
-      tap({ error: () => this.subscriptions.reloadCountsQuietly() }),
+      tap({ error: () => this.readingCounts.reload() }),
     );
     list.entries.runThenReload(request, () => {
       this.rows.markHiddenLocally(list.entries.entries().map((entry) => entry.id));
@@ -109,7 +109,7 @@ export class MarkReadActions {
   }
 
   private recount(): void {
-    this.subscriptions.reloadCountsQuietly();
+    this.readingCounts.reload();
     this.savedSearches.load();
     this.followedStories.recountUnread();
     this.trendingUnread.recountUnread();

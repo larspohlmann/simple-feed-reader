@@ -6,7 +6,7 @@ import { Problem, parseProblem } from '../../core/problem';
 import { downloadOpmlExport } from './opml-export';
 import { SettingsApi } from '../settings-api';
 import { RefreshService } from '../../reader/state/refresh.service';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { SubscriptionReload } from '../../reader/feeds/manage/subscription-reload.service';
 import { TagsStore } from '../../reader/state/tags.store';
 import { OpmlImportResult } from '../settings.models';
 import { ButtonComponent } from '../../shared/button/button.component';
@@ -30,7 +30,7 @@ import { OpmlImportDialogComponent, OpmlImportDialogData } from './opml-import-d
 export class OpmlSectionComponent {
   private readonly api = inject(SettingsApi);
   private readonly dialog = inject(Dialog);
-  private readonly subs = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
   private readonly tags = inject(TagsStore);
   private readonly refresh = inject(RefreshService);
   private readonly i18n = inject(TranslocoService);
@@ -91,10 +91,10 @@ export class OpmlSectionComponent {
 
   private finishImport(importResult: OpmlImportResult): void {
     this.result.set(importResult);
-    this.subs.load();
+    this.subscriptionReload.afterImport();
     this.tags.load();
     if (importResult.imported > 0) {
-      this.refresh.run(() => this.subs.load(), { kind: 'neverFetched' });
+      this.refresh.run(() => this.subscriptionReload.afterImport(), { kind: 'neverFetched' });
     }
   }
 }

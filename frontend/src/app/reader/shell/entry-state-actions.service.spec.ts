@@ -19,6 +19,7 @@ import { ReaderApi } from '../reader-api';
 import { SocialPostApi } from '../social-post-api';
 import { Selection } from '../query/query';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { ReadingCounts } from '../state/reading-counts.service';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
@@ -67,7 +68,11 @@ function selectionOf(routeState: object): Signal<Selection> {
 }
 
 const badge = stubTrendingCount();
-beforeEach(() => jest.mocked(badge.load).mockClear());
+const reloadReadingCounts = jest.fn();
+beforeEach(() => {
+  jest.mocked(badge.load).mockClear();
+  reloadReadingCounts.mockClear();
+});
 
 function createActions(collaborators: Collaborators): EntryStateActions {
   TestBed.configureTestingModule({
@@ -82,6 +87,7 @@ function createActions(collaborators: Collaborators): EntryStateActions {
       ...provideRouteListForTest(collaborators.entries, selectionOf(collaborators.routeState)),
       { provide: SubscriptionsStore, useValue: collaborators.subscriptions },
       provideTrendingCountStub(badge),
+      { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
       { provide: SavedSearchesStore, useValue: collaborators.savedSearches ?? {} },
       {
         provide: FollowedStoriesStore,
@@ -140,6 +146,7 @@ describe('EntryStateActions liking (#1600)', () => {
         { provide: EntrySocialActs, useValue: { setLiked } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -255,6 +262,7 @@ describe('EntryStateActions opening', () => {
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -289,7 +297,6 @@ describe('EntryStateActions reading counts (#1679)', () => {
   };
   const markArticleRead = jest.fn();
   const markArticleUnread = jest.fn();
-  const reloadCountsQuietly = jest.fn();
   const setState = jest.fn<void, [number, EntryStatePatch, StateSaveOutcome?]>();
   const openEntryId = signal<number | null>(null);
   const openEntry = signal<EntryDto | null>(null);
@@ -298,7 +305,6 @@ describe('EntryStateActions reading counts (#1679)', () => {
   beforeEach(() => {
     markArticleRead.mockReset();
     markArticleUnread.mockReset();
-    reloadCountsQuietly.mockReset();
     setState.mockReset();
     openEntryId.set(null);
     openEntry.set(null);
@@ -308,7 +314,6 @@ describe('EntryStateActions reading counts (#1679)', () => {
         bumpCount: jest.fn(),
         markArticleRead,
         markArticleUnread,
-        reloadCountsQuietly,
       },
       savedSearches: { markEntryRead: jest.fn(), markEntryUnread: jest.fn() },
       followedStories,
@@ -365,7 +370,7 @@ describe('EntryStateActions reading counts (#1679)', () => {
     expect(markArticleUnread).not.toHaveBeenCalled();
     outcome().onFailed?.(aProblem);
     expect(markArticleUnread).toHaveBeenCalledWith(entry);
-    expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(reloadReadingCounts).not.toHaveBeenCalled();
   });
 
   it('opening an unread entry reads the article, and a failed save puts it back', () => {
@@ -379,13 +384,13 @@ describe('EntryStateActions reading counts (#1679)', () => {
     expect(markArticleUnread).not.toHaveBeenCalled();
     outcome().onFailed?.(aProblem);
     expect(markArticleUnread).toHaveBeenCalledWith(entry);
-    expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(reloadReadingCounts).not.toHaveBeenCalled();
   });
 
   it('recounts the scope totals but leaves the Trending badge alone once a view is saved (#3075)', () => {
     actions.toggleRead(anEntry({ id: 1 }));
     outcome().onSaved?.();
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
 
     const opened = anEntry({ id: 2 });
     openEntry.set(opened);
@@ -393,7 +398,7 @@ describe('EntryStateActions reading counts (#1679)', () => {
     TestBed.tick();
     outcome(1).onSaved?.();
 
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(2);
+    expect(reloadReadingCounts).toHaveBeenCalledTimes(2);
     expect(badge.load).not.toHaveBeenCalled();
   });
 
@@ -404,20 +409,19 @@ describe('EntryStateActions reading counts (#1679)', () => {
     outcome(1).onSaved?.();
 
     expect(markArticleRead).toHaveBeenCalledTimes(1);
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
   });
 
   it('does not recount when un-ticking, which reads nothing', () => {
     actions.toggleRead(anEntry({ isViewed: true }));
     outcome().onSaved?.();
 
-    expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(reloadReadingCounts).not.toHaveBeenCalled();
     expect(badge.load).not.toHaveBeenCalled();
   });
 });
 
 describe('EntryStateActions on a saved post deleted with its last flag (#2756)', () => {
-  const reloadCountsQuietly = jest.fn();
   const setState = jest.fn<void, [number, EntryStatePatch, StateSaveOutcome?]>();
   let actions: EntryStateActions;
 
@@ -426,11 +430,10 @@ describe('EntryStateActions on a saved post deleted with its last flag (#2756)',
   beforeEach(() => {
     openEntryId.set(null);
     showPageOf.mockReset();
-    reloadCountsQuietly.mockReset();
     setState.mockReset();
     actions = createActions({
       entries: { setState },
-      subscriptions: { bumpCount: jest.fn(), reloadCountsQuietly },
+      subscriptions: { bumpCount: jest.fn() },
       labels: { reload: jest.fn() },
       routeState: {
         openEntryId,
@@ -449,7 +452,7 @@ describe('EntryStateActions on a saved post deleted with its last flag (#2756)',
     setState.mock.calls[0][2]?.onDeleted?.();
 
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
-    expect(reloadCountsQuietly).toHaveBeenCalled();
+    expect(reloadReadingCounts).toHaveBeenCalled();
     expect(showPageOf).not.toHaveBeenCalled();
   });
 
@@ -462,14 +465,13 @@ describe('EntryStateActions on a saved post deleted with its last flag (#2756)',
 
     expect(showPageOf).toHaveBeenCalledWith(entry, expect.any(Function));
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
-    expect(reloadCountsQuietly).toHaveBeenCalled();
+    expect(reloadReadingCounts).toHaveBeenCalled();
   });
 });
 
 describe("EntryStateActions reading a row's folded shares with it (#2698)", () => {
   const markEntriesRead = jest.fn<Observable<void>, [number[]]>(() => of(undefined));
   const markHiddenLocally = jest.fn();
-  const reloadCountsQuietly = jest.fn();
   const showProblem = jest.fn();
   const setState = jest.fn<void, [number, EntryStatePatch, StateSaveOutcome?]>();
   const openEntryId = signal<number | null>(null);
@@ -486,9 +488,7 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
   };
 
   beforeEach(() => {
-    [markEntriesRead, markHiddenLocally, reloadCountsQuietly, showProblem, setState].forEach(
-      (spy) => spy.mockClear(),
-    );
+    [markEntriesRead, markHiddenLocally, showProblem, setState].forEach((spy) => spy.mockClear());
     markEntriesRead.mockImplementation(() => of(undefined));
     openEntryId.set(null);
     openEntry.set(null);
@@ -498,7 +498,6 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
         bumpCount: jest.fn(),
         markArticleRead: jest.fn(),
         markArticleUnread: jest.fn(),
-        reloadCountsQuietly,
       },
       savedSearches: { markEntryRead: jest.fn(), markEntryUnread: jest.fn() },
       storyUnread,
@@ -527,7 +526,7 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
     expect(markEntriesRead.mock.invocationCallOrder[0]).toBeLessThan(
       markHiddenLocally.mock.invocationCallOrder[0],
     );
-    expect(reloadCountsQuietly).toHaveBeenCalled();
+    expect(reloadReadingCounts).toHaveBeenCalled();
     expect(TestBed.inject(FollowedStoriesStore).recountUnread).toHaveBeenCalledTimes(2);
   });
 
@@ -721,14 +720,12 @@ describe('EntryStateActions unsharing (#2007)', () => {
 
 describe('EntryStateActions deleting my own post (#1972)', () => {
   const deletePost = jest.fn<Observable<void>, [EntryDto]>();
-  const reloadCountsQuietly = jest.fn();
   const openEntryId = signal<number | null>(null);
   let actions: EntryStateActions;
   let navigate: jest.SpyInstance;
 
   beforeEach(() => {
     deletePost.mockReset().mockReturnValue(of(undefined));
-    reloadCountsQuietly.mockReset();
     openEntryId.set(null);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
@@ -739,8 +736,9 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         { provide: EntrySocialActs, useValue: {} },
         provideRouter([]),
         ...provideRouteListForTest({}),
-        { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
+        { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -762,7 +760,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
     actions.deletePost(anEntry({ id: 7 }));
 
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
-    expect(reloadCountsQuietly).toHaveBeenCalled();
+    expect(reloadReadingCounts).toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -784,19 +782,17 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
     actions.deletePost(anEntry({ id: 7 }));
 
     expect(TestBed.inject(ListContext).leavingIds().size).toBe(0);
-    expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(reloadReadingCounts).not.toHaveBeenCalled();
   });
 });
 
 describe('EntryStateActions on a post deleted on its network (#1975)', () => {
   const show = jest.fn();
-  const reloadCountsQuietly = jest.fn();
   const openEntryId = signal<number | null>(null);
   let navigate: jest.SpyInstance;
 
   beforeEach(() => {
     show.mockReset();
-    reloadCountsQuietly.mockReset();
     openEntryId.set(null);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
@@ -807,8 +803,9 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         { provide: EntrySocialActs, useValue: {} },
         provideRouter([]),
         ...provideRouteListForTest({}),
-        { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
+        { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -833,7 +830,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
 
     expect(show).toHaveBeenCalledWith({ message: 'Deleted on Bluesky — removed here.' });
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
-    expect(reloadCountsQuietly).toHaveBeenCalled();
+    expect(reloadReadingCounts).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(
       [],
       expect.objectContaining({ queryParams: { entry: null, link: null } }),
@@ -878,6 +875,7 @@ describe('EntryStateActions voting (#2218)', () => {
         { provide: EntrySocialActs, useValue: { setVote, refreshVote } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -1225,6 +1223,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -1456,6 +1455,7 @@ describe('EntryStateActions retrying a failed favorite from the banner (#2587)',
         { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },

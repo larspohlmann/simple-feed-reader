@@ -13,12 +13,7 @@ import { StaleGatedLoad } from './stale-gated-load';
 import { LocalEdits } from './local-edits';
 import { SubscriptionRows } from './subscription-rows';
 import { buildSocialSections, isEmptySavedFeed, isSocialFeed } from './social-sections';
-import {
-  hasSidebarBadge,
-  rowsCountedBy,
-  unreadTotalsWithListRead,
-  yourStreamWithListRead,
-} from './list-read-badges';
+import { hasSubscriptionBadge, rowsCountedBy, unreadTotalsWithListRead } from './list-read-badges';
 import { MarkReadTarget } from '../query/mark-read-target';
 import {
   EntryDto,
@@ -27,7 +22,6 @@ import {
   SubscriptionDto,
   SubscriptionsResponse,
 } from '../models';
-import { NO_YOUR_STREAM_TALLY, createYourStreamSignal } from '../sidebar-totals';
 import {
   FeedGroupCounts,
   buildTagTree,
@@ -36,14 +30,6 @@ import {
   totalEntryCount,
   untaggedSubscriptions,
 } from './subscription-derivations';
-import {
-  NO_NOTIFICATION_COUNTS,
-  NotificationCounts,
-  notificationCountsFrom,
-  sameNotificationCounts,
-  totalUnseen,
-  unseenNetworks,
-} from './notification-counts';
 import {
   NO_UNREAD_TOTALS,
   UnreadTotals,
@@ -67,7 +53,6 @@ export class SubscriptionsStore {
   readonly sharedCount = this.markCounts.shared.asReadonly();
   readonly likedCount = this.markCounts.liked.asReadonly();
   readonly viewedCount = this.markCounts.viewed.asReadonly();
-  readonly yourStream = createYourStreamSignal();
   readonly socialAccounts = signal<SocialAccountRefDto[]>([]);
   readonly lemmyHosts = signal<readonly string[]>([]);
   readonly loading = signal(false);
@@ -87,14 +72,6 @@ export class SubscriptionsStore {
   });
   /** The server's per-scope unread totals: each badge counts its own scope. */
   readonly unreadTotals = this.storedUnreadTotals.asReadonly();
-
-  private readonly storedNotificationCounts = signal<NotificationCounts>(NO_NOTIFICATION_COUNTS, {
-    equal: sameNotificationCounts,
-  });
-  /** Unseen social notifications per network; only the server moves them (#2240). */
-  readonly notificationCounts = this.storedNotificationCounts.asReadonly();
-  readonly unseenNotifications = computed(() => unseenNetworks(this.notificationCounts()));
-  readonly unseenNotificationsTotal = computed(() => totalUnseen(this.notificationCounts()));
 
   readonly tagTree = computed(() =>
     buildTagTree(this.subscriptions(), this.tags.tags(), this.unreadTotals().tags),
@@ -120,13 +97,9 @@ export class SubscriptionsStore {
     };
   });
   readonly socialSections = computed(() =>
-    buildSocialSections(this.subscriptions(), this.socialAccounts(), {
-      unread: this.unreadTotals(),
-      notifications: this.notificationCounts(),
-    }),
+    buildSocialSections(this.subscriptions(), this.socialAccounts(), this.unreadTotals()),
   );
   readonly totalUnread = computed(() => this.unreadTotals().allItems);
-  readonly forYouUnread = computed(() => this.unreadTotals().forYou);
   readonly unhealthy = computed(() => unhealthyFeeds(this.subscriptions()));
   readonly unhealthyCount = computed(() => this.unhealthy().length);
 
@@ -146,7 +119,6 @@ export class SubscriptionsStore {
       this.api.subscriptions(),
       (response) => {
         this.applyCounts(response);
-        this.adoptNotificationCounts(response);
         this.adoptUnreadTotals(response);
         this.loading.set(false);
         this.resolved.set(true);
@@ -163,11 +135,9 @@ export class SubscriptionsStore {
     this.loads.forget();
     this.storedSubscriptions.set([]);
     MARK_NAMES.forEach((mark) => this.markCounts[mark].set(0));
-    this.yourStream.set(NO_YOUR_STREAM_TALLY);
     this.socialAccounts.set([]);
     this.lemmyHosts.set([]);
     this.storedUnreadTotals.set(NO_UNREAD_TOTALS);
-    this.storedNotificationCounts.set(NO_NOTIFICATION_COUNTS);
     this.loading.set(false);
     this.error.set(null);
     this.resolved.set(false);
@@ -253,7 +223,6 @@ export class SubscriptionsStore {
   ): void {
     const missedEdits = this.edits.since();
     this.loads.run(fetch(), (response) => {
-      this.adoptNotificationCounts(response);
       // The server counted before the user's edit, so adopting those counts
       // would put its badge back up.
       const missed = missedEdits();
@@ -263,14 +232,8 @@ export class SubscriptionsStore {
     });
   }
 
-  /** Only the server moves the notification counts, so even an overtaken answer carries the latest. */
-  private adoptNotificationCounts(response: SidebarTotalsDto): void {
-    this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
-  }
-
   private adoptUnreadTotals(response: SidebarTotalsDto): void {
     this.storedUnreadTotals.set(unreadTotalsFrom(response.unreadTotals));
-    this.yourStream.set(response.yourStream ?? NO_YOUR_STREAM_TALLY);
   }
 
   private applyCounts(response: SubscriptionsResponse): void {
@@ -332,7 +295,7 @@ export class SubscriptionsStore {
 
   /** Drops the marked list's own badge at once; every other badge waits for the recount. */
   markTargetRead(target: MarkReadTarget): void {
-    if (!hasSidebarBadge(target)) return;
+    if (!hasSubscriptionBadge(target)) return;
     this.loads.stamp();
     const counted = rowsCountedBy(target);
     if (counted) {
@@ -341,7 +304,6 @@ export class SubscriptionsStore {
     }
     this.edits.editTotals();
     this.storedUnreadTotals.update((totals) => unreadTotalsWithListRead(totals, target));
-    this.yourStream.update((tally) => yourStreamWithListRead(tally, target));
   }
 
   /** Optimistically apply an exclusion-flag toggle (All items / For you / saved searches) so the

@@ -2,7 +2,7 @@ import { Page, expect, test } from '@playwright/test';
 import type { SubscriptionDto } from '../src/app/reader/models';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { stubAuthToken } from './support/auth';
-import { subscriptionsJson } from './support/reader';
+import { stubFeatureCounts, subscriptionsJson } from './support/reader';
 
 // #572: on a phone the feed intro block stacked the feed's icon on its own row
 // and pushed the title and blurb underneath it. The block's own rule is "two
@@ -49,6 +49,7 @@ async function openFeed(page: Page, overrides: Partial<SubscriptionDto>): Promis
   await page.route('**/api/version**', json({ version: 'dev' }));
   await page.route('**/api/recommendations/**', json({ run: null }));
   await page.route('**/api/saved-searches**', json({ savedSearches: [] }));
+  await stubFeatureCounts(page);
 
   await page.goto('/?subscription=1');
   await page.locator('app-feed-intro').waitFor();

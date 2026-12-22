@@ -55,6 +55,7 @@ const groupCollapsedKey = (network: SocialNetworkName, kind: NetworkFeedKind): s
 export class SidebarSocialSectionComponent {
   readonly section = input.required<SocialSection>();
   readonly selection = input.required<Selection>();
+  readonly notificationsUnseen = input(0);
   readonly organising = input(false);
   /** A new post is about to open, so a drawer gives way to the composer. */
   readonly composing = output<void>();

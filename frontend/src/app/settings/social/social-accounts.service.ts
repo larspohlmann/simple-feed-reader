@@ -5,7 +5,8 @@ import { API_BASE_URL } from '../../core/api';
 import { parseProblem, problemMessage } from '../../core/problem';
 import { SocialNetworkName } from '../../core/social-network';
 import { SocialAccountStatus } from '../../reader/social-feed';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { SubscriptionReload } from '../../reader/feeds/manage/subscription-reload.service';
+import { NotificationCountStore } from '../../reader/notifications/notification-count.store';
 
 export type SyncSkip = 'unreachable' | 'incomplete' | 'needs_reconnect' | 'failed';
 export type SyncReason = 'saved' | 'created' | 'unsaved' | 'deleted' | 'followed' | 'unfollowed';
@@ -50,7 +51,8 @@ interface SocialAccountList {
 export class SocialAccountsService {
   private readonly http = inject(HttpClient);
   private readonly endpoint = `${inject(API_BASE_URL)}/api/me/social-accounts`;
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
+  private readonly notificationCount = inject(NotificationCountStore);
 
   readonly accounts = signal<readonly SocialAccount[] | null>(null);
   readonly failure = signal<string | null>(null);
@@ -98,7 +100,7 @@ export class SocialAccountsService {
     this.replacingList(
       this.http
         .delete<SocialAccountList>(`${this.endpoint}/${id}`)
-        .pipe(tap(() => this.subscriptions.load())),
+        .pipe(tap(() => this.reloadReader())),
     );
   }
 
@@ -109,12 +111,17 @@ export class SocialAccountsService {
       tap({
         next: (account) => {
           this.accounts.update((current) => this.withAccount(current ?? [], account));
-          this.subscriptions.load();
+          this.reloadReader();
         },
         error: (error: HttpErrorResponse) => this.fail(error),
       }),
       finalize(() => this.busy.set(false)),
     );
+  }
+
+  private reloadReader(): void {
+    this.subscriptionReload.afterImport();
+    this.notificationCount.load();
   }
 
   private withAccount(
