@@ -113,6 +113,9 @@ screenshots; the [gallery](screenshots.md) has more.
   that jumps to it.
 - Write a text post on Bluesky or Mastodon from the "+" next to the network's
   bell in the sidebar.
+- Attach a video (mp4, mov or webm, up to 60 MB) to a new post or a reply on
+  Bluesky or Mastodon, or to a Bluesky quote. A video is a post's only
+  attachment, and a network may take less than the 60 MB or only a short clip.
 - Links to Lemmy and Mastodon posts, communities and accounts open on your own
   instance, where you are signed in, rather than on the instance they came from.
 - A Bluesky post shows what it embeds — images, video, a link card or the

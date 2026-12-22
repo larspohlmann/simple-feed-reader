@@ -235,6 +235,9 @@ follows is what it writes, and how to do it by hand.
   }
   ```
 
+  A proxy with limits of its own must let through request bodies of 64 MB and wait 240 s for the answer when a
+  post with a video is sent (nginx defaults to 1 MB and 60 s).
+
 Either way, set `PUBLIC_URL` in `.env.prod` to the HTTPS origin users
 actually use — mail links and OAuth redirects are built from it.
 

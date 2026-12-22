@@ -142,6 +142,14 @@ cheap, or to consciously accept the coupling.
 
 If every box is checked, the endpoint serves a native client unchanged.
 
+### Posting a video
+
+`POST /api/social/media/video?width=&height=&durationMs=` (each optional) takes the file as the raw request body, with
+no multipart, and the bearer token. It answers `201` with the staged medium, whose `id` goes into the post's `media`
+list as `{"id", "altText"}`, and problem+json otherwise. The file may be up to 60,000,000 bytes and is kept for 24
+hours. Sending the post passes it on to the network and can take up to 240 s, so give that request a timeout to match.
+It passes the checklist above (#3111).
+
 ### Media kinds
 
 Every `media` list the API serves (an entry, a quoted post, a comment) holds objects with a `url` and a `kind`;
@@ -314,6 +322,8 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
 `Service/Curation/Recommendation/Scoring` holds the scoring engine the same way
 (`Recommendation\Scoring → Recommendation → Ai`); the two sub-modules never name each other.
 
+- **Staged videos are files** (#3111). `Social/Media` keeps images waiting for their post in a cache pool, and videos
+  as files beside the pools (`CACHE_DIRECTORY` with `-social-videos`), since a pool loads a whole value into memory.
 - **What both sides need lives on the lower side.** When a module needs something from a module that depends on it, the
   class moves to the module that owns the concept, or the lower module owns an interface the higher one implements
   (`Recommendation\Engine\RecommendationEngine\RecommendationEngineInterface`, implemented in `Recommendation\Llm`
