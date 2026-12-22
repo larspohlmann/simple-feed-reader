@@ -25,7 +25,11 @@ final class VideoMagicBytesTest extends TestCase
         yield 'webm' => [self::matroska('webm'), 'video/webm'];
         yield 'matroska' => [self::matroska('matroska'), null];
         yield 'webm with an eight byte size' => ["\x1A\x45\xDF\xA3\x42\x82\x01\0\0\0\0\0\0\x04webm", 'video/webm'];
-        foreach (['heic', 'heix', 'mif1', 'msf1', 'avif', 'avis', 'M4A ', 'M4B '] as $brand) {
+        $refused = [
+            'heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1', 'avif', 'avis', 'crx ',
+            'M4A ', 'M4B ', 'M4P ',
+        ];
+        foreach ($refused as $brand) {
             yield $brand => [self::brand($brand), null];
         }
         yield 'png' => ["\x89PNG\r\n\x1A\n", null];

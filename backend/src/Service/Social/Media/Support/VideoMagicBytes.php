@@ -7,7 +7,10 @@ namespace App\Service\Social\Media\Support;
 /** Names a video's type from its first 64 bytes. */
 final class VideoMagicBytes
 {
-    private const array STILL_AND_AUDIO_BRANDS = ['heic', 'heix', 'mif1', 'msf1', 'avif', 'avis', 'M4A ', 'M4B '];
+    private const array STILL_AND_AUDIO_BRANDS = [
+        'heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1', 'avif', 'avis', 'crx ',
+        'M4A ', 'M4B ', 'M4P ',
+    ];
 
     private const string EBML_SIGNATURE = "\x1A\x45\xDF\xA3";
 
