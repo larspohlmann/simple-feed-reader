@@ -1,7 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
+import { transientGatewayRetryInterceptor } from '../../core/http/retry-transient-gateway-errors';
 import { NotificationsApi } from './notifications-api';
 
 describe('NotificationsApi (#2240)', () => {
@@ -11,7 +12,7 @@ describe('NotificationsApi (#2240)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([transientGatewayRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
       ],
@@ -49,5 +50,19 @@ describe('NotificationsApi (#2240)', () => {
     const request = http.expectOne('https://api.test/api/me/notifications/refresh');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ network: 'lemmy' });
+  });
+
+  it('retries the unseen counts read after a 503 (#2914)', () => {
+    jest.useFakeTimers();
+    const url = 'https://api.test/api/me/notifications/count';
+    const responses: unknown[] = [];
+    api.counts().subscribe((response) => responses.push(response));
+
+    http.expectOne(url).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    jest.advanceTimersByTime(2000);
+    http.expectOne(url).flush({ networks: [] });
+
+    expect(responses).toEqual([{ networks: [] }]);
+    jest.useRealTimers();
   });
 });

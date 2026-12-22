@@ -1,0 +1,53 @@
+import { Provider, signal } from '@angular/core';
+import { NotificationCountStore } from '../app/reader/notifications/notification-count.store';
+import { ForYouCountStore } from '../app/reader/state/for-you-count.store';
+import {
+  NO_NOTIFICATION_COUNTS,
+  NotificationCounts,
+} from '../app/reader/state/notification-counts';
+import { YourStreamCountStore } from '../app/reader/state/your-stream-count.store';
+import { NotificationCountDto } from '../app/reader/models';
+import { NO_YOUR_STREAM_TALLY } from '../app/reader/sidebar-totals';
+
+export function stubForYouCount() {
+  return {
+    unread: signal(0),
+    load: jest.fn(),
+    reloadIfStale: jest.fn(),
+    markListRead: jest.fn(),
+  } satisfies Pick<ForYouCountStore, keyof ForYouCountStore>;
+}
+
+export function stubYourStreamCount() {
+  return {
+    tally: signal(NO_YOUR_STREAM_TALLY),
+    load: jest.fn(),
+    reloadIfStale: jest.fn(),
+    markListRead: jest.fn(),
+  } satisfies Pick<YourStreamCountStore, keyof YourStreamCountStore>;
+}
+
+export function stubNotificationCount() {
+  return {
+    counts: signal<NotificationCounts>(NO_NOTIFICATION_COUNTS),
+    unseenNetworks: signal<readonly NotificationCountDto[]>([]),
+    unseenTotal: signal(0),
+    load: jest.fn(),
+    reloadIfStale: jest.fn(),
+  } satisfies Pick<NotificationCountStore, keyof NotificationCountStore>;
+}
+
+export interface FeatureCountStubs {
+  forYou: ReturnType<typeof stubForYouCount>;
+  yourStream: ReturnType<typeof stubYourStreamCount>;
+  notifications: ReturnType<typeof stubNotificationCount>;
+}
+
+/** Count stores that ask nothing; a stub passed in is one a spec can drive and assert on. */
+export function provideFeatureCountStubs(stubs: Partial<FeatureCountStubs> = {}): Provider[] {
+  return [
+    { provide: ForYouCountStore, useValue: stubs.forYou ?? stubForYouCount() },
+    { provide: YourStreamCountStore, useValue: stubs.yourStream ?? stubYourStreamCount() },
+    { provide: NotificationCountStore, useValue: stubs.notifications ?? stubNotificationCount() },
+  ];
+}

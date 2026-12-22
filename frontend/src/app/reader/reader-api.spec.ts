@@ -62,6 +62,12 @@ describe('ReaderApi', () => {
       ['subscriptions', () => api.subscriptions(), 'https://api.test/api/subscriptions'],
       ['counts', () => api.subscriptionCounts(), 'https://api.test/api/subscriptions/counts'],
       ['saved searches', () => api.savedSearches(), 'https://api.test/api/saved-searches'],
+      ['For you count', () => api.forYouCount(), 'https://api.test/api/recommendations/count'],
+      [
+        'Your stream count',
+        () => api.yourStreamCount(),
+        'https://api.test/api/entries/your-stream/count',
+      ],
     ])('retries the sidebar %s read after a 503', (_name, read, url) => {
       const responses: unknown[] = [];
       read().subscribe((response) => responses.push(response));
