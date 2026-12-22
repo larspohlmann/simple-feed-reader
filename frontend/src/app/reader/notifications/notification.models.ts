@@ -1,3 +1,5 @@
+import { SocialNetworkName } from '../../core/social-network';
+
 export type NotificationKind =
   'like' | 'repost' | 'reply' | 'mention' | 'quote' | 'follow' | 'poll';
 
@@ -31,4 +33,9 @@ export interface NotificationsPageDto {
   nextCursor: number | null;
   scopeMissing: string[];
   needsReconnect: string[];
+}
+
+export interface NotificationCountDto {
+  network: SocialNetworkName;
+  unseenCount: number;
 }

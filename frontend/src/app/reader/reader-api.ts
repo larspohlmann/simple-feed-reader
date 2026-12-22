@@ -40,7 +40,7 @@ import { parseListDebug } from './state/list-debug';
 import { StoryPageDto } from './trending/trending.models';
 import { BulkSubscriptionUpdate } from './subscription-bulk';
 import { TrendingApi } from './trending/trending-api';
-import { YourStreamTallyDto } from './sidebar-totals';
+import { YourStreamTallyDto } from './state/your-stream-tally';
 import { listRequest } from './entry-list-request';
 
 export interface SubscribeRequest {

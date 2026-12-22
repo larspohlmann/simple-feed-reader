@@ -1,5 +1,5 @@
 import { SOCIAL_NETWORKS, SocialNetworkName } from '../../core/social-network';
-import { NotificationCountDto } from '../models';
+import { NotificationCountDto } from '../notifications/notification.models';
 
 export type NotificationCounts = ReadonlyMap<SocialNetworkName, number>;
 

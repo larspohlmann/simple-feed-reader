@@ -10,37 +10,11 @@ export interface SidebarTotalsDto {
   unreadTotals: UnreadTotalsDto;
 }
 
-/** Your stream's tally; the sidebar row shows only while it is available. */
-export interface YourStreamTallyDto {
-  available: boolean;
-  unreadCount: number;
-  entryCount: number;
-}
-
-export const NO_YOUR_STREAM_TALLY: YourStreamTallyDto = {
-  available: false,
-  unreadCount: 0,
-  entryCount: 0,
-};
-
-export function sameYourStreamTally(left: YourStreamTallyDto, right: YourStreamTallyDto): boolean {
-  return (
-    left.available === right.available &&
-    left.unreadCount === right.unreadCount &&
-    left.entryCount === right.entryCount
-  );
-}
-
 /** The sidebar poll's cheap payload (#720): unread and entry counts per feed
  *  plus the totals, without the feeds, tags or descriptions the
  *  full list carries. A feed absent from `subscriptions` has no entries. */
 export interface SubscriptionCountsResponse extends SidebarTotalsDto {
   subscriptions: { id: number; unreadCount: number; entryCount: number }[];
-}
-
-export interface NotificationCountDto {
-  network: SocialNetworkName;
-  unseenCount: number;
 }
 
 /** Unread per scope, each article counted once within its scope (#1679). */

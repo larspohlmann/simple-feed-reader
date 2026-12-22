@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
-import { NO_YOUR_STREAM_TALLY } from '../sidebar-totals';
+import { NO_YOUR_STREAM_TALLY } from './your-stream-tally';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
 import { YourStreamCountStore } from './your-stream-count.store';
 

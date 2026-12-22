@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { retryingTransientGatewayErrors } from '../../core/http/retry-transient-gateway-errors';
 import { SocialNetworkName } from '../../core/social-network';
-import { NotificationCountDto } from '../models';
+import { NotificationCountDto } from './notification.models';
 import { NotificationsPageDto } from './notification.models';
 
 @Injectable({ providedIn: 'root' })

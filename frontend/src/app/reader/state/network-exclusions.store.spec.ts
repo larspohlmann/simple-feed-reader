@@ -9,6 +9,8 @@ import {
 import { SubscriptionsStore } from './subscriptions.store';
 import { EntriesStore } from './entries.store';
 import { FollowedStoriesStore } from './followed-stories.store';
+import { SavedSearchesStore } from './saved-searches.store';
+import { LabelsStore } from '../labels/labels.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
 import {
   provideTrendingCountStub,
@@ -22,6 +24,11 @@ import {
 } from '../../../testing/feature-count-testing';
 
 const followedStories = { load: jest.fn() };
+/** SubscriptionReload injects them; no network switch asks them. */
+const untouchedStores = [
+  { provide: SavedSearchesStore, useValue: {} },
+  { provide: LabelsStore, useValue: {} },
+];
 let badge = stubTrendingCount();
 let featureCounts: FeatureCountStubs;
 beforeEach(() => {
@@ -56,6 +63,7 @@ describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
         { provide: EntriesStore, useValue: { reloadIfShowing: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        ...untouchedStores,
         provideTrendingCountStub(badge),
         provideFeatureCountStubs(featureCounts),
       ],
@@ -157,6 +165,7 @@ describe('the Trending network switches', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
         { provide: EntriesStore, useValue: { reloadIfShowing } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        ...untouchedStores,
         provideTrendingCountStub(badge),
         provideFeatureCountStubs(featureCounts),
       ],
@@ -185,6 +194,7 @@ describe('the Trending network switches', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
         { provide: EntriesStore, useValue: { reloadIfShowing: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        ...untouchedStores,
         provideTrendingCountStub(badge),
         provideFeatureCountStubs(featureCounts),
       ],
@@ -212,6 +222,7 @@ describe('the Trending network switches', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
         { provide: EntriesStore, useValue: { reloadIfShowing } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        ...untouchedStores,
         provideTrendingCountStub(badge),
         provideFeatureCountStubs(featureCounts),
       ],

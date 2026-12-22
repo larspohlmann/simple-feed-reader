@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
-import { NO_YOUR_STREAM_TALLY, sameYourStreamTally } from '../sidebar-totals';
+import { NO_YOUR_STREAM_TALLY, sameYourStreamTally } from './your-stream-tally';
 import { StaleGatedLoad } from './stale-gated-load';
 
 @Injectable({ providedIn: 'root' })

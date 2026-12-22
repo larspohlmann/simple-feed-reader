@@ -37,7 +37,7 @@ import { SocialSection, socialFeedGroup } from '../../state/social-sections';
 import { Selection } from '../../query/query';
 import { FeedGroupName } from '../../../core/feed-group';
 import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../models';
-import { YourStreamTallyDto } from '../../sidebar-totals';
+import { YourStreamTallyDto } from '../../state/your-stream-tally';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { aFollowedStory } from '../../../../testing/entry-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';

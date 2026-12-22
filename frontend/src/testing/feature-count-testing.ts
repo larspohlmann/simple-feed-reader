@@ -8,7 +8,7 @@ import {
   unseenNetworks,
 } from '../app/reader/state/notification-counts';
 import { YourStreamCountStore } from '../app/reader/state/your-stream-count.store';
-import { NO_YOUR_STREAM_TALLY } from '../app/reader/sidebar-totals';
+import { NO_YOUR_STREAM_TALLY } from '../app/reader/state/your-stream-tally';
 
 export function stubForYouCount() {
   return {

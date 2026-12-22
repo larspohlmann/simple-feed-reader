@@ -3,15 +3,18 @@ import type { Page } from '@playwright/test';
 import type {
   ChapterDto,
   EntryDto,
-  NotificationCountDto,
   ReaderArticle,
   SavedSearchWire,
   SubscriptionDto,
   SubscriptionsResponse,
   UnreadTotalsDto,
 } from '../../src/app/reader/models';
+import type { NotificationCountDto } from '../../src/app/reader/notifications/notification.models';
 import type { TrackDetails } from '../../src/app/reader/audio/audio-track';
-import { NO_YOUR_STREAM_TALLY, YourStreamTallyDto } from '../../src/app/reader/sidebar-totals';
+import {
+  NO_YOUR_STREAM_TALLY,
+  YourStreamTallyDto,
+} from '../../src/app/reader/state/your-stream-tally';
 import type { EntryDetailResponse } from '../../src/app/reader/state/completed-entry';
 import { pickEntryState } from '../../src/app/reader/state/entry-state';
 import { anEntry } from '../../src/testing/entry-testing';

@@ -73,12 +73,8 @@ export class ListReload {
     // `completedStamp` starts at 0, the signal's initial value, not a completion, so a boot doesn't fire.
     effect(() => {
       if (this.recs.completedStamp() === 0) return;
-      untracked(() => this.forYouCount.load());
-    });
-
-    effect(() => {
-      if (this.recs.completedStamp() === 0) return;
       untracked(() => {
+        this.forYouCount.load();
         const selection = this.selection();
         if (selection.kind === 'for-you') this.entries.load(queryFromSelection(selection));
       });

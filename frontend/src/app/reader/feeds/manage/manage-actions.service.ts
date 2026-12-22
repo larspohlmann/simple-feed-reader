@@ -21,6 +21,7 @@ import {
 } from './edit-subscription-dialog.component';
 import { AddFeedDialogComponent } from '../add-feed/add-feed-dialog.component';
 import { isSearchFeed } from '../../state/social-sections';
+import { sameMembers } from '../../state/same-members';
 import { unsubscribeConfirm } from './unsubscribe-messages';
 import {
   EXCLUSION_SURFACES,
@@ -230,12 +231,9 @@ function changedSurfaces(before: SubscriptionDto, after: SubscriptionDto): Exclu
 }
 
 function isRetagged(before: SubscriptionDto, after: SubscriptionDto): boolean {
-  return tagKey(before) !== tagKey(after);
+  return !sameMembers(tagIds(before), tagIds(after));
 }
 
-function tagKey(subscription: SubscriptionDto): string {
-  return subscription.tags
-    .map((tag) => tag.id)
-    .sort()
-    .join();
+function tagIds(subscription: SubscriptionDto): ReadonlySet<number> {
+  return new Set(subscription.tags.map((tag) => tag.id));
 }

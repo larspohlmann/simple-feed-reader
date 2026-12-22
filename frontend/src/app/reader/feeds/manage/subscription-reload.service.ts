@@ -21,25 +21,36 @@ export class SubscriptionReload {
   private readonly forYouCount = inject(ForYouCountStore);
   private readonly yourStreamCount = inject(YourStreamCountStore);
 
-  afterWrite(changed: readonly ExclusionSurface[]): void {
-    this.subscriptions.reloadQuietly();
-    if (changed.includes('forYou')) this.forYouCount.load();
-    if (changed.includes('yourStream')) this.yourStreamCount.load();
-    if (changed.includes('savedSearches')) this.savedSearches.load();
-    if (changed.includes('trending')) {
+  /** All items has none of its own: the subscription reload carries its counts. */
+  private readonly surfaceCountReloads: Readonly<Record<ExclusionSurface, () => void>> = {
+    allItems: () => undefined,
+    forYou: () => this.forYouCount.load(),
+    yourStream: () => this.yourStreamCount.load(),
+    savedSearches: () => this.savedSearches.load(),
+    trending: () => {
       this.followedStories.load();
       this.trendingCount.load();
-    }
-    changed.forEach((surface) => this.entries.reloadIfShowing(surface));
+    },
+  };
+
+  afterWrite(changed: readonly ExclusionSurface[]): void {
+    this.subscriptions.reloadQuietly();
+    changed.forEach((surface) => {
+      this.reloadSurfaceCounts(surface);
+      this.entries.reloadIfShowing(surface);
+    });
+  }
+
+  reloadSurfaceCounts(surface: ExclusionSurface): void {
+    this.surfaceCountReloads[surface]();
   }
 
   /** A subscribe or unsubscribe moves which favorites and kept posts count, the label tallies' among them. */
   afterMembershipChange(): void {
-    this.subscriptions.reloadQuietly();
+    this.afterPlacementChange();
     this.labels.reload();
     this.followedStories.load();
     this.trendingCount.load();
-    this.loadForYouAndYourStream();
   }
 
   afterPlacementChange(): void {
@@ -47,7 +58,7 @@ export class SubscriptionReload {
     this.loadForYouAndYourStream();
   }
 
-  /** Feeds arrived, from an import or a refresh, so the subscriptions are loaded anew. */
+  /** Feeds came or went with an import, a refresh or a social account, so the subscriptions are loaded anew. */
   afterImport(): void {
     this.subscriptions.load();
     this.loadForYouAndYourStream();

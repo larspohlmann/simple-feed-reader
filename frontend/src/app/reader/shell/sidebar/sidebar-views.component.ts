@@ -5,7 +5,7 @@ import { AiAvailabilityService } from '../../../core/ai-availability.service';
 import { folderToggle } from '../../../core/preferences/folder-toggle';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { IconComponent } from '../../../shared/icon/icon.component';
-import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
+import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../state/your-stream-tally';
 import { Selection } from '../../query/query';
 import { selectionQueryParams } from '../../query/selection-params';
 import { RecommendationsService } from '../../state/recommendations.service';

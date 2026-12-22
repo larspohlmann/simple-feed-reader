@@ -6,13 +6,10 @@ import { toggled } from '../../core/toggled-set';
 import { ExclusionSurface } from '../feed-exclusions';
 import { NetworkExclusionSurface, NetworkExclusionsApi } from '../network-exclusions-api';
 import { EntriesStore } from './entries.store';
-import { FollowedStoriesStore } from './followed-stories.store';
 import { sameMembers } from './same-members';
 import { countsAreStale } from './sidebar-freshness';
 import { SubscriptionsStore } from './subscriptions.store';
-import { ForYouCountStore } from './for-you-count.store';
-import { YourStreamCountStore } from './your-stream-count.store';
-import { TrendingCountStore } from '../trending/trending-count.store';
+import { SubscriptionReload } from '../feeds/manage/subscription-reload.service';
 
 /** A surface's stored network switches, whatever default its store keeps. */
 export interface NetworkSwitchStore {
@@ -35,10 +32,7 @@ export class NetworkExclusionsStore implements NetworkSwitchStore {
   private readonly api = inject(NetworkExclusionsApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly entries = inject(EntriesStore);
-  private readonly followedStories = inject(FollowedStoriesStore);
-  private readonly trendingCount = inject(TrendingCountStore);
-  private readonly forYouCount = inject(ForYouCountStore);
-  private readonly yourStreamCount = inject(YourStreamCountStore);
+  private readonly subscriptionReload = inject(SubscriptionReload);
 
   private readonly stored = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
     equal: sameMembers,
@@ -79,21 +73,8 @@ export class NetworkExclusionsStore implements NetworkSwitchStore {
   }
 
   private recount(): void {
-    switch (this.surface) {
-      case 'allItems':
-        this.subscriptions.reloadCountsQuietly();
-        break;
-      case 'forYou':
-        this.forYouCount.load();
-        break;
-      case 'yourStream':
-        this.yourStreamCount.load();
-        break;
-      case 'trending':
-        this.followedStories.load();
-        this.trendingCount.load();
-        break;
-    }
+    if (this.surface === 'allItems') this.subscriptions.reloadCountsQuietly();
+    else this.subscriptionReload.reloadSurfaceCounts(this.surface);
   }
 }
 
