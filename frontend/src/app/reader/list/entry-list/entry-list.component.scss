@@ -9,8 +9,10 @@
   display: block;
 }
 
+/* Each mark-read disc has its own row, so mark all read sits at one height in every list (#2203). */
 .corner-actions {
-  pointer-events: auto;
+  display: grid;
+  grid-template-rows: repeat(2, var(--corner-button-size));
 }
 
 /* Pull-to-refresh reveal tray: parked one --refresh-reveal above the bars,
@@ -439,16 +441,8 @@ app-loading-overlay {
   @include list-chrome.corner-cluster;
 }
 
-/* On touch each mark-read disc has its own row, so mark all read sits at one height in every list (#2203). */
-@media (pointer: coarse) {
-  .corner-cluster .corner-actions {
-    display: grid;
-    grid-template-rows: repeat(2, var(--corner-button-size));
-  }
-
-  .mark-above {
-    grid-row: 2;
-  }
+.mark-above {
+  grid-row: 2;
 }
 
 /* The filler comes from another component's template; it inherits the taps from the
@@ -465,11 +459,9 @@ app-loading-overlay {
    would ride up over the list header, and the player wins. */
 @include list-chrome.hide-corner-cluster-in-strip;
 
-/* A landscape phone keeps the pair, which still fits; only the column would ride up. */
+/* A short list (a landscape phone) keeps the pair, which still fits; only the column would ride up. */
 @container list-tail (height < #{bp.$container-list-corner-cluster}) {
-  @media (pointer: coarse) {
-    .corner-cluster .corner-actions {
-      display: none;
-    }
+  .corner-actions {
+    display: none;
   }
 }
