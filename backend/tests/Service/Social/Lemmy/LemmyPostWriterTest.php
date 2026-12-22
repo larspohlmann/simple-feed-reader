@@ -320,6 +320,21 @@ final class LemmyPostWriterTest extends TestCase
         }
     }
 
+    public function testAVideoIsRefusedBeforeAnyCall(): void
+    {
+        $http = new RoutedHttpClient([]);
+        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
+        $publication = $this->replying('42', null, new PostDraftModel('Look'))
+            ->withVideo(new VideoAttachmentModel($video, ''));
+
+        $this->expectException(SocialMediaRefusedException::class);
+        try {
+            $this->writer($http)->publish($this->account(), $publication);
+        } finally {
+            self::assertSame([], $http->requests);
+        }
+    }
+
     public function testALinkIsALinkPostInTheChosenCommunity(): void
     {
         $http = new RoutedHttpClient([self::POST => self::postCreated()]);
@@ -692,21 +707,6 @@ final class LemmyPostWriterTest extends TestCase
             '{"posts":[{"post":{"id":501,"name":"Title","community_id":7,"deleted":false,'
             . '"published":"2026-11-25T11:36:09.635002Z","ap_id":"https://lemmy.example/post/501"}}]}',
         );
-    }
-
-    public function testAVideoIsRefusedBeforeAnyCall(): void
-    {
-        $http = new RoutedHttpClient([]);
-        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
-        $publication = $this->replying('42', null, new PostDraftModel('Look'))
-            ->withVideo(new VideoAttachmentModel($video, ''));
-
-        $this->expectException(SocialMediaRefusedException::class);
-        try {
-            $this->writer($http)->publish($this->account(), $publication);
-        } finally {
-            self::assertSame([], $http->requests);
-        }
     }
 
     private function account(): SocialAccount

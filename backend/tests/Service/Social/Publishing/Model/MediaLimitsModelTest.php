@@ -52,19 +52,6 @@ final class MediaLimitsModelTest extends TestCase
         self::videoTaking(maxAltText: null, maxBytes: 3)->assertAllowsVideo(self::videoAttachment(''));
     }
 
-    private static function videoTaking(?int $maxAltText, int $maxBytes): MediaLimitsModel
-    {
-        return (new MediaLimitsModel(4, self::TYPES, 2_000_000, null, $maxAltText, false, 2_000_000))
-            ->withVideo(new VideoLimitsModel(['video/mp4'], $maxBytes, null, null));
-    }
-
-    private static function videoAttachment(string $altText): VideoAttachmentModel
-    {
-        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
-
-        return new VideoAttachmentModel($video, $altText);
-    }
-
     public function testFiveImagesAreTooManyForFour(): void
     {
         $limits = new MediaLimitsModel(4, self::TYPES, 2_000_000, null, null, false, 2_000_000);
@@ -214,5 +201,18 @@ final class MediaLimitsModelTest extends TestCase
             new StagedMediaModel('id', 1, MediaType::Image, $mimeType, $bytes, 10, 10, $animated, 'data:'),
             $altText,
         );
+    }
+
+    private static function videoTaking(?int $maxAltText, int $maxBytes): MediaLimitsModel
+    {
+        return (new MediaLimitsModel(4, self::TYPES, 2_000_000, null, $maxAltText, false, 2_000_000))
+            ->withVideo(new VideoLimitsModel(['video/mp4'], $maxBytes, null, null));
+    }
+
+    private static function videoAttachment(string $altText): VideoAttachmentModel
+    {
+        $video = new StagedVideoModel('id', 1, 'video/mp4', '/videos/id', 4, new VideoFactsModel(null, null, null));
+
+        return new VideoAttachmentModel($video, $altText);
     }
 }
