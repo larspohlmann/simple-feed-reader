@@ -127,7 +127,7 @@ $text: text-primary, text-secondary, text-muted;
 // attribute the no-flash script and BrightnessService write. Step 0 has no
 // block: the base block in tokens.scss is the palette verbatim. A named theme
 // carries one more attribute, so its blocks outrank the unnamed theme's.
-@mixin theme-steps($theme, $palette, $theme-name: null, $photo-text: null) {
+@mixin theme-steps($theme, $palette, $theme-name: null) {
   $range: map.get($ranges, $theme);
   $name-attribute: if(sass($theme-name): "[data-theme-name='#{$theme-name}']"; else: '');
 
@@ -135,10 +135,6 @@ $text: text-primary, text-secondary, text-muted;
     @if $step != 0 {
       :root#{$name-attribute}[data-theme='#{$theme}'][data-brightness='#{$step}'] {
         @include step($palette, $step, $range);
-
-        @if $photo-text {
-          --on-photo-ink: #{scale($photo-text, $step, $colour-dim, $colour-brighten)};
-        }
       }
     }
   }

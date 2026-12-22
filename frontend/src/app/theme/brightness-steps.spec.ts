@@ -186,14 +186,7 @@ describe.each(['light', 'dark'] as const)('%s brightness steps', (theme) => {
 
   it.each(STEPS[theme])('step %i redefines every colour token and nothing else', (step) => {
     const mediaToken =
-      step < 0
-        ? [
-            'media-brightness',
-            'on-media-scrim',
-            'user-colour-brightness',
-            ...(theme === 'light' ? ['on-photo-ink'] : []),
-          ]
-        : [];
+      step < 0 ? ['media-brightness', 'on-media-scrim', 'user-colour-brightness'] : [];
     expect(Object.keys(paletteAt(theme, step)).sort()).toEqual(
       [...SCALED, ...BRAND_MARKS, 'rim-light', ...mediaToken].sort(),
     );
@@ -321,11 +314,8 @@ describe.each(['light', 'dark'] as const)('classic %s', (theme) => {
     }
   });
 
-  it('declares the same palette keys as graphite, plus its own photo text in light', () => {
-    const photoText = theme === 'light' ? ['on-photo-ink'] : [];
-    expect(Object.keys(base?.tokens ?? {}).sort()).toEqual(
-      [...Object.keys(TODAY[theme]), ...photoText].sort(),
-    );
+  it('declares the same 22 keys as graphite and nothing else', () => {
+    expect(Object.keys(base?.tokens ?? {}).sort()).toEqual(Object.keys(TODAY[theme]).sort());
   });
 
   it('copies graphite’s danger, success and warning colours', () => {
@@ -423,7 +413,7 @@ describe('text on the photo ink', () => {
   const labelAt = (blocks: Block[], mode: Theme, step: number): Rgb => {
     const tokens = findBlock(blocks, mode, step)?.tokens;
     if (!tokens) throw new Error(`No block for ${mode} step ${step}`);
-    return rgb(mode === 'dark' ? tokens['text-primary'] : tokens['on-photo-ink']);
+    return rgb(tokens[mode === 'dark' ? 'text-primary' : 'surface-0']);
   };
 
   const overWhitePicture = (
@@ -440,22 +430,10 @@ describe('text on the photo ink', () => {
   // Dimming eases the contrast on purpose, as it does for the text on the page.
   const undimmed = cases.filter(({ step }) => step >= 0);
 
-  it.each(themes)('takes the text colour of the $name dark theme in dark', ({ blocks }) => {
-    const owner = findBlock(blocks, 'dark', 0)?.tokens['on-photo-ink'];
-    expect(owner ?? paletteAt('dark', 0)['on-photo-ink']).toBe('var(--text-primary)');
+  it('takes the text colour of the theme in dark, and its page background in light', () => {
+    expect(paletteAt('dark', 0)['on-photo-ink']).toBe('var(--text-primary)');
+    expect(paletteAt('light', 0)['on-photo-ink']).toBe('var(--surface-0)');
   });
-
-  it.each(themes)(
-    'dims with every step of $name light, from the dark text colour',
-    ({ blocks }) => {
-      expect(labelAt(blocks, 'light', 0)).toEqual(labelAt(blocks, 'dark', 0));
-      for (const step of STEPS.light) {
-        expect(luminance(labelAt(blocks, 'light', step))).toBeLessThan(
-          luminance(labelAt(blocks, 'light', step + 1)),
-        );
-      }
-    },
-  );
 
   it.each(undimmed)('stays readable over a white picture in $name $mode step $step', (testCase) => {
     const backdrop = overWhitePicture(testCase, firstLineStop.opacity);
