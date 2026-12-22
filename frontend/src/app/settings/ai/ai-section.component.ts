@@ -1,8 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
   linkedSignal,
   signal,
@@ -24,7 +25,7 @@ import { groupByProvider } from './ai-providers';
 import { AiConfig, AiSettingsService } from './ai-settings.service';
 import { AiStatusComponent } from './ai-status/ai-status.component';
 import { connectionSetup } from './connection-setup';
-import { catchLostFocus, handOverFocus } from './focus-hand-over';
+import { catchLostFocus } from './focus-hand-over';
 import { ProviderBlockComponent } from './provider-block/provider-block.component';
 import { SetupGuideComponent } from './setup-guide/setup-guide.component';
 
@@ -64,7 +65,7 @@ export class AiSectionComponent {
   private readonly failureText = inject(AiFailureText);
   private readonly status = viewChild(AiStatusComponent);
   private readonly setupGuides = viewChildren(SetupGuideComponent);
-  private readonly banner = viewChild<ElementRef<HTMLElement>>('banner');
+  private readonly keepButtons = viewChildren<ButtonComponent>('keepButton');
 
   readonly loadFailure = computed(() => this.failureText.forAction(this.ai.failure(), 'load'));
   readonly providers = computed(() => groupByProvider(this.ai.configs()));
@@ -88,20 +89,20 @@ export class AiSectionComponent {
   );
 
   constructor() {
+    // Ahead of the others, which would take the focus an added model left behind.
+    this.focusAddedOnce();
     const parts = computed(() => [
       ...this.setupGuides(),
+      ...this.keepButtons(),
       ...this.ai.configs().map((config) => config.id),
     ]);
     catchLostFocus(parts, this.status);
-    handOverFocus(
-      computed(() => this.banner()?.nativeElement),
-      this.status,
-    );
 
     this.ai.load(() => this.resumeSetup());
   }
 
   connect(): void {
+    this.addedId.set(null);
     this.ai.stopPicking();
     this.guide.set('connecting');
   }
@@ -111,6 +112,7 @@ export class AiSectionComponent {
   }
 
   finish(id: number): void {
+    this.addedId.set(null);
     this.ai.loadModels(id);
     this.chooseModel(id);
   }
@@ -131,6 +133,15 @@ export class AiSectionComponent {
 
   keep(): void {
     this.addedId.set(null);
+  }
+
+  private focusAddedOnce(): void {
+    const document = inject(DOCUMENT);
+
+    afterRenderEffect(() => {
+      const [keepButton] = this.keepButtons();
+      if (this.addedId() !== null && document.activeElement === document.body) keepButton?.focus();
+    });
   }
 
   private resumeSetup(): void {

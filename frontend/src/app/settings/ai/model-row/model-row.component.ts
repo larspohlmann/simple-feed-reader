@@ -1,4 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -47,6 +49,7 @@ export class ModelRowComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(TranslocoService);
   private readonly failureText = inject(AiFailureText);
+  private readonly radio = viewChild<ElementRef<HTMLElement>>('radio');
   private readonly chevron = viewChild<ElementRef<HTMLElement>>('chevron');
   private readonly renameInput = viewChild<ElementRef<HTMLElement>>('renameInput');
   private readonly picker = viewChild(ModelPickerComponent);
@@ -92,6 +95,7 @@ export class ModelRowComponent {
       computed(() => this.renameInput()?.nativeElement),
       chevron,
     );
+    this.catchFocusAfterRefusal();
   }
 
   /** The browser moves the dot on a click; undone here, it follows `active`, which the server decides. */
@@ -155,6 +159,17 @@ export class ModelRowComponent {
       }),
       message: this.buildMessage(['removeMessage', this.takesKeyAlong() ? 'removeKey' : null]),
       confirmLabel: this.i18n.translate('settings.ai.row.remove'),
+    });
+  }
+
+  /** The added banner's switch button is disabled during the check, and the browser then drops its focus. */
+  private catchFocusAfterRefusal(): void {
+    const document = inject(DOCUMENT);
+
+    afterRenderEffect(() => {
+      const isRefused = this.refusal() !== null;
+      if (isRefused && document.activeElement === document.body)
+        this.radio()?.nativeElement.focus();
     });
   }
 

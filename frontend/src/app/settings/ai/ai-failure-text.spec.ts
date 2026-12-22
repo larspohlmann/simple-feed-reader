@@ -34,13 +34,14 @@ describe('AiFailureText', () => {
 
   it.each([
     ['limit', 'You have reached the maximum number of saved models.'],
+    ['rateLimited', 'Too many requests to the provider. Wait a few minutes and try again.'],
     ['notConfigured', 'Connect a provider first.'],
     [
       'unreadableKey',
       'The stored API key can no longer be read. Connect the provider again and delete its old models.',
     ],
   ] as const)(
-    'keeps the translated message for %s, whose next move is not a retry',
+    'keeps the translated message for %s, whose next move the server does not name',
     (kind, text) => {
       expect(
         describeFailure({ kind, detail: 'The sentence of the server.', fieldErrors: [] }),

@@ -239,6 +239,25 @@ describe('ModelRowComponent', () => {
     expect(chevron().getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('takes the focus after a refused switch only when nothing else has it', () => {
+    show();
+    chevron().focus();
+    ai.failure.set(refusedSwitch(7));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(chevron());
+
+    ai.failure.set(null);
+    fixture.detectChanges();
+    chevron().blur();
+    ai.failure.set(refusedSwitch(8));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(document.body);
+
+    ai.failure.set(refusedSwitch(7));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(radio());
+  });
+
   it('offers one "Change model" when a switch is refused in the opened row', () => {
     show();
     open();

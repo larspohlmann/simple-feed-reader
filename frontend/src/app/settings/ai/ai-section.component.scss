@@ -13,7 +13,7 @@ app-error-banner {
   padding: var(--panel-inset-y) var(--panel-inset-x);
 }
 
-.added:not(:empty) {
+.added {
   @include notice-row.row;
 
   padding: var(--space-3) var(--panel-inset-x);
@@ -24,7 +24,6 @@ app-error-banner {
   @include notice-row.message;
 
   overflow-wrap: anywhere;
-  scroll-margin-top: var(--bar-h);
 }
 
 .added-acts {
@@ -35,7 +34,7 @@ app-error-banner {
   padding: var(--panel-inset-y) var(--panel-inset-x);
 }
 
-app-ai-status + .added:not(:empty),
+app-ai-status + .added,
 app-ai-provider-block,
 .foot,
 app-disclosure + app-disclosure {

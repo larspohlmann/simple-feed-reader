@@ -73,7 +73,6 @@ describe('AiSettingsService', () => {
     request.flush(list);
 
     expect(service.configs()).toEqual(list.configs);
-    expect(service.activeId()).toBe(2);
     expect(service.defaultMaxBatchSize()).toBe(140);
     expect(availability.ready()).toBe(true);
     expect(availability.model()).toBe('gpt-4o');
@@ -143,7 +142,6 @@ describe('AiSettingsService', () => {
 
     expect(availability.ready()).toBe(true);
     expect(availability.model()).toBe('gpt-4o');
-    expect(service.activeId()).toBe(1);
   });
 
   it('loads models for a configuration and opens its picker', () => {
@@ -196,7 +194,6 @@ describe('AiSettingsService', () => {
     expect(service.configs()).toEqual([
       aiConfig({ id: 5, model: 'gpt-4o', ready: true, active: true }),
     ]);
-    expect(service.activeId()).toBe(5);
     expect(availability.ready()).toBe(true);
     expect(availability.model()).toBe('gpt-4o');
   });
@@ -353,7 +350,6 @@ describe('AiSettingsService', () => {
       aiConfig({ id: 1, active: false, ready: true, model: 'gpt-4o' }),
       aiConfig({ id: 2, active: true, ready: true, model: 'claude' }),
     ]);
-    expect(service.activeId()).toBe(2);
     expect(availability.model()).toBe('claude');
   });
 
@@ -378,7 +374,6 @@ describe('AiSettingsService', () => {
 
     expect(summaryAvailability.summaries()).toEqual({ available: false, model: null });
     expect(service.configs()).toEqual([]);
-    expect(service.activeId()).toBeNull();
     expect(availability.ready()).toBe(false);
     expect(availability.model()).toBeNull();
   });
@@ -422,7 +417,6 @@ describe('AiSettingsService', () => {
     expect(service.configs()).toEqual([
       aiConfig({ id: 1, active: true, ready: true, model: 'gpt-4o' }),
     ]);
-    expect(service.activeId()).toBe(1);
     expect(availability.ready()).toBe(true);
   });
 

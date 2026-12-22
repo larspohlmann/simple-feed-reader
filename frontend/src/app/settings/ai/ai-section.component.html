@@ -13,13 +13,17 @@
         <app-ai-status (connect)="connect()" (finish)="finish($event)" />
       }
 
-      <!-- Always rendered, so a screen reader hears its text arrive. -->
-      <div class="added" role="status">
-        @if (!guideIsOpen() && added(); as config) {
-          <span #banner class="added-text" tabindex="-1">{{
-            'settings.ai.added.text'
-              | transloco: { model: config.model, current: ai.activeConfig()?.model }
-          }}</span>
+      <div [class.added]="added()">
+        <!-- Always rendered, so a screen reader hears its text arrive. -->
+        <span class="added-text" role="status">
+          @if (added(); as config) {
+            {{
+              'settings.ai.added.text'
+                | transloco: { model: config.model, current: ai.activeConfig()?.model }
+            }}
+          }
+        </span>
+        @if (added(); as config) {
           <span class="added-acts">
             <app-button
               class="switch"
@@ -29,7 +33,7 @@
             >
               {{ 'settings.ai.added.switch' | transloco }}
             </app-button>
-            <app-button class="keep" (click)="keep()">
+            <app-button #keepButton class="keep" (click)="keep()">
               {{ 'settings.ai.added.keep' | transloco }}
             </app-button>
           </span>

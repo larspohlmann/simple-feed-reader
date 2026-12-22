@@ -4,6 +4,7 @@
       <span class="mark">
         <!-- Stays in place during the check, only unseen: removing it would drop the focus. -->
         <input
+          #radio
           type="radio"
           name="ai-model-in-use"
           [class.is-checking]="checking()"

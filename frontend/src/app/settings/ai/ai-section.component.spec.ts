@@ -10,12 +10,13 @@ import { recommendationState } from '../../../testing/recommendation-settings';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { AiSectionComponent } from './ai-section.component';
-import { AiConfig, AiDraft, AiSettingsService } from './ai-settings.service';
+import { AiConfig, AiDraft, AiModel, AiSettingsService } from './ai-settings.service';
 
 const openRouter = { baseUrl: 'https://openrouter.ai/api/v1', apiKeyHint: '8d37' };
 const openAi = { baseUrl: 'https://api.openai.com/v1', apiKeyHint: '4f2a' };
 const inUse = usableAiConfig({ ...openRouter, id: 1, model: 'acme/chat-1', active: true });
 const added = usableAiConfig({ ...openRouter, id: 2, model: 'acme/new' });
+const further = usableAiConfig({ ...openRouter, id: 4, model: 'acme/newer' });
 const third = usableAiConfig({ ...openAi, id: 3, model: 'acme/chat-3' });
 const unfinished = aiConfig({ ...openAi, id: 7 });
 
@@ -111,7 +112,8 @@ describe('AiSectionComponent', () => {
   const currentStep = (): string | undefined => textOf('app-ai-setup-guide [aria-current="step"]');
   const guide = (): HTMLElement | null => host.querySelector('app-ai-setup-guide');
   const blocks = (): HTMLElement[] => Array.from(host.querySelectorAll('app-ai-provider-block'));
-  const banner = (): string | undefined => textOf('.added .added-text');
+  const banner = (): string | undefined => textOf('.added-text');
+  const keepButton = (): HTMLElement | null => host.querySelector('.added .keep button');
 
   function connectProvider(row: AiConfig): void {
     const select = host.querySelector('app-ai-provider-form select') as HTMLSelectElement;
@@ -145,19 +147,27 @@ describe('AiSectionComponent', () => {
     render();
   }
 
-  /** Adds `added` from the block of the model in use. */
-  function addModel(): void {
+  function requestModel(): void {
     ai.picking.set({ purpose: 'add', configId: inUse.id });
     ai.models.set([offeredModel('acme/new')]);
     render();
     press('app-ai-provider-block app-searchable-select .trigger');
     press('app-ai-provider-block [role="option"]');
     press('.save-model button');
+  }
 
-    ai.configs.update((configs) => [...configs, added]);
+  /** The server's answer to the latest request for a further model. */
+  function answerAdd(config: AiConfig): void {
+    ai.configs.update((configs) => [...configs, config]);
     ai.picking.set(null);
-    ai.addModel.mock.calls[0][2](added);
+    ai.addModel.mock.lastCall?.[2](config);
     render();
+  }
+
+  /** Adds a model from the block of the model in use. */
+  function addModel(config = added): void {
+    requestModel();
+    answerAdd(config);
   }
 
   describe('before the list is here', () => {
@@ -250,7 +260,7 @@ describe('AiSectionComponent', () => {
       answerChoice({ ...unfinished, model: 'acme/new', ready: true, active: true });
 
       expect(guide()).toBeNull();
-      expect(banner()).toBeUndefined();
+      expect(keepButton()).toBeNull();
       expect(statusTitle()).toBe('AI is on');
       expect(document.activeElement).toBe(statusRow());
     });
@@ -306,14 +316,13 @@ describe('AiSectionComponent', () => {
       addModel();
 
       expect(banner()).toBe('acme/new is added. AI still uses acme/chat-1.');
-      expect(host.querySelector('.added')?.getAttribute('role')).toBe('status');
 
       press('.added .switch button');
       expect(ai.activate).toHaveBeenCalledWith(2);
-      expect(banner()).toBeDefined();
+      expect(keepButton()).not.toBeNull();
 
       change({ ...inUse, active: false }, { ...added, active: true });
-      expect(banner()).toBeUndefined();
+      expect(keepButton()).toBeNull();
       expect(document.activeElement).toBe(statusRow());
     });
 
@@ -328,17 +337,68 @@ describe('AiSectionComponent', () => {
 
       expect(guide()).toBeNull();
       expect(banner()).toBe('acme/new is added. AI still uses acme/chat-1.');
-      expect(document.activeElement).toBe(host.querySelector('.added-text'));
+      expect(document.activeElement).toBe(keepButton());
     });
 
-    it('announces it through a region that was there before, and brings it into view', () => {
+    it('announces the sentence alone, through a region that was there before', () => {
       finishLoading(inUse);
-      const region = host.querySelector('.added');
+      const region = host.querySelector('.added-text');
+      expect(region?.getAttribute('role')).toBe('status');
 
       addModel();
 
-      expect(host.querySelector('.added')).toBe(region);
-      expect(document.activeElement).toBe(host.querySelector('.added-text'));
+      expect(host.querySelector('.added-text')).toBe(region);
+      expect(region?.querySelector('button')).toBeNull();
+      expect(region?.contains(document.activeElement)).toBe(false);
+      expect(document.activeElement).toBe(keepButton());
+    });
+
+    it('takes the focus again for the next model', () => {
+      finishLoading(inUse);
+      addModel();
+
+      addModel(further);
+
+      expect(banner()).toBe('acme/newer is added. AI still uses acme/chat-1.');
+      expect(document.activeElement).toBe(keepButton());
+    });
+
+    it('leaves the focus where the reader has moved it, and still says so', () => {
+      finishLoading(inUse);
+      requestModel();
+      const chevron = host.querySelector('app-ai-model-row .chevron') as HTMLElement;
+      chevron.focus();
+
+      answerAdd(added);
+
+      expect(banner()).toBe('acme/new is added. AI still uses acme/chat-1.');
+      expect(document.activeElement).toBe(chevron);
+    });
+
+    it('takes the focus once, not again when the list changes', () => {
+      finishLoading(inUse, third);
+      addModel();
+      keepButton()?.blur();
+
+      change(inUse, { ...third, name: 'Renamed' }, added);
+
+      expect(keepButton()).not.toBeNull();
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it.each([
+      ['a further provider', '.foot button', '.cancel button'],
+      ['an unfinished one', '.choose-model button', '.cancel-picker button'],
+    ])('is over once the reader turns to %s', (_next, opener, cancel) => {
+      finishLoading(inUse, unfinished);
+      addModel();
+
+      press(opener);
+      press(cancel);
+
+      expect(banner()).toBe('');
+      expect(keepButton()).toBeNull();
+      expect(document.activeElement).toBe(statusRow());
     });
 
     it('keeps the model in use on Keep', () => {
@@ -347,7 +407,7 @@ describe('AiSectionComponent', () => {
 
       press('.added .keep button');
 
-      expect(banner()).toBeUndefined();
+      expect(keepButton()).toBeNull();
       expect(ai.activate).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(statusRow());
     });
@@ -360,10 +420,10 @@ describe('AiSectionComponent', () => {
       addModel();
 
       change(...remaining);
-      expect(banner()).toBeUndefined();
+      expect(keepButton()).toBeNull();
 
       change(...remaining.map((config) => ({ ...config, active: config.id === third.id })));
-      expect(banner()).toBeUndefined();
+      expect(keepButton()).toBeNull();
     });
 
     it('does not return when the reader switches back', () => {
@@ -373,7 +433,7 @@ describe('AiSectionComponent', () => {
       change({ ...inUse, active: false }, { ...added, active: true });
       change(inUse, added);
 
-      expect(banner()).toBeUndefined();
+      expect(keepButton()).toBeNull();
     });
 
     it('waits with the switch while a request runs, and stays when it is refused', () => {
@@ -388,10 +448,23 @@ describe('AiSectionComponent', () => {
       ai.busy.set(false);
       ai.failure.set(refusedSwitch(2));
       render();
-      expect(banner()).toBeDefined();
+      expect(keepButton()).not.toBeNull();
       expect(textOf('app-ai-provider-block app-error-banner')).toContain(
         'The provider refused the model.',
       );
+    });
+
+    it('hands the focus the disabled switch button lost to the refused model', () => {
+      finishLoading(inUse);
+      addModel();
+      press('.added .switch button');
+      (document.activeElement as HTMLElement).blur();
+
+      ai.failure.set(refusedSwitch(2));
+      render();
+
+      const radios = host.querySelectorAll('app-ai-model-row input[type=radio]');
+      expect(document.activeElement).toBe(radios[1]);
     });
   });
 
@@ -462,5 +535,54 @@ describe('AiSectionComponent', () => {
       expect(host.querySelector('app-recommendation-debug-log')).toBeNull();
       http.verify();
     });
+  });
+});
+
+describe('AiSectionComponent with the real service', () => {
+  it('goes from "Add another model" to the banner', () => {
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '' },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(AiSectionComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    const answer = (url: string, body: object): void => {
+      http.expectOne(url).flush(body);
+      fixture.detectChanges();
+    };
+    const press = (selector: string): void => {
+      const pressed = host.querySelector(selector) as HTMLElement;
+      pressed.focus();
+      pressed.click();
+      fixture.detectChanges();
+    };
+    const offered: readonly AiModel[] = [offeredModel('acme/new')];
+
+    fixture.detectChanges();
+    answer('/api/me/ai', { configs: [inUse], activeId: 1, defaultMaxBatchSize: 100 });
+    press('.add-model');
+    answer('/api/me/ai/configs/1/models', { models: offered });
+    press('app-ai-provider-block app-searchable-select .trigger');
+    press('app-ai-provider-block [role="option"]');
+    press('.save-model button');
+    const copy = { ...inUse, id: 2, active: false };
+    answer('/api/me/ai/configs/1/duplicate', copy);
+    answer('/api/me/ai/configs/2/name', copy);
+    expect(host.querySelector('.added-text')?.textContent?.trim()).toBe('');
+    answer('/api/me/ai/configs/2/model', added);
+
+    expect(host.querySelector('.added-text')?.textContent?.trim()).toBe(
+      'acme/new is added. AI still uses acme/chat-1.',
+    );
+    expect(host.querySelectorAll('app-ai-model-row')).toHaveLength(2);
+    expect(host.querySelector('app-ai-model-picker')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('.added .keep button'));
+    host.remove();
   });
 });
