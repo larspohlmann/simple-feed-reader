@@ -19,7 +19,8 @@ final class SubscriptionCountsJson
      *   unreadTotals: array{
      *     allItems: int,
      *     tags: list<array{id: int, unreadCount: int}>,
-     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>
+     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>,
+     *     groups: array{tags: int, feeds: int}
      *   }
      * }
      */
@@ -43,7 +44,8 @@ final class SubscriptionCountsJson
      *   unreadTotals: array{
      *     allItems: int,
      *     tags: list<array{id: int, unreadCount: int}>,
-     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>
+     *     networks: list<array{network: string, unreadCount: int, profilesUnreadCount: int}>,
+     *     groups: array{tags: int, feeds: int}
      *   }
      * }
      */
