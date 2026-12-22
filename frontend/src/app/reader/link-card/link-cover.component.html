@@ -1,0 +1,21 @@
+<a appOwnInstanceHref [href]="card().url" target="_blank" rel="noopener noreferrer">
+  @if (card().imageUrl; as imageUrl) {
+    <img
+      appProxiedImage
+      [src]="imageUrl"
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerpolicy="no-referrer"
+      (imageFailed)="imageFailed.emit()"
+    />
+  }
+  <span class="body">
+    <small>{{ card().siteName }}</small>
+    <strong>{{ card().title }}</strong>
+    @if (card().description) {
+      <span class="description">{{ card().description }}</span>
+    }
+  </span>
+</a>
+<app-open-in-reader [card]="card()" opening="alone" />

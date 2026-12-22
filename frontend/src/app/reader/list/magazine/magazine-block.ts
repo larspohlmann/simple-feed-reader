@@ -14,7 +14,7 @@ const TEMPLATE_KINDS = ['hero', 'wide', 'quote', 'split', 'kicker', 'thumb', 'co
 export const SHARE_KINDS = ['thread', 'link', 'media', 'quoting'] as const;
 
 /** Every block kind that can carry a single entry. */
-export const ENTRY_KINDS = [...TEMPLATE_KINDS, 'backdrop', ...SHARE_KINDS] as const;
+export const ENTRY_KINDS = [...TEMPLATE_KINDS, 'backdrop', 'linkCover', ...SHARE_KINDS] as const;
 
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
 export type ShareKind = (typeof SHARE_KINDS)[number];
@@ -39,6 +39,7 @@ export type MagazineBlock =
 export const BLOCK_HEIGHT: Record<Exclude<EntryKind, 'quoting' | 'thread'>, number> = {
   hero: 463,
   backdrop: 457,
+  linkCover: 585,
   link: 463,
   media: 463,
   wide: 321,

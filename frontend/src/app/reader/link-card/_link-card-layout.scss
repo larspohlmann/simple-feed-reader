@@ -49,6 +49,15 @@
   }
 }
 
+@mixin description {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @mixin block-type {
   a > img {
     aspect-ratio: link-card.$image-ratio;
@@ -61,12 +70,8 @@
   }
 
   a > span {
+    @include description;
+
     color: var(--text-secondary);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-normal);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
   }
 }

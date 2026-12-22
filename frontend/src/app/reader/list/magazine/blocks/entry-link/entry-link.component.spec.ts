@@ -51,7 +51,7 @@ const entry = (over: Partial<EntryDto> = {}): EntryDto =>
 const article = (over: Partial<StoryArticleDto> = {}): StoryArticleDto =>
   aStoryArticle({ ...entry(), ...over });
 
-function mount(item: ListItem) {
+function mount(item: ListItem, layout: 'card' | 'cover' = 'card') {
   TestBed.configureTestingModule({
     imports: [EntryLinkComponent, provideTranslocoTesting()],
     providers: [
@@ -67,6 +67,7 @@ function mount(item: ListItem) {
   });
   const fixture = TestBed.createComponent(EntryLinkComponent);
   fixture.componentRef.setInput('entry', leadOf(item));
+  fixture.componentRef.setInput('layout', layout);
   fixture.detectChanges();
   return fixture;
 }
@@ -203,6 +204,68 @@ describe('EntryLinkComponent', () => {
     element.querySelector<HTMLElement>('.title')!.click();
 
     expect(entryActions.open).toHaveBeenCalled();
+  });
+
+  describe('with the link as a cover', () => {
+    it('keeps the whole text of the post above the picture, not on it', () => {
+      const text = 'Worth a read, this one. '.repeat(18).trim();
+      const element = mount(entry({ excerpt: text }), 'cover').nativeElement as HTMLElement;
+
+      const cover = element.querySelector('app-link-cover')!;
+      const title = element.querySelector('.title')!;
+      expect(title.textContent!.trim()).toBe(text);
+      expect(cover.contains(title)).toBe(false);
+      expect(title.compareDocumentPosition(cover)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(element.querySelector('app-link-card')).toBeNull();
+    });
+
+    it('goes back to the card without its picture when the picture fails', () => {
+      const fixture = mount(entry(), 'cover');
+      const element = fixture.nativeElement as HTMLElement;
+      const image = fixture.debugElement.query(By.directive(ProxiedImageDirective));
+
+      image.injector.get(ProxiedImageDirective).imageFailed.emit();
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-link-cover')).toBeNull();
+      expect(element.querySelector('app-link-card strong')!.textContent).toBe('A shared story');
+      expect(element.querySelector('app-link-card img')).toBeNull();
+
+      fixture.componentRef.setInput('entry', entry({ id: 2, linkCards: [card()] }));
+      fixture.detectChanges();
+      expect(element.querySelector('app-link-cover')).not.toBeNull();
+    });
+
+    it('keeps the plain card for a link that does not suit a cover', () => {
+      const element = mount(entry({ linkCards: [card({ title: 'a'.repeat(111) })] }), 'cover')
+        .nativeElement as HTMLElement;
+
+      expect(element.querySelector('app-link-cover')).toBeNull();
+      expect(element.querySelector('app-link-card img')).not.toBeNull();
+    });
+
+    it('waits with the placeholder while the post is still being completed', () => {
+      const element = mount(entry({ linkCards: [], pending: true }), 'cover')
+        .nativeElement as HTMLElement;
+
+      expect(element.querySelector('app-link-card-placeholder')).not.toBeNull();
+      expect(element.querySelector('app-link-cover')).toBeNull();
+    });
+
+    it('opens the shared page, not the post', () => {
+      const testEntry = entry();
+      const element = mount(testEntry, 'cover').nativeElement as HTMLElement;
+      const link = element.querySelector<HTMLAnchorElement>('app-link-cover a')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+
+      link.click();
+      link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      link.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      element.querySelector<HTMLButtonElement>('button.open-in-reader')!.click();
+
+      expect(navigation.openAlone).toHaveBeenCalledWith(testEntry.linkCards[0]);
+      expect(entryActions.open).not.toHaveBeenCalled();
+    });
   });
 
   it('carries the meta row', () => {

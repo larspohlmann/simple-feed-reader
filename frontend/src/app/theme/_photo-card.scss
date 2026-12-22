@@ -1,0 +1,77 @@
+@use 'breakpoints' as bp;
+
+// A picture that fills its card, its text at the foot on an ink scrim (#3148, #3151). The host is the
+// container the shape is read from.
+@mixin host {
+  display: block;
+  container-type: inline-size;
+}
+
+@mixin frame {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 4 / 5;
+
+  /* Not `hidden`: that lets the ratio cap the height and cut a long headline off. */
+  overflow: clip;
+  background: var(--photo-ink);
+
+  @container (width >= #{bp.$container-backdrop-landscape}) {
+    aspect-ratio: 3 / 2;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+    pointer-events: none;
+  }
+}
+
+// Airy has no boxes, so the picture is square and as wide as the rules between blocks.
+@mixin square {
+  border-radius: 0;
+
+  &::after {
+    content: none;
+  }
+}
+
+@mixin picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+
+@mixin body {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -7rem 0 0;
+    z-index: -1;
+    background: linear-gradient(
+      color-mix(in srgb, var(--photo-ink) 0%, transparent) 0,
+      color-mix(in srgb, var(--photo-ink) 7%, transparent) 1.2rem,
+      color-mix(in srgb, var(--photo-ink) 24%, transparent) 2.6rem,
+      color-mix(in srgb, var(--photo-ink) 48%, transparent) 4.2rem,
+      color-mix(in srgb, var(--photo-ink) 69%, transparent) 5.6rem,
+      color-mix(in srgb, var(--photo-ink) 82%, transparent) 7rem,
+      color-mix(in srgb, var(--photo-ink) 97%, transparent) 100%
+    );
+    pointer-events: none;
+  }
+}

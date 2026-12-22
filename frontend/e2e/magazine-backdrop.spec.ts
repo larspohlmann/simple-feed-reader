@@ -3,17 +3,25 @@ import type { MagazineStyle } from '../src/app/core/preferences/magazine-style';
 import type { EntryDto } from '../src/app/reader/models';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
+import { contrastOverBrightest, shootWithout, textAreaOf } from './support/contrast';
+import type { ThemeName } from './support/first-line';
 import { boxOf } from './support/geometry';
+import {
+  BRIGHTNESS_STEPS,
+  DESKTOP,
+  expectGrown,
+  expectPictureLoaded,
+  heightPerWidth,
+  MISSING_PICTURE,
+  PHONE,
+  SHAPES,
+  SMALLEST_PHONE,
+} from './support/picture-card';
 import { stubMagazine, TAGS } from './support/icon-rows';
 import { inlineSvg } from './support/images';
 import { entryWire, subscriptionsJson } from './support/reader';
 
-const PHONE = { width: 390, height: 844 };
-const SMALLEST_PHONE = { width: 320, height: 844 };
-const DESKTOP = { width: 1280, height: 900 };
-
 const WHITE_PICTURE = inlineSvg('#fff', 1200, 800);
-const MISSING_PICTURE = 'https://fixtures.invalid/missing.jpg';
 const LONGEST_HEADLINE =
   'Internationalisation responsibilities notwithstanding, telecommunications infrastructures.';
 
@@ -37,7 +45,7 @@ const entriesWith = (overrides: Partial<EntryDto> = {}): EntryDto[] =>
 
 interface CardView {
   entry?: Partial<EntryDto>;
-  theme?: 'classic' | 'graphite';
+  theme?: ThemeName;
   magazineStyle?: MagazineStyle;
   local?: Record<string, string>;
 }
@@ -61,88 +69,11 @@ async function openBackdrop(page: Page, view: CardView = {}): Promise<Locator> {
   return card;
 }
 
-async function heightPerWidth(card: Locator): Promise<number> {
-  const { width, height } = await boxOf(card);
-  return height / width;
-}
-
-interface Area {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** The part of the body its text and icons fill, clear of the round corners, where the page shows. */
-async function textAreaOf(body: Locator): Promise<Area> {
-  const { x, y, width, height } = await boxOf(body);
-  const padding = await body.evaluate((element) => parseFloat(getComputedStyle(element).padding));
-  return {
-    x: x + padding,
-    y: y + padding,
-    width: width - 2 * padding,
-    height: height - 2 * padding,
-  };
-}
-
-async function shootWithout(page: Page, hidden: string, clip: Area): Promise<string> {
-  const style = `app-entry-backdrop ${hidden} { visibility: hidden !important; }`;
-  const picture = await page.screenshot({ clip, style, animations: 'disabled' });
-  return picture.toString('base64');
-}
-
-function contrastOverBrightest(element: Locator, picture: string): Promise<number> {
-  return element.evaluate(async (node, encoded) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${encoded}`;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext('2d', { willReadFrequently: true })!;
-    context.drawImage(image, 0, 0);
-
-    const luminance = ([red, green, blue]: number[]): number => {
-      const [linearRed, linearGreen, linearBlue] = [red, green, blue].map((channel) => {
-        const share = channel / 255;
-        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * linearRed + 0.7152 * linearGreen + 0.0722 * linearBlue;
-    };
-
-    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-    let brightest = [0, 0, 0];
-    let behind = 0;
-    for (let offset = 0; offset < data.length; offset += 4) {
-      const pixel = [data[offset], data[offset + 1], data[offset + 2]];
-      const light = luminance(pixel);
-      if (light > behind) {
-        brightest = pixel;
-        behind = light;
-      }
-    }
-
-    context.fillStyle = `rgb(${brightest.join(' ')})`;
-    context.fillRect(0, 0, 1, 1);
-    context.fillStyle = getComputedStyle(node).color;
-    context.fillRect(0, 0, 1, 1);
-    const text = luminance([...context.getImageData(0, 0, 1, 1).data]);
-    return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
-  }, picture);
-}
-
 test.describe('over a pure white picture', () => {
   test.use({ viewport: PHONE });
 
-  const STEPS = [
-    { mode: 'light', step: '0' },
-    { mode: 'light', step: '-6' },
-    { mode: 'dark', step: '0' },
-    { mode: 'dark', step: '-3' },
-  ];
-
   for (const theme of ['classic', 'graphite'] as const) {
-    for (const { mode, step } of STEPS) {
+    for (const { mode, step } of BRIGHTNESS_STEPS) {
       test(`${theme} keeps the text readable in ${mode} at brightness ${step}`, async ({
         page,
       }) => {
@@ -159,15 +90,11 @@ test.describe('over a pure white picture', () => {
         const readTick = card.getByRole('button', { name: 'Toggle read' });
         await expect(readTick).toHaveAttribute('aria-pressed', 'true');
 
-        await expect
-          .poll(() =>
-            card.locator('.img').evaluate((image: HTMLImageElement) => image.naturalWidth),
-          )
-          .toBe(1200);
+        await expectPictureLoaded(card.locator('.img'), 1200);
 
         const scrim = await shootWithout(
           page,
-          '.body > *',
+          'app-entry-backdrop .body > *',
           await textAreaOf(card.locator('.body')),
         );
         const title = await contrastOverBrightest(card.locator('.title'), scrim);
@@ -179,8 +106,16 @@ test.describe('over a pure white picture', () => {
 
         const label = card.locator('.pill .name');
         const glyph = card.locator('.pill app-tag-glyph app-icon');
-        const behindLabel = await shootWithout(page, '.pill > *', await boxOf(label));
-        const behindGlyph = await shootWithout(page, '.pill > *', await boxOf(glyph));
+        const behindLabel = await shootWithout(
+          page,
+          'app-entry-backdrop .pill > *',
+          await boxOf(label),
+        );
+        const behindGlyph = await shootWithout(
+          page,
+          'app-entry-backdrop .pill > *',
+          await boxOf(glyph),
+        );
         const labelContrast = await contrastOverBrightest(label, behindLabel);
         const glyphContrast = await contrastOverBrightest(glyph, behindGlyph);
         expect(labelContrast, 'tag label').toBeGreaterThanOrEqual(4.5);
@@ -190,10 +125,7 @@ test.describe('over a pure white picture', () => {
   }
 });
 
-for (const { viewport, ratio } of [
-  { viewport: PHONE, ratio: 1.25 },
-  { viewport: DESKTOP, ratio: 0.667 },
-]) {
+for (const { viewport, ratio } of SHAPES) {
   test(`is ${ratio} times as tall as wide at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const card = await openBackdrop(page);
@@ -210,11 +142,7 @@ test('grows with a long headline in the largest text instead of clipping it', as
     local: { 'sfr.textSize': '150' },
   });
 
-  const cardBox = await boxOf(card);
-  const bodyBox = await boxOf(card.locator('.body'));
-  expect(bodyBox.y).toBeGreaterThanOrEqual(cardBox.y);
-  expect(bodyBox.y + bodyBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height);
-  expect(cardBox.height).toBeGreaterThan(1.25 * cardBox.width);
+  await expectGrown(card);
 });
 
 test('shrinks to its text when the picture fails to load', async ({ page }) => {
@@ -235,7 +163,7 @@ test('keeps the round corners of a card in the boxed magazine', async ({ page })
   expect(parseFloat(radius)).toBeGreaterThan(0);
 });
 
-for (const viewport of [PHONE, { width: 1280, height: 900 }]) {
+for (const viewport of [PHONE, DESKTOP]) {
   test(`is square and as wide as the rules in the airy magazine at ${viewport.width}px`, async ({
     page,
   }) => {

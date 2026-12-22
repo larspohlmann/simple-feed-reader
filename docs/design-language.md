@@ -409,7 +409,7 @@ any one component's stylesheet.
 
 `--media-scrim` / `--on-media-scrim` (`theme/tokens.scss`) are the background and text colour of a label laid over a picture, whose colours are the picture's, not the theme's: the Short badge and the reader's play glyph.
 
-`--photo-ink` / `--on-photo-ink` are the ink and the text colour of a magazine card whose picture fills it (Backdrop, §5). The ink is near-black, one tone per theme. Dimming steps scale `--on-photo-ink` half as fast as `--on-media-scrim`, because the text has to keep 4.5:1 over a pure white picture at every step (`e2e/magazine-backdrop.spec.ts`). `--on-photo-accent` and `--on-photo-focus-ring` are its accent tint and focus ring; the ring is `none` on a coarse pointer too.
+`--photo-ink` / `--on-photo-ink` are the ink and the text colour of a magazine card whose picture fills it (Backdrop and Link cover, §5). The ink is near-black, one tone per theme. Dimming steps scale `--on-photo-ink` half as fast as `--on-media-scrim`, because the text has to keep 4.5:1 over a pure white picture at every step (`e2e/magazine-backdrop.spec.ts`). `--on-photo-accent` and `--on-photo-focus-ring` are its accent tint and focus ring; the ring is `none` on a coarse pointer too.
 
 `--lightbox-scrim` (`rgb(0 0 0 / 92%)`) is the image lightbox's backdrop: near-black in every theme, with the page faintly visible behind it.
 
@@ -2702,7 +2702,7 @@ styles too" — it fails the whole run with a `CssSyntaxError` per file. The
 ## 5. Magazine blocks
 
 The reader's magazine list (`frontend/src/app/reader/list/magazine/`) plans entries
-onto twelve single-entry block types and a source digest, introduced by #148 to replace a layout that had
+onto thirteen single-entry block types and a source digest, introduced by #148 to replace a layout that had
 collapsed to two-thirds compact rows. `magazine-block.ts`'s `BLOCK_HEIGHT`
 holds the measured height each contributes to the planner's per-page budget;
 `magazine-slot-fit.ts`'s `fits()` decides whether a given entry may fill a
@@ -2713,6 +2713,7 @@ relative units for the budget, not a layout guarantee.
 |---|---|---|---|
 | **Hero** | 463px | full-width, adaptive `aspect-ratio` from the persisted dimensions (fallback 16/9) | image ≥ 500px wide, or width unknown but `imageUrl` is persisted, and the cover is not portrait |
 | **Backdrop** (#3148) | 457px | fills the card, cropped, with the source line, headline, tags and actions over it on a `--photo-ink` scrim as tall as the text plus a 7rem fade; no summary. 4:5, and 3:2 from a 480px column; a long headline makes it taller. Boxed keeps the card's corners and a hairline rim; airy draws the picture square, as wide as the rules between blocks, with no rule above or below it. A failed picture leaves the text on plain ink | dealt, never planned (below): an entry whose picture is known to be ≥ 800px wide, not portrait and at most 2:1, with a headline of 1–90 characters; no post, share, community post, Short, story, thread or "Also in" line (`fillsBackdrop`) |
+| **Link cover** (#3151) | 585px | a link share whose card is `<app-link-cover>`: the shared page's picture fills the card, its site, headline and two-line description over it, in the Backdrop's shape, ink and scrim (`theme/_photo-card.scss`). The post's whole text stays above the card, tags and actions below it. Boxed rounds the card, airy draws it square. A failed picture brings back the plain link card | dealt, never planned (below): any link block but a Trending story. A card without a picture, or with a headline outside 1–110 characters, stays plain in its place (`suitsLinkCover`): the card arrives after the row, and a plan that read it would reshuffle. The API gives no size for the picture, so a small one can look soft |
 | **Link** (#1502) | 463px | the shared link's card, under the title and dek; the card states every chrome block shares | a link share (`sharesLink`: `share` is `link`) with its card, or one still being completed — pinned, whatever its slot |
 | **Media** (#1522) | 463px | under the title and dek, with the card states every chrome block shares (a post's text clamps at 6 lines), the shared media uncropped and centred in its card: one item at its own aspect ratio, height-capped by `--media-share-max-h`; 2–4 in a 16:9 grid; a video plays inline through hls.js. A YouTube Short's cover is cropped to the picture's `imageAspectRatio`; its play button loads the allow-listed nocookie player in place, which goes back to the cover when an entry opens, the card scrolls away or the block is destroyed (`media-pause`) | a media share (`sharesMedia`: `share` is `media`) with at least one image or video — pinned like Link, whatever its slot |
 | **Thread** (#1668) | per entry (`threadHeight`) | the root and its replies on `<app-thread-line>`, counted `n/N`; the root keeps what its own share shows (a media or quote share's media through `<app-post-media>`, a quote's `<app-quoted-post layout="block">`, a link share's card or its placeholder), and each reply's media and card sit under that reply | an entry with its author's self-replies folded in (`sharesThread`: `thread` is not empty) — pinned ahead of Link |
@@ -2756,13 +2757,15 @@ family only one that fills a `split`. Wire services ship a miniature with every
 entry, so promoting those would turn the text family's pull-quotes into a wall of
 thumbs.
 
-**Large cards are dealt after the page is laid out** (#3148, `withFeature`). Templates alone gave a mixed list one hero
+**Large cards are dealt after the page is laid out** (#3148, #3151, `withFeature`). Templates alone gave a mixed list one hero
 or backdrop in about 30 blocks, because their one hero slot seldom meets a large picture. So an image-family page gives one entry a
-backdrop when the last one is 6–7 blocks back, or else a hero when the last large card is 4–5 back. A page that already has a hero gets no
-second large card; its hero can become the backdrop. An added card keeps clear of every hero, backdrop and share beside
-it, never takes the last slot, and may raise its page to `FEATURED_PAGE_HEIGHT_CAP` (1500) where other pages stop at 1100.
-It depends only on the page and the blocks before it, so the plan holds as more entries load. The backdrop is in no
-template and not on the demotion ladder.
+backdrop or a link cover when the last of either is 4–5 blocks back, or else a hero when the last large card is 3–4 back. A page
+that already has a hero gets no second large card; its hero can become the backdrop. An added card keeps clear of every hero,
+backdrop and share beside it, never takes the last slot, and may raise its page to `FEATURED_PAGE_HEIGHT_CAP` (1500) where other
+pages stop at 1100. A link cover takes the place of a link the page already shows, so it only keeps clear of other large cards and
+the cap does not hold it back. A text-family page deals link covers and nothing else (`withLinkCover`).
+It depends only on the page and the blocks before it, so the plan holds as more entries load. Neither card is in a
+template or on the demotion ladder.
 `fillsBackdrop` reads no field of `ENTRY_STATE_KEYS`: those arrive after the row, and the card would change shape
 under the reader.
 
