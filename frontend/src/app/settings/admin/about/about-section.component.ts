@@ -5,6 +5,8 @@ import { ReleaseVersion, VersionService } from '../../../core/version.service';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { formatLongDate } from '../../../reader/format';
 import { DEVELOPMENT_VERSION, buildVersion } from '../../../../environments/version';
+import { AppUpdates } from '../../../offline/app-updates.service';
+import { ButtonComponent } from '../../../shared/button/button.component';
 import { SettingsGroupComponent } from '../../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../../shared/settings/stack/settings-stack.component';
@@ -21,6 +23,7 @@ interface VersionRow {
 @Component({
   selector: 'app-about-section',
   imports: [
+    ButtonComponent,
     SettingsGroupComponent,
     SettingsRowComponent,
     SettingsStackComponent,
@@ -37,6 +40,7 @@ interface VersionRow {
 export class AboutSectionComponent {
   private readonly versions = inject(VersionService);
   private readonly language = inject(LanguageService);
+  private readonly appUpdates = inject(AppUpdates);
 
   readonly author = 'Lars Pohlmann';
   readonly copyrightYear = new Date().getFullYear();
@@ -69,6 +73,14 @@ export class AboutSectionComponent {
 
     return bothAreReleases && api.version !== buildVersion.version;
   });
+
+  constructor() {
+    this.versions.load();
+  }
+
+  loadNewVersion(): void {
+    void this.appUpdates.reloadOntoFreshFrontend();
+  }
 
   /** Empty for a development build, which has no build date to show. */
   buildDate(iso: string): string {

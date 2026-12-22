@@ -189,14 +189,106 @@ describe('BackupSectionComponent', () => {
     await flushPromises();
   });
 
+  describe('when the page is left and opened again', () => {
+    const startUrl = 'https://api.test/api/account/restore/start?confirm=REPLACE';
+    const partUrl = 'https://api.test/api/account/restore/entries';
+
+    async function startRestore(fixture: ReturnType<typeof mount>): Promise<void> {
+      await chooseFile(fixture, fakeArchive({ entryPartCount: 1 }));
+      ctrl.expectOne('https://api.test/api/account/restore/preview').flush(previewResponse);
+      await flushPromises();
+      fixture.componentInstance.typed.set('REPLACE');
+      fixture.componentInstance.restore();
+      await flushPromises();
+    }
+
+    function reopen(fixture: ReturnType<typeof mount>): ReturnType<typeof mount> {
+      fixture.destroy();
+      const reopened = TestBed.createComponent(BackupSectionComponent);
+      reopened.detectChanges();
+      return reopened;
+    }
+
+    function pageText(fixture: ReturnType<typeof mount>): string {
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('shows the running restore and refuses a second one', async () => {
+      const first = mount();
+      await startRestore(first);
+      const reopened = reopen(first);
+
+      const element = reopened.nativeElement as HTMLElement;
+      expect(element.querySelector('[role="progressbar"]')).not.toBeNull();
+      expect(pageText(reopened)).toContain('Part 0 of 2');
+
+      expect(element.querySelector('app-file-drop')).toBeNull();
+      reopened.componentInstance.onFile(new File(['zip'], 'again.zip'));
+      await flushPromises();
+      ctrl.expectNone('https://api.test/api/account/restore/preview');
+
+      ctrl.expectOne(startUrl).flush(zeroLoaded);
+      await flushPromises();
+      ctrl.expectOne(partUrl).flush(zeroLoaded);
+      await flushPromises();
+      reopened.detectChanges();
+
+      expect(pageText(reopened)).toContain('Restore complete');
+      expect(element.querySelector('[role="progressbar"]')).toBeNull();
+      expect(refreshRun).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers Continue for a restore that stopped while the page was closed', async () => {
+      const first = mount();
+      await startRestore(first);
+      first.destroy();
+      ctrl.expectOne(startUrl).flush(zeroLoaded);
+      await flushPromises();
+      ctrl
+        .expectOne(partUrl)
+        .flush(
+          { type: 'about:blank', title: 'Unprocessable', status: 422 },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      await flushPromises();
+
+      const reopened = reopen(first);
+      expect(pageText(reopened)).toContain('Continue');
+      expect(pageText(reopened)).toContain('Run the restore again with the same file');
+
+      reopened.componentInstance.continueRestore();
+      await flushPromises();
+      ctrl.expectOne(partUrl).flush(zeroLoaded);
+      await flushPromises();
+      reopened.detectChanges();
+      expect(pageText(reopened)).toContain('Restore complete');
+    });
+
+    it('cancels a preview upload that has not finished', async () => {
+      const first = mount();
+      const { archive } = await chooseFile(first);
+      const preview = ctrl.expectOne('https://api.test/api/account/restore/preview');
+
+      reopen(first);
+      await flushPromises();
+
+      expect(preview.cancelled).toBe(true);
+      expect(archive.close).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('clears restoring and surfaces an error when the run throws unexpectedly', async () => {
-    const archive = fakeArchive({ entryPartCount: 1 });
+    const archive = fakeArchive();
+    Object.defineProperty(archive, 'entryPartCount', {
+      get: () => {
+        throw new Error('boom');
+      },
+    });
     const fixture = mount();
     await chooseFile(fixture, archive);
     ctrl.expectOne('https://api.test/api/account/restore/preview').flush(previewResponse);
     await flushPromises();
 
-    jest.spyOn(TestBed.inject(BackupRestoreRun), 'run').mockRejectedValue(new Error('boom'));
     const component = fixture.componentInstance;
     component.typed.set('REPLACE');
     component.restore();

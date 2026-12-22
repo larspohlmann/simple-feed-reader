@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import { Problem, REQUEST_TOO_LARGE, parseProblemAsync } from '../../core/problem';
@@ -7,17 +8,18 @@ import { filenameFromContentDisposition, saveAs } from '../../core/download/save
 import { downloadOpmlExport } from '../import/opml-export';
 import { LanguageService } from '../../core/i18n/language.service';
 import { formatLongDate } from '../../reader/format';
-import { RestoreCounts, RestorePreview, RestoreResult } from '../settings.models';
+import { RestorePreview, RestoreResult } from '../settings.models';
 import { SettingsApi } from '../settings-api';
 import { RefreshService } from '../../reader/state/refresh.service';
 import { SubscriptionReload } from '../../reader/feeds/manage/subscription-reload.service';
 import { BackupArchive, isOldFormatBackup, openBackupArchive } from './backup-archive';
 import { CLIENT_CHECK_FAILED, clientCheckFailed, restoreErrorProblem } from './backup-problem';
+import { BackupRestorePill } from './backup-restore-pill';
 import { BackupRestoreRun, RestoreRunOutcome } from './backup-restore-run';
+import { RestoreProgressComponent } from './restore-progress.component';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { FileDropComponent } from '../../shared/file-drop/file-drop.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
-import { ProgressHairlineComponent } from '../../shared/progress-hairline/progress-hairline.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 
 const CONFIRM_PHRASE = 'REPLACE';
@@ -33,7 +35,7 @@ const FALLBACK_BACKUP_FILENAME = 'account-backup.zip';
     ButtonComponent,
     ErrorBannerComponent,
     FileDropComponent,
-    ProgressHairlineComponent,
+    RestoreProgressComponent,
     SettingsGroupComponent,
     TranslocoPipe,
   ],
@@ -47,6 +49,8 @@ export class BackupSectionComponent {
   private readonly language = inject(LanguageService);
   private readonly transloco = inject(TranslocoService);
   private readonly restoreRun = inject(BackupRestoreRun);
+  private readonly restorePill = inject(BackupRestorePill);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly exporting = signal(false);
   readonly exportError = signal<Problem | null>(null);
@@ -58,16 +62,18 @@ export class BackupSectionComponent {
   readonly previewing = signal(false);
   readonly preview = signal<RestorePreview | null>(null);
   readonly typed = signal('');
-  readonly restoring = signal(false);
-  readonly result = signal<RestoreResult | null>(null);
-  readonly error = signal<Problem | null>(null);
-  /** Set once a restore fails AFTER the wipe -- the rows are already gone, so
-   *  the recovery banner stays up through a retry, and is cleared only once a
-   *  run completes. A refusal that cost the account nothing must never set
-   *  this: a false "may be half-wiped" alarm is the worst this feature raises. */
-  readonly failedOnce = signal(false);
+  private readonly fileError = signal<Problem | null>(null);
 
-  readonly progress = this.restoreRun.progress;
+  readonly restoring = this.restoreRun.running;
+  readonly failedOnce = this.restoreRun.failedAfterWipe;
+  readonly result = computed<RestoreResult | null>(() => {
+    const outcome = this.restoreRun.outcome();
+    return outcome?.kind === 'completed' ? { loaded: outcome.loaded } : null;
+  });
+  readonly error = computed<Problem | null>(() => {
+    const outcome = this.restoreRun.outcome();
+    return outcome?.kind === 'stopped' ? outcome.problem : this.fileError();
+  });
   readonly canContinue = this.restoreRun.canContinue;
 
   /** The archive `onFile()` verified and previewed -- `restore()` reads the
@@ -89,6 +95,21 @@ export class BackupSectionComponent {
   readonly exportErrorMessage = computed(() => this.messageFor(this.exportError()));
   readonly safetyNetErrorMessage = computed(() => this.messageFor(this.safetyNetError()));
   readonly errorMessage = computed(() => this.messageFor(this.error()));
+
+  constructor() {
+    this.restorePill.unfollow();
+    this.destroyRef.onDestroy(() => this.leave());
+  }
+
+  private leave(): void {
+    this.openGeneration++;
+    if (this.restoring()) {
+      this.restorePill.follow();
+      return;
+    }
+    if (!this.canContinue()) this.restoreRun.reset();
+    this.releaseArchive();
+  }
 
   /** A body the web server refused as oversized never reaches the app, so it
    *  carries no translated detail of its own -- and it is the one failure here
@@ -146,12 +167,11 @@ export class BackupSectionComponent {
     this.releaseArchive();
     const generation = ++this.openGeneration;
     this.file.set(file);
-    this.result.set(null);
-    this.error.set(null);
+    this.fileError.set(null);
     this.preview.set(null);
 
     if (isOldFormatBackup(file.name)) {
-      this.error.set(clientCheckFailed('settings.backup.oldFormat'));
+      this.fileError.set(clientCheckFailed('settings.backup.oldFormat'));
       return;
     }
 
@@ -168,7 +188,9 @@ export class BackupSectionComponent {
       }
       this.archive = archive;
       const preview = await firstValueFrom(
-        this.api.previewAccountRestore(await archive.foundation()),
+        this.api
+          .previewAccountRestore(await archive.foundation())
+          .pipe(takeUntilDestroyed(this.destroyRef)),
       );
       if (generation !== this.openGeneration) return;
       this.previewing.set(false);
@@ -178,7 +200,7 @@ export class BackupSectionComponent {
       this.releaseArchive();
       this.previewing.set(false);
       this.preview.set(null);
-      this.error.set(restoreErrorProblem(error));
+      this.fileError.set(restoreErrorProblem(error));
     }
   }
 
@@ -190,46 +212,21 @@ export class BackupSectionComponent {
   restore(): void {
     const archive = this.archive;
     if (!archive || !this.canRestore()) return;
-    this.restoring.set(true);
-    this.error.set(null);
-    void this.drive(() => this.restoreRun.run(archive));
+    void this.finishOnCompletion(this.restoreRun.run(archive));
   }
 
   continueRestore(): void {
-    this.restoring.set(true);
-    this.error.set(null);
-    void this.drive(() => this.restoreRun.continue());
+    void this.finishOnCompletion(this.restoreRun.continue());
   }
 
-  private async drive(action: () => Promise<RestoreRunOutcome>): Promise<void> {
-    try {
-      const outcome = await action();
-      if (outcome.kind === 'completed') {
-        this.onRestoreCompleted(outcome.loaded);
-        return;
-      }
-      this.error.set(outcome.problem);
-      if (outcome.wiped) {
-        this.failedOnce.set(true);
-      }
-    } catch {
-      // The run catches every expected failure and returns an outcome, so a
-      // throw here is a bug: surface it rather than strand the UI mid-restore.
-      this.error.set(clientCheckFailed('settings.backup.unexpectedError'));
-    } finally {
-      this.restoring.set(false);
-    }
-  }
-
-  private onRestoreCompleted(loaded: RestoreCounts): void {
+  /** Runs to its end even when this page is gone: the subscriptions still have to reload. */
+  private async finishOnCompletion(run: Promise<RestoreRunOutcome>): Promise<void> {
+    const outcome = await run;
+    if (outcome.kind !== 'completed') return;
     this.file.set(null);
     this.typed.set('');
     this.preview.set(null);
-    this.error.set(null);
-    this.failedOnce.set(false);
-    this.restoreRun.reset();
     this.releaseArchive();
-    this.result.set({ loaded });
     this.subscriptionReload.afterImport();
     this.refresh.run(() => this.subscriptionReload.afterImport(), { kind: 'neverFetched' });
   }
