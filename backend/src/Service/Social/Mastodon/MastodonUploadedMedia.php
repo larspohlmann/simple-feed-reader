@@ -86,7 +86,7 @@ final readonly class MastodonUploadedMedia
         $outcome = $this->wait->awaitResult(
             fn (): true|SocialMediaRefusedException|SocialNetworkUnreachableException|null
                 => $this->findOutcome($account, $id),
-            'Mastodon is still processing the video. Try again shortly.',
+            'Mastodon is still processing the file. Try again shortly.',
         );
         if (true !== $outcome) {
             $this->forget($account, $uploadKey);

@@ -199,7 +199,7 @@ final class MastodonVideoUploadsTest extends TestCase
             $uploads->ensureUploaded(self::account(), $video);
             self::fail('The video must still be processing.');
         } catch (MediaStillProcessingException $exception) {
-            self::assertSame('Mastodon is still processing the video. Try again shortly.', $exception->getMessage());
+            self::assertSame('Mastodon is still processing the file. Try again shortly.', $exception->getMessage());
         }
 
         self::assertSame('v1', $uploads->ensureUploaded(self::account(), $video));
