@@ -7,8 +7,8 @@ import { SavedSearchDto } from '../../models';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 import { unreadFirstRows } from './unread-first-rows';
 
-/** The sidebar's "Saved searches" group. Always rendered, so its frozen order
- *  and expanded state survive the list emptying and refilling. */
+/** The sidebar's "Saved searches" group. Always rendered, so its expanded
+ *  state survives the list emptying and refilling. */
 @Component({
   selector: 'app-sidebar-saved-searches',
   imports: [RouterLink, TranslocoPipe, IconComponent, SidebarShowMoreComponent],
@@ -36,7 +36,7 @@ export class SidebarSavedSearchesComponent {
   private readonly newestFirst = computed(() =>
     [...this.savedSearches()].sort((left, right) => right.id - left.id),
   );
-  private readonly unreadFirst = unreadFirstRows(this.newestFirst);
+  private readonly unreadFirst = computed(() => unreadFirstRows(this.newestFirst()));
 
   /** Total unread matches across all saved searches, for the collapsed badge. */
   readonly savedSearchesUnread = computed(() =>
@@ -45,7 +45,7 @@ export class SidebarSavedSearchesComponent {
 
   /** "Show more" is in memory only and closes when the section re-opens (#876). */
   protected readonly savedSearchList = cappedRows({
-    rows: this.unreadFirst.ordered,
+    rows: this.unreadFirst,
     isPinned: (row) => row.id === this.activeSavedSearchId(),
   });
 
@@ -53,7 +53,6 @@ export class SidebarSavedSearchesComponent {
     const opening = !this.savedSearchesExpanded();
     this.savedSearchesExpanded.set(opening);
     if (opening) {
-      this.unreadFirst.rankAgain();
       this.savedSearchList.collapse();
     }
   }
