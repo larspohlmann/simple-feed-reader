@@ -135,18 +135,6 @@ describe('SubscriptionReload', () => {
     },
   );
 
-  it.each<{ switched: ExclusionSurface[]; loads: number[] }>([
-    { switched: [], loads: [1, 1, 0] },
-    { switched: ['forYou'], loads: [0, 1, 0] },
-    { switched: ['yourStream'], loads: [1, 0, 0] },
-  ])('asks the counts a write moved without switching $switched', ({ switched, loads }) => {
-    reload.loadUnswitchedCounts(switched);
-
-    expect(countFeatureLoads(featureCounts)).toEqual(loads);
-    expect(reloadSubscriptions).not.toHaveBeenCalled();
-    expect(reloadIfShowing).not.toHaveBeenCalled();
-  });
-
   it('asks For you and Your stream again after a subscribe or unsubscribe', () => {
     reload.afterMembershipChange();
 

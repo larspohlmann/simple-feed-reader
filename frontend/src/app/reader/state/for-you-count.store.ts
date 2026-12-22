@@ -3,7 +3,6 @@ import { accountSignal, onIdentityChange } from '../../core/auth/session-identit
 import { ReaderApi } from '../reader-api';
 import { StaleGatedLoad } from './stale-gated-load';
 
-/** The For you badge: how many picks are unread. */
 @Injectable({ providedIn: 'root' })
 export class ForYouCountStore {
   private readonly api = inject(ReaderApi);

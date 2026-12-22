@@ -21,7 +21,10 @@ describe('NotificationsApi (#2240)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    jest.useRealTimers();
+    http.verify();
+  });
 
   it("asks for a network's first page", () => {
     api.page('bluesky', null).subscribe();
@@ -63,6 +66,5 @@ describe('NotificationsApi (#2240)', () => {
     http.expectOne(url).flush({ networks: [] });
 
     expect(responses).toEqual([{ networks: [] }]);
-    jest.useRealTimers();
   });
 });

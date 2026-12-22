@@ -108,7 +108,6 @@ describe('ManageActions', () => {
 
     expect(countFeatureLoads(featureCounts)).toEqual([1, 1, 0]);
     expect(reloadSubscriptions).toHaveBeenCalledTimes(1);
-    expect(reloadIfShowing).not.toHaveBeenCalledWith('your-stream');
     expect(reloadIfShowing).not.toHaveBeenCalledWith('yourStream');
   });
 

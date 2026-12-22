@@ -64,7 +64,7 @@ export class ManageActions {
       this.subscriptionReload.afterWrite(switched);
       // A retag moves what For you and Your stream count; a new query deletes posts they counted.
       if (isRequeried || isRetagged(subscription, updated)) {
-        this.subscriptionReload.loadUnswitchedCounts(switched);
+        this.subscriptionReload.loadForYouAndYourStream();
       }
       if (isRequeried) this.requeried(subscription);
     });

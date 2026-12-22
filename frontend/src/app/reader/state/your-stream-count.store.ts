@@ -4,7 +4,6 @@ import { ReaderApi } from '../reader-api';
 import { NO_YOUR_STREAM_TALLY, sameYourStreamTally } from '../sidebar-totals';
 import { StaleGatedLoad } from './stale-gated-load';
 
-/** Your stream's sidebar row: whether it shows, and its counts. */
 @Injectable({ providedIn: 'root' })
 export class YourStreamCountStore {
   private readonly api = inject(ReaderApi);
