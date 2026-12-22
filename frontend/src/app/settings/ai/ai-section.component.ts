@@ -297,9 +297,8 @@ export class AiSectionComponent {
   }
 
   offerModels(config: AiConfig): void {
-    const listFailed = this.ai.models().length === 0 && this.rowFailure(config.id) !== null;
-    const listAsked = config.id === this.ai.picking()?.configId && !listFailed;
-    if (config.model || listAsked) return;
+    const listHereOrComing = this.ai.models().length > 0 || this.ai.busy();
+    if (config.model || (listHereOrComing && config.id === this.ai.picking()?.configId)) return;
     this.ai.loadModels(config.id);
   }
 

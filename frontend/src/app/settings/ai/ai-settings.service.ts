@@ -7,7 +7,8 @@ import {
 } from '../../core/ai-availability.service';
 import { API_BASE_URL } from '../../core/api';
 import { SummaryAvailabilityService } from '../../core/summary-availability.service';
-import { AiFailureScope, ScopedAiFailure, aiFailure } from './ai-failure';
+import { AiFailureScope, ScopedAiFailure, aiFailure, isPickerFailure } from './ai-failure';
+import { PendingRequests } from './pending-requests';
 
 /** An LLM writes a list with reasons; a scoring model rates each article. */
 export type ModelKind = 'llm' | 'scoring';
@@ -103,7 +104,8 @@ export class AiSettingsService {
   readonly defaultMaxBatchSize = signal<number | null>(null);
   readonly picking = signal<ModelPicking | null>(null);
   readonly switchingTo = signal<number | null>(null);
-  readonly busy = signal(false);
+  private readonly pending = new PendingRequests();
+  readonly busy = this.pending.any;
   readonly loaded = signal(false);
   readonly failure = signal<ScopedAiFailure | null>(null);
 
@@ -166,6 +168,7 @@ export class AiSettingsService {
 
   stopPicking(): void {
     this.modelListRequest?.unsubscribe();
+    this.forgetPickerFailure();
     this.picking.set(null);
     this.models.set([]);
   }
@@ -173,36 +176,41 @@ export class AiSettingsService {
   chooseModel(id: number, model: string, onChosen?: (config: AiConfig) => void): void {
     this.run({ action: 'row', configId: id }, this.putModel(id, model), (config) => {
       this.upsert(config);
-      this.picking.set(null);
+      this.closePicker('choose', id);
       onChosen?.(config);
     });
   }
 
-  /** Duplicate, clear the copied name, set the model: each answer is kept, so a
-   *  later refusal leaves the list as the server has it. */
+  /** Duplicate, clear the copied name, set the model. The list gets the copy only once the
+   *  chain ends, so a half-made one never shows as an unfinished row. */
   addModel(sourceId: number, model: string, onAdded: (config: AiConfig) => void): void {
-    let scope: AiFailureScope = { action: 'addModel', sourceId };
+    let latestCopy: AiConfig | null = null;
+    const keep = (copy: AiConfig): void => void (latestCopy = copy);
 
     const request = this.postDuplicate(sourceId).pipe(
-      tap((copy) => {
-        this.upsert(copy);
-        scope = { action: 'row', configId: copy.id };
-      }),
+      tap(keep),
       switchMap((copy) =>
         this.putName(copy.id, null).pipe(
-          tap((unnamed) => this.upsert(unnamed)),
+          tap(keep),
           switchMap(() => this.putModel(copy.id, model)),
-          tap({ error: () => this.picking.set(null) }),
         ),
       ),
+      tap({
+        error: () => {
+          if (!latestCopy) return;
+          this.upsert(latestCopy);
+          this.closePicker('add', sourceId);
+        },
+      }),
     );
 
     this.run(
-      () => scope,
+      () =>
+        latestCopy ? { action: 'row', configId: latestCopy.id } : { action: 'addModel', sourceId },
       request,
       (config) => {
         this.upsert(config);
-        this.picking.set(null);
+        this.closePicker('add', sourceId);
         onAdded(config);
       },
     );
@@ -267,7 +275,7 @@ export class AiSettingsService {
       { action: 'row', configId: id },
       this.http
         .put<AiConfig>(`${this.base}/api/me/ai/configs/${id}/active`, {})
-        .pipe(finalize(() => this.switchingTo.set(null))),
+        .pipe(finalize(() => this.switchingTo.update((latest) => (latest === id ? null : latest)))),
       (config) => this.upsert(config),
     );
   }
@@ -297,6 +305,16 @@ export class AiSettingsService {
       ),
       (answer) => this.models.set(answer.models),
     );
+  }
+
+  private closePicker(purpose: ModelPicking['purpose'], configId: number): void {
+    if (this.isPicking(purpose, configId)) this.picking.set(null);
+  }
+
+  private forgetPickerFailure(): void {
+    const scope = this.failure()?.scope;
+    const picking = this.picking();
+    if (scope && picking && isPickerFailure(scope, picking)) this.failure.set(null);
   }
 
   private postDuplicate(id: number): Observable<AiConfig> {
@@ -352,16 +370,17 @@ export class AiSettingsService {
     request: Observable<T>,
     onSuccess: (value: T) => void,
   ): Subscription {
-    this.busy.set(true);
+    // Released before the callbacks, which must not see their own request as busy.
+    const release = this.pending.start();
     this.failure.set(null);
 
-    return request.pipe(tap({ unsubscribe: () => this.busy.set(false) })).subscribe({
+    return request.pipe(finalize(release)).subscribe({
       next: (value) => {
-        this.busy.set(false);
+        release();
         onSuccess(value);
       },
       error: (error: HttpErrorResponse) => {
-        this.busy.set(false);
+        release();
         this.failure.set({
           failure: aiFailure(error),
           scope: typeof scope === 'function' ? scope() : scope,

@@ -1241,26 +1241,30 @@ describe('AiSectionComponent', () => {
       expect(ai.loadModels).toHaveBeenCalledWith(1);
     });
 
-    it('sends no second request for a row whose models are already here', () => {
+    const reopenPickedRow = (models: readonly AiModel[], loading: boolean): void => {
       const fixture = mount();
       ai.picking.set({ purpose: 'choose', configId: 1 });
+      ai.models.set(models);
+      ai.busy.set(loading);
       ai.configs.set([aiConfig({ id: 1 })]);
       fixture.detectChanges();
       details(fixture, 0).dispatchEvent(new Event('toggle'));
+    };
+
+    it('sends no second request for a row whose models are already here', () => {
+      reopenPickedRow([offered('gpt-4o')], false);
 
       expect(ai.loadModels).not.toHaveBeenCalled();
     });
 
-    it('asks again when a row reopens after its list failed', () => {
-      const fixture = mount();
-      ai.picking.set({ purpose: 'choose', configId: 1 });
-      ai.configs.set([aiConfig({ id: 1 })]);
-      ai.failure.set({
-        failure: { kind: 'provider', detail: 'No answer.', fieldErrors: [] },
-        scope: { action: 'row', configId: 1 },
-      });
-      fixture.detectChanges();
-      details(fixture, 0).dispatchEvent(new Event('toggle'));
+    it('sends no second request while the list is loading', () => {
+      reopenPickedRow([], true);
+
+      expect(ai.loadModels).not.toHaveBeenCalled();
+    });
+
+    it('asks again when a row reopens with no list and none on its way', () => {
+      reopenPickedRow([], false);
 
       expect(ai.loadModels).toHaveBeenCalledWith(1);
     });

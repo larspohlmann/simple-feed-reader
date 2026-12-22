@@ -59,6 +59,17 @@ export interface ScopedAiFailure {
   readonly scope: AiFailureScope;
 }
 
+export function isPickerFailure(
+  scope: AiFailureScope,
+  picking: { readonly purpose: 'choose' | 'add'; readonly configId: number },
+): boolean {
+  if (picking.purpose === 'add') {
+    return scope.action === 'addModel' && scope.sourceId === picking.configId;
+  }
+
+  return scope.action === 'row' && scope.configId === picking.configId;
+}
+
 export function aiFailure(error: HttpErrorResponse): AiFailure {
   const problem = parseProblem(error);
   const detail = problem.detail ?? null;
