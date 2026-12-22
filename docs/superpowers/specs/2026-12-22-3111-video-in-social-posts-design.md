@@ -23,6 +23,7 @@ install with a background worker takes what the network takes.
 - Captions, on either network (Mastodon has none; Bluesky takes `text/vtt`).
 - Lemmy, link posts, and Mastodon quotes with video: refused as images are today.
 - Transcoding, compressing or trimming; ffmpeg.
+- Removing metadata, the recording location included (V7).
 - A video from a pasted address. Files only: picker, drop, pasted file.
 - Scheduled posts, and moving image or GIF posts to the worker.
 
@@ -38,7 +39,7 @@ install with a background worker takes what the network takes.
 | V4 | With a worker, a video of up to 60 MB is still posted in the request: it never waits behind an AI run. Only larger ones go to the worker. | Call |
 | V5 | One upload protocol for every size: chunks to our server. | Call |
 | V6 | A queued post that has not gone out after 2 hours fails and says so; it never surprises its author the next day. | Call |
-| V7 | The location in a phone video's metadata is blanked, as images already lose theirs. | Call |
+| V7 | A video goes out as it is, its metadata included. Blanking the location was built and dropped: too much code to maintain. | User |
 | V8 | The browser reads width, height, length and the preview frame; the server trusts none of them beyond a sanity check. | Call |
 | V9 | A video is the only attachment, on both networks. | Issue |
 | V10 | A video the worker sends shows on the admin's Background tasks page, and to its author like the progress of a recommendation run. | User |
@@ -80,12 +81,9 @@ Bearer auth, JSON or raw bytes, no multipart, so an iOS client can use it.
   1 GB free, is refused with its own problem type. Starting an upload counts against
   `social_media_upload`; chunks do not.
 
-### Location metadata (V7)
+### Metadata (V7)
 
-At finish, an mp4 or mov has its location values overwritten in place with blanks of the same length: the
-`©xyz` entry under `moov/udta`, and `com.apple.quicktime.location.*` under `moov/meta`. Sizes and offsets stay
-as they are, so nothing is rewritten. A file whose boxes cannot be followed is refused as unreadable rather
-than posted unblanked. Mastodon drops all metadata itself; Bluesky is not known to.
+Nothing is changed in the file, so a location a phone stored in it reaches Bluesky. Mastodon drops all metadata itself.
 
 ### Limits the composer sees
 
@@ -205,13 +203,12 @@ As for a recommendation run, for every user, admin or not:
 
 ## Error handling
 
-New problem types: video too large for this install, storage full, unreadable video, upload incomplete.
+New problem types: video too large for this install, storage full, upload incomplete.
 Everything else maps to the types #2475 introduced, reworded where they say "image" or "GIF".
 
 ## Testing
 
 - Chunk protocol: out of order, repeated, wrong length, missing at finish, someone else's id.
-- Location blanking on real mp4 and mov fixtures: the value is gone, file size and media data are unchanged.
 - Memory: staging and sending a file larger than the test's memory headroom does not raise the peak by its size.
 - The limit with a fresh, a stale and no heartbeat.
 - Job steps: resume after an interrupted upload, expiry after 2 hours, no second post after a retry, cancel in each state,
@@ -226,7 +223,7 @@ Everything else maps to the types #2475 introduced, reworded where they say "ima
 
 One plan, two PRs, each shippable:
 
-1. **Video up to 60 MB:** chunked upload, location blanking, limits, both networks in the request, composer.
+1. **Video up to 60 MB:** chunked upload, limits, both networks in the request, composer.
    Every install caps at 60 MB.
 2. **Large videos by the worker:** the scheduled task, jobs, endpoints, the progress display, the Background tasks row, the full limits.
 

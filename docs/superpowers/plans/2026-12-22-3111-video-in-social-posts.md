@@ -46,46 +46,17 @@
 
 # PR 1 — video up to 60 MB
 
-### Task 1: Recognise a video and blank its location
+### Task 1: Recognise a video
 
 **Files:**
-- Create: `backend/src/Service/Social/Media/Support/VideoMagicBytes.php`, `backend/src/Service/Social/Media/VideoLocationBlanking.php`, `backend/src/Service/Social/Media/Support/Mp4Boxes.php`, `backend/src/Service/Social/Media/Model/Mp4BoxModel.php`, `backend/src/Service/Social/Media/Exception/VideoUnreadableException.php`
-- Test: `backend/tests/Service/Social/Media/Support/VideoMagicBytesTest.php`, `backend/tests/Service/Social/Media/VideoLocationBlankingTest.php`, `backend/tests/Support/Mp4Files.php` (builds box trees), `backend/tests/fixtures/social/video-with-location.mp4` and `.mov` (a second of video each, made once with a local ffmpeg; under 50 KB)
+- Create: `backend/src/Service/Social/Media/Support/VideoMagicBytes.php`
+- Test: `backend/tests/Service/Social/Media/Support/VideoMagicBytesTest.php`
 
-**Interfaces — produces:**
-- `VideoMagicBytes::detectType(string $firstBytes): ?string` — needs the first 64 bytes. `ftyp` brand `qt  ` is quicktime; image and audio brands (`heic`, `heix`, `mif1`, `msf1`, `avif`, `avis`, `M4A `, `M4B `) are null; any other `ftyp` is mp4; EBML `1A45DFA3` with DocType `webm` is webm.
-- `Mp4BoxModel(string $type, int $contentOffset, int $contentLength)`
-- `Mp4Boxes::readBoxes(mixed $file, int $offset, int $length): list<Mp4BoxModel>` — seeks over contents; understands 64-bit sizes and size 0 (to the end); throws `VideoUnreadableException` when a size is below its header or past the parent.
-- `VideoLocationBlanking::blankLocation(string $path, string $mimeType): void` — webm: nothing to do. Overwrites with spaces, same length: the text of every `©xyz` under `moov/udta` (after its 2-byte length and 2-byte language), and the `data` payload (after its 8-byte type and locale) of each `ilst` entry whose `keys` name starts with `com.apple.quicktime.location.`, in `moov/meta` and `moov/trak/meta`. `meta` is a full box in mp4 (4 extra bytes) and a plain one in mov; tell them apart by whether `hdlr` follows at once.
+**Interfaces — produces:** `VideoMagicBytes::detectType(string $firstBytes): ?string` — needs the first 64 bytes. `ftyp` brand `qt  ` is quicktime; image and audio brands (`heic`, `heix`, `heim`, `heis`, `hevc`, `hevx`, `mif1`, `msf1`, `avif`, `avis`, `crx `, `M4A `, `M4B `, `M4P `) are null; any other `ftyp` is mp4; EBML `1A45DFA3` with DocType `webm` is webm.
 
-- [ ] **Step 1: Write the failing tests**
-
-```php
-#[DataProvider('files')]
-public function testTheTypeComesFromTheFirstBytes(string $firstBytes, ?string $type): void
-// 'ftypisom' → video/mp4; 'ftypqt  ' → video/quicktime; EBML + 'webm' → video/webm; EBML + 'matroska' → null
-// 'ftypheic', 'ftypavif', 'ftypM4A ' → null; PNG header → null; '' → null
-
-#[DataProvider('realFiles')] // the mp4 and mov fixtures
-public function testTheLocationIsGoneAndNothingElseMoved(string $fixture): void
-// before: the bytes contain '+52.5200+013.4050/'
-// after:  they do not; filesize is unchanged; the mdat content's sha256 is unchanged
-
-public function testAppleKeysAreBlankedAndOtherKeysStay(): void
-// keys location.ISO6709 and location.accuracy.horizontal → spaces; com.apple.quicktime.make still 'Apple'
-
-public function testMetadataAfterA64BitMediaBoxIsFound(): void      // ftyp, mdat with a 64-bit size, moov
-public function testAFileWithoutLocationIsLeftByteForByte(): void
-public function testABoxThatEndsPastItsParentIsUnreadable(): void    // VideoUnreadableException
-public function testAFileWithoutAMovieBoxIsUnreadable(): void
-public function testMediaDataIsNeverRead(): void
-// a sparse 200 MB mdat: memory_get_peak_usage() grows by less than 2 MB
-```
-
-- [ ] **Step 2: Run them and see them fail** — `php bin/phpunit tests/Service/Social/Media` → errors "Class … not found".
-- [ ] **Step 3: Implement the four classes** as declared above.
-- [ ] **Step 4: Run the tests, `composer cs` and `composer stan` on the new files** — all pass.
-- [ ] **Step 5: Commit** — `feat(#3111): recognise videos and blank their location`
+- [x] Built in b487e739f together with the location blanking, which Lars dropped afterwards (spec V7).
+- [ ] **Step 1: Remove the location blanking** and extend the brand list, with a test case per brand.
+- [ ] **Step 2: Commit** — `refactor(#3111): leave a video's metadata as it is`
 
 ### Task 2: Chunked upload to our disk
 
@@ -106,7 +77,7 @@ public function testMediaDataIsNeverRead(): void
   - `VideoUploads::startUpload(User $user, VideoFactsModel $facts): VideoUploadModel`, `saveChunk(User $user, string $id, int $number, mixed $body): void` (`$body` is a stream), `finishUpload(User $user, string $id): StagedVideoModel`, `removeUpload(User $user, string $id): void`, `findVideo(int $ownerId, string $id): ?StagedVideoModel`, `keepForAnotherDay(int $ownerId, string $id): void`, `pruneExpired(): int`
   - `StartVideoUploadRequest`: `sizeBytes`, `mimeType`, `?width`, `?height`, `?durationMs`. A declared type outside the three is refused at once (`social_media_unsupported`); at finish only the bytes count.
   - Routes under `/api/social/media/uploads`, `{id}` limited to a UUID: `POST ''`, `PUT /{id}/chunks/{number}`, `POST /{id}/finish`, `DELETE /{id}`; all `ListCacheWriteEffect::None`.
-  - Problem types: `social_video_too_large` 413, `social_video_storage_full` 507, `social_video_unreadable` 422, `social_video_upload_incomplete` 409. A wrong type at finish is `social_media_unsupported`; an unknown, expired or foreign id is `staged_media_not_found`.
+  - Problem types: `social_video_too_large` 413, `social_video_storage_full` 507, `social_video_upload_incomplete` 409. A wrong type at finish is `social_media_unsupported`; an unknown, expired or foreign id is `staged_media_not_found`.
 
 - [ ] **Step 1: Write the failing service tests** (temporary directory, `MockClock`)
 
@@ -119,7 +90,6 @@ public function testAWrongChunkIsRefusedAndNotCounted(…): void       // VideoU
 public function testFinishingWithAMissingChunkIsRefused(): void
 public function testFinishingTwiceAnswersTheSame(): void
 public function testTheTypeIsReadFromTheFileNotTheRequest(): void
-public function testFinishingBlanksTheLocation(): void               // Task 1's mp4 fixture
 public function testAFinishedFileThatIsNoVideoIsRefusedAndRemoved(): void
 public function testAnotherUsersUploadReadsAsAbsent(): void          // saveChunk, finishUpload, removeUpload, findVideo
 #[DataProvider('sizes')] // 60_000_000 starts; 60_000_001 throws VideoTooLargeException
@@ -349,7 +319,7 @@ New keys under `social.composer.media` (en; the others say the same, natively):
 | `videoUploading` | Uploading video, {{ percent }} % |
 | `videoAltPlaceholder` | Describe the video |
 
-New problem texts: `social_video_too_large` "This video is too large for this installation.", `social_video_storage_full` "There is no room for this video right now. Try again tomorrow.", `social_video_unreadable` "This video file cannot be read.", `social_video_upload_incomplete` "The video did not arrive completely. Try again." Reword in all four languages the texts that name an image or GIF but now cover a video: `social_media_unsupported`, `staged_media_not_found`, `social_media_processing`, `social_media_refused`, `social.composer.media.{none,expired,failedBlocks,drop,remove}`.
+New problem texts: `social_video_too_large` "This video is too large for this installation.", `social_video_storage_full` "There is no room for this video right now. Try again tomorrow.", `social_video_upload_incomplete` "The video did not arrive completely. Try again." Reword in all four languages the texts that name an image or GIF but now cover a video: `social_media_unsupported`, `staged_media_not_found`, `social_media_processing`, `social_media_refused`, `social.composer.media.{none,expired,failedBlocks,drop,remove}`.
 
 - [ ] **Step 1: Write the failing specs**
 
@@ -375,7 +345,7 @@ it('cannot send while the video uploads', …)
 - [ ] **Step 1: Docs** — `docs/features.md` (video up to 60 MB), `docs/architecture.md` §6 (the upload endpoints pass the iOS checklist) and §9 (`Social/Media` holds files). Commit `docs(#3111): describe video uploads`.
 - [ ] **Step 2: Whole-branch review, then `/simplify`**, fixes committed.
 - [ ] **Step 3: The full gate set of `CLAUDE.md` "Testing"**, once; quote the results.
-- [ ] **Step 4: Live check** with the Bluesky and Mastodon test accounts: a phone `.mov` with a location (post and reply), a webm, a Bluesky quote; the video plays on both networks. Scan the dev log.
+- [ ] **Step 4: Live check** with the Bluesky and Mastodon test accounts: a phone `.mov` (post and reply), a webm, a Bluesky quote; the video plays on both networks. Scan the dev log.
 - [ ] **Step 5: Pull request into `develop`**, naming the issue without closing it (`Part of #3111`). Merge only on Lars's go. PR 2 starts from fresh `develop` afterwards.
 
 ---
