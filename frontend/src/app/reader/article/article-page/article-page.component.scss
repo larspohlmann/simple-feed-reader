@@ -294,10 +294,11 @@ article {
 /* The .nav actions carry the shared list-action look (see _list-action.scss).
    On a phone the icon-only ones drop their labels and become bordered icon
    buttons, sitting tighter than the spaced text links; the mode toggle keeps
-   its label so the current view stays named. */
+   its label so the current view stays named, until the label button needs the room (#3152). */
 @media (width <= bp.$bp-sm) {
   .nav {
     gap: var(--space-1);
+    min-width: 0;
   }
 }
 

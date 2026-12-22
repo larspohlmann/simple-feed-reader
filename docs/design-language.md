@@ -1821,8 +1821,7 @@ shown keeps its rows until the new ones land (#3076).
 **Controls whose state loads after the row** (favorite, keep, label, like, vote;
 #2779): dimmed (`opacity: 0.35`, the `.ib:disabled` idiom), `disabled` and
 `aria-busy="true"` until the state lands; no pulse, no pending dots. A toggle takes
-`[appFlagToggleBusy]`, the label button `[appBusy]` (`BusyDirective`, which the
-toggle composes), the vote pill `[busy]`; the like reads its entry's `stateLoaded`.
+`[appFlagToggleBusy]`, the label button `[appLabelButtonBusy]` (both compose `BusyDirective`), the vote pill `[busy]`; the like reads its entry's `stateLoaded`.
 The dimming is the `busy.dimmed` mixin in `src/app/theme/_busy.scss`.
 
 **Offline** (#2830): what needs the server goes to the same `busy.$dimmed-opacity`. A
@@ -2033,7 +2032,7 @@ its kicker line instead of using this row — see the exception in
 
 ### `<app-entry-actions>`
 
-The three per-entry actions — favorite, keep, mark read — as one control
+The three per-entry actions — keep, favorite, mark read — as one control
 cluster. `app-entry-meta` renders it inline; `entry-compact` uses it directly,
 projected into the kicker line (see the exception in
 [§6](#6-deliberate-exceptions)); the reader view renders it at `size="md"` as
@@ -2045,7 +2044,7 @@ child to choke on where the component lands inside a `<p>`.
 |---|---|---|
 | `entry` | `EntryDto` (required) | — |
 | `size` | `'sm' \| 'md'` | `'sm'` |
-| `labelMenu` | `'list' \| 'article'` | `'list'` — where the label button goes |
+| `order` | `'list' \| 'article'` | `'list'` — label, keep, favorite; `'article'` — favorite, keep, label |
 | `audio` | `boolean` | `true` — off where the host has its own listen controls |
 | `like` | `boolean` | `true` — off where another row carries the like |
 
@@ -2068,11 +2067,11 @@ toolbar Keep/Favorite reuse the same directive, so every keep and favourite togg
 The label button (glyph `label`, accent and filled while the entry carries a
 label) shows on every favorite or kept entry, in any list, from the moment the
 star or bookmark is set, and goes when neither is. It opens the label menu
-through the `LabelMenu` service. It is a menu button, not a toggle: it carries
-the `flag-toggle` look as a plain class, with `aria-haspopup="menu"` and
-`aria-expanded`, never `aria-pressed`. With `labelMenu="list"` (list rows and
-compact magazine tiles) it leads the star; with `labelMenu="article"` (the
-reader view's action row) it follows the tick.
+through the `LabelMenu` service. It is a `button[appLabelButton]`, a menu button
+and not a toggle: the directive carries the `flag-toggle` look, with
+`aria-haspopup="menu"` and `aria-expanded`, never `aria-pressed`. It always sits
+next to keep (#3152): label, keep, favorite in lists and in the reader view's
+toolbar; favorite, keep, label in its action row and corner discs.
 
 On a coarse pointer the buttons grow to `--tap-target` height on negative
 margins alone, so a card never gets taller on a phone, and the gap between

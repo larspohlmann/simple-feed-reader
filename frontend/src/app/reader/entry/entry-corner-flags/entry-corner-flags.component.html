@@ -1,17 +1,6 @@
 <button
   type="button"
   class="corner-flag"
-  [appFlagToggle]="entry().isKept"
-  [appFlagToggleBusy]="!entry().stateLoaded"
-  [attr.aria-label]="'reader.keep' | transloco"
-  [attr.title]="'reader.keep' | transloco"
-  (click)="actions.keep(entry())"
->
-  <app-icon name="bookmark" size="dense" [fill]="entry().isKept" />
-</button>
-<button
-  type="button"
-  class="corner-flag"
   [appFlagToggle]="entry().isFavorite"
   [appFlagToggleBusy]="!entry().stateLoaded"
   [attr.aria-label]="'reader.favorite' | transloco"
@@ -20,18 +9,26 @@
 >
   <app-icon name="star" size="dense" [fill]="entry().isFavorite" />
 </button>
+<button
+  type="button"
+  class="corner-flag"
+  [appFlagToggle]="entry().isKept"
+  [appFlagToggleBusy]="!entry().stateLoaded"
+  [attr.aria-label]="'reader.keep' | transloco"
+  [attr.title]="'reader.keep' | transloco"
+  (click)="actions.keep(entry())"
+>
+  <app-icon name="bookmark" size="dense" [fill]="entry().isKept" />
+</button>
 @if (labelsShown()) {
   <button
-    #labelTrigger
     type="button"
-    class="corner-label flag-toggle"
-    aria-haspopup="menu"
-    [attr.aria-expanded]="labelPicker.isOpenAt(labelTrigger)"
+    class="corner-label"
+    menuPlacement="beside"
+    [appLabelButton]="entry()"
+    [appLabelButtonBusy]="!entry().stateLoaded"
     [attr.aria-label]="'reader.labels.menu' | transloco"
     [attr.title]="'reader.labels.menu' | transloco"
-    [appBusy]="!entry().stateLoaded"
-    [class.on]="entry().labels.length > 0"
-    (click)="labelPicker.openBeside(entry(), labelTrigger, actions)"
   >
     <app-icon name="label" size="dense" [fill]="entry().labels.length > 0" />
   </button>

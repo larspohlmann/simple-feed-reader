@@ -240,7 +240,7 @@ describe('EntryCompactComponent', () => {
     entryActions.open.mockImplementation(open);
 
     const buttons = fixture.nativeElement.querySelectorAll('app-entry-actions button');
-    (buttons[2] as HTMLElement).click();
+    (buttons[1] as HTMLElement).click();
 
     expect(keep).toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();

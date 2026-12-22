@@ -434,6 +434,18 @@ describe('LinkReaderComponent', () => {
       expect(save).toHaveBeenCalledWith(FIRST_LINK, mark);
     });
 
+    it('orders each pair as the article view does', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+      const marks = (region: string) =>
+        [...elementOf(fixture).querySelectorAll(`${region} button.flag-toggle`)].map((each) =>
+          each.getAttribute('aria-label'),
+        );
+
+      expect(marks('.nav')).toEqual(['Keep', 'Favorite']);
+      expect(marks('.corner-actions')).toEqual(['Favorite', 'Keep']);
+    });
+
     it('saves it from the corner too', () => {
       const fixture = mount();
       reply(fixture, linkedPage);

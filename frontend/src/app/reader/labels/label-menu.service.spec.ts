@@ -102,20 +102,16 @@ describe('LabelMenu', () => {
     expect(menu.isOpenAt(anchor)).toBe(false);
   });
 
-  it('closes when the row holding its trigger leaves the page, and only then', () => {
+  it('closes when its trigger leaves the page, and only then', () => {
     const menu = TestBed.inject(LabelMenu);
-    const row = document.createElement('div');
-    row.appendChild(anchor);
-    document.body.appendChild(row);
     menu.open(anEntry(), anchor, handler());
 
-    menu.closeWithin(document.createElement('div'));
+    menu.closeAt(document.createElement('button'));
     expect(panel()).not.toBeNull();
 
-    menu.closeWithin(row);
+    menu.closeAt(anchor);
     expect(panel()).toBeNull();
     expect(menu.isOpenAt(anchor)).toBe(false);
-    row.remove();
   });
 
   describe('on a coarse pointer', () => {

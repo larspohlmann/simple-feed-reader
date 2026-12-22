@@ -6,7 +6,7 @@
   [busy]="savingMark() !== null"
   (back)="back.emit()"
 >
-  @for (button of markButtons; track button.mark) {
+  @for (button of barMarks; track button.mark) {
     <button
       pageBarFlags
       appListAction
@@ -35,7 +35,7 @@
   <ng-template appArticlePageSlot="footer">
     <app-related-articles />
   </ng-template>
-  @for (button of markButtons; track button.mark) {
+  @for (button of cornerMarks; track button.mark) {
     <button
       pageCorner
       class="corner-flag"

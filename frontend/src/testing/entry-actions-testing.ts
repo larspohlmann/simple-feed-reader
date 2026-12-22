@@ -13,7 +13,7 @@ export function provideEntryActionsContext(): Provider[] {
         open: () => undefined,
         openBeside: () => undefined,
         isOpenAt: () => false,
-        closeWithin: () => undefined,
+        closeAt: () => undefined,
       },
     },
     { provide: LabelsStore, useValue: { order: signal(new Map<number, number>()) } },

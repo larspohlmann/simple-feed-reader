@@ -130,7 +130,7 @@ test.describe('The corner cluster on a phone (#2203)', () => {
     await page.screenshot({ path: test.info().outputPath('list-left-handed.png') });
   });
 
-  test('stacks favourite, save and share over the back disc', async ({ page }) => {
+  test('stacks save, favourite and share over the back disc', async ({ page }) => {
     await signInAs(page, 'right');
     await openScrolledArticle(page);
 
@@ -140,9 +140,9 @@ test.describe('The corner cluster on a phone (#2203)', () => {
       bottom: EDGE,
     });
     expect(await discAt(page, '.corner-share')).toMatchObject({ right: EDGE, bottom: ABOVE_PAIR });
-    const [save, favourite] = ['.corner-flag >> nth=0', '.corner-flag >> nth=1'];
-    expect(await discAt(page, save)).toMatchObject({ right: EDGE, bottom: ABOVE_PAIR + STEP });
-    expect(await discAt(page, favourite)).toMatchObject({
+    const [favourite, save] = ['.corner-flag >> nth=0', '.corner-flag >> nth=1'];
+    expect(await discAt(page, favourite)).toMatchObject({ right: EDGE, bottom: ABOVE_PAIR + STEP });
+    expect(await discAt(page, save)).toMatchObject({
       right: EDGE,
       bottom: ABOVE_PAIR + 2 * STEP,
     });
@@ -157,14 +157,14 @@ test.describe('The corner cluster on a phone (#2203)', () => {
     await openScrolledArticle(page);
     const tone = (selector: string) =>
       page.locator(selector).evaluate((element) => getComputedStyle(element).backgroundColor);
-    const favourite = '.corner-flag >> nth=1';
+    const favourite = '.corner-flag >> nth=0';
     const grey = await tone('.corner-back');
 
     for (const disc of [
       'app-article-layer app-to-top-button button',
       '.corner-share',
-      '.corner-flag >> nth=0',
       favourite,
+      '.corner-flag >> nth=1',
     ]) {
       expect(await tone(disc)).toBe(grey);
     }
