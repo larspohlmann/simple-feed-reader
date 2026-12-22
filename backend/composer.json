@@ -23,7 +23,7 @@
         "doctrine/orm": "^3.6.7",
         "fivefilters/readability.php": "^4.0",
         "lcobucci/jwt": "^5.7",
-        "league/commonmark": "^2.10.12",
+        "league/commonmark": "^2.11.1",
         "lexik/jwt-authentication-bundle": "^3.2",
         "maennchen/zipstream-php": "^3.2.2",
         "paragonie/constant_time_encoding": "^3.1",
@@ -54,7 +54,7 @@
         "symfony/yaml": "8.1.*",
         "twig/cssinliner-extra": "^3.26",
         "twig/extra-bundle": "^3.31",
-        "twig/twig": "^3.31.1",
+        "twig/twig": "^3.32.1",
         "wamania/php-stemmer": "^4.0",
         "web-auth/webauthn-lib": "^5.3.19"
     },
