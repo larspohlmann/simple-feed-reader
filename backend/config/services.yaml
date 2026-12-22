@@ -40,6 +40,9 @@ parameters:
     # Where the updater container and the app hand over an update (#1948); docker-compose.prod.yml mounts it.
     update_state_directory: '%kernel.project_dir%/update-state'
 
+    # Staged videos: beside the cache pools, so the worker shares them and Strato keeps them across releases.
+    social_video_directory: '%env(resolve:CACHE_DIRECTORY)%-social-videos'
+
     comments_cache_lifetime: 7200
     comments_gathering_cache_lifetime: 60
     social_replies_max_depth: 6
@@ -256,6 +259,12 @@ services:
     App\Service\Ingestion\Refresh\PassFetcher\ConcurrentPassFetcher:
         arguments:
             $hostConcurrency: '%fetch_host_concurrency%'
+
+    App\Service\Social\Media\VideoFiles:
+        arguments:
+            $directory: '%social_video_directory%'
+
+    App\Service\Social\Media\Model\VideoStorageLimitsModel: ~
 
     App\Service\Social\Social\SearchAnswers:
         arguments:

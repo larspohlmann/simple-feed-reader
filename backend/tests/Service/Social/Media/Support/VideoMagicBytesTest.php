@@ -24,6 +24,7 @@ final class VideoMagicBytesTest extends TestCase
         yield 'quicktime' => [self::brand('qt  '), 'video/quicktime'];
         yield 'webm' => [self::matroska('webm'), 'video/webm'];
         yield 'matroska' => [self::matroska('matroska'), null];
+        yield 'matroska with a stray webm' => [self::matroska('matroska') . 'webm', null];
         yield 'webm with an eight byte size' => ["\x1A\x45\xDF\xA3\x42\x82\x01\0\0\0\0\0\0\x04webm", 'video/webm'];
         $refused = [
             'heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1', 'avif', 'avis', 'crx ',
