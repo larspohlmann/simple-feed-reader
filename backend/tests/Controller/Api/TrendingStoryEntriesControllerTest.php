@@ -458,6 +458,7 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
         $page = $this->page($story);
 
         self::assertNull($page['story']);
+        self::assertSame(0, $page['memberCount']);
         self::assertArrayHasKey('outletCount', $page);
         self::assertArrayHasKey('shareCount', $page);
     }
