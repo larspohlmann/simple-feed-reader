@@ -78,7 +78,7 @@ final readonly class MutedTermEditor
     {
         $userId = $term->getUser()->requireId();
         $subscriptions = $this->requireSubscriptions($userId, $feeds);
-        $broughtBackIds = $this->termLock->run(
+        $broughtBackIds = $this->termLock->runChange(
             $term->requireId(),
             fn (): array => $this->changeLockedTerm($term, $feeds, $subscriptions),
         );

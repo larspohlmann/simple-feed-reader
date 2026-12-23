@@ -440,6 +440,23 @@ final class MutedTermEditorTest extends DbTestCase
         self::assertSame(0, $this->reload($term)->getMatchedUpToEntryId());
     }
 
+    public function testAChangeIsJudgedAgainstTheStoredFeeds(): void
+    {
+        [, $newest] = $this->persistMatchingPosts();
+        $term = $this->persistFinishedTermOn($this->feed);
+        self::assertChosenFeeds($term, $this->feed);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE muted_term_subscription SET subscription_id = :other WHERE muted_term_id = :term',
+            ['other' => $this->otherSubscription->requireId(), 'term' => $term->requireId()],
+        );
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription));
+
+        $stored = $this->reload($term);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertBackfillStartsOver($stored, $newest);
+    }
+
     public function testAChangeHoldsTheTermsLockUntilTheRestartIsStored(): void
     {
         $this->persistMatchingPosts();

@@ -173,6 +173,8 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->muteEntry($this->user, $inFeed, $term);
         $this->muteEntry($this->user, $outside, $term);
         $this->muteEntry($this->user, $outsideOfOtherTerm, $otherTerm);
+        $othersTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
+        $this->muteEntry($this->other, $outside, $othersTerm);
 
         $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds(
             $term->requireId(),
@@ -185,6 +187,25 @@ final class MutedEntryRepositoryTest extends DbTestCase
             [$outsideOfOtherTerm->requireId()],
             $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()),
         );
+        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForTerm($othersTerm->requireId()));
+    }
+
+    public function testDeleteForTermOutsideFeedsLeavesARowThatArrivesAfterItsRead(): void
+    {
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $read = $this->entryNamed('read');
+        $this->muteEntry($this->user, $read, $term);
+        $arriving = $this->entryNamed('arriving');
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->interruptBefore('DELETE FROM muted_entry', function () use ($arriving, $term): void {
+            $this->mutedEntries()->insertMissing([$this->row($arriving, $term)], new \DateTimeImmutable(self::AT));
+        });
+
+        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds($term->requireId(), []);
+
+        self::assertSame([$read->requireId()], $broughtBack);
+        self::assertSame([$arriving->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
     }
 
     public function testDeleteForTermOutsideNoFeedAtAllDeletesEveryRowOfTheTerm(): void

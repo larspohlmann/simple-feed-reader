@@ -460,6 +460,35 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertTrue($probe->isFree());
     }
 
+    public function testASweepLeavesATermToAnAnnouncedChangeAndWalksTheOthers(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $ofChangingTerm = $this->persistEntry($feed, '(g+) x');
+        $ofOtherTerm = $this->persistEntry($feed, 'tablet');
+        $changing = $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $mark = $ofChangingTerm->requireId() - 1;
+        $changing->startBackfillUpTo($mark + 3 * MutedTermBackfill::ID_SPAN);
+        $changing->advanceMatchedUpTo($mark);
+        $other = $this->startBackfill($alice, MutedTermKind::Words, 'tablet');
+        $announcement = $this->locks()->createLock(MutedTermLock::buildAnnouncementName($changing->requireId()));
+        $announcement->acquire();
+
+        $report = $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$ofOtherTerm->requireId()], $this->findMutedEntryIds());
+        self::assertSame($mark, $this->reloadTerm($changing)->getMatchedUpToEntryId());
+        self::assertFalse($this->reloadTerm($other)->isBackfilling());
+        self::assertSame(1, $report->termsSwept);
+        self::assertFalse($report->caughtUp);
+
+        $announcement->release();
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$ofChangingTerm->requireId(), $ofOtherTerm->requireId()], $this->findMutedEntryIds());
+        self::assertFalse($this->reloadTerm($changing)->isBackfilling());
+    }
+
     public function testAChangeBetweenTwoSlicesCountsForBoth(): void
     {
         $dropped = $this->persistFeed();

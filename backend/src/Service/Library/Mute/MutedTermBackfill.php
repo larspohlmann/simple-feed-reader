@@ -122,10 +122,10 @@ final readonly class MutedTermBackfill
         return $walked;
     }
 
-    /** @return MutedTermSliceResultModel|null null when the term is gone or has caught up */
+    /** @return MutedTermSliceResultModel|null null when the term is gone, has caught up or is left to somebody else */
     private function walkNextSlice(int $termId): ?MutedTermSliceResultModel
     {
-        return $this->termLock->run(
+        return $this->termLock->runSlice(
             $termId,
             fn (): ?MutedTermSliceResultModel => $this->walkLockedSlice($termId),
         );
