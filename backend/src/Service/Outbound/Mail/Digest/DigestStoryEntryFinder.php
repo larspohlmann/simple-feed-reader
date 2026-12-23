@@ -41,7 +41,7 @@ final readonly class DigestStoryEntryFinder
 
             $newestIds = UnreadMemberModel::collectEntryIds(\array_slice($joined, 0, self::PER_STORY));
             $matchesByStory[$storyId] = new DigestMatchesModel(
-                $this->orderRowsAs($newestIds, $this->entries->rowsByIdsForUser($userId, $newestIds)),
+                $this->orderRowsAs($newestIds, $this->entries->findCompletionRowsForUser($userId, $newestIds)),
                 \count($joined),
             );
         }

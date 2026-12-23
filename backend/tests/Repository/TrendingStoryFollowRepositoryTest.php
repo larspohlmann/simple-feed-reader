@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
-use App\Entity\ReadingSettings;
 use App\Entity\ReadingSettingsChange;
 use App\Entity\TrendingStory;
 use App\Entity\User;
@@ -14,6 +13,7 @@ use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
 use App\Service\Outbound\Mail\Digest\Model\DigestStoryModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\TrendingFixtures;
 
 final class TrendingStoryFollowRepositoryTest extends DbTestCase
@@ -237,7 +237,8 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
     public function testFindsNoStoryForAReaderWithTrendingOff(): void
     {
         $this->includedStory('Mine', '2031-05-14 09:00:00');
-        $this->readingSettings()->apply(new ReadingSettingsChange(trendingEnabled: false));
+        StoredUserSettings::reading($this->entityManager, $this->reader)
+            ->apply(new ReadingSettingsChange(trendingEnabled: false));
         $this->entityManager->flush();
 
         self::assertSame([], $this->follows->findIncludedInDigestForUser($this->reader->requireId()));
@@ -246,7 +247,7 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
     public function testCountsTrendingAsOnForAReaderWithoutReadingSettings(): void
     {
         $this->includedStory('Mine', '2031-05-14 09:00:00');
-        $this->entityManager->remove($this->readingSettings());
+        $this->entityManager->remove(StoredUserSettings::reading($this->entityManager, $this->reader));
         $this->entityManager->flush();
 
         self::assertCount(1, $this->follows->findIncludedInDigestForUser($this->reader->requireId()));
@@ -291,14 +292,6 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
     private function findDigestFlags(User $user): array
     {
         return array_column($this->follows->followedBy($user->requireId()), 'includeInDigest', 'storyId');
-    }
-
-    private function readingSettings(): ReadingSettings
-    {
-        $settings = $this->entityManager->getRepository(ReadingSettings::class)->findOneBy(['user' => $this->reader]);
-        self::assertInstanceOf(ReadingSettings::class, $settings);
-
-        return $settings;
     }
 
     private function followedStoryNewestHeadlinedNeueGespraeche(): TrendingStory

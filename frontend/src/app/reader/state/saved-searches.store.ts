@@ -1,5 +1,5 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, map, of } from 'rxjs';
+import { Observable, catchError, finalize, of } from 'rxjs';
 import { ReaderApi } from '../reader-api';
 import { SavedSearchDraft } from '../saved-search-api-shapes';
 import { PendingDigestChoices } from './pending-digest-choices';
@@ -23,8 +23,7 @@ export class SavedSearchesStore {
   private readonly loaded = signal<SavedSearchWire[]>([]);
   private readonly readSinceLoad = new ReadSinceLoad();
   private readonly digestChoices = new PendingDigestChoices({
-    save: (id, includeInDigest) =>
-      this.api.updateSavedSearch(id, { includeInDigest }).pipe(map(() => undefined)),
+    save: (id, includeInDigest) => this.api.updateSavedSearch(id, { includeInDigest }),
     adopt: (id, includeInDigest) => this.adoptIncludeInDigest(id, includeInDigest),
     reload: () => this.load(),
   });

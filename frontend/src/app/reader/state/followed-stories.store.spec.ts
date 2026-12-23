@@ -525,30 +525,6 @@ describe('FollowedStoriesStore (#2128)', () => {
       expect(included(store)).toBe(false);
     });
 
-    it('sends one request for on, off and on again within one round trip', () => {
-      const { store, sent, succeed } = flipping();
-      store.setIncludeInDigest(3, true);
-      store.setIncludeInDigest(3, false);
-      store.setIncludeInDigest(3, true);
-
-      succeed(0);
-
-      expect(sent()).toEqual([true]);
-      expect(included(store)).toBe(true);
-    });
-
-    it('still sends a later choice after the first request failed', () => {
-      const { store, sent, succeed, fail } = flipping();
-      store.setIncludeInDigest(3, true);
-      store.setIncludeInDigest(3, false);
-
-      fail(0);
-      expect(sent()).toEqual([true, false]);
-
-      succeed(1);
-      expect(included(store)).toBe(false);
-    });
-
     it('asks the server after a failure, which may have stored the choice all the same', () => {
       const { store, server, followed, fail } = flipping();
       store.setIncludeInDigest(3, true);
@@ -557,28 +533,6 @@ describe('FollowedStoriesStore (#2128)', () => {
       fail(0);
 
       expect(followed).toHaveBeenCalledTimes(2);
-      expect(included(store)).toBe(true);
-    });
-
-    it("shows the server's value after two quick flips that both fail", () => {
-      const { store, fail } = flipping();
-      store.setIncludeInDigest(3, true);
-      store.setIncludeInDigest(3, false);
-
-      fail(0);
-      fail(1);
-
-      expect(included(store)).toBe(false);
-    });
-
-    it('keeps the first flip when only the second fails', () => {
-      const { store, succeed, fail } = flipping();
-      store.setIncludeInDigest(3, true);
-      store.setIncludeInDigest(3, false);
-
-      succeed(0);
-      fail(1);
-
       expect(included(store)).toBe(true);
     });
   });

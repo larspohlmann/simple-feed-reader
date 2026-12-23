@@ -19,10 +19,6 @@
   color: var(--text-muted);
 }
 
-.savedsearch-item.active .nav {
-  color: var(--accent);
-}
-
 /* Term and its W/P pills as one group: the pills stay glued to the word, the count keeps its column (#636).
    The group hangs on the term's baseline, so the icon and the term meet as in every other row. */
 .saved-term-group {

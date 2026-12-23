@@ -244,8 +244,7 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
       test('every ⋯ sits in one column', async ({ page }) => {
         const sidebar = await openSidebar(page, style, { everyView: true });
         await expandEveryHead(sidebar);
-        const rowMenus = await sidebar.locator(`${DIGEST_ROWS} .dots`).evaluateAll(centresOf);
-        expect(rowMenus, 'both saved searches’ ⋯ and both stories’').toHaveLength(4);
+        await expect(sidebar.locator(`${DIGEST_ROWS} .dots`)).toHaveCount(4);
         const columnMate = device === 'phone' ? '.savedsearch-head .chevzone' : '.tags-head .dots';
         const [column] = await sidebar.locator(columnMate).evaluateAll(centresOf);
         const menus = await sidebar.locator('.views-group .dots').evaluateAll(centresOf);
@@ -304,16 +303,10 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
           expect(parts.titleRight).toBeLessThanOrEqual(parts.markerLeft);
           expect(parts.markerLeft).toBeLessThanOrEqual(parts.countLeft);
           expect(parts.countRight).toBeLessThanOrEqual(parts.dotsLeft);
+          if (parts.pillGap === undefined) continue;
+          const gap = await measureToken(row, 'var(--space-1)');
+          expectNear(parts.pillGap, gap, 'the pill stays at the word');
         }
-      });
-
-      test('a cut-off saved search keeps its pill at the word', async ({ page }) => {
-        const sidebar = await openSidebar(page, style, { everyView: true });
-        await expandEveryHead(sidebar);
-        const row = sidebar.locator('.savedsearch-item', { hasText: 'typography' });
-        const { cutOff, pillGap } = await row.evaluate(measureRow);
-        expect(cutOff).toBe(true);
-        expectNear(pillGap!, await measureToken(row, 'var(--space-1)'), 'the pill’s gap');
       });
 
       test('every part of a digest row sits on the row’s middle', async ({ page }) => {

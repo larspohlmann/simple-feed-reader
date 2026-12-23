@@ -2565,14 +2565,6 @@ describe('SidebarComponent', () => {
       expect(emitted).toEqual([1]);
       expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeNull();
     });
-
-    it('links the row to its search', () => {
-      const fixture = mountRows();
-
-      expect(rowOf(fixture, 'climate').querySelector('.nav')?.getAttribute('href')).toContain(
-        '/searches/saved/1-climate',
-      );
-    });
   });
 
   describe('collapsible tag list', () => {

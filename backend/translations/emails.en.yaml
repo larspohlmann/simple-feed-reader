@@ -16,11 +16,11 @@ admin_pending_approval:
 digest:
     subject: 'New in your feeds: %count% entries'
     intro: "These are the new entries from your saved searches and followed stories."
-    group_heading: '%term% (%count%)'
+    group_heading: '%title% (%count%)'
     more: '+ more → %url%'
     footer: 'Manage your digest in Settings → Email.'
     header: '%date% · %count% new entries'
     open_reader: 'Open in the reader'
     manage_html: 'Manage your digest in %link%.'
     manage_link_label: 'Settings → Email'
-    more_link: '+%count% more in "%term%"'
+    more_link: '+%count% more in "%title%"'

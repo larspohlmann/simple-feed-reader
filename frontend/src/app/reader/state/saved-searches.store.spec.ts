@@ -331,21 +331,6 @@ describe('SavedSearchesStore', () => {
       expect(savedSearches).toHaveBeenCalledTimes(2);
       expect(included(store)).toBe(true);
     });
-
-    it("ends on the server's value after two quick flips that both fail", () => {
-      const first = new Subject<{ savedSearch: SavedSearchWire }>();
-      const second = new Subject<{ savedSearch: SavedSearchWire }>();
-      const updateSavedSearch = jest.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
-      const store = setup({ savedSearches: () => of(answer(false)), updateSavedSearch });
-      store.load();
-      store.setIncludeInDigest(1, true);
-      store.setIncludeInDigest(1, false);
-
-      first.error(new Error('down'));
-      second.error(new Error('down'));
-
-      expect(included(store)).toBe(false);
-    });
   });
 
   describe('the counts poll (#708)', () => {

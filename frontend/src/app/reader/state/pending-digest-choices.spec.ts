@@ -57,6 +57,37 @@ describe('PendingDigestChoices (#3200)', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it('sends one request for on, off and on again within one round trip', () => {
+    const { choices, requests, save } = setup();
+    choices.choose(3, true);
+    choices.choose(3, false);
+    choices.choose(3, true);
+
+    requests[0].next();
+
+    expect(save.mock.calls).toEqual([[3, true]]);
+    expect(choices.overlay(row)).toBe(row);
+  });
+
+  it.each([
+    ['both fail', (first: Subject<void>) => first.error(new Error('down')), []],
+    ['only the second fails', (first: Subject<void>) => first.next(), [[3, true]]],
+  ])(
+    'drops the choice and reloads once when of two quick flips %s',
+    (_case, settleFirst, adopted) => {
+      const { choices, requests, adopt, reload } = setup();
+      choices.choose(3, true);
+      choices.choose(3, false);
+
+      settleFirst(requests[0]);
+      requests[1].error(new Error('down'));
+
+      expect(adopt.mock.calls).toEqual(adopted);
+      expect(choices.overlay(row)).toBe(row);
+      expect(reload).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('adopts a success before the choice goes', () => {
     const { choices, requests, adopt, reload } = setup();
     let shownWhileAdopting: boolean | undefined;

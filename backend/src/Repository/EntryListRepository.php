@@ -324,8 +324,9 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The given ids as list rows, muted ones included and none collapsed, for a caller that completes the rows a page
-     * already shows, the muted page among them. The subscription join stays the access gate.
+     * The given ids as list rows, muted ones included and none collapsed, for a caller whose ids are settled: the rows
+     * a page already shows, the muted page among them, or a story's picked articles. The subscription join stays the
+     * access gate.
      *
      * @param list<int> $entryIds
      *

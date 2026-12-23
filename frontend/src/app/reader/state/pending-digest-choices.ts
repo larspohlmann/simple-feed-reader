@@ -8,7 +8,7 @@ interface DigestRow {
 
 /** What a store supplies to have its rows' digest switches saved. */
 interface DigestRowsStore {
-  save(id: number, includeInDigest: boolean): Observable<void>;
+  save(id: number, includeInDigest: boolean): Observable<unknown>;
   /** Writes a confirmed value into the rows. */
   adopt(id: number, includeInDigest: boolean): void;
   reload(): void;

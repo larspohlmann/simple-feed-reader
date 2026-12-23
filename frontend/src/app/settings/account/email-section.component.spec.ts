@@ -8,6 +8,7 @@ import { DigestService } from '../../core/preferences/digest.service';
 import { DigestTestMailResult } from '../../core/preferences/digest-writer';
 import { FollowedStoriesStore } from '../../reader/state/followed-stories.store';
 import { SavedSearchesStore } from '../../reader/state/saved-searches.store';
+import { aFollowedStory } from '../../../testing/entry-testing';
 import { savedSearch } from '../../../testing/saved-search-testing';
 import { SavedSearchDto } from '../../reader/models';
 import { FollowedStoryDto } from '../../reader/trending/trending.models';
@@ -25,18 +26,6 @@ interface FollowedStoriesStoreStub {
   stories: WritableSignal<readonly FollowedStoryDto[]>;
   hasLoaded: WritableSignal<boolean>;
   reloadIfStale: jest.Mock;
-}
-
-function followedStory(includeInDigest: boolean): FollowedStoryDto {
-  return {
-    id: 1,
-    headline: 'A story',
-    unreadCount: 0,
-    newCount: 0,
-    quiet: false,
-    lastJoinedAt: '2026-01-01T00:00:00Z',
-    includeInDigest,
-  };
 }
 
 function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
@@ -272,11 +261,8 @@ describe('EmailSectionComponent', () => {
     }
 
     it('says nothing is included when neither a search nor a story is', () => {
-      const element = mount(
-        user(),
-        [savedSearch({ includeInDigest: false })],
-        [followedStory(false)],
-      ).nativeElement as HTMLElement;
+      const element = mount(user(), [savedSearch({ includeInDigest: false })], [aFollowedStory()])
+        .nativeElement as HTMLElement;
 
       expect(note(element)?.textContent).toContain(en.settings.email.nothingIncluded);
       expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
@@ -320,7 +306,7 @@ describe('EmailSectionComponent', () => {
       const element = mount(
         user(),
         [savedSearch({ includeInDigest: false })],
-        [followedStory(true)],
+        [aFollowedStory({ includeInDigest: true })],
       ).nativeElement as HTMLElement;
 
       expect(note(element)).toBeNull();

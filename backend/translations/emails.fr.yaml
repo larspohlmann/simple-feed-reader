@@ -16,11 +16,11 @@ admin_pending_approval:
 digest:
     subject: 'Du nouveau dans vos flux : %count% articles'
     intro: "Voici les nouveaux articles de vos recherches enregistrées et de vos sujets suivis."
-    group_heading: '%term% (%count%)'
+    group_heading: '%title% (%count%)'
     more: 'Voir plus → %url%'
     footer: 'Gérez votre récapitulatif dans Paramètres → E-mail.'
     header: '%date% · %count% nouveaux articles'
     open_reader: 'Ouvrir dans le lecteur'
     manage_html: 'Gérez votre récapitulatif dans %link%.'
     manage_link_label: 'Paramètres → E-mail'
-    more_link: '+%count% autres dans « %term% »'
+    more_link: '+%count% autres dans « %title% »'

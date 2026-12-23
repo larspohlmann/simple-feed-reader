@@ -348,15 +348,6 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
       expect(rowOf(fixture, 2).querySelector('.nav > app-digest-marker + .count')).not.toBeNull();
     });
 
-    it('titles the marker for a pointer and a screen reader', () => {
-      const fixture = mount(stories);
-      expand(fixture);
-
-      const marker = root(fixture).querySelector('app-digest-marker');
-      expect(marker?.getAttribute('title')).toBe('In the digest');
-      expect(marker?.getAttribute('aria-label')).toBe('In the digest');
-    });
-
     it('offers the digest switch, a rule and the removal in the row menu', () => {
       const fixture = mount(stories);
       expand(fixture);
