@@ -112,9 +112,10 @@ final readonly class MutedTermBackfill
         $mark = $term->getMatchedUpToEntryId();
         $upTo = min($mark + self::ID_SPAN, $term->getBackfillCeilingEntryId());
         $entries = $this->candidates->findCandidates(MutedTermSliceModel::forTerm($model, $mark, $upTo));
+        $result = $this->matchSlice($model, $entries);
         $term->advanceMatchedUpTo($upTo);
 
-        return $this->matchSlice($model, $entries);
+        return $result;
     }
 
     /** The next candidates of the chosen feeds; a short batch means none is left below the ceiling. */
@@ -125,11 +126,12 @@ final readonly class MutedTermBackfill
             MutedTermSliceModel::forTerm($model, $term->getMatchedUpToEntryId(), $ceiling),
             self::FEED_BATCH_SIZE,
         );
+        $result = $this->matchSlice($model, $entries);
         $term->advanceMatchedUpTo(
             \count($entries) < self::FEED_BATCH_SIZE ? $ceiling : $entries[array_key_last($entries)]->entryId,
         );
 
-        return $this->matchSlice($model, $entries);
+        return $result;
     }
 
     /** @param list<MatchableEntryModel> $entries */

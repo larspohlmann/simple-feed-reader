@@ -27,6 +27,7 @@ use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\SimulatedFailure;
 use Doctrine\ORM\Events;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Lock\LockFactory;
@@ -245,6 +246,7 @@ final class MutedTermBackfillTest extends DbTestCase
         $userId = $this->subscribedUser('alice@example.com', $chosen)->requireId();
         $near = $this->persistEntry($chosen, '(g+) near');
         $far = $this->persistEntryAtId($chosen, '(g+) far', MutedTermBackfill::ID_SPAN * 50 + 1);
+        $this->persistEntry($far->getFeed(), 'Newest, matching nothing');
         $alice = $this->entityManager->find(User::class, $userId);
         self::assertInstanceOf(User::class, $alice);
         $this->startRestrictedBackfill($alice, '(g+)', $far->getFeed());
@@ -292,6 +294,30 @@ final class MutedTermBackfillTest extends DbTestCase
         $this->backfill->sweep($this->deadlineIn(-1));
 
         self::assertFalse($this->reloadTerm($term)->isBackfilling());
+    }
+
+    public function testAFailedMatchLeavesTheMarkOfATermOnAllFeeds(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '(g+) x');
+        $term = $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
+
+        $this->sweepWithFailingInsert();
+
+        self::assertSame(0, $term->getMatchedUpToEntryId());
+    }
+
+    public function testAFailedMatchLeavesTheMarkOfARestrictedTerm(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '(g+) x');
+        $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
+
+        $this->sweepWithFailingInsert();
+
+        self::assertSame(0, $term->getMatchedUpToEntryId());
     }
 
     public function testAnEntryAboveTheCeilingIsLeftToArrival(): void
@@ -577,6 +603,17 @@ final class MutedTermBackfillTest extends DbTestCase
 
         self::assertSame([$mutedLast->requireId()], $this->findMutedEntryIds());
         self::assertFalse($this->reloadTerm($term)->isBackfilling());
+    }
+
+    private function sweepWithFailingInsert(): void
+    {
+        $this->queryRecorder()->failQueriesMatching('INTO muted_entry');
+
+        try {
+            $this->backfill->sweep($this->deadlineIn(60));
+            self::fail('The match did not fail.');
+        } catch (SimulatedFailure) {
+        }
     }
 
     private function editor(): MutedTermEditor
