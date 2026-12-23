@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.16.0] - 2026-12-23
+
 ### Highlights
 
 This release adds followed Trending stories to the digest mail, and muted terms that apply only to the feeds you choose.
@@ -19,6 +21,21 @@ This release adds followed Trending stories to the digest mail, and muted terms 
 **Muted terms for chosen feeds.** A muted term can now apply only to the feeds you pick instead of all of them. You can change existing terms too: take a feed off a term, and the posts it hid there come back at once.
 
 **Trending stories in your lists.** An article that belongs to a Trending story now shows a pill with the number of articles in that story. Click it to open the story. If you hide a story in Trending by mistake, you have six seconds to undo it.
+
+## What's Changed
+* fix(#3190): let the redis extension take 6.3.x updates by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3191
+* Trending: undo a hidden story, and Hide before Follow on its card (#3192) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3193
+* fix(#3196): links from article text name their site in the bubble and on the opened page by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3197
+* One shared pill style for every pill in the app (#2877) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3199
+* feat(#3195): mute a term only in chosen feeds by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3201
+* fix(#3202): a found feed you already have opens instead of failing to subscribe by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3204
+* Fix the e2e rot: short lists drop the mark-read column again by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3203
+* feat(#3200): followed stories in the digest mail, one ⋯ menu for them and saved searches by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3206
+* feat(#3205): list entries show the story they are part of by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3207
+* docs(#3208): highlights for v1.16.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3209
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.15.4...v1.16.0
 
 ## [v1.15.4] - 2026-12-23
 
