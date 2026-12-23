@@ -174,12 +174,24 @@ app-tag-picker {
   margin: 0;
 }
 
-// An open preview can outrun the panel body; sticking keeps Subscribe in reach while its card is on screen.
-.subscribe {
+// An open preview can outrun the panel body; sticking keeps Subscribe and its refusal in sight with their card.
+.card-actions {
   position: sticky;
   bottom: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.refusal {
+  align-self: stretch;
+}
+
+.refusal,
+.subscribe,
+.open-subscription {
   box-shadow: var(--panel-shadow);
-  align-self: flex-end;
   border-radius: var(--radius);
 }
 

@@ -4,9 +4,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { TagPickerComponent } from '../tag-picker/tag-picker.component';
+import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
+import { IconComponent } from '../../../shared/icon/icon.component';
 import { FieldComponent } from '../../../shared/field/field.component';
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
 import { PillDirective } from '../../../shared/pill/pill.directive';
@@ -18,6 +20,8 @@ import { pluralKey } from '../../../core/i18n/plural-key';
 import { translationOf } from '../../../core/i18n/translation-of';
 import { parseProblem, problemText } from '../../../core/problem';
 import { ReaderApi } from '../../reader-api';
+import { selectionQueryParams } from '../../query/selection-params';
+import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { TagsStore } from '../../state/tags.store';
 import {
   FeedCandidate,
@@ -55,6 +59,8 @@ export interface AddFeedDialogData {
     TagPickerComponent,
     FieldComponent,
     ButtonComponent,
+    ErrorBannerComponent,
+    IconComponent,
     OverlayPanelComponent,
     PillDirective,
     SpinnerComponent,
@@ -70,12 +76,16 @@ export class AddFeedDialogComponent implements OnInit {
   private readonly data = inject<AddFeedDialogData | undefined>(DIALOG_DATA);
   private readonly api = inject(ReaderApi);
   readonly tagsStore = inject(TagsStore);
+  private readonly subscriptionsStore = inject(SubscriptionsStore);
+  private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly i18n = inject(TranslocoService);
 
   readonly form = this.fb.group({ url: [this.data?.url ?? '', [Validators.required]] });
   readonly busy = signal<'discovering' | 'subscribing' | null>(null);
   readonly error = signal<string | null>(null);
+  /** Why the last picked card could not be subscribed, shown on that card. */
+  readonly refusal = signal<{ url: string; message: string } | null>(null);
   readonly candidates = signal<FeedCandidate[]>([]);
   readonly foundKey = computed(() => pluralKey('dialog.addFeed.found', this.candidates().length));
   readonly searched = signal(false);
@@ -150,7 +160,7 @@ export class AddFeedDialogComponent implements OnInit {
 
   pick(candidate: FeedCandidate): void {
     this.busy.set('subscribing');
-    this.error.set(null);
+    this.refusal.set(null);
     this.api
       .subscribe({
         url: candidate.url,
@@ -162,9 +172,28 @@ export class AddFeedDialogComponent implements OnInit {
         next: (response) => this.ref.close(response.subscription),
         error: (error: HttpErrorResponse) => {
           this.busy.set(null);
-          this.showError(error);
+          this.refusal.set({ url: candidate.url, message: this.messageOf(error) });
         },
       });
+  }
+
+  /** A feed held only as a scraped page stays subscribable: subscribing it repairs its format. */
+  subscriptionTo(candidate: FeedCandidate): SubscriptionDto | undefined {
+    return this.subscriptionsStore
+      .subscriptions()
+      .find(
+        (subscription) =>
+          subscription.feedUrl === candidate.url &&
+          (subscription.sourceFormat !== 'scraped' || candidate.storedFormat === 'scraped'),
+      );
+  }
+
+  open(subscription: SubscriptionDto): void {
+    this.ref.close();
+    void this.router.navigate(['/'], {
+      queryParams: selectionQueryParams({ subscription: subscription.id }),
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** Expands or collapses a candidate's preview rows; expanding fetches the
@@ -181,6 +210,7 @@ export class AddFeedDialogComponent implements OnInit {
   private discover(url: string): void {
     this.busy.set('discovering');
     this.error.set(null);
+    this.refusal.set(null);
     this.searched.set(false);
     this.failureReason.set(null);
     this.candidates.set([]);
@@ -197,7 +227,7 @@ export class AddFeedDialogComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(null);
-        this.showError(error);
+        this.error.set(this.messageOf(error));
       },
     });
   }
@@ -211,8 +241,8 @@ export class AddFeedDialogComponent implements OnInit {
     if (first && !first.noPreviewReason) this.toggle(first);
   }
 
-  private showError(error: HttpErrorResponse): void {
-    this.error.set(problemText(parseProblem(error), this.i18n));
+  private messageOf(error: HttpErrorResponse): string {
+    return problemText(parseProblem(error), this.i18n);
   }
 
   /** Fetches a candidate's preview once, the first time it is expanded — a
