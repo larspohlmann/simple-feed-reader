@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
+import { aSubscription } from '../src/testing/subscription-testing';
 import { signInAsAdmin } from './support/auth';
-import { entryWire, stubEntryStates } from './support/reader';
+import { countsJson, entryWire, stubEntryStates, subscriptionsJson } from './support/reader';
 
 const LIST_ENTRIES = [
   entryWire({ id: 1, title: 'Fixture entry one' }),
@@ -32,6 +33,11 @@ const HIDING_TERM = {
   ...ALL_FEEDS,
 };
 
+const FEEDS = subscriptionsJson([
+  aSubscription({ id: 5, title: 'Golem', siteUrl: 'https://golem.invalid' }),
+  aSubscription({ id: 6, title: 'Heise', siteUrl: 'https://heise.invalid' }),
+]);
+
 /** Answers the muted list with one row, and records the term each muted request narrowed to. */
 async function stubEntries(page: Page): Promise<(string | null)[]> {
   const mutedTerms: (string | null)[] = [];
@@ -58,6 +64,51 @@ async function stubTerms(page: Page): Promise<void> {
     (url) => url.pathname === '/api/me/muted-terms',
     (route) => route.fulfill({ json: { terms: [HIDING_TERM] } }),
   );
+}
+
+async function stubFeeds(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/subscriptions',
+    (route) => route.fulfill({ json: FEEDS }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/subscriptions/counts',
+    (route) => route.fulfill({ json: countsJson(FEEDS) }),
+  );
+}
+
+interface SentTerms {
+  posted: unknown[];
+  patched: unknown[];
+}
+
+/** Holds one account's terms in the spec: each write answers, and is listed, as it was sent. */
+async function stubWritableTerms(page: Page): Promise<SentTerms> {
+  const sent: SentTerms = { posted: [], patched: [] };
+  let term: Record<string, unknown> | null = null;
+  await page.route(
+    (url) => url.pathname === '/api/me/muted-terms',
+    async (route) => {
+      if (route.request().method() !== 'POST') {
+        return route.fulfill({ json: { terms: term === null ? [] : [term] } });
+      }
+      const body = route.request().postDataJSON();
+      sent.posted.push(body);
+      term = { id: 7, mutedCount: 0, backfilling: false, ...body };
+      await route.fulfill({ status: 201, json: { term } });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/me/muted-terms/7',
+    async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      const body = route.request().postDataJSON();
+      sent.patched.push(body);
+      term = { ...term, ...body };
+      await route.fulfill({ json: { term } });
+    },
+  );
+  return sent;
 }
 
 test('the reader offers no way to muted posts', async ({ page }) => {
@@ -208,4 +259,50 @@ test('settings adds a muted term', async ({ page }) => {
   await expect(row).toContainText('Matching');
   await expect(row.getByTestId('muted-term-matching')).toBeAttached();
   expect(posted).toEqual({ kind: 'words', term: '(g+)', ...ALL_FEEDS });
+});
+
+test('a term is limited to one feed and opened up again', async ({ page }) => {
+  await stubFeeds(page);
+  const sent = await stubWritableTerms(page);
+  const signedIn = await signInAsAdmin(page);
+  test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
+
+  await page.goto('/settings/muted-terms');
+  const formFeeds = page.getByTestId('muted-terms-form-feeds').getByRole('button');
+  await expect(formFeeds).toHaveText('All feeds');
+  await formFeeds.click();
+
+  const newPicker = page.getByRole('dialog', { name: 'Feeds for the new term' });
+  await newPicker.getByRole('button', { name: 'Only these feeds', exact: true }).click();
+  await newPicker.getByRole('checkbox', { name: /^Golem/ }).check();
+  await newPicker.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(newPicker).toHaveCount(0);
+  await expect(formFeeds).toHaveText('Golem');
+
+  await page.getByTestId('muted-term-input').fill('(g+)');
+  await page.getByRole('button', { name: 'Mute', exact: true }).click();
+
+  const rowFeeds = page.getByTestId('muted-term-row').getByTestId('muted-term-feeds');
+  await expect(rowFeeds).toHaveText('Golem');
+  expect(sent.posted).toEqual([
+    { kind: 'words', term: '(g+)', allFeeds: false, subscriptionIds: [5] },
+  ]);
+
+  const picker = page.getByRole('dialog', { name: 'Feeds for “(g+)”' });
+  const allFeeds = picker.getByRole('button', { name: 'All feeds', exact: true });
+  await rowFeeds.click();
+  await expect(picker.getByRole('checkbox', { name: /^Golem/ })).toBeChecked();
+  await allFeeds.click();
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(rowFeeds).toHaveText('Golem');
+  expect(sent.patched).toEqual([]);
+
+  await rowFeeds.click();
+  await allFeeds.click();
+  await picker.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await expect(picker).toHaveCount(0);
+  await expect(rowFeeds).toHaveText('All feeds');
+  expect(sent.patched).toEqual([{ allFeeds: true, subscriptionIds: [] }]);
 });
