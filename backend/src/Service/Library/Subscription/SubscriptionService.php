@@ -14,7 +14,9 @@ use App\Service\Library\Subscription\Exception\NotAFeedException;
 use App\Service\Library\Subscription\Model\SubscribeOutcomeModel;
 use App\Service\Library\Subscription\Model\SubscribeRequestModel;
 use App\Service\Library\Subscription\SubscribeRoute\SubscribeRouteInterface;
+use App\Service\Sourcing\Discovery\Exception\SiteUnreadableException;
 use App\Service\Sourcing\Discovery\FeedDiscovery\FeedDiscoveryInterface;
+use App\Service\Sourcing\Discovery\Model\DiscoveredFeedModel;
 use App\Service\Sourcing\Discovery\Model\ScrapeFallback;
 use App\Service\Sourcing\Discovery\ScrapeFallbackPolicy;
 use Doctrine\ORM\EntityManagerInterface;
@@ -88,13 +90,23 @@ final readonly class SubscriptionService
             return $routed;
         }
 
-        $result = $this->discovery->discover($url, ScrapeFallback::Disabled);
-        $discovered = $result->feed ?? throw new NotAFeedException();
+        $this->creator->assertNotYetSubscribed($user, $url);
+        $discovered = $this->requireFeed($url);
 
         $subscription = $this->creator->create($user, $discovered->url, SourceFormat::XML, $tags);
         $unread = $this->firstFetch->record($subscription->getFeed(), $discovered);
 
         return SubscribeOutcomeModel::subscribed($subscription, $unread);
+    }
+
+    private function requireFeed(string $url): DiscoveredFeedModel
+    {
+        $result = $this->discovery->discover($url, ScrapeFallback::Disabled);
+        if (null !== $result->scrapeFailureReason) {
+            throw new SiteUnreadableException();
+        }
+
+        return $result->feed ?? throw new NotAFeedException();
     }
 
     private function routed(SubscribeRequestModel $request): ?SubscribeOutcomeModel

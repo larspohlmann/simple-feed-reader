@@ -108,14 +108,32 @@
                   }
                 </div>
               }
-              <app-button
-                class="subscribe"
-                variant="primary"
-                [disabled]="busy() !== null"
-                (click)="pick(c)"
-              >
-                {{ 'dialog.addFeed.subscribe' | transloco }}
-              </app-button>
+              <div class="card-actions">
+                @if (refusal(); as refused) {
+                  @if (refused.url === c.url) {
+                    <app-error-banner class="refusal" [message]="refused.message" />
+                  }
+                }
+                @if (subscriptionTo(c); as subscription) {
+                  <app-button
+                    class="open-subscription"
+                    variant="accent-outline"
+                    (click)="open(subscription)"
+                  >
+                    <app-icon name="check" size="sm" />
+                    {{ 'dialog.addFeed.alreadySubscribed' | transloco }}
+                  </app-button>
+                } @else {
+                  <app-button
+                    class="subscribe"
+                    variant="primary"
+                    [disabled]="busy() !== null"
+                    (click)="pick(c)"
+                  >
+                    {{ 'dialog.addFeed.subscribe' | transloco }}
+                  </app-button>
+                }
+              </div>
             </li>
           }
         </ul>

@@ -1514,6 +1514,7 @@
       "loadingPreview": "Chargement de l'aperçu…",
       "noRecentItems": "Aucun article récent",
       "subscribe": "S'abonner",
+      "alreadySubscribed": "Déjà abonné — ouvrir le flux",
       "noneFound": "Aucun flux trouvé à cette adresse.",
       "preview": "Aperçu",
       "hidePreview": "Masquer l'aperçu",
@@ -1599,6 +1600,8 @@
     "muted_term_too_vague": "Un terme avec * ou ? doit contenir au moins deux lettres ou chiffres.",
     "muted_term_unknown_feed": "L'un de ces flux n'est plus dans votre liste. Vérifiez votre choix et réessayez.",
     "not_a_feed": "Aucun flux n'a pu être lu à cette adresse.",
+    "already_subscribed": "Vous êtes déjà abonné à ce flux.",
+    "feed_unreadable": "Le site n'a pas fourni le flux — réessayez plus tard.",
     "feed_throttled": "Ce site limite les requêtes en ce moment — patientez un instant et réessayez.",
     "label_name_taken": "Vous avez déjà un libellé portant ce nom."
   },

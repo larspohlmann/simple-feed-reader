@@ -64,6 +64,7 @@ use App\Service\Outbound\Mail\Settings\Exception\IncompleteMailConfigurationExce
 use App\Service\Sourcing\Catalog\Exception\InvalidCatalogDocumentException;
 use App\Service\Sourcing\Discovery\Exception\ScrapingDisabledException;
 use App\Service\Sourcing\Discovery\Exception\SiteThrottledException;
+use App\Service\Sourcing\Discovery\Exception\SiteUnreadableException;
 use App\Service\Sourcing\Preview\Exception\FeedPreviewException;
 use Doctrine\ORM\EntityNotFoundException;
 use Lexik\Bundle\JWTAuthenticationBundle\Exception\InvalidTokenException as RevokedJwtException;
@@ -371,6 +372,15 @@ final class ProblemContractTest extends KernelTestCase
                 'title' => 'Not a feed',
                 'status' => Response::HTTP_UNPROCESSABLE_ENTITY,
                 'detail' => 'No feed could be read at that address.',
+            ],
+        ];
+        yield 'site unreadable' => [
+            new SiteUnreadableException(),
+            [
+                'type' => 'feed_unreadable',
+                'title' => 'Site did not deliver the feed',
+                'status' => Response::HTTP_BAD_GATEWAY,
+                'detail' => 'The site did not deliver the feed. Try again later.',
             ],
         ];
         yield 'site throttled' => [

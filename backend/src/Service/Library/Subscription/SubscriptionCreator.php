@@ -37,6 +37,19 @@ final readonly class SubscriptionCreator
     }
 
     /**
+     * Refuses a known feed before anyone asks its site. A scraped one passes: re-adding it is how create() heals it.
+     *
+     * @throws AlreadySubscribedException
+     */
+    public function assertNotYetSubscribed(User $user, string $feedUrl): void
+    {
+        $subscription = $this->subscriptions->findOneForUserAndFeedUrl($user->requireId(), $feedUrl);
+        if (null !== $subscription && SourceFormat::SCRAPED !== $subscription->getFeed()->getSourceFormat()) {
+            throw new AlreadySubscribedException();
+        }
+    }
+
+    /**
      * Both single-feed paths come through here, so the cap, the shared-feed
      * lookup and the duplicate check cannot diverge between them.
      *
