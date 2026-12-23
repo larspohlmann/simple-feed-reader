@@ -219,7 +219,8 @@
       "testMailEmpty": "Deine einbezogenen Suchen und gefolgten Stories hatten in diesem Zeitraum keine Einträge, daher gab es nichts zu senden.",
       "testMailRateLimited": "Zu viele Test-E-Mails in kurzer Zeit. Warte ein paar Minuten und versuche es erneut.",
       "testMailFailed": "Die Test-E-Mail konnte nicht gesendet werden. Der Mailserver ist möglicherweise falsch konfiguriert oder nicht erreichbar – prüfe das Server-Log.",
-      "nothingIncluded": "Es ist keine gespeicherte Suche und keine gefolgte Story ausgewählt, daher hat die Zusammenfassung nichts zu senden. Du nimmst sie über ihr ⋯-Menü in der Seitenleiste auf.",
+      "nothingIncluded": "Es ist keine gespeicherte Suche und keine gefolgte Story ausgewählt, daher hat die Zusammenfassung nichts zu senden.",
+      "includeFromSidebar": "Du nimmst sie über ihr ⋯-Menü in der Seitenleiste auf.",
       "chooseSearches": "Gespeicherte Suchen wählen"
     },
     "savedSearches": {

@@ -284,6 +284,18 @@ describe('EmailSectionComponent', () => {
       );
     });
 
+    it('points to the sidebar menus only while the digest is on, as they hide the switch otherwise', () => {
+      const fixture = mount(user(), [savedSearch({ includeInDigest: false })]);
+      const element = fixture.nativeElement as HTMLElement;
+      const { includeFromSidebar } = en.settings.email;
+      expect(note(element)?.textContent).not.toContain(includeFromSidebar);
+
+      digest.setEnabled(true);
+      fixture.detectChanges();
+
+      expect(note(element)?.textContent).toContain(includeFromSidebar);
+    });
+
     it('says the same when the user has no saved searches', () => {
       const element = mount(user(), []).nativeElement as HTMLElement;
 

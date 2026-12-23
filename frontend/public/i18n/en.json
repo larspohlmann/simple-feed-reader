@@ -219,7 +219,8 @@
       "testMailEmpty": "Your included searches and followed stories had no entries in that period, so there was nothing to send.",
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
       "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log.",
-      "nothingIncluded": "No saved search or followed story is included, so the digest has nothing to send. Include them from their ⋯ menu in the sidebar.",
+      "nothingIncluded": "No saved search or followed story is included, so the digest has nothing to send.",
+      "includeFromSidebar": "Include them from their ⋯ menu in the sidebar.",
       "chooseSearches": "Choose saved searches"
     },
     "savedSearches": {
