@@ -5077,17 +5077,50 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(['/searches/saved/all']);
     });
 
-    function confirmRemoval(id: number) {
-      const fixture = bootSingleSavedSearch();
+    /** Confirms the removal of search `id`; the DELETE stays unanswered until flushed. */
+    function sendRemoval(fixture: ReturnType<typeof boot>, id: number) {
       jest
         .spyOn(TestBed.inject(Dialog), 'open')
         .mockReturnValue({ closed: of('confirmed') } as never);
       const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       fixture.componentInstance.savedSearch.confirmRemove(id);
-      ctrl.expectOne(`https://api.test/api/saved-searches/${id}`).flush(null);
+      const removal = ctrl.expectOne(`https://api.test/api/saved-searches/${id}`);
+      return { navigate, removal };
+    }
+
+    function confirmRemoval(id: number) {
+      const { navigate, removal } = sendRemoval(bootSingleSavedSearch(), id);
+      removal.flush(null);
       return navigate;
     }
+
+    it('stays on a list opened while the removal is out', () => {
+      const fixture = bootSingleSavedSearch();
+      const { navigate, removal } = sendRemoval(fixture, 4);
+
+      pp.next(convertToParamMap({}));
+      qp.next(convertToParamMap({ tag: '3' }));
+      fixture.detectChanges();
+      removal.flush(null);
+
+      expect(navigate).not.toHaveBeenCalledWith(['/searches/saved/all']);
+    });
+
+    it('leaves the removed search when it was opened while the removal is out', () => {
+      const fixture = boot();
+      fixture.componentInstance.savedSearchesStore.load();
+      ctrl
+        .expectOne('https://api.test/api/saved-searches')
+        .flush({ savedSearches: [savedClimate] });
+      const { navigate, removal } = sendRemoval(fixture, 4);
+
+      pp.next(convertToParamMap({ savedSearch: '4-climate' }));
+      fixture.detectChanges();
+      removal.flush(null);
+
+      expect(navigate).toHaveBeenCalledWith(['/searches/saved/all']);
+    });
 
     it('leaves the open list alone when another search is removed', () => {
       expect(confirmRemoval(5)).not.toHaveBeenCalled();

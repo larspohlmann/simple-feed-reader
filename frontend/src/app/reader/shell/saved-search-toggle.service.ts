@@ -97,14 +97,12 @@ export class SavedSearchToggle {
       confirmLabel: this.i18n.translate('reader.removeSavedSearchConfirmAction'),
     };
     this.confirm.confirmThen(data, () => {
-      // Removing the search you are viewing by its slug path leaves that path
-      // pointing at nothing, so fall back to the combined list; an unsaved
-      // `?q=` search stays put and simply flips its button back to Save.
-      const returnToCombined =
-        this.heading.activeSavedSearchId() === id
-          ? () => void this.router.navigate(['/searches/saved/all'])
-          : undefined;
-      this.savedSearchesStore.removeSavedSearch(id, returnToCombined);
+      this.savedSearchesStore.removeSavedSearch(id, () => {
+        // The removed search's slug path now points at nothing; read the route here, as it can
+        // change while the DELETE is out. An unsaved `?q=` search stays put.
+        if (this.heading.activeSavedSearchId() !== id) return;
+        void this.router.navigate(['/searches/saved/all']);
+      });
     });
   }
 }
