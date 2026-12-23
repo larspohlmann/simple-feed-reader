@@ -1,8 +1,8 @@
 // The rows and the attribution sit outside <app-settings-stack>, as Organise's tree does:
 // the stack's group gap would part them from the toolbar card far wider than the mockup.
 @use '../../theme/breakpoints' as bp;
+@use '../../theme/filter-field';
 @use '../../theme/glass-rim';
-@use 'directory-mixins';
 
 .picker {
   padding: var(--panel-inset-y) var(--panel-inset-x);
@@ -29,20 +29,20 @@ app-segmented-choice {
 }
 
 .search {
-  @include directory-mixins.search-box;
+  @include filter-field.box;
 
   flex: 1;
   min-width: 11.25rem;
 }
 
 .search-icon {
-  @include directory-mixins.search-icon(var(--space-3));
+  @include filter-field.icon(var(--space-3));
 }
 
 .query {
   --field-rim-base: var(--border);
 
-  @include directory-mixins.search-input;
+  @include filter-field.input;
 
   flex: 1;
   min-width: 0;

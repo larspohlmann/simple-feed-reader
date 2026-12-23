@@ -1697,6 +1697,36 @@ checkbox outside a menu.
 
 ---
 
+### `<app-checklist>` (`shared/checklist/`, #3195)
+
+Pick several from a long list: removable chips for the picks, a filter box, and a
+checkbox per option. A `Checklist` (`checklist.ts`) holds the state, so the owner
+reads `keys()` and `hasPick()` for its own Save.
+
+| Input | Type | Default |
+|---|---|---|
+| `list` | `Checklist<K, O>` (required) | — |
+| `filterLabel` | `string` (required) | — already translated; the filter box's placeholder and name |
+| `removeLabelKey` | `string` (required) | — translation key taking `name`, for a chip's `aria-label` |
+
+```html
+<app-checklist [list]="countries" [filterLabel]="label" removeLabelKey="…scope.remove">
+  <ng-template let-option><span>{{ option.name }}</span></ng-template>
+</app-checklist>
+```
+
+The projected template renders what stands after the checkbox; its styles belong
+to the owner. An option is `{ key, name, detail? }`, and the filter matches name
+and detail. The third constructor argument, `unlisted`, decides about a pick that
+is not among the options: an option makes it a chip and keeps it in `keys()`,
+`null` leaves it out of chips, `keys()` and `hasPick()`. The options scroll inside
+`--checklist-max-h` (default `20rem`). The host has `display: contents`, so the
+box, heading and count around it are the owner's.
+
+**Not for:** a few fixed choices (`<app-segmented-choice>`) or the entry search.
+
+---
+
 ### Label menu (via the `LabelMenu` service, #2581)
 
 `LabelMenu.open(entry, anchor, actions)` puts labels on an entry and takes them

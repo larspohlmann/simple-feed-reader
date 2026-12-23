@@ -1,0 +1,68 @@
+@use '../../theme/filter-field';
+@use '../../theme/glass-rim';
+
+// The host adds no box: the parts lay out as children of whatever wraps the checklist.
+:host {
+  display: contents;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.chip {
+  @include glass-rim.filled(var(--accent-soft), var(--accent), control);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0);
+  padding: calc(var(--space-0) / 2) var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.search {
+  @include filter-field.box;
+
+  padding: var(--space-3) var(--space-4);
+}
+
+.search-icon {
+  @include filter-field.icon(calc(var(--space-4) + var(--space-3)));
+}
+
+.filter {
+  @include filter-field.input;
+
+  flex: 1;
+  min-width: 0;
+}
+
+.options {
+  max-height: var(--checklist-max-h, 20rem);
+  overflow-y: auto;
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: calc(var(--space-2) - var(--space-0) / 2) var(--space-4);
+  font-size: var(--fs-dense);
+  cursor: pointer;
+}
+
+.opt input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}
