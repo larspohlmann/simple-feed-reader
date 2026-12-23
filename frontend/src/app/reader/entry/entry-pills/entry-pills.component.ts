@@ -4,6 +4,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
 import { LabelsStore } from '../../labels/labels.store';
@@ -32,6 +33,7 @@ const LABELS_SHOWN = 3;
     LabelGlyphComponent,
     TagGlyphComponent,
     NetworkLogoComponent,
+    PillDirective,
   ],
   templateUrl: './entry-pills.component.html',
   styleUrl: './entry-pills.component.scss',

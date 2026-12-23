@@ -41,10 +41,15 @@
       [style.transform]="pull.revealTransform()"
       aria-hidden="true"
     >
-      <div class="pill">
-        <app-spinner [size]="20" [decorative]="true" [animate]="pull.pullArmed() || refreshing()" />
+      <div appPill="chip" class="pill" [pressed]="pull.pullArmed()">
+        <app-spinner
+          [class.alone]="!refreshing()"
+          [size]="20"
+          [decorative]="true"
+          [animate]="pull.pullArmed() || refreshing()"
+        />
         @if (refreshing()) {
-          <span class="label">{{ 'reader.refreshing' | transloco }}</span>
+          <span class="label pill-label">{{ 'reader.refreshing' | transloco }}</span>
         }
       </div>
     </div>

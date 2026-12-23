@@ -3,6 +3,8 @@
   <div class="more-sources">
     <button
       type="button"
+      appPill="compact"
+      tone="plain"
       class="toggle"
       [attr.aria-expanded]="expanded()"
       [attr.aria-controls]="expanded() ? panelId : null"
@@ -11,7 +13,7 @@
       (keydown.space)="$event.stopPropagation()"
     >
       <app-icon [name]="storyIcon" size="sm" aria-hidden="true" />
-      {{ countKey() | transloco: { count: copies().length } }}
+      <span class="pill-label">{{ countKey() | transloco: { count: copies().length } }}</span>
       <app-icon [name]="expanded() ? 'expand_less' : 'expand_more'" size="sm" aria-hidden="true" />
     </button>
     @if (expanded()) {

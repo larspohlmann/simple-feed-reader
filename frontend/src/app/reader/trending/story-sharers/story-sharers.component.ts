@@ -8,6 +8,7 @@ import { feedAvatarUrl } from '../../state/social-sections';
 import { SocialNetworkName } from '../../../core/social-network';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 
 /** The sharers a row shows before its "+N" pill. */
 export const SHOWN_SHARERS = 3;
@@ -31,7 +32,7 @@ function accountKey(share: EntryListRowDto, sharer: Sharer): string {
 @Component({
   selector: 'app-story-sharers',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, FaviconComponent, NetworkLogoComponent],
+  imports: [TranslocoPipe, FaviconComponent, NetworkLogoComponent, PillDirective],
   templateUrl: './story-sharers.component.html',
   styleUrl: './story-sharers.component.scss',
 })

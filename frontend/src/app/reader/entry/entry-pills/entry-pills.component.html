@@ -1,5 +1,6 @@
 @if (network(); as network) {
   <a
+    appPill="compact"
     class="pill feed"
     [routerLink]="['/']"
     [queryParams]="selectionQueryParams({ subscription: subscriptionId() })"
@@ -8,14 +9,15 @@
     (click)="$event.stopPropagation()"
   >
     <app-network-logo [network]="network" />
-    <span class="name">{{ feedTitle() }}</span>
+    <span class="name pill-label">{{ feedTitle() }}</span>
   </a>
 }
 @if (short()) {
-  <span class="pill short">{{ 'reader.shortBadge' | transloco }}</span>
+  <span appPill="compact" class="pill short">{{ 'reader.shortBadge' | transloco }}</span>
 }
 @for (t of tags(); track t.id) {
   <a
+    appPill="compact"
     class="pill"
     [routerLink]="['/']"
     [queryParams]="selectionQueryParams({ tag: t.id })"
@@ -24,22 +26,24 @@
     (click)="$event.stopPropagation()"
   >
     <app-tag-glyph [name]="t.icon" [color]="t.color" size="xs" />
-    <span class="name">{{ t.name }}</span>
+    <span class="name pill-label">{{ t.name }}</span>
   </a>
 }
 @for (m of savedSearches(); track m.id) {
   <a
+    appPill="compact"
     class="pill saved-search"
     [routerLink]="['/searches/saved', m.slug]"
     [attr.title]="m.term"
     (click)="$event.stopPropagation()"
   >
     <app-icon name="saved_search" size="xs" />
-    <span class="name">{{ m.term }}</span>
+    <span class="name pill-label">{{ m.term }}</span>
   </a>
 }
 @for (label of labelPills(); track label.id) {
   <a
+    appPill="compact"
     class="pill label"
     [routerLink]="['/']"
     [queryParams]="selectionQueryParams({ view: labelView(), label: label.id })"
@@ -48,13 +52,14 @@
     (click)="$event.stopPropagation()"
   >
     <app-label-glyph [icon]="label.icon" [color]="label.color" size="xs" />
-    <span class="name">{{ label.name }}</span>
+    <span class="name pill-label">{{ label.name }}</span>
   </a>
 }
 @if (hiddenLabelCount() > 0) {
   <button
     #more
     type="button"
+    appPill="compact"
     class="pill more"
     aria-haspopup="menu"
     [attr.aria-expanded]="labelMenu.isOpenAt(more)"

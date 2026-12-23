@@ -130,7 +130,7 @@ h2.search-title > .title-text {
 
   .title-text > .whole-word-badge,
   .title-text > .phrase-badge {
-    display: inline-block;
+    display: inline-flex;
     margin-left: var(--space-1);
   }
 
@@ -144,30 +144,9 @@ h2.search-title > .title-text {
   }
 }
 
-/* Loaded count as its own quiet chip, not trailing "— {{count}}" text
-   (#581 follow-up). The pill is the global `.count-pill`; only its
-   placement inline after `.results-term`, so it wraps down with it. */
+/* Inside the title's text, so a wrapping search takes its count down with the term (#581). */
 .results-count {
   margin-left: var(--space-1);
-}
-
-/* Every other list's own count (#709). Beside the h2, not inside it: the h2
-   ellipsises, so a long feed name would clip the number away. `flex: none`
-   keeps the pill at its text width and leaves truncation to the title. */
-.title-count {
-  flex: none;
-}
-
-/* Shows whole-word/phrase search mode so an accidental trailing space doesn't
-   read as a silently different search (#408). Beside the title, not under it:
-   a second row would raise the bar height the scroller reserves (#419). */
-
-/* The pill itself is the global `.whole-word-badge`/`.phrase-badge` in
-   theme/_utilities.scss; only its behaviour inside this header row belongs
-   here. Both mode pills sit beside the title the same way. */
-.whole-word-badge,
-.phrase-badge {
-  flex: none;
 }
 
 /* A single feed's language and its "Last refreshed …" hint, under the title

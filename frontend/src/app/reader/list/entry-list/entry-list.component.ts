@@ -13,6 +13,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
 import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
 import { ToTopButtonComponent } from '../../../shared/to-top-button/to-top-button.component';
@@ -73,6 +74,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
     NgTemplateOutlet,
     TranslocoPipe,
     IconComponent,
+    PillDirective,
     ListFrameComponent,
     SpinnerComponent,
     LoadingOverlayComponent,
