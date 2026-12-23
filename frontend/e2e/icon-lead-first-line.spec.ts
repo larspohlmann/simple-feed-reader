@@ -208,6 +208,7 @@ function suggestedChipCase(name: string, viewport: Surface['viewport'], touch: b
     },
     icon: 'app-tag-glyph',
     text: '.label',
+    startRoom: 'var(--space-1)',
   };
 }
 
@@ -255,6 +256,7 @@ const PILL_CASES: LeadCase[] = [
     },
     icon: 'app-tag-glyph',
     text: '.label',
+    startRoom: 'var(--space-1)',
   },
   suggestedChipCase('a SUGGESTED tag chip', DESKTOP, false),
   suggestedChipCase('a SUGGESTED tag chip on a phone', PHONE, true),

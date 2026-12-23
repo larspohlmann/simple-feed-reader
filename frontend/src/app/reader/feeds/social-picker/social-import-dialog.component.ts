@@ -11,6 +11,7 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { inputValue } from '../../../shared/input-value';
 import { AvatarComponent } from '../../../shared/avatar/avatar.component';
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
+import { PillDirective, PillTone } from '../../../shared/pill/pill.directive';
 import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../../shared/toast/toast.service';
@@ -25,10 +26,11 @@ import {
   SocialImportService,
 } from './social-import.service';
 
-const BADGE_CLASSES: Readonly<Record<ImportCandidateState, string>> = {
-  new: 'accent-pill',
-  subscribed: 'state',
-  no_longer_followed: 'state is-gone',
+/** Null: the state reads as plain text. */
+const BADGE_TONES: Readonly<Record<ImportCandidateState, PillTone | null>> = {
+  new: 'accent',
+  subscribed: null,
+  no_longer_followed: 'warning',
 };
 
 @Component({
@@ -40,6 +42,7 @@ const BADGE_CLASSES: Readonly<Record<ImportCandidateState, string>> = {
     ErrorBannerComponent,
     IconComponent,
     OverlayPanelComponent,
+    PillDirective,
     SegmentedChoiceComponent,
     SkeletonComponent,
     SocialSearchTabComponent,
@@ -63,7 +66,7 @@ export class SocialImportDialogComponent {
   private readonly i18n = inject(TranslocoService);
 
   protected readonly filterKeys = FILTER_KEYS;
-  protected readonly badgeClasses = BADGE_CLASSES;
+  protected readonly badgeTones = BADGE_TONES;
   protected readonly tabTestIds = TAB_TEST_IDS;
   protected readonly inputValue = inputValue;
 

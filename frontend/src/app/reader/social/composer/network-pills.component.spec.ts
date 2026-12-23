@@ -36,8 +36,8 @@ describe('NetworkPillsComponent', () => {
     expect(buttons.map((button) => button.type)).toEqual(['button', 'button']);
     expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Bluesky', 'Mastodon']);
-    expect(buttons[0].classList).toContain('on');
-    expect(buttons[1].classList).not.toContain('on');
+    expect(buttons[0].classList).toContain('is-pressed');
+    expect(buttons[1].classList).not.toContain('is-pressed');
     expect(buttons[1].querySelector('app-network-logo')).not.toBeNull();
   });
 
@@ -55,10 +55,23 @@ describe('NetworkPillsComponent', () => {
       lane('mastodon', { active: true }),
     ]);
 
-    expect(buttons[0].classList).toContain('sent');
     expect(buttons[0].getAttribute('aria-disabled')).toBe('true');
     expect(buttons[0].textContent).toContain('✓ Posted');
     expect(buttons[1].getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('shows a failed network in danger even while it is selected', () => {
+    const { buttons } = mount([lane('bluesky', { active: true, sendError: 'No' })]);
+
+    expect(buttons[0].classList).toContain('app-pill-danger');
+    expect(buttons[0].classList).toContain('is-pressed');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows a sent network as success', () => {
+    const { buttons } = mount([lane('bluesky', { active: true, sent: true })]);
+
+    expect(buttons[0].classList).toContain('app-pill-success');
   });
 
   it('marks a pill whose load or send failed', () => {
@@ -67,7 +80,7 @@ describe('NetworkPillsComponent', () => {
       lane('mastodon', { loadError: 'No' }),
     ]);
 
-    expect(buttons.map((button) => button.classList.contains('failed'))).toEqual([true, true]);
+    for (const button of buttons) expect(button.classList).toContain('app-pill-danger');
     expect(buttons[1].querySelector('.warning-mark')).not.toBeNull();
   });
 });

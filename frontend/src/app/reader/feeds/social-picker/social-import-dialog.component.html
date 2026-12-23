@@ -36,13 +36,14 @@
         @for (state of list.stateOptions(); track state) {
           <button
             type="button"
+            appPill="chip"
             class="state-chip"
             [attr.data-testid]="'social-import-state-' + state"
-            [class.on]="list.activeFilter() === state"
+            [pressed]="list.activeFilter() === state"
             [attr.aria-pressed]="list.activeFilter() === state"
             (click)="list.stateFilter.set(state)"
           >
-            <span>
+            <span class="pill-label">
               {{ filterKeys[state] | transloco }}
               <span class="count">{{ list.stateCounts()[state] }}</span>
             </span>
@@ -105,7 +106,11 @@
                 }
               </span>
               @if (list.activeFilter() === 'all') {
-                <span [class]="badgeClasses[row.state]">{{ row.stateLabel }}</span>
+                @if (badgeTones[row.state]; as tone) {
+                  <span appPill="badge" [tone]="tone">{{ row.stateLabel }}</span>
+                } @else {
+                  <span class="state">{{ row.stateLabel }}</span>
+                }
               }
             </label>
           </li>

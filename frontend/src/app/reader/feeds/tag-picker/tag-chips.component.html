@@ -1,7 +1,7 @@
 @for (chip of views(); track chip.key) {
-  <span class="chip">
+  <span appPill="chip" tone="filled" class="chip">
     <app-tag-glyph [name]="chip.icon" [color]="chip.color" size="sm" />
-    <span class="label">{{ chip.label }}</span>
+    <span class="label pill-label">{{ chip.label }}</span>
     <button
       type="button"
       class="remove"

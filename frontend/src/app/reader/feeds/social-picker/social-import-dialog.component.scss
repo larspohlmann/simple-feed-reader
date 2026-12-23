@@ -1,5 +1,3 @@
-@use '../../../theme/glass-rim';
-
 :host {
   display: contents;
 
@@ -46,26 +44,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-}
-
-.state-chip {
-  @include glass-rim.filled(var(--panel-bg, var(--surface-2)), var(--border-strong), control);
-
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-
-.state-chip.on {
-  --rim-fill: var(--accent-soft);
-  --rim-base: var(--accent);
-
-  color: var(--text-primary);
 }
 
 .count {
@@ -157,12 +135,6 @@
   color: var(--text-muted);
   font-size: var(--fs-xs);
   white-space: nowrap;
-}
-
-.state.is-gone {
-  border-radius: var(--radius-pill);
-  background: var(--bg-warning);
-  color: var(--warning);
 }
 
 .empty {

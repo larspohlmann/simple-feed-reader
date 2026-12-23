@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { TagOption } from './tag-search';
 
@@ -19,7 +20,7 @@ interface ChipView {
 
 @Component({
   selector: 'app-tag-chips',
-  imports: [IconComponent, TagGlyphComponent, TranslocoPipe],
+  imports: [IconComponent, PillDirective, TagGlyphComponent, TranslocoPipe],
   templateUrl: './tag-chips.component.html',
   styleUrl: './tag-chips.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

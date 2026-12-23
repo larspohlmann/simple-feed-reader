@@ -42,9 +42,15 @@
     <div class="suggestions">
       <span class="group-caption">{{ 'tagPicker.suggested' | transloco }}</span>
       @for (suggestion of search.suggestions(); track suggestion.id) {
-        <button type="button" class="suggestion" (click)="toggled.emit(suggestion.id)">
+        <button
+          type="button"
+          appPill="chip"
+          tone="outline"
+          class="suggestion"
+          (click)="toggled.emit(suggestion.id)"
+        >
           <app-tag-glyph [name]="suggestion.icon" [color]="suggestion.color" size="sm" />
-          <span class="label">{{ suggestion.label }}</span>
+          <span class="label pill-label">{{ suggestion.label }}</span>
         </button>
       }
     </div>

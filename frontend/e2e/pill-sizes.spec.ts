@@ -13,25 +13,43 @@ import {
   test,
 } from './support/first-line';
 import { anEntryComment, aStory, aStoryArticle } from '../src/testing/entry-testing';
+import {
+  candidates,
+  CAROL,
+  DAVE,
+  follow,
+} from '../src/app/reader/testing/import-candidates.factory';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
+import { aSubscription } from '../src/testing/subscription-testing';
 import { MENU_FINE, openAccountMenu } from './support/menu-rows';
 import { boxOf, rightEdge } from './support/geometry';
 import {
   ONE_ENTRY,
   openArticle,
+  openTagPicker,
   stubArticle,
   stubMagazine,
+  stubSuggestedTags,
   stubTaggedMagazine,
   stubTrending,
   TAGS,
 } from './support/icon-rows';
-import { entryWire, savedSearchesJson, savedSearchWire, stubEntryStates } from './support/reader';
+import {
+  entryWire,
+  savedSearchesJson,
+  savedSearchWire,
+  stubEntryStates,
+  subscriptionsJson,
+} from './support/reader';
 
 /** #2877: pills of one size match on screen, whatever they say and whichever component holds them. */
 const SETUP: Setup = { theme: 'graphite', step: 100 };
 const BADGE_HEIGHT = 18.5;
 const COMPACT_HEIGHT = 22.5;
 const CHIP_HEIGHT = 29.5;
+const CONTROL_HEIGHT = 40;
+const TOUCH_CHOSEN_TAG_HEIGHT = 32;
+const TAP_TARGET = 44;
 const NARROW_PHONE = { width: 320, height: 700 };
 
 const expectSame = nearWithin(0.1);
@@ -580,6 +598,389 @@ for (const { name, viewport, labelled } of [
       const off = await iconOffCentre(wider);
       expect(Math.abs(off.sideways), 'icon off centre sideways').toBeLessThanOrEqual(0.1);
       expect(Math.abs(off.upright), 'icon off centre upright').toBeLessThanOrEqual(0.5);
+    }
+  });
+}
+
+async function stubJson(page: Page, pathname: string, body: unknown): Promise<void> {
+  await page.route(
+    (url) => url.pathname === pathname,
+    (route) => route.fulfill({ json: body }),
+  );
+}
+
+const discover = (viewport: Surface['viewport']): Surface => ({
+  viewport,
+  stub: async (page) => {
+    await stubMagazine(page, ONE_ENTRY);
+    await stubJson(page, '/api/catalog', {
+      categories: ['Technology', 'Science', 'Politics'].map((name, index) => ({
+        id: index + 1,
+        key: name.toLowerCase(),
+        name,
+        icon: 'memory',
+        color: '#3b82f6',
+        feeds: [1, 2].map((feed) => ({
+          id: (index + 1) * 100 + feed,
+          title: `${name} feed ${feed}`,
+          description: 'A stubbed catalog feed',
+          siteUrl: null,
+          subscribed: false,
+        })),
+      })),
+    });
+  },
+  path: '/discover',
+});
+
+test('a selected category chip has the shared pressed look', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, discover(PHONE));
+  const chip = page.locator('app-category-chips button[aria-current=true]');
+  await expect(chip).toBeVisible();
+  await settle(page, SETUP.theme);
+
+  await expect(chip).toHaveCSS('color', await resolveColour(chip, 'var(--accent)'));
+  await expect(chip).toHaveCSS('font-weight', '400');
+  const fill = await resolveColour(chip, 'var(--accent-soft)');
+  const background = await chip.evaluate((element) => getComputedStyle(element).backgroundImage);
+  expect(background, 'fill').toContain(`linear-gradient(${fill}`);
+});
+
+test('category chips are as tall as a form control', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, discover(PHONE));
+  await page.locator('app-discover button.card').first().click();
+  const chips = page.locator('app-category-chips button');
+  await expect(chips.first().locator('.count')).toHaveText('1');
+  await settle(page, SETUP.theme);
+
+  await expectHeightOfAll(chips, CONTROL_HEIGHT, 'category chip');
+});
+
+test('Select all and Clear are chips whose hover shows', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, discover(DESKTOP));
+  const actions = page.locator('app-discover .cat-act').first().locator('button');
+  await expect(actions.first()).toBeVisible();
+  await settle(page, SETUP.theme);
+  await expectHeightOfAll(actions, CHIP_HEIGHT, 'action');
+
+  const ground = await page
+    .locator('app-discover .cat-head')
+    .first()
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  for (const action of await actions.all()) {
+    await expect(action).toHaveCSS(
+      'background-color',
+      await resolveColour(action, 'var(--accent-soft)'),
+    );
+    await action.hover();
+    await expect(action).toHaveCSS(
+      'background-color',
+      await resolveColour(action, 'var(--surface-0)'),
+    );
+    await expect(action).not.toHaveCSS('background-color', ground);
+  }
+});
+
+const NETWORK_ACCOUNTS = ['bluesky', 'mastodon', 'lemmy'].map((network, index) => ({
+  id: index + 11,
+  network,
+  handle: `ada@${network}.invalid`,
+  status: 'connected',
+  serviceUrl: `https://${network}.invalid`,
+}));
+
+/** Posting to Bluesky succeeds, posting to Mastodon fails. */
+const COMPOSER: Surface = {
+  viewport: DESKTOP,
+  stub: async (page) => {
+    await stubArticle(page, { post: ONE_ENTRY[0] });
+    await stubJson(page, '/api/subscriptions', {
+      ...subscriptionsJson([
+        aSubscription({ title: 'Fixture feed', unreadCount: 1, entryCount: 1 }),
+      ]),
+      socialAccounts: NETWORK_ACCOUNTS,
+    });
+    await page.route('**/api/social/link-composer', (route) => {
+      const { network } = route.request().postDataJSON() as { network: string };
+      const account = NETWORK_ACCOUNTS.find((each) => each.network === network)!;
+      return route.fulfill({
+        json: {
+          kind: 'link',
+          accounts: [{ id: account.id, handle: account.handle }],
+          accountId: account.id,
+          canSend: true,
+          maxCharacters: 300,
+          visibility: network === 'mastodon' ? 'public' : null,
+          text: '',
+          subject: {
+            kind: 'link',
+            card: {
+              url: 'https://fixtures.invalid/1',
+              title: 'One',
+              description: null,
+              imageUrl: null,
+              siteName: 'fixtures.invalid',
+            },
+          },
+          lemmy: null,
+          media: null,
+        },
+      });
+    });
+    await page.route(
+      (url) => url.pathname === '/api/social/links',
+      (route) =>
+        route.request().postDataJSON().network === 'mastodon'
+          ? route.fulfill({ status: 503, json: { title: 'Mastodon is unavailable' } })
+          : route.fulfill({
+              status: 201,
+              json: { address: 'post', url: 'https://bluesky.invalid/post/1' },
+            }),
+    );
+  },
+  path: '/?subscription=1',
+};
+
+async function openComposerForTwo(page: Page): Promise<Locator> {
+  await page.locator('app-entry-list').getByText(ONE_ENTRY[0].title, { exact: true }).click();
+  await page.getByRole('button', { name: 'Share', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Post on Bluesky' }).click();
+  const networks = page.locator('app-network-pills button');
+  await networks.filter({ hasText: 'Mastodon' }).click();
+  await expect(networks.filter({ hasText: 'Mastodon' })).toHaveAttribute('aria-pressed', 'true');
+  return networks;
+}
+
+test('composer networks are chips, on, off, sent or failed', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, COMPOSER);
+  const networks = await openComposerForTwo(page);
+  await settle(page, SETUP.theme);
+  await expect(networks).toHaveCount(3);
+  await expectHeightOfAll(networks, CHIP_HEIGHT, 'network');
+
+  await page.getByRole('button', { name: 'Post to both' }).click();
+  await expect(networks.filter({ hasText: 'Posted' })).toBeVisible();
+  await settle(page, SETUP.theme);
+  await expectHeightOfAll(networks, CHIP_HEIGHT, 'network after sending');
+});
+
+test('a failed, selected network is red', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, COMPOSER);
+  const networks = await openComposerForTwo(page);
+  await page.getByRole('button', { name: 'Post to both' }).click();
+  await expect(page.getByRole('button', { name: 'Retry Mastodon' })).toBeVisible();
+  await settle(page, SETUP.theme);
+
+  const failed = networks.filter({ hasText: 'Mastodon' });
+  await expect(failed).toHaveAttribute('aria-pressed', 'true');
+  await expect(failed).toHaveCSS('color', await resolveColour(failed, 'var(--danger)'));
+  await expect(failed).toHaveCSS(
+    'background-color',
+    await resolveColour(failed, 'var(--bg-danger)'),
+  );
+});
+
+const importDialog = (viewport: Surface['viewport'], touch: boolean): Surface => ({
+  viewport,
+  touch,
+  stub: async (page) => {
+    await stubMagazine(page, ONE_ENTRY);
+    await stubJson(page, '/api/me/social-accounts', {
+      accounts: [
+        {
+          id: 1,
+          network: 'bluesky',
+          serviceUrl: 'https://bsky.invalid',
+          handle: 'ada.bsky.invalid',
+          status: 'connected',
+          isDefault: false,
+          credentialHint: '1234',
+          connectedAt: '2026-10-01T00:00:00+00:00',
+          sync: { checkedAt: null, skipped: null, changes: [] },
+        },
+      ],
+    });
+    await stubJson(
+      page,
+      '/api/me/social-accounts/1/import-candidates',
+      candidates({ follows: [follow(), CAROL, DAVE] }),
+    );
+  },
+  path: '/settings/social',
+});
+
+async function openImport(page: Page): Promise<void> {
+  await page.locator('[data-testid=social-import-1] button').click();
+  await expect(page.locator('[data-testid=social-import-follows]')).toBeVisible();
+}
+
+test('import filters keep the tap target on touch', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, importDialog(PHONE, true));
+  await openImport(page);
+  await settle(page, SETUP.theme);
+
+  const filters = page.locator('[data-testid^=social-import-state-]');
+  await expectHeightOfAll(filters, TAP_TARGET, 'import filter');
+  await expect(filters.first()).toHaveCSS(
+    'color',
+    await resolveColour(filters.first(), 'var(--accent)'),
+  );
+});
+
+test('import filters are chips and the row states badges', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, importDialog(DESKTOP, false));
+  await openImport(page);
+  await settle(page, SETUP.theme);
+
+  await expectHeightOfAll(
+    page.locator('[data-testid^=social-import-state-]'),
+    CHIP_HEIGHT,
+    'import filter',
+  );
+  const rows = page.locator('[data-testid=social-import-follows] .row');
+  for (const state of ['New', 'No longer followed']) {
+    const badge = rows.getByText(state, { exact: true });
+    expectSame((await boxOf(badge)).height, BADGE_HEIGHT, state);
+  }
+});
+
+test('feed preview facts are badges', async ({ openSurface }) => {
+  const facts = { title: 'Alpha', itemCount: 1, content: 'summary', hasImages: true, items: [] };
+  const page = await openSurface(SETUP, {
+    viewport: DESKTOP,
+    stub: async (page) => {
+      await stubMagazine(page, ONE_ENTRY);
+      await stubJson(page, '/api/feeds/discover', {
+        candidates: [
+          { url: 'https://a.invalid/rss', title: 'A', format: 'rss', label: 'RSS', preview: facts },
+          {
+            url: 'https://a.invalid/',
+            title: 'B',
+            format: 'scraped',
+            label: 'Web page',
+            preview: facts,
+          },
+        ],
+      });
+    },
+    path: '/settings/organise',
+  });
+  await page.locator('[data-test=add-feed] button').click();
+  const url = page.locator('app-add-feed-dialog input[type=url]');
+  await expect(url).toBeFocused();
+  await url.fill('https://a.invalid/');
+  await page.locator('app-add-feed-dialog button[type=submit]').click();
+  const badges = page.locator('app-add-feed-dialog .badge');
+  await expect(badges).toHaveCount(7);
+  await settle(page, SETUP.theme);
+
+  await expectHeightOfAll(badges, BADGE_HEIGHT, 'fact');
+});
+
+for (const { pointer, viewport, touch, height } of [
+  { pointer: 'a mouse', viewport: DESKTOP, touch: false, height: CHIP_HEIGHT },
+  { pointer: 'touch', viewport: PHONE, touch: true, height: TOUCH_CHOSEN_TAG_HEIGHT },
+]) {
+  test(`chosen tags keep their height and remove button with ${pointer}`, async ({
+    openSurface,
+  }) => {
+    const page = await openSurface(SETUP, {
+      viewport,
+      touch,
+      stub: stubTaggedMagazine,
+      path: '/?subscription=1',
+    });
+    await openTagPicker(page);
+    const chips = page.locator('app-tag-chips .chip');
+    await expect(chips).toHaveCount(2);
+    await settle(page, SETUP.theme);
+    await expectHeightOfAll(chips, height, 'chosen tag');
+
+    const remove = chips.first().locator('.remove');
+    const [box, chip] = await Promise.all([boxOf(remove), boxOf(chips.first())]);
+    const side = touch ? 24 : 20;
+    expectSame(box.width, side, 'remove width');
+    expectSame(box.height, side, 'remove height');
+    expectSame(box.y + box.height / 2, chip.y + chip.height / 2, 'remove centre');
+    const hits = await remove.evaluate((element) => {
+      const { left, top, bottom, width } = element.getBoundingClientRect();
+      return [top + 1, bottom - 1].map((y) =>
+        element.contains(document.elementFromPoint(left + width / 2, y)),
+      );
+    });
+    expect(hits, 'the remove button takes a press at its top and bottom').toEqual([true, true]);
+  });
+
+  test(`suggested tags are dashed with ${pointer}`, async ({ openSurface }) => {
+    const page = await openSurface(SETUP, {
+      viewport,
+      touch,
+      stub: stubSuggestedTags,
+      path: '/?subscription=1',
+    });
+    await openTagPicker(page);
+    const suggestions = page.locator('app-tag-picker .suggestion');
+    await expect(suggestions).toHaveCount(2);
+    await settle(page, SETUP.theme);
+    await expectHeightOfAll(suggestions, touch ? TAP_TARGET : CHIP_HEIGHT, 'suggested tag');
+
+    const first = suggestions.first();
+    await expect(first).toHaveCSS('border-style', 'dashed');
+    await expect(first).toHaveCSS('font-size', '13px');
+    await expect(first).toHaveCSS(
+      'border-color',
+      await resolveColour(first, 'var(--border-strong)'),
+    );
+    const ring = await first.evaluate((element) => getComputedStyle(element, '::after').content);
+    expect(ring, 'no ring over the dashes').toBe('none');
+  });
+}
+
+for (const { name, stub, pill: selector } of [
+  {
+    name: 'chosen',
+    stub: (page: Page) => stubMagazine(page, ONE_ENTRY, { tags: [makeTag(9, LONG_NAME)] }),
+    pill: 'app-tag-chips .chip',
+  },
+  {
+    name: 'suggested',
+    stub: async (page: Page) => {
+      const tags = [makeTag(9, LONG_NAME)];
+      await stubSuggestedTags(page);
+      await stubJson(page, '/api/tags', { tags });
+      await stubJson(
+        page,
+        '/api/subscriptions',
+        subscriptionsJson([
+          aSubscription({ title: 'Fixture feed', unreadCount: 1, entryCount: 1 }),
+          aSubscription({ id: 2, title: 'Donor', tags, unreadCount: 1, entryCount: 1 }),
+        ]),
+      );
+    },
+    pill: 'app-tag-picker .suggestion',
+  },
+]) {
+  test(`a long ${name} tag name ends inside its chip in the tag picker`, async ({
+    openSurface,
+  }) => {
+    const page = await openSurface(SETUP, { viewport: DESKTOP, stub, path: '/?subscription=1' });
+    await openTagPicker(page);
+    const pill = page.locator(selector).first();
+    await expect(pill).toBeVisible();
+    await settle(page, SETUP.theme);
+
+    const [box, text] = await Promise.all([boxOf(pill), visibleTextSpan(pill)]);
+    expectSame(box.height, CHIP_HEIGHT, 'chip height');
+    expect(text.left, 'text starts inside the chip').toBeGreaterThanOrEqual(box.x);
+    expect(text.right, 'text ends inside the chip').toBeLessThanOrEqual(box.x + box.width);
+    expect(await rightEdge(pill), 'chip ends inside the picker').toBeLessThanOrEqual(
+      await rightEdge(page.locator('app-tag-picker')),
+    );
+    await expect(pill.locator('.label')).toHaveCSS('text-overflow', 'ellipsis');
+    if (name === 'chosen') {
+      const remove = await boxOf(pill.locator('.remove'));
+      expect(text.right, 'text ends before the remove button').toBeLessThanOrEqual(remove.x);
+      expect(remove.x + remove.width).toBeLessThanOrEqual(box.x + box.width);
     }
   });
 }

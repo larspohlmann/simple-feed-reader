@@ -820,7 +820,7 @@ describe('ComposerDialogComponent', () => {
       toggle(fixture, 'Mastodon');
 
       expect(pressed(fixture)).toEqual(['true', 'false']);
-      expect(pill(fixture, 'Mastodon').classList).toContain('failed');
+      expect(pill(fixture, 'Mastodon').classList).toContain('app-pill-danger');
       const [banner] = banners(fixture);
       expect(banner.textContent).toContain('Mastodon: Reconnect first');
       expect(banner.previousElementSibling?.tagName).toBe('APP-NETWORK-PILLS');
@@ -837,7 +837,7 @@ describe('ComposerDialogComponent', () => {
       const fixture = fromBluesky();
 
       expect(pressed(fixture)).toEqual(['true', 'false']);
-      expect(pill(fixture, 'Bluesky').classList).toContain('failed');
+      expect(pill(fixture, 'Bluesky').classList).toContain('app-pill-danger');
       expect(banners(fixture)[0].textContent).toContain('Bluesky: Reconnect first');
       expect(banners(fixture)[0].previousElementSibling?.tagName).toBe('APP-NETWORK-PILLS');
       expect(textArea(fixture)).toBeNull();
@@ -1077,7 +1077,7 @@ describe('ComposerDialogComponent', () => {
         expect(close).not.toHaveBeenCalled();
         expect(pill(fixture, 'Bluesky').textContent).toContain('Posted');
         expect(pill(fixture, 'Bluesky').getAttribute('aria-disabled')).toBe('true');
-        expect(pill(fixture, 'Mastodon').classList).toContain('failed');
+        expect(pill(fixture, 'Mastodon').classList).toContain('app-pill-danger');
         const [banner] = banners(fixture);
         expect(banner.textContent).toContain('Mastodon: No answer');
         expect(banner.previousElementSibling?.tagName).toBe('APP-NETWORK-PILLS');

@@ -59,16 +59,18 @@
                 }
               </div>
               <div class="badges">
-                <span class="badge format">{{ c.label }}</span>
+                <span appPill="badge" tone="signal" class="badge format">{{ c.label }}</span>
                 @if (p) {
-                  <span class="badge">{{ contentLabel(p.content) }}</span>
-                  <span class="badge">{{
+                  <span appPill="badge" tone="outline" class="badge">{{
+                    contentLabel(p.content)
+                  }}</span>
+                  <span appPill="badge" tone="outline" class="badge">{{
                     (p.hasImages ? 'dialog.addFeed.withImages' : 'dialog.addFeed.noImages')
                       | transloco
                   }}</span>
                 }
                 @if (c.format === 'scraped') {
-                  <span class="badge experimental">{{
+                  <span appPill="badge" tone="filled" class="badge experimental">{{
                     'dialog.addFeed.experimental' | transloco
                   }}</span>
                 }

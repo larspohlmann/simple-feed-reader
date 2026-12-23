@@ -299,6 +299,19 @@ describe('SocialImportDialogComponent', () => {
     );
   });
 
+  it('badges a new and a gone candidate, and leaves a subscribed one plain', () => {
+    const fixture = loaded(candidates({ follows: [follow(), CAROL, DAVE] }));
+    const labelled = (text: string) =>
+      [
+        ...byTestId(fixture, 'social-import-follows')!.querySelectorAll<HTMLElement>('.row > span'),
+      ].find((element) => element.textContent?.trim() === text)!;
+
+    expect(labelled('New').classList).toContain('app-pill-accent');
+    expect(labelled('No longer followed').classList).toContain('app-pill-warning');
+    expect(labelled('Subscribed').classList).not.toContain('app-pill');
+    expect(labelled('Subscribed').classList).toContain('state');
+  });
+
   it('narrows the rows to one state and drops the now redundant state labels', () => {
     const fixture = loaded(candidates({ follows: [follow(), CAROL, DAVE] }));
 
@@ -307,7 +320,9 @@ describe('SocialImportDialogComponent', () => {
     expect(byTestId(fixture, 'social-import-follow-did:plc:bob')).not.toBeNull();
     expect(byTestId(fixture, 'social-import-follow-did:plc:carol')).toBeNull();
     expect(byTestId(fixture, 'social-import-follow-did:plc:dave')).toBeNull();
-    expect(byTestId(fixture, 'social-import-follows')?.querySelector('.state')).toBeNull();
+    expect(
+      byTestId(fixture, 'social-import-follows')?.querySelector('.state, .app-pill'),
+    ).toBeNull();
     expect(byTestId(fixture, 'social-import-state-new')?.getAttribute('aria-pressed')).toBe('true');
   });
 

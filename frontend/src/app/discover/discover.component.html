@@ -61,10 +61,20 @@
             <h2 [id]="'cat-' + category.id">{{ category.name }}</h2>
             <span class="cat-count">{{ category.feeds.length }}</span>
             <span class="cat-act">
-              <button type="button" (click)="selection.selectAll(category.id)">
+              <button
+                type="button"
+                appPill="chip"
+                tone="accent"
+                (click)="selection.selectAll(category.id)"
+              >
                 {{ 'discover.selectAll' | transloco }}
               </button>
-              <button type="button" (click)="selection.clearCategory(category.id)">
+              <button
+                type="button"
+                appPill="chip"
+                tone="accent"
+                (click)="selection.clearCategory(category.id)"
+              >
                 {{ 'discover.clear' | transloco }}
               </button>
             </span>

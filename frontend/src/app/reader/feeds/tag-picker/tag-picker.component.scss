@@ -1,5 +1,4 @@
 @use '../../../theme/glass-rim';
-@use '../../../theme/icon-lead';
 @use 'tag-field';
 
 .picker {
@@ -63,31 +62,21 @@
 
 // A dashed hint, not a glass rim: the rim paints a solid gradient a dash can't show.
 .suggestion {
-  @include icon-lead.box(var(--space-1), '> app-tag-glyph', '> .label');
-
-  display: inline-flex;
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  cursor: pointer;
+
+  &::after {
+    content: none;
+  }
 }
 
-.suggestion .label {
-  overflow-wrap: anywhere;
-}
-
-.suggestion:hover {
-  border-color: var(--accent);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .suggestion:hover {
+    border-color: var(--accent);
+  }
 }
 
 @media (pointer: coarse) {
   .suggestion {
-    @include icon-lead.centred-line;
-
     min-height: var(--tap-target);
-    font-size: var(--fs-base);
   }
 }
