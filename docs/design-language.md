@@ -1728,11 +1728,11 @@ is not among the options: an option makes it a chip and keeps it in `keys()`,
 `--checklist-max-h` (default `20rem`). The host has `display: contents`, so the
 box, heading and count around it are the owner's.
 
-An owner that lays the parts out in a flex column also has `--checklist-h` (the
-options' height, default `auto`), `--checklist-min-h` (default `auto`),
-`--checklist-flex` (default `0 1 auto`), `--checklist-chips-max-h` (default
-`none`; the chips scroll beyond it) and `--checklist-inset` (the parts' side
-padding, default `--space-4`). The muted-term feed picker sets all of them.
+An owner that lays the parts out in a flex column also has `--checklist-min-h`
+(default `auto`), `--checklist-flex` (default `0 1 auto`),
+`--checklist-chips-max-h` (default `none`; the chips scroll beyond it) and
+`--checklist-inset` (the parts' side padding, default `--space-4`). The
+muted-term feed picker sets all of them.
 
 **Not for:** a few fixed choices (`<app-segmented-choice>`) or the entry search.
 

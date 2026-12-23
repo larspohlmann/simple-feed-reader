@@ -9,14 +9,13 @@
   --panel-body-display: flex;
   --checklist-inset: var(--space-1);
   --checklist-chips-max-h: min(6.5rem, 12dvh);
-  --checklist-h: 20rem;
+  --checklist-flex: 0 1 20rem;
   --checklist-min-h: 4.5rem;
 }
 
 @media (width <= bp.$bp-sm) {
   :host {
     --checklist-flex: 1 1 0;
-    --checklist-h: auto;
     --checklist-max-h: none;
   }
 }

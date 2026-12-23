@@ -57,7 +57,6 @@
 
 .options {
   flex: var(--checklist-flex, 0 1 auto);
-  height: var(--checklist-h, auto);
   min-height: var(--checklist-min-h, auto);
   max-height: var(--checklist-max-h, 20rem);
   overflow-y: auto;

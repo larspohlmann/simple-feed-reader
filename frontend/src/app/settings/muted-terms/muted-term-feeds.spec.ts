@@ -83,26 +83,29 @@ describe('namedFeeds', () => {
     feed(5, 'Spiegel'),
   ];
   const only = (...subscriptionIds: number[]) => ({ allFeeds: false, subscriptionIds });
+  const sorted = [...subscriptions].sort((left, right) =>
+    collator.compare(left.title, right.title),
+  );
 
-  it('names the first two alphabetically and counts the rest', () => {
-    expect(namedFeeds(only(1, 2, 3, 4, 5), subscriptions, collator)).toEqual({
+  it('names the first two in the order given and counts the rest', () => {
+    expect(namedFeeds(only(1, 2, 3, 4, 5), sorted)).toEqual({
       names: ['Golem', 'Heise'],
       more: 3,
     });
   });
 
   it('counts an id without a subscription among the rest', () => {
-    expect(namedFeeds(only(2, 99), subscriptions, collator)).toEqual({
+    expect(namedFeeds(only(2, 99), sorted)).toEqual({
       names: ['Heise'],
       more: 1,
     });
   });
 
   it('gives no names for unknown ids', () => {
-    expect(namedFeeds(only(98, 99), subscriptions, collator)).toEqual({ names: [], more: 2 });
+    expect(namedFeeds(only(98, 99), sorted)).toEqual({ names: [], more: 2 });
   });
 
   it('has nothing to name for all feeds', () => {
-    expect(namedFeeds(ALL_FEEDS, subscriptions, collator)).toEqual({ names: [], more: 0 });
+    expect(namedFeeds(ALL_FEEDS, sorted)).toEqual({ names: [], more: 0 });
   });
 });

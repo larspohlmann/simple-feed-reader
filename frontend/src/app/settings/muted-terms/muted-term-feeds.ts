@@ -22,6 +22,10 @@ export interface FeedOption extends ChecklistOption<number> {
 
 const NAMED_FEEDS = 2;
 
+export function buildNameCollator(lang: string): Intl.Collator {
+  return new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
+}
+
 export function feedOption(subscription: SubscriptionDto): FeedOption {
   const network = networkOf(subscription);
   return {
@@ -53,14 +57,12 @@ export function offeredFeeds(
 /** The first chosen feeds by name, and how many the names leave out. */
 export function namedFeeds(
   feeds: MutedTermFeeds,
-  subscriptions: readonly SubscriptionDto[],
-  collator: Intl.Collator,
+  sortedByTitle: readonly SubscriptionDto[],
 ): { names: string[]; more: number } {
   const chosen = new Set(feeds.subscriptionIds);
-  const names = subscriptions
+  const names = sortedByTitle
     .filter((subscription) => chosen.has(subscription.id))
     .map((subscription) => subscription.title)
-    .sort(collator.compare)
     .slice(0, NAMED_FEEDS);
   return { names, more: feeds.subscriptionIds.length - names.length };
 }

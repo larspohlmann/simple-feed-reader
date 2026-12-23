@@ -15,7 +15,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription, map, of, tap } from 'rxjs';
-import { LanguageService } from '../../core/i18n/language.service';
 import { parseProblem, problemText } from '../../core/problem';
 import { MUTED_TERM_KINDS, MutedTermKind, kindFromParam, kindQueryParams } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
@@ -71,7 +70,6 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly readingCounts = inject(ReadingCounts);
   private readonly trendingCount = inject(TrendingCountStore);
   private readonly i18n = inject(TranslocoService);
-  private readonly language = inject(LanguageService);
   protected readonly feedLines = inject(MutedTermFeedLines);
   private readonly dialog = inject(Dialog);
 
@@ -103,14 +101,11 @@ export class MutedTermsSectionComponent implements OnInit {
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
   protected readonly sortKeys: readonly MutedTermsSortKey[] = ['name', 'hidden'];
   protected readonly order = signal<MutedTermsOrder>(DEFAULT_ORDER);
-  protected readonly collator = computed(
-    () => new Intl.Collator(this.language.lang(), { sensitivity: 'base', numeric: true }),
-  );
   protected readonly visibleTerms = computed(() =>
     sortTerms(
       this.terms().filter((term) => term.kind === this.kind()),
       this.order(),
-      this.collator(),
+      this.feedLines.collator(),
     ),
   );
   protected readonly kindCounts = computed(() => {

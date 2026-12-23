@@ -46,7 +46,7 @@
           aria-labelledby="muted-terms-form-feeds-label muted-terms-form-feeds-button"
           (click)="chooseFormFeeds()"
         >
-          {{ feedLines.format(formFeeds(), collator()) }}
+          {{ feedLines.format(formFeeds()) }}
         </button>
       </p>
       @if (kind() !== 'account') {
@@ -105,7 +105,7 @@
           @let feedless = hasNoFeedLeft(term);
           @let named = feedLines.canName(term);
           @if (named) {
-            @let feedsText = feedLines.format(term, collator());
+            @let feedsText = feedLines.format(term);
             <button
               type="button"
               class="quiet-link feeds"

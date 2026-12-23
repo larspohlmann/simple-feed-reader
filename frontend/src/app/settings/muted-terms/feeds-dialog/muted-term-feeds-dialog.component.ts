@@ -22,6 +22,7 @@ import {
   FeedOption,
   MutedTermFeeds,
   UNKNOWN_FEED_PROBLEM,
+  buildNameCollator,
   feedOption,
   offeredFeeds,
 } from '../muted-term-feeds';
@@ -64,9 +65,7 @@ export class MutedTermFeedsDialogComponent {
   protected readonly choices: readonly FeedsChoice[] = ['all', 'only'];
   protected readonly choice = signal<FeedsChoice>(this.data.feeds.allFeeds ? 'all' : 'only');
 
-  private readonly collator = computed(
-    () => new Intl.Collator(this.language.lang(), { sensitivity: 'base', numeric: true }),
-  );
+  private readonly collator = computed(() => buildNameCollator(this.language.lang()));
   protected readonly offered = computed(() =>
     offeredFeeds(this.subscriptions.subscriptions(), this.data.kind, this.collator()),
   );

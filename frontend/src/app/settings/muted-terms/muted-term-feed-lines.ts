@@ -1,14 +1,29 @@
 import { Injectable, computed, inject, linkedSignal, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
+import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
-import { MutedTermFeeds, hasKnownFeed, hasNoFeedLeft, namedFeeds } from './muted-term-feeds';
+import {
+  MutedTermFeeds,
+  buildNameCollator,
+  hasKnownFeed,
+  hasNoFeedLeft,
+  namedFeeds,
+} from './muted-term-feeds';
 
 /** How the section names each term's feeds, from the subscriptions held. */
 @Injectable()
 export class MutedTermFeedLines {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly i18n = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
 
+  readonly collator = computed(() => buildNameCollator(this.language.lang()));
+  private readonly sortedByTitle = computed(() => {
+    const collator = this.collator();
+    return [...this.subscriptions.subscriptions()].sort((left, right) =>
+      collator.compare(left.title, right.title),
+    );
+  });
   private readonly knownIds = computed(
     () => new Set(this.subscriptions.subscriptions().map((subscription) => subscription.id)),
   );
@@ -47,12 +62,12 @@ export class MutedTermFeedLines {
     );
   }
 
-  format(feeds: MutedTermFeeds, collator: Intl.Collator): string {
+  format(feeds: MutedTermFeeds): string {
     if (feeds.allFeeds) return this.i18n.translate('settings.mutedTerms.feeds.all');
     if (!hasKnownFeed(feeds, this.knownIds())) {
       return this.i18n.translate('settings.mutedTerms.feeds.gone');
     }
-    const { names, more } = namedFeeds(feeds, this.subscriptions.subscriptions(), collator);
+    const { names, more } = namedFeeds(feeds, this.sortedByTitle());
     const joined = names.join(', ');
     if (more === 0) return joined;
     return this.i18n.translate('settings.mutedTerms.feeds.more', { names: joined, count: more });
