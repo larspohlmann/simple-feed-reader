@@ -22,6 +22,7 @@ import { RelatedStoryFollowComponent } from './related-story-follow.component';
 import { RelatedEntryActions } from './related-entry-actions';
 import { RelatedLinkNavigation } from './related-link-navigation';
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
+import { WITHIN_STORY } from '../../trending/story-context';
 
 /** The article footer's collapsed magazine of the other articles in the reader's stories. */
 @Component({
@@ -39,6 +40,7 @@ import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service
   providers: [
     { provide: EntryActionHandler, useClass: RelatedEntryActions },
     { provide: LinkReaderNavigation, useClass: RelatedLinkNavigation },
+    { provide: WITHIN_STORY, useValue: true },
   ],
 })
 export class RelatedArticlesComponent {

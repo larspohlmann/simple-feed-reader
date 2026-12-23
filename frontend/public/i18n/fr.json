@@ -2224,6 +2224,7 @@
     },
     "filterByTag": "Filtrer par {{name}}",
     "shortBadge": "Short",
+    "storyPill": "Sujet ({{count}})",
     "moreFrom": "Plus sur {{source}}",
     "moreFromCount": "{{count}} de plus sur {{source}}",
     "showMoreCount": "Afficher {{count}} de plus",

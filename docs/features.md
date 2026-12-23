@@ -180,6 +180,8 @@ screenshots; the [gallery](screenshots.md) has more.
 - Each story is one card with its sources and shares, when it started and when
   its last article joined. Open it to read everything that covered it as a
   list of its own.
+- In your other lists, an article that is part of a story shows a pill with the
+  number of articles in it. Click it to open the story.
 - With an LLM, each story gets its own headline and a short
   synopsis; without one, its most representative headline stands.
 - Follow a story to keep it in the sidebar, hide one you don't care about, or

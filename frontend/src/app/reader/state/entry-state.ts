@@ -16,6 +16,7 @@ const NEUTRAL_STATE: HeldState = {
   isLiked: false,
   isShared: false,
   savedSearches: [],
+  story: null,
   labels: [],
   social: null,
   myVote: null,
@@ -60,6 +61,8 @@ function isSameStateField(key: EntryStateKey, entry: EntryDto, state: EntryState
       return hasSameIds(entry[key], state[key]);
     case 'social':
       return isShallowEqual(entry.social, state.social);
+    case 'story':
+      return isShallowEqual(entry.story, state.story);
     default:
       return entry[key] === state[key];
   }
@@ -75,7 +78,7 @@ function hasSameIds(
 
 function isShallowEqual<T extends object>(left: T | null, right: T | null): boolean {
   if (left === right) return true;
-  if (left === null || right === null) return false;
+  if (!left || !right) return false;
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]) as Set<keyof T>;
   return [...keys].every((key) => left[key] === right[key]);
 }

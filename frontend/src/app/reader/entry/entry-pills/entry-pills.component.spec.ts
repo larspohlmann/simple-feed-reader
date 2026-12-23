@@ -5,7 +5,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { EntryPillsComponent } from './entry-pills.component';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { makeSubscription } from '../../testing/subscription.factory';
-import { SavedSearchMembershipDto, SubscriptionTagDto } from '../../models';
+import { EntryStoryDto, SavedSearchMembershipDto, SubscriptionTagDto } from '../../models';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { Signal, signal } from '@angular/core';
 import { LabelsStore } from '../../labels/labels.store';
@@ -185,6 +185,63 @@ describe('EntryPillsComponent', () => {
 
       expect(mountFor(6, feeds).querySelectorAll('.pill').length).toBe(1);
       expect(mountFor(null, feeds).querySelectorAll('.pill').length).toBe(1);
+    });
+  });
+
+  describe('story pill (#3205)', () => {
+    function mountInStory(story: EntryStoryDto | null) {
+      TestBed.configureTestingModule({
+        imports: [EntryPillsComponent, provideTranslocoTesting()],
+        providers: [provideRouter([{ path: '**', children: [] }]), ...provideEntryActionsContext()],
+      });
+      const fixture = TestBed.createComponent(EntryPillsComponent);
+      fixture.componentRef.setInput('tags', [tag(1, 'Tech')]);
+      fixture.componentRef.setInput('savedSearches', [savedSearch(5, 'climate')]);
+      fixture.componentRef.setInput('story', story);
+      fixture.componentRef.setInput(
+        'labelled',
+        anEntry({ isFavorite: true, labels: [{ id: 3, name: 'Work', color: null, icon: null }] }),
+      );
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('names the size of the story, with the Trending icon', () => {
+      const pill = mountInStory({ id: 7, entryCount: 12 }).querySelector('a.pill.story')!;
+
+      expect(pill.querySelector('.name')?.textContent).toBe('Story (12)');
+      expect(pill.querySelector('app-icon')?.textContent?.trim()).toBe('trending_up');
+    });
+
+    it('links to the list of the story', () => {
+      const pill = mountInStory({ id: 7, entryCount: 12 }).querySelector('a.pill.story')!;
+
+      expect(pill.getAttribute('href')).toContain('/trending/stories/7');
+    });
+
+    it('stands after the saved searches and before the labels', () => {
+      expect(pillNames(mountInStory({ id: 7, entryCount: 12 }))).toEqual([
+        'Tech',
+        'climate',
+        'Story (12)',
+        'Work',
+      ]);
+    });
+
+    it('stops its click from bubbling so the parent entry does not open', () => {
+      const element = mountInStory({ id: 7, entryCount: 12 });
+      const parentClick = jest.fn();
+      element.addEventListener('click', parentClick);
+
+      element
+        .querySelector('a.pill.story')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+      expect(parentClick).not.toHaveBeenCalled();
+    });
+
+    it('shows nothing for an entry outside any story', () => {
+      expect(pillNames(mountInStory(null))).toEqual(['Tech', 'climate', 'Work']);
     });
   });
 

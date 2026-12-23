@@ -6,6 +6,9 @@ export const STORY_CONTEXT = new InjectionToken<Signal<TrendingStoryDto | null>>
   factory: () => signal(null).asReadonly(),
 });
 
+/** Provided where entries are listed for the story they share, so none names it. */
+export const WITHIN_STORY = new InjectionToken<boolean>('WITHIN_STORY');
+
 @Directive({
   selector: '[appStory]',
   providers: [{ provide: STORY_CONTEXT, useFactory: () => inject(StoryContextDirective).story }],

@@ -1,4 +1,5 @@
 import { EMPTY } from 'rxjs';
+import { DestroyRef, Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -13,6 +14,12 @@ import { provideAccountIdentity } from '../../../../testing/account-identity-tes
 import { provideEntryActionsContext } from '../../../../testing/entry-actions-testing';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { CommentTotals } from '../../state/comment-totals';
+import { EntriesStore } from '../../state/entries.store';
+import { Selection, trendingStorySelection } from '../../query/query';
+import { ListCover } from '../../shell/list-cover';
+import { ListHeading } from '../../shell/list-heading.service';
+import { WITHIN_STORY } from '../../trending/story-context';
+import { TestListContext, provideRouteListForTest } from '../../../../testing/list-context-testing';
 
 const entryActions = {
   favorite: jest.fn(),
@@ -235,6 +242,54 @@ describe('EntryMetaComponent', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('a.pill.label')).toBeNull();
+    });
+  });
+
+  describe('story pill (#3205)', () => {
+    const inStory = anEntry({ story: { id: 7, entryCount: 12 } });
+    const listing = (selection: Selection) => provideRouteListForTest({}, signal(selection));
+    const mountInStory = (providers: Provider[] = []) => {
+      TestBed.configureTestingModule({ providers });
+      return mount([], inStory);
+    };
+    const storyPill = (fixture: ReturnType<typeof mount>) =>
+      (fixture.nativeElement as HTMLElement).querySelector('a.pill.story');
+
+    it('names the story of an entry in an ordinary list', () => {
+      const pill = storyPill(mountInStory(listing({ kind: 'all', unread: false })));
+
+      expect(pill?.textContent).toContain('Story (12)');
+    });
+
+    it('names it where no list is provided', () => {
+      expect(storyPill(mountInStory())).not.toBeNull();
+    });
+
+    it.each<Selection>([{ kind: 'trending', window: 'day' }, trendingStorySelection(7)])(
+      'leaves it out in the $kind list',
+      (selection) => {
+        expect(storyPill(mountInStory(listing(selection)))).toBeNull();
+      },
+    );
+
+    it('leaves it out within a story', () => {
+      expect(storyPill(mountInStory([{ provide: WITHIN_STORY, useValue: true }]))).toBeNull();
+    });
+
+    it('keeps it while an open story covers the list', () => {
+      const fixture = mountInStory(listing({ kind: 'all', unread: false }));
+
+      TestBed.inject(ListCover).coverWith(
+        {
+          context: new TestListContext({} as EntriesStore, signal(trendingStorySelection(7))),
+          heading: {} as ListHeading,
+          open: signal(true),
+        },
+        TestBed.inject(DestroyRef),
+      );
+      fixture.detectChanges();
+
+      expect(storyPill(fixture)).not.toBeNull();
     });
   });
 
