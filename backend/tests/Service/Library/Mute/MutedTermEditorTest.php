@@ -348,9 +348,10 @@ final class MutedTermEditorTest extends DbTestCase
         self::assertSame(0, $this->entityManager->getRepository(MutedEntry::class)->count([]));
     }
 
-    public function testAPostAnotherTermMutesStaysHiddenUnderThatTerm(): void
+    public function testEveryPostAnotherTermMutesStaysHiddenUnderThatTerm(): void
     {
         [$kept, $dropped] = $this->persistMatchingPosts();
+        $alsoDropped = $this->persistEntry($this->otherFeed, '(g+) elsewhere again');
         $term = $this->persistRestrictedTerm(
             $this->user,
             MutedTermKind::Words,
@@ -359,14 +360,18 @@ final class MutedTermEditorTest extends DbTestCase
             $this->otherFeed,
         );
         $this->persistMutedTerm($this->user, MutedTermKind::Words, 'elsewhere');
-        $this->matcher->matchArrived([$kept, $dropped]);
+        $this->matcher->matchArrived([$kept, $dropped, $alsoDropped]);
         self::assertSame('(g+)', $this->findReasons($dropped)[$dropped->requireId()]);
 
         $this->editor->changeFeeds($term, $this->only($this->subscription));
 
         self::assertSame(
-            [$kept->requireId() => '(g+)', $dropped->requireId() => 'elsewhere'],
-            $this->findReasons($kept, $dropped),
+            [
+                $kept->requireId() => '(g+)',
+                $dropped->requireId() => 'elsewhere',
+                $alsoDropped->requireId() => 'elsewhere',
+            ],
+            $this->findReasons($kept, $dropped, $alsoDropped),
         );
     }
 
@@ -519,6 +524,17 @@ final class MutedTermEditorTest extends DbTestCase
         $stored = $this->reload($term);
         self::assertChosenFeeds($stored, $this->otherFeed);
         self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testAReplacementJoinsTheFeedsATermAlreadyHas(): void
+    {
+        $term = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, '(g+)', $this->feed, $this->otherFeed);
+        $replacementFeed = $this->persistFeed('https://example.com/replacement.xml');
+        $replacement = $this->subscribe($this->user, $replacementFeed);
+
+        $this->editor->replaceSubscription($this->subscription, $replacement);
+
+        self::assertChosenFeeds($this->reload($term), $this->feed, $this->otherFeed, $replacementFeed);
     }
 
     public function testReplacingASubscriptionLeavesTermsThatDidNotChooseItUntouched(): void
