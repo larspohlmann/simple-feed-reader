@@ -39,7 +39,10 @@ final class DigestTextRendererTest extends TestCase
 
         self::assertStringContainsString('7', $rendered->subject);
 
-        self::assertStringStartsWith('These are new entries matching your saved searches', $rendered->body);
+        self::assertStringStartsWith(
+            'These are the new entries from your saved searches and followed stories.',
+            $rendered->body,
+        );
 
         self::assertStringContainsString('rust (5)', $rendered->body);
         self::assertStringContainsString('golang (2)', $rendered->body);
@@ -62,7 +65,7 @@ final class DigestTextRendererTest extends TestCase
 
         $rendered = $this->renderer->render($model, 'de');
 
-        self::assertStringStartsWith('Das sind neue Einträge', $rendered->body);
+        self::assertStringStartsWith('Das sind die neuen Einträge', $rendered->body);
         self::assertStringContainsString('Einstellungen', $rendered->body);
     }
 
@@ -78,7 +81,7 @@ final class DigestTextRendererTest extends TestCase
         $entry = new DigestEntryModel('', 'Rust Blog', '', 'https://example.com/1', null, null, null);
         $group = new DigestGroupModel('rust', 1, [$entry], false, '');
 
-        $rendered = $this->renderer->render(new DigestModel([$group], 1), 'en');
+        $rendered = $this->renderer->render(new DigestModel([$group], 1, ''), 'en');
 
         self::assertStringContainsString("• Rust Blog\n", $rendered->body);
         self::assertStringNotContainsString('—', $rendered->body);
@@ -105,6 +108,6 @@ final class DigestTextRendererTest extends TestCase
         ];
         $golang = new DigestGroupModel('golang', 2, $golangEntries, false, '');
 
-        return new DigestModel([$rust, $golang], 7);
+        return new DigestModel([$rust, $golang], 7, '');
     }
 }

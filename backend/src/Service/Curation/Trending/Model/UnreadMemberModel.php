@@ -6,8 +6,11 @@ namespace App\Service\Curation\Trending\Model;
 
 final readonly class UnreadMemberModel
 {
-    public function __construct(public int $entryId, public \DateTimeImmutable $joinedAt)
-    {
+    public function __construct(
+        public int $entryId,
+        public \DateTimeImmutable $joinedAt,
+        public \DateTimeImmutable $effectiveDate,
+    ) {
     }
 
     /**

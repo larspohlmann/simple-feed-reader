@@ -59,6 +59,14 @@ final class DigestLinkBuilderTest extends TestCase
         );
     }
 
+    public function testStoryUrlOpensTheStory(): void
+    {
+        self::assertSame(
+            'https://lars-pohlmann.de/reader/trending/stories/42',
+            $this->builderFor('https://lars-pohlmann.de/reader')->storyUrl(42),
+        );
+    }
+
     public function testSettingsEmailUrl(): void
     {
         $links = new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example'));

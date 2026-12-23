@@ -204,6 +204,49 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
     }
 
+    /** @return iterable<string, array{bool, bool, int}> */
+    public static function digestFlagsOfAMerge(): iterable
+    {
+        yield 'only the survivor was in the digest' => [true, false, 1];
+        yield 'only the merged story was in the digest' => [false, true, 1];
+        yield 'both were in the digest' => [true, true, 1];
+        yield 'neither was in the digest' => [false, false, 0];
+    }
+
+    #[DataProvider('digestFlagsOfAMerge')]
+    public function testAMergedFollowIsInTheDigestWhenEitherWas(
+        bool $survivorIncluded,
+        bool $mergedIncluded,
+        int $expected,
+    ): void {
+        [$one, $two] = $this->entries(2);
+        $survivor = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $one);
+        $merged = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $two);
+        $reader = $this->fixtures->reader('digest@example.com');
+        $this->fixtures->follow($reader, $survivor, '2031-05-13 06:00:00');
+        $this->fixtures->follow($reader, $merged, '2031-05-13 07:00:00');
+        $this->changeDigestInclusion($reader->requireId(), $survivor, $survivorIncluded);
+        $this->changeDigestInclusion($reader->requireId(), $merged, $mergedIncluded);
+
+        $this->history()->merge(new StoryMergeModel($survivor->requireId(), $merged->requireId()));
+
+        self::assertSame([$expected], $this->digestInclusions());
+    }
+
+    public function testAFollowMovedToTheSurvivorKeepsItsDigestFlag(): void
+    {
+        [$one, $two] = $this->entries(2);
+        $survivor = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $one);
+        $merged = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $two);
+        $reader = $this->fixtures->reader('digest@example.com');
+        $this->fixtures->follow($reader, $merged, '2031-05-13 07:00:00');
+        $this->changeDigestInclusion($reader->requireId(), $merged, true);
+
+        $this->history()->merge(new StoryMergeModel($survivor->requireId(), $merged->requireId()));
+
+        self::assertSame([1], $this->digestInclusions());
+    }
+
     public function testStoredInWindowReadsOnlyMembersInsideTheWindow(): void
     {
         $feed = $this->fixtures->feed('window');
@@ -1073,6 +1116,24 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             'UPDATE trending_story_follow SET last_opened_at = ? WHERE user_id = ? AND story_id = ?',
             [$openedAt, $userId, $story->requireId()],
         );
+    }
+
+    private function changeDigestInclusion(int $userId, TrendingStory $story, bool $includeInDigest): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE trending_story_follow SET include_in_digest = ? WHERE user_id = ? AND story_id = ?',
+            [(int) $includeInDigest, $userId, $story->requireId()],
+        );
+    }
+
+    /** @return list<int> */
+    private function digestInclusions(): array
+    {
+        /** @var list<int|string> $flags */
+        $flags = $this->entityManager->getConnection()
+            ->fetchFirstColumn('SELECT include_in_digest FROM trending_story_follow');
+
+        return array_map(intval(...), $flags);
     }
 
     private function storyTimes(TrendingStory $story, string $first, string $last): void

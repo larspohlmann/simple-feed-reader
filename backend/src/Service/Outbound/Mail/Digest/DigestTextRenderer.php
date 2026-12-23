@@ -34,7 +34,7 @@ final readonly class DigestTextRenderer
     {
         $heading = $this->translator->trans(
             'digest.group_heading',
-            ['%term%' => $group->term, '%count%' => $group->totalCount],
+            ['%title%' => $group->title, '%count%' => $group->totalCount],
             'emails',
             $locale,
         );

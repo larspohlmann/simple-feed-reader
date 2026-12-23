@@ -4,20 +4,22 @@ declare(strict_types=1);
 
 namespace App\Service\Outbound\Mail\Digest;
 
-use App\Entity\SavedSearch;
 use App\Entity\User;
 use App\Repository\EntryListRow;
 use App\Service\Foundation\Text\Support\ClippedText;
 use App\Service\Foundation\Text\Support\PlainText;
+use App\Service\Foundation\Text\Support\Whitespace;
+use App\Service\Outbound\Mail\Digest\DigestFollowedStories\DigestFollowedStoriesInterface;
 use App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestMatchesModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
-use App\Service\Outbound\Mail\Digest\Model\DigestSearchMatchesModel;
+use App\Service\Outbound\Mail\Digest\Model\DigestStoryModel;
 
 /**
- * One group per `includeInDigest` saved search with new matches, in the user's saved-search order. A user with nothing
- * to report gets null, not an empty digest, so the mailer never sends a blank email.
+ * One group per included saved search with new matches, in the user's order, then one per included followed story with
+ * new articles. A user with nothing to report gets null, so the mailer never sends a blank email.
  */
 final readonly class DigestComposer
 {
@@ -26,6 +28,8 @@ final readonly class DigestComposer
     public function __construct(
         private DigestSavedSearchesInterface $savedSearches,
         private DigestEntryFinder $finder,
+        private DigestFollowedStoriesInterface $followedStories,
+        private DigestStoryEntryFinder $storyFinder,
         private DigestLinkBuilder $links,
     ) {
     }
@@ -33,8 +37,23 @@ final readonly class DigestComposer
     public function compose(User $user, \DateTimeImmutable $since): ?DigestModel
     {
         $userId = $user->requireId();
+        $searchGroups = $this->buildSearchGroups($userId, $since);
+        $groups = [...$searchGroups, ...$this->buildStoryGroups($userId, $since)];
+        if ($groups === []) {
+            return null;
+        }
+
+        return new DigestModel(
+            $groups,
+            array_sum(array_map(static fn (DigestGroupModel $group): int => $group->totalCount, $groups)),
+            $searchGroups === [] ? $this->links->base() : $this->links->savedSearchesUrl(),
+        );
+    }
+
+    /** @return list<DigestGroupModel> */
+    private function buildSearchGroups(int $userId, \DateTimeImmutable $since): array
+    {
         $groups = [];
-        $total = 0;
 
         foreach ($this->savedSearches->findIncludedInDigestForUser($userId) as $search) {
             $matches = $this->finder->matchesSince($search, $userId, $since);
@@ -42,27 +61,50 @@ final readonly class DigestComposer
                 continue;
             }
 
-            $groups[] = $this->group($search, $matches);
-            $total += $matches->totalCount;
+            $moreUrl = $this->links->savedSearchUrl($search->getTerm(), $search->isWholeWord());
+            $groups[] = $this->buildGroup($search->getTerm(), $moreUrl, $matches);
         }
 
-        return $groups === [] ? null : new DigestModel($groups, $total);
+        return $groups;
     }
 
-    private function group(SavedSearch $search, DigestSearchMatchesModel $matches): DigestGroupModel
+    /** @return list<DigestGroupModel> */
+    private function buildStoryGroups(int $userId, \DateTimeImmutable $since): array
     {
-        $entries = array_map(fn (EntryListRow $row): DigestEntryModel => $this->entry($row), $matches->entries);
+        $stories = $this->followedStories->findIncludedInDigestForUser($userId);
+        $storyIds = array_map(static fn (DigestStoryModel $story): int => $story->storyId, $stories);
+        $matchesByStory = $this->storyFinder->findJoinedSince($userId, $storyIds, $since);
+        $groups = [];
+
+        foreach ($stories as $story) {
+            if (!isset($matchesByStory[$story->storyId])) {
+                continue;
+            }
+
+            $groups[] = $this->buildGroup(
+                Whitespace::collapse($story->headline),
+                $this->links->storyUrl($story->storyId),
+                $matchesByStory[$story->storyId],
+            );
+        }
+
+        return $groups;
+    }
+
+    private function buildGroup(string $title, string $moreUrl, DigestMatchesModel $matches): DigestGroupModel
+    {
+        $entries = array_map(fn (EntryListRow $row): DigestEntryModel => $this->buildEntry($row), $matches->entries);
 
         return new DigestGroupModel(
-            $search->getTerm(),
+            $title,
             $matches->totalCount,
             $entries,
             $matches->totalCount > \count($entries),
-            $this->links->savedSearchUrl($search->getTerm(), $search->isWholeWord()),
+            $moreUrl,
         );
     }
 
-    private function entry(EntryListRow $row): DigestEntryModel
+    private function buildEntry(EntryListRow $row): DigestEntryModel
     {
         $entry = $row->entry;
 

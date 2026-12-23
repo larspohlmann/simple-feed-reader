@@ -88,7 +88,7 @@ final class DigestMailerTest extends TestCase
         ];
         $group = new DigestGroupModel('rust', 1, $entries, false, '');
 
-        return new DigestModel([$group], 1);
+        return new DigestModel([$group], 1, '');
     }
 
     private function settings(DigestFormat $format): DigestSettings

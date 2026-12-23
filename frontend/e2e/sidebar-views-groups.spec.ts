@@ -5,8 +5,8 @@ import type { FollowedStoriesResponseDto } from '../src/app/reader/trending/tren
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { aFollowedStoryWire } from '../src/testing/entry-testing';
-import { presetLocalStorage, stubAccountProfile } from './support/auth';
-import { expectNear, measureToken } from './support/first-line';
+import { ACCOUNT_PREFERENCES, presetLocalStorage, stubAccountProfile } from './support/auth';
+import { expectNear, measureToken, nearWithin } from './support/first-line';
 import {
   savedSearchWire,
   stubFeatureCounts,
@@ -42,9 +42,28 @@ const LABELS: LabelTalliesResponse = {
 
 const NEW_ENTRY_IDS = Array.from({ length: 120 }, (_, index) => index + 1);
 
+const LONG_TITLE = 'A title far too long for one sidebar row, which has to give way to its columns';
+
+const SAVED_SEARCHES = [
+  savedSearchWire({ id: 1, term: LONG_TITLE, includeInDigest: true }),
+  savedSearchWire({
+    id: 2,
+    term: 'typography and every glyph a reader might enjoy',
+    wholeWord: true,
+    includeInDigest: true,
+  }),
+];
+
 const FOLLOWED: FollowedStoriesResponseDto = {
   stories: [
-    aFollowedStoryWire({ id: 9, unreadEntryIds: NEW_ENTRY_IDS, newEntryIds: NEW_ENTRY_IDS }),
+    aFollowedStoryWire({
+      id: 9,
+      headline: LONG_TITLE,
+      unreadEntryIds: NEW_ENTRY_IDS,
+      newEntryIds: NEW_ENTRY_IDS,
+      includeInDigest: true,
+    }),
+    aFollowedStoryWire({ id: 10, headline: 'A story read to the end', includeInDigest: true }),
   ],
 };
 
@@ -54,11 +73,7 @@ interface Views {
 }
 
 async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views): Promise<void> {
-  await stubOneFeedReader(
-    page,
-    'Fixture feed',
-    everyView ? [savedSearchWire({ id: 1, term: 'climate' })] : [],
-  );
+  await stubOneFeedReader(page, 'Fixture feed', everyView ? SAVED_SEARCHES : []);
   const subscriptions = subscriptionsJson(SUBSCRIPTIONS, {
     favoritesCount: 53,
     keptCount: 33,
@@ -85,9 +100,14 @@ async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views):
   );
   await stubAccountProfile(
     page,
-    { sidebarStyle: style, trendingEnabled: everyView },
+    {
+      sidebarStyle: style,
+      trendingEnabled: everyView,
+      digest: { ...ACCOUNT_PREFERENCES.digest, enabled: true },
+    },
     {
       profile: {
+        mail: { enabled: true },
         ai: {
           ready: everyView,
           model: everyView ? 'stub' : null,
@@ -135,7 +155,7 @@ async function expandEveryHead(sidebar: Locator): Promise<void> {
       'true',
     );
   }
-  await expect(sidebar.locator('.savedsearch-item')).toBeVisible();
+  await expect(sidebar.locator('.savedsearch-item')).toHaveCount(SAVED_SEARCHES.length);
 }
 
 /** A view head with a sublist under it: its host, so the head and the sublist are the host's. */
@@ -145,6 +165,53 @@ const HOSTS = {
   'Saved searches': 'app-sidebar-saved-searches',
   'Followed stories': 'app-sidebar-followed-stories',
 };
+
+const DIGEST_ROWS = '.views-group :is(.savedsearch-item, .followed-row)';
+
+/** The boxes of a marked row's parts, and whether its title is cut off. */
+function measureRow(row: Element) {
+  const box = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+  const title = row.querySelector('.name')!;
+  const pill = row.querySelector('.whole-word-badge')?.getBoundingClientRect();
+  return {
+    cutOff: title.scrollWidth > title.clientWidth,
+    ellipsis: getComputedStyle(title).textOverflow,
+    overflowY: getComputedStyle(title).overflowY,
+    pillGap: pill && pill.left - box('.name').right,
+    titleRight: (pill ?? box('.name')).right,
+    markerLeft: box('app-digest-marker').left,
+    markerWidth: box('app-digest-marker').width,
+    countLeft: box('.count').left,
+    countRight: box('.count').right,
+    dotsLeft: box('.dots').left,
+  };
+}
+
+/** How far each part's vertical middle stands from its row's. */
+function measureOffMiddle(row: Element) {
+  const middleOf = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  const parts = {
+    icon: 'app-icon',
+    title: '.name',
+    pill: '.whole-word-badge',
+    marker: 'app-digest-marker',
+    count: '.count',
+    dots: '.dots',
+  };
+  return Object.entries(parts).flatMap(([part, selector]) => {
+    const element = row.querySelector(selector);
+    return element ? [{ part, off: middleOf(element) - middleOf(row) }] : [];
+  });
+}
+
+const centresOf = (elements: (SVGElement | HTMLElement)[]) =>
+  elements.map((element) => {
+    const box = element.getBoundingClientRect();
+    return box.left + box.width / 2;
+  });
 
 const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 1100 } },
@@ -172,6 +239,84 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
           .locator('.taghead .count')
           .evaluate((count) => count.getBoundingClientRect().right);
         for (const { text, right } of rights) expectNear(right, tagRow, `${text?.trim()}`);
+      });
+
+      test('every ⋯ sits in one column', async ({ page }) => {
+        const sidebar = await openSidebar(page, style, { everyView: true });
+        await expandEveryHead(sidebar);
+        await expect(sidebar.locator(`${DIGEST_ROWS} .dots`)).toHaveCount(4);
+        const columnMate = device === 'phone' ? '.savedsearch-head .chevzone' : '.tags-head .dots';
+        const [column] = await sidebar.locator(columnMate).evaluateAll(centresOf);
+        const menus = await sidebar.locator('.views-group .dots').evaluateAll(centresOf);
+        for (const centre of menus) expectNear(centre, column!, 'a ⋯ out of the column');
+      });
+
+      test('the open menu of a digest row lies inside the sidebar', async ({ page }) => {
+        const sidebar = await openSidebar(page, style, { everyView: true });
+        await expandEveryHead(sidebar);
+        for (const row of ['.savedsearch-item', '.followed-row']) {
+          await sidebar.locator(`${row} .dots`).first().click();
+          const menu = sidebar.getByRole('menu');
+          await expect(menu).toBeVisible();
+          const room = await menu.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            const body = element.closest('.sidebar-body')!;
+            const { left, top } = body.getBoundingClientRect();
+            return {
+              left: box.left - left,
+              right: left + body.clientWidth - box.right,
+              top: box.top - top,
+              bottom: top + body.clientHeight - box.bottom,
+            };
+          });
+          for (const [side, distance] of Object.entries(room)) {
+            expect(distance, `${row}: room at the ${side}`).toBeGreaterThanOrEqual(0);
+          }
+          await page.keyboard.press('Escape');
+          await expect(menu).toHaveCount(0);
+        }
+      });
+
+      test('every digest marker sits in one column', async ({ page }) => {
+        const sidebar = await openSidebar(page, style, { everyView: true });
+        await expandEveryHead(sidebar);
+        const lefts = await sidebar
+          .locator('app-digest-marker')
+          .evaluateAll((markers) => markers.map((marker) => marker.getBoundingClientRect().left));
+        expect(lefts, 'both saved searches and both stories').toHaveLength(4);
+        for (const left of lefts) expectNear(left, lefts[0]!, 'a marker out of the column');
+      });
+
+      test('a long title gives way to marker, count and ⋯', async ({ page }) => {
+        const sidebar = await openSidebar(page, style, { everyView: true });
+        await expandEveryHead(sidebar);
+        const rows = sidebar
+          .locator(DIGEST_ROWS)
+          .filter({ hasText: /A title far too long|typography/ });
+        await expect(rows).toHaveCount(3);
+        for (const row of await rows.all()) {
+          const parts = await row.evaluate(measureRow);
+          expect(parts.cutOff, 'the title is long enough to be cut off').toBe(true);
+          expect(parts.ellipsis).toBe('ellipsis');
+          expect(parts.overflowY, 'nothing clips a descender').toBe('visible');
+          expect(parts.markerWidth).toBeGreaterThan(0);
+          expect(parts.titleRight).toBeLessThanOrEqual(parts.markerLeft);
+          expect(parts.markerLeft).toBeLessThanOrEqual(parts.countLeft);
+          expect(parts.countRight).toBeLessThanOrEqual(parts.dotsLeft);
+          if (parts.pillGap === undefined) continue;
+          const gap = await measureToken(row, 'var(--space-1)');
+          expectNear(parts.pillGap, gap, 'the pill stays at the word');
+        }
+      });
+
+      test('every part of a digest row sits on the row’s middle', async ({ page }) => {
+        const sidebar = await openSidebar(page, style, { everyView: true });
+        await expandEveryHead(sidebar);
+        const rows = await sidebar.locator(DIGEST_ROWS).all();
+        expect(rows).toHaveLength(4);
+        const measured = await Promise.all(rows.map((row) => row.evaluate(measureOffMiddle)));
+        expect(measured.map((parts) => parts.length)).toEqual([6, 5, 5, 5]);
+        for (const { part, off } of measured.flat()) nearWithin(1)(off, 0, part);
       });
 
       test('a bell’s bubble covers no title, however wide its count (#2982)', async ({ page }) => {

@@ -10,6 +10,7 @@ final readonly class DigestPageModel
     public function __construct(
         public array $groups,
         public int $totalCount,
+        public string $openReaderUrl,
     ) {
     }
 }

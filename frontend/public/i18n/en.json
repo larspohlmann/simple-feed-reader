@@ -216,10 +216,11 @@
       "testMailDaysRange": "Between {{min}} and {{max}} days.",
       "testMailDaysRangeError": "Choose between {{min}} and {{max}} days.",
       "testMailSent": "Test email sent — check your inbox.",
-      "testMailEmpty": "No entries matched your included searches in that period, so there was nothing to send.",
+      "testMailEmpty": "Your included searches and followed stories had no entries in that period, so there was nothing to send.",
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
       "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log.",
-      "noSearchesIncluded": "No saved search is included, so the digest has nothing to send.",
+      "nothingIncluded": "No saved search or followed story is included, so the digest has nothing to send.",
+      "includeFromSidebar": "Include them from their ⋯ menu in the sidebar.",
       "chooseSearches": "Choose saved searches"
     },
     "savedSearches": {
@@ -2018,6 +2019,7 @@
     "followedStoryQuiet": "quiet",
     "followedStoryQuietHint": "Nothing new for two days",
     "followedStoryMenu": "Followed story actions",
+    "savedSearchMenu": "Saved search actions",
     "followedStoryNewOne": "{{count}} new",
     "followedStoryNewOther": "{{count}} new",
     "saveSearch": "Save search",
@@ -2027,13 +2029,8 @@
     "removeSavedSearchConfirmAction": "Remove",
     "removeSavedSearchConfirmMessage": "This removes it from your saved searches.",
     "digest": {
-      "toggleAria": "Include \"{{term}}\" in the email digest",
-      "enableConfirm": "Include this search in the digest?",
-      "enableConfirmMessage": "New matches for \"{{term}}\" will appear in your next email digest.",
-      "enableConfirmAction": "Include",
-      "disableConfirm": "Remove this search from the digest?",
-      "disableConfirmMessage": "\"{{term}}\" will no longer appear in your email digest.",
-      "disableConfirmAction": "Remove"
+      "include": "Include in digest",
+      "included": "In the digest"
     },
     "passkeyOffer": {
       "title": "Set up a passkey?",

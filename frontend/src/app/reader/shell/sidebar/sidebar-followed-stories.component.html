@@ -26,6 +26,7 @@
   @if (expanded()) {
     <div class="sublist">
       @for (story of storyList.visible(); track story.id) {
+        @let marked = digestOn() && story.includeInDigest;
         <div class="followed-row" [class.active]="story.id === activeStoryId()">
           <a
             class="nav"
@@ -43,8 +44,11 @@
                 {{ 'reader.followedStoryQuiet' | transloco }}
               </span>
             }
-            @if (story.unreadCount > 0) {
-              <span class="count">{{ story.unreadCount }}</span>
+            @if (marked) {
+              <app-digest-marker />
+            }
+            @if (story.unreadCount > 0 || marked) {
+              <span class="count">{{ story.unreadCount || '' }}</span>
             }
           </a>
           <app-sidebar-row-menu
@@ -52,7 +56,19 @@
             [label]="'reader.followedStoryMenu' | transloco"
           >
             <ng-template>
-              <button role="menuitem" (click)="followed.unfollow(story.id); rows.closeMenu()">
+              @if (digestOn()) {
+                <app-menu-checkbox
+                  [label]="'reader.digest.include' | transloco"
+                  [checked]="story.includeInDigest"
+                  (toggled)="followed.setIncludeInDigest(story.id, !story.includeInDigest)"
+                />
+                <hr />
+              }
+              <button
+                role="menuitem"
+                class="danger"
+                (click)="followed.unfollow(story.id); rows.closeMenu()"
+              >
                 {{ 'reader.unfollowStory' | transloco }}
               </button>
             </ng-template>

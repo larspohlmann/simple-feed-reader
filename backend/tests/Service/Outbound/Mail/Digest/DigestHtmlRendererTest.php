@@ -58,7 +58,7 @@ final class DigestHtmlRendererTest extends TestCase
             7,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 10);
+        $page = new DigestPageModel([$group], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
             ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
@@ -84,7 +84,7 @@ final class DigestHtmlRendererTest extends TestCase
             0,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 1);
+        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
         $images = new DigestImageSetModel([], ['https://site/favicon.ico' => 'imgFAV']);
 
         $html = $this->renderer()->render($page, $images, 'en');
@@ -96,7 +96,7 @@ final class DigestHtmlRendererTest extends TestCase
     public function testOverflowGroupRendersHeadingAndMoreLinkOnly(): void
     {
         $group = new DigestPageGroupModel('Bundesliga', 12, [], 12, 'https://reader.example/?q=Bundesliga');
-        $page = new DigestPageModel([$group], 12);
+        $page = new DigestPageModel([$group], 12, 'https://reader.example/');
 
         $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
@@ -107,7 +107,7 @@ final class DigestHtmlRendererTest extends TestCase
     public function testZeroRemainingRendersNoMoreLink(): void
     {
         $group = new DigestPageGroupModel('Thailand', 1, [], 0, 'https://reader.example/?q=Thailand');
-        $page = new DigestPageModel([$group], 1);
+        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
@@ -116,14 +116,18 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testHeaderShowsTheTotalEntryCount(): void
     {
-        $html = $this->renderer()->render(new DigestPageModel([], 22), new DigestImageSetModel([], []), 'en');
+        $page = new DigestPageModel([], 22, 'https://reader.example/');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('22 new entries', $html);
     }
 
     public function testTheHeaderIsDatedByTheInjectedClock(): void
     {
-        $html = $this->renderer()->render(new DigestPageModel([], 1), new DigestImageSetModel([], []), 'en');
+        $page = new DigestPageModel([], 1, 'https://reader.example/');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
         $clockDay = (new \IntlDateFormatter('en', \IntlDateFormatter::FULL, \IntlDateFormatter::NONE, 'UTC'))
             ->format(new \DateTimeImmutable('2026-08-30T12:00:00Z'));
@@ -135,14 +139,16 @@ final class DigestHtmlRendererTest extends TestCase
     {
         $group = new DigestPageGroupModel('Thailand', 10, [], 0, 'https://reader.example/?q=Thailand');
 
-        $html = $this->renderer()->render(new DigestPageModel([$group], 10), new DigestImageSetModel([], []), 'en');
+        $page = new DigestPageModel([$group], 10, 'https://reader.example/');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('Thailand (10)', $html);
     }
 
     public function testFooterCarriesTheSettingsLink(): void
     {
-        $page = new DigestPageModel([], 0);
+        $page = new DigestPageModel([], 0, 'https://reader.example/');
 
         $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
@@ -159,7 +165,7 @@ final class DigestHtmlRendererTest extends TestCase
             7,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 10);
+        $page = new DigestPageModel([$group], 10, 'https://reader.example/');
         $images = new DigestImageSetModel(
             [],
             ['https://cdn/1.jpg' => 'imgABC', 'https://site/favicon.ico' => 'imgFAV'],
@@ -183,7 +189,9 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testDocumentIsMobileReadyWithViewportAndOutlookGhostTable(): void
     {
-        $html = $this->renderer()->render(new DigestPageModel([], 0), new DigestImageSetModel([], []), 'en');
+        $page = new DigestPageModel([], 0, 'https://reader.example/');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString('<meta name="viewport" content="width=device-width,initial-scale=1">', $html);
         self::assertStringContainsString('text-size-adjust: 100%', $html);
@@ -196,7 +204,9 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testSheetIsFluidWithMaxWidthAndTightOuterFrame(): void
     {
-        $html = $this->renderer()->render(new DigestPageModel([], 0), new DigestImageSetModel([], []), 'en');
+        $page = new DigestPageModel([], 0, 'https://reader.example/');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
         // width:100% must sit beside max-width so Apple Mail fills the screen
         // instead of shrinking the sheet to its content width (#886).
@@ -206,7 +216,9 @@ final class DigestHtmlRendererTest extends TestCase
 
     public function testBodyDeclaresZeroPaddingSoIphoneMailDropsItsReadingInset(): void
     {
-        $html = $this->renderer()->render(new DigestPageModel([], 0), new DigestImageSetModel([], []), 'en');
+        $page = new DigestPageModel([], 0, 'https://reader.example/');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
         self::assertMatchesRegularExpression('/<body[^>]+style="[^"]*\bpadding: 0;/', $html);
     }
@@ -220,7 +232,7 @@ final class DigestHtmlRendererTest extends TestCase
             0,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 1);
+        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
@@ -239,7 +251,7 @@ final class DigestHtmlRendererTest extends TestCase
             0,
             'https://reader.example/?q=Thailand',
         );
-        $page = new DigestPageModel([$group], 1);
+        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
@@ -259,18 +271,38 @@ final class DigestHtmlRendererTest extends TestCase
             null,
         );
         $group = new DigestPageGroupModel('Thailand', 1, [$card], 0, 'https://reader.example/?q=Thailand');
-        $page = new DigestPageModel([$group], 1);
+        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 
         self::assertStringContainsString("Broken \u{FFFD} title", $html);
     }
 
+    public function testAStoryTitleIsShownAsText(): void
+    {
+        $group = new DigestPageGroupModel('Q&A <b>"live"</b>', 1, [], 1, 'https://reader.example/trending/stories/1');
+        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+
+        self::assertStringContainsString('Q&amp;A &lt;b&gt;', $html);
+        self::assertStringNotContainsString('<b>', $html);
+    }
+
+    public function testTheOpenReaderLinkIsThePages(): void
+    {
+        $page = new DigestPageModel([], 0, 'https://reader.example/start');
+
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+
+        self::assertMatchesRegularExpression('#<a href="https://reader\.example/start" class="open-reader"#', $html);
+    }
+
     public function testUntitledEntryLinksWithTheFeedName(): void
     {
         $cards = [$this->card('', null)];
         $group = new DigestPageGroupModel('Thailand', 1, $cards, 0, 'https://reader.example/?q=Thailand');
-        $page = new DigestPageModel([$group], 1);
+        $page = new DigestPageModel([$group], 1, 'https://reader.example/');
 
         $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
 

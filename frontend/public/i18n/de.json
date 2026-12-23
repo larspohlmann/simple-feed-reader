@@ -216,10 +216,11 @@
       "testMailDaysRange": "Zwischen {{min}} und {{max}} Tagen.",
       "testMailDaysRangeError": "Wähle zwischen {{min}} und {{max}} Tagen.",
       "testMailSent": "Test-E-Mail gesendet – sieh in deinem Postfach nach.",
-      "testMailEmpty": "Keine Einträge passten in diesem Zeitraum zu deinen einbezogenen Suchen, daher gab es nichts zu senden.",
+      "testMailEmpty": "Deine einbezogenen Suchen und gefolgten Stories hatten in diesem Zeitraum keine Einträge, daher gab es nichts zu senden.",
       "testMailRateLimited": "Zu viele Test-E-Mails in kurzer Zeit. Warte ein paar Minuten und versuche es erneut.",
       "testMailFailed": "Die Test-E-Mail konnte nicht gesendet werden. Der Mailserver ist möglicherweise falsch konfiguriert oder nicht erreichbar – prüfe das Server-Log.",
-      "noSearchesIncluded": "Es ist keine gespeicherte Suche ausgewählt, daher hat die Zusammenfassung nichts zu senden.",
+      "nothingIncluded": "Es ist keine gespeicherte Suche und keine gefolgte Story ausgewählt, daher hat die Zusammenfassung nichts zu senden.",
+      "includeFromSidebar": "Du nimmst sie über ihr ⋯-Menü in der Seitenleiste auf.",
       "chooseSearches": "Gespeicherte Suchen wählen"
     },
     "savedSearches": {
@@ -2018,6 +2019,7 @@
     "followedStoryQuiet": "ruhig",
     "followedStoryQuietHint": "Seit zwei Tagen nichts Neues",
     "followedStoryMenu": "Aktionen für die gefolgte Story",
+    "savedSearchMenu": "Aktionen für die gespeicherte Suche",
     "followedStoryNewOne": "{{count}} neu",
     "followedStoryNewOther": "{{count}} neu",
     "saveSearch": "Suche speichern",
@@ -2027,13 +2029,8 @@
     "removeSavedSearchConfirmAction": "Entfernen",
     "removeSavedSearchConfirmMessage": "Sie wird aus Ihren gespeicherten Suchen entfernt.",
     "digest": {
-      "toggleAria": "\"{{term}}\" in den E-Mail-Digest aufnehmen",
-      "enableConfirm": "Diese Suche in den Digest aufnehmen?",
-      "enableConfirmMessage": "Neue Treffer für \"{{term}}\" erscheinen in Ihrem nächsten E-Mail-Digest.",
-      "enableConfirmAction": "Aufnehmen",
-      "disableConfirm": "Diese Suche aus dem Digest entfernen?",
-      "disableConfirmMessage": "\"{{term}}\" erscheint nicht mehr in Ihrem E-Mail-Digest.",
-      "disableConfirmAction": "Entfernen"
+      "include": "In den Digest aufnehmen",
+      "included": "Im Digest"
     },
     "passkeyOffer": {
       "title": "Passkey einrichten?",

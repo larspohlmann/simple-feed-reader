@@ -97,10 +97,15 @@
 
   @if (state() === 'ready') {
     <app-settings-group icon="mail" [title]="'settings.email.testMail' | transloco">
-      @if (hasLoadedSearches() && noSearchesIncluded()) {
-        <div class="callout" data-testid="no-searches-included">
+      @if (hasLoaded() && nothingIncluded()) {
+        <div class="callout" data-testid="nothing-included">
           <app-icon name="info" size="sm" />
-          <span>{{ 'settings.email.noSearchesIncluded' | transloco }}</span>
+          <span>
+            {{ 'settings.email.nothingIncluded' | transloco }}
+            @if (digest.enabled()) {
+              {{ 'settings.email.includeFromSidebar' | transloco }}
+            }
+          </span>
           <a routerLink="/settings/saved-searches">
             {{ 'settings.email.chooseSearches' | transloco }}
           </a>
@@ -135,7 +140,7 @@
         <app-button
           data-testid="test-mail-send"
           [loading]="sendingTestMail()"
-          [disabled]="noSearchesIncluded() || testMailDaysInvalid()"
+          [disabled]="nothingIncluded() || testMailDaysInvalid()"
           (click)="sendTestMail()"
         >
           {{ 'settings.email.testMailSend' | transloco }}

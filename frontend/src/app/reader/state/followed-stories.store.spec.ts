@@ -44,6 +44,20 @@ describe('FollowedStoriesStore (#2128)', () => {
 
   const answering = (stories: FollowedStoryWire[] = rows) => jest.fn(() => of(reply(stories)));
 
+  function loadStillOut(afterwards: FollowedStoryWire[], api: Partial<TrendingApi>) {
+    const stale = new Subject<FollowedStoriesResponseDto>();
+    const followed = jest
+      .fn()
+      .mockReturnValueOnce(of(reply(rows)))
+      .mockReturnValueOnce(stale)
+      .mockReturnValue(of(reply(afterwards)));
+    const store = setup({ followed, ...api });
+    store.load();
+    jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
+    store.load();
+    return { store, stale, followed };
+  }
+
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-11-16T12:00:00Z') });
     trendingEnabled = signal(true);
@@ -320,20 +334,6 @@ describe('FollowedStoriesStore (#2128)', () => {
   });
 
   describe('a load already out when the reader acts', () => {
-    function loadStillOut(afterwards: FollowedStoryWire[], api: Partial<TrendingApi>) {
-      const stale = new Subject<FollowedStoriesResponseDto>();
-      const followed = jest
-        .fn()
-        .mockReturnValueOnce(of(reply(rows)))
-        .mockReturnValueOnce(stale)
-        .mockReturnValue(of(reply(afterwards)));
-      const store = setup({ followed, ...api });
-      store.load();
-      jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
-      store.load();
-      return { store, stale, followed };
-    }
-
     it('does not bring back a count markOpened() zeroed', () => {
       const { store, stale } = loadStillOut([story(3, 0), rows[1]], {
         opened: () => of(undefined),
@@ -395,6 +395,160 @@ describe('FollowedStoriesStore (#2128)', () => {
 
       expect(store.stories().map((story) => story.id)).toEqual([3, 5]);
     });
+  });
+
+  describe('setIncludeInDigest()', () => {
+    const included = (store: FollowedStoriesStore, id = 3) => store.byId(id)?.includeInDigest;
+
+    it('shows the change before the PATCH answers', () => {
+      const setStoryInDigest = jest.fn(() => new Subject<void>());
+      const store = setup({ followed: answering(), setStoryInDigest });
+      store.load();
+
+      store.setIncludeInDigest(3, true);
+
+      expect(setStoryInDigest).toHaveBeenCalledWith(3, true);
+      expect([included(store, 3), included(store, 5)]).toEqual([true, false]);
+    });
+
+    it('puts the old value back when the PATCH fails', () => {
+      const answer = new Subject<void>();
+      const store = setup({ followed: answering(), setStoryInDigest: () => answer });
+      store.load();
+      store.setIncludeInDigest(3, true);
+      expect(included(store)).toBe(true);
+
+      answer.error(new Error('down'));
+
+      expect(included(store)).toBe(false);
+    });
+
+    it('ignores a story that is not followed', () => {
+      const setStoryInDigest = jest.fn(() => of(undefined));
+      const store = setup({ followed: answering(), setStoryInDigest });
+      store.load();
+
+      store.setIncludeInDigest(99, true);
+
+      expect(setStoryInDigest).not.toHaveBeenCalled();
+    });
+
+    it('is not undone by a load already out when the switch was flipped', () => {
+      const marked = { ...story(3, 2), includeInDigest: true };
+      const { store, stale } = loadStillOut([marked, rows[1]], {
+        setStoryInDigest: () => new Subject<void>(),
+      });
+
+      store.setIncludeInDigest(3, true);
+      stale.next(reply(rows));
+
+      expect(included(store)).toBe(true);
+    });
+
+    it('is not undone by a load sent before the PATCH answered', () => {
+      const sentMeanwhile = new Subject<FollowedStoriesResponseDto>();
+      const marked = { ...story(3, 2), includeInDigest: true };
+      const followed = jest
+        .fn()
+        .mockReturnValueOnce(of(reply(rows)))
+        .mockReturnValueOnce(sentMeanwhile)
+        .mockReturnValue(of(reply([marked, rows[1]])));
+      const patched = new Subject<void>();
+      const store = setup({ followed, setStoryInDigest: () => patched });
+      store.load();
+      store.setIncludeInDigest(3, true);
+      store.load();
+
+      patched.next();
+      sentMeanwhile.next(reply(rows));
+
+      expect(followed).toHaveBeenCalledTimes(3);
+      expect(included(store)).toBe(true);
+    });
+
+    it('is not undone by a load that answers before the PATCH', () => {
+      const patched = new Subject<void>();
+      const sentMeanwhile = new Subject<FollowedStoriesResponseDto>();
+      const followed = jest
+        .fn()
+        .mockReturnValueOnce(of(reply(rows)))
+        .mockReturnValue(sentMeanwhile);
+      const store = setup({ followed, setStoryInDigest: () => patched });
+      store.load();
+      store.setIncludeInDigest(3, true);
+      store.load();
+
+      sentMeanwhile.next(reply(rows));
+      expect(included(store)).toBe(true);
+
+      patched.next();
+      expect(included(store)).toBe(true);
+    });
+
+    /** A store whose loads answer what `server` holds, with every PATCH left for the test to settle. */
+    function flipping() {
+      const server = { includeInDigest: false };
+      const followed = jest.fn(() =>
+        of(reply([{ ...story(3, 2), includeInDigest: server.includeInDigest }, rows[1]])),
+      );
+      const patches: Subject<void>[] = [];
+      const setStoryInDigest = jest.fn((_id: number, _includeInDigest: boolean) => {
+        const patch = new Subject<void>();
+        patches.push(patch);
+        return patch;
+      });
+      const store = setup({ followed, setStoryInDigest });
+      store.load();
+      const sent = () => setStoryInDigest.mock.calls.map(([, includeInDigest]) => includeInDigest);
+      const succeed = (index: number) => {
+        server.includeInDigest = sent()[index];
+        patches[index].next();
+      };
+      const fail = (index: number) => patches[index].error(new Error('down'));
+      return { store, server, followed, sent, succeed, fail };
+    }
+
+    it('sends the second flip only after the first was answered, and ends on it', () => {
+      const { store, sent, succeed } = flipping();
+      store.setIncludeInDigest(3, true);
+      store.setIncludeInDigest(3, false);
+      expect(sent()).toEqual([true]);
+      expect(included(store)).toBe(false);
+
+      succeed(0);
+      expect(sent()).toEqual([true, false]);
+      expect(included(store)).toBe(false);
+
+      succeed(1);
+      store.load();
+      expect(sent()).toEqual([true, false]);
+      expect(included(store)).toBe(false);
+    });
+
+    it('asks the server after a failure, which may have stored the choice all the same', () => {
+      const { store, server, followed, fail } = flipping();
+      store.setIncludeInDigest(3, true);
+      server.includeInDigest = true;
+
+      fail(0);
+
+      expect(followed).toHaveBeenCalledTimes(2);
+      expect(included(store)).toBe(true);
+    });
+  });
+
+  it('hasLoaded is false until the stories answered, and true with Trending off', () => {
+    const pending = new Subject<FollowedStoriesResponseDto>();
+    const store = setup({ followed: () => pending });
+    store.load();
+    expect(store.hasLoaded()).toBe(false);
+
+    pending.next(reply(rows));
+    expect(store.hasLoaded()).toBe(true);
+
+    trendingEnabled.set(false);
+    TestBed.tick();
+    expect(store.hasLoaded()).toBe(true);
   });
 
   it('keeps the same list when a load answers what it already holds', () => {

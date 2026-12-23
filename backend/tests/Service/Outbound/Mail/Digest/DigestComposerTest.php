@@ -5,27 +5,31 @@ declare(strict_types=1);
 namespace App\Tests\Service\Outbound\Mail\Digest;
 
 use App\Entity\Entry;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchEntry;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\Subscription;
+use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
-use App\Repository\EntryListRepository;
-use App\Repository\SavedSearchEntryRepository;
+use App\Enum\TrendingWindow;
+use App\Repository\TrendingStoryFollowRepository;
 use App\Service\Outbound\Mail\Digest\DigestComposer;
 use App\Service\Outbound\Mail\Digest\DigestEntryFinder;
-use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface;
 use App\Tests\DbTestCase;
-use App\Tests\Support\FixedPublicBaseUrl;
+use App\Tests\Support\BuildsDigestComposer;
+use App\Tests\Support\TrendingFixtures;
 use PHPUnit\Framework\MockObject\Stub;
 
 /** A search with no matches contributes no group, and a user with nothing to report gets no digest at all. */
 final class DigestComposerTest extends DbTestCase
 {
+    use BuildsDigestComposer;
+
     private DigestSavedSearchesInterface&Stub $savedSearches;
     private User $user;
     private \DateTimeImmutable $since;
@@ -67,7 +71,7 @@ final class DigestComposerTest extends DbTestCase
         self::assertCount(1, $model->groups, 'The empty "golang" search must not contribute a group.');
 
         $group = $model->groups[0];
-        self::assertSame('rust', $group->term);
+        self::assertSame('rust', $group->title);
         self::assertSame(12, $group->totalCount);
         self::assertTrue($group->hasMore);
         self::assertCount(DigestEntryFinder::PER_SEARCH, $group->entries);
@@ -184,6 +188,121 @@ final class DigestComposerTest extends DbTestCase
         self::assertNotNull($this->composer()->compose($this->user, $this->since));
     }
 
+    public function testStorySectionsComeAfterTheSavedSearches(): void
+    {
+        $rust = $this->search('rust');
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$rust]);
+        $this->member($rust, 'Match', 'Feed A', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+        $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
+
+        $model = $this->composer()->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame(['rust', 'Alpha leads'], array_column($model->groups, 'title'));
+        self::assertSame(2, $model->totalCount);
+        self::assertSame('Alpha leads', $model->groups[1]->entries[0]->title);
+        self::assertFalse($model->groups[1]->hasMore);
+    }
+
+    public function testEverySearchAndStoryWithNewsGetsItsSectionPastAReadStory(): void
+    {
+        $rust = $this->search('rust');
+        $golang = $this->search('golang');
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$rust, $golang]);
+        $this->member($rust, 'Match', 'Feed A', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+        $this->member($golang, 'Match', 'Feed B', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+        $this->followedStory('Older news', '2026-08-15 00:00:00');
+        $this->followedStory('Newer news', '2026-08-16 00:00:00');
+        $this->followedStory('Read already', '2026-08-17 00:00:00');
+        $this->markRead('Read already');
+
+        $model = $this->composer()->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame(
+            ['rust', 'golang', 'Newer news', 'Older news'],
+            array_column($model->groups, 'title'),
+        );
+    }
+
+    public function testAStorySectionLinksToItsStory(): void
+    {
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([]);
+        $story = $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
+
+        $model = $this->composer()->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame(
+            'https://reader.example/trending/stories/' . $story->requireId(),
+            $model->groups[0]->moreUrl,
+        );
+    }
+
+    public function testAStoryHeadlineIsOneLine(): void
+    {
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([]);
+        $this->followedStory("Alpha\r\nleads\tagain", '2026-08-15 00:00:00');
+
+        $model = $this->composer()->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame('Alpha leads again', $model->groups[0]->title);
+    }
+
+    public function testAMailOfStoriesAloneOpensTheReadersStartPage(): void
+    {
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([]);
+        $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
+
+        $model = $this->composer()->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame('https://reader.example/', $model->openReaderUrl);
+    }
+
+    public function testAMailWithASavedSearchOpensTheSavedSearches(): void
+    {
+        $rust = $this->search('rust');
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$rust]);
+        $this->member($rust, 'Match', 'Feed A', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+
+        $model = $this->composer()->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertStringEndsWith('?view=saved-searches', $model->openReaderUrl);
+    }
+
+    public function testAStoryWithNothingNewGivesNoSection(): void
+    {
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([]);
+        $this->followedStory('Old news', '2026-07-15 00:00:00');
+
+        self::assertNull($this->composer()->compose($this->user, $this->since));
+    }
+
+    private function followedStory(string $headline, string $joinedAt): TrendingStory
+    {
+        $fixtures = (new TrendingFixtures($this->entityManager))->ownedBy($this->user);
+        $feed = $fixtures->feed('story-' . bin2hex(random_bytes(4)));
+        $story = $fixtures->story(TrendingWindow::Day, $joinedAt, $fixtures->entry($feed, $headline, $joinedAt));
+        $fixtures->follow($this->user, $story, $joinedAt);
+        self::getContainer()->get(TrendingStoryFollowRepository::class)
+            ->changeDigestInclusion($this->user->requireId(), $story->requireId(), true);
+
+        return $story;
+    }
+
+    private function markRead(string $title): void
+    {
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['headline.title' => $title]);
+        self::assertInstanceOf(Entry::class, $entry);
+        $state = new EntryState($this->user, $entry);
+        $state->hide(new \DateTimeImmutable('2026-08-18T00:00:00Z'));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
+    }
+
     private function subscriptionOf(Entry $entry): Subscription
     {
         $subscription = $this->entityManager->getRepository(Subscription::class)
@@ -235,26 +354,6 @@ final class DigestComposerTest extends DbTestCase
 
     private function composer(): DigestComposer
     {
-        return new DigestComposer(
-            $this->savedSearches,
-            new DigestEntryFinder($this->members(), $this->entryListRepository()),
-            new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example')),
-        );
-    }
-
-    private function members(): SavedSearchEntryRepository
-    {
-        $repository = self::getContainer()->get(SavedSearchEntryRepository::class);
-        self::assertInstanceOf(SavedSearchEntryRepository::class, $repository);
-
-        return $repository;
-    }
-
-    private function entryListRepository(): EntryListRepository
-    {
-        $repository = self::getContainer()->get(EntryListRepository::class);
-        self::assertInstanceOf(EntryListRepository::class, $repository);
-
-        return $repository;
+        return $this->digestComposer($this->savedSearches);
     }
 }

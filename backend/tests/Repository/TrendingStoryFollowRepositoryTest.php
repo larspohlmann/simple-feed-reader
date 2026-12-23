@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
+use App\Entity\ReadingSettingsChange;
 use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
+use App\Service\Outbound\Mail\Digest\Model\DigestStoryModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\TrendingFixtures;
 
 final class TrendingStoryFollowRepositoryTest extends DbTestCase
@@ -76,6 +79,25 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
             self::at('2031-05-14 10:00:00'),
             $this->follows->lastOpenedAtIfFollowed($otherReader->requireId(), $story->requireId()),
         );
+    }
+
+    public function testChangingTheDigestMovesTheFlagOfThatReaderAndStoryAlone(): void
+    {
+        $story = $this->story();
+        $other = $this->story();
+        $otherReader = $this->fixtures->reader('follow-repository-flag@example.com');
+        foreach ([[$this->reader, $story], [$this->reader, $other], [$otherReader, $story]] as [$user, $followed]) {
+            $this->fixtures->follow($user, $followed, '2031-05-14 10:00:00');
+        }
+
+        $changed = $this->follows->changeDigestInclusion($this->reader->requireId(), $story->requireId(), true);
+
+        self::assertSame(1, $changed);
+        self::assertEquals(
+            [$story->requireId() => true, $other->requireId() => false],
+            $this->findDigestFlags($this->reader),
+        );
+        self::assertSame([$story->requireId() => false], $this->findDigestFlags($otherReader));
     }
 
     public function testMarkingAStoryNotFollowedOpenedChangesNothing(): void
@@ -187,6 +209,89 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
         $this->followedStoryNewestHeadlinedNeueGespraeche();
 
         self::assertSame('Neue Gespräche', $this->follows->followedBy($this->reader->requireId())[0]->headline);
+    }
+
+    public function testFindsOnlyTheIncludedStoriesNewestJoinedFirst(): void
+    {
+        $older = $this->includedStory('Older', '2031-05-14 09:00:00');
+        $newer = $this->includedStory('Newer', '2031-05-14 11:00:00');
+        $this->fixtures->follow($this->reader, $this->story(), '2031-05-14 10:00:00');
+
+        self::assertEquals(
+            [
+                new DigestStoryModel($newer->requireId(), 'Newer'),
+                new DigestStoryModel($older->requireId(), 'Older'),
+            ],
+            $this->follows->findIncludedInDigestForUser($this->reader->requireId()),
+        );
+    }
+
+    public function testLeavesOutAnotherReadersIncludedStories(): void
+    {
+        $this->includedStory('Mine', '2031-05-14 09:00:00');
+        $otherReader = $this->fixtures->reader('follow-repository-digest@example.com');
+
+        self::assertSame([], $this->follows->findIncludedInDigestForUser($otherReader->requireId()));
+    }
+
+    public function testFindsNoStoryForAReaderWithTrendingOff(): void
+    {
+        $this->includedStory('Mine', '2031-05-14 09:00:00');
+        StoredUserSettings::reading($this->entityManager, $this->reader)
+            ->apply(new ReadingSettingsChange(trendingEnabled: false));
+        $this->entityManager->flush();
+
+        self::assertSame([], $this->follows->findIncludedInDigestForUser($this->reader->requireId()));
+    }
+
+    public function testCountsTrendingAsOnForAReaderWithoutReadingSettings(): void
+    {
+        $this->includedStory('Mine', '2031-05-14 09:00:00');
+        $this->entityManager->remove(StoredUserSettings::reading($this->entityManager, $this->reader));
+        $this->entityManager->flush();
+
+        self::assertCount(1, $this->follows->findIncludedInDigestForUser($this->reader->requireId()));
+    }
+
+    public function testLeavesOutAStoryWithoutAHeadline(): void
+    {
+        $story = $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $this->fixtures->entry(
+                $this->fixtures->feedNobodyFollows('unfollowed'),
+                'Unseen',
+                '2031-05-14 09:00:00',
+            ),
+        );
+        $this->followIncluded($story);
+
+        self::assertSame([], $this->follows->findIncludedInDigestForUser($this->reader->requireId()));
+    }
+
+    private function includedStory(string $title, string $lastJoinedAt): TrendingStory
+    {
+        $feed = $this->fixtures->feed(bin2hex(random_bytes(4)));
+        $story = $this->fixtures->story(
+            TrendingWindow::Day,
+            $lastJoinedAt,
+            $this->fixtures->entry($feed, $title, $lastJoinedAt),
+        );
+        $this->followIncluded($story);
+
+        return $story;
+    }
+
+    private function followIncluded(TrendingStory $story): void
+    {
+        $this->fixtures->follow($this->reader, $story, '2031-05-14 10:00:00');
+        $this->follows->changeDigestInclusion($this->reader->requireId(), $story->requireId(), true);
+    }
+
+    /** @return array<int, bool> by story id */
+    private function findDigestFlags(User $user): array
+    {
+        return array_column($this->follows->followedBy($user->requireId()), 'includeInDigest', 'storyId');
     }
 
     private function followedStoryNewestHeadlinedNeueGespraeche(): TrendingStory

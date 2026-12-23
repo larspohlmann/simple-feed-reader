@@ -16,21 +16,24 @@ const story = (id: number, over: Partial<FollowedStoryDto> = {}): FollowedStoryD
 
 describe('SidebarFollowedStoriesComponent (#2128)', () => {
   const unfollow = jest.fn();
+  const setIncludeInDigest = jest.fn();
+  const closeMenu = jest.fn();
   const menuFor = signal<string | null>(null);
 
   function mount(
     stories: FollowedStoryDto[],
     activeStoryId: number | null = null,
+    digestOn = true,
   ): ComponentFixture<SidebarFollowedStoriesComponent> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [SidebarFollowedStoriesComponent, provideTranslocoTesting()],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
-        { provide: FollowedStoriesStore, useValue: { unfollow } },
+        { provide: FollowedStoriesStore, useValue: { unfollow, setIncludeInDigest } },
         {
           provide: SidebarRowActions,
-          useValue: { menuFor, toggleMenu: jest.fn(), closeMenu: jest.fn() },
+          useValue: { menuFor, toggleMenu: jest.fn(), closeMenu },
         },
         { provide: LayoutService, useValue: { isCoarse: signal(false) } },
       ],
@@ -38,6 +41,7 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     const fixture = TestBed.createComponent(SidebarFollowedStoriesComponent);
     fixture.componentRef.setInput('stories', stories);
     fixture.componentRef.setInput('activeStoryId', activeStoryId);
+    fixture.componentRef.setInput('digestOn', digestOn);
     fixture.detectChanges();
     return fixture;
   }
@@ -320,5 +324,74 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     item?.click();
 
     expect(unfollow).toHaveBeenCalledWith(2);
+  });
+
+  describe('in the digest (#3200)', () => {
+    const stories = [story(1, { unreadCount: 2 }), story(2, { includeInDigest: true })];
+    const rowOf = (fixture: ComponentFixture<unknown>, id: number): HTMLElement =>
+      Array.from(root(fixture).querySelectorAll<HTMLElement>('.followed-row')).find(
+        (row) => row.querySelector('.name')?.textContent?.trim() === `Headline ${id}`,
+      )!;
+    const openMenu = (fixture: ComponentFixture<unknown>, id: number): HTMLElement => {
+      menuFor.set(`followed-story-${id}`);
+      fixture.detectChanges();
+      return rowOf(fixture, id).querySelector<HTMLElement>('[role="menu"]')!;
+    };
+    const digestSwitch = (menu: HTMLElement): HTMLInputElement | null =>
+      menu.querySelector<HTMLInputElement>('[role="menuitemcheckbox"]');
+
+    it('marks a story in the digest, and only that one', () => {
+      const fixture = mount(stories);
+      expand(fixture);
+
+      expect(root(fixture).querySelectorAll('app-digest-marker')).toHaveLength(1);
+      expect(rowOf(fixture, 2).querySelector('.nav > app-digest-marker + .count')).not.toBeNull();
+    });
+
+    it('offers the digest switch, a rule and the removal in the row menu', () => {
+      const fixture = mount(stories);
+      expand(fixture);
+
+      const unmarked = openMenu(fixture, 1);
+      expect(digestSwitch(unmarked)?.checked).toBe(false);
+      expect(unmarked.textContent).toContain('Include in digest');
+      expect(unmarked.querySelectorAll('hr')).toHaveLength(1);
+      const removal = unmarked.querySelector('[role="menuitem"]');
+      expect(removal?.textContent?.trim()).toBe('Unfollow story');
+      expect(removal?.classList).toContain('danger');
+
+      expect(digestSwitch(openMenu(fixture, 2))?.checked).toBe(true);
+    });
+
+    it('flips the digest from the menu and leaves the menu open', () => {
+      const fixture = mount(stories);
+      expand(fixture);
+
+      digestSwitch(openMenu(fixture, 2))!.click();
+      expect(setIncludeInDigest).toHaveBeenLastCalledWith(2, false);
+
+      digestSwitch(openMenu(fixture, 1))!.click();
+      expect(setIncludeInDigest).toHaveBeenLastCalledWith(1, true);
+      expect(closeMenu).not.toHaveBeenCalled();
+    });
+
+    it('shows neither switch nor marker while the digest is off', () => {
+      const fixture = mount(stories, null, false);
+      expand(fixture);
+      const menu = openMenu(fixture, 2);
+
+      expect(digestSwitch(menu)).toBeNull();
+      expect(menu.querySelector('hr')).toBeNull();
+      expect(root(fixture).querySelector('app-digest-marker')).toBeNull();
+      expect(rowOf(fixture, 2).querySelector('.count')).toBeNull();
+      expect(menu.querySelector('[role="menuitem"]')?.textContent?.trim()).toBe('Unfollow story');
+    });
+
+    it('keeps an empty count beside the marker of a story with nothing unread', () => {
+      const fixture = mount(stories);
+      expand(fixture);
+
+      expect(rowOf(fixture, 2).querySelector('.count')?.textContent).toBe('');
+    });
   });
 });

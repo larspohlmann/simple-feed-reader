@@ -121,7 +121,12 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         }
 
         $qb = $this->projection->unreadEntriesQueryBuilder($userId)
-            ->select('IDENTITY(followed.story) AS storyId', 'e.id AS entryId', 'followed.joinedAt AS joinedAt')
+            ->select(
+                'IDENTITY(followed.story) AS storyId',
+                'e.id AS entryId',
+                'followed.joinedAt AS joinedAt',
+                'e.dates.effectiveDate AS effectiveDate',
+            )
             ->join(TrendingStoryEntry::class, 'followed', 'ON', 'followed.entry = e')
             ->andWhere('followed.story IN (:stories)')
             ->setParameter('stories', $storyIds, ArrayParameterType::INTEGER)
@@ -136,11 +141,20 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             $userId,
         );
 
-        /** @var list<array{storyId: int|string, entryId: int|string, joinedAt: \DateTimeImmutable}> $rows */
+        /**
+         * @var list<array{
+         *     storyId: int|string, entryId: int|string,
+         *     joinedAt: \DateTimeImmutable, effectiveDate: \DateTimeImmutable,
+         * }> $rows
+         */
         $rows = $qb->getQuery()->getArrayResult();
         $membersByStory = [];
         foreach ($rows as $row) {
-            $membersByStory[(int) $row['storyId']][] = new UnreadMemberModel((int) $row['entryId'], $row['joinedAt']);
+            $membersByStory[(int) $row['storyId']][] = new UnreadMemberModel(
+                (int) $row['entryId'],
+                $row['joinedAt'],
+                $row['effectiveDate'],
+            );
         }
 
         return $membersByStory;

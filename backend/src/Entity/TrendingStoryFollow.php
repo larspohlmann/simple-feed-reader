@@ -30,6 +30,9 @@ final class TrendingStoryFollow
     #[ORM\Column(name: 'last_opened_at', type: Types::DATETIME_IMMUTABLE)]
     public readonly \DateTimeImmutable $lastOpenedAt;
 
+    #[ORM\Column(name: 'include_in_digest', options: ['default' => false])]
+    public readonly bool $includeInDigest;
+
     /** @noinspection AutowireWrongClass Built with new, never autowired */
     public function __construct(User $user, TrendingStory $story, \DateTimeImmutable $followedAt)
     {
@@ -37,5 +40,6 @@ final class TrendingStoryFollow
         $this->story = $story;
         $this->followedAt = $followedAt;
         $this->lastOpenedAt = $followedAt;
+        $this->includeInDigest = false;
     }
 }

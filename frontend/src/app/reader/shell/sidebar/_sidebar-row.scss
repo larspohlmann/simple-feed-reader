@@ -122,15 +122,14 @@
   @include row-box-coarse;
 }
 
-@mixin row-geometry($color: var(--text-primary)) {
+@mixin row-geometry(
+  $color: var(--text-primary),
+  $text: '> .name, > .label, > .nav > .name, > .nav > .label, > .section-link > .label'
+) {
   --row-gap: var(--space-3);
 
   @include row-box-height(var(--row-h, var(--sidebar-row-h)));
-  @include icon-lead.fixed-row-properties(
-    var(--row-box),
-    '> .name, > .label, > .nav > .name, > .nav > .label, > .section-link > .label',
-    $gap: var(--row-gap)
-  );
+  @include icon-lead.fixed-row-properties(var(--row-box), $text, $gap: var(--row-gap));
 
   display: flex;
   height: var(--row-box);
@@ -143,7 +142,7 @@
   @include icon-lead.fixed-row-slots(
     var(--row-box),
     '> .lead, > app-icon, > .nav > .lead, > .nav > app-icon, > .section-link > .lead, > .section-link > app-icon',
-    '> .name, > .label, > .nav > .name, > .nav > .label, > .section-link > .label',
+    $text,
     $gap: var(--row-gap)
   );
   @include row-box-coarse;
@@ -221,6 +220,20 @@
     text-align: right;
   }
 
+  app-digest-marker {
+    flex: none;
+    display: inline-flex;
+    margin-left: auto;
+    color: var(--accent);
+  }
+
+  // The marker takes over the auto margin. The count keeps its width when empty or hidden (#3108), so the
+  // marker stays where it is. Three tabular digits are a little wider than 3ch.
+  app-digest-marker + .count {
+    min-width: calc(3ch + var(--space-0));
+    margin-left: 0;
+  }
+
   .active .name,
   .folder-head.current .label {
     font-weight: 600;
@@ -265,10 +278,13 @@
   }
 }
 
-// On touch a row's ⋯ takes the 44px chevron column, so its count lines up with the head's.
+// On touch a row's ⋯ takes the 44px chevron column, so its count lines up with the head's. With no column
+// after it, --pop-right ends its menu --space-4 inside the row, as on a fine pointer.
 @mixin menu-takes-chevron-column($menu) {
   @media (pointer: coarse) {
     #{$menu} {
+      --pop-right: calc(var(--space-4) - var(--space-2));
+
       margin-right: 0;
     }
 
@@ -383,7 +399,7 @@
 
     position: absolute;
     top: calc(100% + var(--space-0));
-    right: calc(var(--space-4) - var(--sidebar-slot) - var(--space-2));
+    right: var(--pop-right, calc(var(--space-4) - var(--sidebar-slot) - var(--space-2)));
     z-index: 3;
     display: flex;
     flex-direction: column;

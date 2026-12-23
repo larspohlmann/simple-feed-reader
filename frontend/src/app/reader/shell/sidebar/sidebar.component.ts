@@ -121,23 +121,11 @@ export class SidebarComponent {
   readonly activeStoryId = input<number | null>(null);
   readonly followedStories = input<FollowedStoryDto[]>([]);
   readonly savedSearches = input<SavedSearchDto[]>([]);
-  /** The saved search the list is currently showing, by id, or null. The shell
-   *  decides it — re-encoding the term to string-compare made a subtly
-   *  different rule (a trailing tab/nbsp reads whole-word to the decoder, not
-   *  to a string match). An id compares one way only. */
-  /** Whether the account has mail sending enabled. The per-search digest
-   *  toggle only renders when this is true — with mail off there is nowhere
-   *  for the flag to send to. */
   readonly mailEnabled = input<boolean>(false);
-  /** Whether the account's own digest is on. The per-search toggle needs this
-   *  too: with the digest off, per-search inclusion has no digest to appear
-   *  in, so the envelope button would control nothing (#636). */
   readonly digestEnabled = input<boolean>(false);
 
-  /** The trailing envelope button shows only when mail can send AND the account
-   *  digest is on. The saved-search row styles itself around its presence,
-   *  restoring plain nav-row height/padding when absent (#636). */
-  protected readonly showDigestToggles = computed(() => this.mailEnabled() && this.digestEnabled());
+  /** Mail can send AND the account digest is on: the sidebar's digest controls show only then (#636). */
+  protected readonly digestOn = computed(() => this.mailEnabled() && this.digestEnabled());
   readonly selection = input.required<Selection>();
   protected readonly activeGroup = computed(() => selectedGroupOf(this.selection()));
   protected readonly searchTerm = computed(() => searchTermOf(this.selection()));
@@ -159,9 +147,7 @@ export class SidebarComponent {
   // Semantic "settled search term" output, not a DOM element's search event.
   // eslint-disable-next-line @angular-eslint/no-output-native
   readonly search = output<string>();
-  /** The mail icon on a saved-search row was clicked; the shell confirms and
-   *  flips `includeInDigest`. */
-  readonly toggleDigest = output<SavedSearchDto>();
+  readonly removeSavedSearch = output<number>();
 
   readonly isFeedDrag = isFeedDrag;
 

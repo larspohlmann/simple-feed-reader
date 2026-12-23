@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { MenuCheckboxComponent } from '../../../shared/menu-checkbox/menu-checkbox.component';
 import { cappedRows } from '../../../shared/row-limit';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { FollowedStoryDto } from '../../trending/trending.models';
 import { STORY_LIST_QUERY_PARAMS, storyListLink, storyRootState } from '../../trending/story';
+import { DigestMarkerComponent } from './digest-marker.component';
 import { SidebarFollowedBellComponent } from './sidebar-followed-bell.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
@@ -19,6 +21,8 @@ import { unreadFirstRows } from './unread-first-rows';
     RouterLink,
     TranslocoPipe,
     IconComponent,
+    MenuCheckboxComponent,
+    DigestMarkerComponent,
     SidebarFollowedBellComponent,
     SidebarRowMenuComponent,
     SidebarShowMoreComponent,
@@ -30,6 +34,7 @@ import { unreadFirstRows } from './unread-first-rows';
 export class SidebarFollowedStoriesComponent {
   readonly stories = input<FollowedStoryDto[]>([]);
   readonly activeStoryId = input<number | null>(null);
+  readonly digestOn = input(false);
 
   protected readonly followed = inject(FollowedStoriesStore);
   protected readonly rows = inject(SidebarRowActions);

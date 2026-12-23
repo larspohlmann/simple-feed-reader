@@ -8,7 +8,7 @@ final readonly class DigestGroupModel
 {
     /** @param list<DigestEntryModel> $entries */
     public function __construct(
-        public string $term,
+        public string $title,
         public int $totalCount,
         public array $entries,
         public bool $hasMore,

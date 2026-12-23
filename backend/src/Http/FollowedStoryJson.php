@@ -28,6 +28,7 @@ final class FollowedStoryJson
             'newEntryIds' => $story->newEntryIds,
             'quiet' => $story->quiet,
             'lastJoinedAt' => $story->row->lastJoinedAt->format(\DateTimeInterface::ATOM),
+            'includeInDigest' => $story->row->includeInDigest,
         ];
     }
 }

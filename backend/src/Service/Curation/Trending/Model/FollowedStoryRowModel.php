@@ -12,6 +12,7 @@ final readonly class FollowedStoryRowModel
         public ?string $headline,
         public \DateTimeImmutable $lastOpenedAt,
         public \DateTimeImmutable $lastJoinedAt,
+        public bool $includeInDigest,
     ) {
     }
 }

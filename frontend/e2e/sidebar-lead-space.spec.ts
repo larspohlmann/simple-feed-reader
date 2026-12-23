@@ -169,7 +169,7 @@ const OWN_SURFACE: Record<string, Lead> = {
   },
   'a saved search': {
     row: '.savedsearch-item',
-    lead: '.savedsearch-item > app-icon',
+    lead: '.savedsearch-item > .nav > app-icon',
     label: '.savedsearch-item .saved-term',
   },
   'a tag': groupRow(TAG_ROW(1)),

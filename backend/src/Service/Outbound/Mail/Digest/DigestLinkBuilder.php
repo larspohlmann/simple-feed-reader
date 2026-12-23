@@ -8,7 +8,7 @@ use App\Service\Operations\Settings\PublicBaseUrl\PublicBaseUrlInterface;
 
 /**
  * Builds absolute reader deep links from the public base URL every account email uses, so a digest link cannot point
- * where a verification link would not. Query params, not path segments: no server rewrite is involved.
+ * where a verification link would not.
  */
 final readonly class DigestLinkBuilder
 {
@@ -31,6 +31,11 @@ final readonly class DigestLinkBuilder
     public function savedSearchesUrl(): string
     {
         return $this->base() . '?view=saved-searches';
+    }
+
+    public function storyUrl(int $storyId): string
+    {
+        return $this->base() . 'trending/stories/' . $storyId;
     }
 
     public function settingsEmailUrl(): string
