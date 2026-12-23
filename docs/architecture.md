@@ -178,9 +178,10 @@ Adding a feed takes two requests, so a client can show what it found before anyt
    (`feed_discover`).
 2. `POST /api/subscriptions` with the picked candidate's `url`, its `storedFormat` as `format` when it carries one,
    and optional `title` and `tagIds`, answers `201` with the `subscription`. An address that serves no feed is a
-   `422` problem of type `not_a_feed`, and one whose site asked us to slow down is a `503` problem of type
-   `feed_throttled`; this endpoint never answers with candidates. Send the address to `/api/feeds/discover` for the
-   feeds it offers.
+   `422` problem of type `not_a_feed`, one whose site did not deliver it is a `502` problem of type
+   `feed_unreadable`, one whose site asked us to slow down is a `503` problem of type `feed_throttled`, and a feed the
+   user already has is a `409` problem of type `already_subscribed`; this endpoint never answers with candidates. Send
+   the address to `/api/feeds/discover` for the feeds it offers.
 
 A candidate without `preview` or `noPreviewReason` is previewed on demand with `POST /api/feeds/preview`, with its
 `storedFormat` as `format` when it carries one. Decode `format` and `noPreviewReason` leniently: new values are added.

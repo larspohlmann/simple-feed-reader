@@ -1514,6 +1514,7 @@
       "loadingPreview": "Loading preview…",
       "noRecentItems": "No recent items",
       "subscribe": "Subscribe",
+      "alreadySubscribed": "Already subscribed — open feed",
       "noneFound": "No feeds found at that address.",
       "preview": "Preview",
       "hidePreview": "Hide preview",
@@ -1599,6 +1600,8 @@
     "muted_term_too_vague": "A term with * or ? needs at least two letters or digits.",
     "muted_term_unknown_feed": "One of these feeds is no longer in your list. Check your choice and try again.",
     "not_a_feed": "No feed could be read at that address.",
+    "already_subscribed": "You already subscribe to this feed.",
+    "feed_unreadable": "The site did not deliver the feed — try again later.",
     "feed_throttled": "This site is limiting requests right now — wait a moment and try again.",
     "label_name_taken": "You already have a label with that name."
   },

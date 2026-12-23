@@ -7,6 +7,7 @@ import { Router, provideRouter } from '@angular/router';
 import { API_BASE_URL } from '../../../core/api';
 import { AddFeedDialogComponent, AddFeedDialogData } from './add-feed-dialog.component';
 import { SubscriptionRows } from '../../state/subscription-rows';
+import { FeedCandidate, SubscriptionDto } from '../../models';
 import { makeTag } from '../../testing/tag.factory';
 import { makeSubscription } from '../../testing/subscription.factory';
 
@@ -34,6 +35,12 @@ describe('AddFeedDialogComponent', () => {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       '.card .subscribe button',
     )!;
+  }
+
+  function cardAlert(fixture: { nativeElement: unknown }): string | undefined {
+    return (fixture.nativeElement as HTMLElement)
+      .querySelector('.card [role="alert"]')
+      ?.textContent?.trim();
   }
 
   let ctrl: HttpTestingController;
@@ -66,6 +73,23 @@ describe('AddFeedDialogComponent', () => {
       tags: [
         { id: 1, name: 'Tech', color: null, icon: null, position: 0 },
         { id: 2, name: 'News', color: null, icon: null, position: 1 },
+      ],
+    });
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function storeSubscription(partial: Partial<SubscriptionDto>): void {
+    TestBed.inject(SubscriptionRows).stored.set([makeSubscription(partial)]);
+  }
+
+  function discoverOne(candidate: Partial<FeedCandidate>) {
+    const fixture = create();
+    fixture.componentInstance.form.setValue({ url: 'https://example.com' });
+    fixture.componentInstance.submit();
+    ctrl.expectOne('https://api.test/api/feeds/discover').flush({
+      candidates: [
+        { title: 'RSS', format: 'rss', label: 'RSS', preview: RSS_PREVIEW, ...candidate },
       ],
     });
     fixture.detectChanges();
@@ -108,7 +132,7 @@ describe('AddFeedDialogComponent', () => {
     expect(card.querySelector('.count')?.textContent).toContain('1 items');
   });
 
-  it('keeps the cards and shows the refusal in the field when a card cannot be subscribed', () => {
+  it('keeps the cards and shows the refusal on the card that cannot be subscribed', () => {
     const fixture = create();
     fixture.componentInstance.form.setValue({ url: 'https://f/rss' });
     fixture.componentInstance.submit();
@@ -133,10 +157,78 @@ describe('AddFeedDialogComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.error()).toBe('No feed could be read at that address.');
+    expect(cardAlert(fixture)).toBe('No feed could be read at that address.');
+    expect(fixture.componentInstance.error()).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('.card').length).toBe(1);
     expect(subscribeButton(fixture).disabled).toBe(false);
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['already_subscribed', 'You already subscribe to this feed.'],
+    ['feed_unreadable', 'The site did not deliver the feed — try again later.'],
+  ])('explains a %s refusal on the card', (type, message) => {
+    const fixture = discoverOne({ url: 'https://f/rss' });
+
+    subscribeButton(fixture).click();
+    ctrl
+      .expectOne('https://api.test/api/subscriptions')
+      .flush({ type, title: 'raw', status: 409 }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(cardAlert(fixture)).toBe(message);
+  });
+
+  it('drops the refusal once the card is tried again', () => {
+    const fixture = discoverOne({ url: 'https://f/rss' });
+    subscribeButton(fixture).click();
+    ctrl
+      .expectOne('https://api.test/api/subscriptions')
+      .flush({ type: 'feed_unreadable' }, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+
+    subscribeButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(cardAlert(fixture)).toBeUndefined();
+    ctrl
+      .expectOne('https://api.test/api/subscriptions')
+      .flush({ subscription: { id: 9 } }, { status: 201, statusText: 'Created' });
+  });
+
+  it('offers to open a found feed the reader already has, instead of subscribing', () => {
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    storeSubscription({ id: 7, feedUrl: 'https://f/rss' });
+    const fixture = discoverOne({ url: 'https://f/rss' });
+
+    expect(subscribeButton(fixture)).toBeNull();
+    const open = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.card .open-subscription button',
+    )!;
+    expect(open.textContent).toContain('Already subscribed');
+
+    open.click();
+    expect(close).toHaveBeenCalledWith();
+    expect(navigate).toHaveBeenCalledWith(
+      ['/'],
+      expect.objectContaining({ queryParams: expect.objectContaining({ subscription: 7 }) }),
+    );
+  });
+
+  it('still subscribes a real feed the reader only has as a scraped page, which repairs it', () => {
+    storeSubscription({ id: 7, feedUrl: 'https://f/rss', sourceFormat: 'scraped' });
+
+    expect(subscribeButton(discoverOne({ url: 'https://f/rss' }))).not.toBeNull();
+  });
+
+  it('knows a scraped page the reader already has', () => {
+    storeSubscription({ id: 7, feedUrl: 'https://f/page', sourceFormat: 'scraped' });
+
+    expect(
+      subscribeButton(
+        discoverOne({ url: 'https://f/page', format: 'scraped', storedFormat: 'scraped' }),
+      ),
+    ).toBeNull();
   });
 
   it('shows the throttled text when the site is rationing requests on subscribe', () => {
@@ -161,7 +253,8 @@ describe('AddFeedDialogComponent', () => {
       { status: 503, statusText: 'Service Unavailable' },
     );
 
-    expect(fixture.componentInstance.error()).toBe(
+    fixture.detectChanges();
+    expect(cardAlert(fixture)).toBe(
       'This site is limiting requests right now — wait a moment and try again.',
     );
   });
@@ -913,9 +1006,7 @@ describe('AddFeedDialogComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-field .error')?.textContent,
-    ).toContain('Connect a Bluesky account in Settings → Social Media');
+    expect(cardAlert(fixture)).toContain('Connect a Bluesky account in Settings → Social Media');
     expect(close).not.toHaveBeenCalled();
   });
 

@@ -1514,6 +1514,7 @@
       "loadingPreview": "Cargando la vista previa…",
       "noRecentItems": "No hay entradas recientes",
       "subscribe": "Suscribirse",
+      "alreadySubscribed": "Ya suscrito: abrir el feed",
       "noneFound": "No se encontraron feeds en esa dirección.",
       "preview": "Vista previa",
       "hidePreview": "Ocultar vista previa",
@@ -1599,6 +1600,8 @@
     "muted_term_too_vague": "Un término con * o ? necesita al menos dos letras o cifras.",
     "muted_term_unknown_feed": "Uno de estos feeds ya no está en tu lista. Revisa tu selección y vuelve a intentarlo.",
     "not_a_feed": "No se pudo leer ningún feed en esa dirección.",
+    "already_subscribed": "Ya tienes una suscripción a este feed.",
+    "feed_unreadable": "El sitio no entregó el feed; vuelve a intentarlo más tarde.",
     "feed_throttled": "Este sitio está limitando las solicitudes ahora mismo; espera un momento y vuelve a intentarlo.",
     "label_name_taken": "Ya tienes un rótulo con ese nombre."
   },

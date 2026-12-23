@@ -11,6 +11,7 @@ use App\Entity\ReadingSettings;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
+use App\Entity\User;
 use App\Enum\SourceFormat;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\ReadingSettingsRepository;
@@ -32,6 +33,7 @@ use App\Service\Library\Subscription\SubscriptionLimitResolver;
 use App\Service\Library\Subscription\SubscriptionService;
 use App\Service\Sourcing\Discovery\Exception\ScrapingDisabledException;
 use App\Service\Sourcing\Discovery\Exception\SiteThrottledException;
+use App\Service\Sourcing\Discovery\Exception\SiteUnreadableException;
 use App\Service\Sourcing\Discovery\FeedDiscovery\FeedDiscoveryInterface;
 use App\Service\Sourcing\Discovery\Model\DiscoveredFeedModel;
 use App\Service\Sourcing\Discovery\Model\FeedCandidateModel;
@@ -217,6 +219,41 @@ final class SubscriptionServiceTest extends DbTestCase
 
         $this->expectException(AlreadySubscribedException::class);
         $service->subscribe($user, 'https://example.com/feed');
+    }
+
+    public function testAFeedTheUserAlreadyHasIsRejectedWithoutAskingTheSite(): void
+    {
+        $user = $this->factory()->create('known@example.com');
+        $this->subscribedFeed($user, 'https://example.com/feed.xml');
+        $discovery = new RecordingFeedDiscovery(
+            FeedDiscoveryResultModel::scrapeFailed(ScrapeFailureReason::Unreachable),
+        );
+
+        try {
+            $this->service($discovery)->subscribe($user, 'https://example.com/feed.xml');
+            self::fail('Expected AlreadySubscribedException');
+        } catch (AlreadySubscribedException) {
+            self::assertSame([], $discovery->urls);
+        }
+    }
+
+    public function testAFeedOnlyAnotherUserHasIsStillSubscribed(): void
+    {
+        $this->subscribedFeed($this->factory()->create('other@example.com'), 'https://example.com/feed.xml');
+        $user = $this->factory()->create('newcomer@example.com');
+
+        $outcome = $this->service($this->discoveryReturning($this->discovered('https://example.com/feed.xml')))
+            ->subscribe($user, 'https://example.com/feed.xml');
+
+        self::assertSame($user, $outcome->subscription->getUser());
+    }
+
+    private function subscribedFeed(User $user, string $url): void
+    {
+        $feed = new Feed($url);
+        $this->entityManager->persist($feed);
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-06-01T00:00:00Z')));
+        $this->entityManager->flush();
     }
 
     /** A shared row poisoned as 'scraped' heals to 'xml' once discovery proves the URL is a feed. */
@@ -461,14 +498,20 @@ final class SubscriptionServiceTest extends DbTestCase
         $service->subscribe($user, 'https://example.com/blog');
     }
 
-    public function testAnUnreachableAddressIsRefusedAsNotAFeed(): void
+    /** @return iterable<string, array{ScrapeFailureReason}> */
+    public static function failedFetches(): iterable
+    {
+        yield 'the site did not answer' => [ScrapeFailureReason::Unreachable];
+        yield 'the site refused us' => [ScrapeFailureReason::Blocked];
+    }
+
+    #[DataProvider('failedFetches')]
+    public function testAFailedFetchIsReportedAsSuchNotAsNotAFeed(ScrapeFailureReason $reason): void
     {
         $user = $this->factory()->create('unreachable@example.com');
-        $service = $this->service($this->discoveryReturning(
-            FeedDiscoveryResultModel::scrapeFailed(ScrapeFailureReason::Unreachable),
-        ));
+        $service = $this->service($this->discoveryReturning(FeedDiscoveryResultModel::scrapeFailed($reason)));
 
-        $this->expectException(NotAFeedException::class);
+        $this->expectException(SiteUnreadableException::class);
         $service->subscribe($user, 'https://gone.example.com/feed');
     }
 
