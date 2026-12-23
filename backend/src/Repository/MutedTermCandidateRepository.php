@@ -94,12 +94,12 @@ final readonly class MutedTermCandidateRepository
     }
 
     /**
-     * The entries of the user's subscribed feeds with an id in the slice, narrowed by the term's prefilter. The
-     * prefilter only drops entries that cannot match; the matcher decides the rest.
+     * The entries of the user's subscribed feeds with an id in the slice, lowest id first, narrowed by the term's
+     * prefilter, which only drops entries that cannot match; the matcher decides the rest.
      *
      * @return list<MatchableEntryModel>
      */
-    public function findCandidates(MutedTermSliceModel $slice): array
+    public function findCandidates(MutedTermSliceModel $slice, int $limit): array
     {
         if ([] === $slice->feedIds) {
             return [];
@@ -113,6 +113,7 @@ final readonly class MutedTermCandidateRepository
                 Subscription::class,
             ))
             ->orderBy('entry.id')
+            ->setMaxResults($limit)
             ->setParameter('after', $slice->afterEntryId)
             ->setParameter('upTo', $slice->upToEntryId)
             ->setParameter('user', $slice->userId);

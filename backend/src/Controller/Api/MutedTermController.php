@@ -12,6 +12,7 @@ use App\Http\MutedTermJson;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
+use App\Service\Library\Mute\MutedTermBackfill;
 use App\Service\Library\Mute\MutedTermEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,6 +27,7 @@ final readonly class MutedTermController
         private MutedTermRepository $mutedTerms,
         private MutedEntryRepository $mutedEntries,
         private MutedTermEditor $editor,
+        private MutedTermBackfill $backfill,
     ) {
     }
 
@@ -47,8 +49,13 @@ final readonly class MutedTermController
         #[MapRequestPayload] MutedTermRequest $request,
     ): JsonResponse {
         $term = $this->editor->add($user, $request->toDefinition(), $request->toFeeds());
+        $this->backfill->matchChosenFeedsNow($term);
+        $mutedCounts = $this->mutedEntries->countHiddenByTermForUser($user->requireId());
 
-        return new JsonResponse(['term' => MutedTermJson::one($term, 0)], Response::HTTP_CREATED);
+        return new JsonResponse(
+            ['term' => MutedTermJson::one($term, $mutedCounts[$term->requireId()] ?? 0)],
+            Response::HTTP_CREATED,
+        );
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
@@ -61,6 +68,7 @@ final readonly class MutedTermController
         $userId = $user->requireId();
         $term = $this->mutedTerms->requireOneForUser($userId, $id);
         $this->editor->changeFeeds($term, $request->toFeeds());
+        $this->backfill->matchChosenFeedsNow($term);
         $mutedCounts = $this->mutedEntries->countHiddenByTermForUser($userId);
 
         return new JsonResponse(['term' => MutedTermJson::one($term, $mutedCounts[$term->requireId()] ?? 0)]);

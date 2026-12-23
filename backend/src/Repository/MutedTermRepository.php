@@ -10,6 +10,7 @@ use App\Enum\MutedTermKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -165,6 +166,19 @@ final class MutedTermRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
 
         return $term instanceof MutedTerm ? $term : throw new RecordNotFoundException('No such muted term.');
+    }
+
+    /** Unlike find(), a managed term takes the stored values and a deleted one gives null. */
+    public function findStored(int $termId): ?MutedTerm
+    {
+        $term = $this->createQueryBuilder('term')
+            ->where('term.id = :id')
+            ->setParameter('id', $termId)
+            ->getQuery()
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+
+        return $term instanceof MutedTerm ? $term : null;
     }
 
     /** @return list<int> lowest first */
