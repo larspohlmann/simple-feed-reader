@@ -64,6 +64,7 @@ import { HEALTH_DIALOG } from './support/settings-rows';
 /** #2877: pills of one size match on screen, whatever they say and whichever component holds them. */
 const SETUP: Setup = { theme: 'graphite', step: 100 };
 const BADGE_HEIGHT = 18.5;
+const MARK_HEIGHT = 12.5;
 const COMPACT_HEIGHT = 22.5;
 const CHIP_HEIGHT = 29.5;
 const CONTROL_HEIGHT = 40;
@@ -384,6 +385,7 @@ interface BadgeCase {
   surface: Surface;
   open?: (page: Page) => Promise<void>;
   badge: string;
+  height?: number;
   /** What must not grow: the badge's line, or the bar it sits in. */
   line: string;
 }
@@ -493,6 +495,7 @@ const BADGE_CASES: BadgeCase[] = [
       await page.locator('app-sidebar-saved-searches .chevzone').click();
     },
     badge: `app-sidebar-saved-searches .${mode}-badge`,
+    height: MARK_HEIGHT,
     line: `.savedsearch-item:has(.${mode}-badge)`,
   })),
   {
@@ -583,14 +586,14 @@ const BADGE_CASES: BadgeCase[] = [
   })),
 ];
 
-for (const { name, surface, open, badge, line } of BADGE_CASES) {
+for (const { name, surface, open, badge, height = BADGE_HEIGHT, line } of BADGE_CASES) {
   test(`a badge does not make its line taller: ${name}`, async ({ openSurface }) => {
     const page = await openSurface(SETUP, surface);
     await open?.(page);
     const pill = page.locator(badge).first();
     await expect(pill).toBeVisible();
     await settle(page, SETUP.theme);
-    expectSame((await boxOf(pill)).height, BADGE_HEIGHT, 'badge height');
+    expectSame((await boxOf(pill)).height, height, 'badge height');
 
     const row = page.locator(line).first();
     const withBadge = (await boxOf(row)).height;

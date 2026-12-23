@@ -44,7 +44,7 @@ and a tone and gets everything else, so it matches its neighbours without anyone
 
 | Input | Type | Default |
 |---|---|---|
-| `appPill` | `'badge' \| 'compact' \| 'chip' \| 'control'` | required |
+| `appPill` | `'mark' \| 'badge' \| 'compact' \| 'chip' \| 'control'` | required |
 | `tone` | `'neutral' \| 'outline' \| 'filled' \| 'accent' \| 'signal' \| 'plain' \| 'success' \| 'warning' \| 'danger'` | `'neutral'` |
 | `pressed` | `boolean` | `false` |
 
@@ -57,13 +57,14 @@ so tones never differ in height.
 
 | Size | Text | Height | Sides | Use it for |
 |---|---|---|---|---|
+| `mark` | `--fs-2xs` | 12.5px | `--space-1`, border included | a one-letter mark after a name in a dense row; added at the sign-off, where `badge` was too big |
 | `badge` | `--fs-xs` | 18.5px | `--space-2` | a word or count you only read; it fits in a line of 13px text without making it taller |
 | `compact` | `--fs-xs` | 22.5px | lead space of `--space-0` | an 11px pill you can press, and any pill sharing a row with those |
 | `chip` | `--fs-sm` | 29.5px | lead space of `--space-1` | the standard 13px pill, pressable or not |
 | `control` | `--fs-sm` | `--pill-control-h`, by default `--control-h` | `--space-3` | a pill in a row of fields and buttons |
 
-- `line-height` is `--lh-normal` and `font-weight` 400 in every size and state, so selecting a pill never moves its
-  neighbours. Digits in a `badge` are tabular, and a `badge` is at least as wide as it is tall.
+- `line-height` is `--lh-normal` in every size but `mark`, and `font-weight` 400 in every size and state, so selecting
+  a pill never moves its neighbours. Digits in a `badge` are tabular, and a `badge` is at least as wide as it is tall.
 - **One scale for content and chrome.** `.text-scaled` already multiplies the `--fs-*` and `--icon-*` tokens, so pills in
   the list and the article grow with the text setting and header pills do not. Nothing new is needed.
 - **Touch:** a host that has a touch height or an enlarged hit area today keeps it as local layout
@@ -120,7 +121,8 @@ Heights are today → after, in px, from the stylesheets; the build measures the
 | Story-sources toggle | `reader/list/magazine/story-sources` | `compact` plain | 24.5 → 22.5 |
 | Recommendation score | `reader/list/recommendation-strip` | `badge` accent | 16.5 → 18.5 |
 | OP marker | `reader/article/entry-comments` | `badge` accent | 13.8 → 18.5 |
-| Whole-word and phrase markers | `reader/list/list-header`, `reader/shell/sidebar/sidebar-saved-searches` | `badge` accent | 13.8 (sidebar 12.5) → 18.5 |
+| Whole-word and phrase markers in the header | `reader/list/list-header` | `badge` accent | 13.8 → 18.5 |
+| The same markers in the sidebar | `reader/shell/sidebar/sidebar-saved-searches` | `mark` accent | 12.5 → 12.5 |
 | Counts beside a title | `reader/list/list-header` | `badge` outline | 18.5 (search result count 16) → 18.5 |
 | Mobile tag row | `reader/shell/header` | `chip` neutral, `--pill-fill: --surface-2`, pressed | 29.5 → 29.5 |
 | Offline | `offline/offline-pill` | `chip` signal | 29.5 → 29.5 |
@@ -178,7 +180,7 @@ These follow from sharing one style, and the sign-off should look at them first:
 3. **Rounded boxes become pills:** the feed preview facts and the model badges.
 4. **Bold goes** from the score, unseen counts, run statuses, update badges, the video buttons and selected pills.
 5. **Composer network pills** go from 15px to 13px text.
-6. **The sidebar's whole-word and phrase markers** go from `--fs-2xs` to `--fs-xs` text and get wider.
+6. **The header's whole-word and phrase markers** get taller and wider; the sidebar's keep their size.
 7. **Tag picker on touch:** chosen and suggested tags go from 15px to 13px text; their touch height stays.
 8. **`filled` pills get the tint:** "Also in", sharers and chosen tags change shade slightly, and show their shape on white
    cards.

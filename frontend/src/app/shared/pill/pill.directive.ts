@@ -1,6 +1,6 @@
 import { computed, Directive, input } from '@angular/core';
 
-export type PillSize = 'badge' | 'compact' | 'chip' | 'control';
+export type PillSize = 'mark' | 'badge' | 'compact' | 'chip' | 'control';
 export type PillTone =
   | 'neutral'
   | 'outline'

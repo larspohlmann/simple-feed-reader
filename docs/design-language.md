@@ -1893,7 +1893,7 @@ The one pill: a word, a name, a count or a small action in a round-ended box. Th
 
 | Input | Type | Default |
 |---|---|---|
-| `appPill` | `'badge' \| 'compact' \| 'chip' \| 'control'` | required |
+| `appPill` | `'mark' \| 'badge' \| 'compact' \| 'chip' \| 'control'` | required |
 | `tone` | `'neutral' \| 'outline' \| 'filled' \| 'accent' \| 'signal' \| 'plain' \| 'success' \| 'warning' \| 'danger'` | `'neutral'` |
 | `pressed` | `boolean` | `false` |
 
@@ -1909,6 +1909,7 @@ tone; the exceptions are in [§6](#6-deliberate-exceptions).
 
 | Size | Text | Height | Use it for |
 |---|---|---|---|
+| `mark` | `--fs-2xs` | 12.5px | a one-letter mark after a name in a dense row (the sidebar's `W` and `P`) |
 | `badge` | `--fs-xs` | 18.5px | a word or count that is only read; it fits in a `--fs-sm` line without making it taller |
 | `compact` | `--fs-xs` | 22.5px | a small pill to press (tags under an entry), and any pill in a row with those |
 | `chip` | `--fs-sm` | 29.5px | the standard pill, pressable or not |

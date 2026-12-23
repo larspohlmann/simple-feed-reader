@@ -60,6 +60,14 @@ $usable: ':where(a, button):where(:not(:disabled, [aria-disabled="true"]))';
   cursor: pointer;
 }
 
+.app-pill-mark {
+  flex-shrink: 0;
+  min-width: calc(1lh + 2px);
+  padding-inline: calc(var(--space-1) - 1px);
+  font-size: var(--fs-2xs);
+  line-height: calc(1em * var(--lh-tight) - 2px);
+}
+
 .app-pill-badge {
   flex-shrink: 0;
   min-width: calc(1lh + 2px);
