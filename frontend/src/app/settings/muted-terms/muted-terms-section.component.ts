@@ -10,7 +10,6 @@ import {
   inject,
   linkedSignal,
   signal,
-  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
@@ -21,7 +20,6 @@ import { parseProblem, problemText } from '../../core/problem';
 import { MUTED_TERM_KINDS, MutedTermKind, kindFromParam, kindQueryParams } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
-import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { TrendingCountStore } from '../../reader/trending/trending-count.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
@@ -35,7 +33,8 @@ import {
   MutedTermFeedsDialogComponent,
   MutedTermFeedsDialogData,
 } from './feeds-dialog/muted-term-feeds-dialog.component';
-import { ALL_FEEDS, MutedTermFeeds, namedFeeds } from './muted-term-feeds';
+import { MutedTermFeedLines } from './muted-term-feed-lines';
+import { ALL_FEEDS, MutedTermFeeds, hasNoFeedLeft } from './muted-term-feeds';
 import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 import {
   DEFAULT_ORDER,
@@ -64,6 +63,7 @@ export const BACKFILL_POLL_MS = 5000;
   templateUrl: './muted-terms-section.component.html',
   styleUrl: './muted-terms-section.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [MutedTermFeedLines],
 })
 export class MutedTermsSectionComponent implements OnInit {
   private readonly api = inject(MutedTermsApi);
@@ -72,10 +72,11 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly trendingCount = inject(TrendingCountStore);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
-  private readonly subscriptions = inject(SubscriptionsStore);
+  protected readonly feedLines = inject(MutedTermFeedLines);
   private readonly dialog = inject(Dialog);
 
   protected readonly kindChoices = MUTED_TERM_KINDS;
+  protected readonly hasNoFeedLeft = hasNoFeedLeft;
   protected readonly kindLinks = Object.fromEntries(
     MUTED_TERM_KINDS.map((kind) => [kind, kindQueryParams(kind)]),
   ) as Record<MutedTermKind, Params>;
@@ -102,7 +103,7 @@ export class MutedTermsSectionComponent implements OnInit {
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
   protected readonly sortKeys: readonly MutedTermsSortKey[] = ['name', 'hidden'];
   protected readonly order = signal<MutedTermsOrder>(DEFAULT_ORDER);
-  private readonly collator = computed(
+  protected readonly collator = computed(
     () => new Intl.Collator(this.language.lang(), { sensitivity: 'base', numeric: true }),
   );
   protected readonly visibleTerms = computed(() =>
@@ -121,25 +122,13 @@ export class MutedTermsSectionComponent implements OnInit {
     return counts;
   });
 
-  private readonly knownFeedIds = computed(
-    () => new Set(this.subscriptions.subscriptions().map((subscription) => subscription.id)),
-  );
-  /** Latched: a reload of the subscriptions must not take the feed text off the rows again. */
-  protected readonly feedsShown = linkedSignal<boolean, boolean>({
-    source: () =>
-      this.knownFeedIds().size > 0 ||
-      (this.subscriptions.resolved() && this.subscriptions.error() === null),
-    computation: (loaded, previous) => loaded || previous?.value === true,
-  });
-  private readonly soughtFeedIds = new Set<number>();
-
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelPoll());
-    effect(() => this.loadMissingFeeds());
+    effect(() => this.feedLines.loadMissing(this.terms()));
   }
 
   ngOnInit(): void {
-    this.subscriptions.loadIfStale();
+    this.feedLines.loadIfStale();
     this.api.list().subscribe({
       next: ({ terms }) => {
         this.applyTerms(terms);
@@ -177,6 +166,7 @@ export class MutedTermsSectionComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.adding.set(false);
         this.addError.set(this.errorText(error));
+        if (error.status === 422) this.feedLines.reload();
       },
     });
   }
@@ -200,19 +190,6 @@ export class MutedTermsSectionComponent implements OnInit {
           .changeFeeds(term.id, feeds)
           .pipe(tap(({ term: changed }) => this.adoptChangedTerm(changed))),
     });
-  }
-
-  protected formatFeeds(feeds: MutedTermFeeds): string {
-    if (feeds.allFeeds) return this.i18n.translate('settings.mutedTerms.feeds.all');
-    if (this.hasNoFeedLeft(feeds)) return this.i18n.translate('settings.mutedTerms.feeds.gone');
-    const { names, more } = namedFeeds(feeds, this.subscriptions.subscriptions(), this.collator());
-    const joined = names.join(', ');
-    if (more === 0) return joined;
-    return this.i18n.translate('settings.mutedTerms.feeds.more', { names: joined, count: more });
-  }
-
-  protected hasNoFeedLeft(feeds: MutedTermFeeds): boolean {
-    return !feeds.allFeeds && !feeds.subscriptionIds.some((id) => this.knownFeedIds().has(id));
   }
 
   protected remove(term: MutedTermDto): void {
@@ -243,17 +220,6 @@ export class MutedTermsSectionComponent implements OnInit {
     this.terms.update((terms) => terms.map((term) => (term.id === changed.id ? changed : term)));
     this.schedulePoll();
     this.reloadLists();
-  }
-
-  /** A feed that joined a term elsewhere has no row yet; each such id asks for one load only. */
-  private loadMissingFeeds(): void {
-    if (!this.subscriptions.resolved()) return;
-    const missing = this.terms()
-      .flatMap((term) => term.subscriptionIds)
-      .filter((id) => !this.knownFeedIds().has(id) && !this.soughtFeedIds.has(id));
-    if (missing.length === 0) return;
-    missing.forEach((id) => this.soughtFeedIds.add(id));
-    untracked(() => this.subscriptions.load());
   }
 
   private applyTerms(terms: MutedTermDto[]): void {

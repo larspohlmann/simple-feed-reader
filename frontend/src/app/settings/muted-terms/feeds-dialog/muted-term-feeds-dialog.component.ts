@@ -105,6 +105,7 @@ export class MutedTermFeedsDialogComponent {
         this.saving.set(false);
         this.ref.disableClose = closeWasDisabled;
         this.saveError.set(problemText(parseProblem(error), this.i18n));
+        if (error.status === 422) this.subscriptions.load();
       },
     });
   }

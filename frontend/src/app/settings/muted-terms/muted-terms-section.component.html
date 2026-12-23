@@ -39,7 +39,7 @@
       <p class="add-feeds" data-testid="muted-terms-form-feeds">
         {{ 'settings.mutedTerms.appliesTo' | transloco }}
         <button type="button" class="quiet-link feeds" (click)="chooseFormFeeds()">
-          {{ formatFeeds(formFeeds()) }}
+          {{ feedLines.format(formFeeds(), collator()) }}
         </button>
       </p>
       @if (kind() !== 'account') {
@@ -96,8 +96,9 @@
       <app-settings-row data-testid="muted-term-row" [title]="term.term">
         <span rowDescription>
           @let feedless = hasNoFeedLeft(term);
-          @if (feedsShown()) {
-            @let feedsText = formatFeeds(term);
+          @let named = feedLines.allows(term);
+          @if (named) {
+            @let feedsText = feedLines.format(term, collator());
             <button
               type="button"
               class="quiet-link feeds"
@@ -115,7 +116,7 @@
               <span aria-hidden="true"> · </span>
             }
           }
-          @if (!feedsShown() || !feedless) {
+          @if (!named || !feedless) {
             @if (term.backfilling) {
               {{ 'settings.mutedTerms.matching' | transloco }}
               <app-pending-dots class="matching-dots" data-testid="muted-term-matching" />

@@ -61,3 +61,12 @@ export function namedFeeds(
     .slice(0, NAMED_FEEDS);
   return { names, more: feeds.subscriptionIds.length - names.length };
 }
+
+/** Only an empty list says so: a chosen id may merely not be among the held rows yet. */
+export function hasNoFeedLeft(feeds: MutedTermFeeds): boolean {
+  return !feeds.allFeeds && feeds.subscriptionIds.length === 0;
+}
+
+export function hasKnownFeed(feeds: MutedTermFeeds, knownIds: ReadonlySet<number>): boolean {
+  return feeds.subscriptionIds.some((id) => knownIds.has(id));
+}

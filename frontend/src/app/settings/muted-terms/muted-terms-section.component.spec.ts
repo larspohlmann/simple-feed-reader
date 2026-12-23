@@ -909,6 +909,56 @@ describe('MutedTermsSectionComponent', () => {
       expect(subscriptions.load).toHaveBeenCalledTimes(1);
     });
 
+    it('shows no feed text for feeds it does not know yet, then their names', async () => {
+      await mount([
+        aTerm(only(98, 99)),
+        aTerm({ id: 2, term: 'x', backfilling: true, ...only(99) }),
+      ]);
+
+      expect(rows().map(lineOf)).toEqual(['3 hidden', 'Matching']);
+      expect(rows().map(feedsButton)).toEqual([null, null]);
+
+      subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title: 'Ars' })]);
+      fixture.detectChanges();
+
+      expect(rows().map(lineOf)).toEqual(['Ars +1 · 3 hidden', 'Ars · Matching']);
+      fixture.destroy();
+    });
+
+    it('says none are left only for an empty list', async () => {
+      await mount([aTerm(only())]);
+
+      expect(lineOf(rows()[0])).toBe('None of its feeds are left');
+    });
+
+    it('says on the form line that none is left once its chosen feed is gone', async () => {
+      await mount([]);
+      chooseForForm(only(GOLEM.id));
+
+      subscriptions.subscriptions.set([HEISE]);
+      fixture.detectChanges();
+
+      expect(formLine()).toBe('Applies to: None of its feeds are left');
+    });
+
+    it.each([
+      [422, 1],
+      [409, 0],
+    ])('reloads the subscriptions after a %i on add: %i time(s)', async (status, loads) => {
+      await mount([]);
+      chooseForForm(only(GOLEM.id));
+      type('crypto');
+      submit();
+      http
+        .expectOne(URL)
+        .flush({ type: 'x', title: 't', status }, { status, statusText: 'Refused' });
+      fixture.detectChanges();
+
+      expect(subscriptions.load).toHaveBeenCalledTimes(loads);
+      expect(input().value).toBe('crypto');
+      expect(formLine()).toBe('Applies to: Golem');
+    });
+
     it('mutes in all feeds unless told otherwise', async () => {
       await mount([]);
       expect(formLine()).toBe('Applies to: All feeds');

@@ -1,0 +1,60 @@
+import { Injectable, computed, inject, linkedSignal, untracked } from '@angular/core';
+import { TranslocoService } from '@jsverse/transloco';
+import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { MutedTermFeeds, hasKnownFeed, hasNoFeedLeft, namedFeeds } from './muted-term-feeds';
+
+/** How the section names each term's feeds, from the subscriptions held. */
+@Injectable()
+export class MutedTermFeedLines {
+  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly i18n = inject(TranslocoService);
+
+  private readonly knownIds = computed(
+    () => new Set(this.subscriptions.subscriptions().map((subscription) => subscription.id)),
+  );
+  /** Latched: a reload of the subscriptions must not take the feed text off the rows again. */
+  private readonly loaded = linkedSignal<boolean, boolean>({
+    source: () =>
+      this.knownIds().size > 0 ||
+      (this.subscriptions.resolved() && this.subscriptions.error() === null),
+    computation: (loaded, previous) => loaded || previous?.value === true,
+  });
+  private readonly soughtIds = new Set<number>();
+
+  loadIfStale(): void {
+    this.subscriptions.loadIfStale();
+  }
+
+  reload(): void {
+    this.subscriptions.load();
+  }
+
+  /** A feed that joined a term elsewhere has no row yet; each such id asks for one load only. */
+  loadMissing(terms: readonly MutedTermFeeds[]): void {
+    if (!this.subscriptions.resolved()) return;
+    const missing = terms
+      .flatMap((term) => term.subscriptionIds)
+      .filter((id) => !this.knownIds().has(id) && !this.soughtIds.has(id));
+    if (missing.length === 0) return;
+    missing.forEach((id) => this.soughtIds.add(id));
+    untracked(() => this.reload());
+  }
+
+  allows(feeds: MutedTermFeeds): boolean {
+    return (
+      this.loaded() &&
+      (feeds.allFeeds || hasNoFeedLeft(feeds) || hasKnownFeed(feeds, this.knownIds()))
+    );
+  }
+
+  format(feeds: MutedTermFeeds, collator: Intl.Collator): string {
+    if (feeds.allFeeds) return this.i18n.translate('settings.mutedTerms.feeds.all');
+    if (!hasKnownFeed(feeds, this.knownIds())) {
+      return this.i18n.translate('settings.mutedTerms.feeds.gone');
+    }
+    const { names, more } = namedFeeds(feeds, this.subscriptions.subscriptions(), collator);
+    const joined = names.join(', ');
+    if (more === 0) return joined;
+    return this.i18n.translate('settings.mutedTerms.feeds.more', { names: joined, count: more });
+  }
+}
