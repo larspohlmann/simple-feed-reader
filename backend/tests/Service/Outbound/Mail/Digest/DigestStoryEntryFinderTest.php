@@ -154,6 +154,15 @@ final class DigestStoryEntryFinderTest extends DbTestCase
         self::assertSame([$busy->requireId()], array_keys($found));
     }
 
+    public function testFindsTheNewsOfEveryStoryAskedFor(): void
+    {
+        $first = $this->storyJoinedAt('2031-05-14 11:00:00', $this->entry('First', '2031-05-14 11:00:00'));
+        $second = $this->storyJoinedAt('2031-05-14 12:00:00', $this->entry('Second', '2031-05-14 12:00:00'));
+
+        self::assertSame(['First'], self::titles($this->findFor($first, $second)));
+        self::assertSame(['Second'], self::titles($this->findFor($second, $first)));
+    }
+
     public function testAsksNothingForNoStories(): void
     {
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
@@ -175,11 +184,12 @@ final class DigestStoryEntryFinderTest extends DbTestCase
         return $this->fixtures->entry($this->feed, $title, $effectiveDate);
     }
 
-    private function findFor(TrendingStory $story): DigestMatchesModel
+    /** Asks for all the stories and answers with the first one's matches. */
+    private function findFor(TrendingStory $story, TrendingStory ...$others): DigestMatchesModel
     {
         $found = $this->finder->findJoinedSince(
             $this->reader->requireId(),
-            [$story->requireId()],
+            array_map(static fn (TrendingStory $asked): int => $asked->requireId(), [$story, ...array_values($others)]),
             new \DateTimeImmutable(self::SINCE),
         );
         self::assertArrayHasKey($story->requireId(), $found);

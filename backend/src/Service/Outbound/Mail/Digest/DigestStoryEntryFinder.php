@@ -56,10 +56,10 @@ final readonly class DigestStoryEntryFinder
      */
     private function pickNewestJoinedSince(array $members, \DateTimeImmutable $since): array
     {
-        $joined = array_values(array_filter(
+        $joined = array_filter(
             $members,
             static fn (UnreadMemberModel $member): bool => $member->joinedAt > $since,
-        ));
+        );
         usort(
             $joined,
             static fn (UnreadMemberModel $left, UnreadMemberModel $right): int

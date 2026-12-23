@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Outbound\Mail\Digest;
 
 use App\Entity\Entry;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\SavedSearch;
@@ -203,6 +204,27 @@ final class DigestComposerTest extends DbTestCase
         self::assertFalse($model->groups[1]->hasMore);
     }
 
+    public function testEverySearchAndStoryWithNewsGetsItsSectionPastAReadStory(): void
+    {
+        $rust = $this->search('rust');
+        $golang = $this->search('golang');
+        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$rust, $golang]);
+        $this->member($rust, 'Match', 'Feed A', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+        $this->member($golang, 'Match', 'Feed B', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
+        $this->followedStory('Older news', '2026-08-15 00:00:00');
+        $this->followedStory('Newer news', '2026-08-16 00:00:00');
+        $this->followedStory('Read already', '2026-08-17 00:00:00');
+        $this->markRead('Read already');
+
+        $model = $this->composer()->compose($this->user, $this->since);
+
+        self::assertNotNull($model);
+        self::assertSame(
+            ['rust', 'golang', 'Newer news', 'Older news'],
+            array_column($model->groups, 'title'),
+        );
+    }
+
     public function testAStorySectionLinksToItsStory(): void
     {
         $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([]);
@@ -269,6 +291,16 @@ final class DigestComposerTest extends DbTestCase
             ->changeDigestInclusion($this->user->requireId(), $story->requireId(), true);
 
         return $story;
+    }
+
+    private function markRead(string $title): void
+    {
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['headline.title' => $title]);
+        self::assertInstanceOf(Entry::class, $entry);
+        $state = new EntryState($this->user, $entry);
+        $state->hide(new \DateTimeImmutable('2026-08-18T00:00:00Z'));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
     }
 
     private function subscriptionOf(Entry $entry): Subscription
