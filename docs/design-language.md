@@ -1915,7 +1915,8 @@ tone; the exceptions are in [§6](#6-deliberate-exceptions).
 | `control` | `--fs-sm` | `--control-h` | a pill in a row of fields and buttons; `--pill-control-h` on the host gives it that row's height |
 
 Every tone has the 1px border, transparent where it draws no rim, so tones and states never differ in size.
-A coarse pointer's `min-height: var(--tap-target)` stays with the component; the pill centres its line in it.
+Touch room stays with the component: a coarse pointer's `min-height`, in which the pill centres its line, or a
+larger hit area.
 
 | Tone | Fill | Rim | Text | Use it for |
 |---|---|---|---|---|
@@ -1929,21 +1930,22 @@ A coarse pointer's `min-height: var(--tap-target)` stays with the component; the
 
 - **Pressed** is the `--accent-soft` fill with `--accent` rim and text. A status tone wins over it: a failed
   network that is still selected stays red.
-- **Hover** shows on links and buttons only. A rimless pill takes `--card-hover-bg`, by default `--surface-0`: on a
-  `--surface-0` ground the hover would not show, so the container sets `--card-hover-bg: var(--surface-1)`.
+- **Hover** shows on links and buttons only. `neutral` and `outline` take a `--border-strong` rim and
+  `--text-primary` text. `filled`, `accent` and `plain` take `--card-hover-bg` as their fill, by default
+  `--surface-0`: on a `--surface-0` ground that would not show, so the container sets
+  `--card-hover-bg: var(--surface-1)`. `signal`, the status tones and a pressed pill do not change.
 - **`--pill-fill`** replaces the tone's own fill where the ground hides it or costs contrast. On an `--accent-soft`
   ground (a selected row) it is `var(--surface-1)`; a tint over the accent falls below 4.5:1 in dark. A pressed
   pill ignores it.
 - **Disabled** (`:disabled`, `aria-disabled="true"`) dims, except in a status tone, which stays readable.
 - **Text that can outgrow its container goes in `<span class="pill-label">`**, which cuts it with an ellipsis;
   bare text would wrap below its icon. Anything of unknown length counts: a name, a translated label.
-- **A count or mark after a name goes inside the label**, on the name's baseline, with a `--space-1` start margin.
+- **A count or mark after a name goes inside the label**, on the name's baseline.
 - **A leading icon is the first child** (see [Icon lead](#icon-lead)); in a `chip` it has `--space-1` more room at
   the start. A trailing icon needs its text in a `.pill-label`: CSS does not see bare text, and would take the
   icon for the first child.
 - **An icon or spinner without text carries `class="alone"`**, only while there is no text; the pill keeps its height.
-- A count is rendered only above 0. In a row whose sibling counts are plain digits, the pill is pulled right by
-  its own padding (`margin-right: calc(var(--space-2) * -1)`), so the digits line up.
+- A count is rendered only above 0.
 
 `e2e/pill-sizes.spec.ts` pins the heights on real surfaces, and that pressing a pill moves nothing.
 
@@ -2177,7 +2179,7 @@ A Trending article's sharers (#2229), on the lead row and on every mini card pos
 pill, opening its newest post; one name on two networks, or two profiles, is two) in the
 "Also in" pills' look (`compact`, `filled`): the network's mark (`<app-network-logo>`, when the
 network is known), the sharer's avatar (else its feed's favicon) and name, opening that post in the app. The first
-three show; a `plain` "+N more" pill reveals the rest. On a coarse pointer each pill is at least `--tap-target` tall. Posts are never rows of a story; the attribution line counts
+three show; a `plain` "+N more" pill reveals the rest. On a coarse pointer the pills keep their height: the rows stand `--space-3` apart, and each pill's hit area reaches half that gap above and below. Posts are never rows of a story; the attribution line counts
 them as "· N shares" beside the sources. A mini card names no share count of its own: its pills already count them. A
 story no followed outlet carries is headed by the shared card itself: `app-entry-link` drops the post's text above it.
 
@@ -2327,7 +2329,7 @@ The sidebar is a column of cards on `--surface-0`: the search card (desktop) or 
 
 **Sublists** (#2581, #2593). A head's rows are one `.sublist`: sub-row height, `--fs-dense`, `--space-0` apart. A view head's (All items, Favorites, Kept, Saved searches, Followed stories) is `row.sublist`: it hangs `--space-5` in on the `rail` hairline under the head's lead in both styles. The rail reads `--rail-color`: `--border` boxed, `--airy-rule` where the airy sidebar sets it. A network's is `row.sublist($boxed: flush)`: flush in the boxed card, hung on the rail only under the airy style.
 
-**The Notifications row** (#2240) leads each network card's rows, only while the network has a connected account and not while organising. It is a feed-row look: a bell lead, the name, and the unseen count as an accent `badge` pill instead of a plain count. It has no ⋯ and no chevron, so it ends in an empty `.slot` and `.trail` like any row without them; the pill is pulled right by `calc(var(--space-2) * -1)` so its digit lines up with the other rows' count digits. At 0 there is no pill, and the count is never added to the head's.
+**The notifications bell** (#2240, `<app-sidebar-notifications-bell>`) sits in a network's head after the '+', before the count, only while the network has a connected account and not while organising. It is a `row.chevron` button with a `size="dense"` bell, a link to the network's notifications, and turns `--accent` while they are showing. Unseen notifications ride the bell's shoulder as a `count-badge.disc`, capped at `99+`; at 0 there is no disc. The disc is `aria-hidden`: the link's label carries the count ("Bluesky notifications, 3 unseen"; at 0 just "Bluesky notifications"). The count is never added to the head's.
 
 **Section heads** (`section-head`: Tags, Feeds, a network) are 13px/600 `--text-secondary`, sentence case; the size sits on the head, so its lead space follows the title's font, and the title centres on the head's line with no optical nudge. Their title still opens the combined list (#1735). When that list is showing, the whole head row is `.current`: the full-row `--accent-soft` fill with accent title and count. While organising the heads stay neutral.
 
