@@ -398,6 +398,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             'createdAt' => 'The restore\'s own time.',
             'matchedUpToEntryId' => 'Backfill bookkeeping; a restored term is matched again.',
             'backfillCeilingEntryId' => 'Backfill bookkeeping; a restored term is matched again.',
+            'allFeeds' => 'Carried from Task 6 of #3195.',
+            'subscriptions' => 'Carried from Task 6 of #3195.',
         ],
     ];
 

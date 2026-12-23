@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
+use App\Entity\Feed;
 use App\Entity\MutedTerm;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Repository\Exception\RecordNotFoundException;
@@ -12,11 +14,13 @@ use App\Repository\MutedTermRepository;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\RecordsQueries;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 final class MutedTermRepositoryTest extends DbTestCase
 {
     use MutesEntries;
+    use RecordsQueries;
 
     private User $user;
 
@@ -137,6 +141,96 @@ final class MutedTermRepositoryTest extends DbTestCase
         $this->expectException(UniqueConstraintViolationException::class);
 
         $this->persistMutedTerm($this->user, MutedTermKind::Words, 'BAYERN');
+    }
+
+    public function testUnsubscribingTakesTheFeedOutOfTheTerm(): void
+    {
+        $left = $this->persistSubscription('https://a.example.com/feed');
+        $stays = $this->persistSubscription('https://b.example.com/feed');
+        $this->persistRestrictedTerm(
+            $this->user,
+            MutedTermKind::Words,
+            'Bayern',
+            $left->getFeed(),
+            $stays->getFeed(),
+        );
+
+        $this->deleteSubscription($left);
+
+        [$term] = $this->terms()->findForUser($this->user->requireId());
+        self::assertSame([$stays->requireId()], $this->subscriptionIds($term));
+    }
+
+    public function testUnsubscribingTheLastFeedLeavesTheTermRestricted(): void
+    {
+        $only = $this->persistSubscription('https://a.example.com/feed');
+        $this->persistRestrictedTerm($this->user, MutedTermKind::Words, 'Bayern', $only->getFeed());
+
+        $this->deleteSubscription($only);
+
+        [$term] = $this->terms()->findForUser($this->user->requireId());
+        self::assertFalse($term->isForAllFeeds());
+        self::assertSame([], $term->getSubscriptions());
+    }
+
+    public function testFindForUserReadsTheChosenFeedsInOneQuery(): void
+    {
+        $first = $this->persistSubscription('https://a.example.com/feed');
+        $second = $this->persistSubscription('https://b.example.com/feed');
+        $this->persistRestrictedTerm($this->user, MutedTermKind::Words, 'Bayern', $first->getFeed());
+        $this->persistRestrictedTerm($this->user, MutedTermKind::Words, 'Hamburg', $second->getFeed());
+        $this->entityManager->clear();
+        $this->startRecordingQueries();
+
+        $chosen = array_map($this->subscriptionIds(...), $this->terms()->findForUser($this->user->requireId()));
+
+        self::assertSame([[$first->requireId()], [$second->requireId()]], $chosen);
+        self::assertCount(1, $this->recordedQueriesMatching('#muted_term_subscription#'));
+    }
+
+    public function testFindChosenFeedIdsIsKeyedByTerm(): void
+    {
+        $feedA = $this->persistSubscription('https://a.example.com/feed')->getFeed();
+        $feedB = $this->persistSubscription('https://b.example.com/feed')->getFeed();
+        $first = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, 'Bayern', $feedA, $feedB);
+        $second = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, 'Hamburg', $feedB);
+        $emptied = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, 'Bremen');
+        $this->persistRestrictedTerm($this->user, MutedTermKind::Words, 'unasked', $feedA);
+
+        self::assertSame(
+            [
+                $first->requireId() => [$feedA->requireId(), $feedB->requireId()],
+                $second->requireId() => [$feedB->requireId()],
+            ],
+            $this->terms()->findChosenFeedIds([$first->requireId(), $second->requireId(), $emptied->requireId()]),
+        );
+        self::assertSame([], $this->terms()->findChosenFeedIds([]));
+    }
+
+    private function persistSubscription(string $url): Subscription
+    {
+        $createdAt = new \DateTimeImmutable('2026-11-29 11:00:00');
+        $subscription = new Subscription($this->user, $this->persistFeed($url), $createdAt);
+        $this->entityManager->persist($subscription);
+        $this->entityManager->flush();
+
+        return $subscription;
+    }
+
+    /** Raw SQL, so only the database's cascade can take the link with it. */
+    private function deleteSubscription(Subscription $subscription): void
+    {
+        $this->entityManager->getConnection()->delete('subscription', ['id' => $subscription->requireId()]);
+        $this->entityManager->clear();
+    }
+
+    /** @return list<int> */
+    private function subscriptionIds(MutedTerm $term): array
+    {
+        return array_map(
+            static fn (Subscription $subscription): int => $subscription->requireId(),
+            $term->getSubscriptions(),
+        );
     }
 
     private function terms(): MutedTermRepository

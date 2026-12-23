@@ -6,6 +6,8 @@ namespace App\Entity;
 
 use App\Enum\MutedTermKind;
 use App\Repository\MutedTermRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -47,6 +49,17 @@ final class MutedTerm
     #[ORM\Column(name: 'backfill_ceiling_entry_id', options: ['default' => 0])]
     private int $backfillCeilingEntryId = 0;
 
+    #[ORM\Column(options: ['default' => true])]
+    private bool $allFeeds = true;
+
+    /** @var Collection<int, Subscription> */
+    #[ORM\ManyToMany(targetEntity: Subscription::class)]
+    #[ORM\JoinTable(name: 'muted_term_subscription')]
+    #[ORM\JoinColumn(onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(onDelete: 'CASCADE')]
+    #[ORM\OrderBy(['id' => 'ASC'])]
+    private Collection $subscriptions;
+
     public function __construct(
         User $user,
         MutedTermKind $kind,
@@ -59,6 +72,7 @@ final class MutedTerm
         $this->term = $term;
         $this->normalizedTerm = $normalizedTerm;
         $this->createdAt = $createdAt;
+        $this->subscriptions = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -99,6 +113,44 @@ final class MutedTerm
     public function getBackfillCeilingEntryId(): int
     {
         return $this->backfillCeilingEntryId;
+    }
+
+    public function isForAllFeeds(): bool
+    {
+        return $this->allFeeds;
+    }
+
+    /** @return list<Subscription> lowest id first; empty for a term on all feeds, and for one with no feed left */
+    public function getSubscriptions(): array
+    {
+        return array_values($this->subscriptions->toArray());
+    }
+
+    /** @param list<Subscription> $subscriptions may be empty: a term with no feed left */
+    public function restrictToSubscriptions(array $subscriptions): void
+    {
+        $this->allFeeds = false;
+        foreach ($this->subscriptions->toArray() as $chosen) {
+            if (!\in_array($chosen, $subscriptions, true)) {
+                $this->subscriptions->removeElement($chosen);
+            }
+        }
+        foreach ($subscriptions as $subscription) {
+            $this->addSubscription($subscription);
+        }
+    }
+
+    public function applyToAllFeeds(): void
+    {
+        $this->allFeeds = true;
+        $this->subscriptions->clear();
+    }
+
+    public function addSubscription(Subscription $subscription): void
+    {
+        if (!$this->subscriptions->contains($subscription)) {
+            $this->subscriptions->add($subscription);
+        }
     }
 
     public function isBackfilling(): bool

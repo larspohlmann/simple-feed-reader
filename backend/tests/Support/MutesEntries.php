@@ -11,6 +11,7 @@ use App\Entity\EntryCategory;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\Support\MutedTermText;
@@ -61,6 +62,22 @@ trait MutesEntries
             new \DateTimeImmutable('2026-11-29 12:00:00'),
         );
         $this->entityManager->persist($mutedTerm);
+        $this->entityManager->flush();
+
+        return $mutedTerm;
+    }
+
+    /** Links the user's subscriptions to these feeds; no feed makes a term with no feed left. */
+    private function persistRestrictedTerm(User $user, MutedTermKind $kind, string $term, Feed ...$feeds): MutedTerm
+    {
+        $subscriptions = [];
+        foreach ($feeds as $feed) {
+            $subscriptions[] = $this->entityManager->getRepository(Subscription::class)
+                ->findOneBy(['user' => $user, 'feed' => $feed])
+                ?? throw new \LogicException(\sprintf('The user does not follow %s.', $feed->getUrl()));
+        }
+        $mutedTerm = $this->persistMutedTerm($user, $kind, $term);
+        $mutedTerm->restrictToSubscriptions($subscriptions);
         $this->entityManager->flush();
 
         return $mutedTerm;

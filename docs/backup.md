@@ -321,6 +321,8 @@ article mark, each label, each included social network, each social network kept
 | `createdAt` | The restore's own time. |
 | `matchedUpToEntryId` | Backfill bookkeeping; a restored term is matched again. |
 | `backfillCeilingEntryId` | Backfill bookkeeping; a restored term is matched again. |
+| `allFeeds` | Whether the term applies to all feeds. The file does not carry it yet; a restored term applies to all feeds. |
+| `subscriptions` | The feeds chosen for the term. The file does not carry them yet. |
 
 **On a feed.**
 

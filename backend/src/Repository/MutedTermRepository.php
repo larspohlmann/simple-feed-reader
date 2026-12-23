@@ -26,6 +26,8 @@ final class MutedTermRepository extends ServiceEntityRepository
     {
         /** @var list<MutedTerm> $terms */
         $terms = $this->createQueryBuilder('term')
+            ->addSelect('subscription')
+            ->leftJoin('term.subscriptions', 'subscription')
             ->where('IDENTITY(term.user) = :user')
             ->setParameter('user', $userId)
             ->orderBy('term.id')
@@ -69,6 +71,36 @@ final class MutedTermRepository extends ServiceEntityRepository
             ),
             $rows,
         );
+    }
+
+    /**
+     * @param list<int> $termIds
+     *
+     * @return array<int, list<int>> keyed by term id; no key for a term whose feeds are all gone
+     */
+    public function findChosenFeedIds(array $termIds): array
+    {
+        if ($termIds === []) {
+            return [];
+        }
+
+        /** @var list<array{termId: int|string, feedId: int|string}> $rows */
+        $rows = $this->createQueryBuilder('term')
+            ->select('term.id AS termId', 'IDENTITY(subscription.feed) AS feedId')
+            ->innerJoin('term.subscriptions', 'subscription')
+            ->where('term.id IN (:termIds)')
+            ->setParameter('termIds', $termIds)
+            ->orderBy('term.id')
+            ->addOrderBy('subscription.id')
+            ->getQuery()
+            ->getScalarResult();
+
+        $feedIds = [];
+        foreach ($rows as $row) {
+            $feedIds[(int) $row['termId']][] = (int) $row['feedId'];
+        }
+
+        return $feedIds;
     }
 
     public function countForUser(int $userId): int
