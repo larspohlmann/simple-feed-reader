@@ -20,7 +20,7 @@ final readonly class MutedTermModel
         public int $userId,
         public MutedTermKind $kind,
         public string $needle,
-        public ?array $feedIds = null,
+        public ?array $feedIds,
     ) {
         $this->pattern = match ($kind) {
             MutedTermKind::Words => MutedTermText::buildWordsPattern($needle),

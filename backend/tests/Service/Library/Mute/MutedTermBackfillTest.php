@@ -412,12 +412,7 @@ final class MutedTermBackfillTest extends DbTestCase
         $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $feed);
         $this->persistRestrictedTerm($bob, MutedTermKind::Words, '(g+)', $feed);
         $this->matcher->matchArrived([$this->persistEntry($feed, '(g+) x')]);
-        $subscription = $this->entityManager->getRepository(Subscription::class)
-            ->findOneBy(['user' => $alice, 'feed' => $feed]);
-        self::assertNotNull($subscription);
-        $this->entityManager->remove($subscription);
-        $this->entityManager->flush();
-        $this->subscribe($alice, $feed);
+        $this->subscribeAgain($alice, $feed);
 
         $this->backfill->matchFeedsForUser($alice->requireId(), [$feed->requireId()]);
 
@@ -427,6 +422,22 @@ final class MutedTermBackfillTest extends DbTestCase
             $this->entityManager->getRepository(MutedEntry::class)->findAll(),
         );
         self::assertSame([$bob->requireId()], $mutedFor);
+    }
+
+    public function testSubscribingAgainLeavesAPostToTheTermOnAllFeeds(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $feed);
+        $onAllFeeds = $this->persistMutedTerm($alice, MutedTermKind::Words, 'tablet');
+        $entry = $this->persistEntry($feed, '(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+        $this->subscribeAgain($alice, $feed);
+
+        $this->backfill->matchFeedsForUser($alice->requireId(), [$feed->requireId()]);
+
+        $row = $this->entityManager->getRepository(MutedEntry::class)->findOneBy(['entry' => $entry]);
+        self::assertSame($onAllFeeds->requireId(), $row?->getMutedTerm()->requireId());
     }
 
     private function startRestrictedBackfill(User $user, string $term, Feed ...$feeds): MutedTerm
@@ -491,6 +502,16 @@ final class MutedTermBackfillTest extends DbTestCase
     {
         $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00')));
         $this->entityManager->flush();
+    }
+
+    private function subscribeAgain(User $user, Feed $feed): void
+    {
+        $subscription = $this->entityManager->getRepository(Subscription::class)
+            ->findOneBy(['user' => $user, 'feed' => $feed]);
+        self::assertNotNull($subscription);
+        $this->entityManager->remove($subscription);
+        $this->entityManager->flush();
+        $this->subscribe($user, $feed);
     }
 
     /** @return list<int> */

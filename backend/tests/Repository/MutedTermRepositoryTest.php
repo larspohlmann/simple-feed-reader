@@ -56,14 +56,14 @@ final class MutedTermRepositoryTest extends DbTestCase
     {
         $bayern = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'Bayern');
         $hamburg = $this->persistMutedTerm($this->other, MutedTermKind::Account, '@Hamburg');
-        $userIds = [$this->user->requireId(), $this->other->requireId()];
+        [$userId, $otherId] = [$this->user->requireId(), $this->other->requireId()];
 
         self::assertEquals(
             [
-                new MutedTermModel($bayern->requireId(), $this->user->requireId(), MutedTermKind::Words, 'bayern'),
-                new MutedTermModel($hamburg->requireId(), $this->other->requireId(), MutedTermKind::Account, 'hamburg'),
+                new MutedTermModel($bayern->requireId(), $userId, MutedTermKind::Words, 'bayern', null),
+                new MutedTermModel($hamburg->requireId(), $otherId, MutedTermKind::Account, 'hamburg', null),
             ],
-            $this->terms()->findModelsForUsers($userIds),
+            $this->terms()->findModelsForUsers([$userId, $otherId]),
         );
         self::assertSame([], $this->terms()->findModelsForUsers([]));
         self::assertSame(1, $this->terms()->countForUser($this->user->requireId()));
