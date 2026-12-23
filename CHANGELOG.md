@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.16.1] - 2026-12-23
+
+## What's Changed
+* Muted terms: match a term on chosen feeds when it is saved (#3210) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3211
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.16.0...v1.16.1
+
 ## [v1.16.0] - 2026-12-23
 
 ### Highlights
