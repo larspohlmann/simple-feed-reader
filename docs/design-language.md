@@ -300,7 +300,7 @@ no other block. A sidebar count needs no token: Literata's default figures are l
 | `--title-tracking` | `0.004em` | `normal` | the same mixin (`theme/_type.scss:4`) |
 | `--title-lh` | `1.34` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:3`) and the Trending story headline (`story-headline.component.scss:10`) |
 | `--summary-lh` | `1.55` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:8`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
-| `--text-tracking` | `0.014em` | `normal` | the body text's letter spacing (`styles/_base.scss:4`) |
+| `--text-tracking` | `0.014em` | `normal` | the body text's letter spacing (`styles/_base.scss:4`); a pill does not take it |
 | `--read-heading-weight` | `650` | `650` | the article's headings (`article-content.component.scss:30`) |
 | `--app-name-weight` | `700` | `700` | the app name in the header (`reader/shell/header/reader-header.component.scss:84`) |
 | `--app-name-size` | `1.2em` | `1em` | the same (`reader-header.component.scss:83`) |

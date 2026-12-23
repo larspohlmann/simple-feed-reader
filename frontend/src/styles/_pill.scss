@@ -25,6 +25,7 @@ $usable: ':where(a, button):where(:not(:disabled, [aria-disabled="true"]))';
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   font-weight: 400;
+  letter-spacing: normal;
   line-height: var(--lh-normal);
   text-decoration: none;
   white-space: nowrap;
