@@ -72,9 +72,11 @@ so tones never differ in height.
 ### Icon lead
 
 - A leading icon is the pill's **first child**: `app-icon`, `app-tag-glyph`, `app-label-glyph`, `app-network-logo`,
-  `app-favicon`, `app-pending-dots` or `app-spinner`. It goes through `icon-lead` with `$text: null`, so it centres on the
-  text's cap middle.
+  `app-favicon`, `app-pending-dots` or `app-spinner`. It goes through `icon-lead`, so it centres on the text's cap
+  middle. Bare text lines up on the baseline (`$text: null`); a `.pill-label` is the named, trimmed text, as the entry
+  pills' names are today.
 - In a `chip` a leading icon gets `--space-1` more room at the start: the Offline pill's rule from #2875, now for all.
+  `icon-lead-first-line.spec.ts` asserts equal space on both sides of the icon, so for a `chip` it expects the 4px.
 - A trailing icon (chevron, close) or count centres in the pill, `--space-1` after the text.
 - Text that must truncate goes in `<span class="pill-label">`, which clips sideways only. The host sets any max width.
 
@@ -84,19 +86,24 @@ so tones never differ in height.
 |---|---|---|---|---|
 | `neutral` | `--surface-1` | `--border` | `--text-secondary` | the default |
 | `outline` | none | `--border` | `--text-secondary` | quiet labels and counts beside a title |
-| `filled` | `--surface-2` | — | `--text-secondary` | source pills under a card, neutral statuses |
+| `filled` | 7% of `--text-primary` | — | `--text-secondary` | source pills under a card, neutral statuses |
 | `accent` | `--accent-soft` | — | `--accent` | something new, chosen or counted |
 | `signal` | none | `--accent` | `--accent` | an app state that must be noticed (Offline) |
 | `plain` | none | — | `--accent` | a text action shaped like the pills beside it ("+2 more") |
 | `success`, `warning`, `danger` | `--bg-…` | — | `--success`, `--warning`, `--danger` | a status |
 
-- **Pressed**, on any tone: `--accent-soft` fill, `--accent` rim, `--accent` text.
+- **`filled` is a tint**, not a surface token: graphite's light `--surface-1` and `--surface-2` are both white, so a
+  rimless surface fill would vanish on a card. The sidebar's touch chevrons use the same tint.
+- **Pressed:** `--accent-soft` fill, `--accent` rim, `--accent` text. A status tone wins over it, so a failed network that
+  is still selected stays red.
 - **Hover**, on links and buttons only, inside `(hover: hover)`: rimmed tones take `--border-strong` and `--text-primary`
   (`signal` and pressed keep their colours); rimless ones take `--card-hover-bg`.
-- **Disabled** (`:disabled` or `aria-disabled="true"`): opacity 0.7 and a plain cursor, as `pill-toggle` has now.
+- **Disabled** (`:disabled` or `aria-disabled="true"`): opacity 0.7 and a plain cursor, as `pill-toggle` has now. A
+  status tone does not dim: a sent network stays readable, as today.
 - Rims come from `glass-rim` in the `control` tier: `ring` for the see-through rimmed tones, `filled` for the rest. Only
   `outline` and `signal` therefore use the host's `::after`.
-- **One colour knob:** `--pill-fill` replaces the neutral fill where the pill sits on another surface.
+- **One colour knob:** `--pill-fill` replaces a tone's own fill where the pill sits on a surface that hides it. A pressed
+  pill ignores it.
 
 ## Mapping
 
@@ -144,9 +151,9 @@ Heights are today → after, in px, from the stylesheets; the build measures the
 | Navigation counts; update | `settings/settings-nav` | `badge` warning; accent | 13.8 → 18.5 |
 | Failed-mail count | `settings/admin/mail` | `badge` danger | 13.8 → 18.5 |
 | Social account status | `settings/social` | `chip` success, warning | 29.5 → 29.5 |
-| Model badges | `settings/ai/model-row` | `badge` success, filled, warning | 19.5 → 18.5 |
+| Model badges | `settings/ai/model-row` | `badge` success (`--pill-fill: --surface-1` on the selected row), filled, warning | 19.5 → 18.5 |
 | Debug verdict | `settings/debug-log/debug-log-entry` | `badge` filled, success, danger | 16.5 → 18.5 |
-| Run status | `settings/recommendations` (debug log, run history) | `badge` filled, success, danger | 16.5 → 18.5 |
+| Run status | `settings/recommendations` (debug log, run history) | `badge` filled, success, danger; the narrow history shows its icon in an element of its own, not in a stripped pill | 16.5 → 18.5 |
 | Directory scope | `settings/feed-directory` | `badge` neutral | 20.5 → 18.5 |
 | Directory filters | `settings/feed-directory/filter-pill` | `control` neutral, `--pill-control-h: --tool-h`, pressed | 34 → 34 |
 | Directory row: Following | `settings/feed-directory/row` | `badge` accent | 18.5 → 18.5 |
@@ -171,7 +178,11 @@ These follow from sharing one style, and the sign-off should look at them first:
 4. **Bold goes** from the score, unseen counts, run statuses, update badges, the video buttons and selected pills.
 5. **Composer network pills** go from 15px to 13px text.
 6. **The sidebar's whole-word and phrase markers** go from `--fs-2xs` to `--fs-xs` text and get wider.
-7. **Chips with a leading icon** get 4px wider, the mobile tag row included.
+7. **Tag picker on touch:** chosen and suggested tags go from 15px to 13px text; their touch height stays.
+8. **`filled` pills get the tint:** "Also in", sharers and chosen tags change shade slightly, and show their shape on white
+   cards.
+9. **A failed composer network** gets a red fill instead of a red rim.
+10. **Chips with a leading icon** get 4px wider, the mobile tag row included.
 
 ### Exceptions
 
@@ -201,11 +212,12 @@ Two pills keep local colours or borders, recorded in the design doc:
   equals the tag chip beside it; pressing a pill changes neither its width nor its height; no `badge` makes its row
   taller.
 - **Existing specs** that find pills by a removed class move to the directive's class or a `data-testid`. The icon-lead,
-  text-size, discover-chips and magazine specs must stay green with their tolerances unchanged.
+  text-size, discover-chips and magazine specs keep their tolerances; only the 4px chip lead changes an expectation.
+- **Contrast:** `--text-secondary` on the `filled` tint is at least 4.5:1 in every theme.
 - **Before/after screenshots:** a throwaway script outside the repo's test config, on the dev stack at
   `localhost:4200`. It captures every mapped surface before the first style change and again at the end, in light and dark,
   desktop and phone, with the same stubbed data; plus graphite and classic themes for one surface per size. Lars gets
-  side-by-side pairs, the seven changes above first. Nothing merges before his sign-off.
+  side-by-side pairs, the ten changes above first. Nothing merges before his sign-off.
 
 ## Framework check
 
