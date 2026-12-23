@@ -305,7 +305,7 @@
     },
     "mutedTerms": {
       "title": "Stummgeschaltete Begriffe",
-      "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel oder eine dieser Kategorien tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
+      "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel oder eine dieser Kategorien tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar. Ein Begriff gilt für alle Feeds oder nur für die, die du auswählst.",
       "kind": {
         "words": "Wörter",
         "account": "Account",
@@ -318,6 +318,7 @@
         "title": "z. B. Wochenrückblick",
         "category": "z. B. Anzeige"
       },
+      "appliesTo": "Gilt für:",
       "wildcardHint": "* steht für beliebig viele Zeichen, ? für genau eines: Sport* blendet auch „Sportschau“ und „Sportwagen“ aus.",
       "add": "Stummschalten",
       "remove": "Entfernen",
@@ -360,7 +361,10 @@
         "filter": "Feeds filtern",
         "remove": "{{name}} entfernen",
         "noMatch": "Kein Feed passt.",
-        "noSocial": "Du folgst keinen Social-Media-Feeds, und nur dort kann ein Account vorkommen."
+        "noSocial": "Du folgst keinen Social-Media-Feeds, und nur dort kann ein Account vorkommen.",
+        "more": "{{names}} +{{count}}",
+        "gone": "Keiner seiner Feeds ist noch abonniert",
+        "change": "Feeds von „{{term}}“ ändern: {{feeds}}"
       }
     },
     "appearance": {

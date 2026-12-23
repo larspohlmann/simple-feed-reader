@@ -5,8 +5,9 @@ import { API_BASE_URL } from '../../core/api';
 import { PAGE_SIZE } from '../../reader/list/paging';
 import { EntryDto } from '../../reader/models';
 import { MutedTermKind, MutedTermLabel } from './muted-term';
+import { MutedTermFeeds } from './muted-term-feeds';
 
-export interface MutedTermDto {
+export interface MutedTermDto extends MutedTermFeeds {
   id: number;
   kind: MutedTermKind;
   term: string;
@@ -50,11 +51,20 @@ export class MutedTermsApi {
     return this.http.get<{ terms: MutedTermDto[] }>(`${this.base}/api/me/muted-terms`);
   }
 
-  add(kind: MutedTermKind, term: string): Observable<{ term: MutedTermDto }> {
+  add(
+    kind: MutedTermKind,
+    term: string,
+    feeds: MutedTermFeeds,
+  ): Observable<{ term: MutedTermDto }> {
     return this.http.post<{ term: MutedTermDto }>(`${this.base}/api/me/muted-terms`, {
       kind,
       term,
+      ...feeds,
     });
+  }
+
+  changeFeeds(id: number, feeds: MutedTermFeeds): Observable<{ term: MutedTermDto }> {
+    return this.http.patch<{ term: MutedTermDto }>(`${this.base}/api/me/muted-terms/${id}`, feeds);
   }
 
   remove(id: number): Observable<void> {

@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -5,19 +6,22 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Subscription, map } from 'rxjs';
+import { Subscription, map, of, tap } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
 import { parseProblem, problemText } from '../../core/problem';
 import { MUTED_TERM_KINDS, MutedTermKind, kindFromParam, kindQueryParams } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
+import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { TrendingCountStore } from '../../reader/trending/trending-count.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
@@ -27,6 +31,11 @@ import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmente
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
+import {
+  MutedTermFeedsDialogComponent,
+  MutedTermFeedsDialogData,
+} from './feeds-dialog/muted-term-feeds-dialog.component';
+import { ALL_FEEDS, MutedTermFeeds, namedFeeds } from './muted-term-feeds';
 import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 import {
   DEFAULT_ORDER,
@@ -63,6 +72,8 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly trendingCount = inject(TrendingCountStore);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
+  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly dialog = inject(Dialog);
 
   protected readonly kindChoices = MUTED_TERM_KINDS;
   protected readonly kindLinks = Object.fromEntries(
@@ -81,6 +92,10 @@ export class MutedTermsSectionComponent implements OnInit {
     computation: () => null,
   });
   protected readonly adding = signal(false);
+  protected readonly formFeeds = linkedSignal<MutedTermKind, MutedTermFeeds>({
+    source: this.kind,
+    computation: () => ALL_FEEDS,
+  });
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private poll: Subscription | null = null;
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
@@ -106,11 +121,25 @@ export class MutedTermsSectionComponent implements OnInit {
     return counts;
   });
 
+  private readonly knownFeedIds = computed(
+    () => new Set(this.subscriptions.subscriptions().map((subscription) => subscription.id)),
+  );
+  /** Latched: a reload of the subscriptions must not take the feed text off the rows again. */
+  protected readonly feedsShown = linkedSignal<boolean, boolean>({
+    source: () =>
+      this.knownFeedIds().size > 0 ||
+      (this.subscriptions.resolved() && this.subscriptions.error() === null),
+    computation: (loaded, previous) => loaded || previous?.value === true,
+  });
+  private readonly soughtFeedIds = new Set<number>();
+
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelPoll());
+    effect(() => this.loadMissingFeeds());
   }
 
   ngOnInit(): void {
+    this.subscriptions.loadIfStale();
     this.api.list().subscribe({
       next: ({ terms }) => {
         this.applyTerms(terms);
@@ -137,7 +166,7 @@ export class MutedTermsSectionComponent implements OnInit {
     if (term === '' || this.adding()) return;
     this.adding.set(true);
     this.addError.set(null);
-    this.api.add(this.kind(), term).subscribe({
+    this.api.add(this.kind(), term, this.formFeeds()).subscribe({
       next: ({ term: added }) => {
         this.adding.set(false);
         this.text.set('');
@@ -150,6 +179,40 @@ export class MutedTermsSectionComponent implements OnInit {
         this.addError.set(this.errorText(error));
       },
     });
+  }
+
+  protected chooseFormFeeds(): void {
+    this.openFeedsDialog({
+      term: null,
+      kind: this.kind(),
+      feeds: this.formFeeds(),
+      save: (feeds) => of(feeds).pipe(tap((chosen) => this.formFeeds.set(chosen))),
+    });
+  }
+
+  protected changeFeeds(term: MutedTermDto): void {
+    this.openFeedsDialog({
+      term: term.term,
+      kind: term.kind,
+      feeds: term,
+      save: (feeds) =>
+        this.api
+          .changeFeeds(term.id, feeds)
+          .pipe(tap(({ term: changed }) => this.adoptChangedTerm(changed))),
+    });
+  }
+
+  protected formatFeeds(feeds: MutedTermFeeds): string {
+    if (feeds.allFeeds) return this.i18n.translate('settings.mutedTerms.feeds.all');
+    if (this.hasNoFeedLeft(feeds)) return this.i18n.translate('settings.mutedTerms.feeds.gone');
+    const { names, more } = namedFeeds(feeds, this.subscriptions.subscriptions(), this.collator());
+    const joined = names.join(', ');
+    if (more === 0) return joined;
+    return this.i18n.translate('settings.mutedTerms.feeds.more', { names: joined, count: more });
+  }
+
+  protected hasNoFeedLeft(feeds: MutedTermFeeds): boolean {
+    return !feeds.allFeeds && !feeds.subscriptionIds.some((id) => this.knownFeedIds().has(id));
   }
 
   protected remove(term: MutedTermDto): void {
@@ -167,6 +230,30 @@ export class MutedTermsSectionComponent implements OnInit {
         this.loadError.set(this.errorText(error));
       },
     });
+  }
+
+  private openFeedsDialog(data: MutedTermFeedsDialogData): void {
+    this.dialog.open<void, MutedTermFeedsDialogData>(MutedTermFeedsDialogComponent, {
+      panelClass: 'app-dialog',
+      data,
+    });
+  }
+
+  private adoptChangedTerm(changed: MutedTermDto): void {
+    this.terms.update((terms) => terms.map((term) => (term.id === changed.id ? changed : term)));
+    this.schedulePoll();
+    this.reloadLists();
+  }
+
+  /** A feed that joined a term elsewhere has no row yet; each such id asks for one load only. */
+  private loadMissingFeeds(): void {
+    if (!this.subscriptions.resolved()) return;
+    const missing = this.terms()
+      .flatMap((term) => term.subscriptionIds)
+      .filter((id) => !this.knownFeedIds().has(id) && !this.soughtFeedIds.has(id));
+    if (missing.length === 0) return;
+    missing.forEach((id) => this.soughtFeedIds.add(id));
+    untracked(() => this.subscriptions.load());
   }
 
   private applyTerms(terms: MutedTermDto[]): void {

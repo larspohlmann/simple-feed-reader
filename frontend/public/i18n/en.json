@@ -305,7 +305,7 @@
     },
     "mutedTerms": {
       "title": "Muted terms",
-      "caption": "Posts that mention one of these words, come from one of these accounts, or carry exactly one of these titles or categories are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay.",
+      "caption": "Posts that mention one of these words, come from one of these accounts, or carry exactly one of these titles or categories are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay. A term applies to all feeds, or only to the ones you choose.",
       "kind": {
         "words": "Words",
         "account": "Account",
@@ -318,6 +318,7 @@
         "title": "e.g. Weekly roundup",
         "category": "e.g. Sponsored"
       },
+      "appliesTo": "Applies to:",
       "wildcardHint": "Use * for any number of characters and ? for exactly one: sport* also hides “sports” and “sportswear”.",
       "add": "Mute",
       "remove": "Remove",
@@ -360,7 +361,10 @@
         "filter": "Filter feeds",
         "remove": "Remove {{name}}",
         "noMatch": "No feed matches.",
-        "noSocial": "You follow no social feeds, and an account can only appear in those."
+        "noSocial": "You follow no social feeds, and an account can only appear in those.",
+        "more": "{{names}} +{{count}}",
+        "gone": "None of its feeds are left",
+        "change": "Change the feeds of “{{term}}”: {{feeds}}"
       }
     },
     "appearance": {

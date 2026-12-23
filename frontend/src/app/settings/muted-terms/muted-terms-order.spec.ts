@@ -7,6 +7,8 @@ const term = (name: string, mutedCount = 0, backfilling = false): MutedTermDto =
   kind: 'words',
   term: name,
   mutedCount,
+  allFeeds: true,
+  subscriptionIds: [],
   backfilling,
 });
 const names = (terms: MutedTermDto[]): string[] => terms.map((entry) => entry.term);

@@ -305,7 +305,7 @@
     },
     "mutedTerms": {
       "title": "Termes masqués",
-      "caption": "Les publications qui contiennent l'un de ces mots, qui viennent de l'un de ces comptes ou qui portent exactement l'un de ces titres ou l'une de ces catégories sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un label restent toujours visibles.",
+      "caption": "Les publications qui contiennent l'un de ces mots, qui viennent de l'un de ces comptes ou qui portent exactement l'un de ces titres ou l'une de ces catégories sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un label restent toujours visibles. Un terme s'applique à tous les flux, ou seulement à ceux que vous choisissez.",
       "kind": {
         "words": "Mots",
         "account": "Compte",
@@ -318,6 +318,7 @@
         "title": "par ex. Revue de la semaine",
         "category": "par ex. Sponsorisé"
       },
+      "appliesTo": "S'applique à :",
       "wildcardHint": "* remplace n'importe quel nombre de caractères, ? un seul : sport* masque aussi « sportif » et « sportive ».",
       "add": "Masquer",
       "remove": "Retirer",
@@ -360,7 +361,10 @@
         "filter": "Filtrer les flux",
         "remove": "Retirer {{name}}",
         "noMatch": "Aucun flux ne correspond.",
-        "noSocial": "Vous ne suivez aucun flux de réseau social, et un compte ne peut apparaître que là."
+        "noSocial": "Vous ne suivez aucun flux de réseau social, et un compte ne peut apparaître que là.",
+        "more": "{{names}} +{{count}}",
+        "gone": "Il ne reste aucun de ses flux",
+        "change": "Modifier les flux de « {{term}} » : {{feeds}}"
       }
     },
     "appearance": {

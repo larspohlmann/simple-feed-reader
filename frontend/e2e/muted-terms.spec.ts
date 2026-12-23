@@ -12,9 +12,25 @@ const MUTED_ENTRY = {
   mutedBy: { kind: 'words', term: '(g+)' },
 };
 
-const MATCHING_TERM = { id: 1, kind: 'words', term: '(g+)', mutedCount: 0, backfilling: true };
+const ALL_FEEDS = { allFeeds: true, subscriptionIds: [] };
 
-const HIDING_TERM = { id: 5, kind: 'words', term: '(g+)', mutedCount: 1, backfilling: false };
+const MATCHING_TERM = {
+  id: 1,
+  kind: 'words',
+  term: '(g+)',
+  mutedCount: 0,
+  backfilling: true,
+  ...ALL_FEEDS,
+};
+
+const HIDING_TERM = {
+  id: 5,
+  kind: 'words',
+  term: '(g+)',
+  mutedCount: 1,
+  backfilling: false,
+  ...ALL_FEEDS,
+};
 
 /** Answers the muted list with one row, and records the term each muted request narrowed to. */
 async function stubEntries(page: Page): Promise<(string | null)[]> {
@@ -89,8 +105,22 @@ test("a term's hidden count opens what it hides as a Settings page, and Back ret
 });
 
 test("an account term's Back returns to the Account tab", async ({ page }) => {
-  const wordsTerm = { id: 4, kind: 'words', term: 'crypto', mutedCount: 2, backfilling: false };
-  const accountTerm = { id: 6, kind: 'account', term: 'alice', mutedCount: 1, backfilling: false };
+  const wordsTerm = {
+    id: 4,
+    kind: 'words',
+    term: 'crypto',
+    mutedCount: 2,
+    backfilling: false,
+    ...ALL_FEEDS,
+  };
+  const accountTerm = {
+    id: 6,
+    kind: 'account',
+    term: 'alice',
+    mutedCount: 1,
+    backfilling: false,
+    ...ALL_FEEDS,
+  };
   await stubEntryStates(page, [MUTED_ENTRY, ...LIST_ENTRIES]);
   await page.route(
     (url) => url.pathname === '/api/me/muted-terms',
@@ -177,5 +207,5 @@ test('settings adds a muted term', async ({ page }) => {
   await expect(row).toContainText('(g+)');
   await expect(row).toContainText('Matching');
   await expect(row.getByTestId('muted-term-matching')).toBeAttached();
-  expect(posted).toEqual({ kind: 'words', term: '(g+)' });
+  expect(posted).toEqual({ kind: 'words', term: '(g+)', ...ALL_FEEDS });
 });
