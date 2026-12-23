@@ -45,10 +45,13 @@ screenshots; the [gallery](screenshots.md) has more.
   through two feeds or a shared post is recognised as one.
 - Muted terms: hide posts that mention a word or come from an account (a
   Mastodon, Bluesky or Lemmy handle), in every list. Favorites, kept, liked,
-  shared and labelled posts always stay. The reader shows no count of what is
-  hidden: the Settings section lists each term with how many posts it hides,
-  and that count, like "Show all muted posts" under the list, opens a plain
-  Settings page of what the mutes hide, and why.
+  shared and labelled posts always stay. A term applies to all feeds or only to
+  the ones you choose, and you can change that later: drop a feed and its posts
+  are back at once, unless another term mutes them too. A term whose feeds you
+  have all unsubscribed stays listed and hides nothing. The reader shows no
+  count of what is hidden: the Settings section lists each term with how many
+  posts it hides, and that count, like "Show all muted posts" under the list,
+  opens a plain Settings page of what the mutes hide, and why.
 
 ## Listening
 
