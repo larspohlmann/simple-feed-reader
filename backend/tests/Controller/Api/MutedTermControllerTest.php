@@ -216,6 +216,52 @@ final class MutedTermControllerTest extends ApiTestCase
         self::assertSame(['terms' => [$created['term']]], $this->send($client, 'GET', self::LIST, $headers));
     }
 
+    public function testARestrictedTermIsMatchedWhenItIsAdded(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-at-once@example.com');
+        $feed = $this->persistFeed('https://muted-at-once.example/feed.xml');
+        $subscription = $this->subscribe($user, $feed);
+        $this->persistEntry($feed, '(g+) x');
+
+        $created = $this->send($client, 'POST', self::LIST, $this->jsonBearerFor($user), [
+            'kind' => 'words',
+            'term' => '(g+)',
+            'allFeeds' => false,
+            'subscriptionIds' => [$subscription->requireId()],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertIsArray($created['term']);
+        self::assertFalse($created['term']['backfilling']);
+        self::assertSame(1, $created['term']['mutedCount']);
+    }
+
+    public function testAnAddedFeedIsMatchedWhenItIsSaved(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-widened@example.com');
+        $chosen = $this->persistFeed('https://muted-chosen-first.example/feed.xml');
+        $added = $this->persistFeed('https://muted-added.example/feed.xml');
+        $subscriptionIds = [
+            $this->subscribe($user, $chosen)->requireId(),
+            $this->subscribe($user, $added)->requireId(),
+        ];
+        $term = $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $chosen);
+        $this->muteEntry($user, $this->persistEntry($chosen, '(g+) here'), $term);
+        $this->persistEntry($added, '(g+) there');
+
+        $changed = $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $this->jsonBearerFor($user), [
+            'allFeeds' => false,
+            'subscriptionIds' => $subscriptionIds,
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertIsArray($changed['term']);
+        self::assertFalse($changed['term']['backfilling']);
+        self::assertSame(2, $changed['term']['mutedCount']);
+    }
+
     public function testChangingTheFeedsAnswersWithTheTermAndItsCount(): void
     {
         $client = $this->bootClient();

@@ -28,6 +28,7 @@ use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SimulatedFailure;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Events;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Lock\LockFactory;
@@ -603,6 +604,149 @@ final class MutedTermBackfillTest extends DbTestCase
 
         self::assertSame([$mutedLast->requireId()], $this->findMutedEntryIds());
         self::assertFalse($this->reloadTerm($term)->isBackfilling());
+    }
+
+    public function testMatchingNowFinishesARestrictedTermAndKeepsTheUnitOfWork(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $post = $this->persistEntry($feed, '(g+) x');
+        $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
+
+        $this->backfill->matchChosenFeedsNow($term);
+
+        self::assertFalse($term->isBackfilling());
+        self::assertTrue($this->entityManager->contains($term));
+        self::assertTrue($this->entityManager->contains($alice));
+        self::assertSame([$post->requireId()], $this->findMutedEntryIds());
+    }
+
+    public function testMatchingNowLeavesATermOnAllFeedsToTheSweep(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '(g+) x');
+        $term = $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
+
+        $this->backfill->matchChosenFeedsNow($term);
+
+        self::assertTrue($term->isBackfilling());
+        self::assertSame([], $this->findMutedEntryIds());
+    }
+
+    public function testMatchingNowStopsAtItsTimeLimit(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
+        $this->passTimeAtEveryFlush(MutedTermBackfill::SAVE_SECONDS);
+
+        $this->backfill->matchChosenFeedsNow($term);
+
+        self::assertTrue($term->isBackfilling());
+        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE, $this->findMutedEntryIds());
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE + 1, $this->findMutedEntryIds());
+    }
+
+    public function testMatchingNowRunsAnotherSliceWithinItsTimeLimit(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
+        $this->passTimeAtEveryFlush(MutedTermBackfill::SAVE_SECONDS - 1);
+
+        $this->backfill->matchChosenFeedsNow($term);
+
+        self::assertFalse($term->isBackfilling());
+        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE + 1, $this->findMutedEntryIds());
+    }
+
+    public function testMatchingNowGivesWayToARunningSlice(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '(g+) x');
+        $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
+        $running = $this->locks()->createLock(MutedTermLock::buildName($term->requireId()));
+        $running->acquire();
+
+        $this->backfill->matchChosenFeedsNow($term);
+
+        self::assertTrue($term->isBackfilling());
+        self::assertSame([], $this->findMutedEntryIds());
+    }
+
+    public function testATermDeletedBetweenTwoSlicesEndsTheWalk(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
+        $this->runAfterTheNextFlush(
+            fn (Connection $connection) => $connection->delete('muted_term', ['id' => $term->requireId()]),
+        );
+
+        $this->backfill->matchChosenFeedsNow($term);
+
+        self::assertTrue($term->isBackfilling(), 'no slice walks the deleted term to its ceiling');
+    }
+
+    public function testASliceReadsTheMarkStoredSinceTheLastOne(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
+        $this->runAfterTheNextFlush(fn (Connection $connection) => $connection->executeStatement(
+            'UPDATE muted_term SET matched_up_to_entry_id = backfill_ceiling_entry_id WHERE id = :id',
+            ['id' => $term->requireId()],
+        ));
+
+        $this->backfill->matchChosenFeedsNow($term);
+
+        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE, $this->findMutedEntryIds());
+    }
+
+    private function passTimeAtEveryFlush(int $seconds): void
+    {
+        $listener = new class ($this->clock, $seconds) {
+            public function __construct(private readonly MockClock $clock, private readonly int $seconds)
+            {
+            }
+
+            public function onFlush(): void
+            {
+                $this->clock->sleep($this->seconds);
+            }
+        };
+        $this->entityManager->getEventManager()->addEventListener(Events::onFlush, $listener);
+    }
+
+    /** @param \Closure(Connection): mixed $work what another process stores between two slices */
+    private function runAfterTheNextFlush(\Closure $work): void
+    {
+        $listener = new class ($this->entityManager->getConnection(), $work) {
+            private bool $hasRun = false;
+
+            public function __construct(private readonly Connection $connection, private readonly \Closure $work)
+            {
+            }
+
+            public function postFlush(): void
+            {
+                if ($this->hasRun) {
+                    return;
+                }
+                $this->hasRun = true;
+                ($this->work)($this->connection);
+            }
+        };
+        $this->entityManager->getEventManager()->addEventListener(Events::postFlush, $listener);
     }
 
     private function sweepWithFailingInsert(): void

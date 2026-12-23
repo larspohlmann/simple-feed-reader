@@ -23,6 +23,8 @@ final readonly class MutedTermBackfill
 
     public const int FEED_BATCH_SIZE = 500;
 
+    public const int SAVE_SECONDS = 10;
+
     public function __construct(
         private MutedTermRepository $mutedTerms,
         private MutedEntryRepository $mutedEntries,
@@ -61,6 +63,19 @@ final readonly class MutedTermBackfill
             $total->entriesMuted,
             !$this->mutedTerms->hasBackfilling(),
         );
+    }
+
+    /**
+     * For the request that saved a term on chosen feeds, whose walk is short; the sweep finishes what the time limit
+     * leaves. A term on all feeds waits for the sweep.
+     */
+    public function matchChosenFeedsNow(MutedTerm $term): void
+    {
+        if ($term->isForAllFeeds()) {
+            return;
+        }
+        $deadline = $this->clock->now()->modify(sprintf('+%d seconds', self::SAVE_SECONDS));
+        $this->walkTerm($term->requireId(), $deadline);
     }
 
     /**
@@ -165,7 +180,7 @@ final readonly class MutedTermBackfill
 
     private function walkLockedSlice(int $termId): ?MutedTermSliceResultModel
     {
-        $term = $this->mutedTerms->find($termId);
+        $term = $this->mutedTerms->findStored($termId);
         if (!$term instanceof MutedTerm || !$term->isBackfilling()) {
             return null;
         }
@@ -174,7 +189,6 @@ final readonly class MutedTermBackfill
             ? $this->walkIdSpan($term, $model)
             : $this->walkFeedBatch($term, $model);
         $this->entityManager->flush();
-        $this->entityManager->clear();
 
         return $result;
     }
