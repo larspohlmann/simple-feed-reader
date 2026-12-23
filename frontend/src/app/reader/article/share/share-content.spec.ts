@@ -2,7 +2,6 @@ import { SelectedQuote } from '../selection-share/selected-quote';
 import {
   QUOTE_MAX,
   clipboardText,
-  clippedAtWord,
   linkContent,
   pageAtQuote,
   quoteContent,
@@ -73,10 +72,5 @@ describe('share content', () => {
   it('sends a quote of exactly the most the server takes whole', () => {
     const text = 'a'.repeat(QUOTE_MAX);
     expect(sharedLink(PAGE, { text, words: 1, anchorable: false }).quote).toBe(text);
-  });
-
-  it('clips at the last space before the limit', () => {
-    expect(clippedAtWord('one two three', 9)).toBe('one two…');
-    expect(clippedAtWord('one two', 9)).toBe('one two');
   });
 });

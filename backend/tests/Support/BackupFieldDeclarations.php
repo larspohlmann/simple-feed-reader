@@ -164,7 +164,10 @@ final class BackupFieldDeclarations
         ],
         Label::class => ['name' => 'name', 'position' => 'position', 'color' => 'color', 'icon' => 'icon'],
         EntryLabel::class => ['label' => 'labels', 'entry' => ['feedUrl', 'guidHash']],
-        MutedTerm::class => ['kind' => ['mutedTerms', 'mutedTerms.kind'], 'term' => 'mutedTerms.term'],
+        MutedTerm::class => [
+            'kind' => ['mutedTerms', 'mutedTerms.kind'], 'term' => 'mutedTerms.term',
+            'allFeeds' => 'mutedTerms.feeds', 'subscriptions' => 'mutedTerms.feeds',
+        ],
     ];
 
     /** Doctrine class => the `kind` of the line its fields are written on. */

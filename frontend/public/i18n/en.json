@@ -305,7 +305,7 @@
     },
     "mutedTerms": {
       "title": "Muted terms",
-      "caption": "Posts that mention one of these words, come from one of these accounts, or carry exactly one of these titles or categories are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay.",
+      "caption": "Posts that mention one of these words, come from one of these accounts, or carry exactly one of these titles or categories are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay. A term applies to all feeds, or only to the ones you choose.",
       "kind": {
         "words": "Words",
         "account": "Account",
@@ -318,6 +318,7 @@
         "title": "e.g. Weekly roundup",
         "category": "e.g. Sponsored"
       },
+      "appliesTo": "Applies to:",
       "wildcardHint": "Use * for any number of characters and ? for exactly one: sport* also hides “sports” and “sportswear”.",
       "add": "Mute",
       "remove": "Remove",
@@ -350,6 +351,20 @@
         "account": "Muted account {{term}}",
         "title": "Muted title “{{term}}”",
         "category": "Muted category “{{term}}”"
+      },
+      "feeds": {
+        "headingNew": "Feeds for the new term",
+        "heading": "Feeds for “{{term}}”",
+        "choice": "Where the term applies",
+        "all": "All feeds",
+        "only": "Only these feeds",
+        "filter": "Filter feeds",
+        "remove": "Remove {{name}}",
+        "noMatch": "No feed matches.",
+        "noSocial": "You follow no social feeds, and an account can only appear in those.",
+        "more": "{{names}} +{{count}}",
+        "gone": "None of its feeds are left",
+        "change": "Change the feeds of “{{term}}”: {{feeds}}"
       }
     },
     "appearance": {
@@ -1582,6 +1597,7 @@
     "muted_term_limit_reached": "You can mute up to 100 terms.",
     "muted_term_not_a_handle": "That is not an account handle, like name@mastodon.social.",
     "muted_term_too_vague": "A term with * or ? needs at least two letters or digits.",
+    "muted_term_unknown_feed": "One of these feeds is no longer in your list. Check your choice and try again.",
     "not_a_feed": "No feed could be read at that address.",
     "feed_throttled": "This site is limiting requests right now — wait a moment and try again.",
     "label_name_taken": "You already have a label with that name."

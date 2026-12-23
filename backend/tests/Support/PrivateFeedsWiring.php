@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Entity\KnownSocialCollection;
+use App\Entity\MutedTerm;
 use App\Repository\KnownSocialCollectionRepository;
+use App\Repository\MutedTermRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Subscription\SubscriptionCreator;
 use App\Service\Library\Subscription\SubscriptionService;
@@ -28,6 +30,8 @@ final class PrivateFeedsWiring
         $subscriptionService = $container->get(SubscriptionService::class);
         Assert::assertInstanceOf(SubscriptionService::class, $subscriptionService);
         $socialFeeds = SocialFeeds::repository($entityManager);
+        /** @var MutedTermRepository $mutedTerms */
+        $mutedTerms = $entityManager->getRepository(MutedTerm::class);
         /** @var KnownSocialCollectionRepository $knownCollections */
         $knownCollections = $entityManager->getRepository(KnownSocialCollection::class);
 
@@ -39,6 +43,7 @@ final class PrivateFeedsWiring
             $entityManager,
             new NaiveUtcClock($clock),
             SocialRuleWiring::privateFeedRules(),
+            $mutedTerms,
         );
     }
 

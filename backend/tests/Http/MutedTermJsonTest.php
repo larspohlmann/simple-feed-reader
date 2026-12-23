@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Http;
 
+use App\Entity\Feed;
 use App\Entity\MutedTerm;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Http\MutedTermJson;
@@ -19,7 +21,15 @@ final class MutedTermJsonTest extends TestCase
         $term->startBackfillUpTo(5);
 
         self::assertSame(
-            ['id' => 11, 'kind' => 'words', 'term' => 'Bayern', 'mutedCount' => 7, 'backfilling' => true],
+            [
+                'id' => 11,
+                'kind' => 'words',
+                'term' => 'Bayern',
+                'mutedCount' => 7,
+                'backfilling' => true,
+                'allFeeds' => true,
+                'subscriptionIds' => [],
+            ],
             MutedTermJson::one($term, 7),
         );
     }
@@ -48,11 +58,52 @@ final class MutedTermJsonTest extends TestCase
 
         self::assertSame(
             [
-                ['id' => 3, 'kind' => 'words', 'term' => 'one', 'mutedCount' => 0, 'backfilling' => false],
-                ['id' => 4, 'kind' => 'words', 'term' => 'two', 'mutedCount' => 9, 'backfilling' => false],
+                [
+                    'id' => 3,
+                    'kind' => 'words',
+                    'term' => 'one',
+                    'mutedCount' => 0,
+                    'backfilling' => false,
+                    'allFeeds' => true,
+                    'subscriptionIds' => [],
+                ],
+                [
+                    'id' => 4,
+                    'kind' => 'words',
+                    'term' => 'two',
+                    'mutedCount' => 9,
+                    'backfilling' => false,
+                    'allFeeds' => true,
+                    'subscriptionIds' => [],
+                ],
             ],
             $shaped['terms'],
         );
+    }
+
+    public function testARestrictedTermNamesItsSubscriptionsLowestIdFirst(): void
+    {
+        $term = $this->term(MutedTermKind::Words, 'Bayern');
+        $this->giveId($term, 13);
+        $term->restrictToSubscriptions([$this->subscription(8)]);
+        $term->restrictToSubscriptions([$this->subscription(2), ...$term->getSubscriptions()]);
+
+        $shaped = MutedTermJson::one($term, 0);
+
+        self::assertFalse($shaped['allFeeds']);
+        self::assertSame([2, 8], $shaped['subscriptionIds']);
+    }
+
+    private function subscription(int $id): Subscription
+    {
+        $subscription = new Subscription(
+            new User('json@example.com', new \DateTimeImmutable('2026-11-29')),
+            new Feed('https://json.example/feed.xml'),
+            new \DateTimeImmutable('2026-11-29'),
+        );
+        new \ReflectionProperty(Subscription::class, 'id')->setValue($subscription, $id);
+
+        return $subscription;
     }
 
     private function term(MutedTermKind $kind, string $text): MutedTerm

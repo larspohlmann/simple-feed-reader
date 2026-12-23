@@ -305,7 +305,7 @@
     },
     "mutedTerms": {
       "title": "Términos silenciados",
-      "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos o una de estas categorías se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen.",
+      "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos o una de estas categorías se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen. Un término se aplica a todos los feeds o solo a los que elijas.",
       "kind": {
         "words": "Palabras",
         "account": "Cuenta",
@@ -318,6 +318,7 @@
         "title": "p. ej. Resumen semanal",
         "category": "p. ej. Patrocinado"
       },
+      "appliesTo": "Se aplica a:",
       "wildcardHint": "* sustituye cualquier número de caracteres y ?, exactamente uno: deport* también oculta «deportes» y «deportivo».",
       "add": "Silenciar",
       "remove": "Quitar",
@@ -350,6 +351,20 @@
         "account": "Cuenta silenciada {{term}}",
         "title": "Título silenciado «{{term}}»",
         "category": "Categoría silenciada «{{term}}»"
+      },
+      "feeds": {
+        "headingNew": "Feeds para el nuevo término",
+        "heading": "Feeds para «{{term}}»",
+        "choice": "Dónde se aplica el término",
+        "all": "Todos los feeds",
+        "only": "Solo estos feeds",
+        "filter": "Filtrar feeds",
+        "remove": "Quitar {{name}}",
+        "noMatch": "Ningún feed coincide.",
+        "noSocial": "No sigues ningún feed de redes sociales, y una cuenta solo puede aparecer ahí.",
+        "more": "{{names}} +{{count}}",
+        "gone": "Ya no queda ninguno de sus feeds",
+        "change": "Cambiar los feeds de «{{term}}»: {{feeds}}"
       }
     },
     "appearance": {
@@ -1582,6 +1597,7 @@
     "muted_term_limit_reached": "Puedes silenciar hasta 100 términos.",
     "muted_term_not_a_handle": "Eso no es un identificador de cuenta, como nombre@mastodon.social.",
     "muted_term_too_vague": "Un término con * o ? necesita al menos dos letras o cifras.",
+    "muted_term_unknown_feed": "Uno de estos feeds ya no está en tu lista. Revisa tu selección y vuelve a intentarlo.",
     "not_a_feed": "No se pudo leer ningún feed en esa dirección.",
     "feed_throttled": "Este sitio está limitando las solicitudes ahora mismo; espera un momento y vuelve a intentarlo.",
     "label_name_taken": "Ya tienes un rótulo con ese nombre."

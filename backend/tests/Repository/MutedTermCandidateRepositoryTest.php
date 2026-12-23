@@ -15,6 +15,7 @@ use App\Service\Library\Mute\Model\MutedTermSliceModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 
 final class MutedTermCandidateRepositoryTest extends DbTestCase
@@ -86,6 +87,7 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
         self::assertEquals(
             [new MatchableEntryModel(
                 $post->requireId(),
+                $feed->requireId(),
                 'A post',
                 'The summary',
                 SocialNetwork::Mastodon,
@@ -132,12 +134,48 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
             'sponsor',
             0,
             $tagged->requireId() + 1,
+            null,
         ));
 
         self::assertSame(
             [$tagged->requireId()],
             array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
         );
+    }
+
+    public function testARestrictedSliceReadsOnlyItsFeeds(): void
+    {
+        $chosen = $this->persistFeed('https://example.com/a.xml');
+        $other = $this->persistFeed('https://example.com/b.xml');
+        $user = $this->subscribe($this->user('alice@example.com'), $chosen, $other);
+        $inChosen = $this->persistEntry($chosen, 'Hello');
+        $last = $this->persistEntry($other, 'Hello');
+
+        $entries = $this->candidates->findCandidates(new MutedTermSliceModel(
+            $user->requireId(),
+            MutedTermKind::Words,
+            null,
+            0,
+            $last->requireId(),
+            [$chosen->requireId()],
+        ));
+
+        self::assertSame(
+            [$inChosen->requireId()],
+            array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
+        );
+    }
+
+    public function testASliceWithNoFeedAsksNothing(): void
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        self::assertSame([], $this->candidates->findCandidates(
+            new MutedTermSliceModel(1, MutedTermKind::Words, null, 0, 10, []),
+        ));
+        self::assertSame([], $recorder->queries());
     }
 
     private function subscribe(User $user, Feed ...$feeds): User

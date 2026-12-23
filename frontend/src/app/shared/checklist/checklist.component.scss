@@ -1,0 +1,64 @@
+@use '../../theme/filter-field';
+
+// The host adds no box: the parts lay out as children of whatever wraps the checklist.
+:host {
+  display: contents;
+}
+
+.chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  max-height: var(--checklist-chips-max-h, none);
+  overflow-y: auto;
+  padding: var(--space-3) var(--checklist-inset, var(--space-4));
+  border-bottom: 1px solid var(--border);
+}
+
+.search {
+  @include filter-field.box;
+
+  padding: var(--space-3) var(--checklist-inset, var(--space-4));
+}
+
+.search-icon {
+  @include filter-field.icon(calc(var(--checklist-inset, var(--space-4)) + var(--space-3)));
+}
+
+.filter {
+  @include filter-field.input;
+
+  flex: 1;
+  min-width: 0;
+}
+
+.options {
+  flex: var(--checklist-flex, 0 1 auto);
+  min-height: var(--checklist-min-h, auto);
+  max-height: var(--checklist-max-h, 20rem);
+  overflow-y: auto;
+}
+
+.none {
+  margin: 0;
+  padding: var(--space-2) var(--checklist-inset, var(--space-4));
+  color: var(--text-muted);
+  font-size: var(--fs-dense);
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: calc(var(--space-2) - var(--space-0) / 2) var(--checklist-inset, var(--space-4));
+  font-size: var(--fs-dense);
+  cursor: pointer;
+}
+
+.opt input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}

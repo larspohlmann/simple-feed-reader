@@ -25,6 +25,9 @@ final class QueryRecorder implements Middleware
 
     private ?string $failingNeedle = null;
 
+    /** @var array{needle: string, interruption: \Closure(): void}|null */
+    private ?array $interruption = null;
+
     public function wrap(Driver $driver): Driver
     {
         return new QueryRecorderDriver($driver, $this);
@@ -34,6 +37,12 @@ final class QueryRecorder implements Middleware
     {
         $this->queries[] = $sql;
 
+        if (null !== $this->interruption && $this->contains($sql, $this->interruption['needle'])) {
+            $interruption = $this->interruption['interruption'];
+            $this->interruption = null;
+            $interruption();
+        }
+
         if (null !== $this->failingNeedle && $this->contains($sql, $this->failingNeedle)) {
             throw new SimulatedFailure(\sprintf('A statement containing "%s" was made to fail.', $this->failingNeedle));
         }
@@ -42,6 +51,16 @@ final class QueryRecorder implements Middleware
     public function failQueriesMatching(string $needle): void
     {
         $this->failingNeedle = $needle;
+    }
+
+    /**
+     * Runs the interruption once, right before the first statement containing the needle: another process's write.
+     *
+     * @param \Closure(): void $interruption
+     */
+    public function interruptBefore(string $needle, \Closure $interruption): void
+    {
+        $this->interruption = ['needle' => $needle, 'interruption' => $interruption];
     }
 
     public function reset(): void

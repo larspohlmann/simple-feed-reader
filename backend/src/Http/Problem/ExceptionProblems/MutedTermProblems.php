@@ -10,6 +10,7 @@ use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
 use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
+use App\Service\Library\Mute\Exception\MutedTermUnknownFeedException;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MutedTermProblems implements ExceptionProblemsInterface
@@ -35,6 +36,11 @@ final readonly class MutedTermProblems implements ExceptionProblemsInterface
             MutedTermTooVagueException::class => new MessageProblem(
                 'muted_term_too_vague',
                 'Muted term too vague',
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            ),
+            MutedTermUnknownFeedException::class => new MessageProblem(
+                'muted_term_unknown_feed',
+                'Unknown feed',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             InvalidMutedTermException::class => new MessageProblem(

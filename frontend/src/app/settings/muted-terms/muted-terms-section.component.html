@@ -36,6 +36,23 @@
           {{ 'settings.mutedTerms.add' | transloco }}
         </app-button>
       </div>
+      <p class="add-feeds" data-testid="muted-terms-form-feeds">
+        @let formText = feedLines.format(formFeeds());
+        @let formShortText = feedLines.formatShort(formFeeds());
+        <span id="muted-terms-form-feeds-label">{{
+          'settings.mutedTerms.appliesTo' | transloco
+        }}</span>&ngsp;<button
+          type="button"
+          class="quiet-link feeds"
+          id="muted-terms-form-feeds-button"
+          aria-labelledby="muted-terms-form-feeds-label muted-terms-form-feeds-button"
+          [attr.aria-label]="formText"
+          [attr.title]="formShortText === formText ? null : formText"
+          (click)="chooseFormFeeds()"
+        >
+          {{ formShortText }}
+        </button>
+      </p>
       @if (kind() !== 'account') {
         <p class="add-hint">{{ 'settings.mutedTerms.wildcardHint' | transloco }}</p>
       }
@@ -89,19 +106,44 @@
     @for (term of visibleTerms(); track term.id) {
       <app-settings-row data-testid="muted-term-row" [title]="term.term">
         <span rowDescription>
-          @if (term.backfilling) {
-            {{ 'settings.mutedTerms.matching' | transloco }}
-            <app-pending-dots class="matching-dots" data-testid="muted-term-matching" />
-          } @else if (term.mutedCount > 0) {
-            <a
-              class="quiet-link"
-              data-testid="muted-term-hidden"
-              [routerLink]="['/settings/muted-terms/hidden', term.id]"
-              [queryParams]="kindLinks[kind()]"
-              >{{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}</a
+          @let feedless = hasNoFeedLeft(term);
+          @let named = feedLines.canName(term);
+          @if (named) {
+            @let feedsText = feedLines.format(term);
+            @let feedsShortText = feedLines.formatShort(term);
+            <button
+              type="button"
+              class="quiet-link feeds"
+              data-testid="muted-term-feeds"
+              [class.gone]="feedless"
+              [attr.aria-label]="
+                'settings.mutedTerms.feeds.change'
+                  | transloco: { term: term.term, feeds: feedsText }
+              "
+              [attr.title]="feedsShortText === feedsText ? null : feedsText"
+              (click)="changeFeeds(term)"
             >
-          } @else {
-            {{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}
+              {{ feedsShortText }}
+            </button>
+            @if (!feedless) {
+              <span aria-hidden="true"> · </span>
+            }
+          }
+          @if (!named || !feedless) {
+            @if (term.backfilling) {
+              {{ 'settings.mutedTerms.matching' | transloco }}
+              <app-pending-dots class="matching-dots" data-testid="muted-term-matching" />
+            } @else if (term.mutedCount > 0) {
+              <a
+                class="quiet-link"
+                data-testid="muted-term-hidden"
+                [routerLink]="['/settings/muted-terms/hidden', term.id]"
+                [queryParams]="kindLinks[kind()]"
+                >{{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}</a
+              >
+            } @else {
+              {{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}
+            }
           }
         </span>
         <app-button

@@ -21,6 +21,7 @@ use App\Service\Library\Mute\Support\MutedTermText;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
+use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
 use App\Service\Operations\Backup\Support\LineField;
@@ -72,10 +73,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
         ], ...array_map(
             fn (InclusionSurface $surface): array => SocialNetwork::toValues($data->networks->excludedFrom($surface)),
             self::EXCLUDED_NETWORKS_KEYS,
-        ), 'mutedTerms' => array_map(
-            static fn (MutedTermDefinitionModel $term): array => ['kind' => $term->kind->value, 'term' => $term->term],
-            $data->mutedTerms,
-        )];
+        ), 'mutedTerms' => array_map(self::buildMutedTermFields(...), $data->mutedTerms)];
     }
 
     /**
@@ -133,6 +131,14 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     public function getSupportedTypes(?string $format): array
     {
         return [AccountLine::class => true];
+    }
+
+    /** @return array{kind: string, term: string, feeds?: list<string>} */
+    private static function buildMutedTermFields(MutedTermLineModel $term): array
+    {
+        $fields = ['kind' => $term->definition->kind->value, 'term' => $term->definition->term];
+
+        return null === $term->feedUrls ? $fields : [...$fields, 'feeds' => $term->feedUrls];
     }
 
     /**
@@ -207,29 +213,56 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     /**
      * @param array<string, mixed> $line
      *
-     * @return list<MutedTermDefinitionModel>
+     * @return list<MutedTermLineModel>
      */
     private static function parseMutedTerms(array $line): array
     {
         $items = $line['mutedTerms'] ?? [];
         $terms = [];
         foreach (\is_array($items) ? $items : [] as $item) {
-            $definition = self::parseMutedTerm($item);
-            if (null === $definition) {
+            $term = \is_array($item) ? self::parseMutedTerm($item) : null;
+            if (null === $term) {
                 continue;
             }
-            $normalized = self::parseNormalizedTerm($definition);
+            $normalized = self::parseNormalizedTerm($term->definition);
             if (null !== $normalized) {
-                $terms[$definition->kind->value . ' ' . $normalized] ??= $definition;
+                $terms[$term->definition->kind->value . ' ' . $normalized] ??= $term;
             }
         }
 
         return \array_slice(array_values($terms), 0, MutedTermEditor::TERMS_PER_USER);
     }
 
-    private static function parseMutedTerm(mixed $item): ?MutedTermDefinitionModel
+    /** @param array<mixed> $item */
+    private static function parseMutedTerm(array $item): ?MutedTermLineModel
     {
-        if (!\is_array($item) || !\is_string($item['kind'] ?? null) || !\is_string($item['term'] ?? null)) {
+        $definition = self::parseDefinition($item);
+        if (null === $definition) {
+            return null;
+        }
+        if (!\array_key_exists('feeds', $item)) {
+            return new MutedTermLineModel($definition, null);
+        }
+        $feedUrls = self::parseFeedUrls($item['feeds']);
+
+        return null === $feedUrls ? null : new MutedTermLineModel($definition, $feedUrls);
+    }
+
+    /** @return list<string>|null */
+    private static function parseFeedUrls(mixed $feeds): ?array
+    {
+        if (!\is_array($feeds) || !array_is_list($feeds)) {
+            return null;
+        }
+        $feedUrls = array_values(array_filter($feeds, \is_string(...)));
+
+        return \count($feedUrls) === \count($feeds) ? $feedUrls : null;
+    }
+
+    /** @param array<mixed> $item */
+    private static function parseDefinition(array $item): ?MutedTermDefinitionModel
+    {
+        if (!\is_string($item['kind'] ?? null) || !\is_string($item['term'] ?? null)) {
             return null;
         }
         $kind = MutedTermKind::tryFrom($item['kind']);

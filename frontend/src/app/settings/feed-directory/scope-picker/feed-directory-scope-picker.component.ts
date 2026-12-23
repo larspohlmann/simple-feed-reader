@@ -11,21 +11,19 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonComponent } from '../../../shared/button/button.component';
+import { Checklist } from '../../../shared/checklist/checklist';
+import { ChecklistComponent } from '../../../shared/checklist/checklist.component';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
-import { IconComponent } from '../../../shared/icon/icon.component';
-import { inputValue } from '../../../shared/input-value';
 import { FeedDirectoryApi } from '../feed-directory-api';
 import { FeedDirectoryNames } from '../feed-directory-names';
 import { FeedDirectoryScopeService } from '../feed-directory-scope.service';
 import { FeedDirectoryScope } from '../../../core/preferences/feed-directory-scope';
 import { FeedDirectoryIndex } from '../feed-directory.models';
-import { ScopeChecklist } from './scope-checklist';
-import { ScopeOption, countryOptions, languageOptions } from './scope-options';
-import { PillDirective } from '../../../shared/pill/pill.directive';
+import { ScopeOption, countryOptions, languageOptions, unlistedOption } from './scope-options';
 
 @Component({
   selector: 'app-feed-directory-scope-picker',
-  imports: [ButtonComponent, ErrorBannerComponent, IconComponent, PillDirective, TranslocoPipe],
+  imports: [ButtonComponent, ChecklistComponent, ErrorBannerComponent, TranslocoPipe],
   templateUrl: './feed-directory-scope-picker.component.html',
   styleUrl: './feed-directory-scope-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,30 +40,34 @@ export class FeedDirectoryScopePickerComponent {
   private readonly index = signal<FeedDirectoryIndex | null>(null);
   protected readonly loadFailed = signal(false);
 
-  protected readonly countries = new ScopeChecklist(
+  protected readonly countries = new Checklist(
+    computed(() => this.optionsFrom(countryOptions)),
+    () => this.initial().countries,
+    unlistedOption,
+  );
+  protected readonly languages = new Checklist(
+    computed(() => this.optionsFrom(languageOptions)),
+    () => this.initial().languages,
+    unlistedOption,
+  );
+  protected readonly boxes = [
     {
       id: 'countries',
       heading: 'settings.feedDirectory.scope.countries',
       filter: 'settings.feedDirectory.scope.filterCountries',
+      list: this.countries,
     },
-    computed(() => this.optionsFrom(countryOptions)),
-    () => this.initial().countries,
-  );
-  protected readonly languages = new ScopeChecklist(
     {
       id: 'languages',
       heading: 'settings.feedDirectory.scope.languages',
       filter: 'settings.feedDirectory.scope.filterLanguages',
+      list: this.languages,
     },
-    computed(() => this.optionsFrom(languageOptions)),
-    () => this.initial().languages,
-  );
-  protected readonly checklists = [this.countries, this.languages];
+  ];
 
   protected readonly canSave = computed(() => this.countries.hasPick() && this.languages.hasPick());
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
-  protected readonly inputValue = inputValue;
 
   constructor() {
     this.loadIndex();
@@ -87,8 +89,8 @@ export class FeedDirectoryScopePickerComponent {
 
   protected save(): void {
     const scope: FeedDirectoryScope = {
-      countries: this.countries.codes(),
-      languages: this.languages.codes(),
+      countries: this.countries.keys(),
+      languages: this.languages.keys(),
     };
     this.saving.set(true);
     this.saveFailed.set(false);

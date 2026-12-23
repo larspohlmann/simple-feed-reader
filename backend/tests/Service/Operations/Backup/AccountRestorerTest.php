@@ -19,13 +19,16 @@ use App\Entity\ReadingSettings;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\SharingSettings;
+use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
 use App\Enum\MutedTermKind;
+use App\Enum\SocialFeedKind;
 use App\Enum\SocialNetwork;
+use App\Enum\SourceFormat;
 use App\Enum\SubscriptionSet;
 use App\Exception\ValidationException;
 use App\Repository\EntryLabelRepository;
@@ -42,10 +45,14 @@ use App\Service\Operations\Backup\Exception\BackupDoesNotFitException;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BackupFieldDeclarations;
+use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\ExportedFoundation;
 use App\Tests\Support\FullyPopulatedAccount;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\ReloadsEntities;
+use App\Tests\Support\SocialAccounts;
+use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\UserFactory;
@@ -763,6 +770,114 @@ final class AccountRestorerTest extends DbTestCase
             . 'WHERE muted.user_id = ? AND entry.title = ?',
             [$user->requireId(), 'Golem (g+) on the front page'],
         ));
+    }
+
+    public function testARestrictedTermRoundTripsOntoItsFeed(): void
+    {
+        $user = $this->userFactory->create('restricted-round-trip@example.com');
+        $other = $this->persistFeed(self::ONE_URL);
+        $chosen = $this->persistFeed(self::TWO_URL);
+        $this->entityManager->persist(new Subscription($user, $other, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $this->entityManager->persist(new Subscription($user, $chosen, new \DateTimeImmutable('2026-11-02 08:00:00')));
+        $this->persistEntry($other, 'Golem (g+) in the other feed');
+        $this->persistEntry($chosen, 'Golem (g+) in the chosen feed');
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $chosen);
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restoreFrom($user, $foundation, $entryParts);
+
+        $term = $this->theOnlyMutedTermOf($user);
+        self::assertFalse($term->isForAllFeeds());
+        self::assertSame([self::TWO_URL], self::chosenFeedUrls($term));
+        self::assertSame(
+            ['Golem (g+) in the chosen feed'],
+            $this->entityManager->getConnection()->fetchFirstColumn(
+                'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id'
+                . ' WHERE muted.user_id = ?',
+                [$user->requireId()],
+            ),
+        );
+    }
+
+    public function testATermOnAnAuthorFeedRoundTripsOntoThatFeed(): void
+    {
+        $user = $this->userFactory->create('author-round-trip@example.com');
+        $author = new NetworkFeedSubscriptions($this->entityManager)
+            ->subscribe($user, 'social:bluesky:4:author:' . BlueskyProfiles::RUSTY, SourceFormat::BLUESKY_API)
+            ->getFeed();
+        $account = SocialFeeds::persistedAccount($this->entityManager, SocialAccounts::blueskyOf($user));
+        $this->entityManager->persist(
+            new SocialFeed($account, $author, SocialFeedKind::Author, BlueskyProfiles::RUSTY),
+        );
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $author);
+        $foundation = $this->backupOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restoreFrom($user, $foundation, []);
+
+        $term = $this->theOnlyMutedTermOf($user);
+        self::assertFalse($term->isForAllFeeds());
+        self::assertSame(
+            ['https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss'],
+            self::chosenFeedUrls($term),
+        );
+    }
+
+    public function testAFeedTheRestoreDoesNotBringBackIsLeftOut(): void
+    {
+        $user = $this->emptyAccount();
+
+        $this->restoreFrom(
+            $user,
+            $this->foundationWithTermOn(['https://gone.example/feed.xml', self::FOUNDATION_FEED_URL]),
+            [],
+        );
+
+        $term = $this->theOnlyMutedTermOf($user);
+        self::assertFalse($term->isForAllFeeds());
+        self::assertSame([self::FOUNDATION_FEED_URL], self::chosenFeedUrls($term));
+    }
+
+    public function testATermWhoseFeedsAreAllMissingRestoresWithNoFeedLeft(): void
+    {
+        $user = $this->emptyAccount();
+
+        $this->restoreFrom($user, $this->foundationWithTermOn(['https://gone.example/feed.xml']), []);
+
+        $term = $this->theOnlyMutedTermOf($user);
+        self::assertFalse($term->isForAllFeeds());
+        self::assertSame([], $term->getSubscriptions());
+    }
+
+    /** @param list<string> $feedUrls */
+    private function foundationWithTermOn(array $feedUrls): string
+    {
+        return $this->withLinesEdited(
+            $this->foundationGzip(),
+            static fn (array $line): array => 'account' === $line['kind']
+                ? [...$line, 'mutedTerms' => [['kind' => 'words', 'term' => '(g+)', 'feeds' => $feedUrls]]]
+                : $line,
+        );
+    }
+
+    private function theOnlyMutedTermOf(User $user): MutedTerm
+    {
+        $this->entityManager->clear();
+        $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
+        self::assertCount(1, $terms);
+
+        return $terms[0];
+    }
+
+    /** @return list<string> */
+    private static function chosenFeedUrls(MutedTerm $term): array
+    {
+        return array_map(
+            static fn (Subscription $subscription): string => $subscription->getFeed()->getUrl(),
+            $term->getSubscriptions(),
+        );
     }
 
     public function testATitleTermRoundTripsAndRematchesOnlyTheWholeTitle(): void

@@ -99,12 +99,15 @@ final readonly class FullyPopulatedAccount
         $this->entityManager->persist(
             new NetworkExclusion($user, SocialNetwork::Lemmy, InclusionSurface::YourStream),
         );
-        $this->entityManager->persist($this->mutedTermFor($user, MutedTermKind::Words, '(g+)'));
         $this->entityManager->persist($this->mutedTermFor($user, MutedTermKind::Account, '@name@mastodon.example'));
 
         $feed = $this->feedFor($email);
         $this->entityManager->persist($feed);
-        $this->entityManager->persist($this->subscriptionFor($user, $feed, $tag));
+        $subscription = $this->subscriptionFor($user, $feed, $tag);
+        $this->entityManager->persist($subscription);
+        $restrictedTerm = $this->mutedTermFor($user, MutedTermKind::Words, '(g+)');
+        $restrictedTerm->restrictToSubscriptions([$subscription]);
+        $this->entityManager->persist($restrictedTerm);
 
         $entry = $this->entryFor($feed);
         $this->entityManager->persist($entry);

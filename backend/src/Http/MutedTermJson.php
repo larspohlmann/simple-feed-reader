@@ -6,11 +6,15 @@ namespace App\Http;
 
 use App\Entity\MutedTerm;
 
+/**
+ * @phpstan-type MutedTermRow array{
+ *     id: int, kind: string, term: string, mutedCount: int, backfilling: bool,
+ *     allFeeds: bool, subscriptionIds: list<int>
+ * }
+ */
 final class MutedTermJson
 {
-    /**
-     * @return array{id: int, kind: string, term: string, mutedCount: int, backfilling: bool}
-     */
+    /** @return MutedTermRow */
     public static function one(MutedTerm $term, int $mutedCount): array
     {
         return [
@@ -19,6 +23,8 @@ final class MutedTermJson
             'term' => $term->getTerm(),
             'mutedCount' => $mutedCount,
             'backfilling' => $term->isBackfilling(),
+            'allFeeds' => $term->isForAllFeeds(),
+            'subscriptionIds' => self::collectSubscriptionIds($term),
         ];
     }
 
@@ -26,7 +32,7 @@ final class MutedTermJson
      * @param list<MutedTerm> $terms
      * @param array<int, int> $mutedCounts
      *
-     * @return array{terms: list<array{id: int, kind: string, term: string, mutedCount: int, backfilling: bool}>}
+     * @return array{terms: list<MutedTermRow>}
      */
     public static function list(array $terms, array $mutedCounts): array
     {
@@ -36,5 +42,14 @@ final class MutedTermJson
                 $terms,
             ),
         ];
+    }
+
+    /** @return list<int> */
+    private static function collectSubscriptionIds(MutedTerm $term): array
+    {
+        $subscriptionIds = $term->getSubscriptionIds();
+        sort($subscriptionIds);
+
+        return $subscriptionIds;
     }
 }

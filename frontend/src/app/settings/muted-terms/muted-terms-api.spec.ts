@@ -29,11 +29,24 @@ describe('MutedTermsApi', () => {
     request.flush({ terms: [] });
   });
 
-  it('posts the kind and the term as typed', () => {
-    api.add('words', '(g+)').subscribe();
+  it('posts the kind, the term as typed and its feeds', () => {
+    api.add('words', '(g+)', { allFeeds: false, subscriptionIds: [4] }).subscribe();
     const request = http.expectOne('/api/me/muted-terms');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ kind: 'words', term: '(g+)' });
+    expect(request.request.body).toEqual({
+      kind: 'words',
+      term: '(g+)',
+      allFeeds: false,
+      subscriptionIds: [4],
+    });
+    request.flush({ term: {} });
+  });
+
+  it("patches one term's feeds by id", () => {
+    api.changeFeeds(7, { allFeeds: false, subscriptionIds: [4] }).subscribe();
+    const request = http.expectOne('/api/me/muted-terms/7');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ allFeeds: false, subscriptionIds: [4] });
     request.flush({ term: {} });
   });
 

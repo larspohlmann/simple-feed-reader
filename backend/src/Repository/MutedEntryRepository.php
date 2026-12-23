@@ -22,6 +22,8 @@ final class MutedEntryRepository extends ServiceEntityRepository
 {
     private const int INSERT_CHUNK_SIZE = 500;
 
+    private const int ID_CHUNK_SIZE = 500;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, MutedEntry::class);
@@ -64,6 +66,49 @@ final class MutedEntryRepository extends ServiceEntityRepository
         )
             ->setParameter('entryIds', $entryIds)
             ->execute();
+    }
+
+    /** @param list<int> $feedIds */
+    public function deleteForUserInFeeds(int $userId, array $feedIds): void
+    {
+        if ($feedIds === []) {
+            return;
+        }
+
+        $this->getEntityManager()->createQuery(sprintf(
+            'DELETE FROM %s mutedEntry WHERE IDENTITY(mutedEntry.user) = :user AND mutedEntry.entry IN'
+            . ' (SELECT entry.id FROM %s entry WHERE entry.feed IN (:feedIds))',
+            MutedEntry::class,
+            Entry::class,
+        ))
+            ->setParameter('user', $userId)
+            ->setParameter('feedIds', $feedIds)
+            ->execute();
+    }
+
+    /**
+     * @param list<int> $feedIds the feeds the term keeps; with none, every row of the term goes
+     *
+     * @return list<int> the entries it brought back
+     */
+    public function deleteForTermOutsideFeeds(int $termId, array $feedIds): array
+    {
+        // NOT EXISTS, since an empty list expands to NULL and "feed NOT IN (NULL)" would keep every row.
+        /** @var list<int|string> $rows */
+        $rows = $this->getEntityManager()->createQuery(sprintf(
+            'SELECT IDENTITY(mutedEntry.entry) AS entryId FROM %s mutedEntry'
+            . ' WHERE IDENTITY(mutedEntry.mutedTerm) = :term AND NOT EXISTS'
+            . ' (SELECT 1 FROM %s entry WHERE entry = mutedEntry.entry AND entry.feed IN (:feedIds)) ORDER BY entryId',
+            MutedEntry::class,
+            Entry::class,
+        ))
+            ->setParameter('term', $termId)
+            ->setParameter('feedIds', $feedIds)
+            ->getSingleColumnResult();
+        $entryIds = array_map(intval(...), $rows);
+        $this->deleteForTermAndEntries($termId, $entryIds);
+
+        return $entryIds;
     }
 
     /** @return list<int> */
@@ -161,6 +206,19 @@ final class MutedEntryRepository extends ServiceEntityRepository
         }
 
         return $counts;
+    }
+
+    /** @param list<int> $entryIds */
+    private function deleteForTermAndEntries(int $termId, array $entryIds): void
+    {
+        $delete = $this->getEntityManager()->createQuery(sprintf(
+            'DELETE FROM %s mutedEntry WHERE IDENTITY(mutedEntry.mutedTerm) = :term'
+            . ' AND IDENTITY(mutedEntry.entry) IN (:entryIds)',
+            MutedEntry::class,
+        ))->setParameter('term', $termId);
+        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
+            $delete->setParameter('entryIds', $chunk)->execute();
+        }
     }
 
     private function hasMutedEntryAmong(int $userId, string $entryCondition, int $target): bool

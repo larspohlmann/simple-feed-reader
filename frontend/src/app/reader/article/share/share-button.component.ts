@@ -17,6 +17,7 @@ import {
   ActionSheetItem,
 } from '../../../shared/action-sheet/action-sheet.component';
 import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
+import { clippedAtWord } from '../../../shared/clipped-at-word';
 import { IconComponent, IconSize } from '../../../shared/icon/icon.component';
 import { IconButtonDirective } from '../../../shared/icon-button/icon-button.directive';
 import { KeepSelectionDirective } from '../../../shared/keep-selection/keep-selection.directive';
@@ -37,7 +38,6 @@ import {
   ShareContent,
   SharedPage,
   clipboardText,
-  clippedAtWord,
   linkContent,
   pageAtQuote,
   quoteContent,

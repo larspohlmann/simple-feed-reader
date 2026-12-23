@@ -1,10 +1,14 @@
+import { ChecklistOption } from '../../../shared/checklist/checklist';
 import { FeedDirectoryNames } from '../feed-directory-names';
 import { FeedDirectoryIndex } from '../feed-directory.models';
 
-export interface ScopeOption {
-  readonly code: string;
-  readonly name: string;
+export interface ScopeOption extends ChecklistOption<string> {
   readonly sites: number;
+}
+
+/** A saved pick the index no longer lists stays a chip, under its code. */
+export function unlistedOption(key: string): ScopeOption {
+  return { key, name: key, sites: 0 };
 }
 
 export function countryOptions(
@@ -12,7 +16,7 @@ export function countryOptions(
   names: FeedDirectoryNames,
 ): ScopeOption[] {
   const options = index.countries.map((country) => ({
-    code: country.code,
+    key: country.code,
     name: names.country(country.code),
     sites: country.sites,
   }));
@@ -25,7 +29,7 @@ export function languageOptions(
   names: FeedDirectoryNames,
 ): ScopeOption[] {
   const options = Object.entries(index.languages).map(([code, sites]) => ({
-    code,
+    key: code,
     name: names.language(code),
     sites,
   }));

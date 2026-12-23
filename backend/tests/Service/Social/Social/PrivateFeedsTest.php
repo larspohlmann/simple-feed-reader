@@ -7,12 +7,14 @@ namespace App\Tests\Service\Social\Social;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\KnownSocialCollection;
+use App\Entity\MutedTerm;
 use App\Entity\SocialAccount;
 use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
 use App\Repository\KnownSocialCollectionRepository;
@@ -347,6 +349,49 @@ final class PrivateFeedsTest extends DbTestCase
         self::assertFalse($reloaded->isIncludedIn(InclusionSurface::ForYou));
         $tagNames = array_map(static fn (Tag $each): string => $each->getName(), $reloaded->getTags()->toArray());
         self::assertSame(['People'], $tagNames);
+    }
+
+    public function testAnAuthorFeedInPlaceOfAnotherSubscriptionKeepsItsMutedTerms(): void
+    {
+        $account = $this->stored(SocialAccounts::blueskyOf($this->user));
+        $subscriptions = new ProfileFeedSubscriptions($this->entityManager);
+        $rssUrl = 'https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss';
+        $previous = $subscriptions->subscribe($this->user, $rssUrl);
+        $other = $subscriptions->subscribe($this->user, 'https://example.test/other.xml');
+        $onPrevious = $this->mutedTerm('previous');
+        $onPrevious->restrictToSubscriptions([$previous]);
+        $onOther = $this->mutedTerm('other');
+        $onOther->restrictToSubscriptions([$other]);
+        $onAll = $this->mutedTerm('all');
+        $this->entityManager->flush();
+
+        $subscription = $this->privateFeeds()->subscribeKeepingSettings($account, self::rusty(), $previous);
+
+        $this->entityManager->clear();
+        self::assertSame(
+            [$previous->requireId(), $subscription->requireId()],
+            $this->chosenSubscriptionIds($onPrevious),
+        );
+        self::assertSame([$other->requireId()], $this->chosenSubscriptionIds($onOther));
+        self::assertSame([], $this->chosenSubscriptionIds($onAll));
+        self::assertTrue($this->entityManager->find(MutedTerm::class, $onAll->requireId())?->isForAllFeeds());
+    }
+
+    private function mutedTerm(string $word): MutedTerm
+    {
+        $term = new MutedTerm($this->user, MutedTermKind::Words, $word, $word, $this->clock->now());
+        $this->entityManager->persist($term);
+
+        return $term;
+    }
+
+    /** @return list<int> */
+    private function chosenSubscriptionIds(MutedTerm $term): array
+    {
+        $reloaded = $this->entityManager->find(MutedTerm::class, $term->requireId());
+        self::assertNotNull($reloaded);
+
+        return array_map(static fn (Subscription $each): int => $each->requireId(), $reloaded->getSubscriptions());
     }
 
     private function privateFeeds(): PrivateFeeds
