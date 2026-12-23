@@ -1,7 +1,9 @@
+import { PillTone } from '../../shared/pill/pill.directive';
+import { DebugLogRunStatus } from '../settings.models';
 import { pickRunStatusTone } from './run-status-tone';
 
 describe('pickRunStatusTone', () => {
-  it.each([
+  it.each<[DebugLogRunStatus, PillTone]>([
     ['completed', 'success'],
     ['failed', 'danger'],
     ['cancelled', 'danger'],
