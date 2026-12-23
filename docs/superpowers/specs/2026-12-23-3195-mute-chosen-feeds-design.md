@@ -60,6 +60,10 @@ copy that matched.
   delete, `subscription_id` indexed), holds the chosen feeds. It is only read when `all_feeds` is false.
 - The link points to the **subscription**, not the feed. Unsubscribing removes it on every path, the hourly sync of
   private lists included, with no cleanup code. A feed that changes its address keeps it.
+- **When the app itself replaces a subscription, the term follows.** `HiddenProfileMove` swaps a refused Bluesky RSS feed
+  for an author feed of the same person, and `PrivateFeeds::subscribeKeepingSettings` carries title, tags and switches
+  over. The chosen-feed links are copied there too, in the same transaction and before the new feed's first fetch.
+  Otherwise the mute would stop without the user having done anything.
 - `all_feeds = false` without a link is a valid state: the term with no feed left.
 - The unique key (user, kind, normalised term) stays.
 - One migration for MySQL and SQLite. Adding a column with a default needs no table rebuild on SQLite.
@@ -72,8 +76,10 @@ so arrival, backfill, re-match and the walk on subscribing all pass through the 
 
 1. **Arrival** (`matchArrived`, `rematch`). The chosen feeds of all terms loaded for a batch come in one query, never one
    per term or post.
-2. **Backfill** (`MutedTermBackfill::sweep`). `findCandidates` narrows a restricted term to its feeds in SQL. Each slice
-   already re-reads the term, so a change of feeds during a backfill takes effect with the next slice.
+2. **Backfill** (`MutedTermBackfill::sweep`). `findCandidates` narrows a restricted term to its feeds in SQL. **A slice that
+   began under the old choice must not count:** today `walkNextSlice()` loads the term, matches, then flushes its own mark,
+   which would overwrite the restart a change of feeds just made and skip the added feed's older posts for good. If the
+   feeds changed since the slice began, its rows and its mark are discarded and the slice runs again.
 3. **Subscribing** (`matchFeedsForUser`). Unsubscribing leaves the user's `muted_entry` rows behind while someone else
    follows the feed; the subscription join hides them today. With a restricted term those rows would mute the feed's old
    posts again after subscribing again. So the walk first deletes the user's rows for these feeds, then matches.
@@ -83,8 +89,9 @@ so arrival, backfill, re-match and the walk on subscribing all pass through the 
    - **Feeds added** (also: from some feeds to all). Restart the backfill up to the newest entry id, as `add()` does.
    - Both can happen in one change. An unchanged selection does neither.
 
-The attribution rule stays: a post muted by several terms names the one with the lowest id, among the terms that apply to
-its feed.
+Which term a post names: arrival and re-match pick the lowest id among the terms that apply to its feed, as today. A
+backfill never takes over a post another term already mutes (`insertMissing` keeps the stored row), so an older term that
+gains a feed counts only the posts nobody muted there before. The same posts are hidden either way.
 
 `Library/Subscription` already depends on `Library/Mute`, so `Mute` cannot use `OwnedSubscriptions`
 (`ServiceModuleCycleRule`). It resolves the ids through `SubscriptionRepository::findAllByIdsForUser` and throws the
@@ -144,8 +151,12 @@ in en, de, fr and es; the section's caption mentions that a term can apply to ch
 - An entry of `mutedTerms` gains `feeds`, the addresses of the chosen feeds. It is left out for a term that covers all
   feeds, and is an empty list for one with no feed left. A file without it restores the term for all feeds, so older
   backups read as before.
+- The address is the one the feed's own line carries (`ExportedFeeds`), not the raw `feed.url`: an author feed is exported
+  under its public RSS address. Private timelines, lists and custom feeds are never in a backup (`PrivateFeedRefusal`), so
+  they are left out here too. A term that names only such feeds is written with an empty list, never without `feeds`.
 - The `account` line comes before the subscriptions, so the restore holds the addresses and links the feeds once the
-  subscriptions exist, before any restored post is matched.
+  subscriptions exist, in the same flush as the terms. A later flush would let the worker run the term without its feeds
+  and mark it finished.
 - An address without a restored subscription is dropped. If none is left, the term is restored with no feed left. A `feeds`
   value that is not a list of strings drops the term, like any other entry the app could not have saved.
 - The backup version stays 3: raising it would make the app refuse every existing file. An older app therefore ignores
@@ -168,10 +179,12 @@ for one dialog.
 - **Changing feeds:** a dropped feed's posts return; one that another term also mutes stays hidden under that term; an
   added feed backfills; an unchanged selection starts nothing; all → some and some → all.
 - **Unsubscribe and subscribe again**, with a second user keeping the feed alive: the old posts are visible.
+- **A hidden Bluesky profile's move** keeps the term on the new feed.
+- **A change of feeds during a backfill slice:** the added feed's older posts are matched, the dropped feed's are not hidden.
 - **API:** both 422 cases, foreign and repeated ids, another user's term, a POST without the new fields, the list-cache
   effect.
-- **Backup:** round trip, no feed left, an address that is not restored, an old file; `BackupSchemaCoverageTest` declares
-  the new fields.
+- **Backup:** round trip, no feed left, an address that is not restored, an author feed, a term naming only private feeds,
+  an old file; `BackupSchemaCoverageTest` declares the new fields.
 - **Migration** on both databases, up and down, and `composer perf` for the changed candidate query.
 - **Frontend:** the five row states, the form's choice staying and resetting, Save off without a feed, only social feeds
   for Account, search by host. One Playwright case that stubs its own terms and feeds.
@@ -187,12 +200,17 @@ the #2649 design that this one supersedes its non-goal.
 - "None of its feeds are left" and the other new texts.
 - "Saved from …" feeds are not offered in the picker: their posts are kept, and a mute never hides those.
 - `allFeeds` as its own field instead of a null or empty list, in the database and the API.
-- **An accepted gap:** a post being matched at the very moment its feed is dropped can still be hidden by the old choice.
-  Choosing the feed again and dropping it clears that. Locking the term for it is not worth the code.
+- A term follows when the app replaces a subscription by itself; "subscribing again does not bring it back" is about the
+  user leaving a feed.
+- A backfill does not take over posts from a newer term, so hidden counts can differ from "lowest id wins".
+- **An accepted gap:** a post that arrives at the very moment its feed is dropped can still be hidden by the old choice.
+  Choosing the feed again and dropping it clears that. Locking the term on every arrival is not worth the code.
 
 ## Left to the builder
 
 - Class, method and column names; whether the link is a many-to-many or an entity of its own.
+- How a backfill slice notices that the feeds changed: a condition on the update, a row lock, or Doctrine's version column.
+- Where the copy of the links on a replaced subscription lives, without a module cycle (`ServiceModuleCycleRule`).
 - Whether the picker reuses the feed directory's `ScopeChecklist` (filter, picks and chips, today typed to countries and
   languages) by lifting it to `shared/`. Reuse is preferred to a second copy.
 - The chips: the shared pill of #2877 if it has landed by then, otherwise the look of the tag picker's chips.
