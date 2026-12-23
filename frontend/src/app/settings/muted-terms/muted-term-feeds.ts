@@ -2,6 +2,7 @@ import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
 import { SubscriptionDto } from '../../reader/models';
 import { isSavedFeed, isSocialFeed, networkOf } from '../../reader/state/social-sections';
 import { ChecklistOption } from '../../shared/checklist/checklist';
+import { clippedAtWord } from '../../shared/clipped-at-word';
 import { hostLabelOf } from '../../shared/url-host';
 import { MutedTermKind } from './muted-term';
 
@@ -21,6 +22,7 @@ export interface FeedOption extends ChecklistOption<number> {
 }
 
 const NAMED_FEEDS = 2;
+const SHORT_NAME_MAX = 28;
 
 export function buildNameCollator(lang: string): Intl.Collator {
   return new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
@@ -52,6 +54,11 @@ export function offeredFeeds(
     )
     .map(feedOption)
     .sort((left, right) => collator.compare(left.name, right.name));
+}
+
+export function shortFeedName(title: string): string {
+  const danglingDash = /\s+[^\p{L}\p{N}]+…$/u;
+  return clippedAtWord(title, SHORT_NAME_MAX).replace(danglingDash, '…');
 }
 
 /** The first chosen feeds by name, and how many the names leave out. */

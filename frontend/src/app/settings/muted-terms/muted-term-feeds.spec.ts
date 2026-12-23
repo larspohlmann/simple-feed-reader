@@ -1,6 +1,6 @@
 import { makeNetworkSavedFeed, makeSubscription } from '../../reader/testing/subscription.factory';
 import { SubscriptionDto } from '../../reader/models';
-import { ALL_FEEDS, feedOption, namedFeeds, offeredFeeds } from './muted-term-feeds';
+import { ALL_FEEDS, feedOption, namedFeeds, offeredFeeds, shortFeedName } from './muted-term-feeds';
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
@@ -71,6 +71,20 @@ describe('offeredFeeds', () => {
       'politico.eu',
       'politico.com',
     ]);
+  });
+});
+
+describe('shortFeedName', () => {
+  it.each([
+    ['Golem.de', 'Golem.de'],
+    [
+      'DER SPIEGEL – Schlagzeilen und ausführliche Nachrichten aus aller Welt',
+      'DER SPIEGEL – Schlagzeilen…',
+    ],
+    ['Frankfurter Allgemeine – Nachrichten', 'Frankfurter Allgemeine…'],
+    ['Donaudampfschifffahrtsgesellschaft', 'Donaudampfschifffahrtsgesel…'],
+  ])('shows %s as %s', (title, short) => {
+    expect(shortFeedName(title)).toBe(short);
   });
 });
 

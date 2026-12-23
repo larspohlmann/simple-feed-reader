@@ -196,7 +196,7 @@ the #2649 design that this one supersedes its non-goal.
 
 ## Claude's calls (overrule in review)
 
-- Two feed names, then "+N".
+- Two feed names, each cut at a word after at most 28 characters, then "+N"; the full names are in the tooltip and the label.
 - "None of its feeds are left" and the other new texts.
 - "Saved from …" feeds are not offered in the picker: their posts are kept, and a mute never hides those.
 - `allFeeds` as its own field instead of a null or empty list, in the database and the API.

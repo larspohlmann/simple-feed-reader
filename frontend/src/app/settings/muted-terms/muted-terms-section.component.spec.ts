@@ -828,6 +828,23 @@ describe('MutedTermsSectionComponent', () => {
       );
     });
 
+    it('shortens a long feed name, and keeps the full one for the tooltip and the label', async () => {
+      const title = 'DER SPIEGEL – Schlagzeilen und ausführliche Nachrichten';
+      subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title })]);
+      await mount([aTerm({ id: 1, mutedCount: 12, ...only(99, 2) }), aTerm({ id: 2, ...only(2) })]);
+      chooseForForm(only(99));
+
+      expect(lineOf(rows()[0])).toBe('DER SPIEGEL – Schlagzeilen…, Golem · 12 hidden');
+      expect(feedsButton(rows()[0])!.title).toBe(`${title}, Golem`);
+      expect(feedsButton(rows()[0])!.getAttribute('aria-label')).toBe(
+        `Change the feeds of “crypto”: ${title}, Golem`,
+      );
+      expect(feedsButton(rows()[1])!.hasAttribute('title')).toBe(false);
+      expect(formLine()).toBe('Applies to: DER SPIEGEL – Schlagzeilen…');
+      expect(formButton().title).toBe(title);
+      expect(formButton().getAttribute('aria-label')).toBe(title);
+    });
+
     it("names the term and its feeds on the row's button", async () => {
       await mount([aTerm(only(1, 2))]);
 

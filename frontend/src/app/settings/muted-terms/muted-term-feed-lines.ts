@@ -8,6 +8,7 @@ import {
   hasKnownFeed,
   hasNoFeedLeft,
   namedFeeds,
+  shortFeedName,
 } from './muted-term-feeds';
 
 /** How the section names each term's feeds, from the subscriptions held. */
@@ -63,12 +64,20 @@ export class MutedTermFeedLines {
   }
 
   format(feeds: MutedTermFeeds): string {
+    return this.formatNamed(feeds, (title) => title);
+  }
+
+  formatShort(feeds: MutedTermFeeds): string {
+    return this.formatNamed(feeds, shortFeedName);
+  }
+
+  private formatNamed(feeds: MutedTermFeeds, nameFor: (title: string) => string): string {
     if (feeds.allFeeds) return this.i18n.translate('settings.mutedTerms.feeds.all');
     if (!hasKnownFeed(feeds, this.knownIds())) {
       return this.i18n.translate('settings.mutedTerms.feeds.gone');
     }
     const { names, more } = namedFeeds(feeds, this.sortedByTitle());
-    const joined = names.join(', ');
+    const joined = names.map(nameFor).join(', ');
     if (more === 0) return joined;
     return this.i18n.translate('settings.mutedTerms.feeds.more', { names: joined, count: more });
   }

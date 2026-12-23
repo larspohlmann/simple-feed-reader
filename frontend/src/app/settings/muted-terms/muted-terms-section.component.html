@@ -37,6 +37,8 @@
         </app-button>
       </div>
       <p class="add-feeds" data-testid="muted-terms-form-feeds">
+        @let formText = feedLines.format(formFeeds());
+        @let formShortText = feedLines.formatShort(formFeeds());
         <span id="muted-terms-form-feeds-label">{{
           'settings.mutedTerms.appliesTo' | transloco
         }}</span>&ngsp;<button
@@ -44,9 +46,11 @@
           class="quiet-link feeds"
           id="muted-terms-form-feeds-button"
           aria-labelledby="muted-terms-form-feeds-label muted-terms-form-feeds-button"
+          [attr.aria-label]="formText"
+          [attr.title]="formShortText === formText ? null : formText"
           (click)="chooseFormFeeds()"
         >
-          {{ feedLines.format(formFeeds()) }}
+          {{ formShortText }}
         </button>
       </p>
       @if (kind() !== 'account') {
@@ -106,6 +110,7 @@
           @let named = feedLines.canName(term);
           @if (named) {
             @let feedsText = feedLines.format(term);
+            @let feedsShortText = feedLines.formatShort(term);
             <button
               type="button"
               class="quiet-link feeds"
@@ -115,9 +120,10 @@
                 'settings.mutedTerms.feeds.change'
                   | transloco: { term: term.term, feeds: feedsText }
               "
+              [attr.title]="feedsShortText === feedsText ? null : feedsText"
               (click)="changeFeeds(term)"
             >
-              {{ feedsText }}
+              {{ feedsShortText }}
             </button>
             @if (!feedless) {
               <span aria-hidden="true"> · </span>
