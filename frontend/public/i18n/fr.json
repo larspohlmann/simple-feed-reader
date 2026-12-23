@@ -2024,6 +2024,8 @@
     "removeSavedSearchConfirmAction": "Supprimer",
     "removeSavedSearchConfirmMessage": "Elle sera retirée de vos recherches enregistrées.",
     "digest": {
+      "include": "Inclure dans le récapitulatif",
+      "included": "Dans le récapitulatif",
       "toggleAria": "Inclure « {{term}} » dans le récapitulatif par e-mail",
       "enableConfirm": "Inclure cette recherche dans le récapitulatif ?",
       "enableConfirmMessage": "Les nouveaux résultats pour « {{term}} » apparaîtront dans votre prochain récapitulatif par e-mail.",

@@ -14,6 +14,7 @@ import { RefreshService } from '../../state/refresh.service';
 import { RecommendationsService } from '../../state/recommendations.service';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { SidebarComponent } from './sidebar.component';
+import { SidebarFollowedStoriesComponent } from './sidebar-followed-stories.component';
 import {
   provideTrendingCountStub,
   stubTrendingCount,
@@ -2410,6 +2411,24 @@ describe('SidebarComponent', () => {
       const fixture = mount({ savedSearches: many, selection: savedSearch(999) });
       openSaved(fixture);
       expect(fixture.nativeElement.querySelectorAll('.savedsearch-item').length).toBe(6);
+    });
+  });
+
+  describe('followed stories in the digest (#3200)', () => {
+    const followedStoriesOf = (
+      fixture: ComponentFixture<SidebarComponent>,
+    ): SidebarFollowedStoriesComponent =>
+      fixture.debugElement.query(By.directive(SidebarFollowedStoriesComponent)).componentInstance;
+
+    it('tells the followed stories whether the digest is on', () => {
+      const fixture = mount({ savedSearches: [], mailEnabled: true });
+
+      expect(followedStoriesOf(fixture).digestOn()).toBe(true);
+
+      fixture.componentRef.setInput('digestEnabled', false);
+      fixture.detectChanges();
+
+      expect(followedStoriesOf(fixture).digestOn()).toBe(false);
     });
   });
 

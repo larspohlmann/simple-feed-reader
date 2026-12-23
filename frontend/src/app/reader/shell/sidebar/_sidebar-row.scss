@@ -221,6 +221,20 @@
     text-align: right;
   }
 
+  app-digest-marker {
+    flex: none;
+    display: inline-flex;
+    margin-left: auto;
+    color: var(--accent);
+  }
+
+  // The marker takes over the auto margin. The count keeps its width when empty or hidden (#3108), so the
+  // marker stays where it is.
+  app-digest-marker + .count {
+    min-width: 3ch;
+    margin-left: 0;
+  }
+
   .active .name,
   .folder-head.current .label {
     font-weight: 600;

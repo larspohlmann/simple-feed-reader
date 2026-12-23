@@ -2024,6 +2024,8 @@
     "removeSavedSearchConfirmAction": "Quitar",
     "removeSavedSearchConfirmMessage": "Esto la quita de tus búsquedas guardadas.",
     "digest": {
+      "include": "Incluir en el resumen",
+      "included": "En el resumen",
       "toggleAria": "Incluir “{{term}}” en el resumen por correo",
       "enableConfirm": "¿Incluir esta búsqueda en el resumen?",
       "enableConfirmMessage": "Las nuevas coincidencias de “{{term}}” aparecerán en tu próximo resumen por correo.",

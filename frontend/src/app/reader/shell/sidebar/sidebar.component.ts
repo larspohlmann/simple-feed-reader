@@ -134,10 +134,8 @@ export class SidebarComponent {
    *  in, so the envelope button would control nothing (#636). */
   readonly digestEnabled = input<boolean>(false);
 
-  /** The trailing envelope button shows only when mail can send AND the account
-   *  digest is on. The saved-search row styles itself around its presence,
-   *  restoring plain nav-row height/padding when absent (#636). */
-  protected readonly showDigestToggles = computed(() => this.mailEnabled() && this.digestEnabled());
+  /** Mail can send AND the account digest is on: the sidebar's digest controls show only then (#636). */
+  protected readonly digestOn = computed(() => this.mailEnabled() && this.digestEnabled());
   readonly selection = input.required<Selection>();
   protected readonly activeGroup = computed(() => selectedGroupOf(this.selection()));
   protected readonly searchTerm = computed(() => searchTermOf(this.selection()));

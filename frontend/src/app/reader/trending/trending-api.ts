@@ -65,6 +65,10 @@ export class TrendingApi {
     return this.http.delete<void>(this.followUrl(storyId));
   }
 
+  setStoryInDigest(storyId: number, includeInDigest: boolean): Observable<void> {
+    return this.http.patch<void>(this.followUrl(storyId), { includeInDigest });
+  }
+
   followed(): Observable<FollowedStoriesResponseDto> {
     return this.http.get<FollowedStoriesResponseDto>(`${this.base}/api/trending/followed`);
   }

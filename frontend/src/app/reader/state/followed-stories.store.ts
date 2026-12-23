@@ -31,6 +31,7 @@ export class FollowedStoriesStore {
   );
 
   private readonly answered = accountSignal(false);
+  readonly hasLoaded = computed(() => !this.preferences.trendingEnabled() || this.answered());
   /** A follow or unfollow on the wire, or one the server took that no load has answered since. */
   private readonly intents = accountSignal<ReadonlyMap<number, boolean>>(new Map());
   private readonly sending = new Set<number>();
@@ -121,6 +122,24 @@ export class FollowedStoriesStore {
     this.setFollowing(id, false).subscribe({ error: () => undefined });
   }
 
+  /** A load sent before the PATCH answered counted without it, so the answer counts as a change too. */
+  setIncludeInDigest(id: number, value: boolean): void {
+    const previous = this.byId(id)?.includeInDigest;
+    if (previous === undefined) return;
+    this.showIncludeInDigest(id, value);
+    this.api.setStoryInDigest(id, value).subscribe({
+      next: () => this.localChanges++,
+      error: () => this.showIncludeInDigest(id, previous),
+    });
+  }
+
+  private showIncludeInDigest(id: number, includeInDigest: boolean): void {
+    this.localChanges++;
+    this.followed.update((stories) =>
+      stories.map((story) => (story.id === id ? { ...story, includeInDigest } : story)),
+    );
+  }
+
   private adoptChange(storyId: number, following: boolean): void {
     this.sending.delete(storyId);
     this.localChanges++;
@@ -161,6 +180,7 @@ function sameStory(left: FollowedStoryDto, right: FollowedStoryDto): boolean {
     left.newCount === right.newCount &&
     left.unreadCount === right.unreadCount &&
     left.quiet === right.quiet &&
+    left.includeInDigest === right.includeInDigest &&
     left.lastJoinedAt === right.lastJoinedAt
   );
 }

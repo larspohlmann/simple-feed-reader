@@ -85,6 +85,17 @@ describe('TrendingApi (#2017)', () => {
     answered('DELETE', '/api/trending/stories/12/follow');
   });
 
+  it('marks a story for the digest', () => {
+    api.setStoryInDigest(3, true).subscribe();
+
+    const request = ctrl.expectOne('https://api.test/api/trending/stories/3/follow');
+    expect([request.request.method, request.request.body]).toEqual([
+      'PATCH',
+      { includeInDigest: true },
+    ]);
+    request.flush(null);
+  });
+
   it('records that a followed story was opened (#2128)', () => {
     api.opened(12).subscribe();
 

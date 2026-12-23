@@ -60,6 +60,7 @@ export interface FollowedStoryWire {
   newEntryIds: number[];
   quiet: boolean;
   lastJoinedAt: string;
+  includeInDigest: boolean;
 }
 
 /** `GET /api/trending/unread` (#3104): each shown story's members the reader has not read, as its page counts them. */

@@ -2024,6 +2024,8 @@
     "removeSavedSearchConfirmAction": "Remove",
     "removeSavedSearchConfirmMessage": "This removes it from your saved searches.",
     "digest": {
+      "include": "Include in digest",
+      "included": "In the digest",
       "toggleAria": "Include \"{{term}}\" in the email digest",
       "enableConfirm": "Include this search in the digest?",
       "enableConfirmMessage": "New matches for \"{{term}}\" will appear in your next email digest.",
