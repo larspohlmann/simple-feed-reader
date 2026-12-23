@@ -276,7 +276,7 @@ recommendations.
 
 ## The email digest
 
-An optional email groups new entries that match your saved searches or joined a story you follow.
+An optional email groups the new entries of the saved searches and followed stories you choose.
 
 <p>
   <img src="screenshots/digest-light.webp" alt="Email digest of new matches" width="74%">
