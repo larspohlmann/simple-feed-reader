@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Mute;
 
+use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
+use App\Exception\InvalidSelectionException;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
+use App\Repository\SubscriptionRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Mute\Exception\InvalidMutedTermException;
 use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
@@ -20,6 +23,7 @@ use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Mute\Model\MutedTermFeedsModel;
 use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Service\Library\Mute\MutedTermEditor;
 use App\Tests\DbTestCase;
@@ -30,6 +34,7 @@ use App\Tests\Support\SeedsUsers;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Event\PrePersistEventArgs;
 use Doctrine\ORM\Events;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
 
 final class MutedTermEditorTest extends DbTestCase
@@ -42,6 +47,9 @@ final class MutedTermEditorTest extends DbTestCase
     private MutedEntryRepository $mutedEntries;
     private User $user;
     private Feed $feed;
+    private Feed $otherFeed;
+    private Subscription $subscription;
+    private Subscription $otherSubscription;
 
     protected function setUp(): void
     {
@@ -53,20 +61,23 @@ final class MutedTermEditorTest extends DbTestCase
         $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
         self::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
         self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
+        $subscriptions = $this->entityManager->getRepository(Subscription::class);
+        self::assertInstanceOf(SubscriptionRepository::class, $subscriptions);
         $this->mutedEntries = $mutedEntries;
         $this->editor = new MutedTermEditor(
             $mutedTerms,
             $mutedEntries,
             new MutedTermCandidateRepository($this->entityManager),
+            $subscriptions,
             new MutedTermFactory(new NaiveUtcClock($clock)),
             $this->matcher,
             $this->entityManager,
         );
         $this->user = $this->user('muter@example.com');
-        $this->feed = new Feed('https://example.com/feed.xml');
-        $this->entityManager->persist($this->feed);
-        $this->entityManager->persist(new Subscription($this->user, $this->feed, new \DateTimeImmutable('2026-11-01')));
-        $this->entityManager->flush();
+        $this->feed = $this->persistFeed('https://example.com/feed.xml');
+        $this->otherFeed = $this->persistFeed('https://example.com/other.xml');
+        $this->subscription = $this->subscribe($this->user, $this->feed);
+        $this->otherSubscription = $this->subscribe($this->user, $this->otherFeed);
     }
 
     public function testAddStoresTheNormalizedTermAndAWaitingBackfill(): void
@@ -74,7 +85,7 @@ final class MutedTermEditorTest extends DbTestCase
         $this->persistEntry($this->feed, 'Older');
         $newest = $this->persistEntry($this->feed, 'Newest');
 
-        $term = $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, '  FC   Bayern '));
+        $term = $this->addOnAllFeeds(MutedTermKind::Words, '  FC   Bayern ');
 
         self::assertNotNull($term->getId());
         self::assertSame('FC   Bayern', $term->getTerm());
@@ -89,7 +100,7 @@ final class MutedTermEditorTest extends DbTestCase
         $this->persistEntry($this->feed, 'Newest');
         $recorder = $this->queryRecorder();
 
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'Bayern'));
+        $this->addOnAllFeeds(MutedTermKind::Words, 'Bayern');
 
         $statements = $recorder->queries();
         $stored = array_key_first(array_filter($statements, static fn (string $sql): bool => str_starts_with(
@@ -107,11 +118,11 @@ final class MutedTermEditorTest extends DbTestCase
 
     public function testAddRefusesADuplicateWhateverItsCase(): void
     {
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'Bayern'));
+        $this->addOnAllFeeds(MutedTermKind::Words, 'Bayern');
 
         $this->expectException(MutedTermTakenException::class);
 
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'bayern'));
+        $this->addOnAllFeeds(MutedTermKind::Words, 'bayern');
     }
 
     public function testARacingDuplicateThatReachesTheUniqueKeyIsTaken(): void
@@ -144,14 +155,14 @@ final class MutedTermEditorTest extends DbTestCase
 
         $this->expectException(MutedTermTakenException::class);
 
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'Racer'));
+        $this->addOnAllFeeds(MutedTermKind::Words, 'Racer');
     }
 
     public function testTheSameTextIsNoDuplicateUnderTheOtherKind(): void
     {
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'troll'));
+        $this->addOnAllFeeds(MutedTermKind::Words, 'troll');
 
-        $term = $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Account, 'troll'));
+        $term = $this->addOnAllFeeds(MutedTermKind::Account, 'troll');
 
         self::assertSame(MutedTermKind::Account, $term->getKind());
     }
@@ -161,32 +172,32 @@ final class MutedTermEditorTest extends DbTestCase
         for ($index = 1; $index < MutedTermEditor::TERMS_PER_USER; $index++) {
             $this->persistMutedTerm($this->user, MutedTermKind::Words, 'term ' . $index);
         }
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'the hundredth'));
+        $this->addOnAllFeeds(MutedTermKind::Words, 'the hundredth');
 
         $this->expectException(MutedTermLimitReachedException::class);
 
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'one too many'));
+        $this->addOnAllFeeds(MutedTermKind::Words, 'one too many');
     }
 
     public function testAddRefusesAnAccountTermThatIsNoHandle(): void
     {
         $this->expectException(MutedTermNotAHandleException::class);
 
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Account, 'did:plc:x'));
+        $this->addOnAllFeeds(MutedTermKind::Account, 'did:plc:x');
     }
 
     public function testAddRefusesABlankTerm(): void
     {
         $this->expectException(InvalidMutedTermException::class);
 
-        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, '   '));
+        $this->addOnAllFeeds(MutedTermKind::Words, '   ');
     }
 
     public function testAddAcceptsATermAtTheLengthLimit(): void
     {
         $text = str_repeat('ü', MutedTerm::TERM_MAX_LENGTH);
 
-        $term = $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, $text));
+        $term = $this->addOnAllFeeds(MutedTermKind::Words, $text);
 
         self::assertSame($text, $term->getTerm());
     }
@@ -195,10 +206,7 @@ final class MutedTermEditorTest extends DbTestCase
     {
         $this->expectException(InvalidMutedTermException::class);
 
-        $this->editor->add(
-            $this->user,
-            new MutedTermDefinitionModel(MutedTermKind::Words, str_repeat('ü', MutedTerm::TERM_MAX_LENGTH + 1)),
-        );
+        $this->addOnAllFeeds(MutedTermKind::Words, str_repeat('ü', MutedTerm::TERM_MAX_LENGTH + 1));
     }
 
     public function testRemovingOneOfTwoMatchingTermsKeepsTheEntryMutedByTheOther(): void
@@ -239,6 +247,289 @@ final class MutedTermEditorTest extends DbTestCase
 
         self::assertSame([], $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]));
         self::assertNull($this->entityManager->getRepository(MutedTerm::class)->find($termId));
+    }
+
+    public function testAddStoresTheChosenFeeds(): void
+    {
+        $this->persistEntry($this->feed, '(g+) here');
+
+        $term = $this->reload($this->editor->add(
+            $this->user,
+            new MutedTermDefinitionModel(MutedTermKind::Words, '(g+)'),
+            $this->only($this->subscription),
+        ));
+
+        self::assertChosenFeeds($term, $this->feed);
+        self::assertTrue($term->isBackfilling());
+    }
+
+    /** @param \Closure(int, int): list<int> $chooseIds from an id of the user's own and another user's */
+    #[DataProvider('feedsThatAreNotAllTheUsersOwn')]
+    public function testAddRefusesFeedsThatAreNotAllTheUsersOwn(\Closure $chooseIds): void
+    {
+        $foreign = $this->subscribe($this->user('other@example.com'), $this->otherFeed);
+        $chosenIds = $chooseIds($this->subscription->requireId(), $foreign->requireId());
+
+        try {
+            $this->editor->add(
+                $this->user,
+                new MutedTermDefinitionModel(MutedTermKind::Words, '(g+)'),
+                new MutedTermFeedsModel(false, $chosenIds),
+            );
+            self::fail('The choice was accepted.');
+        } catch (InvalidSelectionException) {
+            $this->entityManager->flush();
+        }
+
+        self::assertSame([], $this->entityManager->getRepository(MutedTerm::class)->findAll());
+    }
+
+    /** @return iterable<string, array{\Closure(int, int): list<int>}> */
+    public static function feedsThatAreNotAllTheUsersOwn(): iterable
+    {
+        yield 'foreign' => [static fn (int $ownId, int $foreignId): array => [$ownId, $foreignId]];
+        yield 'unknown' => [static fn (int $ownId, int $foreignId): array => [$ownId, $foreignId + 1000]];
+        yield 'repeated' => [static fn (int $ownId, int $foreignId): array => [$ownId, $ownId]];
+    }
+
+    public function testDroppingAFeedBringsItsPostsBackAtOnce(): void
+    {
+        [$kept, $dropped] = $this->persistMatchingPosts();
+        $term = $this->persistRestrictedTerm(
+            $this->user,
+            MutedTermKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $this->matcher->matchArrived([$kept, $dropped]);
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription));
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $dropped));
+        $stored = $this->reload($term);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertFalse($stored->isBackfilling());
+    }
+
+    public function testAPostAnotherTermMutesStaysHiddenUnderThatTerm(): void
+    {
+        [$kept, $dropped] = $this->persistMatchingPosts();
+        $term = $this->persistRestrictedTerm(
+            $this->user,
+            MutedTermKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $this->persistMutedTerm($this->user, MutedTermKind::Words, 'elsewhere');
+        $this->matcher->matchArrived([$kept, $dropped]);
+        self::assertSame('(g+)', $this->findReasons($dropped)[$dropped->requireId()]);
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription));
+
+        self::assertSame(
+            [$kept->requireId() => '(g+)', $dropped->requireId() => 'elsewhere'],
+            $this->findReasons($kept, $dropped),
+        );
+    }
+
+    public function testFromAllFeedsToSomeDropsTheRest(): void
+    {
+        [$kept, $dropped] = $this->persistMatchingPosts();
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
+        $this->matcher->matchArrived([$kept, $dropped]);
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription));
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $dropped));
+        $stored = $this->reload($term);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertFalse($stored->isBackfilling());
+    }
+
+    public function testAddingAFeedMatchesItsOlderPostsInTheBackground(): void
+    {
+        [$kept, $added] = $this->persistMatchingPosts();
+        $term = $this->persistFinishedTermOn($this->feed);
+        $this->matcher->matchArrived([$kept, $added]);
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription, $this->otherSubscription));
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $added));
+        $stored = $this->reload($term);
+        self::assertChosenFeeds($stored, $this->feed, $this->otherFeed);
+        self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testFromSomeFeedsToAllMatchesInTheBackground(): void
+    {
+        [$kept, $added] = $this->persistMatchingPosts();
+        $term = $this->persistFinishedTermOn($this->feed);
+        $this->matcher->matchArrived([$kept, $added]);
+
+        $this->editor->changeFeeds($term, MutedTermFeedsModel::all());
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $added));
+        $stored = $this->reload($term);
+        self::assertTrue($stored->isForAllFeeds());
+        self::assertSame([], $stored->getSubscriptions());
+        self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testSwappingFeedsDropsOneAndMatchesTheOther(): void
+    {
+        [$dropped, $added] = $this->persistMatchingPosts();
+        $term = $this->persistFinishedTermOn($this->feed);
+        $this->matcher->matchArrived([$dropped, $added]);
+
+        $this->editor->changeFeeds($term, $this->only($this->otherSubscription));
+
+        self::assertSame([], $this->findReasons($dropped, $added));
+        $stored = $this->reload($term);
+        self::assertChosenFeeds($stored, $this->otherFeed);
+        self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testATermWithNoFeedLeftCanBeGivenAFeed(): void
+    {
+        $this->persistEntry($this->feed, '(g+) here');
+        $term = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, '(g+)');
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription));
+
+        $stored = $this->reload($term);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertTrue($stored->isBackfilling());
+    }
+
+    public function testAnUnchangedChoiceDoesNothing(): void
+    {
+        $this->persistMatchingPosts();
+        $term = $this->persistRestrictedTerm(
+            $this->user,
+            MutedTermKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $recorder = $this->queryRecorder();
+
+        $this->editor->changeFeeds($term, $this->only($this->otherSubscription, $this->subscription));
+
+        self::assertSame([], $recorder->queriesMatching('DELETE FROM muted_entry'));
+        self::assertFalse($this->reload($term)->isBackfilling());
+    }
+
+    public function testAnAddedFeedRestartsABackfillThatAdvancedMeanwhile(): void
+    {
+        $this->persistMatchingPosts();
+        $term = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, '(g+)', $this->feed);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE muted_term SET matched_up_to_entry_id = 1, backfill_ceiling_entry_id = 1 WHERE id = :term',
+            ['term' => $term->requireId()],
+        );
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription, $this->otherSubscription));
+
+        self::assertSame(0, $this->reload($term)->getMatchedUpToEntryId());
+    }
+
+    public function testAChangeLocksTheTermItReads(): void
+    {
+        $this->skipWithoutRowLocks();
+        $term = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, '(g+)', $this->feed);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->changeFeeds($term, $this->only($this->otherSubscription));
+
+        $reads = $recorder->queriesSelectingFrom('muted_term');
+        self::assertNotSame([], $reads);
+        self::assertStringContainsString('FOR UPDATE', $reads[0]);
+    }
+
+    private static function assertChosenFeeds(MutedTerm $term, Feed ...$feeds): void
+    {
+        self::assertFalse($term->isForAllFeeds());
+        self::assertSame(
+            array_map(static fn (Feed $feed): int => $feed->requireId(), array_values($feeds)),
+            array_map(
+                static fn (Subscription $subscription): int => $subscription->getFeed()->requireId(),
+                $term->getSubscriptions(),
+            ),
+        );
+    }
+
+    private static function assertBackfillStartsOver(MutedTerm $term, Entry $newest): void
+    {
+        self::assertSame(0, $term->getMatchedUpToEntryId());
+        self::assertSame($newest->requireId(), $term->getBackfillCeilingEntryId());
+    }
+
+    private function addOnAllFeeds(MutedTermKind $kind, string $text): MutedTerm
+    {
+        return $this->editor->add(
+            $this->user,
+            new MutedTermDefinitionModel($kind, $text),
+            MutedTermFeedsModel::all(),
+        );
+    }
+
+    private function only(Subscription ...$subscriptions): MutedTermFeedsModel
+    {
+        return new MutedTermFeedsModel(false, array_map(
+            static fn (Subscription $subscription): int => $subscription->requireId(),
+            array_values($subscriptions),
+        ));
+    }
+
+    private function subscribe(User $user, Feed $feed): Subscription
+    {
+        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01'));
+        $this->entityManager->persist($subscription);
+        $this->entityManager->flush();
+
+        return $subscription;
+    }
+
+    /** @return array{Entry, Entry} one post in the feed, then one in the other feed */
+    private function persistMatchingPosts(): array
+    {
+        return [
+            $this->persistEntry($this->feed, '(g+) here'),
+            $this->persistEntry($this->otherFeed, '(g+) elsewhere'),
+        ];
+    }
+
+    private function persistFinishedTermOn(Feed $feed): MutedTerm
+    {
+        $term = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, '(g+)', $feed);
+        $term->startBackfillUpTo(1);
+        $term->advanceMatchedUpTo(1);
+        $this->entityManager->flush();
+
+        return $term;
+    }
+
+    private function reload(MutedTerm $term): MutedTerm
+    {
+        $this->entityManager->clear();
+        $stored = $this->entityManager->find(MutedTerm::class, $term->requireId());
+        self::assertInstanceOf(MutedTerm::class, $stored);
+
+        return $stored;
+    }
+
+    /** @return array<int, string> the muting term by entry id; no key for a post that is not muted */
+    private function findReasons(Entry ...$entries): array
+    {
+        $reasons = $this->mutedEntries->findReasonsForUser(
+            $this->user->requireId(),
+            array_map(static fn (Entry $entry): int => $entry->requireId(), array_values($entries)),
+        );
+        ksort($reasons);
+
+        return array_map(static fn (MutedTermDefinitionModel $reason): string => $reason->term, $reasons);
     }
 
     private function queryRecorder(): QueryRecorder

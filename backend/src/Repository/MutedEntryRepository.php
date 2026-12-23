@@ -84,6 +84,32 @@ final class MutedEntryRepository extends ServiceEntityRepository
             ->execute();
     }
 
+    /**
+     * @param list<int> $feedIds the feeds the term keeps; with none, every row of the term goes
+     *
+     * @return list<int> the entries it brought back
+     */
+    public function deleteForTermOutsideFeeds(int $termId, array $feedIds): array
+    {
+        // NOT EXISTS, since an empty list expands to NULL and "feed NOT IN (NULL)" would keep every row.
+        $rowsOutside = sprintf(
+            '%s mutedEntry WHERE IDENTITY(mutedEntry.mutedTerm) = :term AND NOT EXISTS'
+            . ' (SELECT 1 FROM %s entry WHERE entry = mutedEntry.entry AND entry.feed IN (:feedIds))',
+            MutedEntry::class,
+            Entry::class,
+        );
+        $parameters = ['term' => $termId, 'feedIds' => $feedIds];
+
+        /** @var list<int|string> $entryIds */
+        $entryIds = $this->getEntityManager()
+            ->createQuery('SELECT IDENTITY(mutedEntry.entry) AS entryId FROM ' . $rowsOutside . ' ORDER BY entryId')
+            ->setParameters($parameters)
+            ->getSingleColumnResult();
+        $this->getEntityManager()->createQuery('DELETE FROM ' . $rowsOutside)->setParameters($parameters)->execute();
+
+        return array_map(intval(...), $entryIds);
+    }
+
     /** @return list<int> */
     public function findEntryIdsForTerm(int $termId): array
     {

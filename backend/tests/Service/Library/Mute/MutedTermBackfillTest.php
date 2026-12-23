@@ -12,17 +12,23 @@ use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
+use App\Repository\DatabasePlatform;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
+use App\Service\Library\Mute\Model\MutedTermFeedsModel;
 use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Mute\MutedTermEditor;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Event\PostLoadEventArgs;
+use Doctrine\ORM\Events;
 use Symfony\Component\Clock\MockClock;
 
 final class MutedTermBackfillTest extends DbTestCase
@@ -317,9 +323,7 @@ final class MutedTermBackfillTest extends DbTestCase
             $this->persistEntry($crowded, '(g+) tablet elsewhere');
         }
         $newest = $this->persistEntryAtId($fresh, 'tablet far above', MutedTermBackfill::ID_SPAN * 50 + 1);
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $recorder = $this->queryRecorder();
 
         $muted = $this->backfill->matchFeedsForUser($alice->requireId(), [$fresh->requireId()]);
 
@@ -354,9 +358,7 @@ final class MutedTermBackfillTest extends DbTestCase
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
         $this->persistEntry($feed, '(g+) unmuted');
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $recorder = $this->queryRecorder();
 
         self::assertSame(0, $this->backfill->matchFeedsForUser($alice->requireId(), [$feed->requireId()]));
         self::assertSame([], $recorder->queriesMatching('FROM entry '));
@@ -440,6 +442,84 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame($onAllFeeds->requireId(), $row?->getMutedTerm()->requireId());
     }
 
+    public function testASliceHoldsTheTermWhileItMatches(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '(g+) x');
+        $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
+        $this->entityManager->clear();
+        $connection = $this->entityManager->getConnection();
+        $outside = $connection->getTransactionNestingLevel();
+        $loads = new class ($connection) {
+            /** @var list<int> */
+            public array $nestingLevels = [];
+
+            public function __construct(private readonly Connection $connection)
+            {
+            }
+
+            public function postLoad(PostLoadEventArgs $event): void
+            {
+                if ($event->getObject() instanceof MutedTerm) {
+                    $this->nestingLevels[] = $this->connection->getTransactionNestingLevel();
+                }
+            }
+        };
+        $this->entityManager->getEventManager()->addEventListener(Events::postLoad, $loads);
+        $recorder = $this->queryRecorder();
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertNotSame([], $loads->nestingLevels);
+        self::assertSame([$outside + 1], array_values(array_unique($loads->nestingLevels)));
+        if (DatabasePlatform::isMySql($connection)) {
+            self::assertNotSame([], $recorder->queriesMatching('FOR UPDATE'));
+        }
+    }
+
+    public function testAChangeBetweenTwoSlicesCountsForBoth(): void
+    {
+        $dropped = $this->persistFeed();
+        $added = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $dropped);
+        $addedSubscription = $this->subscribe($alice, $added);
+        $mutedFirst = $this->persistEntry($dropped, '(g+) dropped');
+        $mutedLast = $this->persistEntry($added, '(g+) added');
+        $term = $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $dropped);
+        $term->startBackfillUpTo($mutedLast->requireId() + MutedTermBackfill::ID_SPAN);
+        $term->advanceMatchedUpTo($mutedFirst->requireId() - 1);
+        $this->entityManager->flush();
+        $this->backfill->sweep($this->deadlineIn(-1));
+        self::assertSame([$mutedFirst->requireId()], $this->findMutedEntryIds());
+
+        $this->editor()->changeFeeds(
+            $this->reloadTerm($term),
+            new MutedTermFeedsModel(false, [$addedSubscription->requireId()]),
+        );
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$mutedLast->requireId()], $this->findMutedEntryIds());
+        self::assertFalse($this->reloadTerm($term)->isBackfilling());
+    }
+
+    private function editor(): MutedTermEditor
+    {
+        $editor = self::getContainer()->get(MutedTermEditor::class);
+        self::assertInstanceOf(MutedTermEditor::class, $editor);
+
+        return $editor;
+    }
+
+    private function queryRecorder(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        return $recorder;
+    }
+
     private function startRestrictedBackfill(User $user, string $term, Feed ...$feeds): MutedTerm
     {
         $mutedTerm = $this->persistRestrictedTerm($user, MutedTermKind::Words, $term, ...$feeds);
@@ -498,10 +578,13 @@ final class MutedTermBackfillTest extends DbTestCase
         return $user;
     }
 
-    private function subscribe(User $user, Feed $feed): void
+    private function subscribe(User $user, Feed $feed): Subscription
     {
-        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00')));
+        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00'));
+        $this->entityManager->persist($subscription);
         $this->entityManager->flush();
+
+        return $subscription;
     }
 
     private function subscribeAgain(User $user, Feed $feed): void

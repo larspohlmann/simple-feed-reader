@@ -12,10 +12,11 @@ use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Service\Library\Mute\Model\MutedTermSliceModel;
 use App\Service\Library\Mute\Model\MutedTermSliceResultModel;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Matches a new term against the entries that existed when it was added, in id slices the worker resumes. */
+/** Matches a term that is new or gained a feed against the entries stored by then, in id slices the worker resumes. */
 final readonly class MutedTermBackfill
 {
     public const int ID_SPAN = 2000;
@@ -124,7 +125,18 @@ final readonly class MutedTermBackfill
     /** @return MutedTermSliceResultModel|null null when the term is gone or has caught up */
     private function walkNextSlice(int $termId): ?MutedTermSliceResultModel
     {
-        $term = $this->mutedTerms->find($termId);
+        $result = $this->entityManager->wrapInTransaction(
+            fn (): ?MutedTermSliceResultModel => $this->walkLockedSlice($termId),
+        );
+        $this->entityManager->clear();
+
+        return $result;
+    }
+
+    /** The lock comes first, so a change of the term's feeds falls before or after the slice, never inside it. */
+    private function walkLockedSlice(int $termId): ?MutedTermSliceResultModel
+    {
+        $term = $this->mutedTerms->find($termId, LockMode::PESSIMISTIC_WRITE);
         if (!$term instanceof MutedTerm || !$term->isBackfilling()) {
             return null;
         }
@@ -132,8 +144,6 @@ final readonly class MutedTermBackfill
         $model = MutedTermModel::fromTerm($term, $this->findFeedIds($term));
         $result = $this->matchSlice($model, $term->getMatchedUpToEntryId(), $upTo);
         $term->advanceMatchedUpTo($upTo);
-        $this->entityManager->flush();
-        $this->entityManager->clear();
 
         return $result;
     }

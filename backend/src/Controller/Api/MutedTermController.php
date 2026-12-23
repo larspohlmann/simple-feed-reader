@@ -11,6 +11,7 @@ use App\Http\MutedTermJson;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
+use App\Service\Library\Mute\Model\MutedTermFeedsModel;
 use App\Service\Library\Mute\MutedTermEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,7 +46,7 @@ final readonly class MutedTermController
         #[CurrentUser] User $user,
         #[MapRequestPayload] MutedTermRequest $request,
     ): JsonResponse {
-        $term = $this->editor->add($user, $request->toDefinition());
+        $term = $this->editor->add($user, $request->toDefinition(), MutedTermFeedsModel::all());
 
         return new JsonResponse(['term' => MutedTermJson::one($term, 0)], Response::HTTP_CREATED);
     }

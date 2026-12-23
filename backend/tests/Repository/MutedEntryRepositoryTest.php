@@ -162,6 +162,43 @@ final class MutedEntryRepositoryTest extends DbTestCase
         self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()));
     }
 
+    public function testDeleteForTermOutsideFeedsKeepsTheFeedsAndTheOtherTerms(): void
+    {
+        $elsewhere = $this->persistFeed('https://mute-entries.example/elsewhere.xml');
+        $inFeed = $this->entryNamed('in the feed');
+        $outside = $this->persistEntry($elsewhere, 'outside');
+        $outsideOfOtherTerm = $this->persistEntry($elsewhere, 'outside too');
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $otherTerm = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'y');
+        $this->muteEntry($this->user, $inFeed, $term);
+        $this->muteEntry($this->user, $outside, $term);
+        $this->muteEntry($this->user, $outsideOfOtherTerm, $otherTerm);
+
+        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds(
+            $term->requireId(),
+            [$this->feed->requireId()],
+        );
+
+        self::assertSame([$outside->requireId()], $broughtBack);
+        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+        self::assertSame(
+            [$outsideOfOtherTerm->requireId()],
+            $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()),
+        );
+    }
+
+    public function testDeleteForTermOutsideNoFeedAtAllDeletesEveryRowOfTheTerm(): void
+    {
+        $entry = $this->entryNamed('in the feed');
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $this->muteEntry($this->user, $entry, $term);
+
+        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds($term->requireId(), []);
+
+        self::assertSame([$entry->requireId()], $broughtBack);
+        self::assertSame([], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+    }
+
     public function testFindEntryIdsForTermListsItsEntriesAscending(): void
     {
         $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
