@@ -465,6 +465,54 @@ describe('FollowedStoriesStore (#2128)', () => {
       expect(followed).toHaveBeenCalledTimes(3);
       expect(included(store)).toBe(true);
     });
+
+    it('is not undone by a load that answers before the PATCH', () => {
+      const patched = new Subject<void>();
+      const sentMeanwhile = new Subject<FollowedStoriesResponseDto>();
+      const followed = jest
+        .fn()
+        .mockReturnValueOnce(of(reply(rows)))
+        .mockReturnValue(sentMeanwhile);
+      const store = setup({ followed, setStoryInDigest: () => patched });
+      store.load();
+      store.setIncludeInDigest(3, true);
+      store.load();
+
+      sentMeanwhile.next(reply(rows));
+      expect(included(store)).toBe(true);
+
+      patched.next();
+      expect(included(store)).toBe(true);
+    });
+
+    function flipTwice() {
+      const first = new Subject<void>();
+      const second = new Subject<void>();
+      const setStoryInDigest = jest.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
+      const store = setup({ followed: answering(), setStoryInDigest });
+      store.load();
+      store.setIncludeInDigest(3, true);
+      store.setIncludeInDigest(3, false);
+      return { store, first, second };
+    }
+
+    it("shows the server's value after two quick flips that both fail", () => {
+      const { store, first, second } = flipTwice();
+
+      first.error(new Error('down'));
+      second.error(new Error('down'));
+
+      expect(included(store)).toBe(false);
+    });
+
+    it('keeps the first flip when only the second fails', () => {
+      const { store, first, second } = flipTwice();
+
+      first.next();
+      second.error(new Error('down'));
+
+      expect(included(store)).toBe(true);
+    });
   });
 
   it('hasLoaded is false until the stories answered, and true with Trending off', () => {

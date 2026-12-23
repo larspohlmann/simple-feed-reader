@@ -5,6 +5,7 @@ import { PreferencesService } from '../../core/preferences/preferences.service';
 import { FollowedStoryDto, FollowedStoryWire, TrendingStoryDto } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
 import { onTrendingSwitch } from '../trending/trending-switch';
+import { PendingDigestChoices } from './pending-digest-choices';
 import { StaleGatedLoad } from './stale-gated-load';
 import { StoryUnreadStore } from './story-unread.store';
 
@@ -17,13 +18,16 @@ export class FollowedStoriesStore {
   private readonly storyUnread = inject(StoryUnreadStore);
 
   private readonly followed = accountSignal<FollowedStoryWire[]>([]);
+  private readonly digestChoices = new PendingDigestChoices();
   readonly stories = computed<FollowedStoryDto[]>(
     () =>
-      this.followed().map(({ unreadEntryIds: _unread, newEntryIds, ...story }) => ({
-        ...story,
-        unreadCount: this.storyUnread.countUnread(story.id),
-        newCount: this.storyUnread.countUnreadAmong(newEntryIds),
-      })),
+      this.followed()
+        .map((row) => this.digestChoices.overlay(row))
+        .map(({ unreadEntryIds: _unread, newEntryIds, ...story }) => ({
+          ...story,
+          unreadCount: this.storyUnread.countUnread(story.id),
+          newCount: this.storyUnread.countUnreadAmong(newEntryIds),
+        })),
     { equal: sameFollowedStories },
   );
   private readonly storiesById = computed(
@@ -122,18 +126,16 @@ export class FollowedStoriesStore {
     this.setFollowing(id, false).subscribe({ error: () => undefined });
   }
 
-  /** A load sent before the PATCH answered counted without it, so the answer counts as a change too. */
   setIncludeInDigest(id: number, value: boolean): void {
-    const previous = this.byId(id)?.includeInDigest;
-    if (previous === undefined) return;
-    this.showIncludeInDigest(id, value);
-    this.api.setStoryInDigest(id, value).subscribe({
-      next: () => this.localChanges++,
-      error: () => this.showIncludeInDigest(id, previous),
-    });
+    if (!this.storiesById().has(id)) return;
+    const request = this.api.setStoryInDigest(id, value);
+    this.digestChoices.send({ id, includeInDigest: value }, request, () =>
+      this.adoptIncludeInDigest(id, value),
+    );
   }
 
-  private showIncludeInDigest(id: number, includeInDigest: boolean): void {
+  /** A load sent before the PATCH answered may have read the old value, so the answer counts as a change. */
+  private adoptIncludeInDigest(id: number, includeInDigest: boolean): void {
     this.localChanges++;
     this.followed.update((stories) =>
       stories.map((story) => (story.id === id ? { ...story, includeInDigest } : story)),
