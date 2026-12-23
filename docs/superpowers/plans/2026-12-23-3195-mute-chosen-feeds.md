@@ -273,8 +273,12 @@ MutedEntryRepository::deleteForTermOutsideFeeds(int $termId, array $feedIds): ar
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement** inside the closure of `subscribeKeepingSettings()`, next to `takeSettingsFrom()`, so it commits with the subscription and
   before the feed's first fetch.
-- [ ] **Step 4: Run both files and `composer stan`** (`ServiceModuleCycleRule`). Expected: PASS.
-- [ ] **Step 5: Commit** `feat(#3195): keep a muted term on a feed the app moves`
+- [ ] **Step 4: Cover the move that never subscribes.** When the user already follows the author feed, or restricts a term while the
+  move waits, `HiddenProfileMove::finish()` would drop the old feed without the links. It calls
+  `MutedTermEditor::replaceSubscription(Subscription $previous, Subscription $replacement): void` before `unsubscribe()`, which goes
+  through `changeFeeds()` and so matches the posts the author feed already holds. One test per path.
+- [ ] **Step 5: Run both files and `composer stan`** (`ServiceModuleCycleRule`). Expected: PASS.
+- [ ] **Step 6: Commit** `feat(#3195): keep a muted term on a feed the app moves`
 
 ### Task 6: Backup and restore
 
