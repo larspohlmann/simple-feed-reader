@@ -42,6 +42,8 @@ import {
   subscriptionsJson,
 } from './support/reader';
 import {
+  adminCatalog,
+  adminUsers,
   aiSection,
   changeRetention,
   directory,
@@ -525,6 +527,18 @@ const BADGE_CASES: BadgeCase[] = [
     badge: '[data-test=tag-filter] > span',
     line: '[data-test=tag-filter]',
   },
+  {
+    name: "a user's status",
+    surface: adminUsers(DESKTOP),
+    badge: 'app-admin-users li.row .badge',
+    line: 'app-admin-users li.row:has(.badge) .line',
+  },
+  ...['.category > .row', '.feed .title'].map((line) => ({
+    name: `Inactive in the catalog's ${line}`,
+    surface: adminCatalog(DESKTOP),
+    badge: `app-admin-catalog ${line} .badge`,
+    line: `app-admin-catalog ${line}`,
+  })),
 ];
 
 for (const { name, surface, open, badge, line } of BADGE_CASES) {
@@ -1319,4 +1333,26 @@ for (const theme of ['graphite', 'classic'] as const) {
       }
     });
   }
+}
+
+for (const touch of [false, true]) {
+  const pointer = touch ? 'touch' : 'a fine pointer';
+  test(`a user filter is a control pill and keeps its size when selected, on ${pointer}`, async ({
+    openSurface,
+  }) => {
+    const page = await openSurface(SETUP, { ...adminUsers(touch ? PHONE : DESKTOP), touch });
+    const filter = page.locator('app-admin-users .filters button').nth(1);
+    await expect(filter).toBeVisible();
+    await settle(page, SETUP.theme);
+    const before = await boxOf(filter);
+    if (touch) expect(before.height).toBeGreaterThanOrEqual(TAP_TARGET);
+    else expectSame(before.height, CONTROL_HEIGHT, 'filter height');
+
+    await filter.click();
+    await expect(filter).toHaveCSS('color', await resolveColour(filter, 'var(--accent)'));
+
+    const after = await boxOf(filter);
+    expectSame(after.width, before.width, 'width');
+    expectSame(after.height, before.height, 'height');
+  });
 }

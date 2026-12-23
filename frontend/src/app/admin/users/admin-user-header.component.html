@@ -4,11 +4,13 @@
   <div class="identity">
     <h2 class="email" [attr.title]="d.user.email">{{ d.user.email }}</h2>
     <p class="sub">
-      <span class="badge" [attr.data-s]="d.user.status">{{
+      <span appPill="badge" class="badge" [tone]="statusTone()">{{
         'admin.status.' + d.user.status | transloco
       }}</span>
       @if (d.footprint.dormant) {
-        <span class="badge dormant">{{ 'admin.detail.dormant' | transloco }}</span>
+        <span appPill="badge" tone="filled" class="badge dormant">{{
+          'admin.detail.dormant' | transloco
+        }}</span>
       }
       <span class="facts">{{ roleLabel() }} · {{ languageName() }} · {{ joinedLabel() }}</span>
     </p>

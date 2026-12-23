@@ -231,3 +231,73 @@ export const retention = (viewport: Viewport): Surface => ({
 export async function changeRetention(page: Page): Promise<void> {
   await page.locator('app-retention-section input[type=number]').first().fill('120');
 }
+
+const adminAccount = (id: number, email: string, status: string) => ({
+  id,
+  email,
+  status,
+  roles: ['ROLE_USER'],
+  createdAt: '2026-07-01T00:00:00+00:00',
+  approvedAt: '2026-07-02T00:00:00+00:00',
+  identities: [],
+  feedsCount: 12,
+  tagsCount: 3,
+  lastLoginAt: '2026-11-01T08:00:00+00:00',
+  trialEndsAt: null,
+  maxSubscriptions: null,
+});
+
+/** The admin's user list, its first row a suspended account. */
+export const adminUsers = (viewport: Viewport): Surface => ({
+  viewport,
+  stub: async (page) => {
+    await stubMagazine(page, ONE_ENTRY);
+    await stubJson(page, '/api/admin/users', {
+      users: [
+        adminAccount(2, 'gone@example.invalid', 'suspended'),
+        adminAccount(3, 'ada@example.invalid', 'active'),
+      ],
+    });
+  },
+  profile: ADMIN,
+  path: '/settings/admin/users',
+});
+
+/** The admin's catalog with a disabled category that holds a disabled feed. */
+export const adminCatalog = (viewport: Viewport): Surface => ({
+  viewport,
+  stub: async (page) => {
+    await stubMagazine(page, ONE_ENTRY);
+    await stubJson(page, '/api/admin/catalog', {
+      categories: [
+        {
+          id: 1,
+          key: 'tech',
+          name: 'Technology',
+          icon: 'memory',
+          color: '#3b82f6',
+          position: 0,
+          enabled: false,
+          locked: false,
+        },
+      ],
+      feeds: [
+        {
+          id: 10,
+          categoryId: 1,
+          title: 'Old feed',
+          url: 'https://old.fixtures.invalid/feed.xml',
+          siteUrl: null,
+          description: null,
+          sourceFormat: 'xml',
+          position: 0,
+          enabled: false,
+          locked: false,
+        },
+      ],
+    });
+    await stubJson(page, '/api/admin/catalog/bundled', { available: false });
+  },
+  profile: ADMIN,
+  path: '/settings/admin/catalog',
+});

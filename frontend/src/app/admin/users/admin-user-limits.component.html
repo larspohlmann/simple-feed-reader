@@ -8,12 +8,12 @@
 >
   @switch (trialState()) {
     @case ('active') {
-      <span rowTitleTip class="pill" data-tone="warning">{{
+      <span rowTitleTip appPill="badge" tone="warning" class="pill">{{
         'admin.detail.trialDaysLeft' | transloco: { days: trialDaysLeft() }
       }}</span>
     }
     @case ('expired') {
-      <span rowTitleTip class="pill" data-tone="danger">{{
+      <span rowTitleTip appPill="badge" tone="danger" class="pill">{{
         'admin.detail.trialExpiredPill' | transloco
       }}</span>
     }
@@ -49,7 +49,7 @@
   "
 >
   @if (isCustomLimit) {
-    <span rowTitleTip class="pill" data-tone="neutral">{{
+    <span rowTitleTip appPill="badge" tone="filled" class="pill">{{
       'admin.detail.customPill' | transloco
     }}</span>
   }

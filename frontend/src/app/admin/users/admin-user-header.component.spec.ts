@@ -76,7 +76,7 @@ describe('AdminUserHeaderComponent', () => {
     expect(textOf(root, '.email')).toBe('reader@example.com');
     expect(root.querySelector('.email')?.getAttribute('title')).toBe('reader@example.com');
     const badge = root.querySelector('.badge') as HTMLElement;
-    expect(badge.getAttribute('data-s')).toBe('active');
+    expect(badge.classList).toContain('app-pill-success');
     expect(badge.textContent?.trim()).toBe('Active');
     const facts = textOf(root, '.facts');
     expect(facts).toContain('Admin');
@@ -96,7 +96,7 @@ describe('AdminUserHeaderComponent', () => {
     const root = mount(buildDetail({ user: { status: 'pending_approval' } }));
 
     const badge = root.querySelector('.badge') as HTMLElement;
-    expect(badge.getAttribute('data-s')).toBe('pending_approval');
+    expect(badge.classList).toContain('app-pill-warning');
     expect(badge.textContent?.trim()).toBe('Pending approval');
   });
 
@@ -139,6 +139,7 @@ describe('AdminUserHeaderComponent', () => {
     TestBed.resetTestingModule();
     const root = mount(buildDetail({ footprint: { dormant: true } }));
     expect(textOf(root, '.dormant')).toBe('Dormant');
+    expect(root.querySelector('.dormant')?.classList).toContain('app-pill-filled');
   });
 
   it('projects the headerActions content', () => {

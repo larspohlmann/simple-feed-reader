@@ -140,7 +140,9 @@
                 <app-icon class="lock" name="lock" size="sm" />
               }
               @if (!category.enabled) {
-                <span class="badge">{{ 'admin.inactive' | transloco }}</span>
+                <span appPill="badge" tone="outline" class="badge">{{
+                  'admin.inactive' | transloco
+                }}</span>
               }
               <span class="count">
                 {{
@@ -192,7 +194,9 @@
                         <app-icon class="lock" name="lock" size="text" />
                       }
                       @if (!feed.enabled) {
-                        <span class="badge">{{ 'admin.inactive' | transloco }}</span>
+                        <span appPill="badge" tone="outline" class="badge">{{
+                          'admin.inactive' | transloco
+                        }}</span>
                       }
                     </span>
                     <span class="url">{{ feed.url }}</span>

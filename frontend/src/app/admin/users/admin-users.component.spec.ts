@@ -363,6 +363,31 @@ describe('AdminUsersComponent', () => {
     expect(active.querySelectorAll('.badge').length).toBe(0);
   });
 
+  it('tones each row badge by what it says', () => {
+    const fixture = mountWith(
+      [
+        user(1),
+        user(2, {
+          status: 'suspended',
+          trialEndsAt: new Date(Date.now() - 86_400_000).toISOString(),
+        }),
+        user(3, { status: 'active' }),
+      ],
+      3,
+    );
+
+    const tones = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('li.row .badge'),
+      (badge) => [badge.textContent!.trim(), badge.className.match(/app-pill-(?!badge)\w+/)?.[0]],
+    );
+    expect(tones).toEqual([
+      ['Pending approval', 'app-pill-warning'],
+      ['Suspended', 'app-pill-danger'],
+      ['Trial expired', 'app-pill-danger'],
+      ['You', 'app-pill-filled'],
+    ]);
+  });
+
   it('marks the signed-in admin’s row with You', () => {
     const fixture = mountWith([user(1, { status: 'active' }), user(2, { status: 'active' })], 1);
 
@@ -402,7 +427,9 @@ describe('AdminUsersComponent', () => {
     expect(pills[0].textContent).toContain('2');
     expect(pills[0].textContent).toContain('All');
     expect(pills[0].getAttribute('aria-pressed')).toBe('true');
-    expect(pills[0].classList).toContain('on');
+    expect(pills[0].classList).toContain('is-pressed');
+    expect(pills[1].classList).not.toContain('is-pressed');
+    expect(pills.every((pill) => pill.classList.contains('app-pill-outline'))).toBe(true);
   });
 
   it('approving from a row calls the API and does not navigate', () => {
