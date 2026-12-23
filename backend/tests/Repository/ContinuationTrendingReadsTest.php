@@ -86,7 +86,6 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         sort($unread);
 
         self::assertSame($expected, $this->listedIds($query));
-        self::assertSame(2, $this->entries()->countMembers($query));
         self::assertSame(
             [$query->storyId => 2],
             $this->entries()->countMembersByStory($query->userId, [$query->storyId]),

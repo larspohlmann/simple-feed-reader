@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -221,15 +221,6 @@ describe('EntryPillsComponent', () => {
       expect(pill.querySelector('app-icon')?.textContent?.trim()).toBe('trending_up');
     });
 
-    it('links to the story over the current list but closes the open article', async () => {
-      const pill = mountInStory({ id: 7, entryCount: 12 }).querySelector('a.pill.story')!;
-
-      await TestBed.inject(Router).navigateByUrl('/?tag=56&entry=12-an-article');
-      TestBed.tick();
-
-      expect(pill.getAttribute('href')).toBe('/trending/stories/7?tag=56');
-    });
-
     describe('on a reader route', () => {
       async function openReaderAt(url: string): Promise<RouterTestingHarness> {
         TestBed.configureTestingModule({
@@ -246,7 +237,7 @@ describe('EntryPillsComponent', () => {
         harness.routeNativeElement?.querySelector('a.pill.story')?.getAttribute('href');
 
       it.each([
-        ['/?tag=56', '/trending/stories/7?tag=56'],
+        ['/?tag=56&entry=12-an-article', '/trending/stories/7?tag=56'],
         ['/searches/saved/5-climate', '/trending/stories/7?savedSearch=5-climate'],
         ['/searches/saved/all?entry=9', '/trending/stories/7?savedSearch=all'],
         ['/trending/stories/3?savedSearch=5-climate', '/trending/stories/7?savedSearch=5-climate'],

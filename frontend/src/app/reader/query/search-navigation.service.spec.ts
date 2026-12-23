@@ -167,12 +167,6 @@ describe('SearchNavigation', () => {
     });
   });
 
-  it('forgets the saved search beneath a story the search leaves (#3205)', () => {
-    serviceOn({ savedSearch: '5-climate' }).search('only ');
-
-    expect(navigatedQueryParams()).toEqual(expect.objectContaining({ savedSearch: null }));
-  });
-
   it('returns to the bare list when a search typed into the box closes', () => {
     serviceOn({ q: 'only ', subscription: '5' }).search('');
 

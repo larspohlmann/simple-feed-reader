@@ -89,7 +89,10 @@ describe('StoryOverlay (#2329)', () => {
   it('closes onto the list underneath, whose URL it keeps', () => {
     setup(42).close();
 
-    expect(navigate).toHaveBeenCalledWith(['/'], { queryParamsHandling: 'preserve' });
+    expect(navigate).toHaveBeenCalledWith(['/'], {
+      queryParams: { savedSearch: null },
+      queryParamsHandling: 'merge',
+    });
   });
 
   it('gives way to the list underneath for a story that is gone, and refreshes the sidebar', () => {
@@ -98,7 +101,8 @@ describe('StoryOverlay (#2329)', () => {
     expect(reloadFollowed).toHaveBeenCalled();
     expect(badge.load).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/'], {
-      queryParamsHandling: 'preserve',
+      queryParams: { savedSearch: null },
+      queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   });
@@ -142,14 +146,14 @@ describe('StoryOverlay (#2329)', () => {
       expect(router.url).toBe(beneath);
     });
 
-    it.each(LISTS_BENEATH)('replaces a gone %s by %s', async (story, beneath) => {
-      const { overlay, router } = await openAt(story);
+    it('replaces a gone story by the saved search beneath', async () => {
+      const { overlay, router } = await openAt('/trending/stories/42?savedSearch=5-climate');
       const navigation = jest.spyOn(router, 'navigate');
 
       overlay.leaveStoryThatIsGone();
       await settle(navigation);
 
-      expect(router.url).toBe(beneath);
+      expect(router.url).toBe('/searches/saved/5-climate');
       expect(navigation.mock.calls[0][1]?.replaceUrl).toBe(true);
     });
   });

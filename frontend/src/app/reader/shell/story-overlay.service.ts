@@ -59,11 +59,7 @@ export class StoryOverlay {
 
   private returnToListBeneath(history: NavigationBehaviorOptions = {}): void {
     const savedSearch = this.queryParameters().get('savedSearch');
-    if (savedSearch === null) {
-      void this.router.navigate(['/'], { ...history, queryParamsHandling: 'preserve' });
-      return;
-    }
-    void this.router.navigate(['/searches/saved', savedSearch], {
+    void this.router.navigate(savedSearch === null ? ['/'] : ['/searches/saved', savedSearch], {
       ...history,
       queryParams: { savedSearch: null },
       queryParamsHandling: 'merge',

@@ -92,24 +92,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         return array_map(fn (array $row): EntryListRow => $this->rowHydrator->hydrate($row), $rows);
     }
 
-    public function countMembers(TrendingStoryListQuery $query): int
-    {
-        $qb = $this->createQueryBuilder('e')
-            ->select('COUNT(e.id)')
-            ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
-            ->setParameter('story', $query->storyId);
-        $this->restrictToRootMembers($qb);
-        $this->collapse->apply($qb, CollapseScope::fromScope($this->applyMembership(...)), $query->userId);
-
-        /** @var int|string $count */
-        $count = $qb->getQuery()->getSingleScalarResult();
-
-        return (int) $count;
-    }
-
     /**
-     * What countMembers() counts, for several stories at once.
-     *
      * @param list<int> $storyIds
      *
      * @return array<int, int> by story id; a story with no visible member has no key
@@ -136,7 +119,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The unread ones among the members countMembers() counts, for several stories at once.
+     * The unread ones among the members countMembersByStory() counts, for several stories at once.
      *
      * @param list<int> $storyIds
      *

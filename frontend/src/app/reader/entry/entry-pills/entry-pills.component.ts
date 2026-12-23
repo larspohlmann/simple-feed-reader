@@ -28,8 +28,8 @@ import { STORY_ICON, buildStoryListQueryParams, storyListLink } from '../../tren
 const LABELS_SHOWN = 3;
 
 /**
- * The feed pill of a social post (network logo, feed title), the Short pill, tag pills, then saved-search pills, then the pill of its Trending story, then the labels of a favorite or kept entry, as
- * one wrapping list. Clicks stop propagating so a pill inside a clickable card follows its link instead.
+ * An entry's pills as one wrapping list. Clicks stop propagating so a pill inside a clickable card follows its link
+ * instead.
  */
 @Component({
   selector: 'app-entry-pills',

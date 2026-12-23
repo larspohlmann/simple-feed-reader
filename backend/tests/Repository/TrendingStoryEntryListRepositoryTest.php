@@ -52,7 +52,10 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $localCopy, $allCopy);
         $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
 
-        self::assertSame(1, $this->entries->countMembers($query));
+        self::assertSame(
+            [$query->storyId => 1],
+            $this->entries->countMembersByStory($query->userId, [$query->storyId]),
+        );
         self::assertSame(
             [$localCopy->getId()],
             array_map(static fn (EntryListRow $row): ?int => $row->entry->getId(), $this->entries->listMembers($query)),
@@ -68,7 +71,10 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $leader, $member);
         $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
 
-        self::assertSame(1, $this->entries->countMembers($query));
+        self::assertSame(
+            [$query->storyId => 1],
+            $this->entries->countMembersByStory($query->userId, [$query->storyId]),
+        );
         self::assertSame(
             [$leader->getId()],
             array_map(static fn (EntryListRow $row): ?int => $row->entry->getId(), $this->entries->listMembers($query)),
@@ -185,7 +191,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         self::assertEquals([$large->requireId() => 3, $small->requireId() => 2], $counts);
         foreach ($counts as $storyId => $count) {
             $query = new TrendingStoryListQuery($reader->requireId(), $storyId);
-            self::assertSame($this->entries->countMembers($query), $count);
+            self::assertCount($count, $this->entries->listMembers($query));
         }
     }
 

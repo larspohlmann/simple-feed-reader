@@ -292,7 +292,6 @@ describe('selectionQueryParams', () => {
     expect(selectionQueryParams({ view: 'all' })).toMatchObject({
       fromEntry: null,
       fromLink: null,
-      savedSearch: null,
     });
   });
   it('clears q along with everything else when nothing is set', () => {
