@@ -8,12 +8,14 @@ use App\Enum\MutedTermKind;
 
 final readonly class MutedTermSliceModel
 {
+    /** @param list<int>|null $feedIds */
     public function __construct(
         public int $userId,
         public MutedTermKind $kind,
         public ?string $prefilterFragment,
         public int $afterEntryId,
         public int $upToEntryId,
+        public ?array $feedIds,
     ) {
     }
 
@@ -25,6 +27,7 @@ final readonly class MutedTermSliceModel
             $term->findPrefilterFragment(),
             $afterEntryId,
             $upToEntryId,
+            $term->feedIds,
         );
     }
 }

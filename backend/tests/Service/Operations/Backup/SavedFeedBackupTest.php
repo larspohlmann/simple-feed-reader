@@ -8,10 +8,12 @@ use App\Entity\Entry;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\MutedTerm;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\FeedLanguage;
+use App\Enum\MutedTermKind;
 use App\Enum\SourceFormat;
 use App\Repository\SavedEntryOriginRepository;
 use App\Service\Operations\Backup\AccountBackupExporter;
@@ -19,6 +21,7 @@ use App\Service\Operations\Backup\AccountRestorer;
 use App\Service\Operations\Backup\BackupInspector;
 use App\Service\Operations\Backup\EntryPartRestorer;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\UserFactory;
@@ -26,6 +29,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SavedFeedBackupTest extends DbTestCase
 {
+    use MutesEntries;
+
     private UserFactory $userFactory;
 
     protected function setUp(): void
@@ -82,6 +87,25 @@ final class SavedFeedBackupTest extends DbTestCase
             ->findOneBy(['url' => sprintf('saved:%d', $restorer->requireId())]);
         self::assertNotNull($restoredFeed);
         self::assertCount(1, $entries->findBy(['feed' => $restoredFeed]));
+    }
+
+    public function testATermOnTheSavedFeedComesBackOnTheRestoringUsersOwn(): void
+    {
+        $exporter = $this->userFactory->create('saved-term-exporter@example.test');
+        $restorer = $this->userFactory->create('saved-term-restorer@example.test');
+        $this->persistRestrictedTerm($exporter, MutedTermKind::Words, '(g+)', $this->savedFeedOf($exporter));
+
+        $this->restoreInto($restorer, $exporter);
+
+        $this->entityManager->clear();
+        $term = $this->entityManager->getRepository(MutedTerm::class)->findOneBy(['user' => $restorer->requireId()]);
+        self::assertSame(
+            [sprintf('saved:%d', $restorer->requireId())],
+            array_map(
+                static fn (Subscription $subscription): string => $subscription->getFeed()->getUrl(),
+                $term?->getSubscriptions() ?? [],
+            ),
+        );
     }
 
     public function testASavedFeedIsNotCountedAsASubscriptionTheFitCheckJudges(): void

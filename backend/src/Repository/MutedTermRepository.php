@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\MutedTerm;
+use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Library\Mute\Model\MutedTermModel;
@@ -26,8 +27,24 @@ final class MutedTermRepository extends ServiceEntityRepository
     {
         /** @var list<MutedTerm> $terms */
         $terms = $this->createQueryBuilder('term')
+            ->addSelect('subscription')
+            ->leftJoin('term.subscriptions', 'subscription')
             ->where('IDENTITY(term.user) = :user')
             ->setParameter('user', $userId)
+            ->orderBy('term.id')
+            ->getQuery()
+            ->getResult();
+
+        return $terms;
+    }
+
+    /** @return list<MutedTerm> the terms that chose it, lowest id first */
+    public function findAllForSubscription(Subscription $subscription): array
+    {
+        /** @var list<MutedTerm> $terms */
+        $terms = $this->createQueryBuilder('term')
+            ->where(':subscription MEMBER OF term.subscriptions')
+            ->setParameter('subscription', $subscription)
             ->orderBy('term.id')
             ->getQuery()
             ->getResult();
@@ -46,13 +63,18 @@ final class MutedTermRepository extends ServiceEntityRepository
             return [];
         }
 
-        /** @var list<array{id: int|string, userId: int|string, kind: MutedTermKind, needle: string}> $rows */
+        /**
+         * @var list<array{
+         *     id: int|string, userId: int|string, kind: MutedTermKind, needle: string, allFeeds: bool,
+         * }> $rows
+         */
         $rows = $this->createQueryBuilder('term')
             ->select(
                 'term.id AS id',
                 'IDENTITY(term.user) AS userId',
                 'term.kind AS kind',
                 'term.normalizedTerm AS needle',
+                'term.allFeeds AS allFeeds',
             )
             ->where('IDENTITY(term.user) IN (:userIds)')
             ->setParameter('userIds', $userIds)
@@ -60,15 +82,51 @@ final class MutedTermRepository extends ServiceEntityRepository
             ->getQuery()
             ->getArrayResult();
 
+        $restricted = array_filter($rows, static fn (array $row): bool => !$row['allFeeds']);
+        $feedIds = $this->findChosenFeedIds(
+            array_values(array_map(static fn (array $row): int => (int) $row['id'], $restricted)),
+        );
+
         return array_map(
             static fn (array $row): MutedTermModel => new MutedTermModel(
                 (int) $row['id'],
                 (int) $row['userId'],
                 $row['kind'],
                 $row['needle'],
+                $row['allFeeds'] ? null : $feedIds[(int) $row['id']],
             ),
             $rows,
         );
+    }
+
+    /**
+     * @param list<int> $termIds
+     *
+     * @return array<int, list<int>> keyed by term id, every one asked for; empty when its feeds are all gone
+     */
+    public function findChosenFeedIds(array $termIds): array
+    {
+        if ($termIds === []) {
+            return [];
+        }
+
+        /** @var list<array{termId: int|string, feedId: int|string}> $rows */
+        $rows = $this->createQueryBuilder('term')
+            ->select('term.id AS termId', 'IDENTITY(subscription.feed) AS feedId')
+            ->innerJoin('term.subscriptions', 'subscription')
+            ->where('term.id IN (:termIds)')
+            ->setParameter('termIds', $termIds)
+            ->orderBy('term.id')
+            ->addOrderBy('subscription.id')
+            ->getQuery()
+            ->getScalarResult();
+
+        $feedIds = array_fill_keys($termIds, []);
+        foreach ($rows as $row) {
+            $feedIds[(int) $row['termId']][] = (int) $row['feedId'];
+        }
+
+        return $feedIds;
     }
 
     public function countForUser(int $userId): int

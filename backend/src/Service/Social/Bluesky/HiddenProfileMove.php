@@ -8,6 +8,7 @@ use App\Entity\Subscription;
 use App\Enum\SocialNetwork;
 use App\Repository\EntryTwinRepository;
 use App\Repository\SocialAccountRepository;
+use App\Service\Library\Mute\MutedTermEditor;
 use App\Service\Library\SavedPosts\SavedStateMover;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Library\Subscription\Exception\SubscriptionLimitReachedException;
@@ -28,6 +29,7 @@ final readonly class HiddenProfileMove
         private EntryTwinRepository $entryTwins,
         private SavedStateMover $savedStateMover,
         private SubscriptionService $subscriptionService,
+        private MutedTermEditor $mutedTermEditor,
     ) {
     }
 
@@ -64,6 +66,7 @@ final readonly class HiddenProfileMove
             $rssSubscription->getFeed()->requireId(),
             $authorSubscription->getFeed()->requireId(),
         ));
+        $this->mutedTermEditor->replaceSubscription($rssSubscription, $authorSubscription);
         $this->subscriptionService->unsubscribe($rssSubscription);
     }
 }

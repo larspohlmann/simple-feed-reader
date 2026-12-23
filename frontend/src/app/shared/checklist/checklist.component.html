@@ -1,0 +1,48 @@
+@if (list().hasPick()) {
+  <div class="chips">
+    @for (chip of list().chips(); track chip.key) {
+      <button
+        type="button"
+        appPill="compact"
+        class="chip"
+        [pressed]="true"
+        [attr.aria-label]="removeLabelKey() | transloco: { name: chip.name }"
+        (click)="list().toggle(chip.key)"
+      >
+        <span class="chip-name pill-label">{{ chip.name }}</span>
+        <app-icon name="close" size="xs" />
+      </button>
+    }
+  </div>
+}
+<div class="search">
+  <app-icon class="search-icon" name="search" size="sm" />
+  <input
+    type="search"
+    class="filter"
+    autocomplete="off"
+    [attr.aria-label]="filterLabel()"
+    [placeholder]="filterLabel()"
+    [value]="list().filter()"
+    (input)="list().filter.set(inputValue($event))"
+  />
+</div>
+<div class="options">
+  @for (option of list().visible(); track option.key) {
+    <label class="opt">
+      <input
+        type="checkbox"
+        [checked]="list().isPicked(option.key)"
+        (change)="list().toggle(option.key)"
+      />
+      <ng-container
+        [ngTemplateOutlet]="optionContent()"
+        [ngTemplateOutletContext]="{ $implicit: option }"
+      />
+    </label>
+  } @empty {
+    @if (noMatchText(); as text) {
+      <p class="none">{{ text }}</p>
+    }
+  }
+</div>

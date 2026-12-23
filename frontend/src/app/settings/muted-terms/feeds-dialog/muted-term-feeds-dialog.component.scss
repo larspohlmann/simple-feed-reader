@@ -1,0 +1,62 @@
+@use '../../../theme/breakpoints' as bp;
+
+// The panel's body lays the checklist's parts out as a column, so the options give up height first and the
+// body scrolls only where even their minimum does not fit (phone landscape).
+// The inset keeps the focus rings inside the scrollers, which would clip them.
+:host {
+  display: contents;
+
+  --panel-body-display: flex;
+  --checklist-inset: var(--space-1);
+  --checklist-chips-max-h: min(6.5rem, 12dvh);
+  --checklist-flex: 0 1 20rem;
+  --checklist-min-h: 4.5rem;
+}
+
+@media (width <= bp.$bp-sm) {
+  :host {
+    --checklist-flex: 1 1 0;
+    --checklist-max-h: none;
+  }
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
+app-segmented-choice {
+  display: flex;
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name,
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-3) 0;
+  color: var(--text-muted);
+}
+
+.pending {
+  align-self: center;
+  margin: var(--space-5) 0;
+}

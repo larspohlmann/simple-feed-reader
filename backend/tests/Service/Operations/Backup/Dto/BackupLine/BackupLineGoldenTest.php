@@ -37,6 +37,7 @@ use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionTagReference;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
+use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
@@ -270,8 +271,15 @@ final class BackupLineGoldenTest extends KernelTestCase
                     ],
                 ),
                 [
-                    new MutedTermDefinitionModel(MutedTermKind::Words, 'spoiler alert'),
-                    new MutedTermDefinitionModel(MutedTermKind::Account, '@troll@example.social'),
+                    new MutedTermLineModel(
+                        new MutedTermDefinitionModel(MutedTermKind::Words, 'spoiler alert'),
+                        ['https://example.com/feed.xml', 'https://example.org/feed.xml'],
+                    ),
+                    new MutedTermLineModel(
+                        new MutedTermDefinitionModel(MutedTermKind::Account, '@troll@example.social'),
+                        null,
+                    ),
+                    new MutedTermLineModel(new MutedTermDefinitionModel(MutedTermKind::Title, 'Weekly Roundup'), []),
                 ],
             ),
             '{"kind":"account","locale":"fr","scrapeFallbackEnabled":false,"magazineStyle":"airy",'
@@ -282,8 +290,10 @@ final class BackupLineGoldenTest extends KernelTestCase
             . '"savedSearchIncludedNetworks":["bluesky","lemmy"],'
             . '"forYouExcludedNetworks":["mastodon"],"allItemsExcludedNetworks":["lemmy","bluesky"],'
             . '"trendingExcludedNetworks":["bluesky"],"yourStreamExcludedNetworks":["mastodon",'
-            . '"lemmy"],"mutedTerms":[{"kind":"words","term":"spoiler alert"},{"kind":"account",'
-            . '"term":"@troll@example.social"}]}',
+            . '"lemmy"],"mutedTerms":[{"kind":"words","term":"spoiler alert",'
+            . '"feeds":["https://example.com/feed.xml","https://example.org/feed.xml"]},'
+            . '{"kind":"account","term":"@troll@example.social"},'
+            . '{"kind":"title","term":"Weekly Roundup","feeds":[]}]}',
         ];
         yield 'account defaults' => [
             new AccountLine(

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Feed;
 use App\Entity\NetworkExclusion;
 use App\Entity\SavedSearchNetworkInclusion;
+use App\Entity\User;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
@@ -13,10 +15,13 @@ use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
+use App\Enum\SourceFormat;
 use App\Enum\Theme;
 use App\Service\Operations\Backup\AccountLineSource;
 use App\Tests\DbTestCase;
+use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\StoredUserSettings;
 
@@ -24,6 +29,9 @@ final class AccountLineSourceTest extends DbTestCase
 {
     use MutesEntries;
     use SeedsUsers;
+
+    private const string AUTHOR_FEED = 'social:bluesky:4:author:' . BlueskyProfiles::RUSTY;
+    private const string AUTHOR_FEED_EXPORTED = 'https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss';
 
     public function testItWritesTheAccountsSettingsNetworkSwitchesAndMutedTerms(): void
     {
@@ -73,6 +81,80 @@ final class AccountLineSourceTest extends DbTestCase
         $user = $this->user('no-muted-terms@example.com');
 
         self::assertStringEndsWith(',"mutedTerms":[]}', $this->source()->buildAccountLine($user));
+    }
+
+    public function testARestrictedTermNamesItsFeeds(): void
+    {
+        $user = $this->user('restricted-term@example.com');
+        $first = $this->follow($user, 'https://one.example/feed.xml');
+        $second = $this->follow($user, 'https://two.example/feed.xml');
+        $this->follow($user, 'https://three.example/feed.xml');
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $first, $second);
+        $this->persistMutedTerm($user, MutedTermKind::Words, 'everywhere');
+
+        self::assertStringEndsWith(
+            ',"mutedTerms":[{"kind":"words","term":"(g+)",'
+            . '"feeds":["https://one.example/feed.xml","https://two.example/feed.xml"]},'
+            . '{"kind":"words","term":"everywhere"}]}',
+            $this->source()->buildAccountLine($user),
+        );
+    }
+
+    public function testATermWithNoFeedLeftHasAnEmptyList(): void
+    {
+        $user = $this->user('no-feed-left@example.com');
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)');
+
+        self::assertStringEndsWith(
+            ',"mutedTerms":[{"kind":"words","term":"(g+)","feeds":[]}]}',
+            $this->source()->buildAccountLine($user),
+        );
+    }
+
+    public function testAnAuthorFeedIsNamedByItsPublicAddress(): void
+    {
+        $user = $this->user('author-term@example.com');
+        $author = $this->follow($user, self::AUTHOR_FEED, SourceFormat::BLUESKY_API);
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $author);
+
+        self::assertStringEndsWith(
+            ',"mutedTerms":[{"kind":"words","term":"(g+)","feeds":["' . self::AUTHOR_FEED_EXPORTED . '"]}]}',
+            $this->source()->buildAccountLine($user),
+        );
+    }
+
+    public function testAnAuthorFeedAndTheRssFeedItReplacesAreNamedOnce(): void
+    {
+        $user = $this->user('author-and-rss-term@example.com');
+        $rss = $this->follow($user, self::AUTHOR_FEED_EXPORTED);
+        $author = $this->follow($user, self::AUTHOR_FEED, SourceFormat::BLUESKY_API);
+        $plain = $this->follow($user, 'https://one.example/feed.xml');
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $rss, $author, $plain);
+
+        self::assertStringEndsWith(
+            ',"feeds":["' . self::AUTHOR_FEED_EXPORTED . '","https://one.example/feed.xml"]}]}',
+            $this->source()->buildAccountLine($user),
+        );
+    }
+
+    public function testATermOnlyOnPrivateFeedsHasAnEmptyList(): void
+    {
+        $user = $this->user('private-term@example.com');
+        $home = $this->follow($user, NetworkFeedSubscriptions::blueskyHome(4), SourceFormat::BLUESKY_API);
+        $plain = $this->follow($user, 'https://one.example/feed.xml');
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, 'private only', $home);
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, 'private and public', $home, $plain);
+
+        self::assertStringEndsWith(
+            ',"mutedTerms":[{"kind":"words","term":"private only","feeds":[]},'
+            . '{"kind":"words","term":"private and public","feeds":["https://one.example/feed.xml"]}]}',
+            $this->source()->buildAccountLine($user),
+        );
+    }
+
+    private function follow(User $user, string $feedUrl, string $sourceFormat = SourceFormat::XML): Feed
+    {
+        return new NetworkFeedSubscriptions($this->entityManager)->subscribe($user, $feedUrl, $sourceFormat)->getFeed();
     }
 
     private function source(): AccountLineSource

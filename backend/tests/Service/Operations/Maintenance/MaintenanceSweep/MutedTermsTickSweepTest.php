@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
+use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Mute\MutedTermLock;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MutedTermsTickSweep;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
@@ -19,6 +22,8 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\TickingClock;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 
 final class MutedTermsTickSweepTest extends DbTestCase
 {
@@ -96,12 +101,16 @@ final class MutedTermsTickSweepTest extends DbTestCase
     {
         $mutedTerms = $this->entityManager->getRepository(MutedTerm::class);
         self::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
+        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
+        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
 
         return new MutedTermsTickSweep(
             new MutedTermBackfill(
                 $mutedTerms,
+                $mutedEntries,
                 new MutedTermCandidateRepository($this->entityManager),
                 ArrivedEntriesWiring::buildMatcher($this->entityManager, $this->clock),
+                new MutedTermLock(new LockFactory(new InMemoryStore())),
                 $this->entityManager,
                 $clock,
             ),

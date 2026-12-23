@@ -19,6 +19,7 @@ use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\QueryRecorder;
 
 final class MutedEntryRepositoryTest extends DbTestCase
 {
@@ -127,6 +128,96 @@ final class MutedEntryRepositoryTest extends DbTestCase
 
         self::assertSame(1, $this->countRows());
         self::assertSame([$kept->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+    }
+
+    public function testDeleteForUserInFeedsKeepsOtherReadersAndOtherFeeds(): void
+    {
+        $elsewhere = new Feed('https://mute-entries.example/elsewhere.xml');
+        $this->entityManager->persist($elsewhere);
+        $inFeed = $this->entryNamed('in the feed');
+        $outside = new Entry(
+            $elsewhere,
+            'outside',
+            null,
+            'outside',
+            new \DateTimeImmutable(self::AT),
+            new \DateTimeImmutable(self::AT),
+        );
+        $this->entityManager->persist($outside);
+        $this->entityManager->flush();
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $otherTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
+        $this->muteEntry($this->user, $inFeed, $term);
+        $this->muteEntry($this->user, $outside, $term);
+        $this->muteEntry($this->other, $inFeed, $otherTerm);
+
+        $this->mutedEntries()->deleteForUserInFeeds($this->user->requireId(), [$this->feed->requireId()]);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+        $this->mutedEntries()->deleteForUserInFeeds($this->user->requireId(), []);
+        self::assertSame([], $recorder->queries());
+
+        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()));
+    }
+
+    public function testDeleteForTermOutsideFeedsKeepsTheFeedsAndTheOtherTerms(): void
+    {
+        $elsewhere = $this->persistFeed('https://mute-entries.example/elsewhere.xml');
+        $inFeed = $this->entryNamed('in the feed');
+        $outside = $this->persistEntry($elsewhere, 'outside');
+        $outsideOfOtherTerm = $this->persistEntry($elsewhere, 'outside too');
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $otherTerm = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'y');
+        $this->muteEntry($this->user, $inFeed, $term);
+        $this->muteEntry($this->user, $outside, $term);
+        $this->muteEntry($this->user, $outsideOfOtherTerm, $otherTerm);
+        $othersTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
+        $this->muteEntry($this->other, $outside, $othersTerm);
+
+        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds(
+            $term->requireId(),
+            [$this->feed->requireId()],
+        );
+
+        self::assertSame([$outside->requireId()], $broughtBack);
+        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+        self::assertSame(
+            [$outsideOfOtherTerm->requireId()],
+            $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()),
+        );
+        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForTerm($othersTerm->requireId()));
+    }
+
+    public function testDeleteForTermOutsideFeedsLeavesARowThatArrivesAfterItsRead(): void
+    {
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $read = $this->entryNamed('read');
+        $this->muteEntry($this->user, $read, $term);
+        $arriving = $this->entryNamed('arriving');
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->interruptBefore('DELETE FROM muted_entry', function () use ($arriving, $term): void {
+            $this->mutedEntries()->insertMissing([$this->row($arriving, $term)], new \DateTimeImmutable(self::AT));
+        });
+
+        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds($term->requireId(), []);
+
+        self::assertSame([$read->requireId()], $broughtBack);
+        self::assertSame([$arriving->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+    }
+
+    public function testDeleteForTermOutsideNoFeedAtAllDeletesEveryRowOfTheTerm(): void
+    {
+        $entry = $this->entryNamed('in the feed');
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $this->muteEntry($this->user, $entry, $term);
+
+        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds($term->requireId(), []);
+
+        self::assertSame([$entry->requireId()], $broughtBack);
+        self::assertSame([], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
     }
 
     public function testFindEntryIdsForTermListsItsEntriesAscending(): void

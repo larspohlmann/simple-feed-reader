@@ -7,7 +7,6 @@ namespace App\Tests\Service\Library\Mute;
 use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\MutedEntry;
-use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Repository\MutedTermCandidateRepository;
@@ -18,6 +17,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Symfony\Component\Clock\MockClock;
 
@@ -158,7 +158,7 @@ final class MutedEntryMatcherTest extends DbTestCase
         $entry = $this->persistEntry($feed, '(g+) Neues');
 
         self::assertSame(1, $this->matcher->matchTerms(
-            [MutedTermModel::fromTerm($bobsTerm)],
+            [MutedTermModel::fromTerm($bobsTerm, null)],
             [MatchableEntryModel::fromEntry($entry)],
         ));
 
@@ -174,7 +174,7 @@ final class MutedEntryMatcherTest extends DbTestCase
         $other = $this->persistEntry($feed, 'A phone');
 
         self::assertSame(1, $this->matcher->matchTerms(
-            [MutedTermModel::fromTerm($term)],
+            [MutedTermModel::fromTerm($term, null)],
             [MatchableEntryModel::fromEntry($matching), MatchableEntryModel::fromEntry($other)],
         ));
 
@@ -249,7 +249,7 @@ final class MutedEntryMatcherTest extends DbTestCase
         $candidates = new MutedTermCandidateRepository($this->entityManager);
 
         self::assertSame(1, $this->matcher->matchTerms(
-            [MutedTermModel::fromTerm($term)],
+            [MutedTermModel::fromTerm($term, null)],
             $candidates->findMatchableEntries([$entry->requireId()]),
         ));
     }
@@ -271,11 +271,85 @@ final class MutedEntryMatcherTest extends DbTestCase
         );
     }
 
+    public function testArrivalMutesOnlyInTheChosenFeed(): void
+    {
+        $chosen = $this->persistFeed();
+        $other = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $chosen);
+        $this->subscribe($alice, $other);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $chosen);
+        $elsewhere = $this->persistEntry($other, '(g+) Neues');
+        $muted = $this->persistEntry($chosen, '(g+) Neues');
+
+        self::assertSame([$muted->requireId()], $this->matcher->matchArrived([$elsewhere, $muted]));
+    }
+
+    public function testArrivalNamesTheLowestIdTermThatAppliesToTheFeed(): void
+    {
+        $feed = $this->persistFeed();
+        $other = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->subscribe($alice, $other);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, 'tablet', $other);
+        $onAllFeeds = $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $entry = $this->persistEntry($feed, '(g+) tablet');
+
+        $this->matcher->matchArrived([$entry]);
+
+        self::assertSame(
+            [[$alice->requireId(), $entry->requireId(), $onAllFeeds->requireId()]],
+            $this->findMutedRows(),
+        );
+    }
+
+    public function testATermWithNoFeedLeftMutesNothing(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)');
+        $entry = $this->persistEntry($feed, '(g+) Neues');
+
+        self::assertSame([], $this->matcher->matchArrived([$entry]));
+    }
+
+    public function testArrivalReadsTheChosenFeedsOnceForAllTerms(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $feed);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, 'tablet', $feed);
+        $entries = [$this->persistEntry($feed, '(g+) Neues'), $this->persistEntry($feed, 'A tablet')];
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->matcher->matchArrived($entries);
+
+        self::assertCount(1, $recorder->queriesMatching('muted_term_subscription'));
+    }
+
+    public function testRematchKeepsARestrictedTermOutOfOtherFeeds(): void
+    {
+        $chosen = $this->persistFeed();
+        $other = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $chosen);
+        $this->subscribe($alice, $other);
+        $term = $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $chosen);
+        $muted = $this->persistEntry($chosen, '(g+) Neues');
+        $elsewhere = $this->persistEntry($other, '(g+) Neues');
+
+        $this->matcher->rematch([$muted, $elsewhere]);
+
+        self::assertSame(
+            [[$alice->requireId(), $muted->requireId(), $term->requireId()]],
+            $this->findMutedRows(),
+        );
+    }
+
     private function subscribedUser(string $email, Feed $feed): User
     {
         $user = $this->user($email);
-        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00')));
-        $this->entityManager->flush();
+        $this->subscribe($user, $feed);
 
         return $user;
     }

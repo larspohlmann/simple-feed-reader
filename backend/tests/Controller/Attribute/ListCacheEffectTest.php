@@ -34,6 +34,7 @@ final class ListCacheEffectTest extends KernelTestCase
         'api_entries_mark_read' => ListCacheWriteEffect::ReaderWide,
         'api_entries_delete_post' => ListCacheWriteEffect::ReaderWide,
         'api_muted_terms_create' => ListCacheWriteEffect::ReaderWide,
+        'api_muted_terms_change_feeds' => ListCacheWriteEffect::ReaderWide,
         'api_muted_terms_delete' => ListCacheWriteEffect::ReaderWide,
         'api_exclude_network' => ListCacheWriteEffect::ReaderWide,
         'api_include_network' => ListCacheWriteEffect::ReaderWide,

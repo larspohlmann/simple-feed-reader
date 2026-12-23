@@ -34,6 +34,7 @@ account posts.
 - No paywall detection. `PaywallSignals` stays a reader-view verdict.
 - No matching against fetched full article text (there is none stored) or transcripts.
 - No per-feed scoping of a term: a term applies to all of the user's feeds.
+  (Superseded by #3195: [muted terms for chosen feeds](2026-12-23-3195-mute-chosen-feeds-design.md).)
 - No author terms on RSS/Atom feeds: their authors have no handle, only a display name.
 - No muting of who *boosted* a post: a boost stores only the original author.
 - No regex, wildcards or search operators.

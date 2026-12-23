@@ -27,12 +27,14 @@ app-segmented-choice {
   margin-bottom: 0;
 }
 
+.add-feeds,
 .add-hint,
 .add-error {
   margin: 0;
   font-size: var(--fs-sm);
 }
 
+.add-feeds,
 .add-hint {
   color: var(--text-muted);
 }
@@ -69,6 +71,21 @@ app-segmented-choice {
   .quiet-link:hover {
     text-decoration-color: currentcolor;
   }
+}
+
+// A button in the link's clothes; long feed names wrap rather than push the Remove button out.
+.feeds {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.gone {
+  color: var(--warning);
 }
 
 /* The row's own text colour, not the dots' accent. */

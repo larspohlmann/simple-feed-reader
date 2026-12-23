@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -5,6 +6,7 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -12,8 +14,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Subscription, map } from 'rxjs';
-import { LanguageService } from '../../core/i18n/language.service';
+import { Subscription, map, of, tap } from 'rxjs';
 import { parseProblem, problemText } from '../../core/problem';
 import { MUTED_TERM_KINDS, MutedTermKind, kindFromParam, kindQueryParams } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
@@ -27,6 +28,12 @@ import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmente
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
+import {
+  MutedTermFeedsDialogComponent,
+  MutedTermFeedsDialogData,
+} from './feeds-dialog/muted-term-feeds-dialog.component';
+import { MutedTermFeedLines } from './muted-term-feed-lines';
+import { ALL_FEEDS, MutedTermFeeds, UNKNOWN_FEED_PROBLEM, hasNoFeedLeft } from './muted-term-feeds';
 import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 import {
   DEFAULT_ORDER,
@@ -55,6 +62,7 @@ export const BACKFILL_POLL_MS = 5000;
   templateUrl: './muted-terms-section.component.html',
   styleUrl: './muted-terms-section.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [MutedTermFeedLines],
 })
 export class MutedTermsSectionComponent implements OnInit {
   private readonly api = inject(MutedTermsApi);
@@ -62,9 +70,11 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly readingCounts = inject(ReadingCounts);
   private readonly trendingCount = inject(TrendingCountStore);
   private readonly i18n = inject(TranslocoService);
-  private readonly language = inject(LanguageService);
+  protected readonly feedLines = inject(MutedTermFeedLines);
+  private readonly dialog = inject(Dialog);
 
   protected readonly kindChoices = MUTED_TERM_KINDS;
+  protected readonly hasNoFeedLeft = hasNoFeedLeft;
   protected readonly kindLinks = Object.fromEntries(
     MUTED_TERM_KINDS.map((kind) => [kind, kindQueryParams(kind)]),
   ) as Record<MutedTermKind, Params>;
@@ -81,20 +91,21 @@ export class MutedTermsSectionComponent implements OnInit {
     computation: () => null,
   });
   protected readonly adding = signal(false);
+  protected readonly formFeeds = linkedSignal<MutedTermKind, MutedTermFeeds>({
+    source: this.kind,
+    computation: () => ALL_FEEDS,
+  });
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private poll: Subscription | null = null;
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
   protected readonly sortKeys: readonly MutedTermsSortKey[] = ['name', 'hidden'];
   protected readonly order = signal<MutedTermsOrder>(DEFAULT_ORDER);
-  private readonly collator = computed(
-    () => new Intl.Collator(this.language.lang(), { sensitivity: 'base', numeric: true }),
-  );
   protected readonly visibleTerms = computed(() =>
     sortTerms(
       this.terms().filter((term) => term.kind === this.kind()),
       this.order(),
-      this.collator(),
+      this.feedLines.collator(),
     ),
   );
   protected readonly kindCounts = computed(() => {
@@ -108,9 +119,11 @@ export class MutedTermsSectionComponent implements OnInit {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelPoll());
+    effect(() => this.feedLines.loadMissingSubscriptions(this.terms()));
   }
 
   ngOnInit(): void {
+    this.feedLines.loadSubscriptionsIfStale();
     this.api.list().subscribe({
       next: ({ terms }) => {
         this.applyTerms(terms);
@@ -137,7 +150,7 @@ export class MutedTermsSectionComponent implements OnInit {
     if (term === '' || this.adding()) return;
     this.adding.set(true);
     this.addError.set(null);
-    this.api.add(this.kind(), term).subscribe({
+    this.api.add(this.kind(), term, this.formFeeds()).subscribe({
       next: ({ term: added }) => {
         this.adding.set(false);
         this.text.set('');
@@ -148,7 +161,29 @@ export class MutedTermsSectionComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.adding.set(false);
         this.addError.set(this.errorText(error));
+        if (parseProblem(error).type === UNKNOWN_FEED_PROBLEM) this.feedLines.reloadSubscriptions();
       },
+    });
+  }
+
+  protected chooseFormFeeds(): void {
+    this.openFeedsDialog({
+      term: null,
+      kind: this.kind(),
+      feeds: this.formFeeds(),
+      save: (feeds) => of(feeds).pipe(tap((chosen) => this.formFeeds.set(chosen))),
+    });
+  }
+
+  protected changeFeeds(term: MutedTermDto): void {
+    this.openFeedsDialog({
+      term: term.term,
+      kind: term.kind,
+      feeds: term,
+      save: (feeds) =>
+        this.api
+          .changeFeeds(term.id, feeds)
+          .pipe(tap(({ term: changed }) => this.adoptChangedTerm(changed))),
     });
   }
 
@@ -167,6 +202,19 @@ export class MutedTermsSectionComponent implements OnInit {
         this.loadError.set(this.errorText(error));
       },
     });
+  }
+
+  private openFeedsDialog(data: MutedTermFeedsDialogData): void {
+    this.dialog.open<void, MutedTermFeedsDialogData>(MutedTermFeedsDialogComponent, {
+      panelClass: 'app-dialog',
+      data,
+    });
+  }
+
+  private adoptChangedTerm(changed: MutedTermDto): void {
+    this.terms.update((terms) => terms.map((term) => (term.id === changed.id ? changed : term)));
+    this.schedulePoll();
+    this.reloadLists();
   }
 
   private applyTerms(terms: MutedTermDto[]): void {

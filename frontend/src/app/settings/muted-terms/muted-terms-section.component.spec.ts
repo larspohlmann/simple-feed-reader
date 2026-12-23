@@ -1,5 +1,7 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -7,8 +9,15 @@ import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { LanguageService } from '../../core/i18n/language.service';
+import { Problem } from '../../core/problem';
+import { SubscriptionDto } from '../../reader/models';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
+import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { makeSubscription } from '../../reader/testing/subscription.factory';
+import { MutedTermFeedsDialogComponent } from './feeds-dialog/muted-term-feeds-dialog.component';
+import type { MutedTermFeedsDialogData } from './feeds-dialog/muted-term-feeds-dialog.component';
+import { MutedTermFeeds } from './muted-term-feeds';
 import { MutedTermDto } from './muted-terms-api';
 import { BACKFILL_POLL_MS, MutedTermsSectionComponent } from './muted-terms-section.component';
 import {
@@ -18,8 +27,27 @@ import {
 
 const URL = '/api/me/muted-terms';
 
+const FEEDS = ['Heise', 'Golem', 'Verge', 'Wired', 'Zeit'].map((title, index) =>
+  makeSubscription({ id: index + 1, title }),
+);
+const [HEISE, GOLEM] = FEEDS;
+
+const only = (...subscriptionIds: number[]): MutedTermFeeds => ({
+  allFeeds: false,
+  subscriptionIds,
+});
+
 function aTerm(over: Partial<MutedTermDto> = {}): MutedTermDto {
-  return { id: 1, kind: 'words', term: 'crypto', mutedCount: 3, backfilling: false, ...over };
+  return {
+    id: 1,
+    kind: 'words',
+    term: 'crypto',
+    mutedCount: 3,
+    backfilling: false,
+    allFeeds: true,
+    subscriptionIds: [],
+    ...over,
+  };
 }
 
 describe('MutedTermsSectionComponent', () => {
@@ -29,6 +57,14 @@ describe('MutedTermsSectionComponent', () => {
   const entries = { reload: jest.fn() };
   const readingCounts = { reload: jest.fn() };
   const badge = stubTrendingCount();
+  const subscriptions = {
+    subscriptions: signal<SubscriptionDto[]>([]),
+    resolved: signal(true),
+    error: signal<Problem | null>(null),
+    loadIfStale: jest.fn(),
+    load: jest.fn(),
+  };
+  const dialog = { open: jest.fn() };
 
   async function mount(terms: MutedTermDto[], url = '/'): Promise<void> {
     TestBed.configureTestingModule({
@@ -40,6 +76,8 @@ describe('MutedTermsSectionComponent', () => {
         { provide: API_BASE_URL, useValue: '' },
         { provide: EntriesStore, useValue: entries },
         { provide: ReadingCounts, useValue: readingCounts },
+        { provide: SubscriptionsStore, useValue: subscriptions },
+        { provide: Dialog, useValue: dialog },
         provideTrendingCountStub(badge),
       ],
     });
@@ -83,7 +121,12 @@ describe('MutedTermsSectionComponent', () => {
     fixture.detectChanges();
   }
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    subscriptions.subscriptions.set(FEEDS);
+    subscriptions.resolved.set(true);
+    subscriptions.error.set(null);
+  });
 
   afterEach(() => {
     localStorage.clear();
@@ -140,7 +183,12 @@ describe('MutedTermsSectionComponent', () => {
     expect(input().placeholder).toBe('e.g. crypto');
     type('ai');
     submit();
-    expect(http.expectOne(URL).request.body).toEqual({ kind: 'words', term: 'ai' });
+    expect(http.expectOne(URL).request.body).toEqual({
+      kind: 'words',
+      term: 'ai',
+      allFeeds: true,
+      subscriptionIds: [],
+    });
   });
 
   it("mutes a term of the active tab's kind and counts it there", async () => {
@@ -148,7 +196,12 @@ describe('MutedTermsSectionComponent', () => {
     type('promo@mastodon.social');
     submit();
     const request = http.expectOne(URL);
-    expect(request.request.body).toEqual({ kind: 'account', term: 'promo@mastodon.social' });
+    expect(request.request.body).toEqual({
+      kind: 'account',
+      term: 'promo@mastodon.social',
+      allFeeds: true,
+      subscriptionIds: [],
+    });
     request.flush(
       { term: aTerm({ id: 9, kind: 'account', term: 'promo@mastodon.social' }) },
       { status: 201, statusText: 'Created' },
@@ -247,7 +300,12 @@ describe('MutedTermsSectionComponent', () => {
     type('Sponsored');
     submit();
     const request = http.expectOne(URL);
-    expect(request.request.body).toEqual({ kind: 'category', term: 'Sponsored' });
+    expect(request.request.body).toEqual({
+      kind: 'category',
+      term: 'Sponsored',
+      allFeeds: true,
+      subscriptionIds: [],
+    });
     request.flush(
       { term: aTerm({ id: 7, kind: 'category', term: 'Sponsored' }) },
       { status: 201, statusText: 'Created' },
@@ -263,7 +321,12 @@ describe('MutedTermsSectionComponent', () => {
     type('Weekly roundup');
     submit();
     const request = http.expectOne(URL);
-    expect(request.request.body).toEqual({ kind: 'title', term: 'Weekly roundup' });
+    expect(request.request.body).toEqual({
+      kind: 'title',
+      term: 'Weekly roundup',
+      allFeeds: true,
+      subscriptionIds: [],
+    });
     request.flush(
       { term: aTerm({ id: 6, kind: 'title', term: 'Weekly roundup', mutedCount: 2 }) },
       { status: 201, statusText: 'Created' },
@@ -279,7 +342,12 @@ describe('MutedTermsSectionComponent', () => {
     type('  (g+) ');
     submit();
     const request = http.expectOne(URL);
-    expect(request.request.body).toEqual({ kind: 'words', term: '(g+)' });
+    expect(request.request.body).toEqual({
+      kind: 'words',
+      term: '(g+)',
+      allFeeds: true,
+      subscriptionIds: [],
+    });
     request.flush(
       { term: aTerm({ id: 5, term: '(g+)', mutedCount: 0 }) },
       { status: 201, statusText: 'Created' },
@@ -536,7 +604,12 @@ describe('MutedTermsSectionComponent', () => {
     await mount([]);
     type('crypto');
     root().querySelector<HTMLButtonElement>('[data-testid="muted-term-add"] button')!.click();
-    expect(http.expectOne(URL).request.body).toEqual({ kind: 'words', term: 'crypto' });
+    expect(http.expectOne(URL).request.body).toEqual({
+      kind: 'words',
+      term: 'crypto',
+      allFeeds: true,
+      subscriptionIds: [],
+    });
   });
 
   it('sends one POST for a double submit', async () => {
@@ -687,6 +760,354 @@ describe('MutedTermsSectionComponent', () => {
       jest.advanceTimersByTime(BACKFILL_POLL_MS * 3);
       http.expectNone(URL);
       expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('feeds', () => {
+    const squeezed = (element: Element | null): string =>
+      (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const lineOf = (row: HTMLElement): string => squeezed(row.querySelector('.row-desc'));
+    const feedsButton = (row: HTMLElement): HTMLButtonElement | null =>
+      row.querySelector<HTMLButtonElement>('[data-testid="muted-term-feeds"]');
+    const formLine = (): string =>
+      squeezed(root().querySelector('[data-testid="muted-terms-form-feeds"]'));
+    const formButton = (): HTMLButtonElement =>
+      root().querySelector<HTMLButtonElement>('[data-testid="muted-terms-form-feeds"] button')!;
+    const openedDialog = (): MutedTermFeedsDialogData => dialog.open.mock.calls.at(-1)![1].data;
+
+    function saveInDialog(feeds: MutedTermFeeds): void {
+      openedDialog()
+        .save(feeds)
+        .subscribe({ error: () => undefined });
+      fixture.detectChanges();
+    }
+
+    function chooseForForm(feeds: MutedTermFeeds): void {
+      formButton().click();
+      saveInDialog(feeds);
+    }
+
+    function answerAdd(id: number): unknown {
+      const request = http.expectOne(URL);
+      request.flush(
+        { term: aTerm({ id, term: `t${id}` }) },
+        { status: 201, statusText: 'Created' },
+      );
+      fixture.detectChanges();
+      return request.request.body;
+    }
+
+    it('names the feeds of each row', async () => {
+      await mount([
+        aTerm({ id: 1, term: 'a', mutedCount: 31 }),
+        aTerm({ id: 2, term: 'b', mutedCount: 12, ...only(1, 2) }),
+        aTerm({ id: 3, term: 'c', mutedCount: 12, ...only(5, 4, 3, 2, 1) }),
+        aTerm({ id: 4, term: 'd', backfilling: true, ...only(2) }),
+        aTerm({ id: 5, term: 'e', ...only() }),
+        aTerm({ id: 6, term: 'f', backfilling: true, ...only() }),
+      ]);
+
+      expect(rows().map(lineOf)).toEqual([
+        'All feeds · 31 hidden',
+        'Golem, Heise · 12 hidden',
+        'Golem, Heise +3 · 12 hidden',
+        'Golem · Matching',
+        'None of its feeds are left',
+        'None of its feeds are left',
+      ]);
+      expect(rows().map((row) => feedsButton(row)!.classList.contains('gone'))).toEqual([
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+      ]);
+      expect(rows()[1].querySelector('.row-desc [aria-hidden="true"]')?.textContent?.trim()).toBe(
+        '·',
+      );
+    });
+
+    it('shortens a long feed name, and keeps the full one for the tooltip and the label', async () => {
+      const title = 'DER SPIEGEL – Schlagzeilen und ausführliche Nachrichten';
+      subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title })]);
+      await mount([aTerm({ id: 1, mutedCount: 12, ...only(99, 2) }), aTerm({ id: 2, ...only(2) })]);
+      chooseForForm(only(99));
+
+      expect(lineOf(rows()[0])).toBe('DER SPIEGEL…, Golem · 12 hidden');
+      expect(feedsButton(rows()[0])!.title).toBe(`${title}, Golem`);
+      expect(feedsButton(rows()[0])!.getAttribute('aria-label')).toBe(
+        `Change the feeds of “crypto”: ${title}, Golem`,
+      );
+      expect(feedsButton(rows()[1])!.hasAttribute('title')).toBe(false);
+      expect(formLine()).toBe('Applies to: DER SPIEGEL…');
+      expect(formButton().title).toBe(title);
+      expect(formButton().getAttribute('aria-label')).toBe(title);
+    });
+
+    it("names the term and its feeds on the row's button", async () => {
+      await mount([aTerm(only(1, 2))]);
+
+      expect(feedsButton(rows()[0])!.getAttribute('aria-label')).toBe(
+        'Change the feeds of “crypto”: Golem, Heise',
+      );
+      expect(feedsButton(rows()[0])!.type).toBe('button');
+    });
+
+    it('shows the count alone until the feeds have loaded', async () => {
+      subscriptions.subscriptions.set([]);
+      subscriptions.resolved.set(false);
+      await mount([aTerm({ mutedCount: 31, ...only(1) })]);
+
+      expect(lineOf(rows()[0])).toBe('31 hidden');
+      expect(feedsButton(rows()[0])).toBeNull();
+      expect(rows()[0].querySelector('[data-testid="muted-term-hidden"]')).not.toBeNull();
+    });
+
+    it('shows no feed text when the feeds could not be loaded', async () => {
+      subscriptions.subscriptions.set([]);
+      subscriptions.error.set({ type: 'about:blank', title: 'x', status: 0 });
+      await mount([aTerm(only(1))]);
+
+      expect(lineOf(rows()[0])).toBe('3 hidden');
+    });
+
+    it('keeps the feed text while the subscriptions reload', async () => {
+      subscriptions.subscriptions.set([]);
+      await mount([aTerm()]);
+      expect(lineOf(rows()[0])).toBe('All feeds · 3 hidden');
+
+      subscriptions.resolved.set(false);
+      fixture.detectChanges();
+
+      expect(lineOf(rows()[0])).toBe('All feeds · 3 hidden');
+    });
+
+    it('shows the held rows while they reload', async () => {
+      subscriptions.resolved.set(false);
+      await mount([aTerm(only(2))]);
+
+      expect(lineOf(rows()[0])).toBe('Golem · 3 hidden');
+    });
+
+    it('asks for the subscriptions', async () => {
+      await mount([aTerm(only(1))]);
+
+      expect(subscriptions.loadIfStale).toHaveBeenCalledTimes(1);
+      expect(subscriptions.load).not.toHaveBeenCalled();
+    });
+
+    it('loads once for a chosen feed the rows lack, and counts it as more', async () => {
+      jest.useFakeTimers();
+      await mount([aTerm({ backfilling: true, ...only(2, 99) })]);
+      expect(subscriptions.load).toHaveBeenCalledTimes(1);
+
+      subscriptions.resolved.set(false);
+      fixture.detectChanges();
+      subscriptions.resolved.set(true);
+      subscriptions.subscriptions.set([...FEEDS]);
+      fixture.detectChanges();
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm(only(2, 99))] });
+      fixture.detectChanges();
+
+      expect(subscriptions.load).toHaveBeenCalledTimes(1);
+      expect(lineOf(rows()[0])).toBe('Golem +1 · 3 hidden');
+    });
+
+    it('waits for the subscriptions before it loads for a missing feed', async () => {
+      subscriptions.resolved.set(false);
+      await mount([aTerm(only(99))]);
+      expect(subscriptions.load).not.toHaveBeenCalled();
+
+      subscriptions.resolved.set(true);
+      fixture.detectChanges();
+
+      expect(subscriptions.load).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no feed text for feeds it does not know yet, then their names', async () => {
+      await mount([
+        aTerm(only(98, 99)),
+        aTerm({ id: 2, term: 'x', backfilling: true, ...only(99) }),
+      ]);
+
+      expect(rows().map(lineOf)).toEqual(['3 hidden', 'Matching']);
+      expect(rows().map(feedsButton)).toEqual([null, null]);
+
+      subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title: 'Ars' })]);
+      fixture.detectChanges();
+
+      expect(rows().map(lineOf)).toEqual(['Ars +1 · 3 hidden', 'Ars · Matching']);
+      fixture.destroy();
+    });
+
+    it('says none are left only for an empty list', async () => {
+      await mount([aTerm(only())]);
+
+      expect(lineOf(rows()[0])).toBe('None of its feeds are left');
+    });
+
+    it('says on the form line that none is left once its chosen feed is gone', async () => {
+      await mount([]);
+      chooseForForm(only(GOLEM.id));
+
+      subscriptions.subscriptions.set([HEISE]);
+      fixture.detectChanges();
+
+      expect(formLine()).toBe('Applies to: None of its feeds are left');
+    });
+
+    it.each([
+      [422, 'muted_term_unknown_feed', 1],
+      [422, 'validation_error', 0],
+      [409, 'muted_term_taken', 0],
+    ])(
+      'reloads the subscriptions after a %i %s on add: %i time(s)',
+      async (status, kind, loads) => {
+        await mount([]);
+        chooseForForm(only(GOLEM.id));
+        type('crypto');
+        submit();
+        http
+          .expectOne(URL)
+          .flush({ type: kind, title: 't', status }, { status, statusText: 'Refused' });
+        fixture.detectChanges();
+
+        expect(subscriptions.load).toHaveBeenCalledTimes(loads);
+        expect(input().value).toBe('crypto');
+        expect(formLine()).toBe('Applies to: Golem');
+      },
+    );
+
+    it('names the form button with what it applies to', async () => {
+      await mount([]);
+      const labelledBy = formButton().getAttribute('aria-labelledby') ?? '';
+      const name = labelledBy
+        .split(' ')
+        .map((id) => squeezed(root().querySelector(`[id="${id}"]`)))
+        .join(' ');
+
+      expect(name).toBe('Applies to: All feeds');
+    });
+
+    it('keeps a space between the form label and its button', async () => {
+      await mount([]);
+
+      expect(root().querySelector('#muted-terms-form-feeds-label')!.nextSibling?.textContent).toBe(
+        ' ',
+      );
+    });
+
+    it('mutes in all feeds unless told otherwise', async () => {
+      await mount([]);
+      expect(formLine()).toBe('Applies to: All feeds');
+      expect(formButton().type).toBe('button');
+      type('ai');
+      submit();
+
+      expect(http.expectOne(URL).request.body).toEqual({
+        kind: 'words',
+        term: 'ai',
+        allFeeds: true,
+        subscriptionIds: [],
+      });
+    });
+
+    it('opens the picker for the new term without sending anything', async () => {
+      await mount([], '/?kind=title');
+      formButton().click();
+
+      expect(dialog.open).toHaveBeenCalledWith(MutedTermFeedsDialogComponent, {
+        panelClass: 'app-dialog',
+        data: expect.objectContaining({
+          term: null,
+          kind: 'title',
+          feeds: { allFeeds: true, subscriptionIds: [] },
+        }),
+      });
+    });
+
+    it('keeps the chosen feeds for the next term', async () => {
+      await mount([]);
+      chooseForForm(only(GOLEM.id));
+      expect(formLine()).toBe('Applies to: Golem');
+
+      const bodies = [1, 2].map((id) => {
+        type(`t${id}`);
+        submit();
+        return answerAdd(id);
+      });
+
+      expect(bodies).toEqual([
+        expect.objectContaining(only(GOLEM.id)),
+        expect.objectContaining(only(GOLEM.id)),
+      ]);
+      expect(formLine()).toBe('Applies to: Golem');
+    });
+
+    it('forgets them when the kind changes', async () => {
+      await mount([]);
+      chooseForForm(only(HEISE.id));
+      await openTab('title');
+
+      expect(formLine()).toBe('Applies to: All feeds');
+    });
+
+    it('keeps text and feeds when a term is refused', async () => {
+      await mount([]);
+      chooseForForm(only(GOLEM.id));
+      type('crypto');
+      submit();
+      http
+        .expectOne(URL)
+        .flush(
+          { type: 'muted_term_taken', title: 't', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+      fixture.detectChanges();
+
+      expect(input().value).toBe('crypto');
+      expect(formLine()).toBe('Applies to: Golem');
+    });
+
+    it("changes a row's feeds from its own line", async () => {
+      jest.useFakeTimers();
+      await mount([aTerm(only(1))]);
+      feedsButton(rows()[0])!.click();
+      expect(openedDialog()).toMatchObject({ term: 'crypto', kind: 'words', feeds: only(1) });
+
+      saveInDialog(only(2));
+      const request = http.expectOne(`${URL}/1`);
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual(only(2));
+      expect(entries.reload).not.toHaveBeenCalled();
+      request.flush({ term: aTerm({ backfilling: true, ...only(2) }) });
+      fixture.detectChanges();
+
+      expect(rows()).toHaveLength(1);
+      expect(lineOf(rows()[0])).toBe('Golem · Matching');
+      expect(entries.reload).toHaveBeenCalledTimes(1);
+      expect(readingCounts.reload).toHaveBeenCalledTimes(1);
+      expect(badge.load).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm(only(2))] });
+    });
+
+    it('leaves the row alone when that fails', async () => {
+      await mount([aTerm(only(1))]);
+      feedsButton(rows()[0])!.click();
+      saveInDialog(only(2));
+      http
+        .expectOne(`${URL}/1`)
+        .flush(
+          { type: 'validation_error', title: 't', status: 422 },
+          { status: 422, statusText: 'Unprocessable' },
+        );
+      fixture.detectChanges();
+
+      expect(lineOf(rows()[0])).toBe('Heise · 3 hidden');
+      expect(entries.reload).not.toHaveBeenCalled();
     });
   });
 });
