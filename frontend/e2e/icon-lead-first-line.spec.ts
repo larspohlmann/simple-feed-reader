@@ -241,7 +241,7 @@ const PILL_CASES: LeadCase[] = [
     path: '/',
     row: async (page) => page.locator('.tagrow .chip:not(.all)').first(),
     icon: 'app-tag-glyph',
-    text: null,
+    text: '.pill-label',
     startRoom: 'var(--space-1)',
   },
   {
