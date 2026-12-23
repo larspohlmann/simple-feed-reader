@@ -6,7 +6,6 @@ import { ListHeading } from './list-heading.service';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { visibleSearchTerm } from '../query/query';
 import { isPhraseTerm, isWholeWordTerm } from '../query/search-term';
-import { SavedSearchDto } from '../models';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
@@ -76,7 +75,7 @@ export class SavedSearchToggle {
     if (this.saving()) return;
     const saved = this.current();
     if (saved) {
-      this.confirmRemoveSavedSearch(saved.id);
+      this.confirmRemove(saved.id);
 
       return;
     }
@@ -91,44 +90,19 @@ export class SavedSearchToggle {
     );
   }
 
-  private confirmRemoveSavedSearch(id: number): void {
+  confirmRemove(id: number): void {
     const data: ConfirmData = {
       title: this.i18n.translate('reader.removeSavedSearchConfirm'),
       message: this.i18n.translate('reader.removeSavedSearchConfirmMessage'),
       confirmLabel: this.i18n.translate('reader.removeSavedSearchConfirmAction'),
     };
     this.confirm.confirmThen(data, () => {
-      // Removing the search you are viewing by its slug path leaves that path
-      // pointing at nothing, so fall back to the combined list; an unsaved
-      // `?q=` search stays put and simply flips its button back to Save.
-      const returnToCombined = this.viewing()
-        ? () => void this.router.navigate(['/searches/saved/all'])
-        : undefined;
-      this.savedSearchesStore.removeSavedSearch(id, returnToCombined);
+      this.savedSearchesStore.removeSavedSearch(id, () => {
+        // The removed search's slug path now points at nothing; read the route here, as it can
+        // change while the DELETE is out. An unsaved `?q=` search stays put.
+        if (this.heading.activeSavedSearchId() !== id) return;
+        void this.router.navigate(['/searches/saved/all']);
+      });
     });
-  }
-
-  /** The sidebar's per-search mail icon: confirm before flipping
-   *  `includeInDigest`, with different copy for turning it on versus off. */
-  confirmToggleDigest(row: SavedSearchDto): void {
-    const enabling = !row.includeInDigest;
-    const data: ConfirmData = enabling
-      ? {
-          title: this.i18n.translate('reader.digest.enableConfirm'),
-          message: this.i18n.translate('reader.digest.enableConfirmMessage', {
-            term: row.term,
-          }),
-          confirmLabel: this.i18n.translate('reader.digest.enableConfirmAction'),
-        }
-      : {
-          title: this.i18n.translate('reader.digest.disableConfirm'),
-          message: this.i18n.translate('reader.digest.disableConfirmMessage', {
-            term: row.term,
-          }),
-          confirmLabel: this.i18n.translate('reader.digest.disableConfirmAction'),
-        };
-    this.confirm.confirmThen(data, () =>
-      this.savedSearchesStore.setIncludeInDigest(row.id, enabling),
-    );
   }
 }

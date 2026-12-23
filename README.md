@@ -78,7 +78,8 @@ More in the [screenshot gallery](docs/screenshots.md).
 - **Three layouts** — magazine, compact list, and a two-pane view — with a
   reader view that extracts the full article, images, audio and video inline.
 - **Full-text search** with saved searches in the sidebar, each with its own
-  unread count, and optional daily or weekly email digests.
+  unread count, and optional daily or weekly email digests of saved searches
+  and followed stories.
 - **Podcasts, SoundCloud, Mixcloud and YouTube** — paste a profile, show or
   channel link and subscribe; audio plays in a persistent playlist.
 - **Bluesky, Mastodon and Lemmy** — connect an account and its timelines,

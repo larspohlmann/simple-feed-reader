@@ -9,45 +9,25 @@
 }
 
 .savedsearch-item {
-  @include row.row-geometry;
+  @include row.row-geometry($text: '> .nav > .saved-term-group > .saved-term');
 }
 
+@include row.row-link('.nav');
 @include row.row-states('.savedsearch-item', '.savedsearch-item.active');
 
-.savedsearch-item:not(.active) > app-icon {
+.savedsearch-item:not(.active) .nav > app-icon {
   color: var(--text-muted);
 }
 
-/* Term and its W/P pills as one group: the pills stay glued to the word, the count keeps its column (#636). */
+/* Term and its W/P pills as one group: the pills stay glued to the word, the count keeps its column (#636).
+   The group hangs on the term's baseline, so the icon and the term meet as in every other row. */
 .saved-term-group {
   flex: 1;
-  min-width: 0;
+  align-self: baseline;
   display: flex;
   align-items: center;
   gap: var(--space-1);
-}
-
-.saved-term {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-@include row.slot-button('.digest-toggle', var(--text-secondary));
-
-/* The mail button takes the ⋯ column, so the count lines up with the rows that have none. */
-.digest-toggle {
-  margin-right: calc(var(--space-3) * -1);
-}
-
-@media (pointer: coarse) {
-  .digest-toggle {
-    margin-right: 0;
-  }
-}
-
-/* Opacity alone marks inclusion, so a glance down the list reads which searches feed the digest. */
-.digest-toggle .muted {
-  opacity: 0.35;
-}
+@include row.menu-takes-chevron-column('.savedsearch-item app-sidebar-row-menu');

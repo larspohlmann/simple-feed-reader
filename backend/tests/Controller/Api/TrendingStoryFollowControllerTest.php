@@ -56,6 +56,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
             'newEntryIds' => [],
             'quiet' => false,
             'lastJoinedAt' => '2031-05-14T09:00:00+00:00',
+            'includeInDigest' => false,
         ]], $this->followedStories());
     }
 
@@ -306,6 +307,66 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         self::assertSame('Trending story not followed', $this->payload($this->client)['title']);
     }
 
+    public function testAFollowedStoryJoinsAndLeavesTheDigest(): void
+    {
+        $reader = $this->signInAsOwner('follow-digest@example.com');
+        [$alpha, $beta] = $this->followedFeeds($reader);
+        $story = $this->storyOf($alpha, $beta);
+        $this->follow($story);
+
+        $this->includeInDigest($story, true);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([true], $this->digestFlags());
+        $this->includeInDigest($story, true);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->includeInDigest($story, false);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([false], $this->digestFlags());
+    }
+
+    public function testFollowingAgainKeepsTheStoryInTheDigest(): void
+    {
+        $reader = $this->signInAsOwner('follow-digest-again@example.com');
+        [$alpha, $beta] = $this->followedFeeds($reader);
+        $story = $this->storyOf($alpha, $beta);
+        $this->follow($story);
+        $this->includeInDigest($story, true);
+
+        $this->follow($story);
+
+        self::assertSame([true], $this->digestFlags());
+    }
+
+    public function testChangingTheDigestOfAStoryNotFollowedIsNotFound(): void
+    {
+        $reader = $this->signInAsOwner('follow-digest-unfollowed@example.com');
+        [$alpha, $beta] = $this->followedFeeds($reader);
+        $story = $this->storyOf($alpha, $beta);
+
+        $this->includeInDigest($story, true);
+
+        $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
+        self::assertSame('trending_story_not_followed', $this->payload($this->client)['type']);
+    }
+
+    public function testChangingTheDigestNeedsTheFlag(): void
+    {
+        $reader = $this->signInAsOwner('follow-digest-empty@example.com');
+        [$alpha, $beta] = $this->followedFeeds($reader);
+        $story = $this->storyOf($alpha, $beta);
+        $this->follow($story);
+
+        $this->client->request(
+            'PATCH',
+            \sprintf('/api/trending/stories/%d/follow', $story->requireId()),
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '{}',
+        );
+
+        $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
     public function testAStoryWithNothingJoinedForTwoDaysIsQuiet(): void
     {
         $reader = $this->signInAsOwner('follow-quiet@example.com');
@@ -464,6 +525,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
     {
         yield 'follow' => ['PUT', '/api/trending/stories/1/follow'];
         yield 'unfollow' => ['DELETE', '/api/trending/stories/1/follow'];
+        yield 'digest' => ['PATCH', '/api/trending/stories/1/follow'];
         yield 'opened' => ['POST', '/api/trending/stories/1/opened'];
         yield 'followed' => ['GET', '/api/trending/followed'];
     }
@@ -547,6 +609,22 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
     private function follow(TrendingStory $story): void
     {
         $this->client->request('PUT', \sprintf('/api/trending/stories/%d/follow', $story->requireId()));
+    }
+
+    private function includeInDigest(TrendingStory $story, bool $includeInDigest): void
+    {
+        $this->client->request(
+            'PATCH',
+            \sprintf('/api/trending/stories/%d/follow', $story->requireId()),
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['includeInDigest' => $includeInDigest], \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /** @return list<mixed> */
+    private function digestFlags(): array
+    {
+        return array_column($this->followedStories(), 'includeInDigest');
     }
 
     private function markViewed(Entry $entry): void

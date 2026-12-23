@@ -69,7 +69,9 @@ final class DigestMailFactoryTest extends TestCase
             null,
         );
 
-        return new DigestModel([new DigestGroupModel('rust', 1, [$entry], false, 'https://reader.example/?q=rust')], 1);
+        $group = new DigestGroupModel('rust', 1, [$entry], false, 'https://reader.example/?q=rust');
+
+        return new DigestModel([$group], 1, 'https://reader.example/');
     }
 
     private function settings(DigestFormat $format): DigestSettings

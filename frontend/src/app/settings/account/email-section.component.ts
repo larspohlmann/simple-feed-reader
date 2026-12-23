@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { DigestService } from '../../core/preferences/digest.service';
 import { DigestTestMailResult } from '../../core/preferences/digest-writer';
+import { FollowedStoriesStore } from '../../reader/state/followed-stories.store';
 import { SavedSearchesStore } from '../../reader/state/saved-searches.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { IconComponent } from '../../shared/icon/icon.component';
@@ -83,13 +84,14 @@ const WEEKDAYS: readonly { value: number; labelKey: string }[] = [
 export class EmailSectionComponent {
   private readonly auth = inject(AuthService);
   private readonly searches = inject(SavedSearchesStore);
+  private readonly followed = inject(FollowedStoriesStore);
   readonly digest = inject(DigestService);
 
   readonly hours = SEND_HOURS;
   readonly weekdays = WEEKDAYS;
   readonly minTestMailDays = MIN_TEST_MAIL_DAYS;
   readonly maxTestMailDays = MAX_TEST_MAIL_DAYS;
-  readonly hasLoadedSearches = this.searches.hasLoaded;
+  readonly hasLoaded = computed(() => this.searches.hasLoaded() && this.followed.hasLoaded());
   readonly state = inject(DigestAvailabilityService).state;
 
   /** True while a resend request is in flight, so the button can show its
@@ -103,11 +105,11 @@ export class EmailSectionComponent {
 
   readonly controlsDisabled = computed(() => this.state() !== 'ready');
 
-  /** Sending a test digest with nothing included would only ever confirm the
-   *  empty-result path, so the button stays disabled until at least one saved
-   *  search is included. */
-  readonly noSearchesIncluded = computed(() =>
-    this.searches.savedSearches().every((search) => !search.includeInDigest),
+  /** A test digest with nothing included could only come back empty, so it also disables the send button. */
+  readonly nothingIncluded = computed(() =>
+    [...this.searches.savedSearches(), ...this.followed.stories()].every(
+      (source) => !source.includeInDigest,
+    ),
   );
 
   /** True when the day count is outside the accepted range, so the form can show
@@ -124,6 +126,7 @@ export class EmailSectionComponent {
 
   constructor() {
     this.searches.reloadIfStale();
+    this.followed.reloadIfStale();
   }
 
   onTestMailDays(event: Event): void {

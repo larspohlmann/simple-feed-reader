@@ -15,12 +15,12 @@ admin_pending_approval:
     method_email_password: 'correo electrónico y contraseña'
 digest:
     subject: 'Novedades en tus feeds: %count% entradas'
-    intro: "Estas son las entradas nuevas que coinciden con tus búsquedas guardadas, agrupadas por búsqueda."
-    group_heading: '%term% (%count%)'
+    intro: "Estas son las entradas nuevas de tus búsquedas guardadas y noticias seguidas."
+    group_heading: '%title% (%count%)'
     more: 'Ver más → %url%'
     footer: 'Gestiona tu resumen en Configuración → Correo electrónico.'
     header: '%date% · %count% entradas nuevas'
     open_reader: 'Abrir en el lector'
     manage_html: 'Gestiona tu resumen en %link%.'
     manage_link_label: 'Configuración → Correo electrónico'
-    more_link: '+%count% más en “%term%”'
+    more_link: '+%count% más en “%title%”'

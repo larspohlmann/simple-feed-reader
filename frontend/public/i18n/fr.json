@@ -216,10 +216,11 @@
       "testMailDaysRange": "Entre {{min}} et {{max}} jours.",
       "testMailDaysRangeError": "Choisissez entre {{min}} et {{max}} jours.",
       "testMailSent": "E-mail de test envoyé — vérifiez votre boîte de réception.",
-      "testMailEmpty": "Aucun article ne correspondait à vos recherches incluses sur cette période, il n'y avait donc rien à envoyer.",
+      "testMailEmpty": "Vos recherches et sujets suivis inclus n'avaient aucun article sur cette période, il n'y avait donc rien à envoyer.",
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
       "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur.",
-      "noSearchesIncluded": "Aucune recherche enregistrée n'est incluse, le récapitulatif n'a donc rien à envoyer.",
+      "nothingIncluded": "Aucune recherche enregistrée ni aucun sujet suivi n'est inclus, le récapitulatif n'a donc rien à envoyer.",
+      "includeFromSidebar": "Incluez-les depuis leur menu ⋯ dans la barre latérale.",
       "chooseSearches": "Choisir les recherches enregistrées"
     },
     "savedSearches": {
@@ -2018,6 +2019,7 @@
     "followedStoryQuiet": "calme",
     "followedStoryQuietHint": "Rien de nouveau depuis deux jours",
     "followedStoryMenu": "Actions du sujet suivi",
+    "savedSearchMenu": "Actions de la recherche enregistrée",
     "followedStoryNewOne": "{{count}} nouveau",
     "followedStoryNewOther": "{{count}} nouveaux",
     "saveSearch": "Enregistrer la recherche",
@@ -2027,13 +2029,8 @@
     "removeSavedSearchConfirmAction": "Supprimer",
     "removeSavedSearchConfirmMessage": "Elle sera retirée de vos recherches enregistrées.",
     "digest": {
-      "toggleAria": "Inclure « {{term}} » dans le récapitulatif par e-mail",
-      "enableConfirm": "Inclure cette recherche dans le récapitulatif ?",
-      "enableConfirmMessage": "Les nouveaux résultats pour « {{term}} » apparaîtront dans votre prochain récapitulatif par e-mail.",
-      "enableConfirmAction": "Inclure",
-      "disableConfirm": "Retirer cette recherche du récapitulatif ?",
-      "disableConfirmMessage": "« {{term}} » n'apparaîtra plus dans votre récapitulatif par e-mail.",
-      "disableConfirmAction": "Retirer"
+      "include": "Inclure dans le récapitulatif",
+      "included": "Dans le récapitulatif"
     },
     "passkeyOffer": {
       "title": "Configurer une clé d'accès ?",

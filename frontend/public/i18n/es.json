@@ -216,10 +216,11 @@
       "testMailDaysRange": "Entre {{min}} y {{max}} días.",
       "testMailDaysRangeError": "Elige entre {{min}} y {{max}} días.",
       "testMailSent": "Correo de prueba enviado: revisa tu bandeja de entrada.",
-      "testMailEmpty": "Ninguna entrada coincidió con tus búsquedas incluidas en ese periodo, así que no había nada que enviar.",
+      "testMailEmpty": "Tus búsquedas y noticias seguidas incluidas no tenían ninguna entrada en ese periodo, así que no había nada que enviar.",
       "testMailRateLimited": "Demasiados correos de prueba en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
       "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor.",
-      "noSearchesIncluded": "No hay ninguna búsqueda guardada incluida, así que el resumen no tiene nada que enviar.",
+      "nothingIncluded": "No hay ninguna búsqueda guardada ni noticia seguida incluida, así que el resumen no tiene nada que enviar.",
+      "includeFromSidebar": "Inclúyelas desde su menú ⋯ en la barra lateral.",
       "chooseSearches": "Elegir búsquedas guardadas"
     },
     "savedSearches": {
@@ -2018,6 +2019,7 @@
     "followedStoryQuiet": "en calma",
     "followedStoryQuietHint": "Nada nuevo desde hace dos días",
     "followedStoryMenu": "Acciones de la noticia seguida",
+    "savedSearchMenu": "Acciones de la búsqueda guardada",
     "followedStoryNewOne": "{{count}} nuevo",
     "followedStoryNewOther": "{{count}} nuevos",
     "saveSearch": "Guardar búsqueda",
@@ -2027,13 +2029,8 @@
     "removeSavedSearchConfirmAction": "Quitar",
     "removeSavedSearchConfirmMessage": "Esto la quita de tus búsquedas guardadas.",
     "digest": {
-      "toggleAria": "Incluir “{{term}}” en el resumen por correo",
-      "enableConfirm": "¿Incluir esta búsqueda en el resumen?",
-      "enableConfirmMessage": "Las nuevas coincidencias de “{{term}}” aparecerán en tu próximo resumen por correo.",
-      "enableConfirmAction": "Incluir",
-      "disableConfirm": "¿Quitar esta búsqueda del resumen?",
-      "disableConfirmMessage": "“{{term}}” ya no aparecerá en tu resumen por correo.",
-      "disableConfirmAction": "Quitar"
+      "include": "Incluir en el resumen",
+      "included": "En el resumen"
     },
     "passkeyOffer": {
       "title": "¿Configurar una llave de acceso?",

@@ -6,15 +6,24 @@ import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { AuthService, CurrentUser } from '../../core/auth/auth.service';
 import { DigestService } from '../../core/preferences/digest.service';
 import { DigestTestMailResult } from '../../core/preferences/digest-writer';
+import { FollowedStoriesStore } from '../../reader/state/followed-stories.store';
 import { SavedSearchesStore } from '../../reader/state/saved-searches.store';
+import { aFollowedStory } from '../../../testing/entry-testing';
 import { savedSearch } from '../../../testing/saved-search-testing';
 import { SavedSearchDto } from '../../reader/models';
+import { FollowedStoryDto } from '../../reader/trending/trending.models';
 import { EmailSectionComponent } from './email-section.component';
 import en from '../../../../public/i18n/en.json';
 import { SHARING_EVERYTHING } from '../../core/preferences/sharing';
 
 interface SavedSearchesStoreStub {
   savedSearches: WritableSignal<readonly SavedSearchDto[]>;
+  hasLoaded: WritableSignal<boolean>;
+  reloadIfStale: jest.Mock;
+}
+
+interface FollowedStoriesStoreStub {
+  stories: WritableSignal<readonly FollowedStoryDto[]>;
   hasLoaded: WritableSignal<boolean>;
   reloadIfStale: jest.Mock;
 }
@@ -66,12 +75,22 @@ describe('EmailSectionComponent', () => {
   let resendVerification: jest.Mock;
   let digest: DigestService;
   let searchesStub: SavedSearchesStoreStub;
+  let storiesStub: FollowedStoriesStoreStub;
 
-  function mount(signedInUser: CurrentUser, searches: readonly SavedSearchDto[] = []) {
+  function mount(
+    signedInUser: CurrentUser,
+    searches: readonly SavedSearchDto[] = [],
+    stories: readonly FollowedStoryDto[] = [],
+  ) {
     TestBed.resetTestingModule();
     resendVerification = jest.fn().mockReturnValue(of(undefined));
     searchesStub = {
       savedSearches: signal(searches),
+      hasLoaded: signal(true),
+      reloadIfStale: jest.fn(),
+    };
+    storiesStub = {
+      stories: signal(stories),
       hasLoaded: signal(true),
       reloadIfStale: jest.fn(),
     };
@@ -81,6 +100,7 @@ describe('EmailSectionComponent', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(signedInUser), resendVerification } },
         { provide: SavedSearchesStore, useValue: searchesStub },
+        { provide: FollowedStoriesStore, useValue: storiesStub },
       ],
     });
     digest = TestBed.inject(DigestService);
@@ -235,25 +255,37 @@ describe('EmailSectionComponent', () => {
     });
   });
 
-  describe('saved searches note', () => {
+  describe('nothing-included note', () => {
     function note(element: HTMLElement): HTMLElement | null {
-      return element.querySelector('[data-testid="no-searches-included"]');
+      return element.querySelector('[data-testid="nothing-included"]');
     }
 
-    it('says nothing is included and links to the Saved searches page', () => {
-      const element = mount(user(), [savedSearch({ includeInDigest: false })])
+    it('says nothing is included when neither a search nor a story is', () => {
+      const element = mount(user(), [savedSearch({ includeInDigest: false })], [aFollowedStory()])
         .nativeElement as HTMLElement;
 
-      expect(note(element)?.textContent).toContain(en.settings.email.noSearchesIncluded);
+      expect(note(element)?.textContent).toContain(en.settings.email.nothingIncluded);
       expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
         '/settings/saved-searches',
       );
     });
 
+    it('points to the sidebar menus only while the digest is on, as they hide the switch otherwise', () => {
+      const fixture = mount(user(), [savedSearch({ includeInDigest: false })]);
+      const element = fixture.nativeElement as HTMLElement;
+      const { includeFromSidebar } = en.settings.email;
+      expect(note(element)?.textContent).not.toContain(includeFromSidebar);
+
+      digest.setEnabled(true);
+      fixture.detectChanges();
+
+      expect(note(element)?.textContent).toContain(includeFromSidebar);
+    });
+
     it('says the same when the user has no saved searches', () => {
       const element = mount(user(), []).nativeElement as HTMLElement;
 
-      expect(note(element)?.textContent).toContain(en.settings.email.noSearchesIncluded);
+      expect(note(element)?.textContent).toContain(en.settings.email.nothingIncluded);
       expect(note(element)?.querySelector('a')?.getAttribute('href')).toBe(
         '/settings/saved-searches',
       );
@@ -270,9 +302,31 @@ describe('EmailSectionComponent', () => {
       expect(note(element)).toBeNull();
     });
 
+    it('is absent when only a followed story is included', () => {
+      const element = mount(
+        user(),
+        [savedSearch({ includeInDigest: false })],
+        [aFollowedStory({ includeInDigest: true })],
+      ).nativeElement as HTMLElement;
+
+      expect(note(element)).toBeNull();
+      expect(
+        (element.querySelector('[data-testid="test-mail-send"] button') as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    });
+
     it('is absent while the saved searches have not loaded', () => {
       const fixture = mount(user(), []);
       searchesStub.hasLoaded.set(false);
+      fixture.detectChanges();
+
+      expect(note(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+
+    it('is absent while the followed stories have not loaded', () => {
+      const fixture = mount(user(), []);
+      storiesStub.hasLoaded.set(false);
       fixture.detectChanges();
 
       expect(note(fixture.nativeElement as HTMLElement)).toBeNull();
@@ -285,10 +339,11 @@ describe('EmailSectionComponent', () => {
       expect(element.querySelectorAll('app-toggle').length).toBe(1);
     });
 
-    it('loads the store on mount', () => {
+    it('loads both stores on mount', () => {
       mount(user(), []);
 
       expect(searchesStub.reloadIfStale).toHaveBeenCalledTimes(1);
+      expect(storiesStub.reloadIfStale).toHaveBeenCalledTimes(1);
     });
   });
 

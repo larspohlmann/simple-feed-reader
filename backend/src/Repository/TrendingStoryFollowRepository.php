@@ -7,6 +7,8 @@ namespace App\Repository;
 use App\Entity\TrendingStoryFollow;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
 use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
+use App\Service\Outbound\Mail\Digest\DigestFollowedStories\DigestFollowedStoriesInterface;
+use App\Service\Outbound\Mail\Digest\Model\DigestStoryModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
@@ -16,7 +18,7 @@ use Doctrine\Persistence\ManagerRegistry;
 /**
  * @extends ServiceEntityRepository<TrendingStoryFollow>
  */
-final class TrendingStoryFollowRepository extends ServiceEntityRepository
+final class TrendingStoryFollowRepository extends ServiceEntityRepository implements DigestFollowedStoriesInterface
 {
     public function __construct(ManagerRegistry $registry)
     {
@@ -53,6 +55,16 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
             'UPDATE trending_story_follow SET last_opened_at = ? WHERE user_id = ? AND story_id = ?',
             [$openedAt, $userId, $storyId],
             [Types::DATETIME_IMMUTABLE, Types::INTEGER, Types::INTEGER],
+        );
+    }
+
+    /** @return int the rows changed; MySQL counts none when the flag already had that value */
+    public function changeDigestInclusion(int $userId, int $storyId, bool $includeInDigest): int
+    {
+        return (int) $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE trending_story_follow SET include_in_digest = ? WHERE user_id = ? AND story_id = ?',
+            [$includeInDigest, $userId, $storyId],
+            [Types::BOOLEAN, Types::INTEGER, Types::INTEGER],
         );
     }
 
@@ -102,11 +114,13 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
     public function followedBy(int $userId): array
     {
         /**
-         * @var list<array{story_id: int|string, headline: ?string, last_opened_at: string, last_joined_at: string}>
-         *      $rows
+         * @var list<array{
+         *     story_id: int|string, headline: ?string, last_opened_at: string, last_joined_at: string,
+         *     include_in_digest: int,
+         * }> $rows
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            'SELECT follow.story_id, follow.last_opened_at, story.last_joined_at,'
+            'SELECT follow.story_id, follow.last_opened_at, follow.include_in_digest, story.last_joined_at,'
             . ' ' . TrendingStoryTitleSql::title() . ' AS headline'
             . ' FROM trending_story_follow follow'
             . ' JOIN trending_story story ON story.id = follow.story_id'
@@ -122,8 +136,33 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
                 $row['headline'],
                 NaiveUtc::parse($row['last_opened_at']),
                 NaiveUtc::parse($row['last_joined_at']),
+                (bool) $row['include_in_digest'],
             ),
             $rows,
         );
+    }
+
+    public function findIncludedInDigestForUser(int $userId): array
+    {
+        /** @var list<array{story_id: int|string, headline: ?string}> $rows */
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT follow.story_id, ' . TrendingStoryTitleSql::title() . ' AS headline'
+            . ' FROM trending_story_follow follow'
+            . ' JOIN trending_story story ON story.id = follow.story_id'
+            . ' LEFT JOIN user_reading_settings settings ON settings.user_id = follow.user_id'
+            . ' WHERE follow.user_id = ? AND follow.include_in_digest = ?'
+            . ' AND (settings.user_id IS NULL OR settings.trending_enabled = ?)'
+            . ' ORDER BY story.last_joined_at DESC, follow.story_id DESC',
+            [$userId, true, true],
+            [ParameterType::INTEGER, Types::BOOLEAN, Types::BOOLEAN],
+        );
+        $stories = [];
+        foreach ($rows as $row) {
+            if ($row['headline'] !== null) {
+                $stories[] = new DigestStoryModel((int) $row['story_id'], $row['headline']);
+            }
+        }
+
+        return $stories;
     }
 }

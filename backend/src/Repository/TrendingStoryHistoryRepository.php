@@ -18,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * The one writer of Trending's stories, their members and where each window places them (#2128, #2272).
  *
- * @phpstan-type FollowRow array{followed_at: string, last_opened_at: string}
+ * @phpstan-type FollowRow array{followed_at: string, last_opened_at: string, include_in_digest: int}
  */
 final readonly class TrendingStoryHistoryRepository
 {
@@ -213,11 +213,12 @@ final readonly class TrendingStoryHistoryRepository
                 continue;
             }
             $this->connection()->executeStatement(
-                'UPDATE trending_story_follow SET followed_at = ?, last_opened_at = ?'
+                'UPDATE trending_story_follow SET followed_at = ?, last_opened_at = ?, include_in_digest = ?'
                 . ' WHERE story_id = ? AND user_id = ?',
                 [
                     min($kept['followed_at'], $follow['followed_at']),
                     min($kept['last_opened_at'], $follow['last_opened_at']),
+                    max($kept['include_in_digest'], $follow['include_in_digest']),
                     $merge->survivorId,
                     $userId,
                 ],
@@ -253,7 +254,8 @@ final readonly class TrendingStoryHistoryRepository
     {
         /** @var array<int, FollowRow> $follows */
         $follows = $this->connection()->fetchAllAssociativeIndexed(
-            'SELECT user_id, followed_at, last_opened_at FROM trending_story_follow WHERE story_id = ?',
+            'SELECT user_id, followed_at, last_opened_at, include_in_digest'
+            . ' FROM trending_story_follow WHERE story_id = ?',
             [$storyId],
         );
 

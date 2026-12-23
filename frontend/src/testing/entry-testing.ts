@@ -131,6 +131,7 @@ export function aFollowedStoryWire(overrides: Partial<FollowedStoryWire> = {}): 
     newEntryIds: [],
     quiet: false,
     lastJoinedAt: '2026-11-16T10:00:00+00:00',
+    includeInDigest: false,
     ...overrides,
   };
 }
