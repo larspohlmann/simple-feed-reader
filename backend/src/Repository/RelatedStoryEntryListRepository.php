@@ -63,6 +63,37 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
         );
     }
 
+    /**
+     * Hidden stories included; none while the reader has Trending switched off.
+     *
+     * @param list<int> $entryIds
+     *
+     * @return array<int, list<int>> the newest join first; an entry in no story has no key
+     */
+    public function findStoryIdsByEntry(int $userId, array $entryIds): array
+    {
+        if ($entryIds === []) {
+            return [];
+        }
+        /** @var list<array{entryId: int, storyId: int}> $rows */
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT member.entry_id AS entryId, story.id AS storyId FROM trending_story_entry member'
+            . ' JOIN trending_story story ON story.id = member.story_id'
+            . ' JOIN user_reading_settings settings ON settings.user_id = story.user_id'
+            . ' WHERE member.entry_id IN (:entryIds) AND story.user_id = :user'
+            . ' AND settings.trending_enabled = 1'
+            . ' ORDER BY story.last_joined_at DESC, story.id DESC',
+            ['user' => $userId, 'entryIds' => $entryIds],
+            ['user' => ParameterType::INTEGER, 'entryIds' => ArrayParameterType::INTEGER],
+        );
+        $storyIdsByEntry = [];
+        foreach ($rows as $row) {
+            $storyIdsByEntry[$row['entryId']][] = $row['storyId'];
+        }
+
+        return $storyIdsByEntry;
+    }
+
     /** @param list<int> $storyIds */
     public function findLatestJoinedStory(int $userId, array $storyIds): ?RelatedStoryModel
     {

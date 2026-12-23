@@ -146,6 +146,21 @@ describe('the reader URLs (#2107 pin)', () => {
       storyOver(list('trending', { view: 'trending', window: 'week' }), 42),
     ],
     ['/trending/stories/42?tag=3&entry=7', storyOver(list('tag', { view: 'all', tag: 3 }, 7), 42)],
+    [
+      '/trending/stories/42?savedSearch=5-climate&entry=7',
+      storyOver(list('saved-search', { view: 'all', savedSearchId: 5 }, 7), 42),
+    ],
+    [
+      '/trending/stories/42?savedSearch=all',
+      storyOver(list('saved-searches', { view: 'saved-searches' }), 42),
+    ],
+    [
+      '/trending/stories/42?savedSearch=climate',
+      storyOver(list('saved-searches', { view: 'saved-searches' }), 42),
+    ],
+    ['/?savedSearch=5-climate', list('all', { view: 'all' })],
+    ['/?savedSearch=5-climate&tag=3', list('tag', { view: 'all', tag: 3 })],
+    ['/searches/saved/all?savedSearch=5', list('saved-searches', { view: 'saved-searches' })],
     ['/trending/stories/x', list('all', { view: 'all' })],
     ['/trending/stories/0', list('all', { view: 'all' })],
   ])('opens %s', (url, expected) => {

@@ -2221,6 +2221,7 @@
     },
     "filterByTag": "Filtrar por {{name}}",
     "shortBadge": "Short",
+    "storyPill": "Noticia ({{count}})",
     "moreFrom": "Más de {{source}}",
     "moreFromCount": "{{count}} más de {{source}}",
     "showMoreCount": "Mostrar {{count}} más",

@@ -3141,6 +3141,7 @@ describe('ReaderShellComponent', () => {
             label: null,
             fromEntry: null,
             fromLink: null,
+            savedSearch: null,
           },
         }),
       );
@@ -3166,7 +3167,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: 'angular', entry: null, link: null },
+          queryParams: { q: 'angular', entry: null, link: null, savedSearch: null },
           queryParamsHandling: 'merge',
         }),
       );
@@ -3181,7 +3182,14 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: null, entry: null, link: null, fromEntry: null, fromLink: null },
+          queryParams: {
+            q: null,
+            entry: null,
+            link: null,
+            fromEntry: null,
+            fromLink: null,
+            savedSearch: null,
+          },
           queryParamsHandling: 'merge',
         }),
       );
@@ -3208,7 +3216,14 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: null, entry: '12-title', link: null, fromEntry: null, fromLink: null },
+          queryParams: {
+            q: null,
+            entry: '12-title',
+            link: null,
+            fromEntry: null,
+            fromLink: null,
+            savedSearch: null,
+          },
         }),
       );
     });

@@ -87,6 +87,7 @@ describe('SearchNavigation', () => {
       link: null,
       fromEntry: '12-title',
       fromLink: null,
+      savedSearch: null,
     });
   });
 
@@ -99,13 +100,19 @@ describe('SearchNavigation', () => {
       link: null,
       fromEntry: null,
       fromLink: 'https://ex.test/a',
+      savedSearch: null,
     });
   });
 
   it('keeps the way back while the search term changes', () => {
     serviceOn({ q: 'only ', fromEntry: '12-title' }).search('other ');
 
-    expect(navigatedQueryParams()).toEqual({ q: 'other ', entry: null, link: null });
+    expect(navigatedQueryParams()).toEqual({
+      q: 'other ',
+      entry: null,
+      link: null,
+      savedSearch: null,
+    });
   });
 
   it('reopens the article the search started from when the search closes', () => {
@@ -117,6 +124,7 @@ describe('SearchNavigation', () => {
       link: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
 
@@ -129,6 +137,7 @@ describe('SearchNavigation', () => {
       link: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
 
@@ -141,6 +150,7 @@ describe('SearchNavigation', () => {
       link: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
 
@@ -153,6 +163,7 @@ describe('SearchNavigation', () => {
       link: 'https://ex.test/a',
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
 
@@ -165,6 +176,7 @@ describe('SearchNavigation', () => {
       link: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
 });

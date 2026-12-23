@@ -8,9 +8,11 @@ use App\Dto\Entry\EntryStatesRequest;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Subscription;
+use App\Enum\TrendingWindow;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SeedsFeedEntries;
+use App\Tests\Support\TrendingFixtures;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -58,6 +60,27 @@ final class EntryStatesControllerTest extends ApiTestCase
         self::assertNull($byId[$favorite->requireId()]['keptAt']);
         self::assertSame(['Read later'], $this->labelNamesOf($byId[$labelled->requireId()]));
         self::assertSame([], $this->labelNamesOf($byId[$favorite->requireId()]));
+    }
+
+    public function testNamesTheStoryOfAnEntry(): void
+    {
+        [$headers, $user] = $this->bearerAndUser('states-story@example.com');
+        $subscription = $this->seedFeedWithEntries($user, 3);
+        $member = $this->entryWithGuid($subscription, 'g1');
+        $storyless = $this->entryWithGuid($subscription, 'g3');
+        $story = (new TrendingFixtures($this->entityManager(), $user))->story(
+            TrendingWindow::Day,
+            '2026-07-02 00:00:00',
+            $member,
+            $this->entryWithGuid($subscription, 'g2'),
+        );
+
+        $this->postStates($headers, [$member->requireId(), $storyless->requireId()]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        $byId = $this->statesById();
+        self::assertSame(['id' => $story->requireId(), 'entryCount' => 2], $byId[$member->requireId()]['story']);
+        self::assertNull($byId[$storyless->requireId()]['story']);
     }
 
     public function testOmitsEntriesOfFeedsTheUserIsNotSubscribedTo(): void

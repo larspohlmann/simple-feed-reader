@@ -30,6 +30,7 @@ use App\Repository\EntryListRowGroupings;
 use App\Repository\EntryListRowLemmy;
 use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSocial;
+use App\Repository\EntryListRowStory;
 use App\Repository\EntryListRowSubscription;
 use App\Service\Content\Chapter\Model\ServedChaptersModel;
 use App\Service\Social\Social\Model\ThreadPostModel;
@@ -44,8 +45,8 @@ final class EntryJsonTest extends TestCase
 
     private const string LEMMY_POST = 'https://lemmy.world/post/9';
     private const array STATE_KEYS = [
-        'isFavorite', 'isKept', 'keptAt', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
-        'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
+        'isFavorite', 'isKept', 'keptAt', 'isLiked', 'isShared', 'savedSearches', 'labels', 'story', 'social',
+        'myVote', 'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
     ];
     private const string HOME_POST = 'https://home.example/post/42';
 
@@ -469,9 +470,22 @@ final class EntryJsonTest extends TestCase
         $keys = array_keys(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article'))));
 
         self::assertEqualsCanonicalizing([
-            'id', 'isFavorite', 'isKept', 'keptAt', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social',
-            'myVote', 'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
+            'id', 'isFavorite', 'isKept', 'keptAt', 'isLiked', 'isShared', 'savedSearches', 'labels', 'story',
+            'social', 'myVote', 'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
         ], $keys);
+    }
+
+    public function testStateRowNamesTheStory(): void
+    {
+        $groupings = new EntryListRowGroupings(story: new EntryListRowStory(12, 5));
+        $row = $this->row($this->entryTitled('Article'), new EntryListRowEnrichment(groupings: $groupings));
+
+        self::assertSame(['id' => 12, 'entryCount' => 5], JsonMappers::entryJson()->stateRow($row)['story']);
+    }
+
+    public function testAnEntryInNoStorySaysSo(): void
+    {
+        self::assertNull(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article')))['story']);
     }
 
     public function testAnEntryWithoutASocialStateSaysSo(): void

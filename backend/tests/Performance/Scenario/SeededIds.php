@@ -92,6 +92,23 @@ final readonly class SeededIds
         );
     }
 
+    /** @return list<int> members of the user's stories, the largest stories first */
+    public function findBusiestStoryEntryIds(int $userId, int $count): array
+    {
+        $ids = $this->requireIds(
+            'SELECT member.entry_id FROM trending_story_entry member'
+            . ' JOIN trending_story story ON story.id = member.story_id'
+            . ' JOIN (SELECT story_id, COUNT(*) AS member_count FROM trending_story_entry GROUP BY story_id) size'
+            . ' ON size.story_id = member.story_id'
+            . ' WHERE story.user_id = :userId'
+            . ' GROUP BY member.entry_id ORDER BY MAX(size.member_count) DESC, member.entry_id LIMIT ' . $count,
+            ['userId' => $userId],
+            'trending story member',
+        );
+
+        return self::requireCount($ids, $count, 'story members for user ' . $userId);
+    }
+
     public function findBusiestStoryLinkUrl(int $userId): string
     {
         $url = $this->connection->fetchOne(
@@ -195,13 +212,8 @@ final readonly class SeededIds
             . ' ORDER BY entry.id LIMIT ' . $count,
             ['userId' => $userId],
         ));
-        if (count($ids) < $count) {
-            throw new \LogicException(
-                'The dataset holds fewer than ' . $count . ' unread entries for user ' . $userId . '.',
-            );
-        }
 
-        return $ids;
+        return self::requireCount($ids, $count, 'unread entries for user ' . $userId);
     }
 
     /** @return list<int> the newest subscribed thread roots dated at or after $since */
@@ -213,10 +225,19 @@ final readonly class SeededIds
             . ' ORDER BY entry.id DESC LIMIT ' . $count,
             ['userId' => $userId, 'since' => $since->format('Y-m-d H:i:s')],
         ));
+
+        return self::requireCount($ids, $count, 'thread roots since ' . $since->format('c'));
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return list<int>
+     */
+    private static function requireCount(array $ids, int $count, string $description): array
+    {
         if (count($ids) < $count) {
-            throw new \LogicException(
-                'The dataset holds fewer than ' . $count . ' thread roots since ' . $since->format('c') . '.',
-            );
+            throw new \LogicException('The dataset holds fewer than ' . $count . ' ' . $description . '.');
         }
 
         return $ids;

@@ -45,6 +45,12 @@ export interface SavedSearchMembershipDto {
   term: string;
 }
 
+/** The Trending story an entry is part of, with the number of entries on the story's page (#3205). */
+export interface EntryStoryDto {
+  id: number;
+  entryCount: number;
+}
+
 /** Whether a tag lets its feeds into each surface; switching one off overrides the feeds' own flags. */
 export interface TagInclusion {
   includeInAllItems: boolean;
@@ -293,6 +299,8 @@ export interface EntryDto {
   /** Owned saved searches this entry is a member of, in sidebar order. Always
    *  sent by the API; empty when the entry matches none. Drives the pills. */
   savedSearches?: SavedSearchMembershipDto[];
+  /** Null for an entry in no story, or alone in its story. */
+  story: EntryStoryDto | null;
   /** Other copies of this article the reader also subscribes to, in this
    *  list's scope. Set by the API's collapse; empty for a non-duplicated row. */
   duplicates?: EntryDto[];

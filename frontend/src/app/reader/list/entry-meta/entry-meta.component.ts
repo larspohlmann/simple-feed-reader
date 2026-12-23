@@ -12,6 +12,8 @@ import { showsShortPill } from '../preview-image';
 import { VoteValue } from '../../vote-pill/vote';
 import { Observable } from 'rxjs';
 import { CommentTotals } from '../../state/comment-totals';
+import { ListContext } from '../../state/list-context';
+import { WITHIN_STORY } from '../../trending/story-context';
 
 /**
  * The line a magazine card or a list row ends on: the entry's pills, led by a Lemmy
@@ -51,4 +53,13 @@ export class EntryMetaComponent {
     ),
   );
   readonly shortPill = computed(() => showsShortPill(this.entry(), this.imageShown()));
+  private readonly withinStory = inject(WITHIN_STORY);
+  /** The row's own list, not the one on screen: a story laid over the list leaves its rows' pills in place. */
+  private readonly list = inject(ListContext, { optional: true });
+  protected readonly story = computed(() => (this.namesStory() ? this.entry().story : null));
+
+  private namesStory(): boolean {
+    const kind = this.list?.selection().kind;
+    return !this.withinStory && kind !== 'trending' && kind !== 'trending-story';
+  }
 }

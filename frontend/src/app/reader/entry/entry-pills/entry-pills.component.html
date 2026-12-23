@@ -41,6 +41,21 @@
     <span class="name pill-label">{{ m.term }}</span>
   </a>
 }
+@if (story(); as story) {
+  <a
+    appPill="compact"
+    class="pill story"
+    [routerLink]="storyListLink(story.id)"
+    [queryParams]="storyListQueryParams()"
+    queryParamsHandling="merge"
+    (click)="$event.stopPropagation()"
+  >
+    <app-icon [name]="storyIcon" size="xs" />
+    <span class="name pill-label">{{
+      'reader.storyPill' | transloco: { count: story.entryCount }
+    }}</span>
+  </a>
+}
 @for (label of labelPills(); track label.id) {
   <a
     appPill="compact"

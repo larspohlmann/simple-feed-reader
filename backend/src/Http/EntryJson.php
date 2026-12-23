@@ -59,6 +59,7 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *   isFavorite?: bool, isKept?: bool, keptAt?: string|null, isLiked?: bool, isShared?: bool,
  *   savedSearches?: list<array{id: int, slug: string, term: string}>,
  *   labels?: list<array{id: int, name: string, color: ?string, icon: ?string}>,
+ *   story?: array{id: int, entryCount: int}|null,
  *   social?: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
  *   myVote?: int|null, score?: int|null, likeCount?: int|null, commentCount?: int|null,
  * }
@@ -66,6 +67,7 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *   id: int|null, isFavorite: bool, isKept: bool, keptAt: string|null, isLiked: bool, isShared: bool,
  *   savedSearches: list<array{id: int, slug: string, term: string}>,
  *   labels: list<array{id: int, name: string, color: ?string, icon: ?string}>,
+ *   story: array{id: int, entryCount: int}|null,
  *   social: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
  *   myVote: int|null, isOwnLemmyPost: bool, score: int|null, likeCount: int|null, commentCount: int|null,
  * }
@@ -146,6 +148,7 @@ final readonly class EntryJson
             'isShared' => $row->marks->isShared(),
             'savedSearches' => $row->enrichment->groupings->savedSearches,
             'labels' => $row->enrichment->groupings->labels,
+            'story' => self::buildStoryRow($row),
             'social' => self::buildSocialRow($row),
             'myVote' => $row->enrichment->lemmy?->myVote?->value,
             'isOwnLemmyPost' => (bool) $row->enrichment->lemmy?->isOwn,
@@ -251,6 +254,14 @@ final readonly class EntryJson
         $community = $row->enrichment->lemmy?->community;
 
         return null === $community ? null : ['name' => $community->shortName(), 'url' => $community->url];
+    }
+
+    /** @return array{id: int, entryCount: int}|null */
+    private static function buildStoryRow(EntryListRow $row): ?array
+    {
+        $story = $row->enrichment->groupings->story;
+
+        return null === $story ? null : ['id' => $story->id, 'entryCount' => $story->entryCount];
     }
 
     /** @return array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null */

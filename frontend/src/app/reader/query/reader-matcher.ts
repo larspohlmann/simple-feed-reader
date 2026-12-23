@@ -27,35 +27,34 @@ export function selectionFromRoute(
 ): ParsedRoute {
   const story = pathParams.get('story');
   if (story !== null) return storyFromRoute(story, queryParams, context);
-  const savedSearch = pathParams.get('savedSearch');
-  if (savedSearch === null) {
-    return selectionFromParams(queryParams, context);
-  }
+  return listFromRoute(pathParams.get('savedSearch'), queryParams, context);
+}
 
-  // The entry overlay composes on top of a saved-search path, so a merged
-  // `?entry=` must still open the article rather than being dropped here.
-  const entryId = entryIdFromParam(queryParams.get('entry'));
+function listFromRoute(
+  savedSearch: string | null,
+  queryParams: ParamMap,
+  context: ViewContext,
+): ParsedRoute {
+  if (savedSearch === null) return selectionFromParams(queryParams, context);
   const id = entryIdFromParam(savedSearch);
-  // A slug with no leading id (hand-edited URL) has no single search to open,
-  // so fall back to the combined view rather than fetching the plain list.
-  if (savedSearch === 'all' || id === null) {
-    return {
-      selection: { kind: 'saved-searches', unread: false },
-      entryId,
-      storyId: null,
-      urlCorrection: null,
-    };
-  }
   return {
-    selection: { kind: 'saved-search', id, unread: false },
-    entryId,
+    // A slug with no leading id (`all`, or a hand-edited URL) has no single search to open,
+    // so fall back to the combined view rather than fetching the plain list.
+    selection:
+      id === null
+        ? { kind: 'saved-searches', unread: false }
+        : { kind: 'saved-search', id, unread: false },
+    // The entry overlay composes on top of a saved-search path, so a merged
+    // `?entry=` must still open the article rather than being dropped here.
+    entryId: entryIdFromParam(queryParams.get('entry')),
     storyId: null,
     urlCorrection: null,
   };
 }
 
-/** A story's list lies over the list the query names, as an article does (#2329); a path naming no story opens
- *  that list alone. */
+/** A story's list lies over the list the query names, as an article does (#2329), a saved search included (#3205); a
+ *  path naming no story opens that list alone. */
 function storyFromRoute(story: string, queryParams: ParamMap, context: ViewContext): ParsedRoute {
-  return { ...selectionFromParams(queryParams, context), storyId: entryIdFromParam(story) };
+  const beneath = listFromRoute(queryParams.get('savedSearch'), queryParams, context);
+  return { ...beneath, storyId: entryIdFromParam(story) };
 }

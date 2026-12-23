@@ -22,8 +22,9 @@ use App\Repository\ThreadChainRepository;
 use App\Service\Content\Comments\Support\SubstackPostAddress;
 
 /**
- * Gives a page of rows their categories, saved searches, labels, link cards, thread posts, pending flag, social state,
- * discussion and saved origin: one query per lookup, one per thread level and one for the thread posts' cards.
+ * Gives a page of rows their categories, saved searches, labels, Trending story, link cards, thread posts, pending
+ * flag, social state, discussion and saved origin: one query per lookup, one per thread level, one for the thread
+ * posts' cards and one for the stories' sizes.
  */
 final readonly class EntryListRowEnricher
 {
@@ -36,6 +37,7 @@ final readonly class EntryListRowEnricher
         private SavedEntryOriginRepository $savedOrigins,
         private ConnectedAccountStates $connectedAccountStates,
         private EntryLabelRepository $entryLabels,
+        private EntryStories $entryStories,
     ) {
     }
 
@@ -63,7 +65,7 @@ final readonly class EntryListRowEnricher
     }
 
     /**
-     * Only what the per-user state carries: saved searches, labels and the social like and vote.
+     * Only what the per-user state carries: saved searches, labels, the Trending story and the social like and vote.
      *
      * @param list<EntryListRow> $rows
      *
@@ -107,10 +109,15 @@ final readonly class EntryListRowEnricher
     {
         $savedSearches = $this->memberships->savedSearchesByEntry($userId, $entryIds);
         $labels = $this->entryLabels->findLabelsByEntryIds($userId, $entryIds);
+        $stories = $this->entryStories->findByEntry($userId, $entryIds);
 
         $groupings = [];
         foreach ($entryIds as $entryId) {
-            $groupings[$entryId] = new EntryListRowGroupings($savedSearches[$entryId] ?? [], $labels[$entryId] ?? []);
+            $groupings[$entryId] = new EntryListRowGroupings(
+                $savedSearches[$entryId] ?? [],
+                $labels[$entryId] ?? [],
+                $stories[$entryId] ?? null,
+            );
         }
 
         return $groupings;

@@ -114,6 +114,18 @@ describe('RelatedArticlesComponent', () => {
     expect(element.querySelector('.related-toggle')!.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('shows no story pill on its cards, which are all of the story (#3205)', () => {
+    const fixture = mount();
+    related.expanded.set(true);
+    related.items.set([anEntry({ story: { id: 7, entryCount: 12 } })]);
+    related.memberCount.set(1);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-entry-meta')).not.toBeNull();
+    expect(element.querySelector('.pill.story')).toBeNull();
+  });
+
   it('loads the next page from its foot while there is more', () => {
     const fixture = mount();
     related.hasMore.set(true);

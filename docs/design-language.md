@@ -2153,6 +2153,10 @@ The pills carry a floor of `min(100%, 8rem)` and the row wraps: when the action
 cluster leaves less than that, the actions drop to their own line, right-aligned,
 rather than shrinking the pill names away. An empty pill list has no floor.
 
+An entry that is part of a Trending story shows a "Story (x)" pill, after the saved searches and before the
+labels. It is left out in Trending, in a story's own list and under "Related articles" (`WITHIN_STORY`), where every
+row would carry it; a story opened over a list leaves the pills of the rows beneath in place.
+
 **Not for:** `entry-compact`, which projects `app-entry-actions` directly onto
 its kicker line instead of using this row — see the exception in
 [§6](#6-deliberate-exceptions).

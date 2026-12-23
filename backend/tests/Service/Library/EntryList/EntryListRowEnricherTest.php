@@ -29,6 +29,7 @@ use App\Enum\FeedPlatform;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
+use App\Enum\TrendingWindow;
 use App\Enum\VoteScore;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowDiscussion;
@@ -48,6 +49,7 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
+use App\Tests\Support\TrendingFixtures;
 
 final class EntryListRowEnricherTest extends DbTestCase
 {
@@ -264,7 +266,7 @@ final class EntryListRowEnricherTest extends DbTestCase
         $this->enrich([$this->row($first), $this->row($second, [$this->row($duplicate)]), $this->row($lemmy)]);
 
         $queries = implode("\n", $recorder->queries());
-        self::assertCount(8, $recorder->queries(), $queries);
+        self::assertCount(9, $recorder->queries(), $queries);
         $tables = [
             'entry_category',
             'entry_label',
@@ -274,6 +276,7 @@ final class EntryListRowEnricherTest extends DbTestCase
             'saved_entry_origin',
             'social_account',
             'lemmy_post',
+            'trending_story_entry',
         ];
         foreach ($tables as $table) {
             self::assertCount(1, $recorder->queriesSelectingFrom($table), $table . ":\n" . $queries);
@@ -447,7 +450,7 @@ final class EntryListRowEnricherTest extends DbTestCase
         $recorder = $this->recorder();
         $this->enrich($many);
 
-        self::assertSame(7, $singleCount);
+        self::assertSame(8, $singleCount);
         self::assertCount($singleCount, $recorder->queries(), implode("\n", $recorder->queries()));
         self::assertCount(1, $recorder->queriesSelectingFrom('social_like'));
     }
@@ -661,10 +664,11 @@ final class EntryListRowEnricherTest extends DbTestCase
         );
 
         $queries = implode("\n", $recorder->queries());
-        foreach (['entry_label', 'saved_search_entry', 'social_account', 'lemmy_post'] as $table) {
+        $tables = ['entry_label', 'saved_search_entry', 'trending_story_entry', 'social_account', 'lemmy_post'];
+        foreach ($tables as $table) {
             self::assertCount(1, $recorder->queriesSelectingFrom($table), $table . ":\n" . $queries);
         }
-        self::assertCount(4, $recorder->queries(), $queries);
+        self::assertCount(5, $recorder->queries(), $queries);
     }
 
     public function testTheStateOfARowCarriesItsGroupingsLikeAndVote(): void
@@ -689,6 +693,30 @@ final class EntryListRowEnricherTest extends DbTestCase
         self::assertEquals(new EntryListRowSocial(SocialNetwork::Mastodon, true, true), $rows[0]->enrichment->social);
         self::assertSame(VoteScore::Up, $rows[1]->enrichment->lemmy?->myVote);
         self::assertSame([$search->requireId()], array_column($rows[2]->enrichment->groupings->savedSearches, 'id'));
+    }
+
+    public function testTheStoriesOfAPageCostTheSameQueriesHoweverManyItNames(): void
+    {
+        $single = [$this->row($this->entryInAStory('story-single'))];
+        $many = array_map(
+            fn (int $number): EntryListRow => $this->row($this->entryInAStory('story-' . $number)),
+            range(1, 10),
+        );
+
+        $recorder = $this->recorder();
+        $this->enricher()->enrichState($single, $this->user->requireId());
+        $singleCount = \count($recorder->queries());
+        $recorder = $this->recorder();
+        $rows = $this->enricher()->enrichState($many, $this->user->requireId());
+
+        self::assertCount($singleCount, $recorder->queries(), implode("\n", $recorder->queries()));
+        self::assertCount(10, array_unique(array_map(
+            static fn (EntryListRow $row): ?int => $row->enrichment->groupings->story?->id,
+            $rows,
+        )));
+        foreach ($rows as $row) {
+            self::assertSame(2, $row->enrichment->groupings->story?->entryCount);
+        }
     }
 
     /**
@@ -724,6 +752,15 @@ final class EntryListRowEnricherTest extends DbTestCase
         $entry = new Entry($this->feed, $guid, 'https://x.test/' . $guid, $guid, $now, $now);
         $this->entityManager->persist($entry);
         $this->entityManager->flush();
+
+        return $entry;
+    }
+
+    private function entryInAStory(string $guid): Entry
+    {
+        $entry = $this->entry($guid);
+        (new TrendingFixtures($this->entityManager, $this->user))
+            ->story(TrendingWindow::Day, '2026-07-02 00:00:00', $entry, $this->entry($guid . '-other'));
 
         return $entry;
     }

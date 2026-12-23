@@ -34,7 +34,7 @@ final readonly class TrendingStoryEntries
             $query->storyId,
             $rows,
             $heading,
-            $this->entries->countMembers($query),
+            $this->entries->countMembersByStory($query->userId, [$query->storyId])[$query->storyId] ?? 0,
             UnreadMemberModel::collectEntryIds(
                 $this->entries->findUnreadMembersByStory($query->userId, [$query->storyId])[$query->storyId] ?? [],
             ),

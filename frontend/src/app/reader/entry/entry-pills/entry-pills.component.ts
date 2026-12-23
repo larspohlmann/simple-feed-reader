@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
@@ -12,17 +13,23 @@ import { byLabelOrder } from '../../labels/label-order';
 import { LabelMenu } from '../../labels/label-menu.service';
 import { isLabellable } from '../../labels/labellable';
 import { LabelPill } from '../../labels/labels.models';
-import { EntryDto, SavedSearchMembershipDto, SubscriptionTagDto } from '../../models';
+import {
+  EntryDto,
+  EntryStoryDto,
+  SavedSearchMembershipDto,
+  SubscriptionTagDto,
+} from '../../models';
 import { selectionQueryParams } from '../../query/selection-params';
 import { networkOf } from '../../state/social-sections';
 import { injectSelectionOnScreen } from '../../shell/list-cover';
 import { SubscriptionRows } from '../../state/subscription-rows';
+import { STORY_ICON, buildStoryListQueryParams, storyListLink } from '../../trending/story';
 
 const LABELS_SHOWN = 3;
 
 /**
- * The feed pill of a social post (network logo, feed title), the Short pill, tag pills, then saved-search pills, then the labels of a favorite or kept entry, as
- * one wrapping list. Clicks stop propagating so a pill inside a clickable card follows its link instead.
+ * An entry's pills as one wrapping list. Clicks stop propagating so a pill inside a clickable card follows its link
+ * instead.
  */
 @Component({
   selector: 'app-entry-pills',
@@ -40,17 +47,25 @@ const LABELS_SHOWN = 3;
 })
 export class EntryPillsComponent {
   protected readonly selectionQueryParams = selectionQueryParams;
+  protected readonly storyIcon = STORY_ICON;
+  protected readonly storyListLink = storyListLink;
 
   readonly tags = input<SubscriptionTagDto[]>([]);
   readonly savedSearches = input<SavedSearchMembershipDto[]>([]);
+  readonly story = input<EntryStoryDto | null>(null);
   readonly short = input(false);
   readonly subscriptionId = input<number | null>(null);
-  /** The entry whose labels follow the saved-search pills; they show only while it is a favorite or kept. */
+  /** The entry whose labels end the list; they show only while it is a favorite or kept. */
   readonly labelled = input<EntryDto | null>(null);
 
   protected readonly labelMenu = inject(LabelMenu);
   protected readonly actions = inject(EntryActionHandler);
   private readonly selection = injectSelectionOnScreen();
+
+  private readonly pathParameters = toSignal(inject(ActivatedRoute).paramMap);
+  protected readonly storyListQueryParams = computed(() =>
+    buildStoryListQueryParams(this.pathParameters()?.get('savedSearch') ?? null),
+  );
 
   private readonly rows = inject(SubscriptionRows);
   private readonly labels = inject(LabelsStore);

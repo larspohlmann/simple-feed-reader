@@ -309,6 +309,18 @@ describe('ListScrollReset', () => {
       expect(memory.forget).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'trending' }));
     });
 
+    it('keeps the place of the saved search a story opens over (#3205)', () => {
+      navigate('/searches/saved/7-climate');
+      memory.forget.mockClear();
+
+      navigate('/trending/stories/42?savedSearch=7-climate');
+      navigate('/searches/saved/7-climate');
+
+      expect(memory.forget).not.toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'saved-search' }),
+      );
+    });
+
     it('forgets the place of a story the sidebar opens, so it starts at the top (#3060)', () => {
       navigate('/?tag=5');
       navigate('/trending/stories/42?tag=5');

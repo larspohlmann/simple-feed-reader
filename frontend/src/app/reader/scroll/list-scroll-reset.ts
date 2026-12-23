@@ -122,7 +122,7 @@ export class ListScrollReset {
 
   /** Where a URL puts the user, or null when the URL is not the reader. The reader's
    *  own route matcher decides, so a saved-search or story path counts like the root
-   *  does. A path naming a list outranks any `q`, so nothing is layered over it; a story's lies over the query's. */
+   *  does. Only a search hides the list it lies over; any other list named is itself the one underneath. */
   private readerPlaceFrom(url: string): ReaderPlace | null {
     const tree = this.router.parseUrl(url);
     const match = readerMatcher(tree.root.children[PRIMARY_OUTLET]?.segments ?? []);
@@ -131,8 +131,10 @@ export class ListScrollReset {
     const context = this.viewContext.context();
     const queryParams = convertToParamMap(tree.queryParams);
     const parsed = selectionFromRoute(pathParams, queryParams, context);
-    const pathNamesList = pathParams.keys.length > 0 && parsed.storyId === null;
-    const list = pathNamesList ? parsed.selection : listSelectionFrom(tree.queryParams, context);
+    const list =
+      parsed.selection.kind === 'search'
+        ? listSelectionFrom(tree.queryParams, context)
+        : parsed.selection;
     const shown =
       parsed.storyId === null ? parsed.selection : trendingStorySelection(parsed.storyId);
     return { list, shown };

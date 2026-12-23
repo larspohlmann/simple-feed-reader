@@ -18,6 +18,7 @@ use App\Service\Curation\Trending\Model\RelatedStoryModel;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\TrendingFixtures;
 
 final class RelatedStoryEntryListRepositoryTest extends DbTestCase
@@ -49,6 +50,59 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
             [$first->requireId(), $second->requireId()],
             $this->related->findEntryStoryIds($reader->requireId(), $entry->requireId()),
         );
+    }
+
+    public function testStoryIdsByEntryAreNewestJoinFirst(): void
+    {
+        $reader = $this->fixtures->reader('related-ids-by-entry@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('alpha');
+        $entry = $fixtures->entry($feed, 'Entry', '2031-05-14 08:00:00');
+        $other = $fixtures->entry($feed, 'Other', '2031-05-14 08:00:00');
+        $storyless = $fixtures->entry($feed, 'Storyless', '2031-05-14 08:00:00');
+        $newerId = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $entry)->requireId();
+        $olderId = $fixtures->story(TrendingWindow::Week, '2031-05-14 07:00:00', $entry, $other)->requireId();
+        $tiedId = $fixtures->story(TrendingWindow::Week, '2031-05-14 07:00:00', $entry)->requireId();
+
+        $storyIds = $this->related->findStoryIdsByEntry(
+            $reader->requireId(),
+            [$entry->requireId(), $other->requireId(), $storyless->requireId()],
+        );
+
+        self::assertEquals(
+            [$entry->requireId() => [$newerId, $tiedId, $olderId], $other->requireId() => [$olderId]],
+            $storyIds,
+        );
+    }
+
+    public function testStoryIdsByEntryIgnoreAnotherReadersStory(): void
+    {
+        $reader = $this->fixtures->reader('related-ids-by-entry-mine@example.com');
+        $other = $this->fixtures->reader('related-ids-by-entry-other@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $entry = $fixtures->entry($fixtures->feed('alpha'), 'Entry', '2031-05-14 08:00:00');
+        $fixtures->storyOf($other, TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
+
+        self::assertSame([], $this->related->findStoryIdsByEntry($reader->requireId(), [$entry->requireId()]));
+    }
+
+    public function testStoryIdsByEntryAreEmptyWithTrendingSwitchedOff(): void
+    {
+        $reader = $this->fixtures->reader('related-ids-by-entry-off@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $entry = $fixtures->entry($fixtures->feed('alpha'), 'Entry', '2031-05-14 08:00:00');
+        $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
+        StoredUserSettings::reading($this->entityManager, $reader)->setTrendingEnabled(false);
+        $this->entityManager->flush();
+
+        self::assertSame([], $this->related->findStoryIdsByEntry($reader->requireId(), [$entry->requireId()]));
+    }
+
+    public function testStoryIdsByEntryOfNoEntriesAreEmpty(): void
+    {
+        $reader = $this->fixtures->reader('related-ids-by-entry-none@example.com');
+
+        self::assertSame([], $this->related->findStoryIdsByEntry($reader->requireId(), []));
     }
 
     public function testFindLatestJoinedStoryPicksTheNewestJoin(): void

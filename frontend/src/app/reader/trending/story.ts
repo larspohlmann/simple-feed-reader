@@ -1,3 +1,4 @@
+import { Params } from '@angular/router';
 import { EntryDto } from '../models';
 import { TrendingStoryDto } from './trending.models';
 
@@ -19,6 +20,13 @@ export function storyListLink(storyId: number): [string, number] {
 
 /** Merged into the current query, so a story opens over the current list but closes an open article (#2479). */
 export const STORY_LIST_QUERY_PARAMS = { entry: null, link: null } as const;
+
+/** The same from a list whose path names a saved search: the story's path replaces that one, so the query names it. */
+export function buildStoryListQueryParams(savedSearch: string | null): Params {
+  return savedSearch === null
+    ? STORY_LIST_QUERY_PARAMS
+    : { ...STORY_LIST_QUERY_PARAMS, savedSearch };
+}
 
 /** The navigation state of a story the sidebar opens as the root, as a feed is: no way back to the list beneath (#2518). */
 export function storyRootState(storyId: number): { readonly rootStory: number } {

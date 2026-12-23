@@ -13,7 +13,7 @@ final readonly class EntryListRowEnrichment
     public function __construct(
         /** @var list<string> the feed-declared category labels, in declared order */
         public array $categories = [],
-        /** the reader's own groupings the pill strip renders: saved searches and labels */
+        /** the reader's own groupings the pill strip renders: saved searches, labels and the Trending story */
         public EntryListRowGroupings $groupings = new EntryListRowGroupings(),
         /** @var list<LinkCardContent> the root post's links, in post order */
         public array $linkCards = [],

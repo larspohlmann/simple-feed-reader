@@ -1,10 +1,18 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
-import { Event, NavigationEnd, Router } from '@angular/router';
-import { Subject } from 'rxjs';
+import {
+  ActivatedRoute,
+  Event,
+  NavigationEnd,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import { Subject, of } from 'rxjs';
 import { ListPreferences } from '../list/list-preferences.service';
 import { Selection } from '../query/query';
+import { readerMatcher } from '../query/reader-matcher';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { storyRootState } from '../trending/story';
 import { ReaderRouteState } from './reader-route-state.service';
@@ -13,6 +21,9 @@ import {
   provideTrendingCountStub,
   stubTrendingCount,
 } from '../../../testing/trending-count-testing';
+
+@Component({ template: '' })
+class ReaderStubComponent {}
 
 describe('StoryOverlay (#2329)', () => {
   let storyId: ReturnType<typeof signal<number | null>>;
@@ -35,6 +46,7 @@ describe('StoryOverlay (#2329)', () => {
       providers: [
         StoryOverlay,
         { provide: Router, useValue: { navigate, events: routerEvents } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
         { provide: Location, useValue: { getState: () => historyState } },
         { provide: ReaderRouteState, useValue: { storyId } },
         { provide: FollowedStoriesStore, useValue: { load: reloadFollowed } },
@@ -77,7 +89,10 @@ describe('StoryOverlay (#2329)', () => {
   it('closes onto the list underneath, whose URL it keeps', () => {
     setup(42).close();
 
-    expect(navigate).toHaveBeenCalledWith(['/'], { queryParamsHandling: 'preserve' });
+    expect(navigate).toHaveBeenCalledWith(['/'], {
+      queryParams: { savedSearch: null },
+      queryParamsHandling: 'merge',
+    });
   });
 
   it('gives way to the list underneath for a story that is gone, and refreshes the sidebar', () => {
@@ -86,8 +101,60 @@ describe('StoryOverlay (#2329)', () => {
     expect(reloadFollowed).toHaveBeenCalled();
     expect(badge.load).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/'], {
-      queryParamsHandling: 'preserve',
+      queryParams: { savedSearch: null },
+      queryParamsHandling: 'merge',
       replaceUrl: true,
+    });
+  });
+
+  describe('the list it gives way to (#3205)', () => {
+    const LISTS_BENEATH = [
+      ['/trending/stories/42?tag=56', '/?tag=56'],
+      ['/trending/stories/42?savedSearch=5-climate', '/searches/saved/5-climate'],
+      ['/trending/stories/42?savedSearch=all', '/searches/saved/all'],
+      ['/trending/stories/42?savedSearch=5-climate&entry=9', '/searches/saved/5-climate?entry=9'],
+    ];
+
+    async function openAt(url: string): Promise<{ overlay: StoryOverlay; router: Router }> {
+      TestBed.configureTestingModule({
+        providers: [
+          StoryOverlay,
+          provideRouter([{ matcher: readerMatcher, component: ReaderStubComponent }]),
+          { provide: ReaderRouteState, useValue: { storyId: signal(42) } },
+          { provide: FollowedStoriesStore, useValue: { load: jest.fn() } },
+          provideTrendingCountStub(stubTrendingCount()),
+          { provide: ListPreferences, useValue: {} },
+        ],
+      });
+      const router = TestBed.inject(Router);
+      const overlay = TestBed.inject(StoryOverlay);
+      await router.navigateByUrl(url);
+      return { overlay, router };
+    }
+
+    async function settle(navigation: jest.SpyInstance): Promise<void> {
+      await navigation.mock.results[0].value;
+    }
+
+    it.each(LISTS_BENEATH)('closes %s onto %s', async (story, beneath) => {
+      const { overlay, router } = await openAt(story);
+      const navigation = jest.spyOn(router, 'navigate');
+
+      overlay.close();
+      await settle(navigation);
+
+      expect(router.url).toBe(beneath);
+    });
+
+    it('replaces a gone story by the saved search beneath', async () => {
+      const { overlay, router } = await openAt('/trending/stories/42?savedSearch=5-climate');
+      const navigation = jest.spyOn(router, 'navigate');
+
+      overlay.leaveStoryThatIsGone();
+      await settle(navigation);
+
+      expect(router.url).toBe('/searches/saved/5-climate');
+      expect(navigation.mock.calls[0][1]?.replaceUrl).toBe(true);
     });
   });
 

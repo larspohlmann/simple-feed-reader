@@ -170,7 +170,10 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
                 $this->entries()->listMembers($query),
             )),
         );
-        self::assertSame(2, $this->entries()->countMembers($query));
+        self::assertSame(
+            [$query->storyId => 2],
+            $this->entries()->countMembersByStory($query->userId, [$query->storyId]),
+        );
         self::assertSame(
             [$story->requireId() => $this->sortedIds([$this->members[0], $this->members[1]])],
             $this->unreadMemberIdsByStory($this->reader->requireId(), [$story->requireId()]),

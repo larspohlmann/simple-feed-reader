@@ -12,6 +12,7 @@ use App\Entity\InclusionChange;
 use App\Entity\Subscription;
 use App\Entity\TrendingStory;
 use App\Entity\User;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Repository\EntryListRow;
@@ -22,10 +23,13 @@ use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\TrendingFixtures;
 
 final class TrendingStoryEntryListRepositoryTest extends DbTestCase
 {
+    use MutesEntries;
+
     private const string ARTICLE = 'https://news.example/article';
     private const string POST = 'https://social.example/@poster/1';
     private const string OTHER_POST = 'https://social.example/@other/1';
@@ -48,7 +52,10 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $localCopy, $allCopy);
         $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
 
-        self::assertSame(1, $this->entries->countMembers($query));
+        self::assertSame(
+            [$query->storyId => 1],
+            $this->entries->countMembersByStory($query->userId, [$query->storyId]),
+        );
         self::assertSame(
             [$localCopy->getId()],
             array_map(static fn (EntryListRow $row): ?int => $row->entry->getId(), $this->entries->listMembers($query)),
@@ -64,7 +71,10 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $leader, $member);
         $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
 
-        self::assertSame(1, $this->entries->countMembers($query));
+        self::assertSame(
+            [$query->storyId => 1],
+            $this->entries->countMembersByStory($query->userId, [$query->storyId]),
+        );
         self::assertSame(
             [$leader->getId()],
             array_map(static fn (EntryListRow $row): ?int => $row->entry->getId(), $this->entries->listMembers($query)),
@@ -128,10 +138,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
             $this->copyOf($fixtures->feed('beta'), 'Unread copy of a read article'),
             $unsubscribed,
         );
-        $state = new EntryState($reader, $readSurvivor);
-        $state->hide(new \DateTimeImmutable('2031-05-14 10:00:00'));
-        $this->entityManager->persist($state);
-        $this->entityManager->flush();
+        $this->hideFor($reader, $readSurvivor);
         $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
 
         self::assertSame(
@@ -145,6 +152,63 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         $reader = $this->fixtures->reader('story-entry-list-unread-none@example.com');
 
         self::assertSame([], $this->unreadMemberIdsByStory($reader->requireId(), []));
+    }
+
+    public function testCountMembersByStoryMatchesTheStoryPage(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-counts@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('gamma');
+        $read = $fixtures->entry($feed, 'Read', '2031-05-14 08:00:00');
+        $muted = $fixtures->entry($feed, 'Muted', '2031-05-14 08:00:00');
+        $shown = $this->copyOf($fixtures->feed('alpha'), 'Shown');
+        $laterCopy = $this->copyOf($fixtures->feed('beta'), 'Copy');
+        $large = $fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $read,
+            $muted,
+            $shown,
+            $laterCopy,
+            $this->persistCrossPost($fixtures, 'games', '2031-05-14 08:00:00'),
+            $this->persistCrossPost($fixtures, 'retrogaming', '2031-05-14 08:30:00'),
+            $fixtures->entry($fixtures->feedNobodyFollows('gone'), 'Gone', '2031-05-14 08:00:00'),
+        );
+        $small = $fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $laterCopy,
+            $fixtures->entry($feed, 'Only in the small story', '2031-05-14 08:00:00'),
+        );
+        $this->hideFor($reader, $read);
+        $this->muteEntry($reader, $muted, $this->persistMutedTerm($reader, MutedTermKind::Words, 'muted'));
+
+        $counts = $this->entries->countMembersByStory(
+            $reader->requireId(),
+            [$large->requireId(), $small->requireId()],
+        );
+
+        self::assertEquals([$large->requireId() => 3, $small->requireId() => 2], $counts);
+        foreach ($counts as $storyId => $count) {
+            $query = new TrendingStoryListQuery($reader->requireId(), $storyId);
+            self::assertCount($count, $this->entries->listMembers($query));
+        }
+    }
+
+    public function testCountMembersByStoryLeavesOutAStoryWithoutAVisibleMember(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-counts-invisible@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $story = $this->storyIn($fixtures, $fixtures->feedNobodyFollows('gone'));
+
+        self::assertSame([], $this->entries->countMembersByStory($reader->requireId(), [$story->requireId()]));
+    }
+
+    public function testCountMembersByStoryOfNoStoriesIsEmpty(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-counts-none@example.com');
+
+        self::assertSame([], $this->entries->countMembersByStory($reader->requireId(), []));
     }
 
     public function testJoinedAtByEntryReadsALaterCrossPost(): void
@@ -454,6 +518,14 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
     private function copyOf(Feed $feed, string $title): Entry
     {
         return $this->fixtures->article($feed, $title, '2031-05-14 08:00:00', self::ARTICLE);
+    }
+
+    private function hideFor(User $reader, Entry $entry): void
+    {
+        $state = new EntryState($reader, $entry);
+        $state->hide(new \DateTimeImmutable('2031-05-14 10:00:00'));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
     }
 
     private function switchOutOfTrending(User $user, Feed $feed): void

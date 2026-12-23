@@ -8,6 +8,7 @@ export const ENTRY_STATE_KEYS = [
   'isLiked',
   'isShared',
   'savedSearches',
+  'story',
   'labels',
   'social',
   'myVote',
