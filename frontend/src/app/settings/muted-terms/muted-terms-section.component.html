@@ -104,7 +104,7 @@
       <app-settings-row data-testid="muted-term-row" [title]="term.term">
         <span rowDescription>
           @let feedless = hasNoFeedLeft(term);
-          @let named = feedLines.allows(term);
+          @let named = feedLines.canName(term);
           @if (named) {
             @let feedsText = feedLines.format(term, collator());
             <button

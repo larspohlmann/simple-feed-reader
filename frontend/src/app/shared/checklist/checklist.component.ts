@@ -11,9 +11,8 @@ import { IconComponent } from '../icon/icon.component';
 import { inputValue } from '../input-value';
 import { Checklist, ChecklistOption } from './checklist';
 
-/** Removable chips, a filter box and a checkbox per option; the projected `<ng-template>` renders
- *  what stands after each checkbox. `--checklist-max-h` caps the options' height (20rem); the other
- *  `--checklist-…` properties are listed in docs/design-language.md. */
+/** `--checklist-max-h` caps the options' height (20rem); the other `--checklist-…` properties are
+ *  listed in docs/design-language.md. */
 @Component({
   selector: 'app-checklist',
   imports: [IconComponent, NgTemplateOutlet, TranslocoPipe],

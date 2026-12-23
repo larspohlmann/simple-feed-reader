@@ -21,26 +21,26 @@ export class MutedTermFeedLines {
   });
   private readonly soughtIds = new Set<number>();
 
-  loadIfStale(): void {
+  loadSubscriptionsIfStale(): void {
     this.subscriptions.loadIfStale();
   }
 
-  reload(): void {
+  reloadSubscriptions(): void {
     this.subscriptions.load();
   }
 
   /** A feed that joined a term elsewhere has no row yet; each such id asks for one load only. */
-  loadMissing(terms: readonly MutedTermFeeds[]): void {
+  loadMissingSubscriptions(terms: readonly MutedTermFeeds[]): void {
     if (!this.subscriptions.resolved()) return;
     const missing = terms
       .flatMap((term) => term.subscriptionIds)
       .filter((id) => !this.knownIds().has(id) && !this.soughtIds.has(id));
     if (missing.length === 0) return;
     missing.forEach((id) => this.soughtIds.add(id));
-    untracked(() => this.reload());
+    untracked(() => this.reloadSubscriptions());
   }
 
-  allows(feeds: MutedTermFeeds): boolean {
+  canName(feeds: MutedTermFeeds): boolean {
     return (
       this.loaded() &&
       (feeds.allFeeds || hasNoFeedLeft(feeds) || hasKnownFeed(feeds, this.knownIds()))

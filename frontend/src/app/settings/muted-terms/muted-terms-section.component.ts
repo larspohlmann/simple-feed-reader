@@ -124,11 +124,11 @@ export class MutedTermsSectionComponent implements OnInit {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelPoll());
-    effect(() => this.feedLines.loadMissing(this.terms()));
+    effect(() => this.feedLines.loadMissingSubscriptions(this.terms()));
   }
 
   ngOnInit(): void {
-    this.feedLines.loadIfStale();
+    this.feedLines.loadSubscriptionsIfStale();
     this.api.list().subscribe({
       next: ({ terms }) => {
         this.applyTerms(terms);
@@ -166,7 +166,7 @@ export class MutedTermsSectionComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.adding.set(false);
         this.addError.set(this.errorText(error));
-        if (parseProblem(error).type === UNKNOWN_FEED_PROBLEM) this.feedLines.reload();
+        if (parseProblem(error).type === UNKNOWN_FEED_PROBLEM) this.feedLines.reloadSubscriptions();
       },
     });
   }

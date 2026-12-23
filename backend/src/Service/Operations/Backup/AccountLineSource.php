@@ -17,6 +17,7 @@ use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
 use App\Service\Social\Social\ExportedFeeds;
+use App\Service\Social\Social\Model\ExportedSubscriptionModel;
 use App\Service\Social\Social\Support\SocialFeedUrl;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
 
@@ -71,13 +72,13 @@ final readonly class AccountLineSource
     private function collectFeedUrls(array $subscriptions): array
     {
         $feedUrls = array_map(
-            fn (Subscription $subscription): string => $this->exportedFeeds->buildExport($subscription)->feedUrl,
-            $subscriptions,
+            static fn (ExportedSubscriptionModel $exported): string => $exported->feedUrl,
+            $this->exportedFeeds->buildExportsWithoutRepeats($subscriptions),
         );
 
-        return array_values(array_unique(array_filter(
+        return array_values(array_filter(
             $feedUrls,
             static fn (string $feedUrl): bool => !SocialFeedUrl::isPrivate($feedUrl),
-        )));
+        ));
     }
 }
