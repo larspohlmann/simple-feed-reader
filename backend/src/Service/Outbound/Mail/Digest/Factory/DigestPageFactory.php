@@ -26,7 +26,7 @@ final readonly class DigestPageFactory
             $cards = \array_slice($group->entries, 0, $shares[$index]);
 
             $groups[] = new DigestPageGroupModel(
-                $group->term,
+                $group->title,
                 $group->totalCount,
                 $cards,
                 $group->totalCount - \count($cards),
@@ -34,7 +34,7 @@ final readonly class DigestPageFactory
             );
         }
 
-        return new DigestPageModel($groups, $model->totalCount);
+        return new DigestPageModel($groups, $model->totalCount, $model->openReaderUrl);
     }
 
     /**

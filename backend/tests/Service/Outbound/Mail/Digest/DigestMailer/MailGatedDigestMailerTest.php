@@ -18,7 +18,7 @@ final class MailGatedDigestMailerTest extends TestCase
 {
     public function testDelegatesWhenMailEnabled(): void
     {
-        $model = new DigestModel([], 0);
+        $model = new DigestModel([], 0, '');
         $settings = UnsavedUserSettings::digest();
 
         $inner = $this->createMock(DigestMailerInterface::class);
@@ -40,7 +40,7 @@ final class MailGatedDigestMailerTest extends TestCase
         );
 
         $gated = new MailGatedDigestMailer($inner, $this->mailCapability(false), $logger);
-        $gated->send(UnsavedUserSettings::digest(), new DigestModel([], 0));
+        $gated->send(UnsavedUserSettings::digest(), new DigestModel([], 0, ''));
     }
 
     private function mailCapability(bool $enabled): MailCapability

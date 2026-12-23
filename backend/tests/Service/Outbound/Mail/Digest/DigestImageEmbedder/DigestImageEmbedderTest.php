@@ -30,7 +30,7 @@ final class DigestImageEmbedderTest extends TestCase
     {
         $list = array_values($cards);
 
-        return new DigestPageModel([new DigestPageGroupModel('t', \count($list), $list, 0, '')], \count($list));
+        return new DigestPageModel([new DigestPageGroupModel('t', \count($list), $list, 0, '')], \count($list), '');
     }
 
     private function embeddedFor(DigestImageSetModel $set, string $url): EmbeddedImageModel

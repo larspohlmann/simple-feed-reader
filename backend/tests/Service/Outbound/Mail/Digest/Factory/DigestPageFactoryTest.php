@@ -37,6 +37,7 @@ final class DigestPageFactoryTest extends TestCase
         $model = new DigestModel(
             [$this->group('a', 10, 10), $this->group('b', 10, 10), $this->group('c', 10, 40)],
             60,
+            '',
         );
 
         $page = (new DigestPageFactory())->build($model, 30);
@@ -59,6 +60,7 @@ final class DigestPageFactoryTest extends TestCase
                 $this->group('d', 10, 10),
             ],
             40,
+            '',
         );
 
         $page = (new DigestPageFactory())->build($model, 30);
@@ -72,6 +74,7 @@ final class DigestPageFactoryTest extends TestCase
         $model = new DigestModel(
             [$this->group('a', 30, 30), $this->group('b', 5, 5)],
             35,
+            '',
         );
 
         $page = (new DigestPageFactory())->build($model, 30);
@@ -85,6 +88,7 @@ final class DigestPageFactoryTest extends TestCase
         $model = new DigestModel(
             [$this->group('a', 3, 3), $this->group('b', 3, 3), $this->group('c', 3, 3)],
             9,
+            '',
         );
 
         $page = (new DigestPageFactory())->build($model, 2);
@@ -95,7 +99,7 @@ final class DigestPageFactoryTest extends TestCase
 
     public function testKeepsEachGroupsFirstEntries(): void
     {
-        $model = new DigestModel([$this->group('a', 10, 10)], 10);
+        $model = new DigestModel([$this->group('a', 10, 10)], 10, '');
 
         $page = (new DigestPageFactory())->build($model, 2);
 
@@ -112,7 +116,7 @@ final class DigestPageFactoryTest extends TestCase
      */
     public function testANegativeBudgetTakesNoCards(): void
     {
-        $model = new DigestModel([$this->group('a', 3, 3)], 3);
+        $model = new DigestModel([$this->group('a', 3, 3)], 3, '');
 
         $page = (new DigestPageFactory())->build($model, -5);
 

@@ -33,7 +33,7 @@ final readonly class DigestHtmlRenderer
             'today' => $this->today($locale),
             'totalCount' => $page->totalCount,
             'logoCid' => self::LOGO_CID,
-            'openReaderUrl' => $this->links->savedSearchesUrl(),
+            'openReaderUrl' => $page->openReaderUrl,
             'settingsUrl' => $this->links->settingsEmailUrl(),
             'groups' => array_map($group, $page->groups),
         ]);
@@ -48,7 +48,7 @@ final readonly class DigestHtmlRenderer
         $card = fn (DigestEntryModel $card): array => $this->card($card, $images, $dateFormatter);
 
         return [
-            'term' => $group->term,
+            'title' => $group->title,
             'totalCount' => $group->totalCount,
             'remaining' => $group->remaining,
             'moreUrl' => $group->moreUrl,

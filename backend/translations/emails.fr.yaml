@@ -15,7 +15,7 @@ admin_pending_approval:
     method_email_password: 'e-mail et mot de passe'
 digest:
     subject: 'Du nouveau dans vos flux : %count% articles'
-    intro: "Voici les nouveaux articles correspondant à vos recherches enregistrées, regroupés par recherche."
+    intro: "Voici les nouveaux articles de vos recherches enregistrées et de vos sujets suivis."
     group_heading: '%term% (%count%)'
     more: 'Voir plus → %url%'
     footer: 'Gérez votre récapitulatif dans Paramètres → E-mail.'

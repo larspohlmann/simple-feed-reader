@@ -8,7 +8,7 @@ final readonly class DigestPageGroupModel
 {
     /** @param list<DigestEntryModel> $cards */
     public function __construct(
-        public string $term,
+        public string $title,
         public int $totalCount,
         public array $cards,
         public int $remaining,
