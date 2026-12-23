@@ -1,7 +1,8 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, of } from 'rxjs';
+import { Observable, catchError, finalize, map, of } from 'rxjs';
 import { ReaderApi } from '../reader-api';
 import { SavedSearchDraft } from '../saved-search-api-shapes';
+import { PendingDigestChoices } from './pending-digest-choices';
 import { ReadSinceLoad } from './read-since-load';
 import { StaleGatedLoad } from './stale-gated-load';
 import { SavedSearchDto, SavedSearchWire } from '../models';
@@ -21,6 +22,7 @@ export class SavedSearchesStore {
 
   private readonly loaded = signal<SavedSearchWire[]>([]);
   private readonly readSinceLoad = new ReadSinceLoad();
+  private readonly digestChoices = new PendingDigestChoices();
 
   private readonly storedIncludedNetworks = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
     equal: sameMembers,
@@ -45,17 +47,19 @@ export class SavedSearchesStore {
   /** The sidebar view: each search with its unread count, the matches read
    *  since the last load already subtracted. */
   readonly savedSearches: Signal<SavedSearchDto[]> = computed(() =>
-    this.loaded().map((wire) => ({
-      id: wire.id,
-      slug: wire.slug,
-      term: wire.term,
-      wholeWord: wire.wholeWord,
-      phrase: wire.phrase,
-      position: wire.position,
-      unreadCount: this.readSinceLoad.countUnread(wire.unreadEntryIds),
-      memberCount: wire.memberCount,
-      includeInDigest: wire.includeInDigest,
-    })),
+    this.loaded()
+      .map((row) => this.digestChoices.overlay(row))
+      .map((wire) => ({
+        id: wire.id,
+        slug: wire.slug,
+        term: wire.term,
+        wholeWord: wire.wholeWord,
+        phrase: wire.phrase,
+        position: wire.position,
+        unreadCount: this.readSinceLoad.countUnread(wire.unreadEntryIds),
+        memberCount: wire.memberCount,
+        includeInDigest: wire.includeInDigest,
+      })),
   );
 
   load(): void {
@@ -150,17 +154,21 @@ export class SavedSearchesStore {
     write.pipe(catchError(() => of(undefined))).subscribe(() => this.load());
   }
 
-  /** Optimistic patch of one saved search's digest flag; reverts on a failed PATCH. */
   setIncludeInDigest(id: number, value: boolean): void {
-    const before = this.loaded().find((row) => row.id === id);
-    if (!before) return;
-    this.loaded.update((rows) =>
-      rows.map((row) => (row.id === id ? { ...row, includeInDigest: value } : row)),
+    if (!this.loaded().some((row) => row.id === id)) return;
+    const request = this.api
+      .updateSavedSearch(id, { includeInDigest: value })
+      .pipe(map(() => undefined));
+    this.digestChoices.send({ id, includeInDigest: value }, request, () =>
+      this.adoptIncludeInDigest(id, value),
     );
-    this.api.updateSavedSearch(id, { includeInDigest: value }).subscribe({
-      error: () => {
-        this.loaded.update((rows) => rows.map((row) => (row.id === id ? before : row)));
-      },
-    });
+  }
+
+  /** A load sent before the PATCH answered may have read the old value, so a new one cancels it. */
+  private adoptIncludeInDigest(id: number, includeInDigest: boolean): void {
+    this.loaded.update((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, includeInDigest } : row)),
+    );
+    this.load();
   }
 }

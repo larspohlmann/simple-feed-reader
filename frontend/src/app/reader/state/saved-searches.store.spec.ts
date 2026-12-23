@@ -227,9 +227,7 @@ describe('SavedSearchesStore', () => {
   });
 
   it('setIncludeInDigest() patches the flag immediately and calls the API', () => {
-    const updateSavedSearch = jest.fn(() =>
-      of({ savedSearch: { ...rows[1], includeInDigest: true } }),
-    );
+    const updateSavedSearch = jest.fn(() => new Subject<{ savedSearch: SavedSearchWire }>());
     const store = setup({
       savedSearches: () => of({ savedSearches: rows, includedNetworks: [] }),
       updateSavedSearch,
@@ -257,6 +255,62 @@ describe('SavedSearchesStore', () => {
     expect(store.savedSearches().find((savedSearch) => savedSearch.id === 1)?.includeInDigest).toBe(
       false,
     );
+  });
+
+  describe('a digest switch while loads are out (#3200)', () => {
+    const answer = (includeInDigest: boolean): SavedSearchesResponse => ({
+      savedSearches: [rows[0], { ...rows[1], includeInDigest }],
+      includedNetworks: [],
+    });
+    const included = (store: SavedSearchesStore) =>
+      store.savedSearches().find((saved) => saved.id === 1)?.includeInDigest;
+    const patched = { savedSearch: { ...rows[1], includeInDigest: true } };
+
+    it('is not undone by a load answering the old value while the PATCH is out', () => {
+      const patch = new Subject<{ savedSearch: SavedSearchWire }>();
+      const savedSearches = jest.fn(() => of(answer(false)));
+      const store = setup({ savedSearches, updateSavedSearch: () => patch });
+      store.load();
+      store.setIncludeInDigest(1, true);
+
+      store.load();
+
+      expect(included(store)).toBe(true);
+    });
+
+    it('is not undone by a load sent before the PATCH answered and answering after it', () => {
+      const patch = new Subject<{ savedSearch: SavedSearchWire }>();
+      const sentMeanwhile = new Subject<SavedSearchesResponse>();
+      const savedSearches = jest
+        .fn()
+        .mockReturnValueOnce(of(answer(false)))
+        .mockReturnValueOnce(sentMeanwhile)
+        .mockReturnValue(of(answer(true)));
+      const store = setup({ savedSearches, updateSavedSearch: () => patch });
+      store.load();
+      store.setIncludeInDigest(1, true);
+      store.load();
+
+      patch.next(patched);
+      sentMeanwhile.next(answer(false));
+
+      expect(included(store)).toBe(true);
+    });
+
+    it("ends on the server's value after two quick flips that both fail", () => {
+      const first = new Subject<{ savedSearch: SavedSearchWire }>();
+      const second = new Subject<{ savedSearch: SavedSearchWire }>();
+      const updateSavedSearch = jest.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
+      const store = setup({ savedSearches: () => of(answer(false)), updateSavedSearch });
+      store.load();
+      store.setIncludeInDigest(1, true);
+      store.setIncludeInDigest(1, false);
+
+      first.error(new Error('down'));
+      second.error(new Error('down'));
+
+      expect(included(store)).toBe(false);
+    });
   });
 
   describe('the counts poll (#708)', () => {
