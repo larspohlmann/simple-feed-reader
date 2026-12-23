@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Entity\Feed;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -182,13 +183,210 @@ final class MutedTermControllerTest extends ApiTestCase
         self::assertNotNull($this->entityManager->getRepository(MutedTerm::class)->find($term->requireId()));
     }
 
+    public function testATermWithoutFeedsInTheRequestMutesEverywhere(): void
+    {
+        $client = $this->bootClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('muted-everywhere@example.com'));
+
+        $created = $this->send($client, 'POST', self::LIST, $headers, ['kind' => 'words', 'term' => 'Bayern']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertIsArray($created['term']);
+        self::assertTrue($created['term']['allFeeds']);
+        self::assertSame([], $created['term']['subscriptionIds']);
+    }
+
+    public function testCreateOnChosenFeeds(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-chosen@example.com');
+        $subscription = $this->subscribe($user, $this->persistFeed('https://muted-chosen.example/feed.xml'));
+        $headers = $this->jsonBearerFor($user);
+
+        $created = $this->send($client, 'POST', self::LIST, $headers, [
+            'kind' => 'words',
+            'term' => 'Bayern',
+            'allFeeds' => false,
+            'subscriptionIds' => [$subscription->requireId()],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertIsArray($created['term']);
+        self::assertFalse($created['term']['allFeeds']);
+        self::assertSame([$subscription->requireId()], $created['term']['subscriptionIds']);
+        self::assertSame(['terms' => [$created['term']]], $this->send($client, 'GET', self::LIST, $headers));
+    }
+
+    public function testChangingTheFeedsAnswersWithTheTermAndItsCount(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-change@example.com');
+        $kept = $this->persistFeed('https://muted-kept.example/feed.xml');
+        $dropped = $this->persistFeed('https://muted-dropped.example/feed.xml');
+        $keptSubscription = $this->subscribe($user, $kept);
+        $this->subscribe($user, $dropped);
+        $term = $this->persistRestrictedTerm($user, MutedTermKind::Words, 'election', $kept, $dropped);
+        foreach ([$kept, $dropped] as $feed) {
+            $this->muteEntry($user, $this->persistEntry($feed, 'Election night'), $term);
+        }
+
+        $changed = $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $this->jsonBearerFor($user), [
+            'allFeeds' => false,
+            'subscriptionIds' => [$keptSubscription->requireId()],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertIsArray($changed['term']);
+        self::assertSame($term->requireId(), $changed['term']['id']);
+        self::assertSame([$keptSubscription->requireId()], $changed['term']['subscriptionIds']);
+        self::assertSame(1, $changed['term']['mutedCount']);
+    }
+
+    public function testChangedFeedsAreAnsweredLowestIdFirst(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-sorted@example.com');
+        $earlier = $this->persistFeed('https://muted-earlier.example/feed.xml');
+        $later = $this->persistFeed('https://muted-later.example/feed.xml');
+        $ids = [
+            $this->subscribe($user, $earlier)->requireId(),
+            $this->subscribe($user, $later)->requireId(),
+        ];
+        $term = $this->persistRestrictedTerm($user, MutedTermKind::Words, 'election', $later);
+
+        $changed = $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $this->jsonBearerFor($user), [
+            'allFeeds' => false,
+            'subscriptionIds' => $ids,
+        ]);
+
+        self::assertIsArray($changed['term']);
+        self::assertSame($ids, $changed['term']['subscriptionIds']);
+    }
+
+    #[DataProvider('contradictoryChoices')]
+    public function testAContradictoryChoiceIsUnprocessableOnCreate(bool $allFeeds, bool $namesAFeed): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-contradiction@example.com');
+        $subscription = $this->subscribe($user, $this->persistFeed('https://muted-either.example/feed.xml'));
+        $headers = $this->jsonBearerFor($user);
+
+        $this->send($client, 'POST', self::LIST, $headers, [
+            'kind' => 'words',
+            'term' => 'Bayern',
+            'allFeeds' => $allFeeds,
+            'subscriptionIds' => $namesAFeed ? [$subscription->requireId()] : [],
+        ]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['terms' => []], $this->send($client, 'GET', self::LIST, $headers));
+    }
+
+    #[DataProvider('contradictoryChoices')]
+    public function testAContradictoryChoiceIsUnprocessableOnChange(bool $allFeeds, bool $namesAFeed): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-contradiction@example.com');
+        [$term, $subscriptionId] = $this->persistTermOnOneFeed($user);
+
+        $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $this->jsonBearerFor($user), [
+            'allFeeds' => $allFeeds,
+            'subscriptionIds' => $namesAFeed ? [$subscriptionId] : [],
+        ]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertStillOnFeed($term, $subscriptionId);
+    }
+
+    /** @return iterable<string, array{bool, bool}> */
+    public static function contradictoryChoices(): iterable
+    {
+        yield 'no feed chosen' => [false, false];
+        yield 'all feeds and one' => [true, true];
+    }
+
+    /** @param array<string, mixed> $allFeeds */
+    #[DataProvider('unreadableAllFeeds')]
+    public function testAMissingAllFeedsCannotWidenATerm(array $allFeeds, bool $namesAFeed): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-missing@example.com');
+        [$term, $subscriptionId] = $this->persistTermOnOneFeed($user);
+        $payload = $namesAFeed ? $allFeeds + ['subscriptionIds' => [$subscriptionId]] : $allFeeds;
+
+        $uri = self::LIST . '/' . $term->requireId();
+        $problem = $this->send($client, 'PATCH', $uri, $this->jsonBearerFor($user), (object) $payload);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('validation_error', $problem['type']);
+        $this->assertStillOnFeed($term, $subscriptionId);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, bool}> */
+    public static function unreadableAllFeeds(): iterable
+    {
+        yield 'missing, with a feed' => [[], true];
+        yield 'empty body' => [[], false];
+        yield 'null' => [['allFeeds' => null], true];
+        yield 'the string false' => [['allFeeds' => 'false'], true];
+        yield 'zero' => [['allFeeds' => 0], true];
+    }
+
+    /** @param 'foreign'|'unknown'|'repeated' $choice */
+    #[DataProvider('feedsThatCannotBeChosen')]
+    public function testFeedsThatAreNotTheUsersOwnAreUnprocessable(string $choice): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-own@example.com');
+        [$term, $subscriptionId] = $this->persistTermOnOneFeed($user);
+        $foreign = $this->subscribe(
+            $this->factory()->create('muted-other@example.com'),
+            $this->persistFeed('https://muted-foreign.example/feed.xml'),
+        );
+        $subscriptionIds = match ($choice) {
+            'foreign' => [$subscriptionId, $foreign->requireId()],
+            'unknown' => [$subscriptionId, $foreign->requireId() + 1000],
+            'repeated' => [$subscriptionId, $subscriptionId],
+        };
+
+        $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $this->jsonBearerFor($user), [
+            'allFeeds' => false,
+            'subscriptionIds' => $subscriptionIds,
+        ]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertStillOnFeed($term, $subscriptionId);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function feedsThatCannotBeChosen(): iterable
+    {
+        yield 'foreign' => ['foreign'];
+        yield 'unknown' => ['unknown'];
+        yield 'repeated' => ['repeated'];
+    }
+
+    public function testAnotherUsersTermCannotBeChanged(): void
+    {
+        $client = $this->bootClient();
+        [$term, $subscriptionId] = $this->persistTermOnOneFeed($this->factory()->create('muted-mine@example.com'));
+        $headers = $this->jsonBearerFor($this->factory()->create('muted-intruder@example.com'));
+
+        $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $headers, [
+            'allFeeds' => true,
+            'subscriptionIds' => [],
+        ]);
+
+        $this->assertRejected($client, Response::HTTP_NOT_FOUND);
+        $this->assertStillOnFeed($term, $subscriptionId);
+    }
+
     public function testMutedCountCountsHiddenEntries(): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-count@example.com');
         $feed = $this->persistFeed('https://muted-count.example/feed.xml');
-        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01')));
-        $this->entityManager->flush();
+        $this->subscribe($user, $feed);
         $term = $this->persistMutedTerm($user, MutedTermKind::Words, 'election');
         $idle = $this->persistMutedTerm($user, MutedTermKind::Words, 'idle');
         foreach (['One', 'Two'] as $title) {
@@ -204,6 +402,40 @@ final class MutedTermControllerTest extends ApiTestCase
         );
     }
 
+    private function subscribe(User $user, Feed $feed): Subscription
+    {
+        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01'));
+        $this->entityManager->persist($subscription);
+        $this->entityManager->flush();
+
+        return $subscription;
+    }
+
+    /** @return array{MutedTerm, int} the term and the one subscription it is restricted to */
+    private function persistTermOnOneFeed(User $user): array
+    {
+        $feed = $this->persistFeed('https://muted-one.example/feed.xml');
+        $subscription = $this->subscribe($user, $feed);
+        $term = $this->persistRestrictedTerm($user, MutedTermKind::Words, 'election', $feed);
+
+        return [$term, $subscription->requireId()];
+    }
+
+    private function assertStillOnFeed(MutedTerm $term, int $subscriptionId): void
+    {
+        $this->entityManager->clear();
+        $stored = $this->entityManager->find(MutedTerm::class, $term->requireId());
+        self::assertInstanceOf(MutedTerm::class, $stored);
+        self::assertFalse($stored->isForAllFeeds());
+        self::assertSame(
+            [$subscriptionId],
+            array_map(
+                static fn (Subscription $subscription): int => $subscription->requireId(),
+                $stored->getSubscriptions(),
+            ),
+        );
+    }
+
     private function bootClient(): KernelBrowser
     {
         $client = self::createClient();
@@ -214,7 +446,7 @@ final class MutedTermControllerTest extends ApiTestCase
 
     /**
      * @param array<string, string> $headers
-     * @param array<string, mixed>|null $payload
+     * @param array<string, mixed>|object|null $payload
      *
      * @return array<mixed>
      */
@@ -223,7 +455,7 @@ final class MutedTermControllerTest extends ApiTestCase
         string $method,
         string $uri,
         array $headers,
-        ?array $payload = null,
+        array|object|null $payload = null,
     ): array {
         $client->request(
             $method,

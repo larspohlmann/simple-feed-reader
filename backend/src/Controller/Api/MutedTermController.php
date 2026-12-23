@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
+use App\Dto\MutedTerm\MutedTermFeedsRequest;
 use App\Dto\MutedTerm\MutedTermRequest;
 use App\Entity\User;
 use App\Http\MutedTermJson;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
-use App\Service\Library\Mute\Model\MutedTermFeedsModel;
 use App\Service\Library\Mute\MutedTermEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,9 +46,24 @@ final readonly class MutedTermController
         #[CurrentUser] User $user,
         #[MapRequestPayload] MutedTermRequest $request,
     ): JsonResponse {
-        $term = $this->editor->add($user, $request->toDefinition(), MutedTermFeedsModel::all());
+        $term = $this->editor->add($user, $request->toDefinition(), $request->toFeeds());
 
         return new JsonResponse(['term' => MutedTermJson::one($term, 0)], Response::HTTP_CREATED);
+    }
+
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
+    #[Route('/{id}', name: 'api_muted_terms_change_feeds', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+    public function changeFeeds(
+        int $id,
+        #[CurrentUser] User $user,
+        #[MapRequestPayload] MutedTermFeedsRequest $request,
+    ): JsonResponse {
+        $userId = $user->requireId();
+        $term = $this->mutedTerms->requireOneForUser($userId, $id);
+        $this->editor->changeFeeds($term, $request->toFeeds());
+        $mutedCounts = $this->mutedEntries->countHiddenByTermForUser($userId);
+
+        return new JsonResponse(['term' => MutedTermJson::one($term, $mutedCounts[$term->requireId()] ?? 0)]);
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
