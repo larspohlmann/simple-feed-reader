@@ -21,10 +21,11 @@ import { FeedDirectoryScope } from '../../../core/preferences/feed-directory-sco
 import { FeedDirectoryIndex } from '../feed-directory.models';
 import { ScopeChecklist } from './scope-checklist';
 import { ScopeOption, countryOptions, languageOptions } from './scope-options';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 
 @Component({
   selector: 'app-feed-directory-scope-picker',
-  imports: [ButtonComponent, ErrorBannerComponent, IconComponent, TranslocoPipe],
+  imports: [ButtonComponent, ErrorBannerComponent, IconComponent, PillDirective, TranslocoPipe],
   templateUrl: './feed-directory-scope-picker.component.html',
   styleUrl: './feed-directory-scope-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

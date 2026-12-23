@@ -43,7 +43,7 @@ scale fails Stylelint outside `theme/` and `styles/`.
 | `--radius-sm` | `4px` | an element nested inside an already-rounded container |
 | `--radius` | `8px` | controls — buttons, inputs, selects, row hit areas |
 | `--radius-lg` | `12px` | a large surface that carries content: card, dialog, panel |
-| `--radius-pill` | `999px` | chips |
+| `--radius-pill` | `999px` | the shared pill ([`[appPill]`](#apppill)), and marks that are round: dots, discs, tracks, knobs |
 
 The `lg` step is not invented. The magazine hero, the magazine source group, the
 discover panel and the auth card each arrived at 12px independently.
@@ -169,7 +169,7 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   (not a flex or grid box; space its children with margins), and it clips only inline
   (`overflow-x: clip`): `overflow: hidden` would cut the ascenders and descenders that leave the cap box.
   A text that sets its own block margin would undo the half-leading.
-- `box($inset, $slot, $text)`: a boxed note or a pill whose block padding is `$inset` (a bare `0` is
+- `box($inset, $slot, $text)`: a boxed note or the shared pill, whose block padding is `$inset` (a bare `0` is
   fine); its side padding and icon gap are one lead space, `lead-space($inset)` = `$inset + (1lh - 1cap) / 2`,
   declared on the row as `--icon-lead-space`. With `$gap:` when items follow the text: only the icon gets
   the lead space (`lead-gap($gap)` is its end margin), the rest stay `$gap` apart.
@@ -183,8 +183,8 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   derives where a row's label starts from the same `space()`.
 - `centred-line`: a row with a min-height that wraps keeps its single line centred in it.
 - `alone($slot)`: a glyph with no text beside it (an icon-only button) takes its own box back, centred,
-  with no lead space after it, and marks its slot `--icon-lead-alone: 1`. In an `<app-button>` it
-  carries `class="alone"`. Include it after the row's mixin, with a selector at least as specific.
+  with no lead space after it, and marks its slot `--icon-lead-alone: 1`. In an `<app-button>` or a pill
+  it carries `class="alone"`. Include it after the row's mixin, with a selector at least as specific.
 - A slot has no height in the line. One that paints a box of its own (a logo, a chip, a wrapper holding a
   glyph and its badge) publishes that box's height as `--icon-lead-self` on itself (`self-sized($size)` for a
   host sized by it, `padded-slot($size, $padding)` for a chip round a glyph): the slot keeps the box
@@ -230,10 +230,10 @@ again.
 | `--row-pad-comfy-y` | `var(--space-3)` | **comfortable** |
 | `--row-pad-comfy-x` | `var(--space-4)` | |
 
-**Compact** — navigation rails, chip strips, row menus, sidebar entries:
+**Compact** — navigation rails, row menus, sidebar entries:
 surfaces where scanning many items at once matters more than breathing room.
-In use by `discover/category-rail`, `discover/category-chips`,
-the `reader/sidebar` row menu, `admin/admin-catalog`. The sidebar's rows
+In use by `discover/category-rail`, the `reader/sidebar` row menu,
+`admin/admin-catalog`. The sidebar's rows
 themselves are fixed heights since #1749 (see §3 *Sidebar cards*).
 
 **Comfortable** — the primary content lists a reader actually reads, and the
@@ -300,7 +300,7 @@ no other block. A sidebar count needs no token: Literata's default figures are l
 | `--title-tracking` | `0.004em` | `normal` | the same mixin (`theme/_type.scss:4`) |
 | `--title-lh` | `1.34` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:3`) and the Trending story headline (`story-headline.component.scss:10`) |
 | `--summary-lh` | `1.55` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:8`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
-| `--text-tracking` | `0.014em` | `normal` | the body text's letter spacing (`styles/_base.scss:4`) |
+| `--text-tracking` | `0.014em` | `normal` | the body text's letter spacing (`styles/_base.scss:4`); a pill does not take it |
 | `--read-heading-weight` | `650` | `650` | the article's headings (`article-content.component.scss:30`) |
 | `--app-name-weight` | `700` | `700` | the app name in the header (`reader/shell/header/reader-header.component.scss:84`) |
 | `--app-name-size` | `1.2em` | `1em` | the same (`reader-header.component.scss:83`) |
@@ -498,8 +498,8 @@ component-style budget. Never declare the gradient in a component — set
 **Two tiers.** `surface` (the default): magazine cards, source groups, settings
 cards and panels, popovers and menus, dialogs (shadow unchanged), toasts, article
 boxes, tiles, list containers. `control`: bordered buttons, inputs, selects and
-textareas, the search field, icon buttons and glyph boxes, pills, chips, badges,
-the count pill, unread dots, segmented frames — a small element shows the same
+textareas, the search field, icon buttons and glyph boxes, pills, badges,
+unread dots, segmented frames — a small element shows the same
 shift over a few pixels, so it carries `$control-boost` times the amount. When
 in doubt, an element at or below control height is a `control`.
 
@@ -537,10 +537,10 @@ never `--rim-base`: the global field rule maps it, so `:focus` and
 `padding`: the global rule draws its token-coloured chevron as `glass-rim.layers`
 overlays inset by `--select-inset`, so it tunes that and `--field-rim-base`.
 
-**Stays flat:** single-side dividers; solid-filled buttons and pills —
-`<app-button>`'s `primary`, `danger` and `ghost`, add-feed's `.subscribe`,
-discover's active category chip (their own `background` and
-`border-color` replace the rim); the sidebar dropzone's dashed hint and the
+**Stays flat:** single-side dividers; solid-filled buttons —
+`<app-button>`'s `primary`, `danger` and `ghost`, add-feed's `.subscribe`
+(their own `background` and `border-color` replace the rim); a pill whose tone
+draws no rim ([`[appPill]`](#apppill)); the sidebar dropzone's dashed hint and the
 tag picker's dashed suggestion pills;
 the colour field's `.swatch` and the about chart's `.chart-marker` (2px rings).
 
@@ -1406,7 +1406,7 @@ hint beside the control (the AI model picker's "This provider offers no
 LLMs.") and pass that hint's id as `describedBy`, since a disabled button
 takes no focus and a keyboard user would otherwise never hear the reason.
 
-The selected option takes the accent treatment of the pill toggles: `--accent-soft`
+The selected option takes the accent treatment of a pressed pill: `--accent-soft`
 fill, `--accent` text, semibold, so it reads in light and dark alike. `aria-pressed`
 stays the semantic state; the `on` class only draws it.
 
@@ -1589,7 +1589,7 @@ stacks.
 The control projects through the default `<ng-content>`. A named
 `<ng-content select="[rowTitleTip]">` slot places an inline adornment
 immediately after the title text inside `.row-title` — an `<app-info-tip>`, or a
-small badge such as the preferences page's "Experimental" chip. The slot is
+small badge such as the preferences page's "Experimental" pill. The slot is
 positional, not typed. A second slot, `<ng-content select="[rowDescription]">`, sits
 under the title in place of `description` when the description is more than
 text, such as the muted terms' hidden count, which links to what it hides. The
@@ -1849,10 +1849,9 @@ The dimming is the `busy.dimmed` mixin in `src/app/theme/_busy.scss`.
 `BusyDirective` button is `disabled` (not `aria-busy`); other network controls bind
 `[disabled]` to `ConnectivityService.offline()` and style `:disabled` with
 `@include busy.unavailable` (the dimming plus a plain cursor); sidebar sections but Kept, and the
-mobile tag row, are `inert`. The header's `<app-offline-pill>` ("Offline") has the header chips'
-geometry (the mobile tag row's `.chip`: `--fs-sm`, `icon-lead.box(var(--space-1))`, `--radius-pill`)
-in the signal colour, `--accent` text and ring and no fill, led by the `cloud_off` icon at
-`size="sm"` (the offline settings section's icon), so it stands out (#2875), in a `role="status"` host: after the name on a wide
+mobile tag row, are `inert`. The header's `<app-offline-pill>` ("Offline") is a `chip` pill, as tall as
+the tag chips beside it, in the `signal` tone, so it stands out (#2875), led by the `cloud_off` icon at
+`size="sm"` (the offline settings section's icon), in a `role="status"` host: after the name on a wide
 bar, after the search button on a narrow one. A player in an article reads "Needs a connection"
 (`reader.needsConnection`): in place of the Listen label, and over an embed or a video's 16:9
 box as a `--surface-1` panel with `--text-secondary`, `--fs-sm` text.
@@ -1885,24 +1884,76 @@ quoted post and the social import dialog.
 
 ---
 
-### `<app-count-pill>`
+### `[appPill]`
 
-A soft accent count for a surface that counts unseen things, not unread posts.
+The one pill: a word, a name, a count or a small action in a round-ended box. The directive
+(`shared/pill/pill.directive.ts`) goes on the `<button>`, `<a>` or `<span>` itself and only stamps classes;
+`src/styles/_pill.scss` owns height, insets, type size, colours, rim and icon lead. The host keeps its own ARIA:
+`pressed` is only the look, so `aria-pressed` or `aria-current` is set beside it.
 
 | Input | Type | Default |
 |---|---|---|
-| `count` | `number` (required) | — the number shown |
+| `appPill` | `'mark' \| 'badge' \| 'compact' \| 'chip' \| 'control'` | required |
+| `tone` | `'neutral' \| 'outline' \| 'filled' \| 'accent' \| 'signal' \| 'plain' \| 'success' \| 'warning' \| 'danger'` | `'neutral'` |
+| `pressed` | `boolean` | `false` |
 
 ```html
-@if (unseen() > 0) {
-  <app-count-pill [count]="unseen()" />
-}
+<button appPill="chip" tone="signal"><app-icon name="cloud_off" size="sm" />Offline</button>
+<a appPill="compact" [routerLink]="…"><app-tag-glyph … /><span class="pill-label">{{ tag.name }}</span></a>
+<span appPill="badge" tone="accent">{{ unseen() }}</span>
 ```
 
-Render it only for a count above 0; the pill shows whatever number it is given.
-Used by the sidebar Notifications row and the account menu. A row that aligns its
-digit with sibling counts pulls the pill right by its own horizontal padding
-(`margin-right: calc(var(--space-2) * -1)`).
+**A pill names a size and a tone, and gets the rest.** A component styles only where the pill stands: margins, a
+max width, a touch height. One that wants another height, padding, type size or colour has the wrong size or
+tone; the exceptions are in [§6](#6-deliberate-exceptions).
+
+| Size | Text | Height | Use it for |
+|---|---|---|---|
+| `mark` | `--fs-2xs` | 12.5px | a one-letter mark after a name in a dense row (the sidebar's `W` and `P`) |
+| `badge` | `--fs-xs` | 18.5px | a word or count that is only read; it fits in a `--fs-sm` line without making it taller |
+| `compact` | `--fs-xs` | 22.5px | a small pill to press (tags under an entry), and any pill in a row with those |
+| `chip` | `--fs-sm` | 29.5px | the standard pill, pressable or not |
+| `control` | `--fs-sm` | `--control-h` | a pill in a row of fields and buttons; `--pill-control-h` on the host gives it that row's height |
+
+Every tone has the 1px border, transparent where it draws no rim, so tones and states never differ in size.
+Touch room stays with the component: a coarse pointer's `min-height`, in which the pill centres its line, or a
+larger hit area.
+
+| Tone | Fill | Rim | Text | Use it for |
+|---|---|---|---|---|
+| `neutral` | `--surface-1` | `--border` | `--text-secondary` | the default: tags, filters, choices |
+| `outline` | none | `--border` | `--text-secondary` | a quiet label or count beside a title |
+| `filled` | 7% of `--text-primary` | none | `--text-secondary` | sources under a card, a status with nothing to report |
+| `accent` | `--accent-soft` | none | `--accent` | something new, chosen or counted |
+| `signal` | none | `--accent` | `--accent` | an app state that must be noticed |
+| `plain` | none | none | `--accent` | a text action in a row of pills ("+2 more") |
+| `success`, `warning`, `danger` | `--bg-…` | none | the status colour | a status |
+
+- **Pressed** is the `--accent-soft` fill with `--accent` rim and text. A status tone wins over it: a failed
+  network that is still selected stays red.
+- **Hover** shows on links and buttons only. `neutral` and `outline` take a `--border-strong` rim and
+  `--text-primary` text. `filled` and `plain` take `--text-primary` text too, on a stronger tint of it: 12% and 7%,
+  laid over `--pill-fill` where one is set, so the hover shows on every ground. `accent` takes `--surface-0` as its
+  fill. `signal`, the status tones and a pressed pill do not change.
+- **`--pill-fill`** replaces the tone's own fill where the ground hides it or costs contrast. On an `--accent-soft`
+  ground (a selected row) it is `var(--surface-1)`; a tint over the accent falls below 4.5:1 in dark. A pressed
+  pill ignores it.
+- **Disabled** (`:disabled`, `aria-disabled="true"`) dims, except in a status tone, which stays readable.
+- **Text that can outgrow its container goes in `<span class="pill-label">`**, which cuts it with an ellipsis;
+  bare text would wrap below its icon. Anything of unknown length counts: a name, a translated label.
+- **`class="pill-caps"`** sets a pill in capitals: "Experimental", a run's status, a feed's format.
+- **A count or mark after a name goes inside the label**, on the name's baseline.
+- **A leading icon is the first child** (see [Icon lead](#icon-lead)); in a `chip` it has `--space-1` more room at
+  the start. A trailing icon needs its text in a `.pill-label`: CSS does not see bare text, and would take the
+  icon for the first child.
+- **An icon or spinner without text carries `class="alone"`**, only while there is no text; the pill keeps its height.
+- An unseen count or a title count is rendered only above 0.
+
+`e2e/pill-sizes.spec.ts` pins the heights on real surfaces, and that pressing a pill moves nothing.
+
+**Not for:** the unread discs on icons (`_count-badge`), labels on pictures (`_media-badge`), the vote pill and a
+post's actions (boxes with the `--radius` corner, `theme/_action-button.scss`), a thread's `n/N` box
+(`<app-thread-count>`), and square buttons beside controls.
 
 ---
 
@@ -2129,9 +2180,9 @@ score and comment count (muted, `arrow_upward` and `chat_bubble` icons); it open
 A Trending article's sharers (#2229), on the lead row and on every mini card posts share: one pill per sharing account
 (keyed by the poster's profile, else the posting feed, else the name: an account that shared it in two feeds is one
 pill, opening its newest post; one name on two networks, or two profiles, is two) in the
-"Also in" pill's shape (`--surface-2`, `--radius-pill`, `--fs-xs`): the network's mark (`<app-network-logo>`, when the
+"Also in" pills' look (`compact`, `filled`): the network's mark (`<app-network-logo>`, when the
 network is known), the sharer's avatar (else its feed's favicon) and name, opening that post in the app. The first
-three show; a "+N more" accent pill reveals the rest. On a coarse pointer each pill is at least `--tap-target` tall. Posts are never rows of a story; the attribution line counts
+three show; a `plain` "+N more" pill reveals the rest. On a coarse pointer the pills keep their height: the rows stand `--space-3` apart, and each pill's hit area reaches half that gap above and below. Posts are never rows of a story; the attribution line counts
 them as "· N shares" beside the sources. A mini card names no share count of its own: its pills already count them. A
 story no followed outlet carries is headed by the shared card itself: `app-entry-link` drops the post's text above it.
 
@@ -2145,7 +2196,7 @@ thread line. `<app-thread-line>` is the list (`role="list"`); each
 `--space-3` rail and the projected content. The rail holds a `--space-2` dot,
 `--text-muted`, the first post's `--text-secondary`, and, on every post but the
 last, a 2px `--border-strong` line down to the next dot. `<app-thread-count>` is
-the `n/N` pill: `--fs-xs`, `--text-secondary` on a `--border` fill,
+the `n/N` box: `--fs-xs`, `--text-secondary` on a `--border` fill,
 `--radius-sm`, `aria-hidden`, since the list roles already announce the position.
 
 | Component | Input | Type |
@@ -2281,7 +2332,7 @@ The sidebar is a column of cards on `--surface-0`: the search card (desktop) or 
 
 **Sublists** (#2581, #2593). A head's rows are one `.sublist`: sub-row height, `--fs-dense`, `--space-0` apart. A view head's (All items, Favorites, Kept, Saved searches, Followed stories) is `row.sublist`: it hangs `--space-5` in on the `rail` hairline under the head's lead in both styles. The rail reads `--rail-color`: `--border` boxed, `--airy-rule` where the airy sidebar sets it. A network's is `row.sublist($boxed: flush)`: flush in the boxed card, hung on the rail only under the airy style.
 
-**The Notifications row** (#2240) leads each network card's rows, only while the network has a connected account and not while organising. It is a feed-row look: a bell lead, the name, and the unseen count as a `<app-count-pill>` instead of a plain count. It has no ⋯ and no chevron, so it ends in an empty `.slot` and `.trail` like any row without them; the pill is pulled right by `calc(var(--space-2) * -1)` so its digit lines up with the other rows' count digits. At 0 there is no pill, and the count is never added to the head's.
+**The notifications bell** (#2240, `<app-sidebar-notifications-bell>`) sits in a network's head after the '+', before the count, only while the network has a connected account and not while organising. It is a `row.chevron` button with a `size="dense"` bell, a link to the network's notifications, and turns `--accent` while they are showing. Unseen notifications ride the bell's shoulder as a `count-badge.disc`, capped at `99+`; at 0 there is no disc. The disc is `aria-hidden`: the link's label carries the count ("Bluesky notifications, 3 unseen"; at 0 just "Bluesky notifications"). The count is never added to the head's.
 
 **Section heads** (`section-head`: Tags, Feeds, a network) are 13px/600 `--text-secondary`, sentence case; the size sits on the head, so its lead space follows the title's font, and the title centres on the head's line with no optical nudge. Their title still opens the combined list (#1735). When that list is showing, the whole head row is `.current`: the full-row `--accent-soft` fill with accent title and count. While organising the heads stay neutral.
 
@@ -2309,7 +2360,7 @@ The app bar's account button wears the unseen-notification total on its avatar; 
 
 - **The badge** is a `--accent` disc on the avatar's top-right, `--icon-sm` tall with a `--surface-0` ring, the numeral in `font-size: 10px` (an escape hatch: `--fs-xs` overflows the disc at two digits). It is hidden at 0 and caps at `99+`. It is `aria-hidden`; the button's label carries the count ("Account, 6 unseen notifications").
 - **The menu** is 288px wide at `--radius-lg`, in `glass-rim.filled(var(--surface-2))`. Top to bottom: the signed-in head (avatar 32, the email, a muted "Signed in"), a separator, the **Notifications** group, a separator, Settings and Admin (admins only), a separator, Sign out. Every item is an `icon-md` glyph and a label at `--control-h` (`--tap-target` on coarse pointers); Sign out is `--text-secondary`.
-- **The Notifications group** appears only while a network has unseen notifications: a `--fs-sm` heading, then one row per such network, in network order, of its logo, its name and an `<app-count-pill>`. A row opens that network's notifications list and closes the menu.
+- **The Notifications group** appears only while a network has unseen notifications: a `--fs-sm` heading, then one row per such network, in network order, of its logo, its name and its count as an accent `badge` pill. A row opens that network's notifications list and closes the menu.
 
 ### Hidden-feed favicon
 
@@ -2925,6 +2976,15 @@ tag row pills-only. The projected element must stay inline: the kicker is a
 `<p>`, and the HTML parser closes a paragraph at a block-level child, which
 drops the icons onto a second line without any error.
 
+**Three pills keep a look of their own.** The big player's Show video sits on a picture, so it takes
+`--media-scrim` and `--on-media-scrim` over its `plain` tone. The tag picker's suggestions keep a dashed
+`--border-strong` border, which says "not chosen yet"; they are `outline` pills that drop the ring, since a
+gradient rim cannot show a dash. Add-feed's format fact is upper case with `0.03em` letter spacing.
+
+**A `chip` with a leading icon has `--space-1` more room at its start than after the icon.** Everywhere else an
+icon has the same space on both sides, but the round end makes an even inset look cramped.
+`e2e/icon-lead-first-line.spec.ts` expects the difference.
+
 **Reader-body decorators use a plain `<details>`, not `<app-disclosure>`.**
 Decorators work on the article body rendered via `[innerHTML]` (#903), which Angular
 does not compile. So publisher FAQs are bare `<details>` that the FAQ pass (`reader-faq.ts`) tags and opens, building none; they are styled in
@@ -2939,8 +2999,8 @@ does not compile. So publisher FAQs are bare `<details>` that the FAQ pass (`rea
 
 1. **Reach for the shared component before writing markup.** A labelled control
    is `<app-field>`. A dialog is `<app-overlay-panel>` opened with
-   `panelClass: 'app-dialog'`. An action button is `<app-button>`. A tag or
-   category is `<app-tag-glyph>`. An icon is `<app-icon>` at a named size.
+   `panelClass: 'app-dialog'`. An action button is `<app-button>`. A pill or
+   badge is `[appPill]`. A tag or category is `<app-tag-glyph>`. An icon is `<app-icon>` at a named size.
 2. **Derive every spacing value from a token.** No raw `px` for padding, margin,
    gap, font-size or border-radius. If you need a tuned dimension, use the
    documented escape hatch *with a reason*.

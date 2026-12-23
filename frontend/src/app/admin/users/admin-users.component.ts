@@ -12,6 +12,7 @@ import { ButtonComponent } from '../../shared/button/button.component';
 import { gravatarUrlFor } from '../../shared/user-avatar/gravatar';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
+import { PillDirective } from '../../shared/pill/pill.directive';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
@@ -19,6 +20,7 @@ import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.componen
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { AdminApi } from '../admin-api';
 import { AdminAction, AdminUserDto, AdminUserStatus } from '../admin.models';
+import { pickUserStatusTone } from './user-status-tone';
 
 const GRAVATAR_SIZE = 64;
 
@@ -33,6 +35,7 @@ const GRAVATAR_SIZE = 64;
     SkeletonComponent,
     TranslocoPipe,
     IconComponent,
+    PillDirective,
     RouterLink,
   ],
   templateUrl: './admin-users.component.html',
@@ -68,6 +71,7 @@ export class AdminUsersComponent implements OnInit {
   readonly countsShown = computed(() => this.loaded() && this.error() === null);
 
   protected readonly pluralKey = pluralKey;
+  protected readonly pickStatusTone = pickUserStatusTone;
 
   private readonly gravatarUrls = signal<ReadonlyMap<number, string | null>>(new Map());
 

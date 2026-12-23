@@ -4,9 +4,14 @@
     [title]="'settings.offline.title' | transloco"
     [caption]="'settings.offline.intro' | transloco"
   >
-    <span groupTitleTip class="badge" data-testid="offline-experimental">{{
-      'settings.experimental' | transloco
-    }}</span>
+    <span
+      groupTitleTip
+      appPill="badge"
+      tone="outline"
+      class="badge pill-caps"
+      data-testid="offline-experimental"
+      >{{ 'settings.experimental' | transloco }}</span
+    >
     <app-settings-row [title]="'settings.offline.modeLabel' | transloco" [stackable]="true">
       <app-segmented-choice
         class="mode-choice"

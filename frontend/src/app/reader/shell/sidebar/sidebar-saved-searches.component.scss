@@ -34,13 +34,6 @@
   text-overflow: ellipsis;
 }
 
-.whole-word-badge,
-.phrase-badge {
-  flex: none;
-  padding: 0 var(--space-1);
-  font-size: var(--fs-2xs);
-}
-
 @include row.slot-button('.digest-toggle', var(--text-secondary));
 
 /* The mail button takes the ⋯ column, so the count lines up with the rows that have none. */

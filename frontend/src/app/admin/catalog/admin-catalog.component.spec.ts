@@ -123,6 +123,19 @@ describe('AdminCatalogComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('[data-testid="admin-feed"]')).toHaveLength(1);
   });
 
+  it('marks a disabled category and feed with an outline badge', () => {
+    const fixture = mountLoaded({
+      categories: [{ ...PAYLOAD.categories[0], enabled: false }],
+      feeds: [{ ...PAYLOAD.feeds[0], enabled: false }],
+    });
+
+    const badges = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.badge'));
+    expect(badges.map((badge) => badge.textContent!.trim())).toEqual(['inactive', 'inactive']);
+    expect(
+      badges.every((badge) => badge.matches('.app-pill.app-pill-badge.app-pill-outline')),
+    ).toBe(true);
+  });
+
   it('imports the bundled document without transferring a file', () => {
     const fixture = mountLoaded();
     const button: HTMLButtonElement = fixture.nativeElement.querySelector(

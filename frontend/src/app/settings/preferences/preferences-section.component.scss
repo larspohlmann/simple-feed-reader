@@ -1,11 +1,3 @@
-@use '../../theme/settings-badge';
-
 // Layout glue only: `app-settings-row` draws the line/title/description now.
 // The save-error banners are panel-level blocks taking their inset from the
 // shared `.state` utility, so nothing about them lives here either.
-
-// The badge is the one piece of chrome the primitives do not own; it rides the
-// row's `[rowTitleTip]` slot.
-.badge {
-  @include settings-badge.chip;
-}

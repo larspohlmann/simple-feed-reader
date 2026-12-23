@@ -37,21 +37,6 @@ h3 {
   border-bottom: 1px solid var(--border);
 }
 
-.chip {
-  @include glass-rim.filled(var(--accent-soft), var(--accent), control);
-
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0);
-  padding: calc(var(--space-0) / 2) var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
 .search {
   @include directory-mixins.search-box;
 

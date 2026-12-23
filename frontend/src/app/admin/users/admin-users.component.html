@@ -9,15 +9,19 @@
       @for (status of filters; track status) {
         <button
           type="button"
+          appPill="control"
+          tone="outline"
           class="filter"
-          [class.on]="filter() === status"
+          [pressed]="filter() === status"
           [attr.aria-pressed]="filter() === status"
           (click)="setFilter(status)"
         >
-          {{ 'admin.status.' + (status ?? 'all') | transloco }}
-          @if (countsShown()) {
-            <span class="count">{{ counts()[status ?? 'all'] }}</span>
-          }
+          <span class="pill-label">
+            {{ 'admin.status.' + (status ?? 'all') | transloco }}
+            @if (countsShown()) {
+              <span class="count">{{ counts()[status ?? 'all'] }}</span>
+            }
+          </span>
         </button>
       }
     </div>
@@ -62,20 +66,19 @@
                   >{{ u.email }}</a
                 >
                 @if (u.status !== 'active') {
-                  <span
-                    class="badge"
-                    [class.tone-warning]="pending"
-                    [class.tone-danger]="!pending"
-                    >{{ 'admin.status.' + u.status | transloco }}</span
-                  >
+                  <span appPill="badge" class="badge" [tone]="pickStatusTone(u.status)">{{
+                    'admin.status.' + u.status | transloco
+                  }}</span>
                 }
                 @if (trialExpired(u)) {
-                  <span class="badge trial-expired tone-danger">{{
+                  <span appPill="badge" tone="danger" class="badge trial-expired">{{
                     'admin.trialExpiredBadge' | transloco
                   }}</span>
                 }
                 @if (isSelf(u)) {
-                  <span class="badge tone-neutral">{{ 'admin.you' | transloco }}</span>
+                  <span appPill="badge" tone="filled" class="badge">{{
+                    'admin.you' | transloco
+                  }}</span>
                 }
               </span>
               <span class="meta">

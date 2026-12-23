@@ -9,6 +9,7 @@ import { DisclosureComponent } from '../../shared/disclosure/disclosure.componen
 import { CopyConfirmation } from '../../shared/toast/copy-confirmation.service';
 import { IllustratedStep, IllustratedStepsComponent } from './illustrated-steps.component';
 import { buildShareAddress } from '../../reader/share-target/share-address';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 @Component({
   selector: 'app-shortcut-instructions',
@@ -19,6 +20,7 @@ import { buildShareAddress } from '../../reader/share-target/share-address';
     ButtonComponent,
     IconComponent,
     IllustratedStepsComponent,
+    PillDirective,
     TranslocoPipe,
   ],
   templateUrl: './shortcut-instructions.component.html',

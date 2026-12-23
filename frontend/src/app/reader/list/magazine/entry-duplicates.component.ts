@@ -10,6 +10,7 @@ import { LanguageService } from '../../../core/i18n/language.service';
 import { entryRelativeTime } from '../../format';
 import { EntryRowComponent } from '../entry-row/entry-row.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { MENU_VIEWPORT_MARGIN } from '../../../shared/menu-keys';
 import { alsoFootOf, isCrossPost } from './also-foot';
@@ -46,6 +47,7 @@ export const ALSO_FOOT_NAMES = 4;
   imports: [
     TranslocoPipe,
     IconComponent,
+    PillDirective,
     CdkConnectedOverlay,
     StoryContextDirective,
     forwardRef(() => EntryRowComponent),

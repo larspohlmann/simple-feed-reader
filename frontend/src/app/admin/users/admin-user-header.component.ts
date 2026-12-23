@@ -3,12 +3,14 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language.service';
 import { relativeTime } from '../../reader/format';
 import { AvatarComponent } from '../../shared/avatar/avatar.component';
+import { PillDirective } from '../../shared/pill/pill.directive';
 import { AdminUserDetailDto } from '../admin.models';
+import { pickUserStatusTone } from './user-status-tone';
 
 @Component({
   selector: 'app-admin-user-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, TranslocoPipe],
+  imports: [AvatarComponent, PillDirective, TranslocoPipe],
   templateUrl: './admin-user-header.component.html',
   styleUrl: './admin-user-header.component.scss',
 })
@@ -17,6 +19,8 @@ export class AdminUserHeaderComponent {
   private readonly language = inject(LanguageService);
 
   readonly detail = input.required<AdminUserDetailDto>();
+
+  protected readonly statusTone = computed(() => pickUserStatusTone(this.detail().user.status));
 
   protected readonly roleLabel = computed(() =>
     this.i18n.translate(

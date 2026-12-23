@@ -9,6 +9,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { TagPickerComponent } from '../tag-picker/tag-picker.component';
 import { FieldComponent } from '../../../shared/field/field.component';
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { PreviewEntryRowComponent } from './preview-entry-row/preview-entry-row.component';
@@ -55,6 +56,7 @@ export interface AddFeedDialogData {
     FieldComponent,
     ButtonComponent,
     OverlayPanelComponent,
+    PillDirective,
     SpinnerComponent,
     SkeletonComponent,
     PreviewEntryRowComponent,

@@ -12,6 +12,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language.service';
 import { formatLongDate, trialDaysRemaining } from '../../reader/format';
 import { ButtonComponent } from '../../shared/button/button.component';
+import { PillDirective } from '../../shared/pill/pill.directive';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { AdminUserDetailDto } from '../admin.models';
 
@@ -29,7 +30,7 @@ const trialActionKeys: Record<TrialState, string> = {
 @Component({
   selector: 'app-admin-user-limits',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, SettingsRowComponent, TranslocoPipe],
+  imports: [ButtonComponent, PillDirective, SettingsRowComponent, TranslocoPipe],
   templateUrl: './admin-user-limits.component.html',
   styleUrl: './admin-user-limits.component.scss',
 })

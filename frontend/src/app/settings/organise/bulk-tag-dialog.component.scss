@@ -1,6 +1,3 @@
-@use '../../theme/glass-rim';
-@use '../../theme/icon-lead';
-
 .hint,
 .effect {
   margin: 0 0 var(--space-3);
@@ -15,37 +12,7 @@
   margin-bottom: var(--space-4);
 }
 
-.pill {
-  @include glass-rim.filled(var(--surface-1), var(--border-strong), control);
-  @include icon-lead.box(var(--space-1), '> app-tag-glyph', '> span:not(.n)', $gap: var(--space-1));
-
-  display: inline-flex;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-
-.pill > span:not(.n) {
-  overflow-wrap: anywhere;
-}
-
-.pill.chosen {
-  --rim-base: var(--accent);
-  --rim-fill: var(--accent-soft);
-
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.pill .n {
+.count {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-xs);
-  opacity: 0.75;
-}
-
-@media (hover: hover) {
-  .pill:hover {
-    --rim-base: var(--accent);
-  }
 }

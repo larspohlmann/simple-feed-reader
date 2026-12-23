@@ -14,7 +14,7 @@
 .debug-entry {
   &__row {
     display: grid;
-    grid-template-columns: 3rem 1fr 3.5rem 5rem 5.5rem 1.75rem;
+    grid-template-columns: 3rem 1fr 3.5rem 7rem 5.5rem 1.75rem;
     align-items: center;
     column-gap: var(--space-2);
     font-weight: 600;
@@ -79,23 +79,7 @@
   }
 
   &__verdict {
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-pill);
-    background: var(--surface-1);
-    font-size: var(--fs-xs);
-    font-weight: 400;
-    text-align: center;
-
-    &--usable {
-      background: var(--bg-success);
-      color: var(--success);
-    }
-
-    &--unusable,
-    &--transport-failed {
-      background: var(--bg-danger);
-      color: var(--danger);
-    }
+    justify-self: center;
   }
 
   &__expander {

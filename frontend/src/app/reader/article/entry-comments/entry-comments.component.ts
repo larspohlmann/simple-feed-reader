@@ -15,6 +15,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { IconButtonDirective } from '../../../shared/icon-button/icon-button.directive';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
@@ -65,6 +66,7 @@ const DEEPEST_INDENT = 5;
     NgTemplateOutlet,
     TranslocoPipe,
     IconComponent,
+    PillDirective,
     IconButtonDirective,
     ListActionDirective,
     SkeletonComponent,

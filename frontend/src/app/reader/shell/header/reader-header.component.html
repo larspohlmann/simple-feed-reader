@@ -103,7 +103,9 @@
                   >
                     <app-network-logo [network]="row.network" />
                     <span class="label">{{ 'settings.social.' + row.network | transloco }}</span>
-                    <app-count-pill [count]="row.unseenCount" />
+                    <span class="unseen-count" appPill="badge" tone="accent">{{
+                      row.unseenCount
+                    }}</span>
                   </a>
                 }
               </div>
@@ -151,7 +153,8 @@
          no glyph competes with the tag pills' own icons. -->
     <a
       class="chip all"
-      [class.active]="allItemsActive()"
+      appPill="chip"
+      [pressed]="allItemsActive()"
       [routerLink]="['/']"
       [queryParams]="selectionQueryParams({})"
       queryParamsHandling="merge"
@@ -161,13 +164,14 @@
     @for (t of tags(); track t.id) {
       <a
         class="chip"
-        [class.active]="t.id === activeTagId()"
+        appPill="chip"
+        [pressed]="t.id === activeTagId()"
         [routerLink]="['/']"
         [queryParams]="selectionQueryParams({ tag: t.id })"
         queryParamsHandling="merge"
       >
         <app-tag-glyph [name]="t.icon" [color]="t.color" size="sm" />
-        {{ t.name }}
+        <span class="pill-label">{{ t.name }}</span>
       </a>
     }
   </nav>

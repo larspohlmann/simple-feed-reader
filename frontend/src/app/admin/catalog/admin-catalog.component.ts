@@ -7,6 +7,7 @@ import { finalize } from 'rxjs';
 import { Problem, parseProblem } from '../../core/problem';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
+import { PillDirective } from '../../shared/pill/pill.directive';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
@@ -32,6 +33,7 @@ import {
     ButtonComponent,
     ErrorBannerComponent,
     IconComponent,
+    PillDirective,
     SettingsGroupComponent,
     SettingsStackComponent,
     SkeletonComponent,

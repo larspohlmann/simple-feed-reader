@@ -1,55 +1,7 @@
-@use '../../../theme/glass-rim';
-@use '../../../theme/icon-lead';
-
-/* An unbreakable pill name has nothing to wrap on, so without a min-width: 0
-   chain from here down to .name it widened the card and pushed the magazine
-   list scroller sideways. Every link in that chain is load-bearing. */
+// `min-width: 0` starts the ellipsis chain that `styles/_pill.scss` continues; without it a long name widens the card.
 :host {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.pill {
-  @include glass-rim.filled(var(--surface-1), var(--border), control);
-  @include icon-lead.box(
-    var(--space-0),
-    '> app-network-logo, > app-tag-glyph, > app-icon',
-    '> .name'
-  );
-
-  display: inline-flex;
-  min-width: 0;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-xs, 0.72rem);
-  line-height: 1.5;
-  text-decoration: none;
-}
-
-button.pill {
-  font: inherit;
-  font-size: var(--fs-xs, 0.72rem);
-  line-height: 1.5;
-}
-
-a.pill,
-button.pill {
-  cursor: pointer;
-}
-
-a.pill:hover,
-button.pill:hover {
-  --rim-base: var(--border-strong);
-
-  color: var(--text-primary);
-}
-
-.name {
-  flex: 1;
-  min-width: 0;
-  overflow-x: clip;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

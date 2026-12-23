@@ -18,6 +18,7 @@ import { SettingsRowComponent } from '../../shared/settings/settings-row/setting
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { ToggleComponent } from '../../shared/toggle/toggle.component';
 import { THEMES } from '../../theme/themes/registry';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 @Component({
   selector: 'app-appearance-section',
@@ -28,6 +29,7 @@ import { THEMES } from '../../theme/themes/registry';
     SettingsRowComponent,
     SettingsStackComponent,
     ToggleComponent,
+    PillDirective,
     TranslocoPipe,
   ],
   templateUrl: './appearance-section.component.html',

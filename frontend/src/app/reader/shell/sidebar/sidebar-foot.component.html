@@ -29,20 +29,28 @@
     @if (auth.isAdmin()) {
       <a
         class="update-badge"
+        appPill="compact"
+        tone="accent"
         routerLink="/settings/admin/about"
         [attr.aria-label]="
           'reader.updateAvailableAdminLabel' | transloco: { version: update.version }
         "
-        >{{ 'reader.updateAvailable' | transloco: { version: update.version } }}</a
+        ><span class="pill-label">{{
+          'reader.updateAvailable' | transloco: { version: update.version }
+        }}</span></a
       >
     } @else {
       <a
         class="update-badge"
+        appPill="compact"
+        tone="accent"
         [href]="update.notesUrl"
         target="_blank"
         rel="noopener noreferrer"
         [attr.aria-label]="'reader.updateAvailableLabel' | transloco: { version: update.version }"
-        >{{ 'reader.updateAvailable' | transloco: { version: update.version } }}</a
+        ><span class="pill-label">{{
+          'reader.updateAvailable' | transloco: { version: update.version }
+        }}</span></a
       >
     }
   }

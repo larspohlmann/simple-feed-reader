@@ -36,6 +36,7 @@ import {
 import { FeedDirectoryRowComponent } from './row/feed-directory-row.component';
 import { FeedDirectoryScopeDialogComponent } from './scope-dialog/feed-directory-scope-dialog.component';
 import { FeedDirectoryScopePickerComponent } from './scope-picker/feed-directory-scope-picker.component';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 const ALL_COUNTRIES = '';
 const MODES: readonly FeedDirectoryMode[] = ['channels', 'podcasts'];
@@ -56,6 +57,7 @@ const SEARCH_DEBOUNCE_MS = 150;
     SettingsGroupComponent,
     SettingsStackComponent,
     SkeletonComponent,
+    PillDirective,
     TranslocoPipe,
   ],
   providers: [FeedDirectoryStore, FeedDirectorySubscriber],

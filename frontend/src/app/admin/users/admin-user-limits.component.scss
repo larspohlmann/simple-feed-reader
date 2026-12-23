@@ -1,27 +1,7 @@
 @use '../../theme/breakpoints' as bp;
-@use 'pill';
 
 :host {
   display: block;
-}
-
-.pill {
-  @include pill.shape;
-
-  font-weight: normal;
-  letter-spacing: normal;
-}
-
-.pill[data-tone='neutral'] {
-  @include pill.tone(neutral);
-}
-
-.pill[data-tone='warning'] {
-  @include pill.tone(warning);
-}
-
-.pill[data-tone='danger'] {
-  @include pill.tone(danger);
 }
 
 .number-field {

@@ -1,6 +1,4 @@
 @use '../../theme/breakpoints' as bp;
-@use '../../theme/pill-toggle';
-@use 'pill';
 
 // `.state` (base styling in theme/_utilities.scss) marks panel-level blocks;
 // `.users`/`.pad` take their inset in their own rules below instead, since
@@ -16,14 +14,11 @@
 }
 
 .filter {
-  @include pill-toggle.pill-toggle;
-}
-
-.filter {
   flex-shrink: 0;
-  padding: var(--row-pad-y) var(--row-pad-x);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
+
+  @media (pointer: coarse) {
+    min-height: var(--tap-target);
+  }
 }
 
 .count {
@@ -31,7 +26,7 @@
   font-size: var(--fs-xs);
 }
 
-.filter.on .count {
+.filter[aria-pressed='true'] .count {
   color: inherit;
 }
 
@@ -99,25 +94,6 @@ a.email::after {
   content: '';
   position: absolute;
   inset: 0;
-}
-
-.badge {
-  flex-shrink: 0;
-  white-space: nowrap;
-
-  @include pill.shape;
-}
-
-.tone-neutral {
-  @include pill.tone(neutral);
-}
-
-.tone-warning {
-  @include pill.tone(warning);
-}
-
-.tone-danger {
-  @include pill.tone(danger);
 }
 
 .meta {

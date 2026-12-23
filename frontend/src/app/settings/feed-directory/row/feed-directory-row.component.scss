@@ -1,5 +1,4 @@
 @use '../../../theme/breakpoints' as bp;
-@use '../../../theme/glass-rim';
 
 :host {
   display: grid;
@@ -27,19 +26,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.follow {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: calc(var(--space-1) - var(--space-0) / 2);
-  padding: calc(var(--space-0) / 2) var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--fs-xs);
-  font-weight: 400;
 }
 
 .meta {
@@ -74,32 +60,10 @@
 }
 
 .chip {
-  @include glass-rim.filled(var(--surface-1), var(--border), control);
-
-  padding: calc(var(--space-0) / 2) var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-xs);
-  line-height: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-
-  @media (hover: hover) {
-    &:hover {
-      color: var(--text-primary);
-    }
-  }
+  flex: none;
 
   &:focus-visible {
     outline-offset: -2px;
-  }
-
-  &[aria-pressed='true'] {
-    --rim-base: var(--accent);
-    --rim-fill: var(--accent-soft);
-
-    color: var(--accent);
   }
 }
 
@@ -144,9 +108,5 @@
 
   .subscribed-part {
     display: none;
-  }
-
-  .follow {
-    padding-inline: var(--space-1);
   }
 }

@@ -8,15 +8,16 @@
       @for (tag of offered(); track tag.id) {
         <button
           type="button"
-          class="pill"
+          appPill="chip"
           data-test="tag-pill"
-          [class.chosen]="chosen()?.id === tag.id"
+          [pressed]="chosen()?.id === tag.id"
           [attr.aria-pressed]="chosen()?.id === tag.id"
           (click)="choose(tag)"
         >
           <app-tag-glyph [name]="tag.icon" [color]="tag.color" size="sm" />
-          <span>{{ labelOf(tag) }}</span>
-          <span class="n">{{ carriedBy(tag) }}/{{ total }}</span>
+          <span class="pill-label"
+            >{{ labelOf(tag) }} <span class="count">{{ carriedBy(tag) }}/{{ total }}</span></span
+          >
         </button>
       }
     </div>

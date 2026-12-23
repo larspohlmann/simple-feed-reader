@@ -1,5 +1,4 @@
 @use '../../shared/settings/field-width';
-@use '../../theme/glass-rim';
 
 :host app-button {
   flex-shrink: 0;
@@ -9,25 +8,6 @@
 .text-field,
 .secret-field {
   @include field-width.credential-field-beside-button;
-}
-
-.status-chip {
-  @include glass-rim.filled(var(--bg-warning), var(--border-warning));
-
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--warning);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
-.status-chip.connected {
-  @include glass-rim.filled(var(--bg-success), var(--border));
-
-  color: var(--success);
 }
 
 .account-actions {

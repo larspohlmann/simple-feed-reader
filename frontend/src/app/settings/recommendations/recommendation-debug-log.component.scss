@@ -23,23 +23,8 @@
   }
 
   &__status {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--surface-1);
-    color: var(--text-secondary);
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    text-transform: uppercase;
-
-    &--completed {
-      background: var(--bg-success);
-      color: var(--success);
-    }
-
-    &--failed {
-      background: var(--bg-danger);
-      color: var(--danger);
-    }
+    // Gives back what the pill is taller than the line beside it.
+    margin-block: calc(var(--space-0) / -2);
   }
 
   &__meta {
@@ -75,7 +60,7 @@
   // so a resumed run's later calls read as one group rather than a flat list
   // that silently spans two runs.
   &__group {
-    min-width: 30rem;
+    min-width: 32rem;
   }
 
   &__group-head {
@@ -90,7 +75,7 @@
     @include debug-log.list;
   }
 
-  /* On a phone the group's 30rem floor overflowed the viewport; release it so
+  /* On a phone the group's floor overflowed the viewport; release it so
      each entry's row can wrap instead. */
   @media (width <= bp.$bp-sm) {
     &__group {

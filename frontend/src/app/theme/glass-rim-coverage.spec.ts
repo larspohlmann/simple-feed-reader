@@ -37,6 +37,11 @@ const EXEMPT: readonly Exemption[] = [
       'the ring’s ::after: background-clip: border-area paints the rim into this transparent border',
   },
   {
+    file: 'styles/_pill.scss',
+    selector: '.app-pill',
+    reason: 'no rim: a transparent border keeps rimless pills as tall as the rimmed ones',
+  },
+  {
     file: 'app/shared/color-field/color-field.component.scss',
     selector: '.swatch',
     reason: 'a 2px selection ring around a user colour, not chrome',

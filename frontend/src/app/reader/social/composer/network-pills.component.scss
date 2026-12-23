@@ -1,5 +1,3 @@
-@use '../../../theme/pill-toggle';
-
 :host {
   display: flex;
   flex-wrap: wrap;
@@ -7,20 +5,8 @@
   margin-bottom: var(--space-3);
 }
 
-.pill {
-  @include pill-toggle.pill-toggle;
-}
-
-.pill.sent {
-  --rim-base: var(--success);
-
-  background: var(--bg-success);
-  color: var(--success);
-  opacity: 1;
-}
-
-.pill.failed {
-  --rim-base: var(--danger);
-
-  color: var(--danger);
+@media (pointer: coarse) {
+  .pill {
+    min-height: var(--tap-target);
+  }
 }

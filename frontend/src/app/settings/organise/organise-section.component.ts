@@ -53,6 +53,7 @@ import { SubscriptionDto, TagDto } from '../../reader/models';
 import { SubscriptionFlags } from '../../reader/subscription-bulk';
 import { TagDragSession } from '../../reader/tag-drag-session';
 import { TagDropMark } from '../../reader/tag-drop';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 /** One item of the bulk bar's "Visibility" menu: which flag it sets, to what
  *  value, and the i18n key for its label. */
@@ -73,6 +74,7 @@ interface VisibilityMenuItem {
 @Component({
   selector: 'app-organise-section',
   imports: [
+    PillDirective,
     TranslocoPipe,
     IconComponent,
     ButtonComponent,

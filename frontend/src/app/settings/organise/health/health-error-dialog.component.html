@@ -1,5 +1,5 @@
 <app-overlay-panel [heading]="heading()" cdkTrapFocus>
-  <span headerActions class="pill" [class.dead]="isGone()" [class.failing]="!isGone()">
+  <span headerActions appPill="badge" [tone]="isGone() ? 'danger' : 'warning'">
     {{ (isGone() ? 'settings.health.pill.dead' : 'settings.health.pill.failing') | transloco }}
     @if (!isGone()) {
       · {{ pluralKey('settings.health.days', daysStale()) | transloco: { count: daysStale() } }}

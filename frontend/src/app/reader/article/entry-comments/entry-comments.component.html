@@ -72,7 +72,9 @@
                   <span class="handle">{{ c.authorHandle }}</span>
                 }
                 @if (c.byEntryAuthor) {
-                  <span class="op accent-pill">{{ 'reader.comments.op' | transloco }}</span>
+                  <span appPill="badge" tone="accent" class="op">{{
+                    'reader.comments.op' | transloco
+                  }}</span>
                 }
                 @if (c.publishedAt; as publishedAt) {
                   <span class="separator" aria-hidden="true">·</span>

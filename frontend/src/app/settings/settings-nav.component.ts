@@ -27,6 +27,7 @@ import {
   findSectionForUrl,
 } from './settings-sections';
 import { injectSettingsUrl } from './settings-url';
+import { PillDirective } from '../shared/pill/pill.directive';
 
 type NavBadge =
   | { readonly kind: 'count'; readonly count: number; readonly labelKey: string }
@@ -46,7 +47,14 @@ interface NavGroup {
  *  class picks the styling. */
 @Component({
   selector: 'app-settings-nav',
-  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, TranslocoPipe, IconComponent],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    RouterLinkActive,
+    PillDirective,
+    TranslocoPipe,
+    IconComponent,
+  ],
   templateUrl: './settings-nav.component.html',
   styleUrl: './settings-nav.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

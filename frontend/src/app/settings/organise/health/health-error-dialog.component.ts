@@ -11,6 +11,7 @@ import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 
 export interface HealthErrorData {
   feedId: number;
@@ -26,7 +27,14 @@ export interface HealthErrorData {
  *  The unhealthy-feeds Retry opens it when the feed did not recover. */
 @Component({
   selector: 'app-health-error-dialog',
-  imports: [A11yModule, TranslocoPipe, ButtonComponent, IconComponent, OverlayPanelComponent],
+  imports: [
+    A11yModule,
+    PillDirective,
+    TranslocoPipe,
+    ButtonComponent,
+    IconComponent,
+    OverlayPanelComponent,
+  ],
   templateUrl: './health-error-dialog.component.html',
   styleUrl: './health-error-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

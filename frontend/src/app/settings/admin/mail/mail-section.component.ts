@@ -27,6 +27,7 @@ import { toastOnSaved } from '../../../shared/toast/saved-toast';
 import { WarningBoxComponent } from '../../../shared/warning-box/warning-box.component';
 import { MailHealthStore } from './mail-health.store';
 import { MailEncryption, MailSettingsService } from './mail-settings.service';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 
 /** The default submission port, mirroring the backend's MailConnection::DEFAULT_PORT. */
 const DEFAULT_PORT = 587;
@@ -53,6 +54,7 @@ type MailField = 'host' | 'port' | 'username' | 'fromAddress' | 'fromName' | 'pa
     SettingsSaveBarComponent,
     SettingsStackComponent,
     ToggleComponent,
+    PillDirective,
     TranslocoPipe,
     WarningBoxComponent,
   ],

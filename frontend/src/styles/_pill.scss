@@ -1,0 +1,191 @@
+@use '../app/theme/glass-rim';
+@use '../app/theme/icon-lead';
+@use '../app/theme/pressed';
+
+// The shared pill (`appPill`). Global because pills live in many components, which cannot share a scoped sheet.
+
+// CSS cannot see bare text: an icon after it still counts as the first child, so such text needs an element.
+$leading:
+  app-icon, app-tag-glyph, app-label-glyph, app-network-logo, app-favicon, app-pending-dots,
+  app-spinner;
+$lead: '> :is(#{$leading}):first-child';
+$usable: ':where(a, button):where(:not(:disabled, [aria-disabled="true"]))';
+
+// Not inherited, and 0px unless a size sets it.
+@include icon-lead.register-length(--pill-inset, false);
+
+.app-pill {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+
+  // The height of a pill with text, for one that holds only an icon.
+  min-height: calc(1lh + 2 * var(--pill-inset) + 2px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: var(--lh-normal);
+  text-decoration: none;
+  white-space: nowrap;
+
+  > * {
+    align-self: center;
+  }
+
+  @include icon-lead.box(var(--pill-inset), $lead, '> .pill-label', $gap: var(--space-1));
+  @include icon-lead.centred-line;
+  @include icon-lead.alone('> .alone:first-child');
+
+  // A tall lone glyph, such as a spinner, leaves the pill its size's height.
+  > .alone:first-child {
+    block-size: 0;
+  }
+
+  // Bare text is an anonymous item: only the row can put it on the icon's baseline.
+  align-items: baseline;
+
+  // The zero basis keeps a long label on the icon's line, where it is cut instead of wrapped.
+  > .pill-label {
+    flex: 1;
+    min-width: 0;
+    overflow-x: clip;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.app-pill:where(button) {
+  cursor: pointer;
+}
+
+.pill-caps {
+  text-transform: uppercase;
+}
+
+.app-pill-mark {
+  flex-shrink: 0;
+  min-width: calc(1lh + 2px);
+  padding-inline: calc(var(--space-1) - 1px);
+  font-size: var(--fs-2xs);
+  line-height: calc(1em * var(--lh-tight) - 2px);
+}
+
+.app-pill-badge {
+  flex-shrink: 0;
+  min-width: calc(1lh + 2px);
+  padding-inline: var(--space-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-pill-compact {
+  --pill-inset: var(--space-0);
+
+  font-size: var(--fs-xs);
+}
+
+.app-pill-chip {
+  --pill-inset: var(--space-1);
+
+  font-size: var(--fs-sm);
+
+  // The round end leaves an icon looking cramped at an even inset.
+  #{$lead}:not(.alone) {
+    margin-inline-start: var(--space-1);
+  }
+}
+
+.app-pill-control {
+  --icon-lead-space: var(--space-3);
+
+  height: var(--pill-control-h, var(--control-h));
+  font-size: var(--fs-sm);
+}
+
+// Below, every selector weighs two classes: above the reset's `a[href]`, level with a component's own rule,
+// and decided among themselves by order alone.
+.app-pill.app-pill-neutral {
+  @include glass-rim.filled(var(--pill-fill, var(--surface-1)), var(--border), control);
+
+  color: var(--text-secondary);
+}
+
+.app-pill.app-pill-outline {
+  @include glass-rim.ring(var(--border), control);
+
+  background: var(--pill-fill, none);
+  color: var(--text-secondary);
+}
+
+.app-pill.app-pill-signal {
+  @include glass-rim.ring(var(--accent), control);
+
+  background: var(--pill-fill, none);
+  color: var(--accent);
+}
+
+.app-pill.app-pill-filled {
+  background: var(--pill-fill, color-mix(in srgb, var(--text-primary) 7%, transparent));
+  color: var(--text-secondary);
+}
+
+.app-pill.app-pill-accent {
+  background: var(--pill-fill, var(--accent-soft));
+  color: var(--accent);
+}
+
+.app-pill.app-pill-plain {
+  background: var(--pill-fill, none);
+  color: var(--accent);
+}
+
+// Guarded: a tap on a touch screen leaves :hover stuck (#704).
+@media (hover: hover) {
+  .app-pill:is(.app-pill-neutral, .app-pill-outline)#{$usable}:where(:hover) {
+    --rim-base: var(--border-strong);
+
+    color: var(--text-primary);
+  }
+
+  .app-pill.app-pill-filled#{$usable}:where(:hover) {
+    background: color-mix(in srgb, var(--text-primary) 12%, var(--pill-fill, transparent));
+    color: var(--text-primary);
+  }
+
+  .app-pill.app-pill-plain#{$usable}:where(:hover) {
+    background: color-mix(in srgb, var(--text-primary) 7%, var(--pill-fill, transparent));
+    color: var(--text-primary);
+  }
+
+  .app-pill.app-pill-accent#{$usable}:where(:hover) {
+    background: var(--surface-0);
+  }
+}
+
+.app-pill.is-pressed {
+  @include glass-rim.filled(var(--accent-soft), var(--accent), control);
+
+  color: var(--accent);
+}
+
+// These two already paint their rim as a ring; `filled` would put a second one under it.
+.app-pill.is-pressed:where(.app-pill-outline, .app-pill-signal) {
+  @include pressed.colours;
+}
+
+@each $status in success, warning, danger {
+  .app-pill.app-pill-#{$status} {
+    background: var(--pill-fill, var(--bg-#{$status}));
+    color: var(--#{$status});
+  }
+}
+
+.app-pill:is(:disabled, [aria-disabled='true']) {
+  cursor: default;
+
+  &:where(:not(.app-pill-success, .app-pill-warning, .app-pill-danger)) {
+    opacity: 0.7;
+  }
+}

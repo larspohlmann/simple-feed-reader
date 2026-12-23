@@ -19,6 +19,7 @@ import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { IconComponent } from '../../../../shared/icon/icon.component';
 import { MarqueeComponent } from '../../../../shared/marquee/marquee.component';
+import { PillDirective } from '../../../../shared/pill/pill.directive';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { AudioPlayerService, AudioTrackEntry, SKIP_SECONDS } from '../../../audio-player.service';
 import { formatDuration, relativeTime } from '../../../format';
@@ -54,6 +55,7 @@ const SWIPE_DISMISS_DISTANCE = 60;
   imports: [
     IconComponent,
     MarqueeComponent,
+    PillDirective,
     AudioArtworkComponent,
     AudioChaptersComponent,
     AudioPlaylistComponent,

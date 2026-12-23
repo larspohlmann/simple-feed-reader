@@ -11,7 +11,8 @@ test('settings shell navigates sections; admin pages live inside it', async ({ p
   // /settings url forwards to the first section, Preferences (#2529).
   await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('menuitem', { name: 'Settings' }).click();
-  await expect(page).toHaveURL(/\/settings\/preferences$/);
+  // The settings routes load first; beside other workers that outlasts the 5 s default.
+  await expect(page).toHaveURL(/\/settings\/preferences$/, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Preferences' })).toBeVisible();
 

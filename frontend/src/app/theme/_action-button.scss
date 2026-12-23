@@ -1,12 +1,36 @@
 @use 'breakpoints' as bp;
+@use 'glass-rim';
 @use 'icon-lead';
-@use 'pill-toggle';
+@use 'pressed';
 
 // A button of a post's action row (#2309): icon, label and count, the label dropped on phones.
+// Accent while `.on`, dimmed while `aria-disabled`.
 @mixin action-button {
+  display: inline-flex;
   min-height: var(--action-height);
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 
-  @include pill-toggle.pill-toggle;
+  @include icon-lead.box(
+    var(--space-1),
+    '> app-icon, > app-pending-dots',
+    null,
+    $gap: var(--space-1)
+  );
+  @include icon-lead.centred-line;
+  @include glass-rim.ring(var(--border-strong), control);
+
+  &.on {
+    @include pressed.colours;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.7;
+  }
 
   .number {
     color: var(--text-muted);

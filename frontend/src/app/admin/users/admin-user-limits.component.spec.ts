@@ -102,7 +102,7 @@ describe('AdminUserLimitsComponent', () => {
 
     const pill = trial.querySelector('.pill') as HTMLElement;
     expect(normalised(pill.textContent)).toBe('9 days left');
-    expect(pill.getAttribute('data-tone')).toBe('warning');
+    expect(pill.classList).toContain('app-pill-warning');
     expect(normalised(trial.querySelector('.row-desc')?.textContent)).toBe(
       `Ends ${formatLongDate(endsAt, 'en')} — then the account is suspended.`,
     );
@@ -116,7 +116,7 @@ describe('AdminUserLimitsComponent', () => {
 
     const pill = trial.querySelector('.pill') as HTMLElement;
     expect(normalised(pill.textContent)).toBe('Expired');
-    expect(pill.getAttribute('data-tone')).toBe('danger');
+    expect(pill.classList).toContain('app-pill-danger');
     expect(normalised(trial.querySelector('.row-desc')?.textContent)).toBe(
       `Ended ${formatLongDate(endsAt, 'en')} — suspended by the trial.`,
     );
@@ -179,7 +179,7 @@ describe('AdminUserLimitsComponent', () => {
 
     const pill = feedLimit.querySelector('.pill') as HTMLElement;
     expect(normalised(pill.textContent)).toBe('custom');
-    expect(pill.getAttribute('data-tone')).toBe('neutral');
+    expect(pill.classList).toContain('app-pill-filled');
     expect(normalised(feedLimit.querySelector('.row-desc')?.textContent)).toBe(
       'Overrides the instance default.',
     );

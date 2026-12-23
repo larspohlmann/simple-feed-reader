@@ -2,9 +2,10 @@
   <div class="host">
     <span class="name">{{ row().host }}</span>
     @if (row().following) {
-      <span class="follow">
-        <app-icon name="check" size="text" /><span
+      <span appPill="badge" tone="accent" class="follow">
+        <app-icon name="check" size="text" [class.alone]="layout.isPhone()" /><span
           class="follow-label"
+          [class.pill-label]="!layout.isPhone()"
           [class.sr-only]="layout.isPhone()"
           >{{ 'settings.feedDirectory.following' | transloco }}</span
         >
@@ -31,12 +32,14 @@
     @for (category of pillCategories(); track $index) {
       <button
         type="button"
+        appPill="compact"
         class="chip"
+        [pressed]="category === focusedCategory()"
         [attr.aria-pressed]="category === focusedCategory()"
         [title]="'settings.feedDirectory.showOnlyCategory' | transloco: { category }"
         (click)="focusCategory.emit(category)"
       >
-        {{ category }}
+        <span class="pill-label">{{ category }}</span>
       </button>
     }
   </div>

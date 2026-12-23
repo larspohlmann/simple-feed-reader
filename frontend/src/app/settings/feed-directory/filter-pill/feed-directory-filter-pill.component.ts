@@ -13,6 +13,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { MENU_VIEWPORT_MARGIN } from '../../../shared/menu-keys';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 
 export interface FeedDirectoryFilterPillOption<T extends string = string> {
   readonly value: T;
@@ -31,7 +32,14 @@ const UNDER_THE_PILL: ConnectedPosition[] = [
 
 @Component({
   selector: 'app-feed-directory-filter-pill',
-  imports: [A11yModule, CdkConnectedOverlay, CdkOverlayOrigin, IconComponent, TranslocoPipe],
+  imports: [
+    A11yModule,
+    CdkConnectedOverlay,
+    CdkOverlayOrigin,
+    IconComponent,
+    PillDirective,
+    TranslocoPipe,
+  ],
   templateUrl: './feed-directory-filter-pill.component.html',
   styleUrl: './feed-directory-filter-pill.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

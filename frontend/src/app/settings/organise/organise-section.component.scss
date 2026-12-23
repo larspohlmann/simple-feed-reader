@@ -124,14 +124,6 @@
   cursor: pointer;
 }
 
-.chip .n {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--fs-xs);
-}
-
 .sort {
   --field-rim-base: var(--border-strong);
   --select-inset: var(--space-2);
