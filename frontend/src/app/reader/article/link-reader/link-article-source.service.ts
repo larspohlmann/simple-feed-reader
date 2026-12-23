@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
 import { HeroImageDto, ImageRenditionDto, ReaderContent } from '../../models';
+import { hostLabelOf } from '../../../shared/url-host';
 import { UNKNOWN_RATIO } from '../../entry-medium';
 import { LinkCardDto } from '../../link-card/link-card';
 import { SignedUrl, sameSignedUrl } from '../../query/link-param';
@@ -35,13 +36,18 @@ export class LinkArticleSource implements ArticlePageSource {
   readonly title = computed(() => this.card()?.title || this.article()?.title || '');
   readonly shareTitle = this.title;
   readonly titleHidden = signal(false).asReadonly();
-  readonly nameplate = computed(() => this.card()?.siteName ?? this.article()?.siteName ?? '');
   readonly favicon = signal<ArticlePageFavicon | null>(null).asReadonly();
   readonly publishedAt = computed(() => this.article()?.publishedAt ?? null);
   readonly url = computed(
     () => this.card()?.url ?? this.article()?.url ?? this.load.failure()?.url ?? null,
   );
   readonly openUrl = this.url;
+  readonly nameplate = computed(
+    () =>
+      this.card()?.siteName ||
+      this.article()?.siteName ||
+      hostLabelOf(this.url() ?? this.target().url),
+  );
   readonly body = computed<ArticlePageBody | null>(() => {
     const article = this.article();
     return article === null

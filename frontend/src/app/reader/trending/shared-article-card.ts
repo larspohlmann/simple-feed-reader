@@ -1,6 +1,6 @@
 import { LinkCardDto } from '../link-card/link-card';
 import { entryDek, entryDisplayTitle, entryHeadline, withoutLinkLines } from '../entry/entry-text';
-import { hostOf, parseUrl } from '../../shared/url-host';
+import { hostLabelOf } from '../../shared/url-host';
 import { StoryArticleDto } from './trending.models';
 
 /** What a mini card shows of an article; `card` and its `site` are null for an outlet's own row. */
@@ -28,7 +28,7 @@ export function articleFaceOf(article: StoryArticleDto): ArticleFace {
       title: card.title,
       dek: card.description ?? '',
       picture: card.imageUrl,
-      site: card.siteName || siteOf(card.url),
+      site: card.siteName || hostLabelOf(card.url),
       card,
     };
   }
@@ -39,9 +39,4 @@ export function articleFaceOf(article: StoryArticleDto): ArticleFace {
     site: null,
     card: null,
   };
-}
-
-function siteOf(url: string): string {
-  const parsed = parseUrl(url);
-  return parsed ? hostOf(parsed) : url;
 }

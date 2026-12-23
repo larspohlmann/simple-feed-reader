@@ -126,6 +126,13 @@ describe('LinkBubbleComponent', () => {
     expect(button().querySelector('app-icon')!.textContent).toContain('chrome_reader_mode');
   });
 
+  it("names the host of the article's own address, not of the user's instance (#3196)", () => {
+    rewriteLinks(link.parentElement!, () => 'https://home.example/authorize_interaction?uri=x');
+    pointAt(link);
+
+    expect(button().querySelector('.host')!.textContent).toBe('a.test');
+  });
+
   it('stays away from a hashtag', () => {
     pointAt(find('.tag'));
 

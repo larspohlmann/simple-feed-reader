@@ -14,6 +14,7 @@ import { IconButtonDirective } from '../../../shared/icon-button/icon-button.dir
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { KeepSelectionDirective } from '../../../shared/keep-selection/keep-selection.directive';
 import { MENU_VIEWPORT_MARGIN } from '../../../shared/menu-keys';
+import { hostLabelOf } from '../../../shared/url-host';
 import { originalHrefOf } from '../decorators/own-instance-body-links';
 import { ArticleLinkMenu } from './article-link-menu.service';
 import { PointedLink } from './bubble-lifetime';
@@ -52,6 +53,10 @@ export class LinkBubbleComponent {
       this.document.addEventListener('keydown', onKeydown, { capture: true });
       onCleanup(() => this.document.removeEventListener('keydown', onKeydown, { capture: true }));
     });
+  }
+
+  protected linkedHost({ link }: PointedLink): string {
+    return hostLabelOf(originalHrefOf(link));
   }
 
   protected open({ link }: PointedLink): void {
