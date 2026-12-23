@@ -1,6 +1,6 @@
 @if (offline()) {
-  <button type="button" class="pill" (click)="openCheck()">
+  <button type="button" class="pill" appPill="chip" tone="signal" (click)="openCheck()">
     <app-icon name="cloud_off" size="sm" />
-    <span class="label">{{ 'reader.offline' | transloco }}</span>
+    <span class="label pill-label">{{ 'reader.offline' | transloco }}</span>
   </button>
 }

@@ -87,7 +87,8 @@ describe('ReaderHeaderComponent', () => {
     expect(chips.length).toBe(2);
     expect(chips[0].getAttribute('href')).toContain('tag=1');
     expect(chips[0].textContent).toContain('News');
-    expect(chips[1].classList).toContain('active');
+    expect(chips[0].classList).not.toContain('is-pressed');
+    expect(chips[1].classList).toContain('is-pressed');
   });
 
   describe('offline (#2830)', () => {
@@ -278,11 +279,11 @@ describe('ReaderHeaderComponent', () => {
     it('is marked active only when the shell reports the All Items selection', () => {
       const fixture = withTags();
       const pill = () => (fixture.nativeElement as HTMLElement).querySelector('.tagrow .chip.all')!;
-      expect(pill().classList).not.toContain('active');
+      expect(pill().classList).not.toContain('is-pressed');
 
       fixture.componentRef.setInput('allItemsActive', true);
       fixture.detectChanges();
-      expect(pill().classList).toContain('active');
+      expect(pill().classList).toContain('is-pressed');
     });
 
     it('does not bring the row back when the user has no tags', () => {

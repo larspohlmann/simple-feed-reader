@@ -151,7 +151,8 @@
          no glyph competes with the tag pills' own icons. -->
     <a
       class="chip all"
-      [class.active]="allItemsActive()"
+      appPill="chip"
+      [pressed]="allItemsActive()"
       [routerLink]="['/']"
       [queryParams]="selectionQueryParams({})"
       queryParamsHandling="merge"
@@ -161,7 +162,8 @@
     @for (t of tags(); track t.id) {
       <a
         class="chip"
-        [class.active]="t.id === activeTagId()"
+        appPill="chip"
+        [pressed]="t.id === activeTagId()"
         [routerLink]="['/']"
         [queryParams]="selectionQueryParams({ tag: t.id })"
         queryParamsHandling="merge"

@@ -182,13 +182,14 @@ for (const setup of SETUPS) {
 const BLUESKY_FEED = {
   social: { network: 'bluesky' as const, kind: 'home' as const, accountId: 1 },
 };
-/** A lead in a pill, a button or a menu: its row, its icon and the element holding its text (null:
- *  bare text). */
+/** A lead in a pill, a button or a menu: its row, its icon, the element holding its text (null: bare
+ *  text) and the room its row adds before the icon. */
 interface LeadCase extends Surface {
   name: string;
   row: (page: Page) => Promise<Locator>;
   icon: string;
   text: string | null;
+  startRoom?: string;
 }
 
 const LEMMY_COMMENT = 'app-entry-comments li.comment:nth-child(2) app-social-counts-row';
@@ -241,6 +242,7 @@ const PILL_CASES: LeadCase[] = [
     row: async (page) => page.locator('.tagrow .chip:not(.all)').first(),
     icon: 'app-tag-glyph',
     text: null,
+    startRoom: 'var(--space-1)',
   },
   {
     name: 'a tag-picker chip',
@@ -362,14 +364,16 @@ async function measureSpacing(
   return { side: glyph.left - edge, gap: first.left - glyph.right };
 }
 
-/** The icon centres on the cap middle, and stands as far from the row's edge as from its text. */
+/** The icon centres on the cap middle, and stands as far from the row's edge as from its text, the
+ *  case's `startRoom` aside. */
 async function expectLead(row: Locator, lead: LeadCase): Promise<void> {
   const textHolder = lead.text === null ? row : row.locator(lead.text);
   expectOnCapMiddle(
     await measureFirstLine({ icon: row.locator(lead.icon), firstLine: textHolder }),
   );
   const { side, gap } = await measureSpacing(row, lead);
-  expectNear(side, gap, 'side against gap');
+  const startRoom = lead.startRoom ? await measureToken(row, lead.startRoom) : 0;
+  expectNear(side, gap + startRoom, 'side against gap');
 }
 
 for (const setup of SETUPS) {
