@@ -46,6 +46,14 @@ final readonly class TrendingStoryFollowing
         }
     }
 
+    /** @throws TrendingStoryNotFollowedException */
+    public function changeDigestInclusion(int $userId, int $storyId, bool $includeInDigest): void
+    {
+        if ($this->follows->changeDigestInclusion($userId, $storyId, $includeInDigest) === 0) {
+            $this->follows->requireFollowed($userId, $storyId);
+        }
+    }
+
     /** @return list<FollowedStoryModel> newest joined first */
     public function followedBy(int $userId): array
     {

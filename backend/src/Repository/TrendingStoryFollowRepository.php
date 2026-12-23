@@ -56,6 +56,16 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
         );
     }
 
+    /** @return int the rows changed; MySQL counts none when the flag already had that value */
+    public function changeDigestInclusion(int $userId, int $storyId, bool $includeInDigest): int
+    {
+        return (int) $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE trending_story_follow SET include_in_digest = ? WHERE user_id = ? AND story_id = ?',
+            [$includeInDigest, $userId, $storyId],
+            [Types::BOOLEAN, Types::INTEGER, Types::INTEGER],
+        );
+    }
+
     /** @return \DateTimeImmutable|null null for a story the reader does not follow */
     public function lastOpenedAtIfFollowed(int $userId, int $storyId): ?\DateTimeImmutable
     {
@@ -102,11 +112,13 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
     public function followedBy(int $userId): array
     {
         /**
-         * @var list<array{story_id: int|string, headline: ?string, last_opened_at: string, last_joined_at: string}>
-         *      $rows
+         * @var list<array{
+         *     story_id: int|string, headline: ?string, last_opened_at: string, last_joined_at: string,
+         *     include_in_digest: int|string|bool,
+         * }> $rows
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            'SELECT follow.story_id, follow.last_opened_at, story.last_joined_at,'
+            'SELECT follow.story_id, follow.last_opened_at, follow.include_in_digest, story.last_joined_at,'
             . ' ' . TrendingStoryTitleSql::title() . ' AS headline'
             . ' FROM trending_story_follow follow'
             . ' JOIN trending_story story ON story.id = follow.story_id'
@@ -122,6 +134,7 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
                 $row['headline'],
                 NaiveUtc::parse($row['last_opened_at']),
                 NaiveUtc::parse($row['last_joined_at']),
+                (bool) $row['include_in_digest'],
             ),
             $rows,
         );
