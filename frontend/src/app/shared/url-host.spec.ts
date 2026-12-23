@@ -1,4 +1,4 @@
-import { hostOf, isHttpUrl, parseHttpUrl, parseUrl, stripWww } from './url-host';
+import { hostLabelOf, hostOf, isHttpUrl, parseHttpUrl, parseUrl, stripWww } from './url-host';
 
 it('parses a URL around stray whitespace', () => {
   expect(parseUrl(' https://example.com/a ')?.pathname).toBe('/a');
@@ -11,6 +11,11 @@ it('reads no URL from text that is none', () => {
 it('names a host without its www.', () => {
   expect(hostOf(new URL('https://www.example.com/a'))).toBe('example.com');
   expect(hostOf(new URL('https://news.example.com/a'))).toBe('news.example.com');
+});
+
+it('labels an address with its host, and text that is no address with itself', () => {
+  expect(hostLabelOf('https://www.example.com/a')).toBe('example.com');
+  expect(hostLabelOf('not a url')).toBe('not a url');
 });
 
 it('strips only a leading www. from a bare host', () => {

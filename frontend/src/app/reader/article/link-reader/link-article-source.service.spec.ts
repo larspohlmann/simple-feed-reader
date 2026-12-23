@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { A_READER_TOKEN, aLinkCard } from '../../../../testing/entry-testing';
-import { aReaderArticle } from '../../../../testing/reader-content-testing';
+import { aReaderArticle, aReaderFailure } from '../../../../testing/reader-content-testing';
 import { LinkCardDto } from '../../link-card/link-card';
 import { ReaderContent } from '../../models';
 import { SignedUrl } from '../../query/link-param';
@@ -55,6 +55,37 @@ describe('LinkArticleSource', () => {
     openTheLink();
 
     expect(source.title()).toBe('The extracted story');
+  });
+
+  describe('its site (#3196)', () => {
+    it('goes by the name the page gives itself', () => {
+      source.show(LINK, null);
+      replies.next({ ...story, siteName: 'The News' });
+
+      expect(source.nameplate()).toBe('The News');
+    });
+
+    it('goes by the host the link led to when neither card nor page names one', () => {
+      source.show(LINK, aLinkCard({ url: 'https://www.landed.test/story', siteName: '' }));
+      replies.next({ ...story, siteName: null, url: 'https://www.landed.test/story' });
+      expect(source.nameplate()).toBe('landed.test');
+
+      source.show({ ...LINK }, null);
+      expect(source.nameplate()).toBe('landed.test');
+    });
+
+    it('goes by the host of the link while its page loads', () => {
+      source.show(LINK, null);
+
+      expect(source.nameplate()).toBe('news.test');
+    });
+
+    it('goes by the host the link led to when its page could not load', () => {
+      source.show(LINK, null);
+      replies.next(aReaderFailure({ url: 'https://www.landed.test/story' }));
+
+      expect(source.nameplate()).toBe('landed.test');
+    });
   });
 
   it('writes a summary for the signed link and keeps the one the page brought', () => {

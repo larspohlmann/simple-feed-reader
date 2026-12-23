@@ -10,7 +10,7 @@ import { openExternal } from '../../../shared/open-external';
 import { CopyConfirmation } from '../../../shared/toast/copy-confirmation.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { injectCovered } from '../../../shared/scroll-host/page-layer';
-import { hostOf } from '../../../shared/url-host';
+import { hostLabelOf } from '../../../shared/url-host';
 import { UrlOpener } from '../../shell/url-opener.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { originalHrefOf } from '../decorators/own-instance-body-links';
@@ -56,7 +56,7 @@ export class ArticleLinkMenu {
 
   openSheet(link: HTMLAnchorElement): void {
     this.sheet
-      .open({ title: hostOf(new URL(originalHrefOf(link))), actions: this.sheetActions(link) })
+      .open({ title: hostLabelOf(originalHrefOf(link)), actions: this.sheetActions(link) })
       .subscribe((choice) => this.choose(choice, link));
   }
 

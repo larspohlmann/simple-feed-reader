@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { toggled } from '../../core/toggled-set';
-import { hostOf, parseHttpUrl, parseUrl } from '../../shared/url-host';
+import { hostLabelOf, parseHttpUrl } from '../../shared/url-host';
 import {
   OpmlImportRequest,
   OpmlImportRow,
@@ -19,11 +19,6 @@ interface Flattened {
   importableUrls: string[];
 }
 
-function hostLabel(url: string): string {
-  const parsed = parseUrl(url);
-  return parsed === null ? url : hostOf(parsed);
-}
-
 function siteHrefOf(feed: OpmlPreviewFeed): string | null {
   if (feed.siteUrl !== null) return feed.siteUrl;
   const origin = parseHttpUrl(feed.url)?.origin;
@@ -38,7 +33,7 @@ function flatten(folder: OpmlPreviewFolder, depth: number, ancestors: string[]):
     depth,
     ancestors,
     feed,
-    host: hostLabel(feed.url),
+    host: hostLabelOf(feed.url),
     siteHref: siteHrefOf(feed),
     destination: folder.destination,
   }));
