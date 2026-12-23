@@ -9,7 +9,7 @@
 }
 
 .savedsearch-item {
-  @include row.row-geometry;
+  @include row.row-geometry($text: '> .nav > .saved-term-group > .saved-term');
 }
 
 @include row.row-link('.nav');
@@ -23,20 +23,15 @@
   color: var(--accent);
 }
 
-/* Term and its W/P pills as one group: the pills stay glued to the word, the count keeps its column (#636). */
+/* Term and its W/P pills as one group: the pills stay glued to the word, the count keeps its column (#636).
+   The group hangs on the term's baseline, so the icon and the term meet as in every other row. */
 .saved-term-group {
   flex: 1;
-  min-width: 0;
+  align-self: baseline;
   display: flex;
   align-items: center;
   gap: var(--space-1);
-}
-
-.saved-term {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 @include row.menu-takes-chevron-column('.savedsearch-item app-sidebar-row-menu');

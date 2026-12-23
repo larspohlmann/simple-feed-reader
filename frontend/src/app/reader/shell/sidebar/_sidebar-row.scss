@@ -122,15 +122,14 @@
   @include row-box-coarse;
 }
 
-@mixin row-geometry($color: var(--text-primary)) {
+@mixin row-geometry(
+  $color: var(--text-primary),
+  $text: '> .name, > .label, > .nav > .name, > .nav > .label, > .section-link > .label'
+) {
   --row-gap: var(--space-3);
 
   @include row-box-height(var(--row-h, var(--sidebar-row-h)));
-  @include icon-lead.fixed-row-properties(
-    var(--row-box),
-    '> .name, > .label, > .nav > .name, > .nav > .label, > .section-link > .label',
-    $gap: var(--row-gap)
-  );
+  @include icon-lead.fixed-row-properties(var(--row-box), $text, $gap: var(--row-gap));
 
   display: flex;
   height: var(--row-box);
@@ -143,7 +142,7 @@
   @include icon-lead.fixed-row-slots(
     var(--row-box),
     '> .lead, > app-icon, > .nav > .lead, > .nav > app-icon, > .section-link > .lead, > .section-link > app-icon',
-    '> .name, > .label, > .nav > .name, > .nav > .label, > .section-link > .label',
+    $text,
     $gap: var(--row-gap)
   );
   @include row-box-coarse;
