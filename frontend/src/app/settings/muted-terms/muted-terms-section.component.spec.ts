@@ -834,13 +834,13 @@ describe('MutedTermsSectionComponent', () => {
       await mount([aTerm({ id: 1, mutedCount: 12, ...only(99, 2) }), aTerm({ id: 2, ...only(2) })]);
       chooseForForm(only(99));
 
-      expect(lineOf(rows()[0])).toBe('DER SPIEGEL – Schlagzeilen…, Golem · 12 hidden');
+      expect(lineOf(rows()[0])).toBe('DER SPIEGEL…, Golem · 12 hidden');
       expect(feedsButton(rows()[0])!.title).toBe(`${title}, Golem`);
       expect(feedsButton(rows()[0])!.getAttribute('aria-label')).toBe(
         `Change the feeds of “crypto”: ${title}, Golem`,
       );
       expect(feedsButton(rows()[1])!.hasAttribute('title')).toBe(false);
-      expect(formLine()).toBe('Applies to: DER SPIEGEL – Schlagzeilen…');
+      expect(formLine()).toBe('Applies to: DER SPIEGEL…');
       expect(formButton().title).toBe(title);
       expect(formButton().getAttribute('aria-label')).toBe(title);
     });

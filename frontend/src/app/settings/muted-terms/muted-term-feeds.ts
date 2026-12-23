@@ -22,7 +22,7 @@ export interface FeedOption extends ChecklistOption<number> {
 }
 
 const NAMED_FEEDS = 2;
-const SHORT_NAME_MAX = 28;
+const SHORT_NAME_MAX = 20;
 
 export function buildNameCollator(lang: string): Intl.Collator {
   return new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
@@ -57,8 +57,8 @@ export function offeredFeeds(
 }
 
 export function shortFeedName(title: string): string {
-  const danglingDash = /\s+[^\p{L}\p{N}]+…$/u;
-  return clippedAtWord(title, SHORT_NAME_MAX).replace(danglingDash, '…');
+  const danglingSeparator = /[\s\p{Pd}:|·,]+…$/u;
+  return clippedAtWord(title, SHORT_NAME_MAX).replace(danglingSeparator, '…');
 }
 
 /** The first chosen feeds by name, and how many the names leave out. */

@@ -77,12 +77,10 @@ describe('offeredFeeds', () => {
 describe('shortFeedName', () => {
   it.each([
     ['Golem.de', 'Golem.de'],
-    [
-      'DER SPIEGEL – Schlagzeilen und ausführliche Nachrichten aus aller Welt',
-      'DER SPIEGEL – Schlagzeilen…',
-    ],
-    ['Frankfurter Allgemeine – Nachrichten', 'Frankfurter Allgemeine…'],
-    ['Donaudampfschifffahrtsgesellschaft', 'Donaudampfschifffahrtsgesel…'],
+    ['Süddeutsche Zeitung', 'Süddeutsche Zeitung'],
+    ['DER SPIEGEL – Schlagzeilen und ausführliche Nachrichten aus aller Welt', 'DER SPIEGEL…'],
+    ['Hacker Newsletter: Front Page', 'Hacker Newsletter…'],
+    ['Donaudampfschifffahrtsgesellschaft', 'Donaudampfschifffah…'],
   ])('shows %s as %s', (title, short) => {
     expect(shortFeedName(title)).toBe(short);
   });
