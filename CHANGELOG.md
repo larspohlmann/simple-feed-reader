@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds followed Trending stories to the digest mail, and muted terms that apply only to the feeds you choose.
+
+**Followed stories in the digest mail.** A Trending story you follow can now have its own section in the digest, with the unread articles that joined it since the last mail. With the digest on, include a story from its new ⋯ menu in the sidebar.
+
+**Muted terms for chosen feeds.** A muted term can now apply only to the feeds you pick instead of all of them. You can change existing terms too: take a feed off a term, and the posts it hid there come back at once.
+
+**Trending stories in your lists.** An article that belongs to a Trending story now shows a pill with the number of articles in that story. Click it to open the story. If you hide a story in Trending by mistake, you have six seconds to undo it.
+
 ## [v1.15.4] - 2026-12-23
 
 ## What's Changed
