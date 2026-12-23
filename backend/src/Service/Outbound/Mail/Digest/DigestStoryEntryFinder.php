@@ -52,7 +52,7 @@ final readonly class DigestStoryEntryFinder
     /**
      * @param list<UnreadMemberModel> $members
      *
-     * @return list<UnreadMemberModel> latest joined first
+     * @return list<UnreadMemberModel> latest joined first, the newest article first among those that joined together
      */
     private function pickNewestJoinedSince(array $members, \DateTimeImmutable $since): array
     {
@@ -63,7 +63,8 @@ final readonly class DigestStoryEntryFinder
         usort(
             $joined,
             static fn (UnreadMemberModel $left, UnreadMemberModel $right): int
-                => [$right->joinedAt, $right->entryId] <=> [$left->joinedAt, $left->entryId],
+                => [$right->joinedAt, $right->effectiveDate, $right->entryId]
+                    <=> [$left->joinedAt, $left->effectiveDate, $left->entryId],
         );
 
         return $joined;

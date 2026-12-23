@@ -71,6 +71,42 @@ final class DigestStoryEntryFinderTest extends DbTestCase
         self::assertSame(['Later join', 'Earlier join'], self::titles($matches));
     }
 
+    public function testListsArticlesThatJoinedTogetherNewestFirst(): void
+    {
+        $newest = $this->entry('Newest', '2031-05-14 10:50:00');
+        $oldest = $this->entry('Oldest', '2031-05-14 10:10:00');
+        $middle = $this->entry('Middle', '2031-05-14 10:30:00');
+        $story = $this->storyJoinedAt('2031-05-14 11:00:00', $newest, $oldest, $middle);
+
+        self::assertSame(['Newest', 'Middle', 'Oldest'], self::titles($this->findFor($story)));
+    }
+
+    public function testListsArticlesOfOneMomentInAStableOrder(): void
+    {
+        $first = $this->entry('Stored first', '2031-05-14 10:30:00');
+        $second = $this->entry('Stored second', '2031-05-14 10:30:00');
+        $story = $this->storyJoinedAt('2031-05-14 11:00:00', $first, $second);
+
+        self::assertSame(['Stored second', 'Stored first'], self::titles($this->findFor($story)));
+    }
+
+    public function testCutsTheOldestOfTheArticlesThatJoinedTogether(): void
+    {
+        $newestFirst = array_map(
+            fn (int $age): Entry => $this->entry('Entry ' . $age, \sprintf('2031-05-14 10:%02d:00', 59 - $age)),
+            range(1, 12),
+        );
+        $story = $this->storyJoinedAt('2031-05-14 11:00:00', ...$newestFirst);
+
+        $matches = $this->findFor($story);
+
+        self::assertSame(12, $matches->totalCount);
+        self::assertSame(
+            array_map(static fn (int $age): string => 'Entry ' . $age, range(1, 10)),
+            self::titles($matches),
+        );
+    }
+
     public function testLeavesOutReadArticles(): void
     {
         $read = $this->entry('Read', '2031-05-14 11:00:00');
