@@ -280,8 +280,9 @@
   &__tokens-out,
   &__cost {
     /* The same guarantee `&__when` carries, for the same reason: a figure
-       that breaks across two lines stops being one figure. `$ 0.02415` wrapping after the currency symbol is what a first pass at
-       #465 shipped when it left this off and trusted the track width alone.
+       that breaks across two lines stops being one figure. `$ 0.02415`
+       wrapping after the currency symbol is what a first pass at #465 shipped
+       when it left this off and trusted the track width alone.
        The floors in the media queries below are the headroom; this is the
        promise. */
     white-space: nowrap;
@@ -392,8 +393,9 @@
        header word "TIME") + `tokens-in`/`tokens-out` 2.75rem each (a
        six-digit count) + `cost` 3.25rem (`$ 0.3187`, at the four decimals
        `formatCost` renders since #465 -- this is the track that wrapped when
-       it was guessed at 3.5rem against five) = 16.75rem, plus five `column-gap`s (5 x --space-2 = 2.5rem, unchanged
-       from the desktop rule -- only `bp.$bp-sm` below narrows this further),
+       it was guessed at 3.5rem against five) = 16.75rem, plus five
+       `column-gap`s (5 x --space-2 = 2.5rem, unchanged from the desktop
+       rule -- only `bp.$bp-sm` below narrows this further),
        plus the row's own left+right padding (unchanged, 2 x --space-3 =
        1.5rem) = 20.75rem. Every one of these six figures is a real floor (the
        `minmax()` minimum below), not a lower bound `when` was left to absorb

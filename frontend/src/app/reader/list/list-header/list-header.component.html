@@ -58,7 +58,7 @@
           ><span class="results-prefix">{{ searchTitlePrefix() }}</span
           >{{ ' ' }}<span class="results-term">{{ searchTitleTerm() }}</span>
           @if (searchCountLabel(); as count) {
-            <span appPill="badge" tone="outline" class="results-count count-pill">{{ count }}</span>
+            <span appPill="badge" tone="outline" class="results-count">{{ count }}</span>
           }
           <!-- On a phone the mode badge follows the term inline (#3070); wider, it keeps its place beside the h2. -->
           <ng-container [ngTemplateOutlet]="modeBadge" />
@@ -94,9 +94,7 @@
       <!-- Beside the h2, not inside it: the h2 ellipsises, so a long feed name
            would clip the very number this pill exists to show. aria-hidden
            because the h2 above already carries the count in words. -->
-      <span appPill="badge" tone="outline" class="title-count count-pill" aria-hidden="true">{{
-        count
-      }}</span>
+      <span appPill="badge" tone="outline" class="title-count" aria-hidden="true">{{ count }}</span>
     }
     <span class="row-mode-badge"><ng-container [ngTemplateOutlet]="modeBadge" /></span>
   </div>
