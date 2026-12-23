@@ -25,6 +25,7 @@ use App\Repository\RefusedProfileSubscriptionRepository;
 use App\Repository\SocialAccountRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Library\Mute\MutedTermEditor;
 use App\Service\Library\SavedPosts\SavedStateMover;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Library\Subscription\SubscriptionService;
@@ -146,24 +147,49 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
     {
         $user = $this->user('switch-muted@example.test');
         $account = $this->blueskyAccountOf($user);
-        $rss = $this->rssSubscription($user);
-        $term = new MutedTerm($user, MutedTermKind::Words, 'post', 'post', new \DateTimeImmutable(self::NOW));
-        $term->restrictToSubscriptions([$rss]);
-        $this->entityManager->persist($term);
-        $this->entityManager->flush();
+        $term = $this->termOn($this->rssSubscription($user));
         $this->sweep(1);
-        $this->authorSubscriptionOf($account)?->getFeed()->recordSuccessfulFetch(new \DateTimeImmutable(self::NOW), 15);
-        $this->entityManager->flush();
+        $this->fetch($this->authorSubscriptionOf($account)?->getFeed());
 
         self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
 
         $this->entityManager->clear();
-        $reloaded = $this->entityManager->find(MutedTerm::class, $term->requireId());
-        self::assertNotNull($reloaded);
-        self::assertSame(
-            [$this->authorSubscriptionOf($account)?->requireId()],
-            array_map(static fn (Subscription $each): int => $each->requireId(), $reloaded->getSubscriptions()),
-        );
+        $stored = $this->reload($term);
+        self::assertSame([$this->authorSubscriptionOf($account)?->requireId()], self::chosenIds($stored));
+        self::assertFalse($stored->isBackfilling());
+    }
+
+    public function testATermFollowsOntoAnAuthorFeedTheSubscriberFollowedAlready(): void
+    {
+        $user = $this->user('switch-muted-followed@example.test');
+        $account = $this->blueskyAccountOf($user);
+        $author = PrivateFeedModel::author(BlueskyProfiles::RUSTY, 'Rusty');
+        $this->fetch(self::service(PrivateFeeds::class)->subscribe($account, $author, [])->getFeed());
+        $term = $this->termOn($this->rssSubscription($user));
+
+        self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
+
+        $this->entityManager->clear();
+        $stored = $this->reload($term);
+        self::assertSame([$this->authorSubscriptionOf($account)?->requireId()], self::chosenIds($stored));
+        self::assertTrue($stored->isBackfilling());
+    }
+
+    public function testATermRestrictedWhileTheMoveWaitsFollowsWhenItFinishes(): void
+    {
+        $user = $this->user('switch-muted-waiting@example.test');
+        $account = $this->blueskyAccountOf($user);
+        $rss = $this->rssSubscription($user);
+        $this->sweep(1);
+        $term = $this->termOn($rss);
+        $this->fetch($this->authorSubscriptionOf($account)?->getFeed());
+
+        self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
+
+        $this->entityManager->clear();
+        $stored = $this->reload($term);
+        self::assertSame([$this->authorSubscriptionOf($account)?->requireId()], self::chosenIds($stored));
+        self::assertTrue($stored->isBackfilling());
     }
 
     public function testAFavouriteWithoutATwinInTheAuthorFeedEndsUpInTheSavedFeed(): void
@@ -573,6 +599,40 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         );
     }
 
+    private function termOn(Subscription $subscription): MutedTerm
+    {
+        $at = new \DateTimeImmutable(self::NOW);
+        $term = new MutedTerm($subscription->getUser(), MutedTermKind::Words, 'post', 'post', $at);
+        $term->restrictToSubscriptions([$subscription]);
+        $this->entityManager->persist($term);
+        $this->entityManager->flush();
+
+        return $term;
+    }
+
+    /** A first fetch that brought one post. */
+    private function fetch(?Feed $feed): void
+    {
+        self::assertNotNull($feed);
+        $this->entry($feed);
+        $feed->recordSuccessfulFetch(new \DateTimeImmutable(self::NOW), 15);
+        $this->entityManager->flush();
+    }
+
+    private function reload(MutedTerm $term): MutedTerm
+    {
+        $stored = $this->entityManager->find(MutedTerm::class, $term->requireId());
+        self::assertNotNull($stored);
+
+        return $stored;
+    }
+
+    /** @return list<int> */
+    private static function chosenIds(MutedTerm $term): array
+    {
+        return array_map(static fn (Subscription $each): int => $each->requireId(), $term->getSubscriptions());
+    }
+
     private function sweep(int $calls): HiddenProfileSwitchReportModel
     {
         return (new HiddenProfileSwitchSweep(
@@ -598,6 +658,7 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
                 $this->entityManager,
             ),
             self::service(SubscriptionService::class),
+            self::service(MutedTermEditor::class),
         );
     }
 

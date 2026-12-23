@@ -490,6 +490,21 @@ final class MutedTermEditorTest extends DbTestCase
         self::assertBackfillStartsOver($stored, $added);
     }
 
+    public function testReplacingASubscriptionLeavesTermsThatDidNotChooseItUntouched(): void
+    {
+        $this->persistMatchingPosts();
+        $replacement = $this->subscribe($this->user, $this->persistFeed('https://example.com/replacement.xml'));
+        $onOtherFeed = $this->persistFinishedTermOn($this->otherFeed);
+        $onAllFeeds = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'elsewhere');
+
+        $this->editor->replaceSubscription($this->subscription, $replacement);
+
+        self::assertChosenFeeds($this->reload($onOtherFeed), $this->otherFeed);
+        $stored = $this->reload($onAllFeeds);
+        self::assertTrue($stored->isForAllFeeds());
+        self::assertSame([], $stored->getSubscriptions());
+    }
+
     private static function assertChosenFeeds(MutedTerm $term, Feed ...$feeds): void
     {
         self::assertFalse($term->isForAllFeeds());

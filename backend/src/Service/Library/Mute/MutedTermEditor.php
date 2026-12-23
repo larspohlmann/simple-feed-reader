@@ -85,6 +85,15 @@ final readonly class MutedTermEditor
         $this->matchAgain($userId, $broughtBackIds);
     }
 
+    /** For a feed the app swaps by itself: every term that chose $previous chooses $replacement as well. */
+    public function replaceSubscription(Subscription $previous, Subscription $replacement): void
+    {
+        foreach ($this->mutedTerms->findAllForSubscription($previous) as $term) {
+            $chosenIds = [...self::collectChosenIds($term), $replacement->requireId()];
+            $this->changeFeeds($term, new MutedTermFeedsModel(false, array_values(array_unique($chosenIds))));
+        }
+    }
+
     /** Its rows go with it; the entries they held are matched again against the user's other terms. */
     public function remove(MutedTerm $term): void
     {
