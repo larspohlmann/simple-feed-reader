@@ -14,11 +14,13 @@ final readonly class MutedTermModel
     private string $pattern;
     private string $literal;
 
+    /** @param list<int>|null $feedIds null for all feeds, empty for no feed at all */
     public function __construct(
         public int $id,
         public int $userId,
         public MutedTermKind $kind,
         public string $needle,
+        public ?array $feedIds = null,
     ) {
         $this->pattern = match ($kind) {
             MutedTermKind::Words => MutedTermText::buildWordsPattern($needle),
@@ -28,14 +30,21 @@ final readonly class MutedTermModel
         $this->literal = MutedTermText::findLongestLiteral($needle);
     }
 
-    public static function fromTerm(MutedTerm $term): self
+    /** @param list<int>|null $feedIds */
+    public static function fromTerm(MutedTerm $term, ?array $feedIds): self
     {
         return new self(
             $term->requireId(),
             $term->getUser()->requireId(),
             $term->getKind(),
             $term->getNormalizedTerm(),
+            $feedIds,
         );
+    }
+
+    public function isForFeed(int $feedId): bool
+    {
+        return null === $this->feedIds || \in_array($feedId, $this->feedIds, true);
     }
 
     public function isMatchedBy(MutedEntryTextModel $text): bool

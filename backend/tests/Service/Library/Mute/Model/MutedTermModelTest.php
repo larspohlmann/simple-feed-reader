@@ -377,8 +377,22 @@ final class MutedTermModelTest extends TestCase
         (new \ReflectionProperty($term, 'id'))->setValue($term, 7);
         (new \ReflectionProperty($user, 'id'))->setValue($user, 3);
 
-        $model = MutedTermModel::fromTerm($term);
+        $model = MutedTermModel::fromTerm($term, [5]);
 
-        self::assertEquals(new MutedTermModel(7, 3, MutedTermKind::Words, 'fc bayern'), $model);
+        self::assertEquals(new MutedTermModel(7, 3, MutedTermKind::Words, 'fc bayern', [5]), $model);
+    }
+
+    public function testATermWithNoFeedLeftIsForNoFeed(): void
+    {
+        $onAllFeeds = new MutedTermModel(1, 1, MutedTermKind::Words, 'bayern', null);
+        $onOneFeed = new MutedTermModel(1, 1, MutedTermKind::Words, 'bayern', [3]);
+        $onNoFeed = new MutedTermModel(1, 1, MutedTermKind::Words, 'bayern', []);
+
+        self::assertTrue($onAllFeeds->isForFeed(3));
+        self::assertTrue($onOneFeed->isForFeed(3));
+        self::assertFalse($onNoFeed->isForFeed(3));
+        self::assertTrue($onAllFeeds->isForFeed(4));
+        self::assertFalse($onOneFeed->isForFeed(4));
+        self::assertFalse($onNoFeed->isForFeed(4));
     }
 }

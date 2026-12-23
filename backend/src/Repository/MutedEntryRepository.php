@@ -66,6 +66,24 @@ final class MutedEntryRepository extends ServiceEntityRepository
             ->execute();
     }
 
+    /** @param list<int> $feedIds */
+    public function deleteForUserInFeeds(int $userId, array $feedIds): void
+    {
+        if ($feedIds === []) {
+            return;
+        }
+
+        $this->getEntityManager()->createQuery(sprintf(
+            'DELETE FROM %s mutedEntry WHERE IDENTITY(mutedEntry.user) = :user AND mutedEntry.entry IN'
+            . ' (SELECT entry.id FROM %s entry WHERE entry.feed IN (:feedIds))',
+            MutedEntry::class,
+            Entry::class,
+        ))
+            ->setParameter('user', $userId)
+            ->setParameter('feedIds', $feedIds)
+            ->execute();
+    }
+
     /** @return list<int> */
     public function findEntryIdsForTerm(int $termId): array
     {

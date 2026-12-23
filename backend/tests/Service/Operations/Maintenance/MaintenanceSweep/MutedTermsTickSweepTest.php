@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
+use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
@@ -96,10 +98,13 @@ final class MutedTermsTickSweepTest extends DbTestCase
     {
         $mutedTerms = $this->entityManager->getRepository(MutedTerm::class);
         self::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
+        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
+        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
 
         return new MutedTermsTickSweep(
             new MutedTermBackfill(
                 $mutedTerms,
+                $mutedEntries,
                 new MutedTermCandidateRepository($this->entityManager),
                 ArrivedEntriesWiring::buildMatcher($this->entityManager, $this->clock),
                 $this->entityManager,

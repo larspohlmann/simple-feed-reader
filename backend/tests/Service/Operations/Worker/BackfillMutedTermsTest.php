@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Worker;
 
+use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
+use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\Mute\MutedTermBackfill;
@@ -22,8 +24,11 @@ final class BackfillMutedTermsTest extends DbTestCase
         $logger = new RecordingLogger();
         $mutedTerms = $this->entityManager->getRepository(MutedTerm::class);
         self::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
+        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
+        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
         $backfill = new MutedTermBackfill(
             $mutedTerms,
+            $mutedEntries,
             new MutedTermCandidateRepository($this->entityManager),
             ArrivedEntriesWiring::buildMatcher($this->entityManager, $clock),
             $this->entityManager,

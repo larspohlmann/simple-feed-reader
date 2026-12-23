@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Library\Mute;
 
 use App\Entity\MutedTerm;
+use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
@@ -23,6 +24,7 @@ final readonly class MutedTermBackfill
 
     public function __construct(
         private MutedTermRepository $mutedTerms,
+        private MutedEntryRepository $mutedEntries,
         private MutedTermCandidateRepository $candidates,
         private MutedEntryMatcher $matcher,
         private EntityManagerInterface $entityManager,
@@ -62,6 +64,7 @@ final readonly class MutedTermBackfill
     /**
      * Matches every term of the user against the entries of the given feeds, which the user has just subscribed to,
      * walking each feed's own entries in batches. It reads no entity, so the caller's unit of work stays as it was.
+     * Rows left from an earlier subscription go first: a term may no longer cover these feeds.
      *
      * @param list<int> $feedIds
      *
@@ -73,6 +76,7 @@ final readonly class MutedTermBackfill
         if ([] === $terms) {
             return 0;
         }
+        $this->mutedEntries->deleteForUserInFeeds($userId, $feedIds);
 
         return array_sum(array_map(fn (int $feedId): int => $this->matchFeed($terms, $feedId), $feedIds));
     }
@@ -125,11 +129,23 @@ final readonly class MutedTermBackfill
             return null;
         }
         $upTo = min($term->getMatchedUpToEntryId() + self::ID_SPAN, $term->getBackfillCeilingEntryId());
-        $result = $this->matchSlice(MutedTermModel::fromTerm($term), $term->getMatchedUpToEntryId(), $upTo);
+        $model = MutedTermModel::fromTerm($term, $this->findFeedIds($term));
+        $result = $this->matchSlice($model, $term->getMatchedUpToEntryId(), $upTo);
         $term->advanceMatchedUpTo($upTo);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
         return $result;
+    }
+
+    /** @return list<int>|null */
+    private function findFeedIds(MutedTerm $term): ?array
+    {
+        if ($term->isForAllFeeds()) {
+            return null;
+        }
+        $termId = $term->requireId();
+
+        return $this->mutedTerms->findChosenFeedIds([$termId])[$termId] ?? [];
     }
 }

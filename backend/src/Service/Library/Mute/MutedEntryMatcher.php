@@ -137,6 +137,10 @@ final readonly class MutedEntryMatcher
      */
     private function findRows(array $terms, MatchableEntryModel $entry, array $categoryLabels): array
     {
+        $terms = array_values(array_filter(
+            $terms,
+            static fn (MutedTermModel $term): bool => $term->isForFeed($entry->feedId),
+        ));
         if ($terms === []) {
             return [];
         }

@@ -19,6 +19,7 @@ use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\QueryRecorder;
 
 final class MutedEntryRepositoryTest extends DbTestCase
 {
@@ -127,6 +128,38 @@ final class MutedEntryRepositoryTest extends DbTestCase
 
         self::assertSame(1, $this->countRows());
         self::assertSame([$kept->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+    }
+
+    public function testDeleteForUserInFeedsKeepsOtherReadersAndOtherFeeds(): void
+    {
+        $elsewhere = new Feed('https://mute-entries.example/elsewhere.xml');
+        $this->entityManager->persist($elsewhere);
+        $inFeed = $this->entryNamed('in the feed');
+        $outside = new Entry(
+            $elsewhere,
+            'outside',
+            null,
+            'outside',
+            new \DateTimeImmutable(self::AT),
+            new \DateTimeImmutable(self::AT),
+        );
+        $this->entityManager->persist($outside);
+        $this->entityManager->flush();
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $otherTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
+        $this->muteEntry($this->user, $inFeed, $term);
+        $this->muteEntry($this->user, $outside, $term);
+        $this->muteEntry($this->other, $inFeed, $otherTerm);
+
+        $this->mutedEntries()->deleteForUserInFeeds($this->user->requireId(), [$this->feed->requireId()]);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+        $this->mutedEntries()->deleteForUserInFeeds($this->user->requireId(), []);
+        self::assertSame([], $recorder->queries());
+
+        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()));
     }
 
     public function testFindEntryIdsForTermListsItsEntriesAscending(): void

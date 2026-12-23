@@ -12,6 +12,7 @@ use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
+use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\Mute\MutedEntryMatcher;
@@ -41,8 +42,11 @@ final class MutedTermBackfillTest extends DbTestCase
         $this->matcher = ArrivedEntriesWiring::buildMatcher($this->entityManager, $this->clock);
         $mutedTerms = $this->entityManager->getRepository(MutedTerm::class);
         self::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
+        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
+        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
         $this->backfill = new MutedTermBackfill(
             $mutedTerms,
+            $mutedEntries,
             new MutedTermCandidateRepository($this->entityManager),
             $this->matcher,
             $this->entityManager,
@@ -356,6 +360,84 @@ final class MutedTermBackfillTest extends DbTestCase
 
         self::assertSame(0, $this->backfill->matchFeedsForUser($alice->requireId(), [$feed->requireId()]));
         self::assertSame([], $recorder->queriesMatching('FROM entry '));
+    }
+
+    public function testBackfillReadsOnlyTheChosenFeeds(): void
+    {
+        $chosen = $this->persistFeed();
+        $other = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $chosen);
+        $this->subscribe($alice, $other);
+        $muted = $this->persistEntry($chosen, '(g+) here');
+        $this->persistEntry($other, '(g+) elsewhere');
+        $this->startRestrictedBackfill($alice, '(g+)', $chosen);
+
+        $report = $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$muted->requireId()], $this->findMutedEntryIds());
+        self::assertSame(1, $report->candidatesScanned);
+    }
+
+    public function testATermWithNoFeedLeftFinishesItsBackfill(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '(g+) x');
+        $term = $this->startRestrictedBackfill($alice, '(g+)');
+
+        $report = $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([], $this->findMutedEntryIds());
+        self::assertSame(0, $report->candidatesScanned);
+        self::assertFalse($this->reloadTerm($term)->isBackfilling());
+    }
+
+    public function testMatchFeedsForUserKeepsARestrictedTermOutOfANewFeed(): void
+    {
+        $chosen = $this->persistFeed();
+        $fresh = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $chosen);
+        $this->subscribe($alice, $fresh);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $chosen);
+        $this->persistEntry($fresh, '(g+) one');
+
+        self::assertSame(0, $this->backfill->matchFeedsForUser($alice->requireId(), [$fresh->requireId()]));
+    }
+
+    public function testSubscribingAgainShowsWhatARestrictedTermHidBefore(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $bob = $this->subscribedUser('bob@example.com', $feed);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $feed);
+        $this->persistRestrictedTerm($bob, MutedTermKind::Words, '(g+)', $feed);
+        $this->matcher->matchArrived([$this->persistEntry($feed, '(g+) x')]);
+        $subscription = $this->entityManager->getRepository(Subscription::class)
+            ->findOneBy(['user' => $alice, 'feed' => $feed]);
+        self::assertNotNull($subscription);
+        $this->entityManager->remove($subscription);
+        $this->entityManager->flush();
+        $this->subscribe($alice, $feed);
+
+        $this->backfill->matchFeedsForUser($alice->requireId(), [$feed->requireId()]);
+
+        $this->entityManager->clear();
+        $mutedFor = array_map(
+            static fn (MutedEntry $row): int => $row->getUser()->requireId(),
+            $this->entityManager->getRepository(MutedEntry::class)->findAll(),
+        );
+        self::assertSame([$bob->requireId()], $mutedFor);
+    }
+
+    private function startRestrictedBackfill(User $user, string $term, Feed ...$feeds): MutedTerm
+    {
+        $mutedTerm = $this->persistRestrictedTerm($user, MutedTermKind::Words, $term, ...$feeds);
+        $mutedTerm->startBackfillUpTo(
+            (new MutedTermCandidateRepository($this->entityManager))->findNewestEntryId(),
+        );
+        $this->entityManager->flush();
+
+        return $mutedTerm;
     }
 
     private function persistEntryAtId(Feed $feed, string $title, int $id): Entry

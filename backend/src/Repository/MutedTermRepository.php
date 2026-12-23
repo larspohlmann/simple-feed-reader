@@ -48,13 +48,18 @@ final class MutedTermRepository extends ServiceEntityRepository
             return [];
         }
 
-        /** @var list<array{id: int|string, userId: int|string, kind: MutedTermKind, needle: string}> $rows */
+        /**
+         * @var list<array{
+         *     id: int|string, userId: int|string, kind: MutedTermKind, needle: string, allFeeds: bool,
+         * }> $rows
+         */
         $rows = $this->createQueryBuilder('term')
             ->select(
                 'term.id AS id',
                 'IDENTITY(term.user) AS userId',
                 'term.kind AS kind',
                 'term.normalizedTerm AS needle',
+                'term.allFeeds AS allFeeds',
             )
             ->where('IDENTITY(term.user) IN (:userIds)')
             ->setParameter('userIds', $userIds)
@@ -62,12 +67,18 @@ final class MutedTermRepository extends ServiceEntityRepository
             ->getQuery()
             ->getArrayResult();
 
+        $restricted = array_filter($rows, static fn (array $row): bool => !$row['allFeeds']);
+        $feedIds = $this->findChosenFeedIds(
+            array_values(array_map(static fn (array $row): int => (int) $row['id'], $restricted)),
+        );
+
         return array_map(
             static fn (array $row): MutedTermModel => new MutedTermModel(
                 (int) $row['id'],
                 (int) $row['userId'],
                 $row['kind'],
                 $row['needle'],
+                $row['allFeeds'] ? null : $feedIds[(int) $row['id']] ?? [],
             ),
             $rows,
         );
