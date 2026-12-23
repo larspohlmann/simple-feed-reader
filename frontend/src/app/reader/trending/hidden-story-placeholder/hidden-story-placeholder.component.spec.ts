@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { UndoOffer } from '../../state/undo-offers';
-import { UndoPlaceholderComponent } from './undo-placeholder.component';
+import { HiddenStoryPlaceholderComponent } from './hidden-story-placeholder.component';
 
-describe('UndoPlaceholderComponent (#3192)', () => {
+describe('HiddenStoryPlaceholderComponent (#3192)', () => {
   const mount = (offer: UndoOffer) => {
     TestBed.configureTestingModule({
-      imports: [UndoPlaceholderComponent, provideTranslocoTesting()],
+      imports: [HiddenStoryPlaceholderComponent, provideTranslocoTesting()],
     });
-    const fixture = TestBed.createComponent(UndoPlaceholderComponent);
+    const fixture = TestBed.createComponent(HiddenStoryPlaceholderComponent);
     fixture.componentRef.setInput('offer', offer);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
@@ -26,6 +26,9 @@ describe('UndoPlaceholderComponent (#3192)', () => {
   });
 
   it('offers no undo before the hide is saved', () => {
-    expect(mount({ undo: null, expired: false }).querySelector('button')!.disabled).toBe(true);
+    const element = mount({ undo: null, expired: false });
+
+    expect(element.querySelector('button')!.disabled).toBe(true);
+    expect(element.querySelector('app-button')!.classList).toContain('waiting');
   });
 });

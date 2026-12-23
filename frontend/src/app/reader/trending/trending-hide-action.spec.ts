@@ -1,128 +1,147 @@
-import { signal } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { API_BASE_URL } from '../../core/api';
 import { aStory, aStoryArticle } from '../../../testing/entry-testing';
-import { StoryRef } from './trending.models';
-import { StateSaveOutcome } from '../state/entries.store';
-import { ListContext } from '../state/list-context';
-import { ListItem } from '../state/list-item';
-import { provideRouteListForTest } from '../../../testing/list-context-testing';
-import { TrendingHideAction } from './trending-hide-action';
+import { provideAccountIdentity } from '../../../testing/account-identity-testing';
+import { TestListContext } from '../../../testing/list-context-testing';
 import {
   provideTrendingCountStub,
   stubTrendingCount,
 } from '../../../testing/trending-count-testing';
+import { EntriesStore } from '../state/entries.store';
+import { ListContext } from '../state/list-context';
+import { ListItem } from '../state/list-item';
+import { UNDO_OFFER_MS } from '../state/undo-offers';
+import { TrendingHideAction } from './trending-hide-action';
 
 describe('TrendingHideAction (#2017)', () => {
-  const hideTrendingStory = jest.fn<void, [StoryRef, StateSaveOutcome?]>();
-  const unhideTrendingStory = jest.fn<void, [StoryRef, StateSaveOutcome?]>();
-  const items = signal<ListItem[]>([]);
+  let ctrl: HttpTestingController;
+  let entries: EntriesStore;
+  let list: ListContext;
+  let action: TrendingHideAction;
   let badge = stubTrendingCount();
+  const items = signal<ListItem[]>([]);
 
-  const action = (): TrendingHideAction => {
+  const story = aStory({ id: 4, articles: [aStoryArticle({ id: 7 }), aStoryArticle({ id: 8 })] });
+  const noContent = { status: 204, statusText: 'No Content' };
+  const failed = { status: 500, statusText: 'err' };
+  const problem = { type: 'x', title: 't', status: 500 };
+  const hideRequest = () => ctrl.expectOne('https://api.test/api/trending/hidden');
+  const undoRequest = () => ctrl.expectOne('https://api.test/api/trending/hidden/4');
+  const offer = () => list.undoOffers.byId().get(7);
+  const leaves = () => list.leavingIds().has(7);
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    items.set([story]);
+    badge = stubTrendingCount();
     TestBed.configureTestingModule({
       providers: [
         TrendingHideAction,
-        ...provideRouteListForTest({ hideTrendingStory, unhideTrendingStory, items }),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAccountIdentity(),
         provideTrendingCountStub(badge),
+        { provide: API_BASE_URL, useValue: 'https://api.test' },
+        {
+          provide: ListContext,
+          useFactory: () => new TestListContext(Object.assign(inject(EntriesStore), { items })),
+        },
       ],
     });
-    return TestBed.inject(TrendingHideAction);
-  };
+    ctrl = TestBed.inject(HttpTestingController);
+    entries = TestBed.inject(EntriesStore);
+    list = TestBed.inject(ListContext);
+    action = TestBed.inject(TrendingHideAction);
+  });
 
-  const story = aStory({ id: 4, articles: [aStoryArticle({ id: 7 }), aStoryArticle({ id: 8 })] });
-
-  beforeEach(() => {
-    items.set([story]);
-    hideTrendingStory.mockReset();
-    unhideTrendingStory.mockReset();
-    badge = stubTrendingCount();
+  afterEach(() => {
+    ctrl.verify();
+    jest.useRealTimers();
   });
 
   it('hides the story and recounts the Trending badge once the server took it', () => {
-    action().run(story);
+    action.run(story);
 
-    expect(hideTrendingStory).toHaveBeenCalledWith(story, expect.any(Object));
-    expect(badge.load).not.toHaveBeenCalled();
-    hideTrendingStory.mock.calls[0][1]?.onSaved?.();
+    const { request } = hideRequestSent();
+    expect([request.method, request.body]).toEqual(['POST', { storyId: 4 }]);
     expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
-  it('lets the card leave as each attempt starts and keeps it when the hide fails (#2066)', () => {
-    action().run({ id: story.id, followed: false });
-    const outcome = hideTrendingStory.mock.calls[0][1];
+  it('lets the card leave at once and keeps it when the hide fails, and hides again on retry (#2066)', () => {
+    action.run({ id: story.id, followed: false });
+    expect(leaves()).toBe(true);
 
-    const list = TestBed.inject(ListContext);
-    outcome?.onStarted?.();
-    expect(list.leavingIds().has(7)).toBe(true);
-    outcome?.onFailed?.({ title: 'Nope', status: 500, type: 'about:blank' });
-    expect(list.leavingIds().has(7)).toBe(false);
-  });
+    hideRequest().flush(problem, failed);
+    expect(leaves()).toBe(false);
+    expect(offer()).toBeUndefined();
+    expect(entries.error()).not.toBeNull();
 
-  describe('undo (#3192)', () => {
-    const problem = { title: 'Nope', status: 500, type: 'about:blank' };
-    const list = () => TestBed.inject(ListContext);
-    const offer = () => list().undoOffers.byId().get(7);
-    const hideOutcome = () => hideTrendingStory.mock.calls[0][1]!;
-    const undoOutcome = () => unhideTrendingStory.mock.calls[0][1]!;
-
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
-
-    const hideThenUndo = (): void => {
-      action().run(story);
-      hideOutcome().onStarted?.();
-      hideOutcome().onSaved?.();
-      offer()!.undo!();
-    };
-
-    it('stands an offer in for the card, usable once the hide is saved', () => {
-      action().run(story);
-
-      hideOutcome().onStarted?.();
-      expect(offer()).toEqual({ undo: null, expired: false });
-      hideOutcome().onSaved?.();
-      expect(offer()?.undo).toEqual(expect.any(Function));
-    });
-
-    it('withdraws the offer when the hide fails', () => {
-      action().run(story);
-      hideOutcome().onStarted?.();
-      hideOutcome().onFailed?.(problem);
-
-      expect(offer()).toBeUndefined();
-    });
-
-    it('puts the card back at once and recounts the badge once the server took it', () => {
-      hideThenUndo();
-      expect(unhideTrendingStory).toHaveBeenCalledWith(story, expect.any(Object));
-
-      undoOutcome().onStarted?.();
-      expect(offer()).toBeUndefined();
-      expect(list().leavingIds().has(7)).toBe(false);
-      expect(badge.load).toHaveBeenCalledTimes(1);
-      undoOutcome().onSaved?.();
-      expect(badge.load).toHaveBeenCalledTimes(2);
-    });
-
-    it('takes the card away again when the undo fails', () => {
-      hideThenUndo();
-      undoOutcome().onStarted?.();
-      undoOutcome().onFailed?.(problem);
-
-      expect(list().leavingIds().has(7)).toBe(true);
-    });
+    entries.retry();
+    expect(leaves()).toBe(true);
+    hideRequest().flush(null, noContent);
+    expect(entries.error()).toBeNull();
   });
 
   it("hides a story whose card the list does not hold, from the story's page (#2442)", () => {
     items.set([]);
-    action().run({ id: 4, followed: true });
-    const outcome = hideTrendingStory.mock.calls[0][1];
+    action.run({ id: 4, followed: true });
 
-    outcome?.onStarted?.();
-    outcome?.onSaved?.();
-    expect(TestBed.inject(ListContext).leavingIds().size).toBe(0);
-    expect(TestBed.inject(ListContext).undoOffers.byId().size).toBe(0);
+    hideRequestSent();
+    expect(list.leavingIds().size).toBe(0);
+    expect(list.undoOffers.byId().size).toBe(0);
     expect(badge.load).toHaveBeenCalledTimes(1);
-    expect(hideTrendingStory).toHaveBeenCalledWith({ id: 4, followed: true }, expect.any(Object));
   });
+
+  describe('undo (#3192)', () => {
+    const hideThenUndo = (): void => {
+      action.run(story);
+      hideRequestSent();
+      offer()!.undo!();
+    };
+
+    it('stands an offer in for the card, usable once the hide is saved, until its time is up', () => {
+      action.run(story);
+      expect(offer()).toEqual({ undo: null, expired: false });
+
+      hideRequestSent();
+      expect(offer()?.undo).toEqual(expect.any(Function));
+
+      jest.advanceTimersByTime(UNDO_OFFER_MS);
+      expect(offer()?.expired).toBe(true);
+      expect(leaves()).toBe(true);
+    });
+
+    it('puts the card back at once and recounts the badge once the server took it', () => {
+      hideThenUndo();
+      expect(offer()).toBeUndefined();
+      expect(leaves()).toBe(false);
+      expect(badge.load).toHaveBeenCalledTimes(1);
+
+      const request = undoRequest();
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null, noContent);
+      expect(badge.load).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes the card away again when the undo fails, and undoes on retry', () => {
+      hideThenUndo();
+      undoRequest().flush(problem, failed);
+      expect(leaves()).toBe(true);
+      expect(entries.error()).not.toBeNull();
+
+      entries.retry();
+      expect(leaves()).toBe(false);
+      undoRequest().flush(null, noContent);
+      expect(entries.error()).toBeNull();
+    });
+  });
+
+  function hideRequestSent() {
+    const sent = hideRequest();
+    sent.flush(null, noContent);
+    return sent;
+  }
 });

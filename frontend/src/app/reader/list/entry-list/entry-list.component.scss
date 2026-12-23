@@ -258,8 +258,8 @@ app-story-title {
     padding-top: var(--magazine-gap);
   }
 
-  /* A story's ornament replaces the divider, under a page-coloured band across the sheet (#3082, #3091). */
-  &:has(app-story-title) > .row-slot-inner {
+  /* A story, or the placeholder of a hidden one (#3192), replaces the divider, under a page-coloured band across the sheet (#3082, #3091). */
+  &:has(app-story-title, app-hidden-story-placeholder) > .row-slot-inner {
     /* The sheet is a centred background, snapped apart from box edges on a half pixel: 1px past it, so no sliver shows. Cramped, the sheet fills the list and there is no overhang. */
     --band-reach: calc(
       var(--airy-gutter) + clamp(0rem, (100% - var(--magazine-measure)) * 1000 + 1px, 1px)
@@ -288,7 +288,7 @@ app-story-title {
    the rule returns in the layout the glide covers. */
 .rows.magazine.airy
   > .magazine-slot:not(.collapsed):has(app-entry-backdrop)
-  + .magazine-slot:not(:has(app-story-title))
+  + .magazine-slot:not(:has(app-story-title, app-hidden-story-placeholder))
   > .row-slot-inner {
   border-top: 0;
   padding-top: 0;

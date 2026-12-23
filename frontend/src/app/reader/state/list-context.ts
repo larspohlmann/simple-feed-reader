@@ -25,6 +25,7 @@ export abstract class ListContext {
   }
 
   stayInList(id: number): void {
+    this.undoOffers.withdraw(id);
     this.leaving.update((ids) => {
       const remaining = new Set(ids);
       remaining.delete(id);

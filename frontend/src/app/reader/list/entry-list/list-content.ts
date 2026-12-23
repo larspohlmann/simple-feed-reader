@@ -121,8 +121,9 @@ export class ListContent {
   );
 
   /** Rows the user can still see — loaded set minus the collapsed and the
-   *  mark-above-hidden ones, plus those an undo offer still stands in for. The empty state keys on this, not `items().length`,
-   *  so removing the last row shows "nothing here" immediately. */
+   *  mark-above-hidden ones, plus those an undo offer still stands in for.
+   *  The empty state keys on this, not `items().length`, so removing the last
+   *  row shows "nothing here" immediately. */
   readonly visibleEntryCount = computed(() => this.countVisible(this.options.items()));
 
   /** `visibleEntryCount` over the rows already in the DOM. */
@@ -151,8 +152,8 @@ export class ListContent {
     const offers = this.options.undoOffers();
     return items.filter((item) => {
       const { id } = leadOf(item);
-      const left = leaving.has(id) && offers.get(id)?.expired !== false;
-      return !left && !hidden.has(id);
+      const undoStands = offers.get(id)?.expired === false;
+      return !hidden.has(id) && (undoStands || !leaving.has(id));
     }).length;
   }
 

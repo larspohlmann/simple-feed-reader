@@ -166,11 +166,11 @@ for (const layout of ['magazine', 'list'] as const) {
 
     const unhidden = page.waitForRequest(unhideRequest);
     await page
-      .locator('app-undo-placeholder')
+      .locator('app-hidden-story-placeholder')
       .getByRole('button', { name: 'Undo', exact: true })
       .click();
     await unhidden;
-    await expect(page.locator('app-undo-placeholder')).toHaveCount(0);
+    await expect(page.locator('app-hidden-story-placeholder')).toHaveCount(0);
     await expect(opened).not.toHaveClass(/\bleaving\b/);
     await expect(opened).toBeVisible();
 

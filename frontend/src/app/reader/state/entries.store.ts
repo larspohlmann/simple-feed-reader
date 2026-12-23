@@ -15,11 +15,9 @@ import {
 import { wireTimestamp } from '../../core/wire-timestamp';
 import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
-import { TrendingApi } from '../trending/trending-api';
 import { EntryDetailDto, EntryDto, EntryQuery, EntryStatePatch } from '../models';
 import { ExclusionSurface, SURFACE_DESCRIPTOR } from '../feed-exclusions';
 import { ListItem, articlesOf } from './list-item';
-import { StoryRef } from '../trending/trending.models';
 import { RetryableFailure } from './retryable-failure';
 import { LandedList } from './landed-list';
 import { MatchedWords } from './matched-words';
@@ -47,7 +45,6 @@ export type StateSaveOutcome = Partial<StateActOutcome>;
 @Injectable({ providedIn: 'root' })
 export class EntriesStore {
   private readonly api = inject(ReaderApi);
-  private readonly trendingApi = inject(TrendingApi);
   private readonly rows = inject(EntryRowCache);
   private readonly states = inject(EntryStatesLoader);
   private readonly offline = injectOffline();
@@ -259,25 +256,6 @@ export class EntriesStore {
       ...outcome,
       onFailed: (problem) => outcome.onFailed?.(problem),
     });
-  }
-
-  /** Hides a card's story (#2017, #2128); the card stays in the list, so the caller can let it leave in
-   *  place (#2066). A failure shows the banner and its retry. */
-  hideTrendingStory(story: StoryRef, outcome: StateSaveOutcome = {}): void {
-    this.runReported(
-      this.trendingApi.hideStory(story.id),
-      () => this.hideTrendingStory(story, outcome),
-      outcome,
-    );
-  }
-
-  /** Takes a hide back (#3192); a failure shows the banner and its retry. */
-  unhideTrendingStory(story: StoryRef, outcome: StateSaveOutcome = {}): void {
-    this.runReported(
-      this.trendingApi.unhideStory(story.id),
-      () => this.unhideTrendingStory(story, outcome),
-      outcome,
-    );
   }
 
   /** Clears the banner and runs `request$`; a failure shows the banner with `retry` behind it. */

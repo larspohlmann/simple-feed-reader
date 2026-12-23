@@ -1925,7 +1925,7 @@ describe('EntryListComponent', () => {
         undoOffers: new Map([[1, { undo: expired ? null : jest.fn(), expired }]]),
       }).nativeElement as HTMLElement;
     const placeholderSlot = (element: HTMLElement) =>
-      element.querySelector('app-undo-placeholder')?.closest('.row-slot') ?? null;
+      element.querySelector('app-hidden-story-placeholder')?.closest('.row-slot') ?? null;
 
     it.each(['list', 'magazine'])('stands before the leaving row in the %s layout', (layout) => {
       const slot = placeholderSlot(offered(layout, false))!;

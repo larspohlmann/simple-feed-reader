@@ -607,7 +607,8 @@ instead: `spring(700, 40)`, 2.7 % overshoot, settled in `0.32s` (#2963, #2966). 
   `--spring-glide` (`spring(1400, 60)`, 1.5 %, `0.24s`): one transform, no per-frame
   layout. Never animate the slot's height or the magazine's gap; that relayouts the whole list each frame and stalls between the
   collapse and the spring (the #2941 settle did both).
-- **A hidden Trending story can be taken back (#3192).** `<app-undo-placeholder>` ("Story hidden", Undo)
+- **A hidden Trending story can be taken back (#3192).** `<app-hidden-story-placeholder>` ("Story hidden", Undo), in the toast's
+  accent rim over `--accent-soft`, so it reads as a notice and not as content,
   gets a slot of its own before the leaving card's and stays 6 seconds from the save, then
   leaves by the same fade and glide. Each hidden story has its own; a list reload drops them.
 - **The loading overlay's card grows in on the spring (#2943),** from `scale(0.2)`,
