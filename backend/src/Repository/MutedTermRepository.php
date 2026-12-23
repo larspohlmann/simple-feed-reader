@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\MutedTerm;
+use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Library\Mute\Model\MutedTermModel;
@@ -30,6 +31,20 @@ final class MutedTermRepository extends ServiceEntityRepository
             ->leftJoin('term.subscriptions', 'subscription')
             ->where('IDENTITY(term.user) = :user')
             ->setParameter('user', $userId)
+            ->orderBy('term.id')
+            ->getQuery()
+            ->getResult();
+
+        return $terms;
+    }
+
+    /** @return list<MutedTerm> the terms that chose it, lowest id first */
+    public function findAllForSubscription(Subscription $subscription): array
+    {
+        /** @var list<MutedTerm> $terms */
+        $terms = $this->createQueryBuilder('term')
+            ->where(':subscription MEMBER OF term.subscriptions')
+            ->setParameter('subscription', $subscription)
             ->orderBy('term.id')
             ->getQuery()
             ->getResult();

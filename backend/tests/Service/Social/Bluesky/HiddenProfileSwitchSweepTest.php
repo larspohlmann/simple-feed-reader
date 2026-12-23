@@ -8,12 +8,14 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
+use App\Entity\MutedTerm;
 use App\Entity\SocialAccount;
 use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
@@ -138,6 +140,30 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         $moved = $states->findOneForUserEntry($user->requireId(), $twin->requireId());
         self::assertTrue($moved?->isFavorite());
         self::assertTrue($moved->isHidden());
+    }
+
+    public function testATermOnTheRefusedFeedEndsUpOnTheAuthorFeedAlone(): void
+    {
+        $user = $this->user('switch-muted@example.test');
+        $account = $this->blueskyAccountOf($user);
+        $rss = $this->rssSubscription($user);
+        $term = new MutedTerm($user, MutedTermKind::Words, 'post', 'post', new \DateTimeImmutable(self::NOW));
+        $term->restrictToSubscriptions([$rss]);
+        $this->entityManager->persist($term);
+        $this->entityManager->flush();
+        $this->sweep(1);
+        $this->authorSubscriptionOf($account)?->getFeed()->recordSuccessfulFetch(new \DateTimeImmutable(self::NOW), 15);
+        $this->entityManager->flush();
+
+        self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
+
+        $this->entityManager->clear();
+        $reloaded = $this->entityManager->find(MutedTerm::class, $term->requireId());
+        self::assertNotNull($reloaded);
+        self::assertSame(
+            [$this->authorSubscriptionOf($account)?->requireId()],
+            array_map(static fn (Subscription $each): int => $each->requireId(), $reloaded->getSubscriptions()),
+        );
     }
 
     public function testAFavouriteWithoutATwinInTheAuthorFeedEndsUpInTheSavedFeed(): void
