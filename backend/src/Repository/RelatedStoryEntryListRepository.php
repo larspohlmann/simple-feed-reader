@@ -79,9 +79,9 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             'SELECT member.entry_id AS entryId, story.id AS storyId FROM trending_story_entry member'
             . ' JOIN trending_story story ON story.id = member.story_id'
-            . ' LEFT JOIN user_reading_settings settings ON settings.user_id = story.user_id'
+            . ' JOIN user_reading_settings settings ON settings.user_id = story.user_id'
             . ' WHERE member.entry_id IN (:entryIds) AND story.user_id = :user'
-            . ' AND COALESCE(settings.trending_enabled, 1) = 1'
+            . ' AND settings.trending_enabled = 1'
             . ' ORDER BY story.last_joined_at DESC, story.id DESC',
             ['user' => $userId, 'entryIds' => $entryIds],
             ['user' => ParameterType::INTEGER, 'entryIds' => ArrayParameterType::INTEGER],
