@@ -2526,6 +2526,18 @@ describe('SidebarComponent', () => {
       expect(dialog).not.toHaveBeenCalled();
     });
 
+    it('stays open after the digest was flipped', () => {
+      const fixture = mountRows();
+      jest
+        .spyOn(TestBed.inject(SavedSearchesStore), 'setIncludeInDigest')
+        .mockImplementation(() => undefined);
+
+      digestSwitch(openMenu(fixture, 'climate'))!.click();
+      fixture.detectChanges();
+
+      expect(rowOf(fixture, 'climate').querySelector('[role="menu"]')).not.toBeNull();
+    });
+
     it('shows neither switch nor marker while mail or the digest is off', () => {
       for (const off of [{ mailEnabled: false }, { digestEnabled: false }]) {
         TestBed.resetTestingModule();

@@ -18,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * The one writer of Trending's stories, their members and where each window places them (#2128, #2272).
  *
- * @phpstan-type FollowRow array{followed_at: string, last_opened_at: string, include_in_digest: int|string}
+ * @phpstan-type FollowRow array{followed_at: string, last_opened_at: string, include_in_digest: int}
  */
 final readonly class TrendingStoryHistoryRepository
 {

@@ -225,8 +225,8 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         $reader = $this->fixtures->reader('digest@example.com');
         $this->fixtures->follow($reader, $survivor, '2031-05-13 06:00:00');
         $this->fixtures->follow($reader, $merged, '2031-05-13 07:00:00');
-        $this->digestInclusion($reader->requireId(), $survivor, $survivorIncluded);
-        $this->digestInclusion($reader->requireId(), $merged, $mergedIncluded);
+        $this->changeDigestInclusion($reader->requireId(), $survivor, $survivorIncluded);
+        $this->changeDigestInclusion($reader->requireId(), $merged, $mergedIncluded);
 
         $this->history()->merge(new StoryMergeModel($survivor->requireId(), $merged->requireId()));
 
@@ -240,7 +240,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         $merged = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $two);
         $reader = $this->fixtures->reader('digest@example.com');
         $this->fixtures->follow($reader, $merged, '2031-05-13 07:00:00');
-        $this->digestInclusion($reader->requireId(), $merged, true);
+        $this->changeDigestInclusion($reader->requireId(), $merged, true);
 
         $this->history()->merge(new StoryMergeModel($survivor->requireId(), $merged->requireId()));
 
@@ -1118,7 +1118,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
     }
 
-    private function digestInclusion(int $userId, TrendingStory $story, bool $includeInDigest): void
+    private function changeDigestInclusion(int $userId, TrendingStory $story, bool $includeInDigest): void
     {
         $this->entityManager->getConnection()->executeStatement(
             'UPDATE trending_story_follow SET include_in_digest = ? WHERE user_id = ? AND story_id = ?',

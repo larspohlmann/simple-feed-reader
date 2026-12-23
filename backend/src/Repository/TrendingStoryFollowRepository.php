@@ -116,7 +116,7 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository implem
         /**
          * @var list<array{
          *     story_id: int|string, headline: ?string, last_opened_at: string, last_joined_at: string,
-         *     include_in_digest: int|string|bool,
+         *     include_in_digest: int,
          * }> $rows
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(

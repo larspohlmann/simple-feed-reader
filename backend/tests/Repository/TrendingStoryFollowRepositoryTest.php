@@ -81,6 +81,25 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
         );
     }
 
+    public function testChangingTheDigestMovesTheFlagOfThatReaderAndStoryAlone(): void
+    {
+        $story = $this->story();
+        $other = $this->story();
+        $otherReader = $this->fixtures->reader('follow-repository-flag@example.com');
+        foreach ([[$this->reader, $story], [$this->reader, $other], [$otherReader, $story]] as [$user, $followed]) {
+            $this->fixtures->follow($user, $followed, '2031-05-14 10:00:00');
+        }
+
+        $changed = $this->follows->changeDigestInclusion($this->reader->requireId(), $story->requireId(), true);
+
+        self::assertSame(1, $changed);
+        self::assertEquals(
+            [$story->requireId() => true, $other->requireId() => false],
+            $this->findDigestFlags($this->reader),
+        );
+        self::assertSame([$story->requireId() => false], $this->findDigestFlags($otherReader));
+    }
+
     public function testMarkingAStoryNotFollowedOpenedChangesNothing(): void
     {
         $story = $this->story();
@@ -266,6 +285,12 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
     {
         $this->fixtures->follow($this->reader, $story, '2031-05-14 10:00:00');
         $this->follows->changeDigestInclusion($this->reader->requireId(), $story->requireId(), true);
+    }
+
+    /** @return array<int, bool> by story id */
+    private function findDigestFlags(User $user): array
+    {
+        return array_column($this->follows->followedBy($user->requireId()), 'includeInDigest', 'storyId');
     }
 
     private function readingSettings(): ReadingSettings

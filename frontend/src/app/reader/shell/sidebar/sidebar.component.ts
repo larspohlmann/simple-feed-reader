@@ -121,17 +121,7 @@ export class SidebarComponent {
   readonly activeStoryId = input<number | null>(null);
   readonly followedStories = input<FollowedStoryDto[]>([]);
   readonly savedSearches = input<SavedSearchDto[]>([]);
-  /** The saved search the list is currently showing, by id, or null. The shell
-   *  decides it — re-encoding the term to string-compare made a subtly
-   *  different rule (a trailing tab/nbsp reads whole-word to the decoder, not
-   *  to a string match). An id compares one way only. */
-  /** Whether the account has mail sending enabled. The per-search digest
-   *  toggle only renders when this is true — with mail off there is nowhere
-   *  for the flag to send to. */
   readonly mailEnabled = input<boolean>(false);
-  /** Whether the account's own digest is on. The per-search toggle needs this
-   *  too: with the digest off, per-search inclusion has no digest to appear
-   *  in, so the envelope button would control nothing (#636). */
   readonly digestEnabled = input<boolean>(false);
 
   /** Mail can send AND the account digest is on: the sidebar's digest controls show only then (#636). */

@@ -5084,7 +5084,9 @@ describe('ReaderShellComponent', () => {
         .mockReturnValue({ closed: of('confirmed') } as never);
       const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      fixture.componentInstance.savedSearch.confirmRemove(id);
+      fixture.debugElement
+        .query(By.directive(SidebarComponent))
+        .triggerEventHandler('removeSavedSearch', id);
       const removal = ctrl.expectOne(`https://api.test/api/saved-searches/${id}`);
       return { navigate, removal };
     }
