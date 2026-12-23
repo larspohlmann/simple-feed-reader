@@ -20,7 +20,6 @@ import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component
 import { PillDirective } from '../../../shared/pill/pill.directive';
 import { SpinnerComponent } from '../../../shared/spinner/spinner.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
-import { CountPillComponent } from '../../../shared/count-pill/count-pill.component';
 import { UserAvatarComponent } from '../../../shared/user-avatar/user-avatar.component';
 import { ProgressHairlineComponent } from '../../../shared/progress-hairline/progress-hairline.component';
 import { DismissOnOutsideDirective } from '../../../shared/dismiss-on-outside.directive';
@@ -52,7 +51,6 @@ import { injectOffline } from '../../../offline/connectivity.service';
     TranslocoPipe,
     UserAvatarComponent,
     NetworkLogoComponent,
-    CountPillComponent,
     PillDirective,
     SpinnerComponent,
     DismissOnOutsideDirective,

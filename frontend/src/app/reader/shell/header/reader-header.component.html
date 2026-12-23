@@ -103,7 +103,9 @@
                   >
                     <app-network-logo [network]="row.network" />
                     <span class="label">{{ 'settings.social.' + row.network | transloco }}</span>
-                    <app-count-pill [count]="row.unseenCount" />
+                    <span class="unseen-count" appPill="badge" tone="accent">{{
+                      row.unseenCount
+                    }}</span>
                   </a>
                 }
               </div>

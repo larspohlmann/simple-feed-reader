@@ -127,20 +127,6 @@
   inset: 0;
 }
 
-.video-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
 .show-video {
   position: absolute;
   inset-block-end: var(--space-3);
@@ -152,6 +138,9 @@
 }
 
 .video-actions {
+  // The player's own ground is surface-0, where a rimless pill's default hover would not show.
+  --card-hover-bg: var(--surface-1);
+
   display: flex;
   grid-row: 3;
   gap: var(--space-2);
@@ -162,12 +151,7 @@
   align-self: start;
 }
 
-.video-pill {
-  background: transparent;
-  color: var(--text-primary);
-}
-
-/* Below the French row's width (about 271px) the Wider pill drops its text; the aria-label keeps the name. */
+/* Below the French row's width (about 272px) the Wider pill drops its text; the aria-label keeps the name. */
 .video-frame:not(.cinema) {
   container: video-frame / inline-size;
 }
@@ -176,11 +160,10 @@
   .cinema-label {
     display: none;
   }
-}
 
-@media (hover: hover) {
-  .video-pill:hover {
-    background: var(--surface-1);
+  // The lead margins of a labelled pill would push a lone icon off the middle.
+  .cinema-toggle > app-icon {
+    margin-inline: 0;
   }
 }
 
@@ -476,16 +459,6 @@
 
 .row-label {
   flex: 1;
-}
-
-.count {
-  padding: var(--space-0) var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 @media (hover: hover) {

@@ -225,7 +225,7 @@ describe('ReaderHeaderComponent', () => {
         'Bluesky',
         'Mastodon',
       ]);
-      expect(rows.map((row) => row.querySelector('app-count-pill')?.textContent?.trim())).toEqual([
+      expect(rows.map((row) => row.querySelector('.unseen-count')?.textContent?.trim())).toEqual([
         '4',
         '2',
       ]);

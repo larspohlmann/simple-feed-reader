@@ -748,11 +748,11 @@ for (const setup of SETUPS) {
       const menu = menuCase('the account menu notification item');
       const page = await openSurface(setup, menu);
       const row = await menu.row(page);
-      await expect(row.locator('app-count-pill')).toBeVisible();
+      await expect(row.locator('.unseen-count')).toBeVisible();
       await settle(page, setup.theme);
 
       const [gap, token, off] = await row.evaluate((element) => {
-        const pill = element.querySelector('app-count-pill')!.getBoundingClientRect();
+        const pill = element.querySelector('.unseen-count')!.getBoundingClientRect();
         const label = element.querySelector('.label')!.getBoundingClientRect();
         const box = element.getBoundingClientRect();
         return [

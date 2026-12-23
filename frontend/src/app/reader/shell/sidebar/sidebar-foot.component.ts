@@ -2,6 +2,7 @@ import { Component, computed, inject, model } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { BrightnessControlComponent } from './brightness-control.component';
 import { TextSizeControlComponent } from './text-size-control.component';
 import { ViewControlsComponent } from '../view-controls/view-controls.component';
@@ -24,6 +25,7 @@ import { NeedsServerDirective } from '../../../offline/needs-server.directive';
   imports: [
     RouterLink,
     IconComponent,
+    PillDirective,
     TextSizeControlComponent,
     BrightnessControlComponent,
     ViewControlsComponent,

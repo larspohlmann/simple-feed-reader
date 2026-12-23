@@ -14,6 +14,7 @@ import {
 } from './support/first-line';
 import { anEntryComment, aStory, aStoryArticle } from '../src/testing/entry-testing';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
+import { MENU_FINE, openAccountMenu } from './support/menu-rows';
 import { boxOf, rightEdge } from './support/geometry';
 import {
   ONE_ENTRY,
@@ -24,7 +25,7 @@ import {
   stubTrending,
   TAGS,
 } from './support/icon-rows';
-import { entryWire, stubEntryStates } from './support/reader';
+import { entryWire, savedSearchesJson, savedSearchWire, stubEntryStates } from './support/reader';
 
 /** #2877: pills of one size match on screen, whatever they say and whichever component holds them. */
 const SETUP: Setup = { theme: 'graphite', step: 100 };
@@ -243,6 +244,63 @@ test('entry pills, Also in and sharers share one height', async ({ openSurface }
   );
 });
 
+const SEARCHES: Surface = {
+  viewport: DESKTOP,
+  stub: async (page) => {
+    await stubMagazine(page, ONE_ENTRY);
+    await page.route(
+      (url) => url.pathname === '/api/saved-searches',
+      (route) =>
+        route.fulfill({
+          json: savedSearchesJson(
+            savedSearchWire({ id: 1, term: 'harbour', wholeWord: true, slug: '1-harbour' }),
+            savedSearchWire({ id: 2, term: 'tidal barrier', phrase: true, slug: '2-barrier' }),
+          ),
+        }),
+    );
+  },
+  path: '/?view=all',
+};
+
+const VIDEO_TRACK = {
+  url: 'https://www.youtube.com/watch?v=fixture0001',
+  title: 'A video',
+  entry: {
+    id: 1,
+    title: 'A video',
+    excerpt: 'An excerpt.',
+    feedTitle: 'Fixture feed',
+    publishedAt: '2026-11-01T00:00:00+00:00',
+  },
+  faviconUrl: null,
+  imageUrl: null,
+  durationInSeconds: 600,
+  chapters: [
+    { startSeconds: 0, title: 'Opening' },
+    { startSeconds: 30, title: 'Main' },
+  ],
+};
+
+const player = (viewport: Surface['viewport']): Surface => ({
+  viewport,
+  storage: {
+    'sfr.audio': JSON.stringify({ tracks: [VIDEO_TRACK], index: 0, position: 0 }),
+  },
+  stub: async (page) => {
+    await page.route(
+      (url) => url.hostname !== 'localhost',
+      (route) => route.abort(),
+    );
+    await stubMagazine(page, ONE_ENTRY);
+  },
+  path: '/?subscription=1',
+});
+
+async function openPlayer(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Open player', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('.art-box')).toBeVisible();
+}
+
 interface BadgeCase {
   name: string;
   surface: Surface;
@@ -341,6 +399,31 @@ const BADGE_CASES: BadgeCase[] = [
       line: 'app-list-header .title-row',
     },
   ]),
+  {
+    name: "the account menu's unseen count",
+    surface: MENU_FINE,
+    open: async (page) => {
+      await openAccountMenu(page);
+    },
+    badge: '.account .menu .unseen-count',
+    line: '.account .menu a.item',
+  },
+  ...['whole-word', 'phrase'].map((mode) => ({
+    name: `the sidebar's ${mode} marker`,
+    surface: SEARCHES,
+    open: async (page: Page) => {
+      await page.locator('app-sidebar-saved-searches .chevzone').click();
+    },
+    badge: `app-sidebar-saved-searches .${mode}-badge`,
+    line: `.savedsearch-item:has(.${mode}-badge)`,
+  })),
+  {
+    name: 'the chapter count',
+    surface: player(PHONE),
+    open: openPlayer,
+    badge: '[role=dialog] .chapters-heading .count',
+    line: '[role=dialog] .chapters-heading',
+  },
 ];
 
 for (const { name, surface, open, badge, line } of BADGE_CASES) {
@@ -431,3 +514,72 @@ test('a sharer keeps its enlarged touch area', async ({ openSurface }) => {
   });
   expect(hitsPill, '5px above the pill').toBe(true);
 });
+
+test('Update available is a compact pill', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, {
+    viewport: DESKTOP,
+    stub: async (page) => {
+      await stubMagazine(page, ONE_ENTRY);
+      await page.route('**/api/version**', (route) =>
+        route.fulfill({
+          json: {
+            version: 'v1.0.0',
+            commit: 'abc',
+            builtAt: '2026-11-01T00:00:00Z',
+            updateAvailable: true,
+            latest: { version: 'v9.9.9', notesUrl: 'https://releases.invalid/' },
+          },
+        }),
+      );
+    },
+    path: '/?view=all',
+  });
+  const update = page.locator('app-sidebar-foot .update-badge');
+  await expect(update).toBeVisible();
+  await settle(page, SETUP.theme);
+
+  expectSame((await boxOf(update)).height, COMPACT_HEIGHT, 'update pill height');
+  await expect(update).toHaveCSS('color', await resolveColour(update, 'var(--accent)'));
+});
+
+/** How far off the pill's middle its icon sits, sideways and up or down. */
+async function iconOffCentre(pill: Locator): Promise<{ sideways: number; upright: number }> {
+  const [box, icon] = await Promise.all([boxOf(pill), boxOf(pill.locator('app-icon'))]);
+  return {
+    sideways: icon.x + icon.width / 2 - (box.x + box.width / 2),
+    upright: icon.y + icon.height / 2 - (box.y + box.height / 2),
+  };
+}
+
+for (const { name, viewport, labelled } of [
+  { name: 'with its label', viewport: DESKTOP, labelled: true },
+  { name: 'without its label', viewport: NARROW_PHONE, labelled: false },
+]) {
+  test(`the video buttons are chips, Wider ${name}`, async ({ openSurface }) => {
+    const page = await openSurface(SETUP, player(viewport));
+    await openPlayer(page);
+    const dialog = page.getByRole('dialog');
+    const show = dialog.locator('.show-video');
+    await expect(show).toBeVisible();
+    await settle(page, SETUP.theme);
+    expectSame((await boxOf(show)).height, CHIP_HEIGHT, 'Show video height');
+    await expect(show).toHaveCSS(
+      'background-color',
+      await resolveColour(show, 'var(--media-scrim)'),
+    );
+    await expect(show).toHaveCSS('color', await resolveColour(show, 'var(--on-media-scrim)'));
+
+    await show.click();
+    const wider = dialog.locator('.cinema-toggle');
+    await expect(wider).toBeVisible();
+    await settle(page, SETUP.theme);
+    await expect(wider.locator('.cinema-label')).toBeVisible({ visible: labelled });
+    expectSame((await boxOf(dialog.locator('.hide-video'))).height, CHIP_HEIGHT, 'Hide video');
+    expectSame((await boxOf(wider)).height, CHIP_HEIGHT, 'Wider height');
+    if (!labelled) {
+      const off = await iconOffCentre(wider);
+      expect(Math.abs(off.sideways), 'icon off centre sideways').toBeLessThanOrEqual(0.1);
+      expect(Math.abs(off.upright), 'icon off centre upright').toBeLessThanOrEqual(0.5);
+    }
+  });
+}
