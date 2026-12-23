@@ -108,6 +108,34 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
     }
 
     /**
+     * What countMembers() counts, for several stories at once.
+     *
+     * @param list<int> $storyIds
+     *
+     * @return array<int, int> by story id; a story with no visible member has no key
+     */
+    public function countMembersByStory(int $userId, array $storyIds): array
+    {
+        if ($storyIds === []) {
+            return [];
+        }
+
+        $qb = $this->projection->subscribedEntriesQueryBuilder($userId)
+            ->select('IDENTITY(followed.story) AS storyId', 'COUNT(e.id) AS memberCount')
+            ->groupBy('followed.story');
+        $this->restrictToMembersByStory($qb, $userId, $storyIds);
+
+        /** @var list<array{storyId: int|string, memberCount: int|string}> $rows */
+        $rows = $qb->getQuery()->getArrayResult();
+        $countsByStory = [];
+        foreach ($rows as $row) {
+            $countsByStory[(int) $row['storyId']] = (int) $row['memberCount'];
+        }
+
+        return $countsByStory;
+    }
+
+    /**
      * The unread ones among the members countMembers() counts, for several stories at once.
      *
      * @param list<int> $storyIds
@@ -122,19 +150,8 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
 
         $qb = $this->projection->unreadEntriesQueryBuilder($userId)
             ->select('IDENTITY(followed.story) AS storyId', 'e.id AS entryId', 'followed.joinedAt AS joinedAt')
-            ->join(TrendingStoryEntry::class, 'followed', 'ON', 'followed.entry = e')
-            ->andWhere('followed.story IN (:stories)')
-            ->setParameter('stories', $storyIds, ArrayParameterType::INTEGER)
             ->orderBy('e.id');
-        ThreadRootDql::restrict($qb, EntryAliases::primary());
-        MutedEntryDql::restrict($qb, EntryAliases::primary());
-        $this->collapse->apply(
-            $qb,
-            CollapseScope::fromScope(static function (QueryBuilder $copies, EntryAliases $aliases): void {
-                self::restrictToStory($copies, $aliases, 'followed.story');
-            }),
-            $userId,
-        );
+        $this->restrictToMembersByStory($qb, $userId, $storyIds);
 
         /** @var list<array{storyId: int|string, entryId: int|string, joinedAt: \DateTimeImmutable}> $rows */
         $rows = $qb->getQuery()->getArrayResult();
@@ -277,6 +294,27 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         }
 
         return $keys;
+    }
+
+    /**
+     * One row per story and member, the story as `followed.story`; a copy is hidden only inside its own story.
+     *
+     * @param non-empty-list<int> $storyIds
+     */
+    private function restrictToMembersByStory(QueryBuilder $qb, int $userId, array $storyIds): void
+    {
+        $qb->join(TrendingStoryEntry::class, 'followed', 'ON', 'followed.entry = e')
+            ->andWhere('followed.story IN (:stories)')
+            ->setParameter('stories', $storyIds, ArrayParameterType::INTEGER);
+        ThreadRootDql::restrict($qb, EntryAliases::primary());
+        MutedEntryDql::restrict($qb, EntryAliases::primary());
+        $this->collapse->apply(
+            $qb,
+            CollapseScope::fromScope(static function (QueryBuilder $copies, EntryAliases $aliases): void {
+                self::restrictToStory($copies, $aliases, 'followed.story');
+            }),
+            $userId,
+        );
     }
 
     private function restrictToRootMembers(QueryBuilder $qb): void

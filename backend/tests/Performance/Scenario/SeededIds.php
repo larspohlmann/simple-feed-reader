@@ -92,6 +92,28 @@ final readonly class SeededIds
         );
     }
 
+    /** @return list<int> members of the user's stories, the largest stories first */
+    public function findBusiestStoryEntryIds(int $userId, int $count): array
+    {
+        $ids = $this->requireIds(
+            'SELECT member.entry_id FROM trending_story_entry member'
+            . ' JOIN trending_story story ON story.id = member.story_id'
+            . ' JOIN (SELECT story_id, COUNT(*) AS member_count FROM trending_story_entry GROUP BY story_id) size'
+            . ' ON size.story_id = member.story_id'
+            . ' WHERE story.user_id = :userId'
+            . ' GROUP BY member.entry_id ORDER BY MAX(size.member_count) DESC, member.entry_id LIMIT ' . $count,
+            ['userId' => $userId],
+            'trending story member',
+        );
+        if (count($ids) < $count) {
+            throw new \LogicException(
+                'The dataset holds fewer than ' . $count . ' story members for user ' . $userId . '.',
+            );
+        }
+
+        return $ids;
+    }
+
     public function findBusiestStoryLinkUrl(int $userId): string
     {
         $url = $this->connection->fetchOne(
