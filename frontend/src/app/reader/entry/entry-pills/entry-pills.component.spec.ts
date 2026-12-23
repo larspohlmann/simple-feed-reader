@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { EntryPillsComponent } from './entry-pills.component';
@@ -7,15 +8,22 @@ import { SubscriptionRows } from '../../state/subscription-rows';
 import { makeSubscription } from '../../testing/subscription.factory';
 import { EntryStoryDto, SavedSearchMembershipDto, SubscriptionTagDto } from '../../models';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
-import { Signal, signal } from '@angular/core';
+import { Component, Signal, signal } from '@angular/core';
 import { LabelsStore } from '../../labels/labels.store';
 import { anEntry } from '../../../../testing/entry-testing';
 import { LabelMenu } from '../../labels/label-menu.service';
 import { ListContext } from '../../state/list-context';
 import { Selection } from '../../query/query';
+import { readerMatcher } from '../../query/reader-matcher';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
 import { provideEntryActionsContext } from '../../../../testing/entry-actions-testing';
 import { EntryDto } from '../../models';
+
+@Component({
+  imports: [EntryPillsComponent],
+  template: '<app-entry-pills [story]="{ id: 7, entryCount: 12 }" />',
+})
+class ReaderStubComponent {}
 
 const tag = (id: number, name: string): SubscriptionTagDto => ({
   id,
@@ -220,6 +228,39 @@ describe('EntryPillsComponent', () => {
       TestBed.tick();
 
       expect(pill.getAttribute('href')).toBe('/trending/stories/7?tag=56');
+    });
+
+    describe('on a reader route', () => {
+      async function openReaderAt(url: string): Promise<RouterTestingHarness> {
+        TestBed.configureTestingModule({
+          imports: [provideTranslocoTesting()],
+          providers: [
+            provideRouter([{ matcher: readerMatcher, component: ReaderStubComponent }]),
+            ...provideEntryActionsContext(),
+          ],
+        });
+        return RouterTestingHarness.create(url);
+      }
+
+      const storyHref = (harness: RouterTestingHarness) =>
+        harness.routeNativeElement?.querySelector('a.pill.story')?.getAttribute('href');
+
+      it.each([
+        ['/?tag=56', '/trending/stories/7?tag=56'],
+        ['/searches/saved/5-climate', '/trending/stories/7?savedSearch=5-climate'],
+        ['/searches/saved/all?entry=9', '/trending/stories/7?savedSearch=all'],
+        ['/trending/stories/3?savedSearch=5-climate', '/trending/stories/7?savedSearch=5-climate'],
+      ])('links from %s to %s', async (url, href) => {
+        expect(storyHref(await openReaderAt(url))).toBe(href);
+      });
+
+      it('follows the reader to another saved search', async () => {
+        const harness = await openReaderAt('/searches/saved/5-climate');
+
+        await harness.navigateByUrl('/searches/saved/6-ports');
+
+        expect(storyHref(harness)).toBe('/trending/stories/7?savedSearch=6-ports');
+      });
     });
 
     it('stands after the saved searches and before the labels', () => {

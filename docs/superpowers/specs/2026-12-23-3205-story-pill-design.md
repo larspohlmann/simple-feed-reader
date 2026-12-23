@@ -27,7 +27,9 @@ of its coverage in one click. (The why is my reading of the request, put to Lars
 
 - **Look:** the compact pill of tags and saved searches, with the Trending icon, after the saved searches and before
   the labels.
-- **Click:** opens the story's page over the list, as a Trending card's title does.
+- **Click:** opens the story's page over the list, as a Trending card's title does. A saved search is named by its
+  path, which the story's path replaces, so the story's URL names it as `?savedSearch=<slug>` (or `all`), and closing
+  the story goes back to that saved search.
 - **Number:** the total on the story's page (`memberCount`): read and unread, this entry included, duplicates counted
   once, muted entries and unsubscribed feeds left out.
 - **Where:** the list layout and both magazines, wherever an entry has its pill line. Entries grouped under one source

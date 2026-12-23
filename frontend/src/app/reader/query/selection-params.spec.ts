@@ -216,6 +216,7 @@ describe('selectionQueryParams', () => {
         'window',
         'fromEntry',
         'fromLink',
+        'savedSearch',
       ].sort(),
     );
   });
@@ -234,6 +235,7 @@ describe('selectionQueryParams', () => {
       label: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
   it('keeps only the params the caller set, nulling the rest', () => {
@@ -251,6 +253,7 @@ describe('selectionQueryParams', () => {
       label: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
     expect(selectionQueryParams({ subscription: 7 })).toEqual({
       view: null,
@@ -266,6 +269,7 @@ describe('selectionQueryParams', () => {
       label: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
     expect(selectionQueryParams({ view: 'favorites' })).toEqual({
       view: 'favorites',
@@ -281,12 +285,14 @@ describe('selectionQueryParams', () => {
       label: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
   it('drops the way back to an article when another list is picked', () => {
     expect(selectionQueryParams({ view: 'all' })).toMatchObject({
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
   it('clears q along with everything else when nothing is set', () => {
@@ -304,6 +310,7 @@ describe('selectionQueryParams', () => {
       label: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
   // The results are cached so that a [queryParams] binding — one per sidebar
@@ -347,6 +354,7 @@ describe('selectionQueryParams', () => {
         label: null,
         fromEntry: null,
         fromLink: null,
+        savedSearch: null,
       });
     });
   });
@@ -366,6 +374,7 @@ describe('selectionQueryParams', () => {
       label: null,
       fromEntry: null,
       fromLink: null,
+      savedSearch: null,
     });
   });
 });

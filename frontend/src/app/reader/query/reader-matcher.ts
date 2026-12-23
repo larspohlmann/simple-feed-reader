@@ -28,17 +28,19 @@ export function selectionFromRoute(
   const story = pathParams.get('story');
   if (story !== null) return storyFromRoute(story, queryParams, context);
   const savedSearch = pathParams.get('savedSearch');
-  if (savedSearch === null) {
-    return selectionFromParams(queryParams, context);
-  }
+  return savedSearch === null
+    ? selectionFromParams(queryParams, context)
+    : savedSearchFromSlug(savedSearch, queryParams);
+}
 
+function savedSearchFromSlug(slug: string, queryParams: ParamMap): ParsedRoute {
   // The entry overlay composes on top of a saved-search path, so a merged
   // `?entry=` must still open the article rather than being dropped here.
   const entryId = entryIdFromParam(queryParams.get('entry'));
-  const id = entryIdFromParam(savedSearch);
+  const id = entryIdFromParam(slug);
   // A slug with no leading id (hand-edited URL) has no single search to open,
   // so fall back to the combined view rather than fetching the plain list.
-  if (savedSearch === 'all' || id === null) {
+  if (slug === 'all' || id === null) {
     return {
       selection: { kind: 'saved-searches', unread: false },
       entryId,
@@ -54,8 +56,13 @@ export function selectionFromRoute(
   };
 }
 
-/** A story's list lies over the list the query names, as an article does (#2329); a path naming no story opens
- *  that list alone. */
+/** A story's list lies over the list the query names, as an article does (#2329), a saved search included (#3205); a
+ *  path naming no story opens that list alone. */
 function storyFromRoute(story: string, queryParams: ParamMap, context: ViewContext): ParsedRoute {
-  return { ...selectionFromParams(queryParams, context), storyId: entryIdFromParam(story) };
+  const savedSearch = queryParams.get('savedSearch');
+  const beneath =
+    savedSearch === null
+      ? selectionFromParams(queryParams, context)
+      : savedSearchFromSlug(savedSearch, queryParams);
+  return { ...beneath, storyId: entryIdFromParam(story) };
 }

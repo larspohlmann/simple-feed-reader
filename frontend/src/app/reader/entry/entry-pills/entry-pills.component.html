@@ -46,7 +46,7 @@
     appPill="compact"
     class="pill story"
     [routerLink]="storyListLink(story.id)"
-    [queryParams]="storyListQueryParams"
+    [queryParams]="storyListQueryParams()"
     queryParamsHandling="merge"
     (click)="$event.stopPropagation()"
   >

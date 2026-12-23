@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
@@ -22,7 +23,7 @@ import { selectionQueryParams } from '../../query/selection-params';
 import { networkOf } from '../../state/social-sections';
 import { injectSelectionOnScreen } from '../../shell/list-cover';
 import { SubscriptionRows } from '../../state/subscription-rows';
-import { STORY_ICON, STORY_LIST_QUERY_PARAMS, storyListLink } from '../../trending/story';
+import { STORY_ICON, buildStoryListQueryParams, storyListLink } from '../../trending/story';
 
 const LABELS_SHOWN = 3;
 
@@ -48,7 +49,6 @@ export class EntryPillsComponent {
   protected readonly selectionQueryParams = selectionQueryParams;
   protected readonly storyIcon = STORY_ICON;
   protected readonly storyListLink = storyListLink;
-  protected readonly storyListQueryParams = STORY_LIST_QUERY_PARAMS;
 
   readonly tags = input<SubscriptionTagDto[]>([]);
   readonly savedSearches = input<SavedSearchMembershipDto[]>([]);
@@ -61,6 +61,11 @@ export class EntryPillsComponent {
   protected readonly labelMenu = inject(LabelMenu);
   protected readonly actions = inject(EntryActionHandler);
   private readonly selection = injectSelectionOnScreen();
+
+  private readonly pathParameters = toSignal(inject(ActivatedRoute).paramMap);
+  protected readonly storyListQueryParams = computed(() =>
+    buildStoryListQueryParams(this.pathParameters()?.get('savedSearch') ?? null),
+  );
 
   private readonly rows = inject(SubscriptionRows);
   private readonly labels = inject(LabelsStore);

@@ -12,10 +12,10 @@ import {
 } from '../../core/social-network';
 import { Selection, SelectionOf } from './query';
 
-/** Every query parameter that names which list is on screen, or the way back to the article a
- *  search started from (`fromEntry`/`fromLink`). A navigation that changes the list must clear
- *  all of them — `selectionFromParams` gives `q` priority, so a leftover `q` the caller forgot
- *  to null strands the user (#408). */
+/** Every query parameter that names which list is on screen, the saved search beneath a story (`savedSearch`: its
+ *  path's slug, or `all`), or the way back to the article a search started from (`fromEntry`/`fromLink`). A
+ *  navigation that changes the list must clear all of them — `selectionFromParams` gives `q` priority, so a
+ *  leftover `q` the caller forgot to null strands the user (#408). */
 const SELECTION_PARAM_NAMES = [
   'view',
   'tag',
@@ -30,6 +30,7 @@ const SELECTION_PARAM_NAMES = [
   'label',
   'fromEntry',
   'fromLink',
+  'savedSearch',
 ] as const;
 
 type SelectionParamName = (typeof SELECTION_PARAM_NAMES)[number];

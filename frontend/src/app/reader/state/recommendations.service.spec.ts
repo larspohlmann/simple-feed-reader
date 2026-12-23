@@ -142,6 +142,7 @@ describe('RecommendationsService', () => {
         label: null,
         fromEntry: null,
         fromLink: null,
+        savedSearch: null,
       },
     });
   });

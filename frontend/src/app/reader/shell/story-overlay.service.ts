@@ -1,16 +1,15 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, NavigationExtras, Router } from '@angular/router';
+import { NavigationBehaviorOptions, NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { ListPreferences } from '../list/list-preferences.service';
+import { injectQueryParameters } from '../query/inject-query-parameters';
 import { SelectionOf, sameSelection, trendingStorySelection } from '../query/query';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { TrendingCountStore } from '../trending/trending-count.store';
 import { parseRootStory } from '../trending/story';
 import { ReaderRouteState } from './reader-route-state.service';
-
-const ONTO_THE_LIST: NavigationExtras = { queryParamsHandling: 'preserve' };
 
 /** A Trending story's list open over the list the reader was on, as an article is (#2329). The list underneath
  *  keeps its rows and its place; closing drops the story's path and keeps that list's URL. */
@@ -21,6 +20,7 @@ export class StoryOverlay {
   private readonly trendingCount = inject(TrendingCountStore);
   private readonly listPreferences = inject(ListPreferences);
   private readonly location = inject(Location);
+  private readonly queryParameters = injectQueryParameters();
 
   readonly storyId = inject(ReaderRouteState).storyId;
   readonly open = computed(() => this.storyId() !== null);
@@ -47,14 +47,27 @@ export class StoryOverlay {
   }
 
   close(): void {
-    void this.router.navigate(['/'], ONTO_THE_LIST);
+    this.returnToListBeneath();
   }
 
   /** The story is gone from the server: the list beneath takes its place, and the sidebar drops it. */
   leaveStoryThatIsGone(): void {
     this.followedStories.load();
     this.trendingCount.load();
-    void this.router.navigate(['/'], { ...ONTO_THE_LIST, replaceUrl: true });
+    this.returnToListBeneath({ replaceUrl: true });
+  }
+
+  private returnToListBeneath(history: NavigationBehaviorOptions = {}): void {
+    const savedSearch = this.queryParameters().get('savedSearch');
+    if (savedSearch === null) {
+      void this.router.navigate(['/'], { ...history, queryParamsHandling: 'preserve' });
+      return;
+    }
+    void this.router.navigate(['/searches/saved', savedSearch], {
+      ...history,
+      queryParams: { savedSearch: null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** Opening or closing one of the root story's articles navigates without the sidebar's mark. */

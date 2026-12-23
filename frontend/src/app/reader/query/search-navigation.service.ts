@@ -66,6 +66,10 @@ export class SearchNavigation {
   }
 
   private navigate(queryParams: Params, extras: NavigationExtras = {}): void {
-    void this.router.navigate(['/'], { ...extras, queryParams, queryParamsHandling: 'merge' });
+    void this.router.navigate(['/'], {
+      ...extras,
+      queryParams: { ...queryParams, savedSearch: null },
+      queryParamsHandling: 'merge',
+    });
   }
 }
