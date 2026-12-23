@@ -99,15 +99,13 @@ describe('TrendingHideAction (#2017)', () => {
     const hideThenUndo = (): void => {
       action.run(story);
       hideRequestSent();
-      offer()!.undo!();
+      offer()!.undo();
     };
 
-    it('stands an offer in for the card, usable once the hide is saved, until its time is up', () => {
+    it('stands an offer in for the card at once, until its time is up', () => {
       action.run(story);
-      expect(offer()).toEqual({ undo: null, expired: false });
-
+      expect(offer()?.expired).toBe(false);
       hideRequestSent();
-      expect(offer()?.undo).toEqual(expect.any(Function));
 
       jest.advanceTimersByTime(UNDO_OFFER_MS);
       expect(offer()?.expired).toBe(true);
@@ -124,6 +122,39 @@ describe('TrendingHideAction (#2017)', () => {
       expect(request.request.method).toBe('DELETE');
       request.flush(null, noContent);
       expect(badge.load).toHaveBeenCalledTimes(2);
+    });
+
+    it('undone before the hide is saved, shows the card at once and asks the server after the hide', () => {
+      action.run(story);
+      offer()!.undo();
+      expect(leaves()).toBe(false);
+      expect(offer()).toBeUndefined();
+      ctrl.expectNone('https://api.test/api/trending/hidden/4');
+
+      hideRequestSent();
+      undoRequest().flush(null, noContent);
+      expect(leaves()).toBe(false);
+      expect(badge.load).toHaveBeenCalledTimes(1);
+    });
+
+    it('undone before the hide fails, keeps the card and sends no undo', () => {
+      action.run(story);
+      offer()!.undo();
+      hideRequest().flush(problem, failed);
+
+      expect(leaves()).toBe(false);
+      ctrl.expectNone('https://api.test/api/trending/hidden/4');
+    });
+
+    it('a hide tried again after an early undo stays hidden', () => {
+      action.run(story);
+      offer()!.undo();
+      hideRequest().flush(problem, failed);
+
+      entries.retry();
+      hideRequestSent();
+      expect(leaves()).toBe(true);
+      ctrl.expectNone('https://api.test/api/trending/hidden/4');
     });
 
     it('takes the card away again when the undo fails, and undoes on retry', () => {

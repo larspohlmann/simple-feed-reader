@@ -252,14 +252,14 @@ app-story-title {
    wrapper, not the slot, so leaving can zero it (#723). */
 .rows.magazine.airy
   > .magazine-slot:not(.leaving)
-  ~ .magazine-slot:not(app-list-divider + *, app-run-header + *) {
+  ~ .magazine-slot:not(app-list-divider + *, app-run-header + *, :where(.placeholder-slot)) {
   > .row-slot-inner {
     border-top: 1px solid var(--airy-rule);
     padding-top: var(--magazine-gap);
   }
 
-  /* A story, or the placeholder of a hidden one (#3192), replaces the divider, under a page-coloured band across the sheet (#3082, #3091). */
-  &:has(app-story-title, app-hidden-story-placeholder) > .row-slot-inner {
+  /* A story's ornament replaces the divider, under a page-coloured band across the sheet (#3082, #3091). */
+  &:has(app-story-title) > .row-slot-inner {
     /* The sheet is a centred background, snapped apart from box edges on a half pixel: 1px past it, so no sliver shows. Cramped, the sheet fills the list and there is no overhang. */
     --band-reach: calc(
       var(--airy-gutter) + clamp(0rem, (100% - var(--magazine-measure)) * 1000 + 1px, 1px)
@@ -288,10 +288,45 @@ app-story-title {
    the rule returns in the layout the glide covers. */
 .rows.magazine.airy
   > .magazine-slot:not(.collapsed):has(app-entry-backdrop)
-  + .magazine-slot:not(:has(app-story-title, app-hidden-story-placeholder))
+  + .magazine-slot:not(:has(app-story-title), :where(.placeholder-slot))
   > .row-slot-inner {
   border-top: 0;
   padding-top: 0;
+}
+
+/* A hidden story's placeholder lies on the page-coloured band between two stories (#3192): it makes the band
+   itself, and what follows joins it without a gap or a band of its own. */
+.rows.magazine.airy > .magazine-slot.placeholder-slot:not(.collapsed) {
+  > .row-slot-inner {
+    --band-reach: calc(
+      var(--airy-gutter) + clamp(0rem, (100% - var(--magazine-measure)) * 1000 + 1px, 1px)
+    );
+
+    margin-inline: calc(-1 * var(--band-reach));
+    padding: var(--space-3) var(--band-reach);
+    background: var(--surface-0);
+  }
+
+  + .magazine-slot:not(.collapsed),
+  + .magazine-slot.collapsed + .magazine-slot:not(.collapsed) {
+    margin-top: calc(-1 * var(--magazine-gap));
+
+    > .row-slot-inner {
+      margin-top: 0;
+      border-top-width: 0;
+    }
+
+    &.placeholder-slot > .row-slot-inner {
+      padding-top: 0;
+    }
+  }
+}
+
+.rows.magazine.airy
+  > .magazine-slot:not(.leaving)
+  ~ .magazine-slot.placeholder-slot:not(.collapsed)
+  > .row-slot-inner {
+  margin-top: var(--magazine-gap);
 }
 
 /* The outlet's own wrapper. Outside a magazine layout it is a plain block and

@@ -24,11 +24,4 @@ describe('HiddenStoryPlaceholderComponent (#3192)', () => {
     button.click();
     expect(undo).toHaveBeenCalledTimes(1);
   });
-
-  it('offers no undo before the hide is saved', () => {
-    const element = mount({ undo: null, expired: false });
-
-    expect(element.querySelector('button')!.disabled).toBe(true);
-    expect(element.querySelector('app-button')!.classList).toContain('waiting');
-  });
 });

@@ -3,13 +3,7 @@
     <app-icon name="visibility_off" size="sm" />
     <span role="status">{{ 'reader.storyHidden' | transloco }}</span>
   </span>
-  <app-button
-    size="sm"
-    variant="ghost"
-    [class.waiting]="!offer().undo"
-    [disabled]="!offer().undo"
-    (click)="offer().undo?.()"
-  >
+  <app-button size="sm" variant="ghost" (click)="offer().undo()">
     {{ 'reader.undoHideStory' | transloco }}
   </app-button>
 </div>

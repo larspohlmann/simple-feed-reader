@@ -20,15 +20,25 @@ export class TrendingHideAction {
     else this.hide(story, { onSaved: () => this.trendingCount.load() });
   }
 
+  /** An undo asked for before the hide is saved shows the card at once and is sent once it is, so the server never
+   *  gets them the other way round. */
   private hideCard(story: StoryRef, cardId: number): void {
+    let saved = false;
+    let undoRequested = false;
     this.hide(story, {
       onStarted: () => {
+        undoRequested = false;
         this.list.markLeaving(cardId);
-        this.list.undoOffers.open(cardId);
+        this.list.undoOffers.open(cardId, () => {
+          if (saved) return this.undo(story, cardId);
+          undoRequested = true;
+          this.list.stayInList(cardId);
+        });
       },
       onSaved: () => {
-        this.trendingCount.load();
-        this.list.undoOffers.arm(cardId, () => this.undo(story, cardId));
+        saved = true;
+        if (undoRequested) this.undo(story, cardId);
+        else this.trendingCount.load();
       },
       onFailed: () => this.list.stayInList(cardId),
     });

@@ -1922,7 +1922,7 @@ describe('EntryListComponent', () => {
         layout,
         items: ids.map((id) => entry(id)),
         leavingIds: new Set([1]),
-        undoOffers: new Map([[1, { undo: expired ? null : jest.fn(), expired }]]),
+        undoOffers: new Map([[1, { undo: jest.fn(), expired }]]),
       }).nativeElement as HTMLElement;
     const placeholderSlot = (element: HTMLElement) =>
       element.querySelector('app-hidden-story-placeholder')?.closest('.row-slot') ?? null;

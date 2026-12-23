@@ -419,14 +419,4 @@ export class EntryListComponent {
   protected singleEntry(block: MagazineBlock): EntryDto | null {
     return block.kind === 'group' ? null : block.entry;
   }
-
-  protected undoOfferFor(block: MagazineBlock): UndoOffer | null {
-    const entry = this.singleEntry(block);
-    return entry && (this.undoOffers().get(entry.id) ?? null);
-  }
-
-  protected isBlockLeaving(block: MagazineBlock): boolean {
-    const entry = this.singleEntry(block);
-    return entry !== null && this.leavingIds().has(entry.id);
-  }
 }
