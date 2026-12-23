@@ -49,8 +49,10 @@ import {
   NAVIGATION,
   openDebugLog,
   openFeedList,
+  openProfileLog,
   openRunHistory,
   organise,
+  profileLog,
   retention,
   stubJson,
 } from './support/settings-pills';
@@ -1059,6 +1061,13 @@ for (const { name, stub, pill: selector } of [
   });
 }
 
+async function expectTextInside(pill: Locator): Promise<void> {
+  const box = await boxOf(pill);
+  const text = await visibleTextSpan(pill);
+  expect(text.left, 'text starts inside the pill').toBeGreaterThanOrEqual(box.x);
+  expect(text.right, 'text ends inside the pill').toBeLessThanOrEqual(box.x + box.width);
+}
+
 for (const { language, theme } of [
   { language: 'en', theme: 'graphite' },
   { language: 'en', theme: 'classic' },
@@ -1087,9 +1096,7 @@ for (const { language, theme } of [
       await expectHeightOfAll(verdicts, BADGE_HEIGHT, 'verdict');
       const failed = page.locator('.debug-entry__row', { hasText: 'transport-failed' });
       const pill = await boxOf(failed.locator('.debug-entry__verdict'));
-      const text = await visibleTextSpan(failed.locator('.debug-entry__verdict'));
-      expect(text.left, 'text starts inside the pill').toBeGreaterThanOrEqual(pill.x);
-      expect(text.right, 'text ends inside the pill').toBeLessThanOrEqual(pill.x + pill.width);
+      await expectTextInside(failed.locator('.debug-entry__verdict'));
       expect(pill.x + pill.width, 'pill ends inside the row').toBeLessThanOrEqual(
         await rightEdge(failed),
       );
@@ -1106,6 +1113,32 @@ for (const { language, theme } of [
     });
   }
 }
+
+test('the profile log at 600px keeps its verdict and its call name whole', async ({
+  openSurface,
+}) => {
+  const page = await openSurface(SETUP, profileLog({ width: 600, height: 800 }));
+  await openProfileLog(page);
+  await settle(page, SETUP.theme);
+
+  const row = page.locator('.debug-entry__row', { hasText: 'transport-failed' });
+  const verdict = row.locator('.debug-entry__verdict');
+  const pill = await boxOf(verdict);
+  expectSame(pill.height, BADGE_HEIGHT, 'verdict height');
+  await expectTextInside(verdict);
+  expect(pill.x, 'pill starts after the duration').toBeGreaterThanOrEqual(
+    await rightEdge(row.locator('.debug-entry__dur')),
+  );
+  expect(pill.x + pill.width, 'pill ends before the sizes').toBeLessThanOrEqual(
+    (await boxOf(row.locator('.debug-entry__sizes'))).x,
+  );
+  const call = row.locator('.debug-entry__call');
+  const cut = await call.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(cut, 'cut off the call name').toBeLessThanOrEqual(0);
+  const { height } = await boxOf(call);
+  const line = await boxOf(row.locator('.debug-entry__attempt'));
+  expect(height, 'the call name stays on one line').toBeLessThan(2 * line.height);
+});
 
 test('on a phone the run history shows the icon and hides the word', async ({ openSurface }) => {
   const page = await openSurface(SETUP, aiSection(PHONE));
@@ -1217,15 +1250,15 @@ test('In use stands out from its selected row', async ({ openSurface }) => {
   );
 });
 
-/** The contrast of the pill's text on its fill, painted over each of the theme's surfaces. */
-async function contrastOverSurfaces(pill: Locator): Promise<Record<string, number>> {
-  return pill.evaluate((element) => {
+/** The contrast of the pill's text on its fill, painted over each of `grounds`. */
+async function contrastOver(pill: Locator, grounds: string[]): Promise<number[]> {
+  return pill.evaluate((element, colours) => {
     const context = document.createElement('canvas').getContext('2d', {
       willReadFrequently: true,
     })!;
-    const paint = (colours: string[]): number[] => {
-      for (const colour of colours) {
-        context.fillStyle = colour;
+    const paint = (layers: string[]): number[] => {
+      for (const layer of layers) {
+        context.fillStyle = layer;
         context.fillRect(0, 0, 1, 1);
       }
       return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
@@ -1237,36 +1270,52 @@ async function contrastOverSurfaces(pill: Locator): Promise<Record<string, numbe
       return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
     };
     const { color, backgroundColor } = getComputedStyle(element);
-    const root = getComputedStyle(document.documentElement);
-    return Object.fromEntries(
-      ['--surface-0', '--surface-1', '--surface-2'].map((surface) => {
-        const ground = [root.getPropertyValue(surface).trim(), backgroundColor];
-        const [darker, lighter] = [
-          luminance(paint(ground)),
-          luminance(paint([...ground, color])),
-        ].sort((left, right) => left - right);
-        return [surface, (lighter + 0.05) / (darker + 0.05)];
-      }),
-    );
-  });
+    return colours.map((ground) => {
+      const [darker, lighter] = [
+        luminance(paint([ground, backgroundColor])),
+        luminance(paint([ground, backgroundColor, color])),
+      ].sort((left, right) => left - right);
+      return (lighter + 0.05) / (darker + 0.05);
+    });
+  }, grounds);
 }
+
+const SURFACES = ['--surface-0', '--surface-1', '--surface-2'];
 
 for (const theme of ['graphite', 'classic'] as const) {
   for (const mode of ['light', 'dark']) {
+    const setup: Setup = { theme, step: 100 };
+    const surface: Surface = { ...aiSection(DESKTOP), storage: { 'sfr.theme': mode } };
+
     test(`a filled pill is readable on every surface in ${theme} ${mode}`, async ({
       openSurface,
     }) => {
-      const setup: Setup = { theme, step: 100 };
-      const page = await openSurface(setup, {
-        ...aiSection(DESKTOP),
-        storage: { 'sfr.theme': mode },
-      });
-      const scoring = page.locator('app-ai-model-row .side > .app-pill-filled');
+      const page = await openSurface(setup, surface);
+      const scoring = page.locator('app-ai-model-row .line:not(.is-in-use) .app-pill-filled');
       await expect(scoring).toBeVisible();
       await settle(page, theme);
 
-      for (const [surface, contrast] of Object.entries(await contrastOverSurfaces(scoring))) {
-        expect(contrast, `contrast on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      const grounds = await Promise.all(
+        SURFACES.map((token) => resolveColour(scoring, `var(${token})`)),
+      );
+      for (const [index, contrast] of (await contrastOver(scoring, grounds)).entries()) {
+        expect(contrast, `contrast on ${SURFACES[index]}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    test(`the badges are readable on the model row in use in ${theme} ${mode}`, async ({
+      openSurface,
+    }) => {
+      const page = await openSurface(setup, surface);
+      const row = page.locator('app-ai-model-row .line.is-in-use');
+      const badges = row.locator('.app-pill-badge');
+      await expect(badges).toHaveCount(2);
+      await settle(page, theme);
+
+      const ground = await row.evaluate((element) => getComputedStyle(element).backgroundColor);
+      for (const badge of await badges.all()) {
+        const [contrast] = await contrastOver(badge, [ground]);
+        expect(contrast, await badge.innerText()).toBeGreaterThanOrEqual(4.5);
       }
     });
   }

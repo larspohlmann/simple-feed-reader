@@ -76,7 +76,7 @@
     @include debug-log.list;
   }
 
-  /* On a phone the group's 30rem floor overflowed the viewport; release it so
+  /* On a phone the group's floor overflowed the viewport; release it so
      each entry's row can wrap instead. */
   @media (width <= bp.$bp-sm) {
     &__group {

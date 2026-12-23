@@ -279,9 +279,8 @@
   &__tokens-in,
   &__tokens-out,
   &__cost {
-    /* The same guarantee `&__when` and `&__status` carry, for the same
-       reason: a figure that breaks across two lines stops being one figure.
-       `$ 0.02415` wrapping after the currency symbol is what a first pass at
+    /* The same guarantee `&__when` carries, for the same reason: a figure
+       that breaks across two lines stops being one figure. `$ 0.02415` wrapping after the currency symbol is what a first pass at
        #465 shipped when it left this off and trusted the track width alone.
        The floors in the media queries below are the headroom; this is the
        promise. */

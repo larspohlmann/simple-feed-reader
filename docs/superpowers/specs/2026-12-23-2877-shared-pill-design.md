@@ -151,7 +151,7 @@ Heights are today → after, in px, from the stylesheets; the build measures the
 | Navigation counts; update | `settings/settings-nav` | `badge` warning; accent | 13.8 → 18.5 |
 | Failed-mail count | `settings/admin/mail` | `badge` danger | 13.8 → 18.5 |
 | Social account status | `settings/social` | `chip` success, warning | 29.5 → 29.5 |
-| Model badges | `settings/ai/model-row` | `badge` success (`--pill-fill: --surface-1` on the selected row), filled, warning | 19.5 → 18.5 |
+| Model badges | `settings/ai/model-row` | `badge` success, filled, warning; on the selected row every badge takes `--pill-fill: --surface-1`, as the filled tint over `--accent-soft` falls below 4.5:1 in dark | 19.5 → 18.5 |
 | Debug verdict | `settings/debug-log/debug-log-entry` | `badge` filled, success, danger | 16.5 → 18.5 |
 | Run status | `settings/recommendations` (debug log, run history) | `badge` filled, success, danger; the narrow history shows its icon in an element of its own, not in a stripped pill | 16.5 → 18.5 |
 | Directory scope | `settings/feed-directory` | `badge` neutral | 20.5 → 18.5 |

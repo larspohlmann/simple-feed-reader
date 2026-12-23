@@ -1,6 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import { makeTag } from '../../src/app/reader/testing/tag.factory';
 import { aiConfig, usableAiConfig } from '../../src/testing/ai-config-testing';
+import { profileRun, profileState } from '../../src/testing/profile-settings';
 import { recommendationState } from '../../src/testing/recommendation-settings';
 import { stubAiConfigs } from './ai-models';
 import { DESKTOP, Surface } from './first-line';
@@ -56,14 +57,14 @@ const historyRow = (id: number, status: string) => ({
   costNanoCredits: 1_000_000,
 });
 
-/** Three models (in use and scoring, spare, unfinished), a debug log and a run history. */
+/** Three models (two scoring, one of them in use, and an unfinished one), a debug log and a run history. */
 export const aiSection = (viewport: Viewport): Surface => ({
   viewport,
   stub: async (page) => {
     await stubMagazine(page, ONE_ENTRY);
     await stubAiConfigs(page, [
       usableAiConfig({ id: 1, model: 'acme/chat-1', kind: 'scoring', active: true }),
-      usableAiConfig({ id: 2, model: 'acme/rank-2' }),
+      usableAiConfig({ id: 2, model: 'acme/rank-2', kind: 'scoring' }),
       aiConfig({ id: 3, baseUrl: 'https://other.example.test/v1' }),
     ]);
     await stubJson(page, '/api/me/ai/recommendations', recommendationState({ debugEnabled: true }));
@@ -104,6 +105,34 @@ const openDisclosureAround = (inside: string) => async (page: Page) => {
 
 export const openDebugLog = openDisclosureAround('app-recommendation-debug-log');
 export const openRunHistory = openDisclosureAround('app-recommendation-run-history');
+
+/** For You with a profile run whose calls each took a second attempt. */
+export const profileLog = (viewport: Viewport): Surface => ({
+  viewport,
+  stub: async (page) => {
+    await stubMagazine(page, ONE_ENTRY);
+    await stubAiConfigs(page, [usableAiConfig({ id: 3, active: true })]);
+    await stubJson(page, '/api/me/ai/recommendations', recommendationState());
+    await stubJson(page, '/api/me/ai/profile', profileState({ debugEnabled: true }));
+    await stubJson(page, '/api/me/ai/profile/runs/current', profileRun());
+    await stubJson(page, '/api/me/ai/profile/runs/current/log', {
+      entries: ['transport-failed', 'usable'].map((verdict, index) => ({
+        ...debugCall(index + 1, verdict),
+        phase: 'distill',
+        batchNumber: null,
+        attempt: 2,
+      })),
+    });
+  },
+  path: '/settings/for-you',
+});
+
+export async function openProfileLog(page: Page): Promise<void> {
+  const disclosures = page.locator('app-disclosure:has(app-profile-debug-log)');
+  await disclosures.first().locator('summary').first().click();
+  await disclosures.last().locator('summary').first().click();
+  await expect(page.locator('app-profile-debug-log .debug-entry__row').first()).toBeVisible();
+}
 
 const FOLLOWED_FEED = 'https://gamma.fixtures.invalid/feed.xml';
 

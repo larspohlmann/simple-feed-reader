@@ -97,8 +97,8 @@
   font-size: var(--fs-sm);
 }
 
-/* On the accent fill the success fill does not show. */
-.in-use {
+/* On the accent fill the success fill does not show, and the filled tint is too faint to read on. */
+.is-in-use .badge {
   --pill-fill: var(--surface-1);
 }
 

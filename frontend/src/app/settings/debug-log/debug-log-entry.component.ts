@@ -6,9 +6,8 @@ import { DebugLogDetail, DebugLogEntry } from '../settings.models';
 import { debugLogTime } from './debug-log-time';
 import { PillDirective, PillTone } from '../../shared/pill/pill.directive';
 
-function pickVerdictTone(verdict: string): PillTone {
-  if (verdict === 'usable') return 'success';
-  return verdict === 'unusable' || verdict === 'transport-failed' ? 'danger' : 'filled';
+function pickVerdictTone(verdict: NonNullable<DebugLogEntry['verdict']>): PillTone {
+  return verdict === 'usable' ? 'success' : 'danger';
 }
 
 /** One logged provider call: the row, its notes and, once expanded, the request
