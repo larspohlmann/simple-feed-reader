@@ -38,6 +38,7 @@ const only = (...subscriptionIds: number[]): MutedTermFeeds => ({
 describe('MutedTermFeedsDialogComponent', () => {
   let fixture: ComponentFixture<MutedTermFeedsDialogComponent>;
   const close = jest.fn();
+  const ref = { close, disableClose: false };
   const save = jest.fn<Observable<unknown>, [MutedTermFeeds]>();
   const store = {
     subscriptions: signal<SubscriptionDto[]>([]),
@@ -52,7 +53,7 @@ describe('MutedTermFeedsDialogComponent', () => {
       imports: [MutedTermFeedsDialogComponent, provideTranslocoTesting()],
       providers: [
         { provide: SubscriptionsStore, useValue: store },
-        { provide: DialogRef, useValue: { close } },
+        { provide: DialogRef, useValue: ref },
         {
           provide: DIALOG_DATA,
           useValue: { term: 'crypto', kind: 'words', feeds: ALL_FEEDS, save, ...data },
@@ -65,6 +66,7 @@ describe('MutedTermFeedsDialogComponent', () => {
 
   beforeEach(() => {
     close.mockReset();
+    ref.disableClose = false;
     save.mockReset().mockReturnValue(of(undefined));
     store.subscriptions.set([politicoEu, politicoCom, mastodonHome]);
     store.resolved.set(true);
@@ -254,6 +256,25 @@ describe('MutedTermFeedsDialogComponent', () => {
     expect(close).not.toHaveBeenCalled();
     answer.complete();
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot be closed while it saves, and can again once the save failed', () => {
+    const answer = new Subject<void>();
+    save.mockReturnValue(answer);
+    mount({ feeds: only(1) });
+    const cancelButton = (): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>('[data-testid="muted-term-feeds-cancel"] button')!;
+
+    click(saveButton());
+
+    expect(ref.disableClose).toBe(true);
+    expect(cancelButton().disabled).toBe(true);
+
+    answer.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    expect(ref.disableClose).toBe(false);
+    expect(cancelButton().disabled).toBe(false);
   });
 
   it('sends nothing on Cancel', () => {

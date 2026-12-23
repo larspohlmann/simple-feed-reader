@@ -91,6 +91,8 @@ export class MutedTermFeedsDialogComponent {
 
   protected save(): void {
     if (this.saving()) return;
+    const closeWasDisabled = this.ref.disableClose;
+    this.ref.disableClose = true;
     this.saving.set(true);
     this.saveError.set(null);
     const feeds =
@@ -99,6 +101,7 @@ export class MutedTermFeedsDialogComponent {
       complete: () => this.ref.close(),
       error: (error: HttpErrorResponse) => {
         this.saving.set(false);
+        this.ref.disableClose = closeWasDisabled;
         this.saveError.set(problemText(parseProblem(error), this.i18n));
       },
     });

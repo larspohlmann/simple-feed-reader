@@ -53,7 +53,7 @@
     }
   }
 
-  <app-button footer data-testid="muted-term-feeds-cancel" (click)="cancel()">
+  <app-button footer data-testid="muted-term-feeds-cancel" [disabled]="saving()" (click)="cancel()">
     {{ 'settings.tags.cancel' | transloco }}
   </app-button>
   <app-button
