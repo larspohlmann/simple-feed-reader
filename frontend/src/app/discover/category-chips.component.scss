@@ -1,6 +1,4 @@
 @use '../theme/breakpoints' as bp;
-@use '../theme/glass-rim';
-@use '../theme/icon-lead';
 
 /* The host is the sticky element, not .chips: a sticky child of a
    content-height host has no room to travel and scrolls away with it.
@@ -20,10 +18,7 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-
-  /* stylelint-disable-next-line declaration-property-unit-allowed-list --
-     tuned to show ~2.5 chip rows, not a spacing value. */
-  max-height: 104px;
+  max-height: calc(var(--space-2) + 2.5 * var(--control-h) + 2 * var(--space-1));
   overflow-y: auto;
 
   /* Swiping past the last chip must not chain into the panel body, which on a
@@ -38,30 +33,8 @@
   display: none;
 }
 
-button {
-  @include glass-rim.filled(var(--surface-1), var(--border), control);
-  @include icon-lead.box(var(--row-pad-y), '> app-tag-glyph', null, $gap: var(--space-1));
-
-  display: inline-flex;
-  flex: none;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-button.active {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-
-.n {
-  align-self: center;
-  margin-left: var(--space-1);
-  font-weight: 700;
+.count {
+  margin-inline-start: var(--space-1);
 }
 
 @media (width <= bp.$bp-md) {

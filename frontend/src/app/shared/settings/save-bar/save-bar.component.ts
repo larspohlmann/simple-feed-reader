@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ButtonComponent } from '../../button/button.component';
+import { PillDirective } from '../../pill/pill.directive';
 
 /**
  * The shared save/reset affordance for a settings surface: an "unsaved changes"
@@ -19,7 +20,7 @@ import { ButtonComponent } from '../../button/button.component';
  */
 @Component({
   selector: 'app-settings-save-bar',
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, PillDirective],
   templateUrl: './save-bar.component.html',
   styleUrl: './save-bar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

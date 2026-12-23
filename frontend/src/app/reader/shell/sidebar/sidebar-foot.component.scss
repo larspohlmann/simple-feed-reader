@@ -106,17 +106,6 @@
   font-size: var(--fs-sm);
 }
 
-.update-badge {
-  padding: calc(var(--space-0) * 1.5) calc(var(--space-2) + var(--space-0));
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
 .version {
   margin-inline-start: auto;
   color: var(--text-secondary);
@@ -131,11 +120,6 @@
 }
 
 @media (hover: hover) {
-  .update-badge:hover {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
   .version:hover {
     color: var(--text-primary);
   }

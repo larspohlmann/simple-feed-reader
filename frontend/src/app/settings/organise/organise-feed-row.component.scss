@@ -1,6 +1,5 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/glass-rim';
-@use '../../theme/icon-lead';
 
 :host {
   display: block;
@@ -72,27 +71,8 @@
   overflow: hidden;
 }
 
-// A pill's automatic min-width otherwise floors at its full content size, so
-// when the row runs out of room `.pills` shrinks below that floor and the
-// last pill's shape gets clipped mid-way instead of truncating cleanly.
 .pill {
-  @include glass-rim.filled(var(--surface-0), var(--border), control);
-  @include icon-lead.box(0, '> app-tag-glyph', '> .name');
-
-  display: inline-flex;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-normal);
-  white-space: nowrap;
-}
-
-.pill .name {
-  min-width: 0;
-  overflow-x: clip;
-  text-overflow: ellipsis;
+  --pill-fill: var(--surface-0);
 }
 
 .excluded {

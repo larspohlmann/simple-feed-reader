@@ -27,6 +27,7 @@ import {
   OfflineExplanationComponent,
   TAILSCALE_HTTPS_GUIDE,
 } from './offline-explanation.component';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
@@ -56,6 +57,7 @@ export interface ProgressTile {
     SettingsRowComponent,
     SettingsStackComponent,
     ToggleComponent,
+    PillDirective,
     TranslocoPipe,
     WarningBoxComponent,
   ],

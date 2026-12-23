@@ -1,15 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import type { EntryDto } from '../src/app/reader/models';
-import {
-  DESKTOP,
-  expectNear,
-  findLeadSlots,
-  PHONE,
-  settle,
-  Setup,
-  Surface,
-  test,
-} from './support/first-line';
+import { DESKTOP, expectNear, PHONE, settle, Setup, Surface, test } from './support/first-line';
 import {
   COUNTED_ENTRY,
   MAGAZINE,
@@ -22,6 +13,7 @@ import {
   stubSuggestedTags,
   UNLIKABLE_ENTRY,
 } from './support/icon-rows';
+import { findLeadSlots } from './support/lead-slots';
 import { entryWire, stubOneFeedReader } from './support/reader';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { MENU_FINE, openAccountMenu } from './support/menu-rows';

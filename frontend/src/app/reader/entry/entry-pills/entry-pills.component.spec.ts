@@ -82,7 +82,8 @@ describe('EntryPillsComponent', () => {
     fixture.detectChanges();
 
     const pills = (fixture.nativeElement as HTMLElement).querySelectorAll('.pill');
-    expect([...pills].map((pill) => pill.className)).toEqual(['pill short']);
+    expect(pills).toHaveLength(1);
+    expect(pills[0].classList).toContain('short');
   });
 
   it('renders no pill when there are neither tags nor saved searches', () => {

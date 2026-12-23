@@ -157,28 +157,8 @@ app-tag-picker {
   gap: var(--space-1);
 }
 
-.badge {
-  font-size: var(--fs-sm);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
-  color: var(--text-secondary);
-
-  @include glass-rim.ring(var(--border), control);
-}
-
 .badge.format {
-  --rim-base: var(--accent);
-
-  color: var(--accent);
-  font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.03em;
-}
-
-.badge.experimental {
-  background: var(--surface-2);
-  color: var(--text-muted);
-  text-transform: uppercase;
 }
 
 .preview-rows {

@@ -404,6 +404,16 @@ describe('RecommendationRunHistoryMonthComponent', () => {
     expect(word?.textContent?.trim()).toBe('completed');
   });
 
+  it('puts the status icon outside the pill', () => {
+    const element = mount({ runs: [PRICED_RUN] });
+    const list = element.querySelector('.run-history-month__list')!;
+    const word = list.querySelector('.run-history-month__status-word');
+
+    expect(list.querySelector('.run-history-month__status-icon')?.closest('.app-pill')).toBeNull();
+    expect(word?.classList).toContain('app-pill-success');
+    expect(word?.textContent?.trim()).toBe('completed');
+  });
+
   it('hides "show more" when the month has no further page', () => {
     const element = mount({ runs: [PRICED_RUN], nextCursor: null });
 

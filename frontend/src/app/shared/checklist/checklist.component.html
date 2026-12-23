@@ -3,11 +3,13 @@
     @for (chip of list().chips(); track chip.key) {
       <button
         type="button"
+        appPill="compact"
         class="chip"
+        [pressed]="true"
         [attr.aria-label]="removeLabelKey() | transloco: { name: chip.name }"
         (click)="list().toggle(chip.key)"
       >
-        <span class="chip-name">{{ chip.name }}</span>
+        <span class="chip-name pill-label">{{ chip.name }}</span>
         <app-icon name="close" size="xs" />
       </button>
     }

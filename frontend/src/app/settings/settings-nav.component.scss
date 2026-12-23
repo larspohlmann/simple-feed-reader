@@ -21,22 +21,6 @@ a {
   white-space: nowrap;
 }
 
-.badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--bg-warning);
-  color: var(--warning);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-tight);
-  white-space: nowrap;
-}
-
-.badge.update {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .group-head {
   display: flex;
   align-items: center;

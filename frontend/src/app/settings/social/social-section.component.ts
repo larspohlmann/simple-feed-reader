@@ -16,6 +16,7 @@ import { SettingsStackComponent } from '../../shared/settings/stack/settings-sta
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast.service';
 import { SocialNetworkName } from '../../core/social-network';
 import { SocialAccount, SocialAccountsService, SyncChange } from './social-accounts.service';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 interface ReconnectDraft {
   readonly secret: string;
@@ -43,6 +44,7 @@ const EMPTY_RECONNECT_DRAFT: ReconnectDraft = { secret: '', totp: '' };
     SettingsGroupComponent,
     SettingsRowComponent,
     SettingsStackComponent,
+    PillDirective,
     TranslocoPipe,
   ],
   providers: [SocialAccountsService],

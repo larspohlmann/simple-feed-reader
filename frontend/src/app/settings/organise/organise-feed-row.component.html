@@ -24,9 +24,9 @@
 
     <span class="pills">
       @for (t of visibleTags(); track t.id) {
-        <span class="pill">
+        <span appPill="compact" class="pill">
           <app-tag-glyph [name]="t.icon" [color]="t.color" size="xs" />
-          <span class="name">{{ t.name }}</span>
+          <span class="name pill-label">{{ t.name }}</span>
         </span>
       }
     </span>

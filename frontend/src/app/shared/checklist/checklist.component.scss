@@ -1,5 +1,4 @@
 @use '../../theme/filter-field';
-@use '../../theme/glass-rim';
 
 // The host adds no box: the parts lay out as children of whatever wraps the checklist.
 :host {
@@ -15,27 +14,6 @@
   overflow-y: auto;
   padding: var(--space-3) var(--checklist-inset, var(--space-4));
   border-bottom: 1px solid var(--border);
-}
-
-.chip {
-  @include glass-rim.filled(var(--accent-soft), var(--accent), control);
-
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0);
-  max-width: 100%;
-  padding: calc(var(--space-0) / 2) var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .search {

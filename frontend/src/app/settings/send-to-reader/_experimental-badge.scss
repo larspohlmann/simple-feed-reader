@@ -1,7 +1,0 @@
-@use '../../theme/settings-badge';
-
-.badge {
-  line-height: var(--lh-normal);
-
-  @include settings-badge.chip;
-}

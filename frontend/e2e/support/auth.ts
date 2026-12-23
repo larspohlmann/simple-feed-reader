@@ -131,9 +131,14 @@ export const ACCOUNT_PREFERENCES = {
   articleLinkMenu: false,
 };
 
+/** Fields a stubbed `/api/me` answers over the stub profile, the preferences one by one. */
+export type ProfileStub = Partial<Omit<CurrentUser, 'preferences'>> & {
+  preferences?: Partial<CurrentUser['preferences']>;
+};
+
 /** What a stubbed profile changes beyond its preferences, and the promise its answer waits for. */
 export interface AccountProfileStub {
-  profile?: Partial<CurrentUser>;
+  profile?: ProfileStub;
   release?: Promise<void>;
 }
 
@@ -166,7 +171,7 @@ export async function stubAccountProfile(
           mail: { enabled: false },
           emailVerified: true,
           ...profile,
-          preferences: { ...ACCOUNT_PREFERENCES, ...preferences },
+          preferences: { ...ACCOUNT_PREFERENCES, ...profile.preferences, ...preferences },
         },
       });
     },

@@ -135,13 +135,21 @@ describe('DebugLogEntryComponent', () => {
   });
 
   it.each([
-    ['usable', 'debug-entry__verdict--usable'],
-    ['unusable', 'debug-entry__verdict--unusable'],
-    ['transport-failed', 'debug-entry__verdict--transport-failed'],
-  ] as const)('marks a %s verdict with its modifier', (verdict, modifier) => {
+    ['usable', 'app-pill-success'],
+    ['unusable', 'app-pill-danger'],
+    ['transport-failed', 'app-pill-danger'],
+  ] as const)('shows a %s verdict as %s', (verdict, tone) => {
     const pill = element(mount({ ...SETTLED, verdict })).querySelector('.debug-entry__verdict');
 
-    expect(pill!.classList).toContain(modifier);
+    expect(pill!.classList).toContain(tone);
+  });
+
+  it('shows no pill while the call has no verdict', () => {
+    const cell = element(mount({ ...SETTLED, verdict: null })).querySelector(
+      '.debug-entry__verdict',
+    );
+
+    expect(cell!.classList).not.toContain('app-pill');
   });
 
   describe('copy', () => {

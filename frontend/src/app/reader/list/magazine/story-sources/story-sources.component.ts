@@ -16,6 +16,7 @@ import { LanguageService } from '../../../../core/i18n/language.service';
 import { entryRelativeTime } from '../../../format';
 import { FaviconComponent } from '../../../../shared/favicon/favicon.component';
 import { IconComponent } from '../../../../shared/icon/icon.component';
+import { PillDirective } from '../../../../shared/pill/pill.directive';
 import { leadOf, otherArticlesOf } from '../../../state/list-item';
 import { sameMembers } from '../../../state/same-members';
 import { SubscriptionRows } from '../../../state/subscription-rows';
@@ -46,6 +47,7 @@ import { SocialTextComponent } from '../../../social-text/social-text.component'
     TranslocoPipe,
     FaviconComponent,
     IconComponent,
+    PillDirective,
     RenditionsDirective,
     StorySharersComponent,
     OpenInReaderComponent,

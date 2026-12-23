@@ -1,0 +1,7 @@
+// The look of a chosen control whose rim is glass-rim.ring; a glass-rim.filled one takes the fill as --rim-fill.
+@mixin colours {
+  --rim-base: var(--accent);
+
+  background: var(--accent-soft);
+  color: var(--accent);
+}

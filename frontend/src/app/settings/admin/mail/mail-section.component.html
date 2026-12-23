@@ -5,7 +5,7 @@
         <div summary class="health-head">
           <app-icon class="health-head-icon" name="heart_broken" size="sm" />
           <span class="health-head-title">{{ 'settings.mail.health.heading' | transloco }}</span>
-          <span class="health-head-count">{{
+          <span appPill="badge" tone="danger">{{
             (health.failureCount() === 1
               ? 'settings.mail.health.failedCountOne'
               : 'settings.mail.health.failedCountOther'

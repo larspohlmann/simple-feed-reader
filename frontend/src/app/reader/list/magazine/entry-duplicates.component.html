@@ -6,13 +6,15 @@
       @if (item.crossPost) {
         <button
           type="button"
+          appPill="compact"
+          tone="filled"
           class="also-entry"
           [attr.title]="item.feed"
           (click)="openCrossPost(item.copy, $event)"
           (keydown.enter)="$event.stopPropagation()"
           (keydown.space)="$event.stopPropagation()"
         >
-          <span class="feed">{{ item.feed }}</span>
+          <span class="feed pill-label">{{ item.feed }}</span>
           @for (count of item.counts; track count.icon) {
             <span
               class="count"
@@ -26,6 +28,8 @@
       } @else {
         <button
           type="button"
+          appPill="compact"
+          tone="filled"
           class="also-entry"
           [attr.aria-expanded]="displayed()?.id === item.copy.id"
           [attr.aria-controls]="displayed()?.id === item.copy.id ? panelId : null"
@@ -34,7 +38,7 @@
           (keydown.enter)="$event.stopPropagation()"
           (keydown.space)="$event.stopPropagation()"
         >
-          <span class="feed">{{ item.feed }}</span>
+          <span class="feed pill-label">{{ item.feed }}</span>
           <span class="sep">·</span>
           <span class="t">{{ item.when }}</span>
         </button>
@@ -43,6 +47,8 @@
     @if (hiddenCount() > 0) {
       <button
         type="button"
+        appPill="compact"
+        tone="plain"
         class="also-more"
         (click)="showAll($event)"
         (keydown.enter)="$event.stopPropagation()"

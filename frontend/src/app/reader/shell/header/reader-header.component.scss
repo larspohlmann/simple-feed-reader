@@ -55,24 +55,10 @@ header {
 }
 
 .chip {
-  @include glass-rim.filled(var(--surface-2), var(--border), control);
-  @include icon-lead.box(var(--space-1), '> app-tag-glyph', null);
+  --pill-fill: var(--surface-2);
 
   flex: none;
-  display: inline-flex;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  text-decoration: none;
-  white-space: nowrap;
   scroll-snap-align: start;
-}
-
-.chip.active {
-  --rim-base: var(--accent);
-  --rim-fill: var(--accent-soft);
-
-  color: var(--accent);
 }
 
 .left {

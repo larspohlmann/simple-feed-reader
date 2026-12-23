@@ -11,6 +11,7 @@ import { CONFIRMATION_DURATION_MS, ToastService } from '../../shared/toast/toast
 import { buildShareAddress } from '../../reader/share-target/share-address';
 import { buildBookmarkletCode } from './bookmarklet-code';
 import { BookmarkletHrefDirective } from './bookmarklet-href.directive';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 @Component({
   selector: 'app-bookmarklet-instructions',
@@ -21,6 +22,7 @@ import { BookmarkletHrefDirective } from './bookmarklet-href.directive';
     ButtonComponent,
     IconComponent,
     BookmarkletHrefDirective,
+    PillDirective,
     TranslocoPipe,
   ],
   templateUrl: './bookmarklet-instructions.component.html',

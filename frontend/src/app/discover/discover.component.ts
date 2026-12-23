@@ -17,6 +17,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../core/problem';
 import { IconComponent } from '../shared/icon/icon.component';
 import { TagGlyphComponent } from '../shared/tag-glyph/tag-glyph.component';
+import { PillDirective } from '../shared/pill/pill.directive';
 import { OverlayPanelComponent } from '../shared/overlay-panel/overlay-panel.component';
 import { ScrollHosts } from '../shared/scroll-host/scroll-hosts.service';
 import { SpringJump } from '../shared/scroll-host/spring-jump.service';
@@ -43,6 +44,7 @@ const JUMP_SETTLE_MS = 700;
     TagGlyphComponent,
     ButtonComponent,
     OverlayPanelComponent,
+    PillDirective,
     CategoryRailComponent,
     CategoryChipsComponent,
   ],

@@ -74,7 +74,9 @@
 @mixin visually-hidden {
   position: absolute;
   width: 0.0625rem;
+  min-width: 0;
   height: 0.0625rem;
+  min-height: 0;
   padding: 0;
   margin: -0.0625rem;
   overflow: hidden;
@@ -172,10 +174,7 @@
      the narrower tracks below, since those overrides also land on `&__row`
      and so are shared the same way. There is no seventh cell here to
      overflow into an implicit second row -- the provider column has no
-     header of its own (see the file banner). Column chrome that belongs to a
-     value, not its label -- the status pill, the cost's bold weight -- is
-     reset back to plain text; text alignment is left alone so right-aligned
-     figures still sit under a right-aligned header. Padding is the one
+     header of its own (see the file banner). Padding is the one
      property this rule does *not* share with `&__row` automatically (a
      shorthand fully replaces, it does not merge), so the media queries below
      carry their own matching overrides for it, to keep the two edges
@@ -190,13 +189,8 @@
     font-weight: 600;
     text-transform: uppercase;
 
-    .run-history-month__status,
-    .run-history-month__cost {
-      padding: 0;
-      border-radius: 0;
-      background: none;
+    .run-history-month__status {
       color: inherit;
-      font-weight: inherit;
     }
   }
 
@@ -246,41 +240,28 @@
     white-space: nowrap;
   }
 
+  /* The colour is the icon's; the word is a pill and brings its own. */
   &__status {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--surface-1);
+    display: flex;
+    justify-content: center;
     color: var(--text-secondary);
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    text-align: center;
-    text-transform: uppercase;
-
-    /* However tight the track, a status word must never break -- the fixed
-       width alone got `COMPLETED` down to a hairline wrap onto "D" before the
-       track widened; this is the guarantee, the width is only the headroom. */
-    white-space: nowrap;
 
     &--completed {
-      background: var(--bg-success);
       color: var(--success);
     }
 
     &--failed,
     &--cancelled {
-      background: var(--bg-danger);
       color: var(--danger);
     }
   }
 
-  /* Above `bp.$bp-md` the raw word renders (see `&__status`'s comment on the
-     #309 convention) and the icon has nothing to do, so it stays out of the
-     flow until the media query at the end of this file turns it on.
+  /* Above `bp.$bp-md` the raw word renders and the icon has nothing to do,
+     so it stays out of the flow until the media query at the end of this file
+     turns it on.
      Decorative either way -- `<app-icon>` marks its own glyph `aria-hidden`,
      and the word carries the real semantics on both sides of the boundary.
-     Colour is inherited from `&__status`'s own modifier classes, so it never
-     needs one of its own.
-     This rule (and `&__status`'s own pill chrome above) must stay textually
+     This rule must stay textually
      *before* the media queries below, not after: media scoping adds no
      specificity, so an unconditioned rule of equal specificity declared
      later in the file always wins over an earlier `@media`-scoped one, at
@@ -294,10 +275,10 @@
   &__tokens-in,
   &__tokens-out,
   &__cost {
-    /* The same guarantee `&__when` and `&__status` carry, for the same
-       reason: a figure that breaks across two lines stops being one figure.
-       `$ 0.02415` wrapping after the currency symbol is what a first pass at
-       #465 shipped when it left this off and trusted the track width alone.
+    /* The same guarantee `&__when` carries, for the same reason: a figure
+       that breaks across two lines stops being one figure. `$ 0.02415`
+       wrapping after the currency symbol is what a first pass at #465 shipped
+       when it left this off and trusted the track width alone.
        The floors in the media queries below are the headroom; this is the
        promise. */
     white-space: nowrap;
@@ -360,7 +341,7 @@
 
   /* Status becomes an icon here (`&__status-icon`/`&__status-word` below),
      which is what makes the rest of this rule possible: the status track's
-     floor only has to fit the header word "Status", not the pill value, so
+     floor only has to fit the header glyph, not the pill, so
      it can shrink well below the fixed 6rem the word needed above this
      boundary. The two token columns keep their numeric data width but trade
      "TOKENS IN"/"TOKENS OUT" for "IN"/"OUT" in the header (`&__col-short`)
@@ -389,7 +370,7 @@
      tracks, pinned to a width too narrow for their own values, wrapped
      `237099` into `23709`/`9`. No track here can be narrower than the floor
      its own widest realistic value needs: a six-digit token count, the
-     header word "Status" once the pill is gone, `$ 0.31871`.
+     status icon, `$ 0.31871`.
 
      The floors below fit a 390px phone, and with `bp.$bp-sm`'s narrower inset
      a 360px one, which the first version of this rule did not: it sized the
@@ -408,8 +389,9 @@
        header word "TIME") + `tokens-in`/`tokens-out` 2.75rem each (a
        six-digit count) + `cost` 3.25rem (`$ 0.3187`, at the four decimals
        `formatCost` renders since #465 -- this is the track that wrapped when
-       it was guessed at 3.5rem against five) = 16.75rem, plus five `column-gap`s (5 x --space-2 = 2.5rem, unchanged
-       from the desktop rule -- only `bp.$bp-sm` below narrows this further),
+       it was guessed at 3.5rem against five) = 16.75rem, plus five
+       `column-gap`s (5 x --space-2 = 2.5rem, unchanged from the desktop
+       rule -- only `bp.$bp-sm` below narrows this further),
        plus the row's own left+right padding (unchanged, 2 x --space-3 =
        1.5rem) = 20.75rem. Every one of these six figures is a real floor (the
        `minmax()` minimum below), not a lower bound `when` was left to absorb
@@ -432,25 +414,6 @@
         minmax(4.75rem, 1fr) minmax(1.25rem, 1fr) minmax(2rem, 1fr) minmax(2.75rem, 1fr)
         minmax(2.75rem, 1fr) minmax(3.25rem, 1fr);
     }
-
-    /* Status drops its pill chrome entirely here -- no background, no
-       padding, no rounding, no forced caps -- because the value in this
-       track is now an icon (`&__status-icon` below), not the spelled-out
-       word the chrome was built for; the track itself is sized for the
-       header word "Status" alone. `&--completed`/`&--failed`/
-       `&--cancelled` above still set `color`, untouched here, which the
-       icon inherits. */
-    &__status {
-      padding: 0;
-      background: none;
-      border-radius: 0;
-      text-transform: none;
-    }
-
-    /* The header cell's own casing needs no repair here any more: the reset
-       above strips `text-transform` from both the value and the header, but
-       the header's word is hidden throughout this band now (`&__col-full`
-       below) and the glyph that replaces it has no casing to lose (#465). */
 
     /* The icon takes over as the visible form of the status here (#409: "use
        icons on mobile"); the word gives way to it but must not leave the DOM

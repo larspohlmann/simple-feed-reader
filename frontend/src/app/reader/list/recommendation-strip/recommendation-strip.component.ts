@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { EntryDto } from '../../models';
 
 /** Wraps one entry's card and, only for a for-you result, renders the
@@ -16,7 +17,7 @@ import { EntryDto } from '../../models';
 @Component({
   selector: 'app-recommendation-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe],
+  imports: [PillDirective, TranslocoPipe],
   templateUrl: './recommendation-strip.component.html',
   styleUrl: './recommendation-strip.component.scss',
 })

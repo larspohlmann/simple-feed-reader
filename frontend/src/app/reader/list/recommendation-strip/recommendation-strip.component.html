@@ -9,7 +9,7 @@
   ) {
     <p class="reason">
       @if (e.recommendationScore !== null && e.recommendationScore !== undefined) {
-        <span class="score">{{
+        <span appPill="badge" tone="accent" class="score">{{
           'reader.recommendationScore' | transloco: { score: displayScore(e.recommendationScore) }
         }}</span>
       }

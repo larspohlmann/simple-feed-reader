@@ -1686,14 +1686,14 @@ describe('EntryListComponent', () => {
     it('shows the indicator, armed only once the pull is far enough', () => {
       const fixture = mount();
       pullBy(fixture, 40, false);
-      const chip = (fixture.nativeElement as HTMLElement).querySelector('.pull-indicator');
+      const chip = (fixture.nativeElement as HTMLElement).querySelector('.pull-indicator .pill');
       expect(chip).not.toBeNull(); // visible feedback from the first pixels
-      expect(chip!.classList).not.toContain('armed');
+      expect(chip!.classList).not.toContain('is-pressed');
 
       pullBy(fixture, 140, false);
       expect(
-        (fixture.nativeElement as HTMLElement).querySelector('.pull-indicator')!.classList,
-      ).toContain('armed');
+        (fixture.nativeElement as HTMLElement).querySelector('.pull-indicator .pill')!.classList,
+      ).toContain('is-pressed');
     });
 
     it('ignores the gesture in the cross-feed saved views', () => {

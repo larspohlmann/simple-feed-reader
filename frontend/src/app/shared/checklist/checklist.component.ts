@@ -9,13 +9,14 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../icon/icon.component';
 import { inputValue } from '../input-value';
+import { PillDirective } from '../pill/pill.directive';
 import { Checklist, ChecklistOption } from './checklist';
 
 /** `--checklist-max-h` caps the options' height (20rem); the other `--checklist-…` properties are
  *  listed in docs/design-language.md. */
 @Component({
   selector: 'app-checklist',
-  imports: [IconComponent, NgTemplateOutlet, TranslocoPipe],
+  imports: [IconComponent, NgTemplateOutlet, PillDirective, TranslocoPipe],
   templateUrl: './checklist.component.html',
   styleUrl: './checklist.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

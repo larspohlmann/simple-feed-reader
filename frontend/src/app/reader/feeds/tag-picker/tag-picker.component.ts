@@ -12,6 +12,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { DismissOnOutsideDirective } from '../../../shared/dismiss-on-outside.directive';
 import { FormErrorComponent } from '../../../shared/form-error/form-error.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { LayoutService } from '../../layout.service';
 import { SubscriptionRows } from '../../state/subscription-rows';
@@ -38,6 +39,7 @@ let nextId = 0;
     DismissOnOutsideDirective,
     FormErrorComponent,
     IconComponent,
+    PillDirective,
     TagChipsComponent,
     TagGlyphComponent,
     TagOptionListComponent,

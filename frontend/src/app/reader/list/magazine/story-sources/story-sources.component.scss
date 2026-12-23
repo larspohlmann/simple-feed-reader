@@ -17,18 +17,8 @@
 }
 
 .toggle {
-  display: inline-flex;
   align-self: flex-end;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  margin-inline-end: calc(-1 * var(--space-2));
-  border: none;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
+  margin-inline-end: calc(-1 * var(--icon-lead-space));
 }
 
 .minis {
@@ -39,6 +29,9 @@
 }
 
 .mini {
+  // The hovered card's ground is too dark for the sharers' tint.
+  --sharer-fill: var(--surface-2);
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -72,10 +65,6 @@
 }
 
 @media (hover: hover) {
-  .toggle:hover {
-    background: var(--card-hover-bg);
-  }
-
   .mini:has(> .face:hover) {
     background: var(--border);
   }

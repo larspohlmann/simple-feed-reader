@@ -5,6 +5,7 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { LayoutService } from '../../../reader/layout.service';
 import { FeedDirectoryNames } from '../feed-directory-names';
 import { FeedDirectoryMode, FeedDirectoryRow, shownFeeds } from '../feed-directory-rows';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 
 export interface FeedDirectorySubscribeRequest {
   readonly row: FeedDirectoryRow;
@@ -13,7 +14,7 @@ export interface FeedDirectorySubscribeRequest {
 
 @Component({
   selector: 'app-feed-directory-row',
-  imports: [ButtonComponent, IconComponent, TranslocoPipe],
+  imports: [ButtonComponent, IconComponent, PillDirective, TranslocoPipe],
   templateUrl: './feed-directory-row.component.html',
   styleUrl: './feed-directory-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

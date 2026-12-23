@@ -6,8 +6,10 @@ import {
   readerFailedJson,
   savedSearchWire,
   savedSearchesJson,
+  subscriptionsJson,
 } from './support/reader';
 import { pageScrollY, scrollPageTo } from './support/scroll';
+import { aSubscription } from '../src/testing/subscription-testing';
 
 const PHONE = { width: 375, height: 667 };
 
@@ -31,6 +33,12 @@ const ENTRIES = Array.from({ length: 30 }, (_, i) =>
 );
 
 async function stubEntries(page: Page): Promise<void> {
+  // A feed never fetched starts a first sweep, whose pull-to-refresh tray moves the rows.
+  await page.route('**/api/subscriptions', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const fetched = aSubscription({ lastFetchedAt: '2026-07-25T10:00:00Z' });
+    await route.fulfill({ status: 200, json: subscriptionsJson([fetched]) });
+  });
   await page.route('**/api/tags', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     await route.fulfill({ status: 200, json: { tags: [] } });

@@ -2,6 +2,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { cappedRows } from '../../../shared/row-limit';
 import { SavedSearchDto } from '../../models';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
@@ -11,7 +12,7 @@ import { unreadFirstRows } from './unread-first-rows';
  *  state survives the list emptying and refilling. */
 @Component({
   selector: 'app-sidebar-saved-searches',
-  imports: [RouterLink, TranslocoPipe, IconComponent, SidebarShowMoreComponent],
+  imports: [RouterLink, TranslocoPipe, IconComponent, PillDirective, SidebarShowMoreComponent],
   templateUrl: './sidebar-saved-searches.component.html',
   styleUrl: './sidebar-saved-searches.component.scss',
 })

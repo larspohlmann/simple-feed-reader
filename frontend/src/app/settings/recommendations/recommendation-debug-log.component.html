@@ -8,9 +8,12 @@
     @if (run(); as r) {
       @if (r.status) {
         <div class="debug-panel__summary">
-          <span class="debug-panel__status debug-panel__status--{{ r.status }}">{{
-            r.status
-          }}</span>
+          <span
+            appPill="badge"
+            class="debug-panel__status pill-caps"
+            [tone]="pickRunStatusTone(r.status)"
+            >{{ r.status }}</span
+          >
           <span class="debug-panel__meta">
             {{
               'settings.ai.recommendations.debugRunSummary'

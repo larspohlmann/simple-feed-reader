@@ -541,6 +541,15 @@ describe('ModelRowComponent', () => {
     });
   });
 
+  it('marks the active model as success on the selected row', () => {
+    show({ active: true, kind: 'scoring' });
+
+    const tones = Array.from(host.querySelectorAll('.is-in-use .badge')).map((badge) =>
+      Array.from(badge.classList).find((name) => /^app-pill-(success|filled)$/.test(name)),
+    );
+    expect(tones).toEqual(['app-pill-filled', 'app-pill-success']);
+  });
+
   it('is unfinished without a model', () => {
     const finish = jest.fn();
     fixture.componentInstance.finish.subscribe(finish);
@@ -548,7 +557,7 @@ describe('ModelRowComponent', () => {
 
     expect(radio()).toBeNull();
     expect(chevron()).toBeNull();
-    expect(host.querySelector('.badge.is-missing')?.textContent?.trim()).toBe(
+    expect(host.querySelector('.app-pill-warning')?.textContent?.trim()).toBe(
       'No model chosen yet',
     );
 

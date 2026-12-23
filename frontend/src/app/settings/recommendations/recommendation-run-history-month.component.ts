@@ -7,6 +7,8 @@ import { pluralKey } from '../../core/i18n/plural-key';
 import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { runHistoryStatusIcon } from './run-history-status-icon';
+import { pickRunStatusTone } from './run-status-tone';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 /** One month of the run-history card (#409): a header with that month's run
  *  count and spend, and -- once fetched -- its rows, behind a collapsible
@@ -20,7 +22,7 @@ import { runHistoryStatusIcon } from './run-history-status-icon';
 @Component({
   selector: 'app-recommendation-run-history-month',
   standalone: true,
-  imports: [DisclosureComponent, IconComponent, TranslocoModule],
+  imports: [DisclosureComponent, IconComponent, PillDirective, TranslocoModule],
   templateUrl: './recommendation-run-history-month.component.html',
   styleUrl: './recommendation-run-history-month.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +101,7 @@ export class RecommendationRunHistoryMonthComponent {
   }
 
   readonly statusIcon = runHistoryStatusIcon;
+  protected readonly pickRunStatusTone = pickRunStatusTone;
 
   showMoreLabel(): string {
     return this.i18n.translate('settings.ai.recommendations.historyShowMore', {

@@ -139,12 +139,12 @@ describe('SidebarFootComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const meta = host.querySelector('.meta');
     expect(host.querySelector('.update-badge')?.parentElement).toBe(meta);
-    expect(Array.from(meta?.children ?? []).map((child) => child.className)).toEqual([
-      'update-badge',
-      'version',
-      'separator',
-      'feedback',
-    ]);
+    const order = ['update-badge', 'version', 'separator', 'feedback'];
+    expect(
+      Array.from(meta?.children ?? []).map((child) =>
+        order.find((name) => child.classList.contains(name)),
+      ),
+    ).toEqual(order);
   });
 
   it('shows no update badge when the running build is current', () => {

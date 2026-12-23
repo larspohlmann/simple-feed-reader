@@ -1,5 +1,3 @@
-@use 'glass-rim';
-
 // Global utility classes that belong beside the tokens, not any one
 // component's stylesheet.
 
@@ -26,40 +24,12 @@
   padding: var(--panel-inset-y) var(--panel-inset-x);
 }
 
-/* The accent pill: the "whole words only" search marker (#581) and the comments'
-   OP marker, extracted here so a palette change isn't made twice. Layout
-   belonging to the surrounding row stays local. */
-.accent-pill,
-.whole-word-badge,
-.phrase-badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--fs-xs, var(--fs-sm));
-  line-height: var(--lh-tight);
-  white-space: nowrap;
-}
-
 /* The small upper-case label over a group of options, such as the tag picker's "Suggested". */
 .group-caption {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-/* A count beside a title: the search header's count and every list's own
-   count are the same pill (#709). Border-only, the quietest register, since
-   a count is read-only unlike the actionable `--accent-soft` badges above. */
-.count-pill {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
-  white-space: nowrap;
-
-  @include glass-rim.ring(var(--border), control);
 }
 
 /* The glyph and prose of a note projected into an `app-warning-box`. */

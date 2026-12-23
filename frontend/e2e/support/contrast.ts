@@ -27,9 +27,53 @@ export async function shootWithout(page: Page, hidden: string, clip: Area): Prom
   return picture.toString('base64');
 }
 
+type Colour = readonly [red: number, green: number, blue: number];
+
+function luminance(colour: Colour): number {
+  const [red, green, blue] = colour.map((channel) => {
+    const share = channel / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** The colour each stack of CSS colours shows when painted bottom to top. */
+function paint(page: Page, stacks: string[][]): Promise<Colour[]> {
+  return page.evaluate((layered) => {
+    const context = document.createElement('canvas').getContext('2d', {
+      willReadFrequently: true,
+    })!;
+    return layered.map((layers) => {
+      for (const layer of layers) {
+        context.fillStyle = layer;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+      return [red, green, blue] as const;
+    });
+  }, stacks);
+}
+
+async function contrastOn(page: Page, layers: string[], text: string): Promise<number> {
+  const [behind, front] = await paint(page, [layers, [...layers, text]]);
+  const [darker, lighter] = [luminance(behind), luminance(front)].sort(
+    (left, right) => left - right,
+  );
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** The contrast of the element's text on its own fill, painted over each of `grounds`. */
+export async function contrastOver(element: Locator, grounds: string[]): Promise<number[]> {
+  const { color, fill } = await element.evaluate((node) => {
+    const { color, backgroundColor } = getComputedStyle(node);
+    return { color, fill: backgroundColor };
+  });
+  return Promise.all(grounds.map((ground) => contrastOn(element.page(), [ground, fill], color)));
+}
+
 /** The element's text colour against the brightest pixel of `picture`. */
-export function contrastOverBrightest(element: Locator, picture: string): Promise<number> {
-  return element.evaluate(async (node, encoded) => {
+export async function contrastOverBrightest(element: Locator, picture: string): Promise<number> {
+  const { color, pixels } = await element.evaluate(async (node, encoded) => {
     const image = new Image();
     image.src = `data:image/png;base64,${encoded}`;
     await image.decode();
@@ -38,32 +82,16 @@ export function contrastOverBrightest(element: Locator, picture: string): Promis
     canvas.height = image.height;
     const context = canvas.getContext('2d', { willReadFrequently: true })!;
     context.drawImage(image, 0, 0);
-
-    const luminance = ([red, green, blue]: number[]): number => {
-      const [linearRed, linearGreen, linearBlue] = [red, green, blue].map((channel) => {
-        const share = channel / 255;
-        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * linearRed + 0.7152 * linearGreen + 0.0722 * linearBlue;
-    };
-
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-    let brightest = [0, 0, 0];
-    let behind = 0;
+    const distinct = new Map<number, [number, number, number]>();
     for (let offset = 0; offset < data.length; offset += 4) {
-      const pixel = [data[offset], data[offset + 1], data[offset + 2]];
-      const light = luminance(pixel);
-      if (light > behind) {
-        brightest = pixel;
-        behind = light;
-      }
+      const [red, green, blue] = data.subarray(offset, offset + 3);
+      distinct.set((red << 16) | (green << 8) | blue, [red, green, blue]);
     }
-
-    context.fillStyle = `rgb(${brightest.join(' ')})`;
-    context.fillRect(0, 0, 1, 1);
-    context.fillStyle = getComputedStyle(node).color;
-    context.fillRect(0, 0, 1, 1);
-    const text = luminance([...context.getImageData(0, 0, 1, 1).data]);
-    return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
+    return { color: getComputedStyle(node).color, pixels: [...distinct.values()] };
   }, picture);
+  const brightest = pixels.reduce((best, pixel) =>
+    luminance(pixel) > luminance(best) ? pixel : best,
+  );
+  return contrastOn(element.page(), [`rgb(${brightest.join(' ')})`], color);
 }

@@ -11,6 +11,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
@@ -84,6 +85,7 @@ export interface TitleCount {
     NgTemplateOutlet,
     TranslocoPipe,
     IconComponent,
+    PillDirective,
     ListActionDirective,
     FaviconComponent,
     TagGlyphComponent,

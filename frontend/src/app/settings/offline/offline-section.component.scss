@@ -1,6 +1,5 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/meter';
-@use '../../theme/settings-badge';
 @use '../../theme/stat-tile';
 
 .device {
@@ -73,12 +72,6 @@
   display: flex;
   align-items: flex-start;
   padding: var(--panel-inset-y) var(--panel-inset-x);
-}
-
-.badge {
-  line-height: var(--lh-normal);
-
-  @include settings-badge.chip;
 }
 
 .insecure {

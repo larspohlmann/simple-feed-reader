@@ -37,6 +37,7 @@ import {
   ownExcludedSurfaces,
   surfaceChecks,
 } from '../../reader/feed-exclusions';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 /**
  * One feed row on the Organise page. The tree and the flat list both render it,
@@ -46,6 +47,7 @@ import {
 @Component({
   selector: 'app-organise-feed-row',
   imports: [
+    PillDirective,
     TranslocoPipe,
     IconComponent,
     FaviconComponent,

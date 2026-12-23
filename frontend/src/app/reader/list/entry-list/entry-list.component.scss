@@ -43,26 +43,7 @@
 }
 
 .pull-indicator .pill {
-  @include glass-rim.filled(var(--surface-1), var(--border), control);
-
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
   box-shadow: var(--shadow-1, 0 1px 4px rgb(0 0 0 / 15%));
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-}
-
-.pull-indicator .label {
-  white-space: nowrap;
-}
-
-.pull-indicator.armed .pill {
-  --rim-base: var(--accent);
-
-  color: var(--accent);
 }
 
 .rows {

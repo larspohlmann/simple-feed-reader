@@ -113,7 +113,7 @@
             <app-icon name="sell" size="sm" />
             {{ 'settings.organise.tagFilter' | transloco }}
             @if (store.tagFilter().size > 0) {
-              <span class="n">{{ store.tagFilter().size }}</span>
+              <span appPill="badge" tone="accent">{{ store.tagFilter().size }}</span>
             }
           </button>
           @if (tagFilterOpen()) {

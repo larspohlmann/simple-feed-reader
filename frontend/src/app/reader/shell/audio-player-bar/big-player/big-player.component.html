@@ -43,20 +43,24 @@
             <button
               #videoToggle
               type="button"
-              class="video-toggle video-pill hide-video"
+              appPill="chip"
+              tone="plain"
+              class="hide-video"
               (click)="hideVideo()"
             >
               <app-icon name="hide_image" size="sm" />
-              {{ 'reader.audioPlayer.hideVideo' | transloco }}
+              <span class="pill-label">{{ 'reader.audioPlayer.hideVideo' | transloco }}</span>
             </button>
             <button
               type="button"
-              class="video-toggle video-pill cinema-toggle"
+              appPill="chip"
+              tone="plain"
+              class="cinema-toggle"
               [attr.aria-label]="cinemaLabel"
               (click)="toggleCinemaMode()"
             >
               <app-icon [name]="cinemaMode() ? 'fullscreen_exit' : 'fit_screen'" size="sm" />
-              <span class="cinema-label">{{ cinemaLabel }}</span>
+              <span class="cinema-label pill-label">{{ cinemaLabel }}</span>
             </button>
           </div>
         </div>
@@ -67,11 +71,13 @@
             <button
               #videoToggle
               type="button"
-              class="video-toggle show-video"
+              appPill="chip"
+              tone="plain"
+              class="show-video"
               (click)="showVideo()"
             >
               <app-icon name="smart_display" size="sm" />
-              {{ 'reader.audioPlayer.showVideo' | transloco }}
+              <span class="pill-label">{{ 'reader.audioPlayer.showVideo' | transloco }}</span>
             </button>
           }
         </div>
@@ -254,7 +260,7 @@
       >
         <app-icon class="row-lead" name="format_list_bulleted" size="md" />
         <span class="row-label">{{ 'reader.audioPlayer.allChapters' | transloco }}</span>
-        <span class="count">{{ player.chapters().length }}</span>
+        <span class="count" appPill="badge" tone="filled">{{ player.chapters().length }}</span>
         <app-icon class="row-trail" [name]="chaptersShown() ? 'expand_less' : 'expand_more'" />
       </button>
       @if (chaptersShown()) {
@@ -280,7 +286,7 @@
     >
       <app-icon class="row-lead" name="queue_music" size="md" />
       <span class="row-label">{{ 'reader.audioPlayer.playlist' | transloco }}</span>
-      <span class="count">{{ player.tracks().length }}</span>
+      <span class="count" appPill="badge" tone="filled">{{ player.tracks().length }}</span>
       <app-icon class="row-trail" [name]="playlistShown() ? 'expand_less' : 'expand_more'" />
     </button>
     @if (playlistShown()) {
