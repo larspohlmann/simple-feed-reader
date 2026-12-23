@@ -246,12 +246,36 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
         await expandEveryHead(sidebar);
         const rowMenus = await sidebar.locator(`${DIGEST_ROWS} .dots`).evaluateAll(centresOf);
         expect(rowMenus, 'both saved searches’ ⋯ and both stories’').toHaveLength(4);
-        const column =
-          device === 'phone'
-            ? rowMenus[0]!
-            : (await sidebar.locator('.tags-head .dots').evaluateAll(centresOf))[0]!;
+        const columnMate = device === 'phone' ? '.savedsearch-head .chevzone' : '.tags-head .dots';
+        const [column] = await sidebar.locator(columnMate).evaluateAll(centresOf);
         const menus = await sidebar.locator('.views-group .dots').evaluateAll(centresOf);
-        for (const centre of menus) expectNear(centre, column, 'a ⋯ out of the column');
+        for (const centre of menus) expectNear(centre, column!, 'a ⋯ out of the column');
+      });
+
+      test('the open menu of a digest row lies inside the sidebar', async ({ page }) => {
+        const sidebar = await openSidebar(page, style, { everyView: true });
+        await expandEveryHead(sidebar);
+        for (const row of ['.savedsearch-item', '.followed-row']) {
+          await sidebar.locator(`${row} .dots`).first().click();
+          const menu = sidebar.getByRole('menu');
+          await expect(menu).toBeVisible();
+          const room = await menu.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            const body = element.closest('.sidebar-body')!;
+            const { left, top } = body.getBoundingClientRect();
+            return {
+              left: box.left - left,
+              right: left + body.clientWidth - box.right,
+              top: box.top - top,
+              bottom: top + body.clientHeight - box.bottom,
+            };
+          });
+          for (const [side, distance] of Object.entries(room)) {
+            expect(distance, `${row}: room at the ${side}`).toBeGreaterThanOrEqual(0);
+          }
+          await page.keyboard.press('Escape');
+          await expect(menu).toHaveCount(0);
+        }
       });
 
       test('every digest marker sits in one column', async ({ page }) => {

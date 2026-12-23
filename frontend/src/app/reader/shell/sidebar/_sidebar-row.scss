@@ -278,10 +278,13 @@
   }
 }
 
-// On touch a row's ⋯ takes the 44px chevron column, so its count lines up with the head's.
+// On touch a row's ⋯ takes the 44px chevron column, so its count lines up with the head's. With no column
+// after it, --pop-right ends its menu --space-4 inside the row, as on a fine pointer.
 @mixin menu-takes-chevron-column($menu) {
   @media (pointer: coarse) {
     #{$menu} {
+      --pop-right: calc(var(--space-4) - var(--space-2));
+
       margin-right: 0;
     }
 
@@ -396,7 +399,7 @@
 
     position: absolute;
     top: calc(100% + var(--space-0));
-    right: calc(var(--space-4) - var(--sidebar-slot) - var(--space-2));
+    right: var(--pop-right, calc(var(--space-4) - var(--sidebar-slot) - var(--space-2)));
     z-index: 3;
     display: flex;
     flex-direction: column;
