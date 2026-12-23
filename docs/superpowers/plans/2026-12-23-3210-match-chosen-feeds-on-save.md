@@ -10,10 +10,14 @@
 
 **Spec:** https://github.com/larspohlmann/simple-feed-reader/issues/3210
 
+## As built
+
+The final review measured the batches over the whole id range on dev MySQL: 0.8 s on 20 large feeds, 7-11 s on 30, 35 s on 60, because each batch sorts all the feeds' posts again. So there is one walk for every term, reading the lowest 500 candidates (`BATCH_SIZE`) of the next id range through `findCandidates($slice, $limit)`. The range reaches the ceiling for a term on at most 20 chosen feeds (`WHOLE_RANGE_MAX_FEEDS`) and spans 2,000 ids (`ID_SPAN`) otherwise. Both start on save for a restricted term. `sweep()` clears the entity manager once, before its first slice. Where the tasks below differ, this paragraph holds.
+
 ## Global Constraints
 
 - The time limit on save is **10 seconds**. The deadline is checked after a slice, as in `sweep()`.
-- Terms on all feeds keep `ID_SPAN = 2000` and the background run. Restricted terms use `BATCH_SIZE = 500`.
+- Terms on all feeds keep `ID_SPAN = 2000` and the background run. Restricted terms use `FEED_BATCH_SIZE = 500`.
 - No new index, column or migration. Measured on dev MySQL: one feed 33 ms, 300 feeds (174,681 posts scanned) 2.1 s.
 - `replaceSubscription()` stays in the background: it runs inside a sweep with its own budget.
 - No frontend change: the page reloads its lists after each save and polls only while `backfilling` is true.

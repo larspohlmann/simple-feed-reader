@@ -246,7 +246,9 @@ final class MutedTermBackfillTest extends DbTestCase
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
         $posts = $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 1, $feed);
-        $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
+        $term = $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
+        $term->advanceMatchedUpTo($posts[0]->requireId() - 1);
+        $this->entityManager->flush();
 
         $report = $this->backfill->sweep($this->deadlineIn(60));
 
@@ -259,7 +261,7 @@ final class MutedTermBackfillTest extends DbTestCase
         $chosen = $this->persistFeed();
         $userId = $this->subscribedUser('alice@example.com', $chosen)->requireId();
         $near = $this->persistEntry($chosen, '(g+) near');
-        $far = $this->persistEntryAtId($chosen, '(g+) far', MutedTermBackfill::ID_SPAN * 50 + 1);
+        $far = $this->persistFarEntry($chosen, '(g+) far');
         $this->persistEntry($far->getFeed(), 'Newest, matching nothing');
         $alice = $this->entityManager->find(User::class, $userId);
         self::assertInstanceOf(User::class, $alice);
@@ -461,7 +463,7 @@ final class MutedTermBackfillTest extends DbTestCase
         for ($count = 0; $count < 3; ++$count) {
             $this->persistEntry($crowded, '(g+) tablet elsewhere');
         }
-        $newest = $this->persistEntryAtId($fresh, 'tablet far above', MutedTermBackfill::ID_SPAN * 50 + 1);
+        $newest = $this->persistFarEntry($fresh, 'tablet far above');
         $recorder = $this->queryRecorder();
 
         $muted = $this->backfill->matchFeedsForUser($alice->requireId(), [$fresh->requireId()]);
@@ -837,7 +839,7 @@ final class MutedTermBackfillTest extends DbTestCase
     /** @return array{User, Entry, list<Feed>} a user who follows the feeds, the far post being in the first */
     private function persistFarPostAmongFeeds(int $feedCount): array
     {
-        $far = $this->persistEntryAtId($this->persistFeed(), '(g+) far', MutedTermBackfill::ID_SPAN * 50 + 1);
+        $far = $this->persistFarEntry($this->persistFeed(), '(g+) far');
         $feeds = [$far->getFeed()];
         while (\count($feeds) < $feedCount) {
             $feeds[] = $this->persistFeed(sprintf('https://example.com/%d.xml', \count($feeds)));
@@ -866,9 +868,11 @@ final class MutedTermBackfillTest extends DbTestCase
         return $entries;
     }
 
-    private function persistEntryAtId(Feed $feed, string $title, int $id): Entry
+    /** Moved relative to its own id: MySQL keeps counting from the highest id any earlier test used. */
+    private function persistFarEntry(Feed $feed, string $title): Entry
     {
         $entry = $this->persistEntry($feed, $title);
+        $id = $entry->requireId() + 3 * MutedTermBackfill::ID_SPAN;
         $this->entityManager->getConnection()->executeStatement(
             'UPDATE entry SET id = :moved WHERE id = :persisted',
             ['moved' => $id, 'persisted' => $entry->requireId()],
