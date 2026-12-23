@@ -18,7 +18,11 @@ export class FollowedStoriesStore {
   private readonly storyUnread = inject(StoryUnreadStore);
 
   private readonly followed = accountSignal<FollowedStoryWire[]>([]);
-  private readonly digestChoices = new PendingDigestChoices();
+  private readonly digestChoices = new PendingDigestChoices({
+    save: (id, includeInDigest) => this.api.setStoryInDigest(id, includeInDigest),
+    adopt: (id, includeInDigest) => this.adoptIncludeInDigest(id, includeInDigest),
+    reload: () => this.load(),
+  });
   readonly stories = computed<FollowedStoryDto[]>(
     () =>
       this.followed()
@@ -127,11 +131,7 @@ export class FollowedStoriesStore {
   }
 
   setIncludeInDigest(id: number, value: boolean): void {
-    if (!this.storiesById().has(id)) return;
-    const request = this.api.setStoryInDigest(id, value);
-    this.digestChoices.send({ id, includeInDigest: value }, request, () =>
-      this.adoptIncludeInDigest(id, value),
-    );
+    if (this.storiesById().has(id)) this.digestChoices.choose(id, value);
   }
 
   /** A load sent before the PATCH answered may have read the old value, so the answer counts as a change. */

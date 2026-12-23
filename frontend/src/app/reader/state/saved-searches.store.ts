@@ -22,7 +22,12 @@ export class SavedSearchesStore {
 
   private readonly loaded = signal<SavedSearchWire[]>([]);
   private readonly readSinceLoad = new ReadSinceLoad();
-  private readonly digestChoices = new PendingDigestChoices();
+  private readonly digestChoices = new PendingDigestChoices({
+    save: (id, includeInDigest) =>
+      this.api.updateSavedSearch(id, { includeInDigest }).pipe(map(() => undefined)),
+    adopt: (id, includeInDigest) => this.adoptIncludeInDigest(id, includeInDigest),
+    reload: () => this.load(),
+  });
 
   private readonly storedIncludedNetworks = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
     equal: sameMembers,
@@ -155,13 +160,7 @@ export class SavedSearchesStore {
   }
 
   setIncludeInDigest(id: number, value: boolean): void {
-    if (!this.loaded().some((row) => row.id === id)) return;
-    const request = this.api
-      .updateSavedSearch(id, { includeInDigest: value })
-      .pipe(map(() => undefined));
-    this.digestChoices.send({ id, includeInDigest: value }, request, () =>
-      this.adoptIncludeInDigest(id, value),
-    );
+    if (this.loaded().some((row) => row.id === id)) this.digestChoices.choose(id, value);
   }
 
   /** A load sent before the PATCH answered may have read the old value, so a new one cancels it. */

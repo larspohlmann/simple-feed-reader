@@ -485,31 +485,99 @@ describe('FollowedStoriesStore (#2128)', () => {
       expect(included(store)).toBe(true);
     });
 
-    function flipTwice() {
-      const first = new Subject<void>();
-      const second = new Subject<void>();
-      const setStoryInDigest = jest.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
-      const store = setup({ followed: answering(), setStoryInDigest });
+    /** A store whose loads answer what `server` holds, with every PATCH left for the test to settle. */
+    function flipping() {
+      const server = { includeInDigest: false };
+      const followed = jest.fn(() =>
+        of(reply([{ ...story(3, 2), includeInDigest: server.includeInDigest }, rows[1]])),
+      );
+      const patches: Subject<void>[] = [];
+      const setStoryInDigest = jest.fn((_id: number, _includeInDigest: boolean) => {
+        const patch = new Subject<void>();
+        patches.push(patch);
+        return patch;
+      });
+      const store = setup({ followed, setStoryInDigest });
       store.load();
-      store.setIncludeInDigest(3, true);
-      store.setIncludeInDigest(3, false);
-      return { store, first, second };
+      const sent = () => setStoryInDigest.mock.calls.map(([, includeInDigest]) => includeInDigest);
+      const succeed = (index: number) => {
+        server.includeInDigest = sent()[index];
+        patches[index].next();
+      };
+      const fail = (index: number) => patches[index].error(new Error('down'));
+      return { store, server, followed, sent, succeed, fail };
     }
 
-    it("shows the server's value after two quick flips that both fail", () => {
-      const { store, first, second } = flipTwice();
+    it('sends the second flip only after the first was answered, and ends on it', () => {
+      const { store, sent, succeed } = flipping();
+      store.setIncludeInDigest(3, true);
+      store.setIncludeInDigest(3, false);
+      expect(sent()).toEqual([true]);
+      expect(included(store)).toBe(false);
 
-      first.error(new Error('down'));
-      second.error(new Error('down'));
+      succeed(0);
+      expect(sent()).toEqual([true, false]);
+      expect(included(store)).toBe(false);
+
+      succeed(1);
+      store.load();
+      expect(sent()).toEqual([true, false]);
+      expect(included(store)).toBe(false);
+    });
+
+    it('sends one request for on, off and on again within one round trip', () => {
+      const { store, sent, succeed } = flipping();
+      store.setIncludeInDigest(3, true);
+      store.setIncludeInDigest(3, false);
+      store.setIncludeInDigest(3, true);
+
+      succeed(0);
+
+      expect(sent()).toEqual([true]);
+      expect(included(store)).toBe(true);
+    });
+
+    it('still sends a later choice after the first request failed', () => {
+      const { store, sent, succeed, fail } = flipping();
+      store.setIncludeInDigest(3, true);
+      store.setIncludeInDigest(3, false);
+
+      fail(0);
+      expect(sent()).toEqual([true, false]);
+
+      succeed(1);
+      expect(included(store)).toBe(false);
+    });
+
+    it('asks the server after a failure, which may have stored the choice all the same', () => {
+      const { store, server, followed, fail } = flipping();
+      store.setIncludeInDigest(3, true);
+      server.includeInDigest = true;
+
+      fail(0);
+
+      expect(followed).toHaveBeenCalledTimes(2);
+      expect(included(store)).toBe(true);
+    });
+
+    it("shows the server's value after two quick flips that both fail", () => {
+      const { store, fail } = flipping();
+      store.setIncludeInDigest(3, true);
+      store.setIncludeInDigest(3, false);
+
+      fail(0);
+      fail(1);
 
       expect(included(store)).toBe(false);
     });
 
     it('keeps the first flip when only the second fails', () => {
-      const { store, first, second } = flipTwice();
+      const { store, succeed, fail } = flipping();
+      store.setIncludeInDigest(3, true);
+      store.setIncludeInDigest(3, false);
 
-      first.next();
-      second.error(new Error('down'));
+      succeed(0);
+      fail(1);
 
       expect(included(store)).toBe(true);
     });

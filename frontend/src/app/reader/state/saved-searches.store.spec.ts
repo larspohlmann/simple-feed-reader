@@ -297,6 +297,41 @@ describe('SavedSearchesStore', () => {
       expect(included(store)).toBe(true);
     });
 
+    it('sends the second of two quick flips only after the first was answered', () => {
+      const first = new Subject<{ savedSearch: SavedSearchWire }>();
+      const second = new Subject<{ savedSearch: SavedSearchWire }>();
+      const updateSavedSearch = jest.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
+      const store = setup({ savedSearches: () => of(answer(false)), updateSavedSearch });
+      store.load();
+      store.setIncludeInDigest(1, true);
+      store.setIncludeInDigest(1, false);
+      expect(updateSavedSearch.mock.calls).toEqual([[1, { includeInDigest: true }]]);
+
+      first.next(patched);
+      second.next({ savedSearch: rows[1] });
+
+      expect(updateSavedSearch.mock.calls).toEqual([
+        [1, { includeInDigest: true }],
+        [1, { includeInDigest: false }],
+      ]);
+      expect(included(store)).toBe(false);
+    });
+
+    it('asks the server after a failure, which may have stored the choice all the same', () => {
+      const savedSearches = jest
+        .fn()
+        .mockReturnValueOnce(of(answer(false)))
+        .mockReturnValue(of(answer(true)));
+      const updateSavedSearch = () => throwError(() => new Error('answer lost'));
+      const store = setup({ savedSearches, updateSavedSearch });
+      store.load();
+
+      store.setIncludeInDigest(1, true);
+
+      expect(savedSearches).toHaveBeenCalledTimes(2);
+      expect(included(store)).toBe(true);
+    });
+
     it("ends on the server's value after two quick flips that both fail", () => {
       const first = new Subject<{ savedSearch: SavedSearchWire }>();
       const second = new Subject<{ savedSearch: SavedSearchWire }>();
