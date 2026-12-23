@@ -963,6 +963,17 @@ describe('MutedTermsSectionComponent', () => {
       },
     );
 
+    it('names the form button with what it applies to', async () => {
+      await mount([]);
+      const labelledBy = formButton().getAttribute('aria-labelledby') ?? '';
+      const name = labelledBy
+        .split(' ')
+        .map((id) => squeezed(root().querySelector(`[id="${id}"]`)))
+        .join(' ');
+
+      expect(name).toBe('Applies to: All feeds');
+    });
+
     it('mutes in all feeds unless told otherwise', async () => {
       await mount([]);
       expect(formLine()).toBe('Applies to: All feeds');

@@ -277,6 +277,14 @@ describe('MutedTermFeedsDialogComponent', () => {
     expect(host().querySelector('app-checklist')).toBeNull();
   });
 
+  it('says why a Words list is empty for someone who follows no feed', () => {
+    store.subscriptions.set([]);
+    mount({ kind: 'words', feeds: only() });
+
+    expect(text('.note')).toEqual(['No feeds yet — add one from the reader.']);
+    expect(host().querySelector('app-checklist')).toBeNull();
+  });
+
   it('still shows the chips when no social feed is left to offer', () => {
     store.subscriptions.set([politicoEu]);
     mount({ kind: 'account', feeds: only(1) });

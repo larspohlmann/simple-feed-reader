@@ -37,8 +37,16 @@
         </app-button>
       </div>
       <p class="add-feeds" data-testid="muted-terms-form-feeds">
-        {{ 'settings.mutedTerms.appliesTo' | transloco }}
-        <button type="button" class="quiet-link feeds" (click)="chooseFormFeeds()">
+        <span id="muted-terms-form-feeds-label">{{
+          'settings.mutedTerms.appliesTo' | transloco
+        }}</span>
+        <button
+          type="button"
+          class="quiet-link feeds"
+          id="muted-terms-form-feeds-button"
+          aria-labelledby="muted-terms-form-feeds-label muted-terms-form-feeds-button"
+          (click)="chooseFormFeeds()"
+        >
           {{ feedLines.format(formFeeds(), collator()) }}
         </button>
       </p>

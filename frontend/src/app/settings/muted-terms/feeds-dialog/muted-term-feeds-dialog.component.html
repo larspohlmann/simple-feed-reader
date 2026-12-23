@@ -33,6 +33,8 @@
       @let nothingOffered = offered().length === 0;
       @if (nothingOffered && data.kind === 'account') {
         <p class="note">{{ 'settings.mutedTerms.feeds.noSocial' | transloco }}</p>
+      } @else if (nothingOffered && !picks.hasPick()) {
+        <p class="note">{{ 'settings.feeds.none' | transloco }}</p>
       }
       @if (!nothingOffered || picks.hasPick()) {
         <app-checklist
