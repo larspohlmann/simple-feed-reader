@@ -101,9 +101,25 @@ final readonly class MutedTermCandidateRepository
      */
     public function findCandidates(MutedTermSliceModel $slice): array
     {
+        return $this->readMatchable($this->buildCandidateQuery($slice));
+    }
+
+    /**
+     * The same entries as findCandidates(), lowest id first and at most the limit.
+     *
+     * @return list<MatchableEntryModel>
+     */
+    public function findFirstCandidates(MutedTermSliceModel $slice, int $limit): array
+    {
         if ([] === $slice->feedIds) {
             return [];
         }
+
+        return $this->readMatchable($this->buildCandidateQuery($slice)->setMaxResults($limit));
+    }
+
+    private function buildCandidateQuery(MutedTermSliceModel $slice): QueryBuilder
+    {
         $queryBuilder = $this->buildMatchableQuery()
             ->where('entry.id > :after')
             ->andWhere('entry.id <= :upTo')
@@ -121,7 +137,7 @@ final readonly class MutedTermCandidateRepository
         }
         $this->applyTermPrefilter($queryBuilder, $slice);
 
-        return $this->readMatchable($queryBuilder);
+        return $queryBuilder;
     }
 
     private function buildMatchableQuery(): QueryBuilder

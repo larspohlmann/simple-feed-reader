@@ -8,6 +8,7 @@ use App\Entity\MutedTerm;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
+use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Service\Library\Mute\Model\MutedTermSliceModel;
@@ -15,7 +16,7 @@ use App\Service\Library\Mute\Model\MutedTermSliceResultModel;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Matches a term that is new or gained a feed against the entries stored by then, in id slices the worker resumes. */
+/** Matches a term that is new or gained a feed against the entries stored by then, in slices the worker resumes. */
 final readonly class MutedTermBackfill
 {
     public const int ID_SPAN = 2000;
@@ -106,12 +107,34 @@ final readonly class MutedTermBackfill
         return $muted;
     }
 
-    private function matchSlice(MutedTermModel $term, int $afterEntryId, int $upToEntryId): MutedTermSliceResultModel
+    private function walkIdSpan(MutedTerm $term, MutedTermModel $model): MutedTermSliceResultModel
     {
-        $entries = $this->candidates->findCandidates(
-            MutedTermSliceModel::forTerm($term, $afterEntryId, $upToEntryId),
+        $mark = $term->getMatchedUpToEntryId();
+        $upTo = min($mark + self::ID_SPAN, $term->getBackfillCeilingEntryId());
+        $entries = $this->candidates->findCandidates(MutedTermSliceModel::forTerm($model, $mark, $upTo));
+        $term->advanceMatchedUpTo($upTo);
+
+        return $this->matchSlice($model, $entries);
+    }
+
+    /** The next candidates of the chosen feeds; a short batch means none is left below the ceiling. */
+    private function walkFeedBatch(MutedTerm $term, MutedTermModel $model): MutedTermSliceResultModel
+    {
+        $ceiling = $term->getBackfillCeilingEntryId();
+        $entries = $this->candidates->findFirstCandidates(
+            MutedTermSliceModel::forTerm($model, $term->getMatchedUpToEntryId(), $ceiling),
+            self::FEED_BATCH_SIZE,
+        );
+        $term->advanceMatchedUpTo(
+            \count($entries) < self::FEED_BATCH_SIZE ? $ceiling : $entries[array_key_last($entries)]->entryId,
         );
 
+        return $this->matchSlice($model, $entries);
+    }
+
+    /** @param list<MatchableEntryModel> $entries */
+    private function matchSlice(MutedTermModel $term, array $entries): MutedTermSliceResultModel
+    {
         return new MutedTermSliceResultModel(1, \count($entries), $this->matcher->matchTerms([$term], $entries));
     }
 
@@ -144,10 +167,10 @@ final readonly class MutedTermBackfill
         if (!$term instanceof MutedTerm || !$term->isBackfilling()) {
             return null;
         }
-        $upTo = min($term->getMatchedUpToEntryId() + self::ID_SPAN, $term->getBackfillCeilingEntryId());
         $model = MutedTermModel::fromTerm($term, $this->findFeedIds($term));
-        $result = $this->matchSlice($model, $term->getMatchedUpToEntryId(), $upTo);
-        $term->advanceMatchedUpTo($upTo);
+        $result = null === $model->feedIds
+            ? $this->walkIdSpan($term, $model)
+            : $this->walkFeedBatch($term, $model);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
