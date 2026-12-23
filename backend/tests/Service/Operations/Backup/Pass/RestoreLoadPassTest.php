@@ -17,7 +17,6 @@ use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
-use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;

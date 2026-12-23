@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
-use App\Entity\Feed;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
