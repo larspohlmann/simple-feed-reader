@@ -94,8 +94,8 @@ backfill never takes over a post another term already mutes (`insertMissing` kee
 gains a feed counts only the posts nobody muted there before. The same posts are hidden either way.
 
 `Library/Subscription` already depends on `Library/Mute`, so `Mute` cannot use `OwnedSubscriptions`
-(`ServiceModuleCycleRule`). It resolves the ids through `SubscriptionRepository::findAllByIdsForUser` and throws the
-shared `InvalidSelectionException` for foreign, unknown or repeated ids.
+(`ServiceModuleCycleRule`). It resolves the ids through `SubscriptionRepository::findAllByIdsForUser` and throws
+`MutedTermUnknownFeedException` (422, type `muted_term_unknown_feed`) for foreign, unknown or repeated ids.
 
 ## API
 

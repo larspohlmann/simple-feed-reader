@@ -264,7 +264,7 @@ final class MutedTermControllerTest extends ApiTestCase
     }
 
     /** @param array<string, bool> $allFeeds */
-    #[DataProvider('contradictoryChoices')]
+    #[DataProvider('contradictoryNewChoices')]
     public function testAContradictoryChoiceIsUnprocessableOnCreate(array $allFeeds, bool $namesAFeed): void
     {
         $client = $this->bootClient();
@@ -303,6 +303,12 @@ final class MutedTermControllerTest extends ApiTestCase
     {
         yield 'no feed chosen' => [['allFeeds' => false], false];
         yield 'all feeds and one' => [['allFeeds' => true], true];
+    }
+
+    /** @return iterable<string, array{array<string, bool>, bool}> */
+    public static function contradictoryNewChoices(): iterable
+    {
+        yield from self::contradictoryChoices();
         yield 'one feed without allFeeds' => [[], true];
     }
 

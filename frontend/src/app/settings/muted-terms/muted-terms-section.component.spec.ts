@@ -974,6 +974,14 @@ describe('MutedTermsSectionComponent', () => {
       expect(name).toBe('Applies to: All feeds');
     });
 
+    it('keeps a space between the form label and its button', async () => {
+      await mount([]);
+
+      expect(root().querySelector('#muted-terms-form-feeds-label')!.nextSibling?.textContent).toBe(
+        ' ',
+      );
+    });
+
     it('mutes in all feeds unless told otherwise', async () => {
       await mount([]);
       expect(formLine()).toBe('Applies to: All feeds');
