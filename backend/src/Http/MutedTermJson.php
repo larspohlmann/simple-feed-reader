@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Entity\MutedTerm;
-use App\Entity\Subscription;
 
 /**
  * @phpstan-type MutedTermRow array{
@@ -48,10 +47,7 @@ final class MutedTermJson
     /** @return list<int> */
     private static function collectSubscriptionIds(MutedTerm $term): array
     {
-        $subscriptionIds = array_map(
-            static fn (Subscription $subscription): int => $subscription->requireId(),
-            $term->getSubscriptions(),
-        );
+        $subscriptionIds = $term->getSubscriptionIds();
         sort($subscriptionIds);
 
         return $subscriptionIds;

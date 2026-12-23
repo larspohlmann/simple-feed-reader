@@ -93,7 +93,7 @@ final class MutedTermRepository extends ServiceEntityRepository
                 (int) $row['userId'],
                 $row['kind'],
                 $row['needle'],
-                $row['allFeeds'] ? null : $feedIds[(int) $row['id']] ?? [],
+                $row['allFeeds'] ? null : $feedIds[(int) $row['id']],
             ),
             $rows,
         );
@@ -102,7 +102,7 @@ final class MutedTermRepository extends ServiceEntityRepository
     /**
      * @param list<int> $termIds
      *
-     * @return array<int, list<int>> keyed by term id; no key for a term whose feeds are all gone
+     * @return array<int, list<int>> keyed by term id, every one asked for; empty when its feeds are all gone
      */
     public function findChosenFeedIds(array $termIds): array
     {
@@ -121,7 +121,7 @@ final class MutedTermRepository extends ServiceEntityRepository
             ->getQuery()
             ->getScalarResult();
 
-        $feedIds = [];
+        $feedIds = array_fill_keys($termIds, []);
         foreach ($rows as $row) {
             $feedIds[(int) $row['termId']][] = (int) $row['feedId'];
         }

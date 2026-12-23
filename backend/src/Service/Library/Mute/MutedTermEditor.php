@@ -89,7 +89,7 @@ final readonly class MutedTermEditor
     public function replaceSubscription(Subscription $previous, Subscription $replacement): void
     {
         foreach ($this->mutedTerms->findAllForSubscription($previous) as $term) {
-            $chosenIds = [...self::collectChosenIds($term), $replacement->requireId()];
+            $chosenIds = [...$term->getSubscriptionIds(), $replacement->requireId()];
             $this->changeFeeds($term, new MutedTermFeedsModel(false, array_values(array_unique($chosenIds))));
         }
     }
@@ -157,6 +157,9 @@ final readonly class MutedTermEditor
     /** @param list<int> $entryIds entries that lost the term that muted them */
     private function matchAgain(int $userId, array $entryIds): void
     {
+        if ([] === $entryIds) {
+            return;
+        }
         $terms = $this->mutedTerms->findModelsForUsers([$userId]);
         if ([] === $terms) {
             return;
@@ -195,22 +198,13 @@ final readonly class MutedTermEditor
     private static function hasAddedFeed(MutedTerm $term, MutedTermFeedsModel $feeds): bool
     {
         return !$term->isForAllFeeds()
-            && ($feeds->allFeeds || [] !== array_diff($feeds->subscriptionIds, self::collectChosenIds($term)));
+            && ($feeds->allFeeds || [] !== array_diff($feeds->subscriptionIds, $term->getSubscriptionIds()));
     }
 
     private static function hasDroppedFeed(MutedTerm $term, MutedTermFeedsModel $feeds): bool
     {
         return !$feeds->allFeeds
-            && ($term->isForAllFeeds() || [] !== array_diff(self::collectChosenIds($term), $feeds->subscriptionIds));
-    }
-
-    /** @return list<int> */
-    private static function collectChosenIds(MutedTerm $term): array
-    {
-        return array_map(
-            static fn (Subscription $subscription): int => $subscription->requireId(),
-            $term->getSubscriptions(),
-        );
+            && ($term->isForAllFeeds() || [] !== array_diff($term->getSubscriptionIds(), $feeds->subscriptionIds));
     }
 
     /**

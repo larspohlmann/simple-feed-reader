@@ -7,7 +7,6 @@ namespace App\Tests\Service\Library\Mute;
 use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\MutedEntry;
-use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Repository\MutedTermCandidateRepository;
@@ -353,12 +352,6 @@ final class MutedEntryMatcherTest extends DbTestCase
         $this->subscribe($user, $feed);
 
         return $user;
-    }
-
-    private function subscribe(User $user, Feed $feed): void
-    {
-        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00')));
-        $this->entityManager->flush();
     }
 
     /** @return list<array{int, int, int}> user, entry and term of every muted_entry row */

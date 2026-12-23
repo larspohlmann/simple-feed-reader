@@ -365,6 +365,20 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame([], $recorder->queriesMatching('FROM entry '));
     }
 
+    public function testMatchFeedsForUserReadsNoEntryOfAFeedNoTermCovers(): void
+    {
+        $chosen = $this->persistFeed();
+        $fresh = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $chosen);
+        $this->subscribe($alice, $fresh);
+        $this->persistRestrictedTerm($alice, MutedTermKind::Words, '(g+)', $chosen);
+        $this->persistEntry($fresh, '(g+) one');
+        $recorder = $this->queryRecorder();
+
+        self::assertSame(0, $this->backfill->matchFeedsForUser($alice->requireId(), [$fresh->requireId()]));
+        self::assertSame([], $recorder->queriesMatching('order by e0_.id'));
+    }
+
     public function testBackfillReadsOnlyTheChosenFeeds(): void
     {
         $chosen = $this->persistFeed();
@@ -595,15 +609,6 @@ final class MutedTermBackfillTest extends DbTestCase
         $this->subscribe($user, $feed);
 
         return $user;
-    }
-
-    private function subscribe(User $user, Feed $feed): Subscription
-    {
-        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00'));
-        $this->entityManager->persist($subscription);
-        $this->entityManager->flush();
-
-        return $subscription;
     }
 
     private function subscribeAgain(User $user, Feed $feed): void

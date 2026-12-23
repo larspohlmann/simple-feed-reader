@@ -23,9 +23,4 @@ final readonly class MutedTermFeedsModel
             throw new InvalidSelectionException('subscriptionIds must name a feed when allFeeds is false.');
         }
     }
-
-    public static function all(): self
-    {
-        return new self(true, []);
-    }
 }

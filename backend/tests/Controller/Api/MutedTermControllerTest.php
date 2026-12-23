@@ -442,15 +442,6 @@ final class MutedTermControllerTest extends ApiTestCase
         };
     }
 
-    private function subscribe(User $user, Feed $feed): Subscription
-    {
-        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01'));
-        $this->entityManager->persist($subscription);
-        $this->entityManager->flush();
-
-        return $subscription;
-    }
-
     /** @return array{MutedTerm, int} the term and the one subscription it is restricted to */
     private function persistTermOnOneFeed(User $user): array
     {

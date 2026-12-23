@@ -85,6 +85,13 @@ final readonly class MutedTermBackfill
     /** @param list<MutedTermModel> $terms one user's, lowest id first */
     private function matchFeed(array $terms, int $feedId): int
     {
+        $covering = array_values(array_filter(
+            $terms,
+            static fn (MutedTermModel $term): bool => $term->isForFeed($feedId),
+        ));
+        if ([] === $covering) {
+            return 0;
+        }
         $muted = 0;
         $afterEntryId = 0;
         do {
@@ -92,7 +99,7 @@ final readonly class MutedTermBackfill
             if ([] === $entries) {
                 break;
             }
-            $muted += $this->matcher->matchTerms($terms, $entries);
+            $muted += $this->matcher->matchTerms($covering, $entries);
             $afterEntryId = $entries[array_key_last($entries)]->entryId;
         } while (self::FEED_BATCH_SIZE === \count($entries));
 
@@ -155,6 +162,6 @@ final readonly class MutedTermBackfill
         }
         $termId = $term->requireId();
 
-        return $this->mutedTerms->findChosenFeedIds([$termId])[$termId] ?? [];
+        return $this->mutedTerms->findChosenFeedIds([$termId])[$termId];
     }
 }

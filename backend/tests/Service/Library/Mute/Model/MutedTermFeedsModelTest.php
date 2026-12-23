@@ -12,8 +12,10 @@ final class MutedTermFeedsModelTest extends TestCase
 {
     public function testAllFeedsNamesNone(): void
     {
-        self::assertTrue(MutedTermFeedsModel::all()->allFeeds);
-        self::assertSame([], MutedTermFeedsModel::all()->subscriptionIds);
+        $feeds = new MutedTermFeedsModel(true, []);
+
+        self::assertTrue($feeds->allFeeds);
+        self::assertSame([], $feeds->subscriptionIds);
     }
 
     public function testARestrictionKeepsItsFeeds(): void

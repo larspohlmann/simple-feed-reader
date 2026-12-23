@@ -28,6 +28,15 @@ trait MutesEntries
         return $feed;
     }
 
+    private function subscribe(User $user, Feed $feed): Subscription
+    {
+        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00'));
+        $this->entityManager->persist($subscription);
+        $this->entityManager->flush();
+
+        return $subscription;
+    }
+
     private function persistEntry(Feed $feed, string $title, ?string $authorUrl = null): Entry
     {
         $published = new \DateTimeImmutable('2026-11-29 10:00:00');

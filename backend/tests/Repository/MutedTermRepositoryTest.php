@@ -158,7 +158,7 @@ final class MutedTermRepositoryTest extends DbTestCase
         $this->deleteSubscription($left);
 
         [$term] = $this->terms()->findForUser($this->user->requireId());
-        self::assertSame([$stays->requireId()], $this->subscriptionIds($term));
+        self::assertSame([$stays->requireId()], $term->getSubscriptionIds());
     }
 
     public function testUnsubscribingTheLastFeedLeavesTheTermRestricted(): void
@@ -182,7 +182,10 @@ final class MutedTermRepositoryTest extends DbTestCase
         $this->entityManager->clear();
         $this->startRecordingQueries();
 
-        $chosen = array_map($this->subscriptionIds(...), $this->terms()->findForUser($this->user->requireId()));
+        $chosen = array_map(
+            static fn (MutedTerm $term): array => $term->getSubscriptionIds(),
+            $this->terms()->findForUser($this->user->requireId()),
+        );
 
         self::assertSame([[$first->requireId()], [$second->requireId()]], $chosen);
         self::assertCount(1, $this->recordedQueriesMatching('#muted_term_subscription#'));
@@ -201,6 +204,7 @@ final class MutedTermRepositoryTest extends DbTestCase
             [
                 $first->requireId() => [$feedA->requireId(), $feedB->requireId()],
                 $second->requireId() => [$feedB->requireId()],
+                $emptied->requireId() => [],
             ],
             $this->terms()->findChosenFeedIds([$first->requireId(), $second->requireId(), $emptied->requireId()]),
         );
@@ -222,15 +226,6 @@ final class MutedTermRepositoryTest extends DbTestCase
     {
         $this->entityManager->getConnection()->delete('subscription', ['id' => $subscription->requireId()]);
         $this->entityManager->clear();
-    }
-
-    /** @return list<int> */
-    private function subscriptionIds(MutedTerm $term): array
-    {
-        return array_map(
-            static fn (Subscription $subscription): int => $subscription->requireId(),
-            $term->getSubscriptions(),
-        );
     }
 
     private function terms(): MutedTermRepository

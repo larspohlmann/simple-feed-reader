@@ -404,7 +404,7 @@ final class MutedTermEditorTest extends DbTestCase
         $term = $this->persistFinishedTermOn($this->feed);
         $this->matcher->matchArrived([$kept, $added]);
 
-        $this->editor->changeFeeds($term, MutedTermFeedsModel::all());
+        $this->editor->changeFeeds($term, new MutedTermFeedsModel(true, []));
 
         self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $added));
         $stored = $this->reload($term);
@@ -559,7 +559,7 @@ final class MutedTermEditorTest extends DbTestCase
         return $this->editor->add(
             $this->user,
             new MutedTermDefinitionModel($kind, $text),
-            MutedTermFeedsModel::all(),
+            new MutedTermFeedsModel(true, []),
         );
     }
 
@@ -569,15 +569,6 @@ final class MutedTermEditorTest extends DbTestCase
             static fn (Subscription $subscription): int => $subscription->requireId(),
             array_values($subscriptions),
         ));
-    }
-
-    private function subscribe(User $user, Feed $feed): Subscription
-    {
-        $subscription = new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01'));
-        $this->entityManager->persist($subscription);
-        $this->entityManager->flush();
-
-        return $subscription;
     }
 
     /** @return array{Entry, Entry} one post in the feed, then one in the other feed */

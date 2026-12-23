@@ -126,6 +126,15 @@ final class MutedTerm
         return array_values($this->subscriptions->toArray());
     }
 
+    /** @return list<int> */
+    public function getSubscriptionIds(): array
+    {
+        return array_map(
+            static fn (Subscription $subscription): int => $subscription->requireId(),
+            $this->getSubscriptions(),
+        );
+    }
+
     /** @param list<Subscription> $subscriptions may be empty: a term with no feed left */
     public function restrictToSubscriptions(array $subscriptions): void
     {
