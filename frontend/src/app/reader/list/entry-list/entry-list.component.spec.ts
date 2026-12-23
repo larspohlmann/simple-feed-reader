@@ -1916,6 +1916,39 @@ describe('EntryListComponent', () => {
     });
   });
 
+  describe('the offer to undo a hide (#3192)', () => {
+    const offered = (layout: string, expired: boolean, ids = [1, 2]) =>
+      mount({
+        layout,
+        items: ids.map((id) => entry(id)),
+        leavingIds: new Set([1]),
+        undoOffers: new Map([[1, { undo: expired ? null : jest.fn(), expired }]]),
+      }).nativeElement as HTMLElement;
+    const placeholderSlot = (element: HTMLElement) =>
+      element.querySelector('app-undo-placeholder')?.closest('.row-slot') ?? null;
+
+    it.each(['list', 'magazine'])('stands before the leaving row in the %s layout', (layout) => {
+      const slot = placeholderSlot(offered(layout, false))!;
+
+      expect(slot.classList).not.toContain('leaving');
+      expect(slot.nextElementSibling!.classList).toContain('leaving');
+    });
+
+    it.each(['list', 'magazine'])('leaves as a row does once expired (%s)', (layout) => {
+      expect(placeholderSlot(offered(layout, true))!.classList).toContain('leaving');
+    });
+
+    it.each(['list', 'magazine'])('keeps the %s up for its last row until it expires', (layout) => {
+      const open = offered(layout, false, [1]);
+      expect(placeholderSlot(open)).not.toBeNull();
+      expect(open.querySelector('app-list-empty-state')).toBeNull();
+    });
+
+    it('gives way to the empty state once the last row expired', () => {
+      expect(offered('list', true, [1]).querySelector('app-list-empty-state')).not.toBeNull();
+    });
+  });
+
   it('renders flat rows when layout is list', () => {
     const element = mount({ layout: 'list' }).nativeElement as HTMLElement;
     expect(element.querySelectorAll('app-entry-row').length).toBe(2);

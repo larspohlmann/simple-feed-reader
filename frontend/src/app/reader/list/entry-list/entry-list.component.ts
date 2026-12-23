@@ -24,6 +24,8 @@ import { ListDividerComponent } from '../list-divider/list-divider.component';
 import { MagazineBlock } from '../magazine/magazine-block';
 import { MagazineBlockComponent, NO_TAGS } from '../magazine/magazine-block.component';
 import { ListHeaderComponent, TitleCount } from '../list-header/list-header.component';
+import { UndoPlaceholderComponent } from '../undo-placeholder/undo-placeholder.component';
+import { UndoOffer } from '../../state/undo-offers';
 import { ListEmptyStateComponent } from '../list-empty-state/list-empty-state.component';
 import { ReadingLayout } from '../../reading-layout.service';
 import { EntryDto, ListOrder, SubscriptionTagDto, TagDto } from '../../models';
@@ -81,6 +83,7 @@ import { injectOffline } from '../../../offline/connectivity.service';
     ListDividerComponent,
     MagazineBlockComponent,
     StoryTitleComponent,
+    UndoPlaceholderComponent,
     ListHeaderComponent,
     ListEmptyStateComponent,
     ToTopButtonComponent,
@@ -125,6 +128,8 @@ export class EntryListComponent {
    *  in their saved view). A leaving row fades then collapses in place, staying
    *  in `items` so the magazine plan keeps its shape; a reload clears it. */
   readonly leavingIds = input<ReadonlySet<number>>(new Set());
+  /** By lead id, the offer drawn in the place of a row that just left (#3192). */
+  readonly undoOffers = input<ReadonlyMap<number, UndoOffer>>(new Map());
   /** On a followed story, the rows that joined since the last visit, drawn between "Since your last visit" and "Before your last visit". */
   readonly newSinceVisitIds = input<ReadonlySet<number>>(new Set());
 
@@ -249,6 +254,7 @@ export class EntryListComponent {
     selection: this.selection,
     newestRunId: this.newestRunId,
     leavingIds: this.leavingIds,
+    undoOffers: this.undoOffers,
     newSinceVisitIds: this.newSinceVisitIds,
   });
 
@@ -412,6 +418,10 @@ export class EntryListComponent {
    *  (which carries several entries and no single reason to show). */
   strippableEntry(block: MagazineBlock): EntryDto | null {
     return block.kind === 'group' ? null : block.entry;
+  }
+
+  protected undoOfferFor(block: MagazineBlock): UndoOffer | null {
+    return block.kind === 'group' ? null : (this.undoOffers().get(block.entry.id) ?? null);
   }
 
   /** Whether a single-entry magazine block is animating out of the list. A group

@@ -16,6 +16,7 @@ import { sameMembers } from '../../state/same-members';
 import { isSavedFeed, isSocialFeed } from '../../state/social-sections';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { blocksWithout, groupMembersWithout, ListBlock } from './hidden-overlay';
+import { UndoOffer } from '../../state/undo-offers';
 import { ListSegment, segmentList, segmentsWithout } from './list-segments';
 
 export interface ListContentOptions {
@@ -24,6 +25,7 @@ export interface ListContentOptions {
   readonly selection: Signal<Selection>;
   readonly newestRunId: Signal<number | null>;
   readonly leavingIds: Signal<ReadonlySet<number>>;
+  readonly undoOffers: Signal<ReadonlyMap<number, UndoOffer>>;
   readonly newSinceVisitIds: Signal<ReadonlySet<number>>;
 }
 
@@ -119,7 +121,7 @@ export class ListContent {
   );
 
   /** Rows the user can still see — loaded set minus the collapsed and the
-   *  mark-above-hidden ones. The empty state keys on this, not `items().length`,
+   *  mark-above-hidden ones, plus those an undo offer still stands in for. The empty state keys on this, not `items().length`,
    *  so removing the last row shows "nothing here" immediately. */
   readonly visibleEntryCount = computed(() => this.countVisible(this.options.items()));
 
@@ -146,9 +148,11 @@ export class ListContent {
   private countVisible(items: ListItem[]): number {
     const leaving = this.options.leavingIds();
     const hidden = this.hiddenAboveIds();
+    const offers = this.options.undoOffers();
     return items.filter((item) => {
       const { id } = leadOf(item);
-      return !leaving.has(id) && !hidden.has(id);
+      const left = leaving.has(id) && offers.get(id)?.expired !== false;
+      return !left && !hidden.has(id);
     }).length;
   }
 

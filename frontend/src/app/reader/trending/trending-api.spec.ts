@@ -67,6 +67,12 @@ describe('TrendingApi (#2017)', () => {
     answered('POST', '/api/trending/hidden', { storyId: 12 });
   });
 
+  it('takes a hide back by the story id (#3192)', () => {
+    api.unhideStory(12).subscribe();
+
+    answered('DELETE', '/api/trending/hidden/12');
+  });
+
   it('follows a story by its id (#2128)', () => {
     api.follow(12).subscribe();
 

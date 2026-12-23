@@ -32,4 +32,12 @@ final class TrendingStoryHideRepository extends ServiceEntityRepository
             [Types::INTEGER, Types::INTEGER, Types::DATETIME_IMMUTABLE],
         );
     }
+
+    public function unhide(int $userId, int $storyId): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'DELETE FROM trending_story_hide WHERE user_id = ? AND story_id = ?',
+            [$userId, $storyId],
+        );
+    }
 }

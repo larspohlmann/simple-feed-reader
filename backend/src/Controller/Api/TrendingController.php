@@ -65,4 +65,13 @@ final readonly class TrendingController
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
+
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
+    #[Route('/hidden/{id}', name: 'api_trending_unhide', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+    public function unhide(#[CurrentUser] User $user, int $id): JsonResponse
+    {
+        $this->storyHiding->unhide($user->requireId(), $id);
+
+        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+    }
 }

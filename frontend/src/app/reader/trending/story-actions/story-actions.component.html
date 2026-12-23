@@ -5,6 +5,18 @@
       type="button"
       appIconButton
       class="boxed round"
+      [attr.aria-label]="'reader.hideStory' | transloco"
+      [attr.title]="'reader.actionHint.hideStory' | transloco"
+      (click)="$event.stopPropagation(); shown.actions.hide(story())"
+      (keydown.enter)="$event.stopPropagation()"
+      (keydown.space)="$event.stopPropagation()"
+    >
+      <app-icon name="visibility_off" size="sm" />
+    </button>
+    <button
+      type="button"
+      appIconButton
+      class="boxed round"
       [appFlagToggle]="followed"
       [attr.aria-label]="(followed ? 'reader.unfollowStory' : 'reader.followStory') | transloco"
       [attr.title]="
@@ -19,18 +31,6 @@
         size="sm"
         [fill]="followed"
       />
-    </button>
-    <button
-      type="button"
-      appIconButton
-      class="boxed round"
-      [attr.aria-label]="'reader.hideStory' | transloco"
-      [attr.title]="'reader.actionHint.hideStory' | transloco"
-      (click)="$event.stopPropagation(); shown.actions.hide(story())"
-      (keydown.enter)="$event.stopPropagation()"
-      (keydown.space)="$event.stopPropagation()"
-    >
-      <app-icon name="visibility_off" size="sm" />
     </button>
   </span>
 }

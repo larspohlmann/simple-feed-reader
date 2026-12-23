@@ -2038,6 +2038,23 @@ describe('EntriesStore', () => {
         hideRequest().flush(null, noContent);
         expect(store.error()).toBeNull();
       });
+
+      it('reports a failed unhide with the error banner, and starts again on retry (#3192)', () => {
+        loadStories([storyOfThree(4)]);
+        const outcome = { onStarted: jest.fn(), onSaved: jest.fn(), onFailed: jest.fn() };
+        const unhideRequest = () => ctrl.expectOne('https://api.test/api/trending/hidden/4');
+
+        store.unhideTrendingStory(firstStory(), outcome);
+        unhideRequest().flush(problem, failed);
+        expect(outcome.onFailed).toHaveBeenCalledTimes(1);
+        expect(store.error()).not.toBeNull();
+
+        store.retry();
+        expect(outcome.onStarted).toHaveBeenCalledTimes(2);
+        unhideRequest().flush(null, noContent);
+        expect(outcome.onSaved).toHaveBeenCalledTimes(1);
+        expect(store.error()).toBeNull();
+      });
     });
   });
   describe('the landed-list hook', () => {

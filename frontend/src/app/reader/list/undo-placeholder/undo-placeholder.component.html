@@ -1,0 +1,6 @@
+<div class="undo-placeholder">
+  <span role="status">{{ 'reader.storyHidden' | transloco }}</span>
+  <app-button size="sm" variant="ghost" [disabled]="!offer().undo" (click)="offer().undo?.()">
+    {{ 'reader.undoHideStory' | transloco }}
+  </app-button>
+</div>

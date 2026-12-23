@@ -271,6 +271,15 @@ export class EntriesStore {
     );
   }
 
+  /** Takes a hide back (#3192); a failure shows the banner and its retry. */
+  unhideTrendingStory(story: StoryRef, outcome: StateSaveOutcome = {}): void {
+    this.runReported(
+      this.trendingApi.unhideStory(story.id),
+      () => this.unhideTrendingStory(story, outcome),
+      outcome,
+    );
+  }
+
   /** Clears the banner and runs `request$`; a failure shows the banner with `retry` behind it. */
   runReported<T>(request$: Observable<T>, retry: () => void, outcome: StateSaveOutcome = {}): void {
     this.failure.clear();
