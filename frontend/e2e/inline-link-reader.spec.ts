@@ -16,8 +16,9 @@ import { pageScrollY } from './support/scroll';
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
-const BODY_LINK = 'https://news.test/from-the-text';
-const COMMENT_LINK = 'https://news.test/from-a-comment';
+const LINKED_HOST = 'news.test';
+const BODY_LINK = `https://${LINKED_HOST}/from-the-text`;
+const COMMENT_LINK = `https://${LINKED_HOST}/from-a-comment`;
 const COMMENT_COUNT = 30;
 const LINKED_PARAGRAPH = 20;
 const BACK_TOLERANCE_PX = 2;
@@ -60,7 +61,7 @@ async function stubPostWithLinks(page: Page, articleLinkMenu: boolean): Promise<
   await stubOneFeedReader(page, 'Fixture feed');
   await stubAccountProfile(page, { articleLinkMenu });
   await presetLocalStorage(page, { 'sfr.layout': 'list' });
-  await page.context().route('https://news.test/**', (route) => route.fulfill({ body: '' }));
+  await page.context().route(`https://${LINKED_HOST}/**`, (route) => route.fulfill({ body: '' }));
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => route.fulfill({ json: { entries: [POST], nextCursor: null } }),
@@ -104,7 +105,7 @@ async function scrollToLink(page: Page, link: Locator): Promise<number> {
 }
 
 function findOpenInReader(page: Page): Locator {
-  return page.getByRole('button', { name: 'Open in reader', exact: true });
+  return page.getByRole('button', { name: `Open in reader ${LINKED_HOST}`, exact: true });
 }
 
 async function expectLinkedPage(page: Page, url: string): Promise<void> {
@@ -181,7 +182,7 @@ test.describe('With a finger', () => {
     page.context().on('page', (tab) => openedTabs.push(tab.url()));
     await holdLink(page, link);
 
-    const sheet = page.getByRole('menu', { name: 'news.test', exact: true });
+    const sheet = page.getByRole('menu', { name: LINKED_HOST, exact: true });
     const actions = sheet.getByRole('menuitem');
     await expect(actions).toHaveCount(4);
     for (const [index, name] of [

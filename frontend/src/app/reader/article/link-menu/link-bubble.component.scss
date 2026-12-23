@@ -28,3 +28,8 @@
   white-space: nowrap;
   font-size: var(--fs-sm);
 }
+
+.host {
+  margin-inline-start: var(--space-1);
+  color: var(--text-secondary);
+}
