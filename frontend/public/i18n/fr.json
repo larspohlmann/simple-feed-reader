@@ -219,7 +219,7 @@
       "testMailEmpty": "Aucun article ne correspondait à vos recherches incluses sur cette période, il n'y avait donc rien à envoyer.",
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
       "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur.",
-      "noSearchesIncluded": "Aucune recherche enregistrée n'est incluse, le récapitulatif n'a donc rien à envoyer.",
+      "nothingIncluded": "Aucune recherche enregistrée ni aucun sujet suivi n'est inclus, le récapitulatif n'a donc rien à envoyer.",
       "chooseSearches": "Choisir les recherches enregistrées"
     },
     "savedSearches": {
