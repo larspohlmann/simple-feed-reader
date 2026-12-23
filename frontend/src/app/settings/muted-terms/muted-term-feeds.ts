@@ -5,7 +5,6 @@ import { ChecklistOption } from '../../shared/checklist/checklist';
 import { hostLabelOf } from '../../shared/url-host';
 import { MutedTermKind } from './muted-term';
 
-/** The feeds a muted term applies to. */
 export interface MutedTermFeeds {
   readonly allFeeds: boolean;
   readonly subscriptionIds: readonly number[];

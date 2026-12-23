@@ -2,11 +2,12 @@
 
 // The panel's body lays the checklist's parts out as a column, so the options give up height first and the
 // body scrolls only where even their minimum does not fit (phone landscape).
+// The inset keeps the focus rings inside the scrollers, which would clip them.
 :host {
   display: contents;
 
   --panel-body-display: flex;
-  --checklist-inset: 0rem;
+  --checklist-inset: var(--space-1);
   --checklist-chips-max-h: min(6.5rem, 12dvh);
   --checklist-h: 20rem;
   --checklist-min-h: 4.5rem;

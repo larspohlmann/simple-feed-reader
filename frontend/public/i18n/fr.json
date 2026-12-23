@@ -353,7 +353,7 @@
       },
       "feeds": {
         "headingNew": "Flux pour le nouveau terme",
-        "heading": "Flux pour « {{term}} »",
+        "heading": "Flux pour « {{term}} »",
         "choice": "Où le terme s'applique",
         "all": "Tous les flux",
         "only": "Seulement ces flux",

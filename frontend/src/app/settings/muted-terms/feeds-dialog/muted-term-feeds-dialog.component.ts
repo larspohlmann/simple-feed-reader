@@ -6,6 +6,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Observable } from 'rxjs';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { parseProblem, problemText } from '../../../core/problem';
+import { SubscriptionRows } from '../../../reader/state/subscription-rows';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { Checklist } from '../../../shared/checklist/checklist';
@@ -55,6 +56,7 @@ export class MutedTermFeedsDialogComponent {
   private readonly ref = inject<DialogRef<void>>(DialogRef);
   protected readonly data = inject<MutedTermFeedsDialogData>(DIALOG_DATA);
   protected readonly subscriptions = inject(SubscriptionsStore);
+  private readonly rows = inject(SubscriptionRows);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
 
@@ -86,7 +88,7 @@ export class MutedTermFeedsDialogComponent {
   );
 
   constructor() {
-    this.subscriptions.loadIfStale();
+    this.loadSubscriptions();
   }
 
   protected save(): void {
@@ -111,10 +113,17 @@ export class MutedTermFeedsDialogComponent {
     this.ref.close();
   }
 
+  /** The counts tick marks the rows fresh without adding any, so a feed that joined elsewhere needs a load. */
+  private loadSubscriptions(): void {
+    if (this.data.feeds.subscriptionIds.some((id) => this.rows.find(id) === null)) {
+      this.subscriptions.load();
+    } else {
+      this.subscriptions.loadIfStale();
+    }
+  }
+
   private findUnofferedFeed(id: number): FeedOption | null {
-    const subscription = this.subscriptions
-      .subscriptions()
-      .find((candidate) => candidate.id === id);
+    const subscription = this.rows.find(id);
     return subscription ? feedOption(subscription) : null;
   }
 }

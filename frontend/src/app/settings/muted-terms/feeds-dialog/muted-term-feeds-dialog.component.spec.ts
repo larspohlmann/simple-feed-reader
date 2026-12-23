@@ -6,6 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { Problem } from '../../../core/problem';
 import { SubscriptionDto } from '../../../reader/models';
+import { SubscriptionRows } from '../../../reader/state/subscription-rows';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../../reader/testing/subscription.factory';
 import { ALL_FEEDS, MutedTermFeeds } from '../muted-term-feeds';
@@ -48,11 +49,17 @@ describe('MutedTermFeedsDialogComponent', () => {
     load: jest.fn(),
   };
 
+  const rows = {
+    find: (id: number): SubscriptionDto | null =>
+      store.subscriptions().find((subscription) => subscription.id === id) ?? null,
+  };
+
   function mount(data: Partial<MutedTermFeedsDialogData> = {}): void {
     TestBed.configureTestingModule({
       imports: [MutedTermFeedsDialogComponent, provideTranslocoTesting()],
       providers: [
         { provide: SubscriptionsStore, useValue: store },
+        { provide: SubscriptionRows, useValue: rows },
         { provide: DialogRef, useValue: ref },
         {
           provide: DIALOG_DATA,
@@ -113,9 +120,64 @@ describe('MutedTermFeedsDialogComponent', () => {
   });
 
   it('asks for the subscriptions when it opens', () => {
-    mount();
+    mount({ feeds: only(1) });
 
     expect(store.loadIfStale).toHaveBeenCalledTimes(1);
+    expect(store.load).not.toHaveBeenCalled();
+  });
+
+  it('loads afresh when a chosen feed is missing from the rows', () => {
+    mount({ feeds: only(1, 99) });
+
+    expect(store.load).toHaveBeenCalledTimes(1);
+    expect(store.loadIfStale).not.toHaveBeenCalled();
+  });
+
+  it('keeps the picks, and the missing feed, until the load brings it', () => {
+    store.subscriptions.set([politicoEu, politicoCom]);
+    store.load.mockImplementation(() => store.resolved.set(false));
+    mount({ feeds: only(1, 3) });
+    expect(saveButton().disabled).toBe(true);
+
+    store.subscriptions.set([politicoEu, politicoCom, mastodonHome]);
+    store.resolved.set(true);
+    fixture.detectChanges();
+    click(saveButton());
+
+    expect(save).toHaveBeenCalledWith(only(1, 3));
+  });
+
+  it('keeps the picks while the subscriptions are unresolved', () => {
+    mount({ feeds: only(2) });
+    click(boxes()[1]);
+    const before = checked();
+
+    store.resolved.set(false);
+    fixture.detectChanges();
+    store.resolved.set(true);
+    fixture.detectChanges();
+
+    expect(checked()).toEqual(before);
+    expect(before).toEqual([false, true, true]);
+  });
+
+  it('keeps the picks through a load error, a retry and the rows', () => {
+    store.load.mockImplementation(() => {
+      store.error.set(null);
+      store.resolved.set(false);
+    });
+    mount({ feeds: only(1) });
+    click(boxes()[0]);
+    store.error.set({ type: 'about:blank', title: 'Could not reach the server', status: 0 });
+    fixture.detectChanges();
+
+    click(host().querySelector<HTMLButtonElement>('app-error-banner .action')!);
+    expect(host().querySelector('app-pending-dots')).not.toBeNull();
+    store.subscriptions.set([{ ...politicoEu }, { ...politicoCom }, { ...mastodonHome }]);
+    store.resolved.set(true);
+    fixture.detectChanges();
+
+    expect(checked()).toEqual([true, true, false]);
   });
 
   it('opens on All feeds without a list', () => {
