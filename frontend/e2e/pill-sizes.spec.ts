@@ -41,6 +41,20 @@ import {
   stubEntryStates,
   subscriptionsJson,
 } from './support/reader';
+import {
+  aiSection,
+  changeRetention,
+  directory,
+  filterByFirstTag,
+  NAVIGATION,
+  openDebugLog,
+  openFeedList,
+  openRunHistory,
+  organise,
+  retention,
+  stubJson,
+} from './support/settings-pills';
+import { HEALTH_DIALOG } from './support/settings-rows';
 
 /** #2877: pills of one size match on screen, whatever they say and whichever component holds them. */
 const SETUP: Setup = { theme: 'graphite', step: 100 };
@@ -442,6 +456,73 @@ const BADGE_CASES: BadgeCase[] = [
     badge: '[role=dialog] .chapters-heading .count',
     line: '[role=dialog] .chapters-heading',
   },
+  {
+    name: 'a settings navigation count',
+    surface: NAVIGATION,
+    badge: 'app-settings-nav:visible a[href="/settings/organise"] .badge',
+    line: 'app-settings-nav:visible a[href="/settings/organise"]',
+  },
+  {
+    name: 'a closed settings group',
+    surface: NAVIGATION,
+    badge: 'app-settings-nav:visible .group-head .badge',
+    line: 'app-settings-nav:visible .group-head:has(.badge)',
+  },
+  {
+    name: 'the failed-mail count',
+    surface: { ...NAVIGATION, path: '/settings/admin/mail' },
+    badge: 'app-mail-section .health-head > span:last-child',
+    line: 'app-mail-section .health-head',
+  },
+  {
+    name: 'the feed health',
+    surface: HEALTH_DIALOG,
+    open: HEALTH_DIALOG.open,
+    badge: 'app-health-error-dialog span[headerActions]',
+    line: 'app-health-error-dialog .head',
+  },
+  {
+    name: 'the model in use',
+    surface: aiSection(DESKTOP),
+    badge: 'app-ai-model-row .is-in-use .side > .badge:last-child',
+    line: 'app-ai-model-row .is-in-use',
+  },
+  {
+    name: 'the run status of the debug log',
+    surface: aiSection(DESKTOP),
+    open: openDebugLog,
+    badge: '.debug-panel__status',
+    line: '.debug-panel__summary',
+  },
+  {
+    name: 'the run history',
+    surface: aiSection(DESKTOP),
+    open: openRunHistory,
+    badge: '.run-history-month__status-word',
+    line: '.run-history-month__list .run-history-month__row',
+  },
+  {
+    name: 'the directory scope',
+    surface: directory(DESKTOP),
+    badge: 'app-feed-directory-section .scope-chip',
+    line: 'app-feed-directory-section .scope-line',
+  },
+  ...[PHONE, DESKTOP].map((viewport) => ({
+    name: `Following at ${viewport.width}px`,
+    surface: directory(viewport),
+    badge: 'app-feed-directory-row .follow',
+    line: 'app-feed-directory-row .host',
+  })),
+  {
+    name: 'the tag-filter count',
+    surface: organise(DESKTOP),
+    open: async (page) => {
+      await openFeedList(page);
+      await filterByFirstTag(page);
+    },
+    badge: '[data-test=tag-filter] > span',
+    line: '[data-test=tag-filter]',
+  },
 ];
 
 for (const { name, surface, open, badge, line } of BADGE_CASES) {
@@ -600,13 +681,6 @@ for (const { name, viewport, labelled } of [
       expect(Math.abs(off.upright), 'icon off centre upright').toBeLessThanOrEqual(0.5);
     }
   });
-}
-
-async function stubJson(page: Page, pathname: string, body: unknown): Promise<void> {
-  await page.route(
-    (url) => url.pathname === pathname,
-    (route) => route.fulfill({ json: body }),
-  );
 }
 
 const discover = (viewport: Surface['viewport']): Surface => ({
@@ -983,4 +1057,217 @@ for (const { name, stub, pill: selector } of [
       expect(remove.x + remove.width).toBeLessThanOrEqual(box.x + box.width);
     }
   });
+}
+
+for (const { language, theme } of [
+  { language: 'en', theme: 'graphite' },
+  { language: 'en', theme: 'classic' },
+  { language: 'de', theme: 'graphite' },
+  { language: 'fr', theme: 'graphite' },
+  { language: 'es', theme: 'graphite' },
+] as const) {
+  for (const viewport of [DESKTOP, PHONE]) {
+    test(`every debug verdict fits on one line at ${viewport.width}px in ${language}, ${theme}`, async ({
+      openSurface,
+    }) => {
+      const page = await openSurface(
+        { theme, step: 100 },
+        {
+          ...aiSection(viewport),
+          storage: { 'sfr.lang': language },
+          profile: { locale: language },
+        },
+      );
+      await openDebugLog(page);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await settle(page, theme);
+
+      const verdicts = page.locator('.debug-entry__verdict');
+      await expect(verdicts).toHaveCount(3);
+      await expectHeightOfAll(verdicts, BADGE_HEIGHT, 'verdict');
+      const failed = page.locator('.debug-entry__row', { hasText: 'transport-failed' });
+      const pill = await boxOf(failed.locator('.debug-entry__verdict'));
+      const text = await visibleTextSpan(failed.locator('.debug-entry__verdict'));
+      expect(text.left, 'text starts inside the pill').toBeGreaterThanOrEqual(pill.x);
+      expect(text.right, 'text ends inside the pill').toBeLessThanOrEqual(pill.x + pill.width);
+      expect(pill.x + pill.width, 'pill ends inside the row').toBeLessThanOrEqual(
+        await rightEdge(failed),
+      );
+      if (viewport === PHONE) {
+        const time = await boxOf(failed.locator('.debug-entry__time'));
+        expect(pill.y, 'pill stays on the first line').toBeLessThan(time.y + time.height);
+        const row = await boxOf(failed);
+        expect(row.height, 'a phone row has two lines').toBeLessThan(3 * time.height);
+      }
+      if (viewport === DESKTOP) {
+        const sizes = await boxOf(failed.locator('.debug-entry__sizes'));
+        expect(pill.x + pill.width, 'pill ends before the sizes').toBeLessThanOrEqual(sizes.x);
+      }
+    });
+  }
+}
+
+test('on a phone the run history shows the icon and hides the word', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, aiSection(PHONE));
+  await openRunHistory(page);
+  await settle(page, SETUP.theme);
+
+  const row = page.locator('.run-history-month__list .run-history-month__row').first();
+  const icon = row.locator('.run-history-month__status-icon');
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveCSS('color', await resolveColour(icon, 'var(--success)'));
+  const word = await boxOf(row.locator('.run-history-month__status-word'));
+  expect(word.width, 'word width').toBeLessThanOrEqual(1);
+  expect(word.height, 'word height').toBeLessThanOrEqual(1);
+});
+
+test('directory filters are as tall as the search field', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, directory(DESKTOP));
+  const filters = page.locator('app-feed-directory-filter-pill button');
+  await expect(filters.first()).toBeVisible();
+  await settle(page, SETUP.theme);
+
+  const { height } = await boxOf(page.locator('app-feed-directory-section input.query'));
+  await expectHeightOfAll(filters, height, 'directory filter');
+});
+
+test('directory categories and scope picks are compact', async ({ openSurface }) => {
+  const rows = await openSurface(SETUP, directory(DESKTOP));
+  const category = rows.locator('app-feed-directory-row .chip');
+  await expectHeightOfAll(category, COMPACT_HEIGHT, 'category');
+  await category.first().click();
+  await expect(category.first()).toHaveCSS(
+    'color',
+    await resolveColour(category.first(), 'var(--accent)'),
+  );
+
+  const picker = await openSurface(SETUP, directory(DESKTOP, []));
+  await picker.locator('[data-test=countries] label.opt').first().locator('input').check();
+  const pick = picker.locator('app-feed-directory-scope-picker .chip');
+  await expectHeightOfAll(pick, COMPACT_HEIGHT, 'scope pick');
+  await expect(pick).toHaveCSS('color', await resolveColour(pick, 'var(--accent)'));
+});
+
+for (const viewport of [DESKTOP, PHONE]) {
+  test(`feed row tags are compact in an unchanged row at ${viewport.width}px`, async ({
+    openSurface,
+  }) => {
+    const untagged = await openSurface(SETUP, organise(viewport, []));
+    await openFeedList(untagged);
+    await settle(untagged, SETUP.theme);
+    const plainRow = await boxOf(untagged.locator('app-organise-feed-row .row'));
+
+    const page = await openSurface(SETUP, organise(viewport, ['Technology', LONG_NAME]));
+    await openFeedList(page);
+    await settle(page, SETUP.theme);
+
+    await expectHeightOfAll(page.locator('app-organise-feed-row .pill'), COMPACT_HEIGHT, 'tag');
+    const row = await boxOf(page.locator('app-organise-feed-row .row'));
+    expectSame(row.height, plainRow.height, 'row height');
+  });
+}
+
+for (const viewport of [DESKTOP, PHONE]) {
+  test(`Unsaved changes is a chip at ${viewport.width}px`, async ({ openSurface }) => {
+    const page = await openSurface(SETUP, retention(viewport));
+    await changeRetention(page);
+    const unsaved = page.locator('app-settings-save-bar .unsaved');
+    await expect(unsaved).toBeVisible();
+    await settle(page, SETUP.theme);
+
+    expectSame((await boxOf(unsaved)).height, CHIP_HEIGHT, 'Unsaved changes height');
+    const [dot, text] = await Promise.all([
+      boxOf(unsaved.locator('.pulse')),
+      visibleTextSpan(unsaved),
+    ]);
+    expectSame(text.left - (dot.x + dot.width), 8, 'space after the dot');
+  });
+}
+
+test('a translated Unsaved changes stays whole on a phone', async ({ openSurface }) => {
+  for (const language of ['de', 'fr', 'es']) {
+    const surface = retention(PHONE);
+    const page = await openSurface(SETUP, {
+      ...surface,
+      storage: { 'sfr.lang': language },
+      profile: { ...surface.profile, locale: language },
+    });
+    await changeRetention(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await settle(page, SETUP.theme);
+
+    const label = page.locator('app-settings-save-bar .pill-label');
+    const cut = await label.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(cut, `cut off in ${language}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('In use stands out from its selected row', async ({ openSurface }) => {
+  const page = await openSurface(SETUP, aiSection(DESKTOP));
+  const row = page.locator('app-ai-model-row .is-in-use');
+  const inUse = row.getByText('In use', { exact: true });
+  await expect(inUse).toBeVisible();
+  await settle(page, SETUP.theme);
+
+  await expect(inUse).toHaveCSS('color', await resolveColour(inUse, 'var(--success)'));
+  await expect(inUse).toHaveCSS('background-color', await resolveColour(inUse, 'var(--surface-1)'));
+  await expect(inUse).not.toHaveCSS(
+    'background-color',
+    await row.evaluate((element) => getComputedStyle(element).backgroundColor),
+  );
+});
+
+/** The contrast of the pill's text on its fill, painted over each of the theme's surfaces. */
+async function contrastOverSurfaces(pill: Locator): Promise<Record<string, number>> {
+  return pill.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d', {
+      willReadFrequently: true,
+    })!;
+    const paint = (colours: string[]): number[] => {
+      for (const colour of colours) {
+        context.fillStyle = colour;
+        context.fillRect(0, 0, 1, 1);
+      }
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const luminance = (channels: number[]): number => {
+      const [red, green, blue] = channels
+        .map((channel) => channel / 255)
+        .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const { color, backgroundColor } = getComputedStyle(element);
+    const root = getComputedStyle(document.documentElement);
+    return Object.fromEntries(
+      ['--surface-0', '--surface-1', '--surface-2'].map((surface) => {
+        const ground = [root.getPropertyValue(surface).trim(), backgroundColor];
+        const [darker, lighter] = [
+          luminance(paint(ground)),
+          luminance(paint([...ground, color])),
+        ].sort((left, right) => left - right);
+        return [surface, (lighter + 0.05) / (darker + 0.05)];
+      }),
+    );
+  });
+}
+
+for (const theme of ['graphite', 'classic'] as const) {
+  for (const mode of ['light', 'dark']) {
+    test(`a filled pill is readable on every surface in ${theme} ${mode}`, async ({
+      openSurface,
+    }) => {
+      const setup: Setup = { theme, step: 100 };
+      const page = await openSurface(setup, {
+        ...aiSection(DESKTOP),
+        storage: { 'sfr.theme': mode },
+      });
+      const scoring = page.locator('app-ai-model-row .side > .app-pill-filled');
+      await expect(scoring).toBeVisible();
+      await settle(page, theme);
+
+      for (const [surface, contrast] of Object.entries(await contrastOverSurfaces(scoring))) {
+        expect(contrast, `contrast on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
 }

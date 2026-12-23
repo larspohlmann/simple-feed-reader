@@ -1,10 +1,16 @@
 <ng-template #badge let-badge>
   @if (badge.kind === 'count') {
-    <span class="badge" [attr.aria-label]="badge.labelKey | transloco: { count: badge.count }">{{
-      badge.count
-    }}</span>
+    <span
+      appPill="badge"
+      tone="warning"
+      class="badge"
+      [attr.aria-label]="badge.labelKey | transloco: { count: badge.count }"
+      >{{ badge.count }}</span
+    >
   } @else {
     <span
+      appPill="badge"
+      tone="accent"
       class="badge update"
       [attr.aria-label]="'settings.about.updatePillLabel' | transloco: { version: badge.version }"
       >{{ 'settings.about.updatePill' | transloco }}</span

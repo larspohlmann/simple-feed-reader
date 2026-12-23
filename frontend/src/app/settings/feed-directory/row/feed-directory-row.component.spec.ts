@@ -98,7 +98,9 @@ describe('FeedDirectoryRowComponent', () => {
 
     const pills = element.querySelectorAll<HTMLButtonElement>('button.chip');
     expect(pills[0].getAttribute('aria-pressed')).toBe('false');
+    expect(pills[0].classList).not.toContain('is-pressed');
     expect(pills[1].getAttribute('aria-pressed')).toBe('true');
+    expect(pills[1].classList).toContain('is-pressed');
     expect(pills[1].getAttribute('title')).toBe('Show only Science & Technology');
   });
 
@@ -240,11 +242,13 @@ describe('FeedDirectoryRowComponent', () => {
 
     expect(label.classList).toContain('sr-only');
     expect(label.textContent).toBe('Following');
+    expect(element.querySelector('.follow app-icon')!.classList).toContain('alone');
   });
 
   it('shows the Following label on a wide screen', () => {
     const element = render({ ...ROW, following: true });
 
     expect(element.querySelector('.follow-label')!.classList).not.toContain('sr-only');
+    expect(element.querySelector('.follow app-icon')!.classList).not.toContain('alone');
   });
 });

@@ -4,12 +4,18 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { bytesToKb } from '../../reader/format';
 import { DebugLogDetail, DebugLogEntry } from '../settings.models';
 import { debugLogTime } from './debug-log-time';
+import { PillDirective, PillTone } from '../../shared/pill/pill.directive';
+
+function pickVerdictTone(verdict: string): PillTone {
+  if (verdict === 'usable') return 'success';
+  return verdict === 'unusable' || verdict === 'transport-failed' ? 'danger' : 'filled';
+}
 
 /** One logged provider call: the row, its notes and, once expanded, the request
  *  and response bodies the parent fetched. */
 @Component({
   selector: 'app-debug-log-entry',
-  imports: [TranslocoPipe],
+  imports: [PillDirective, TranslocoPipe],
   templateUrl: './debug-log-entry.component.html',
   styleUrl: './debug-log-entry.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -21,6 +27,8 @@ export class DebugLogEntryComponent {
   readonly expanded = input(false);
   readonly detail = input<DebugLogDetail | null>(null);
   readonly toggled = output();
+
+  protected readonly pickVerdictTone = pickVerdictTone;
 
   readonly time = computed(() => debugLogTime(this.entry().createdAt, this.language.lang()));
   readonly requestKb = computed(() => bytesToKb(this.entry().requestBytes));

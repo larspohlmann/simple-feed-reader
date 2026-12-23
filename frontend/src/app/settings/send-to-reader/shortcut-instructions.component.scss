@@ -1,6 +1,9 @@
 @use './code-field';
 @use './explanation';
-@use './experimental-badge';
+
+.badge {
+  text-transform: uppercase;
+}
 
 .intro {
   max-width: 65ch;

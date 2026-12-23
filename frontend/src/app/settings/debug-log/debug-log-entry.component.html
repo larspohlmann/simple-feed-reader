@@ -34,7 +34,9 @@
     }
   </span>
   @if (call.verdict; as verdict) {
-    <span class="debug-entry__verdict debug-entry__verdict--{{ verdict }}">{{ verdict }}</span>
+    <span appPill="badge" class="debug-entry__verdict" [tone]="pickVerdictTone(verdict)">{{
+      verdict
+    }}</span>
   } @else {
     <span class="debug-entry__verdict"></span>
   }

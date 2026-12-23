@@ -1,4 +1,3 @@
-import type { CurrentUser } from '../../src/app/core/auth/auth.service';
 import {
   BrowserContext,
   expect,
@@ -9,7 +8,7 @@ import {
   type ViewportSize,
 } from '@playwright/test';
 import { settleAnimations } from './animations';
-import { presetLocalStorage, stubAccountProfile } from './auth';
+import { presetLocalStorage, ProfileStub, stubAccountProfile } from './auth';
 
 export const TOLERANCE = 0.5;
 
@@ -205,7 +204,7 @@ export interface Surface {
   storage?: Record<string, string>;
   stub: (page: Page) => Promise<void>;
   /** Fields `/api/me` answers over the stub profile. */
-  profile?: Partial<CurrentUser>;
+  profile?: ProfileStub;
   path: string;
 }
 

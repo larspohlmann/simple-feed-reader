@@ -25,6 +25,7 @@ import { handOverFocus, takeLostFocus } from '../focus-hand-over';
 import { ModelPickerComponent } from '../model-picker/model-picker.component';
 import { ModelTuningComponent } from '../model-tuning/model-tuning.component';
 import { moveRadioFocus } from './move-radio-focus';
+import { PillDirective } from '../../../shared/pill/pill.directive';
 
 @Component({
   selector: 'app-ai-model-row',
@@ -36,6 +37,7 @@ import { moveRadioFocus } from './move-radio-focus';
     ModelPickerComponent,
     ModelTuningComponent,
     SpinnerComponent,
+    PillDirective,
     TranslocoPipe,
   ],
   templateUrl: './model-row.component.html',

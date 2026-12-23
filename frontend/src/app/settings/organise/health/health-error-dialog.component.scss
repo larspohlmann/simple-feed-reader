@@ -8,28 +8,6 @@
   --panel-head-divider: 1px solid var(--border);
 }
 
-// The status chip sits beside the heading in the panel header. The colour is
-// the status signal, the same dead/failing pairing the list row uses; a failing
-// feed also carries how long it has been stale.
-.pill {
-  flex: 0 0 auto;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-normal);
-  white-space: nowrap;
-}
-
-.pill.dead {
-  background: var(--bg-danger);
-  color: var(--danger);
-}
-
-.pill.failing {
-  background: var(--bg-warning);
-  color: var(--warning);
-}
-
 // The lead of the dialog: the raw error and its plain-language gloss, so "what
 // is wrong" is the first thing read, not a footnote. Borderless — the glyph and
 // the mono error carry it without a boxed callout.

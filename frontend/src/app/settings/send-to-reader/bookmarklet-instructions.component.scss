@@ -2,7 +2,10 @@
 @use '../../theme/glass-rim';
 @use './code-field';
 @use './explanation';
-@use './experimental-badge';
+
+.badge {
+  text-transform: uppercase;
+}
 
 .intro {
   margin: 0;

@@ -89,8 +89,8 @@ describe('BulkTagDialogComponent', () => {
 
   const pillLabels = (): string[] =>
     fixture.debugElement
-      .queryAll(By.css('[data-test="tag-pill"] > span:not(.n)'))
-      .map((label) => (label.nativeElement as HTMLElement).textContent?.trim() ?? '');
+      .queryAll(By.css('[data-test="tag-pill"] > .pill-label'))
+      .map((label) => (label.nativeElement as HTMLElement).firstChild?.textContent?.trim() ?? '');
 
   it('offers every tag in tree order in add mode, naming a child with its parent', async () => {
     await render({

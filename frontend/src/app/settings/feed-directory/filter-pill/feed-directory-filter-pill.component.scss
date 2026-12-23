@@ -6,26 +6,7 @@
 }
 
 .pill {
-  @include glass-rim.filled(var(--surface-1), var(--border-strong), control);
-
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: var(--tool-h, var(--control-h));
-  padding: 0 calc(var(--space-2) + var(--space-0)) 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.pill.set {
-  --rim-base: var(--accent);
-  --rim-fill: var(--accent-soft);
-
-  color: var(--accent);
+  --pill-control-h: var(--tool-h);
 }
 
 .pop {

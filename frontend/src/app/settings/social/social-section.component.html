@@ -7,14 +7,18 @@
     >
       <div class="account-actions">
         @if (account.status === 'connected') {
-          <span class="status-chip connected" [attr.data-testid]="'social-connected-' + account.id">
+          <span appPill="chip" tone="success" [attr.data-testid]="'social-connected-' + account.id">
             <app-icon name="check_circle" size="text" />
-            {{ 'settings.social.statusConnected' | transloco }}
+            <span class="pill-label">{{ 'settings.social.statusConnected' | transloco }}</span>
           </span>
         } @else {
-          <span class="status-chip" [attr.data-testid]="'social-needs-reconnect-' + account.id">
+          <span
+            appPill="chip"
+            tone="warning"
+            [attr.data-testid]="'social-needs-reconnect-' + account.id"
+          >
             <app-icon name="warning" size="text" />
-            {{ 'settings.social.needsReconnect' | transloco }}
+            <span class="pill-label">{{ 'settings.social.needsReconnect' | transloco }}</span>
           </span>
         }
         @if (account.isDefault) {

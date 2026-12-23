@@ -105,11 +105,11 @@
       <div class="scope-line" data-test="scope">
         <app-icon name="public" size="sm" />
         @for (name of countryNames(); track $index) {
-          <span class="scope-chip">{{ name }}</span>
+          <span appPill="badge" class="scope-chip">{{ name }}</span>
         }
         <span class="separator" aria-hidden="true">·</span>
         @for (name of languageNames(); track $index) {
-          <span class="scope-chip">{{ name }}</span>
+          <span appPill="badge" class="scope-chip">{{ name }}</span>
         }
         @if (store.status() === 'ready') {
           <span class="shown">{{

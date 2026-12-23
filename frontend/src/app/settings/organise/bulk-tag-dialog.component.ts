@@ -8,6 +8,7 @@ import { TagGlyphComponent } from '../../shared/tag-glyph/tag-glyph.component';
 import { SubscriptionDto, TagDto } from '../../reader/models';
 import { tagLabel, tagsInTreeOrder } from '../../reader/state/subscription-derivations';
 import { pluralKey } from '../../core/i18n/plural-key';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 export interface BulkTagDialogData {
   readonly mode: 'add' | 'remove';
@@ -22,7 +23,14 @@ export interface BulkTagDialogData {
  *  free until Apply. */
 @Component({
   selector: 'app-bulk-tag-dialog',
-  imports: [A11yModule, TranslocoPipe, OverlayPanelComponent, ButtonComponent, TagGlyphComponent],
+  imports: [
+    A11yModule,
+    PillDirective,
+    TranslocoPipe,
+    OverlayPanelComponent,
+    ButtonComponent,
+    TagGlyphComponent,
+  ],
   templateUrl: './bulk-tag-dialog.component.html',
   styleUrl: './bulk-tag-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

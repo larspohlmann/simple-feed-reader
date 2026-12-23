@@ -103,7 +103,9 @@
       [description]="'settings.readingFocusHint' | transloco"
       labelFor="reading-focus-toggle"
     >
-      <span rowTitleTip class="badge">{{ 'settings.experimental' | transloco }}</span>
+      <span rowTitleTip appPill="badge" tone="outline" class="badge">{{
+        'settings.experimental' | transloco
+      }}</span>
       <app-toggle
         inputId="reading-focus-toggle"
         [checked]="readingFocus.enabled()"

@@ -1,2 +1,5 @@
 @use './explanation';
-@use './experimental-badge';
+
+.badge {
+  text-transform: uppercase;
+}

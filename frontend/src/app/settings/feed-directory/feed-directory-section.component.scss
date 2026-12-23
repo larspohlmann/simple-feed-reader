@@ -61,16 +61,6 @@ app-segmented-choice {
   font-size: var(--fs-sm);
 }
 
-.scope-chip {
-  @include glass-rim.filled(var(--surface-1), var(--border), control);
-
-  padding: calc(var(--space-0) / 2) var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--text-primary);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-
 .separator {
   opacity: 0.5;
 }

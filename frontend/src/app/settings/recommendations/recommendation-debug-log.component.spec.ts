@@ -590,7 +590,7 @@ describe('RecommendationDebugLogComponent', () => {
 
     const status = element.querySelector('.debug-panel__status');
     expect(status!.textContent).toContain('completed');
-    expect(status!.className).toContain('debug-panel__status--completed');
+    expect(status!.classList).toContain('app-pill-success');
 
     const summaryText = element.querySelector('.debug-panel__summary')!.textContent ?? '';
     expect(summaryText).toContain('1/3');
@@ -611,7 +611,7 @@ describe('RecommendationDebugLogComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     const status = element.querySelector('.debug-panel__status');
-    expect(status!.className).toContain('debug-panel__status--failed');
+    expect(status!.classList).toContain('app-pill-danger');
     expect(element.querySelector('.debug-panel__run-error')!.textContent).toContain(
       'Too many transport failures',
     );

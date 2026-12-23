@@ -2,9 +2,14 @@
   <p class="intro">{{ 'settings.bookmarklet.intro' | transloco }}</p>
 
   <app-settings-group icon="bookmark_add" [title]="'settings.bookmarklet.title' | transloco">
-    <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
-      'settings.experimental' | transloco
-    }}</span>
+    <span
+      groupTitleTip
+      appPill="badge"
+      tone="outline"
+      class="badge"
+      data-testid="send-to-reader-experimental"
+      >{{ 'settings.experimental' | transloco }}</span
+    >
     <app-settings-row [title]="'settings.bookmarklet.dragRow' | transloco" [stackable]="true">
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
       <a

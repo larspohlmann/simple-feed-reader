@@ -102,7 +102,7 @@ describe('FeedDirectoryFilterPillComponent', () => {
   it('draws as set while a filter is active', () => {
     render('many', true);
 
-    expect(pill().classList).toContain('set');
+    expect(pill().classList).toContain('is-pressed');
   });
 
   it('counts the active picks on the pill and draws it as set', () => {
@@ -112,7 +112,7 @@ describe('FeedDirectoryFilterPillComponent', () => {
     fixture.detectChanges();
 
     expect(pill().textContent).toContain('Category · 2');
-    expect(pill().classList).toContain('set');
+    expect(pill().classList).toContain('is-pressed');
   });
 
   it('translates an option given by key', () => {

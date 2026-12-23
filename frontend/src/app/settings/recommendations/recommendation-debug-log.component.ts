@@ -24,6 +24,8 @@ import {
 } from '../settings.models';
 import { RecommendationsService } from '../../reader/state/recommendations.service';
 import { runKey } from './run-key';
+import { pickRunStatusTone } from './run-status-tone';
+import { PillDirective } from '../../shared/pill/pill.directive';
 
 const POLL_MS = 2000;
 
@@ -44,7 +46,7 @@ export interface DebugLogRunGroup {
 @Component({
   selector: 'app-recommendation-debug-log',
   standalone: true,
-  imports: [TranslocoModule, DebugLogEntryComponent, DebugLogAdjustmentComponent],
+  imports: [PillDirective, TranslocoModule, DebugLogEntryComponent, DebugLogAdjustmentComponent],
   providers: [DebugLogDetails],
   templateUrl: './recommendation-debug-log.component.html',
   styleUrl: './recommendation-debug-log.component.scss',
@@ -143,6 +145,7 @@ export class RecommendationDebugLogComponent implements OnInit {
   }
 
   readonly optionValue = runKey;
+  protected readonly pickRunStatusTone = pickRunStatusTone;
 
   protected onRunPicked(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;

@@ -23,23 +23,9 @@
   }
 
   &__status {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--surface-1);
-    color: var(--text-secondary);
-    font-size: var(--fs-xs);
-    font-weight: 600;
+    // Gives back what the pill is taller than the line beside it.
+    margin-block: calc(var(--space-0) / -2);
     text-transform: uppercase;
-
-    &--completed {
-      background: var(--bg-success);
-      color: var(--success);
-    }
-
-    &--failed {
-      background: var(--bg-danger);
-      color: var(--danger);
-    }
   }
 
   &__meta {
@@ -75,7 +61,7 @@
   // so a resumed run's later calls read as one group rather than a flat list
   // that silently spans two runs.
   &__group {
-    min-width: 30rem;
+    min-width: 32rem;
   }
 
   &__group-head {

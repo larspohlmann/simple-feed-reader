@@ -30,10 +30,14 @@
           }
         </span>
         @if (config().kind === 'scoring') {
-          <span class="badge is-plain">{{ 'settings.ai.modelKind.scoring' | transloco }}</span>
+          <span appPill="badge" tone="filled" class="badge">{{
+            'settings.ai.modelKind.scoring' | transloco
+          }}</span>
         }
         @if (config().active) {
-          <span class="badge">{{ 'settings.ai.row.inUse' | transloco }}</span>
+          <span appPill="badge" tone="success" class="badge in-use">{{
+            'settings.ai.row.inUse' | transloco
+          }}</span>
         }
       </span>
     </label>
@@ -51,7 +55,9 @@
   </div>
 } @else {
   <div class="line is-unfinished">
-    <span class="badge is-missing">{{ 'settings.ai.row.unfinished' | transloco }}</span>
+    <span appPill="badge" tone="warning" class="badge">{{
+      'settings.ai.row.unfinished' | transloco
+    }}</span>
     <span class="acts">
       <app-button
         variant="accent-outline"

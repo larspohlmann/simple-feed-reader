@@ -14,13 +14,15 @@
             @for (chip of checklist.chips(); track chip.code) {
               <button
                 type="button"
+                appPill="compact"
                 class="chip"
+                [pressed]="true"
                 [attr.aria-label]="
                   'settings.feedDirectory.scope.remove' | transloco: { name: chip.name }
                 "
                 (click)="checklist.toggle(chip.code)"
               >
-                <span class="chip-name">{{ chip.name }}</span>
+                <span class="chip-name pill-label">{{ chip.name }}</span>
                 <app-icon name="close" size="xs" />
               </button>
             }

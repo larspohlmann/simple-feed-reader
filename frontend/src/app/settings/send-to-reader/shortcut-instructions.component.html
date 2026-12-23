@@ -4,9 +4,14 @@
   [caption]="deviceKey() ? (deviceKey() | transloco) : ''"
 >
   @if (marksExperimental()) {
-    <span groupTitleTip class="badge" data-testid="send-to-reader-experimental">{{
-      'settings.experimental' | transloco
-    }}</span>
+    <span
+      groupTitleTip
+      appPill="badge"
+      tone="outline"
+      class="badge"
+      data-testid="send-to-reader-experimental"
+      >{{ 'settings.experimental' | transloco }}</span
+    >
   }
   <app-disclosure appearance="drill-in" [label]="'settings.sendToReader.showSteps' | transloco">
     <p class="intro">{{ 'settings.sendToReader.shortcut.intro' | transloco }}</p>

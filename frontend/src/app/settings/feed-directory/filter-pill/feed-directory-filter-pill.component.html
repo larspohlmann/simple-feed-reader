@@ -1,14 +1,15 @@
 <button
   type="button"
+  appPill="control"
   class="pill"
   cdkOverlayOrigin
   #origin="cdkOverlayOrigin"
   aria-haspopup="dialog"
-  [class.set]="active() || count() > 0"
+  [pressed]="active() || count() > 0"
   [attr.aria-expanded]="open()"
   (click)="open.set(!open())"
 >
-  {{ caption() }}
+  <span class="pill-label">{{ caption() }}</span>
   <app-icon [name]="icon()" size="sm" />
 </button>
 
