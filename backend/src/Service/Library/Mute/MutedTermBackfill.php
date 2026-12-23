@@ -23,6 +23,9 @@ final readonly class MutedTermBackfill
 
     public const int FEED_BATCH_SIZE = 500;
 
+    /** Above this many feeds id spans are cheaper: MySQL sorts all the feeds' posts again for each batch. */
+    public const int FEED_BATCH_MAX_FEEDS = 20;
+
     public const int SAVE_SECONDS = 10;
 
     public function __construct(
@@ -46,6 +49,7 @@ final readonly class MutedTermBackfill
         if ([] === $termIds) {
             return new MutedTermBackfillReportModel(0, 0, 0, true);
         }
+        $this->entityManager->clear();
         $termsSwept = 0;
         $total = MutedTermSliceResultModel::none();
         foreach ($termIds as $termId) {
@@ -66,8 +70,8 @@ final readonly class MutedTermBackfill
     }
 
     /**
-     * For the request that saved a term on chosen feeds, whose walk is short; the sweep finishes what the time limit
-     * leaves. A term on all feeds waits for the sweep.
+     * For the request that saved a term on chosen feeds: it walks until the time limit, and the sweep finishes the
+     * rest. A term on all feeds waits for the sweep.
      */
     public function matchChosenFeedsNow(MutedTerm $term): void
     {
@@ -185,12 +189,17 @@ final readonly class MutedTermBackfill
             return null;
         }
         $model = MutedTermModel::fromTerm($term, $this->findFeedIds($term));
-        $result = null === $model->feedIds
-            ? $this->walkIdSpan($term, $model)
-            : $this->walkFeedBatch($term, $model);
+        $result = self::isWalkedByFeedBatch($model)
+            ? $this->walkFeedBatch($term, $model)
+            : $this->walkIdSpan($term, $model);
         $this->entityManager->flush();
 
         return $result;
+    }
+
+    private static function isWalkedByFeedBatch(MutedTermModel $term): bool
+    {
+        return null !== $term->feedIds && \count($term->feedIds) <= self::FEED_BATCH_MAX_FEEDS;
     }
 
     /** @return list<int>|null */

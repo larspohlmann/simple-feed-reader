@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
+use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -145,20 +146,21 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
 
     public function testARestrictedSliceReadsOnlyItsFeeds(): void
     {
-        $chosen = $this->persistFeed('https://example.com/a.xml');
-        $other = $this->persistFeed('https://example.com/b.xml');
-        $user = $this->subscribe($this->user('alice@example.com'), $chosen, $other);
-        $inChosen = $this->persistEntry($chosen, 'Hello');
-        $last = $this->persistEntry($other, 'Hello');
+        [$slice, $inChosen] = $this->persistSliceOfOneChosenFeed();
 
-        $entries = $this->candidates->findFirstCandidates(new MutedTermSliceModel(
-            $user->requireId(),
-            MutedTermKind::Words,
-            null,
-            0,
-            $last->requireId(),
-            [$chosen->requireId()],
-        ), 10);
+        $entries = $this->candidates->findFirstCandidates($slice, 10);
+
+        self::assertSame(
+            [$inChosen->requireId()],
+            array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
+        );
+    }
+
+    public function testARestrictedIdSpanReadsOnlyItsFeeds(): void
+    {
+        [$slice, $inChosen] = $this->persistSliceOfOneChosenFeed();
+
+        $entries = $this->candidates->findCandidates($slice);
 
         self::assertSame(
             [$inChosen->requireId()],
@@ -201,6 +203,28 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
             10,
         ));
         self::assertSame([], $recorder->queries());
+    }
+
+    /** @return array{MutedTermSliceModel, Entry} a slice on one of the two followed feeds, and that feed's entry */
+    private function persistSliceOfOneChosenFeed(): array
+    {
+        $chosen = $this->persistFeed('https://example.com/a.xml');
+        $other = $this->persistFeed('https://example.com/b.xml');
+        $user = $this->subscribe($this->user('alice@example.com'), $chosen, $other);
+        $inChosen = $this->persistEntry($chosen, 'Hello');
+        $last = $this->persistEntry($other, 'Hello');
+
+        return [
+            new MutedTermSliceModel(
+                $user->requireId(),
+                MutedTermKind::Words,
+                null,
+                0,
+                $last->requireId(),
+                [$chosen->requireId()],
+            ),
+            $inChosen,
+        ];
     }
 
     private function subscribe(User $user, Feed ...$feeds): User
