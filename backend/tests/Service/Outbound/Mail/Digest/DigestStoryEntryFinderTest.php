@@ -68,7 +68,7 @@ final class DigestStoryEntryFinderTest extends DbTestCase
         $matches = $this->findFor($story);
 
         self::assertSame(2, $matches->totalCount);
-        self::assertSame(['Earlier join', 'Later join'], self::titles($matches));
+        self::assertSame(['Later join', 'Earlier join'], self::titles($matches));
     }
 
     public function testLeavesOutReadArticles(): void
@@ -90,8 +90,9 @@ final class DigestStoryEntryFinderTest extends DbTestCase
     {
         $story = $this->storyJoinedAt('2031-05-14 09:00:00', $this->entry('Before', '2031-05-14 09:00:00'));
         for ($minute = 1; $minute <= 12; ++$minute) {
-            $time = \sprintf('2031-05-14 11:%02d:00', $minute);
-            $this->fixtures->join($story, $time, $this->entry('Entry ' . $minute, $time));
+            $published = \sprintf('2031-05-14 08:%02d:00', 60 - $minute);
+            $joined = \sprintf('2031-05-14 11:%02d:00', $minute);
+            $this->fixtures->join($story, $joined, $this->entry('Entry ' . $minute, $published));
         }
 
         $matches = $this->findFor($story);

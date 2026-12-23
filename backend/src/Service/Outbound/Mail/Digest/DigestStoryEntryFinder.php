@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Outbound\Mail\Digest;
 
 use App\Repository\EntryListRepository;
+use App\Repository\EntryListRow;
 use App\Repository\TrendingStoryEntryListRepository;
 use App\Service\Curation\Trending\Model\UnreadMemberModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestMatchesModel;
@@ -33,14 +34,14 @@ final readonly class DigestStoryEntryFinder
     {
         $matchesByStory = [];
         foreach ($this->members->findUnreadMembersByStory($userId, $storyIds) as $storyId => $unread) {
-            $joined = $this->selectNewestJoinedSince($unread, $since);
+            $joined = $this->pickNewestJoinedSince($unread, $since);
             if ($joined === []) {
                 continue;
             }
 
             $newestIds = UnreadMemberModel::collectEntryIds(\array_slice($joined, 0, self::PER_STORY));
             $matchesByStory[$storyId] = new DigestMatchesModel(
-                $this->entries->rowsByIdsForUser($userId, $newestIds),
+                $this->orderRowsAs($newestIds, $this->entries->rowsByIdsForUser($userId, $newestIds)),
                 \count($joined),
             );
         }
@@ -53,7 +54,7 @@ final readonly class DigestStoryEntryFinder
      *
      * @return list<UnreadMemberModel> latest joined first
      */
-    private function selectNewestJoinedSince(array $members, \DateTimeImmutable $since): array
+    private function pickNewestJoinedSince(array $members, \DateTimeImmutable $since): array
     {
         $joined = array_values(array_filter(
             $members,
@@ -66,5 +67,27 @@ final readonly class DigestStoryEntryFinder
         );
 
         return $joined;
+    }
+
+    /**
+     * @param list<int>          $entryIds
+     * @param list<EntryListRow> $rows
+     *
+     * @return list<EntryListRow> in the order of $entryIds; an id without a row is left out
+     */
+    private function orderRowsAs(array $entryIds, array $rows): array
+    {
+        $rowsById = [];
+        foreach ($rows as $row) {
+            $rowsById[$row->entry->requireId()] = $row;
+        }
+        $ordered = [];
+        foreach ($entryIds as $entryId) {
+            if (isset($rowsById[$entryId])) {
+                $ordered[] = $rowsById[$entryId];
+            }
+        }
+
+        return $ordered;
     }
 }
