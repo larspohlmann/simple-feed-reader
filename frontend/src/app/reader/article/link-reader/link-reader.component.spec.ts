@@ -374,6 +374,14 @@ describe('LinkReaderComponent', () => {
     expect(metaOf(fixture)).toMatch(/^Spice Eats · 400 days ago/);
   });
 
+  it('leads the byline with the host of a page that names no site (#3196)', () => {
+    const fixture = mount(null);
+
+    reply(fixture, { ...linkedPage, siteName: null, publishedAt: daysAgo(21) });
+
+    expect(metaOf(fixture)).toMatch(/^news\.test · 21 days ago/);
+  });
+
   it('shows no age for a page without a date', () => {
     const fixture = mount(null);
 
