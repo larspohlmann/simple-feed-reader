@@ -60,6 +60,10 @@ $usable: ':where(a, button):where(:not(:disabled, [aria-disabled="true"]))';
   cursor: pointer;
 }
 
+.pill-caps {
+  text-transform: uppercase;
+}
+
 .app-pill-mark {
   flex-shrink: 0;
   min-width: calc(1lh + 2px);

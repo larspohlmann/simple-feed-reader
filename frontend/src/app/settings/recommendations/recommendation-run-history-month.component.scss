@@ -256,16 +256,12 @@
     }
   }
 
-  &__status-word {
-    text-transform: uppercase;
-  }
-
   /* Above `bp.$bp-md` the raw word renders and the icon has nothing to do,
      so it stays out of the flow until the media query at the end of this file
      turns it on.
      Decorative either way -- `<app-icon>` marks its own glyph `aria-hidden`,
      and the word carries the real semantics on both sides of the boundary.
-     This rule (and `&__status-word` above) must stay textually
+     This rule must stay textually
      *before* the media queries below, not after: media scoping adds no
      specificity, so an unconditioned rule of equal specificity declared
      later in the file always wins over an earlier `@media`-scoped one, at

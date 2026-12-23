@@ -4,6 +4,7 @@ import { resolveColour } from './support/colour';
 import {
   DESKTOP,
   expectOnCapMiddle,
+  firstTextRect,
   measureFirstLine,
   nearWithin,
   PHONE,
@@ -22,7 +23,7 @@ import {
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { MENU_FINE, openAccountMenu } from './support/menu-rows';
-import { contrastOverBrightest, shootWithout } from './support/contrast';
+import { contrastOver, contrastOverBrightest, shootWithout } from './support/contrast';
 import { boxOf, rightEdge } from './support/geometry';
 import {
   ONE_ENTRY,
@@ -140,22 +141,13 @@ const sharedStory = (names: string[]): Surface => ({
 
 const tagChip = (page: Page): Locator => page.locator('.tagrow .chip:not(.all)').first();
 
-/** Where the pill's text is painted, cut where an element inside the pill clips it. */
+/** Where the pill's text is painted, cut where its label clips it. */
 async function visibleTextSpan(pill: Locator): Promise<{ left: number; right: number }> {
-  return pill.evaluate((element) => {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    let text = walker.nextNode();
-    while (text && (!text.textContent?.trim() || text.parentElement?.closest('app-icon')))
-      text = walker.nextNode();
-    const range = document.createRange();
-    range.selectNodeContents(text!);
-    const { left, right } = range.getBoundingClientRect();
-    const holder = text!.parentElement!;
-    if (holder === element || getComputedStyle(holder).overflowX === 'visible')
-      return { left, right };
-    const clip = holder.getBoundingClientRect();
-    return { left: Math.max(left, clip.left), right: Math.min(right, clip.right) };
-  });
+  const { left, right } = await firstTextRect(pill, 'app-icon');
+  const label = pill.locator('.pill-label');
+  if ((await label.count()) === 0) return { left, right };
+  const clip = await boxOf(label);
+  return { left: Math.max(left, clip.x), right: Math.min(right, clip.x + clip.width) };
 }
 
 /** Goes offline by itself once its requests have failed for a minute of the page's clock. */
@@ -224,8 +216,10 @@ test('a selected chip has the accent rim, fill and text', async ({ openSurface }
 });
 
 test('a tag name longer than the row ends inside its chip', async ({ openSurface }) => {
-  const longName = 'A tag name as long as the server takes '.repeat(3).slice(0, 100);
-  const tags = [makeTag(7, longName, { icon: 'home' }), makeTag(8, 'Science', { icon: 'science' })];
+  const tags = [
+    makeTag(7, LONG_NAME, { icon: 'home' }),
+    makeTag(8, 'Science', { icon: 'science' }),
+  ];
   const shortPage = await openSurface(SETUP, HEADER);
   await expect(tagChip(shortPage)).toBeVisible();
   await settle(shortPage, SETUP.theme);
@@ -320,6 +314,11 @@ for (const { name, layout, magazineStyle, within } of [
       expect.soft(hovered, `"${label}" against itself at rest`).not.toBe(resting);
       expect.soft(await contrastOverBrightest(pill, hovered), label).toBeGreaterThanOrEqual(4.5);
     }
+
+    const [source] = pills;
+    await source.hover();
+    const hoveredText = await source.evaluate((element) => getComputedStyle(element).color);
+    await expect(source.locator('.t'), 'the age follows the pill').toHaveCSS('color', hoveredText);
   });
 }
 
@@ -1124,8 +1123,7 @@ for (const { name, stub, pill: selector } of [
 
     const [box, text] = await Promise.all([boxOf(pill), visibleTextSpan(pill)]);
     expectSame(box.height, CHIP_HEIGHT, 'chip height');
-    expect(text.left, 'text starts inside the chip').toBeGreaterThanOrEqual(box.x);
-    expect(text.right, 'text ends inside the chip').toBeLessThanOrEqual(box.x + box.width);
+    await expectTextInside(pill);
     expect(await rightEdge(pill), 'chip ends inside the picker').toBeLessThanOrEqual(
       await rightEdge(page.locator('app-tag-picker')),
     );
@@ -1326,36 +1324,6 @@ test('In use stands out from its selected row', async ({ openSurface }) => {
     await row.evaluate((element) => getComputedStyle(element).backgroundColor),
   );
 });
-
-/** The contrast of the pill's text on its fill, painted over each of `grounds`. */
-async function contrastOver(pill: Locator, grounds: string[]): Promise<number[]> {
-  return pill.evaluate((element, colours) => {
-    const context = document.createElement('canvas').getContext('2d', {
-      willReadFrequently: true,
-    })!;
-    const paint = (layers: string[]): number[] => {
-      for (const layer of layers) {
-        context.fillStyle = layer;
-        context.fillRect(0, 0, 1, 1);
-      }
-      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
-    };
-    const luminance = (channels: number[]): number => {
-      const [red, green, blue] = channels
-        .map((channel) => channel / 255)
-        .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const { color, backgroundColor } = getComputedStyle(element);
-    return colours.map((ground) => {
-      const [darker, lighter] = [
-        luminance(paint([ground, backgroundColor])),
-        luminance(paint([ground, backgroundColor, color])),
-      ].sort((left, right) => left - right);
-      return (lighter + 0.05) / (darker + 0.05);
-    });
-  }, grounds);
-}
 
 const SURFACES = ['--surface-0', '--surface-1', '--surface-2'];
 

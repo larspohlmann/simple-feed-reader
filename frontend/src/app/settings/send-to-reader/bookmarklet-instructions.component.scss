@@ -3,10 +3,6 @@
 @use './code-field';
 @use './explanation';
 
-.badge {
-  text-transform: uppercase;
-}
-
 .intro {
   margin: 0;
   font-size: var(--fs-sm);

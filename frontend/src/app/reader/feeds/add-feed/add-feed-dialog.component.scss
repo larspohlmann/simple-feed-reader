@@ -157,11 +157,6 @@ app-tag-picker {
   gap: var(--space-1);
 }
 
-.badge.format,
-.badge.experimental {
-  text-transform: uppercase;
-}
-
 .badge.format {
   letter-spacing: 0.03em;
 }

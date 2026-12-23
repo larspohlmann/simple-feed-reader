@@ -1,6 +1,4 @@
-/* An unbreakable pill name has nothing to wrap on, so without a min-width: 0
-   chain from here down to .name it widened the card and pushed the magazine
-   list scroller sideways. Every link in that chain is load-bearing. */
+// `min-width: 0` starts the ellipsis chain that `styles/_pill.scss` continues; without it a long name widens the card.
 :host {
   display: flex;
   flex-wrap: wrap;

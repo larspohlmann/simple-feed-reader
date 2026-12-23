@@ -59,7 +59,9 @@
                 }
               </div>
               <div class="badges">
-                <span appPill="badge" tone="signal" class="badge format">{{ c.label }}</span>
+                <span appPill="badge" tone="signal" class="badge format pill-caps">{{
+                  c.label
+                }}</span>
                 @if (p) {
                   <span appPill="badge" tone="outline" class="badge">{{
                     contentLabel(p.content)
@@ -70,7 +72,7 @@
                   }}</span>
                 }
                 @if (c.format === 'scraped') {
-                  <span appPill="badge" tone="filled" class="badge experimental">{{
+                  <span appPill="badge" tone="filled" class="badge pill-caps">{{
                     'dialog.addFeed.experimental' | transloco
                   }}</span>
                 }

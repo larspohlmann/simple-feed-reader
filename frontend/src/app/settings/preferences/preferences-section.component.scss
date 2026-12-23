@@ -1,7 +1,3 @@
 // Layout glue only: `app-settings-row` draws the line/title/description now.
 // The save-error banners are panel-level blocks taking their inset from the
 // shared `.state` utility, so nothing about them lives here either.
-
-.badge {
-  text-transform: uppercase;
-}

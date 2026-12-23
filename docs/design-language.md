@@ -1941,6 +1941,7 @@ larger hit area.
 - **Disabled** (`:disabled`, `aria-disabled="true"`) dims, except in a status tone, which stays readable.
 - **Text that can outgrow its container goes in `<span class="pill-label">`**, which cuts it with an ellipsis;
   bare text would wrap below its icon. Anything of unknown length counts: a name, a translated label.
+- **`class="pill-caps"`** sets a pill in capitals: "Experimental", a run's status, a feed's format.
 - **A count or mark after a name goes inside the label**, on the name's baseline.
 - **A leading icon is the first child** (see [Icon lead](#icon-lead)); in a `chip` it has `--space-1` more room at
   the start. A trailing icon needs its text in a `.pill-label`: CSS does not see bare text, and would take the

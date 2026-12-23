@@ -25,7 +25,6 @@
   &__status {
     // Gives back what the pill is taller than the line beside it.
     margin-block: calc(var(--space-0) / -2);
-    text-transform: uppercase;
   }
 
   &__meta {
