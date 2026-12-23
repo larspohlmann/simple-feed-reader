@@ -76,7 +76,10 @@ function hasSameIds(
   return left.length === right.length && left.every((item, index) => item.id === right[index].id);
 }
 
-function isShallowEqual<T extends object>(left: T | null, right: T | null): boolean {
+function isShallowEqual<T extends object>(
+  left: T | null | undefined,
+  right: T | null | undefined,
+): boolean {
   if (left === right) return true;
   if (!left || !right) return false;
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]) as Set<keyof T>;

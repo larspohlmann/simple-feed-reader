@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { EntryPillsComponent } from './entry-pills.component';
@@ -213,10 +213,13 @@ describe('EntryPillsComponent', () => {
       expect(pill.querySelector('app-icon')?.textContent?.trim()).toBe('trending_up');
     });
 
-    it('links to the list of the story', () => {
+    it('links to the story over the current list but closes the open article', async () => {
       const pill = mountInStory({ id: 7, entryCount: 12 }).querySelector('a.pill.story')!;
 
-      expect(pill.getAttribute('href')).toContain('/trending/stories/7');
+      await TestBed.inject(Router).navigateByUrl('/?tag=56&entry=12-an-article');
+      TestBed.tick();
+
+      expect(pill.getAttribute('href')).toBe('/trending/stories/7?tag=56');
     });
 
     it('stands after the saved searches and before the labels', () => {

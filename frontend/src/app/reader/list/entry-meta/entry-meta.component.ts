@@ -53,7 +53,7 @@ export class EntryMetaComponent {
     ),
   );
   readonly shortPill = computed(() => showsShortPill(this.entry(), this.imageShown()));
-  private readonly withinStory = inject(WITHIN_STORY, { optional: true }) ?? false;
+  private readonly withinStory = inject(WITHIN_STORY);
   /** The row's own list, not the one on screen: a story laid over the list leaves its rows' pills in place. */
   private readonly list = inject(ListContext, { optional: true });
   protected readonly story = computed(() => (this.namesStory() ? this.entry().story : null));
