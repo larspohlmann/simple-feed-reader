@@ -306,36 +306,42 @@ describe('MutedTermFeedsDialogComponent', () => {
     expect(saveButton().disabled).toBe(false);
   });
 
-  const refused = (status: number): Observable<never> =>
+  const refused = (status: number, type = 'muted_term_unknown_feed'): Observable<never> =>
     throwError(
       () =>
         new HttpErrorResponse({
           status,
-          error: { type: 'validation_error', title: 'Invalid', detail: 'No such feed.' },
+          error: { type, title: 'Invalid', detail: 'No such feed.' },
         }),
     );
 
-  it('drops a dead feed after a 422 and saves the rest', () => {
+  const UNKNOWN_FEED =
+    'One of these feeds is no longer in your list. Check your choice and try again.';
+
+  it('drops a dead feed after that refusal and saves the rest', () => {
     store.load.mockImplementation(() => store.resolved.set(false));
     save.mockReturnValueOnce(refused(422));
     mount({ feeds: only(1, 2) });
 
     click(saveButton());
     expect(store.load).toHaveBeenCalledTimes(1);
-    expect(text('app-error-banner .text')).toEqual(['No such feed.']);
+    expect(text('app-error-banner .text')).toEqual([UNKNOWN_FEED]);
 
     store.subscriptions.set([politicoEu, mastodonHome]);
     store.resolved.set(true);
     fixture.detectChanges();
 
-    expect(text('app-error-banner .text')).toEqual(['No such feed.']);
+    expect(text('app-error-banner .text')).toEqual([UNKNOWN_FEED]);
     expect(text('.chip-name')).toEqual(['Politico']);
     click(saveButton());
     expect(save).toHaveBeenLastCalledWith(only(1));
   });
 
-  it('does not reload for another refusal', () => {
-    save.mockReturnValue(refused(500));
+  it.each([
+    [500, 'about:blank'],
+    [422, 'validation_error'],
+  ])('does not reload for another refusal (%s %s)', (status, type) => {
+    save.mockReturnValue(refused(status, type));
     mount({ feeds: only(1) });
 
     click(saveButton());

@@ -10,6 +10,9 @@ export interface MutedTermFeeds {
   readonly subscriptionIds: readonly number[];
 }
 
+/** The add or change named a feed the user no longer follows. */
+export const UNKNOWN_FEED_PROBLEM = 'muted_term_unknown_feed';
+
 export const ALL_FEEDS: MutedTermFeeds = { allFeeds: true, subscriptionIds: [] };
 
 export interface FeedOption extends ChecklistOption<number> {

@@ -34,7 +34,7 @@ import {
   MutedTermFeedsDialogData,
 } from './feeds-dialog/muted-term-feeds-dialog.component';
 import { MutedTermFeedLines } from './muted-term-feed-lines';
-import { ALL_FEEDS, MutedTermFeeds, hasNoFeedLeft } from './muted-term-feeds';
+import { ALL_FEEDS, MutedTermFeeds, UNKNOWN_FEED_PROBLEM, hasNoFeedLeft } from './muted-term-feeds';
 import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 import {
   DEFAULT_ORDER,
@@ -166,7 +166,7 @@ export class MutedTermsSectionComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.adding.set(false);
         this.addError.set(this.errorText(error));
-        if (error.status === 422) this.feedLines.reload();
+        if (parseProblem(error).type === UNKNOWN_FEED_PROBLEM) this.feedLines.reload();
       },
     });
   }

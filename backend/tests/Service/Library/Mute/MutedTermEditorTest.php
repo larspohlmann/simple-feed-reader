@@ -11,7 +11,6 @@ use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
-use App\Exception\InvalidSelectionException;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
@@ -21,6 +20,7 @@ use App\Service\Library\Mute\Exception\InvalidMutedTermException;
 use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
+use App\Service\Library\Mute\Exception\MutedTermUnknownFeedException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\Model\MutedTermFeedsModel;
@@ -282,11 +282,26 @@ final class MutedTermEditorTest extends DbTestCase
                 new MutedTermFeedsModel(false, $chosenIds),
             );
             self::fail('The choice was accepted.');
-        } catch (InvalidSelectionException) {
+        } catch (MutedTermUnknownFeedException) {
             $this->entityManager->flush();
         }
 
         self::assertSame([], $this->entityManager->getRepository(MutedTerm::class)->findAll());
+    }
+
+    /** @param \Closure(int, int): list<int> $chooseIds from an id of the user's own and another user's */
+    #[DataProvider('feedsThatAreNotAllTheUsersOwn')]
+    public function testAChangeRefusesFeedsThatAreNotAllTheUsersOwn(\Closure $chooseIds): void
+    {
+        $foreign = $this->subscribe($this->user('other@example.com'), $this->otherFeed);
+        $term = $this->persistFinishedTermOn($this->feed);
+
+        $this->expectException(MutedTermUnknownFeedException::class);
+
+        $this->editor->changeFeeds(
+            $term,
+            new MutedTermFeedsModel(false, $chooseIds($this->subscription->requireId(), $foreign->requireId())),
+        );
     }
 
     /** @return iterable<string, array{\Closure(int, int): list<int>}> */

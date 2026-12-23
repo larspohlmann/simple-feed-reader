@@ -942,22 +942,26 @@ describe('MutedTermsSectionComponent', () => {
     });
 
     it.each([
-      [422, 1],
-      [409, 0],
-    ])('reloads the subscriptions after a %i on add: %i time(s)', async (status, loads) => {
-      await mount([]);
-      chooseForForm(only(GOLEM.id));
-      type('crypto');
-      submit();
-      http
-        .expectOne(URL)
-        .flush({ type: 'x', title: 't', status }, { status, statusText: 'Refused' });
-      fixture.detectChanges();
+      [422, 'muted_term_unknown_feed', 1],
+      [422, 'validation_error', 0],
+      [409, 'muted_term_taken', 0],
+    ])(
+      'reloads the subscriptions after a %i %s on add: %i time(s)',
+      async (status, kind, loads) => {
+        await mount([]);
+        chooseForForm(only(GOLEM.id));
+        type('crypto');
+        submit();
+        http
+          .expectOne(URL)
+          .flush({ type: kind, title: 't', status }, { status, statusText: 'Refused' });
+        fixture.detectChanges();
 
-      expect(subscriptions.load).toHaveBeenCalledTimes(loads);
-      expect(input().value).toBe('crypto');
-      expect(formLine()).toBe('Applies to: Golem');
-    });
+        expect(subscriptions.load).toHaveBeenCalledTimes(loads);
+        expect(input().value).toBe('crypto');
+        expect(formLine()).toBe('Applies to: Golem');
+      },
+    );
 
     it('mutes in all feeds unless told otherwise', async () => {
       await mount([]);

@@ -334,28 +334,42 @@ final class MutedTermControllerTest extends ApiTestCase
 
     /** @param 'foreign'|'unknown'|'repeated' $choice */
     #[DataProvider('feedsThatCannotBeChosen')]
-    public function testFeedsThatAreNotTheUsersOwnAreUnprocessable(string $choice): void
+    public function testFeedsThatAreNotTheUsersOwnAreUnprocessableOnChange(string $choice): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-own@example.com');
         [$term, $subscriptionId] = $this->persistTermOnOneFeed($user);
-        $foreign = $this->subscribe(
-            $this->factory()->create('muted-other@example.com'),
-            $this->persistFeed('https://muted-foreign.example/feed.xml'),
-        );
-        $subscriptionIds = match ($choice) {
-            'foreign' => [$subscriptionId, $foreign->requireId()],
-            'unknown' => [$subscriptionId, $foreign->requireId() + 1000],
-            'repeated' => [$subscriptionId, $subscriptionId],
-        };
 
-        $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $this->jsonBearerFor($user), [
+        $uri = self::LIST . '/' . $term->requireId();
+        $problem = $this->send($client, 'PATCH', $uri, $this->jsonBearerFor($user), [
             'allFeeds' => false,
-            'subscriptionIds' => $subscriptionIds,
+            'subscriptionIds' => $this->buildRefusedChoice($choice, $subscriptionId),
         ]);
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('muted_term_unknown_feed', $problem['type']);
         $this->assertStillOnFeed($term, $subscriptionId);
+    }
+
+    /** @param 'foreign'|'unknown'|'repeated' $choice */
+    #[DataProvider('feedsThatCannotBeChosen')]
+    public function testFeedsThatAreNotTheUsersOwnAreUnprocessableOnCreate(string $choice): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-own-new@example.com');
+        $subscription = $this->subscribe($user, $this->persistFeed('https://muted-mine.example/feed.xml'));
+        $headers = $this->jsonBearerFor($user);
+
+        $problem = $this->send($client, 'POST', self::LIST, $headers, [
+            'kind' => 'words',
+            'term' => 'Bayern',
+            'allFeeds' => false,
+            'subscriptionIds' => $this->buildRefusedChoice($choice, $subscription->requireId()),
+        ]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('muted_term_unknown_feed', $problem['type']);
+        self::assertSame(['terms' => []], $this->send($client, 'GET', self::LIST, $headers));
     }
 
     /** @return iterable<string, array{string}> */
@@ -400,6 +414,25 @@ final class MutedTermControllerTest extends ApiTestCase
             [$term->requireId() => 2, $idle->requireId() => 0],
             array_column($listed['terms'], 'mutedCount', 'id'),
         );
+    }
+
+    /**
+     * @param 'foreign'|'unknown'|'repeated' $choice
+     *
+     * @return list<int>
+     */
+    private function buildRefusedChoice(string $choice, int $ownId): array
+    {
+        $foreignId = $this->subscribe(
+            $this->factory()->create('muted-other@example.com'),
+            $this->persistFeed('https://muted-foreign.example/feed.xml'),
+        )->requireId();
+
+        return match ($choice) {
+            'foreign' => [$ownId, $foreignId],
+            'unknown' => [$ownId, $foreignId + 1000],
+            'repeated' => [$ownId, $ownId],
+        };
     }
 
     private function subscribe(User $user, Feed $feed): Subscription

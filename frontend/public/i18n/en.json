@@ -1597,6 +1597,7 @@
     "muted_term_limit_reached": "You can mute up to 100 terms.",
     "muted_term_not_a_handle": "That is not an account handle, like name@mastodon.social.",
     "muted_term_too_vague": "A term with * or ? needs at least two letters or digits.",
+    "muted_term_unknown_feed": "One of these feeds is no longer in your list. Check your choice and try again.",
     "not_a_feed": "No feed could be read at that address.",
     "feed_throttled": "This site is limiting requests right now — wait a moment and try again.",
     "label_name_taken": "You already have a label with that name."

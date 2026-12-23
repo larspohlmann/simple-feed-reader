@@ -1597,6 +1597,7 @@
     "muted_term_limit_reached": "Du kannst bis zu 100 Begriffe stummschalten.",
     "muted_term_not_a_handle": "Das ist kein Account-Handle wie name@mastodon.social.",
     "muted_term_too_vague": "Ein Begriff mit * oder ? braucht mindestens zwei Buchstaben oder Ziffern.",
+    "muted_term_unknown_feed": "Einer dieser Feeds ist nicht mehr in deiner Liste. Prüfe deine Auswahl und versuche es erneut.",
     "not_a_feed": "Unter dieser Adresse ließ sich kein Feed lesen.",
     "feed_throttled": "Diese Seite begrenzt gerade die Anfragen – warte einen Moment und versuche es erneut.",
     "label_name_taken": "Du hast schon ein Label mit diesem Namen."

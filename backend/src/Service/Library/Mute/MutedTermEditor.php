@@ -7,7 +7,6 @@ namespace App\Service\Library\Mute;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Exception\InvalidSelectionException;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
@@ -17,6 +16,7 @@ use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
 use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
+use App\Service\Library\Mute\Exception\MutedTermUnknownFeedException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\Model\MutedTermFeedsModel;
@@ -44,10 +44,10 @@ final readonly class MutedTermEditor
     /**
      * @throws MutedTermLimitReachedException
      * @throws InvalidMutedTermException
-     * @throws InvalidSelectionException
      * @throws MutedTermNotAHandleException
      * @throws MutedTermTakenException
      * @throws MutedTermTooVagueException
+     * @throws MutedTermUnknownFeedException
      */
     public function add(User $user, MutedTermDefinitionModel $definition, MutedTermFeedsModel $feeds): MutedTerm
     {
@@ -73,7 +73,7 @@ final readonly class MutedTermEditor
         return $term;
     }
 
-    /** @throws InvalidSelectionException */
+    /** @throws MutedTermUnknownFeedException */
     public function changeFeeds(MutedTerm $term, MutedTermFeedsModel $feeds): void
     {
         $userId = $term->getUser()->requireId();
@@ -169,13 +169,13 @@ final readonly class MutedTermEditor
     /**
      * @return list<Subscription> none for a term on all feeds
      *
-     * @throws InvalidSelectionException
+     * @throws MutedTermUnknownFeedException
      */
     private function requireSubscriptions(int $userId, MutedTermFeedsModel $feeds): array
     {
         $subscriptions = $this->subscriptions->findAllByIdsForUser($userId, $feeds->subscriptionIds);
         if (\count($subscriptions) !== \count($feeds->subscriptionIds)) {
-            throw new InvalidSelectionException('subscriptionIds must all be your feeds, without duplicates.');
+            throw new MutedTermUnknownFeedException('subscriptionIds must all be your feeds, without duplicates.');
         }
 
         return $subscriptions;

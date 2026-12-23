@@ -21,6 +21,7 @@ import {
   ALL_FEEDS,
   FeedOption,
   MutedTermFeeds,
+  UNKNOWN_FEED_PROBLEM,
   feedOption,
   offeredFeeds,
 } from '../muted-term-feeds';
@@ -104,8 +105,9 @@ export class MutedTermFeedsDialogComponent {
       error: (error: HttpErrorResponse) => {
         this.saving.set(false);
         this.ref.disableClose = closeWasDisabled;
-        this.saveError.set(problemText(parseProblem(error), this.i18n));
-        if (error.status === 422) this.subscriptions.load();
+        const problem = parseProblem(error);
+        this.saveError.set(problemText(problem, this.i18n));
+        if (problem.type === UNKNOWN_FEED_PROBLEM) this.subscriptions.load();
       },
     });
   }

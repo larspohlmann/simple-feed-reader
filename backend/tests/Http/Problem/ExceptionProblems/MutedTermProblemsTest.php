@@ -10,6 +10,7 @@ use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
 use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
+use App\Service\Library\Mute\Exception\MutedTermUnknownFeedException;
 use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -57,6 +58,12 @@ final class MutedTermProblemsTest extends TestCase
             new MutedTermTooVagueException('A term with a wildcard needs at least two letters or digits.'),
             'muted_term_too_vague',
             'Muted term too vague',
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+        ];
+        yield 'unknown feed' => [
+            new MutedTermUnknownFeedException('subscriptionIds must all be your feeds, without duplicates.'),
+            'muted_term_unknown_feed',
+            'Unknown feed',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'invalid' => [
