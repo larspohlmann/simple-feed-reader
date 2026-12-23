@@ -209,13 +209,14 @@ MutedEntryRepository::deleteForTermOutsideFeeds(int $termId, array $feedIds): ar
 - [ ] **Step 3: Run both files.** Expected: the new tests FAIL.
 - [ ] **Step 4: Implement `changeFeeds()` in this order**, which is what makes it safe beside the worker:
   1. Resolve the ids to subscriptions; throw when the count differs.
-  2. Under `MutedTermLock::run()`: `refresh($term)`, which also forgets the loaded feeds. Return if the choice is unchanged. In one
+  2. Under `MutedTermLock::runChange()`: `refresh($term)`, which also forgets the loaded feeds. Return if the choice is unchanged. In one
      transaction apply it, flush, and call `deleteForTermOutsideFeeds()` for a restricted term. After its commit, if a feed was
      added, `startBackfillUpTo(findNewestEntryId())` and flush: read after the commit, for the reason `add()` states.
   3. Outside the lock, match the returned entries against all the user's terms, in the chunks of 500 `remove()` uses; both share
      one private method. It comes last, so its failure cannot lose the restart.
-- [ ] **Step 5: Lock the slice.** `walkNextSlice()` runs under `MutedTermLock::run()`, from loading its term to `clear()`, without a
-  surrounding transaction.
+- [ ] **Step 5: Lock the slice.** `walkNextSlice()` runs under `MutedTermLock::runSlice()`, from loading its term to `clear()`, without a
+  surrounding transaction. A waiting change announces itself under a second lock name; a slice does not start while one is
+  announced and leaves the term to the next run. Without that, a change waited up to 45 s between back-to-back slices.
 - [ ] **Step 6: Run the Mute tests on SQLite, and once on MySQL** (`DATABASE_URL` for a native run on `feedreader_test_wt3195`). Expected: PASS.
 - [ ] **Step 7: Commit** `feat(#3195): change the feeds of a muted term`
 
