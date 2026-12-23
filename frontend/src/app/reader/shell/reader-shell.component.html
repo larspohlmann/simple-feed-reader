@@ -108,7 +108,7 @@
       (openUrl)="urlOpener.askForUrl()"
       (closeDrawer)="setSidebarOpen(false)"
       (search)="onSearch($event)"
-      (toggleDigest)="savedSearch.confirmToggleDigest($event)"
+      (removeSavedSearch)="savedSearch.confirmRemove($event)"
     />
   </aside>
   <main class="main" #mainEl [class.split]="splitView()">

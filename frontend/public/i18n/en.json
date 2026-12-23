@@ -2015,6 +2015,7 @@
     "followedStoryQuiet": "quiet",
     "followedStoryQuietHint": "Nothing new for two days",
     "followedStoryMenu": "Followed story actions",
+    "savedSearchMenu": "Saved search actions",
     "followedStoryNewOne": "{{count}} new",
     "followedStoryNewOther": "{{count}} new",
     "saveSearch": "Save search",
@@ -2025,14 +2026,7 @@
     "removeSavedSearchConfirmMessage": "This removes it from your saved searches.",
     "digest": {
       "include": "Include in digest",
-      "included": "In the digest",
-      "toggleAria": "Include \"{{term}}\" in the email digest",
-      "enableConfirm": "Include this search in the digest?",
-      "enableConfirmMessage": "New matches for \"{{term}}\" will appear in your next email digest.",
-      "enableConfirmAction": "Include",
-      "disableConfirm": "Remove this search from the digest?",
-      "disableConfirmMessage": "\"{{term}}\" will no longer appear in your email digest.",
-      "disableConfirmAction": "Remove"
+      "included": "In the digest"
     },
     "passkeyOffer": {
       "title": "Set up a passkey?",

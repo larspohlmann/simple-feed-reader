@@ -99,7 +99,7 @@ test('the Saved searches row opens one combined list', async ({ page }) => {
   // The label navigates INSTEAD of expanding the child list now — only the
   // chevron does that. The fixture seeds two saved searches, so an empty
   // list can't produce a false pass here.
-  await expect(page.locator('a.savedsearch-item')).toHaveCount(0);
+  await expect(page.locator('.savedsearch-item .nav')).toHaveCount(0);
 
   const rows = page.locator('.rows article');
   await expect(rows).toHaveCount(2);

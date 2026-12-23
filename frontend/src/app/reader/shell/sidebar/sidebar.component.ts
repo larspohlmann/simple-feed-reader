@@ -157,9 +157,7 @@ export class SidebarComponent {
   // Semantic "settled search term" output, not a DOM element's search event.
   // eslint-disable-next-line @angular-eslint/no-output-native
   readonly search = output<string>();
-  /** The mail icon on a saved-search row was clicked; the shell confirms and
-   *  flips `includeInDigest`. */
-  readonly toggleDigest = output<SavedSearchDto>();
+  readonly removeSavedSearch = output<number>();
 
   readonly isFeedDrag = isFeedDrag;
 

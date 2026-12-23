@@ -2015,6 +2015,7 @@
     "followedStoryQuiet": "en calma",
     "followedStoryQuietHint": "Nada nuevo desde hace dos días",
     "followedStoryMenu": "Acciones de la noticia seguida",
+    "savedSearchMenu": "Acciones de la búsqueda guardada",
     "followedStoryNewOne": "{{count}} nuevo",
     "followedStoryNewOther": "{{count}} nuevos",
     "saveSearch": "Guardar búsqueda",
@@ -2025,14 +2026,7 @@
     "removeSavedSearchConfirmMessage": "Esto la quita de tus búsquedas guardadas.",
     "digest": {
       "include": "Incluir en el resumen",
-      "included": "En el resumen",
-      "toggleAria": "Incluir “{{term}}” en el resumen por correo",
-      "enableConfirm": "¿Incluir esta búsqueda en el resumen?",
-      "enableConfirmMessage": "Las nuevas coincidencias de “{{term}}” aparecerán en tu próximo resumen por correo.",
-      "enableConfirmAction": "Incluir",
-      "disableConfirm": "¿Quitar esta búsqueda del resumen?",
-      "disableConfirmMessage": "“{{term}}” ya no aparecerá en tu resumen por correo.",
-      "disableConfirmAction": "Quitar"
+      "included": "En el resumen"
     },
     "passkeyOffer": {
       "title": "¿Configurar una llave de acceso?",

@@ -12,10 +12,15 @@
   @include row.row-geometry;
 }
 
+@include row.row-link('.nav');
 @include row.row-states('.savedsearch-item', '.savedsearch-item.active');
 
-.savedsearch-item:not(.active) > app-icon {
+.savedsearch-item:not(.active) .nav > app-icon {
   color: var(--text-muted);
+}
+
+.savedsearch-item.active .nav {
+  color: var(--accent);
 }
 
 /* Term and its W/P pills as one group: the pills stay glued to the word, the count keeps its column (#636). */
@@ -34,20 +39,4 @@
   text-overflow: ellipsis;
 }
 
-@include row.slot-button('.digest-toggle', var(--text-secondary));
-
-/* The mail button takes the ⋯ column, so the count lines up with the rows that have none. */
-.digest-toggle {
-  margin-right: calc(var(--space-3) * -1);
-}
-
-@media (pointer: coarse) {
-  .digest-toggle {
-    margin-right: 0;
-  }
-}
-
-/* Opacity alone marks inclusion, so a glance down the list reads which searches feed the digest. */
-.digest-toggle .muted {
-  opacity: 0.35;
-}
+@include row.menu-takes-chevron-column('.savedsearch-item app-sidebar-row-menu');

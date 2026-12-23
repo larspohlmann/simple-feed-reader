@@ -2015,6 +2015,7 @@
     "followedStoryQuiet": "calme",
     "followedStoryQuietHint": "Rien de nouveau depuis deux jours",
     "followedStoryMenu": "Actions du sujet suivi",
+    "savedSearchMenu": "Actions de la recherche enregistrée",
     "followedStoryNewOne": "{{count}} nouveau",
     "followedStoryNewOther": "{{count}} nouveaux",
     "saveSearch": "Enregistrer la recherche",
@@ -2025,14 +2026,7 @@
     "removeSavedSearchConfirmMessage": "Elle sera retirée de vos recherches enregistrées.",
     "digest": {
       "include": "Inclure dans le récapitulatif",
-      "included": "Dans le récapitulatif",
-      "toggleAria": "Inclure « {{term}} » dans le récapitulatif par e-mail",
-      "enableConfirm": "Inclure cette recherche dans le récapitulatif ?",
-      "enableConfirmMessage": "Les nouveaux résultats pour « {{term}} » apparaîtront dans votre prochain récapitulatif par e-mail.",
-      "enableConfirmAction": "Inclure",
-      "disableConfirm": "Retirer cette recherche du récapitulatif ?",
-      "disableConfirmMessage": "« {{term}} » n'apparaîtra plus dans votre récapitulatif par e-mail.",
-      "disableConfirmAction": "Retirer"
+      "included": "Dans le récapitulatif"
     },
     "passkeyOffer": {
       "title": "Configurer une clé d'accès ?",

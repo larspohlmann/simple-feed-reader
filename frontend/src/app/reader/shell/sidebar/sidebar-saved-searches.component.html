@@ -22,57 +22,68 @@
   @if (savedSearchesExpanded()) {
     <div class="sublist">
       @for (saved of savedSearchList.visible(); track saved.id) {
-        <a
-          class="nav savedsearch-item"
-          [class.active]="saved.id === activeSavedSearchId()"
-          [routerLink]="['/searches/saved', saved.slug]"
-        >
-          <app-icon name="search" size="md" />
-          <span class="name saved-term-group">
-            <span class="saved-term">{{ saved.term }}</span>
-            @if (saved.wholeWord) {
-              <span class="sr-only">{{ 'reader.searchWholeWord' | transloco }}</span>
-              <span
-                appPill="mark"
-                tone="accent"
-                class="whole-word-badge"
-                aria-hidden="true"
-                [attr.title]="'reader.searchWholeWordHint' | transloco"
-              >
-                {{ 'reader.searchWholeWordShort' | transloco }}
-              </span>
+        @let marked = digestOn() && saved.includeInDigest;
+        <div class="savedsearch-item" [class.active]="saved.id === activeSavedSearchId()">
+          <a class="nav" [routerLink]="['/searches/saved', saved.slug]">
+            <app-icon name="search" size="md" />
+            <span class="name saved-term-group">
+              <span class="saved-term">{{ saved.term }}</span>
+              @if (saved.wholeWord) {
+                <span class="sr-only">{{ 'reader.searchWholeWord' | transloco }}</span>
+                <span
+                  appPill="mark"
+                  tone="accent"
+                  class="whole-word-badge"
+                  aria-hidden="true"
+                  [attr.title]="'reader.searchWholeWordHint' | transloco"
+                >
+                  {{ 'reader.searchWholeWordShort' | transloco }}
+                </span>
+              }
+              @if (saved.phrase) {
+                <span class="sr-only">{{ 'reader.searchPhrase' | transloco }}</span>
+                <span
+                  appPill="mark"
+                  tone="accent"
+                  class="phrase-badge"
+                  aria-hidden="true"
+                  [attr.title]="'reader.searchPhraseHint' | transloco"
+                >
+                  {{ 'reader.searchPhraseShort' | transloco }}
+                </span>
+              }
+            </span>
+            @if (marked) {
+              <app-digest-marker />
             }
-            @if (saved.phrase) {
-              <span class="sr-only">{{ 'reader.searchPhrase' | transloco }}</span>
-              <span
-                appPill="mark"
-                tone="accent"
-                class="phrase-badge"
-                aria-hidden="true"
-                [attr.title]="'reader.searchPhraseHint' | transloco"
-              >
-                {{ 'reader.searchPhraseShort' | transloco }}
-              </span>
+            @if (saved.unreadCount > 0 || marked) {
+              <span class="count">{{ saved.unreadCount || '' }}</span>
             }
-          </span>
-          @if (saved.unreadCount > 0) {
-            <span class="count">{{ saved.unreadCount }}</span>
-          }
-          @if (showDigestToggles()) {
-            <button
-              class="digest-toggle"
-              type="button"
-              [attr.aria-pressed]="saved.includeInDigest"
-              [attr.aria-label]="'reader.digest.toggleAria' | transloco: { term: saved.term }"
-              (click)="toggleDigest.emit(saved); $event.stopPropagation(); $event.preventDefault()"
-            >
-              <app-icon name="mail" size="dense" [class.muted]="!saved.includeInDigest" />
-            </button>
-          } @else {
-            <span class="slot" aria-hidden="true"></span>
-          }
+          </a>
+          <app-sidebar-row-menu
+            [menuKey]="'saved-search-' + saved.id"
+            [label]="'reader.savedSearchMenu' | transloco"
+          >
+            <ng-template>
+              @if (digestOn()) {
+                <app-menu-checkbox
+                  [label]="'reader.digest.include' | transloco"
+                  [checked]="saved.includeInDigest"
+                  (toggled)="searches.setIncludeInDigest(saved.id, !saved.includeInDigest)"
+                />
+                <hr />
+              }
+              <button
+                role="menuitem"
+                class="danger"
+                (click)="removeSavedSearch.emit(saved.id); rows.closeMenu()"
+              >
+                {{ 'reader.removeSavedSearch' | transloco }}
+              </button>
+            </ng-template>
+          </app-sidebar-row-menu>
           <span class="trail" aria-hidden="true"></span>
-        </a>
+        </div>
       }
       <app-sidebar-show-more
         [expanded]="savedSearchList.expanded()"

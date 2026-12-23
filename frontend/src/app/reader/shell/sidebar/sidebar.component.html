@@ -102,8 +102,8 @@
           [savedSearches]="savedSearches()"
           [activeSavedSearchId]="activeSavedSearchId()"
           [combinedActive]="selection().kind === 'saved-searches'"
-          [showDigestToggles]="digestOn()"
-          (toggleDigest)="toggleDigest.emit($event)"
+          [digestOn]="digestOn()"
+          (removeSavedSearch)="removeSavedSearch.emit($event)"
         />
         <app-sidebar-views
           section="for-you"

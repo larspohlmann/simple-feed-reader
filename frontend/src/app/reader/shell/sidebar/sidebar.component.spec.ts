@@ -32,6 +32,8 @@ import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { DropData } from './sidebar-drops';
 import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
+import { SavedSearchesStore } from '../../state/saved-searches.store';
+import { Dialog } from '@angular/cdk/dialog';
 import { TagNode, countDescendants, flattenTagTree } from '../../state/subscription-derivations';
 import { TagsStore } from '../../state/tags.store';
 import { SocialSection, socialFeedGroup } from '../../state/social-sections';
@@ -2229,8 +2231,8 @@ describe('SidebarComponent', () => {
       savedSearchesOf(fixture).toggleSavedSearches();
       fixture.detectChanges();
 
-      const row: HTMLAnchorElement = fixture.nativeElement.querySelector('.savedsearch-item');
-      expect(row.getAttribute('href')).toContain('/searches/saved/42-climate');
+      const link: HTMLAnchorElement = fixture.nativeElement.querySelector('.savedsearch-item .nav');
+      expect(link.getAttribute('href')).toContain('/searches/saved/42-climate');
     });
 
     it('links the saved-searches header to the combined path', () => {
@@ -2432,7 +2434,7 @@ describe('SidebarComponent', () => {
     });
   });
 
-  describe('per-search digest toggle', () => {
+  describe('a saved search’s row menu (#3200)', () => {
     const climate: SavedSearchDto = {
       id: 1,
       slug: '1-climate',
@@ -2456,65 +2458,108 @@ describe('SidebarComponent', () => {
       includeInDigest: true,
     };
 
-    it('renders no mail icon on saved-search rows when mail is disabled', () => {
-      const fixture = mount({ savedSearches: [climate], mailEnabled: false });
+    const mountRows = (over: Parameters<typeof mount>[0] = {}) => {
+      const fixture = mount({ savedSearches: [climate, space], mailEnabled: true, ...over });
       savedSearchesOf(fixture).toggleSavedSearches();
       fixture.detectChanges();
+      return fixture;
+    };
+    const rowOf = (fixture: ComponentFixture<SidebarComponent>, term: string): HTMLElement =>
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.savedsearch-item',
+        ),
+      ].find((row) => row.querySelector('.saved-term')?.textContent?.trim() === term)!;
+    const openMenu = (fixture: ComponentFixture<SidebarComponent>, term: string): HTMLElement => {
+      rowOf(fixture, term).querySelector<HTMLButtonElement>('.dots')!.click();
+      fixture.detectChanges();
+      return rowOf(fixture, term).querySelector<HTMLElement>('[role="menu"]')!;
+    };
+    const digestSwitch = (menu: HTMLElement): HTMLInputElement | null =>
+      menu.querySelector<HTMLInputElement>('[role="menuitemcheckbox"]');
 
-      expect(fixture.nativeElement.querySelector('.digest-toggle')).toBeNull();
+    it('marks a saved search in the digest, and only that one', () => {
+      const fixture = mountRows();
+
+      expect(fixture.nativeElement.querySelectorAll('app-digest-marker')).toHaveLength(1);
+      expect(rowOf(fixture, 'space').querySelector('.nav > app-digest-marker + .count')).not.toBe(
+        null,
+      );
     });
 
-    it('renders no mail icon when mail is on but the account digest is off', () => {
-      const fixture = mount({ savedSearches: [climate], mailEnabled: true, digestEnabled: false });
-      savedSearchesOf(fixture).toggleSavedSearches();
-      fixture.detectChanges();
+    it('keeps an empty count beside the marker of a search with nothing unread', () => {
+      const fixture = mountRows({ savedSearches: [{ ...space, unreadCount: 0 }] });
 
-      expect(fixture.nativeElement.querySelector('.digest-toggle')).toBeNull();
+      expect(rowOf(fixture, 'space').querySelector('.count')?.textContent).toBe('');
     });
 
-    it('renders a mail icon button per row when mail is enabled, muted only when not included', () => {
-      const fixture = mount({ savedSearches: [climate, space], mailEnabled: true });
-      savedSearchesOf(fixture).toggleSavedSearches();
-      fixture.detectChanges();
+    it('offers the digest switch, a rule and the removal in the row menu', () => {
+      const fixture = mountRows();
 
-      const buttons: HTMLButtonElement[] = [
-        ...fixture.nativeElement.querySelectorAll('.digest-toggle'),
-      ];
-      expect(buttons).toHaveLength(2);
+      const unmarked = openMenu(fixture, 'climate');
+      expect(unmarked.closest('app-sidebar-row-menu')).not.toBeNull();
+      expect(digestSwitch(unmarked)?.checked).toBe(false);
+      expect(unmarked.textContent).toContain('Include in digest');
+      expect(unmarked.querySelectorAll('hr')).toHaveLength(1);
+      const removal = unmarked.querySelector('[role="menuitem"]');
+      expect(removal?.textContent?.trim()).toBe('Remove saved search');
+      expect(removal?.classList).toContain('danger');
+      expect(rowOf(fixture, 'climate').querySelector('.dots')?.getAttribute('aria-label')).toBe(
+        'Saved search actions',
+      );
 
-      const climateRow = buttons.find((button) =>
-        button.getAttribute('aria-label')?.includes('climate'),
-      )!;
-      const spaceRow = buttons.find((button) =>
-        button.getAttribute('aria-label')?.includes('space'),
-      )!;
-
-      expect(climateRow.getAttribute('aria-pressed')).toBe('false');
-      expect(climateRow.querySelector('app-icon')?.classList.contains('muted')).toBe(true);
-
-      expect(spaceRow.getAttribute('aria-pressed')).toBe('true');
-      expect(spaceRow.querySelector('app-icon')?.classList.contains('muted')).toBe(false);
+      expect(digestSwitch(openMenu(fixture, 'space'))?.checked).toBe(true);
     });
 
-    it('emits toggleDigest with the row on click, without navigating the row link', () => {
-      const fixture = mount({ savedSearches: [climate], mailEnabled: true });
-      savedSearchesOf(fixture).toggleSavedSearches();
+    it('flips the digest from the menu without a dialog', () => {
+      const fixture = mountRows();
+      const setIncludeInDigest = jest
+        .spyOn(TestBed.inject(SavedSearchesStore), 'setIncludeInDigest')
+        .mockImplementation(() => undefined);
+      const dialog = jest.spyOn(TestBed.inject(Dialog), 'open');
+
+      digestSwitch(openMenu(fixture, 'climate'))!.click();
+      expect(setIncludeInDigest).toHaveBeenLastCalledWith(1, true);
+
+      digestSwitch(openMenu(fixture, 'space'))!.click();
+      expect(setIncludeInDigest).toHaveBeenLastCalledWith(2, false);
+      expect(dialog).not.toHaveBeenCalled();
+    });
+
+    it('shows neither switch nor marker while mail or the digest is off', () => {
+      for (const off of [{ mailEnabled: false }, { digestEnabled: false }]) {
+        TestBed.resetTestingModule();
+        const fixture = mountRows(off);
+        const menu = openMenu(fixture, 'space');
+
+        expect(digestSwitch(menu)).toBeNull();
+        expect(menu.querySelector('hr')).toBeNull();
+        expect(fixture.nativeElement.querySelector('app-digest-marker')).toBeNull();
+        expect(menu.querySelector('[role="menuitem"]')?.textContent?.trim()).toBe(
+          'Remove saved search',
+        );
+      }
+    });
+
+    it('asks the shell to remove the search', () => {
+      const fixture = mountRows();
+      const emitted: number[] = [];
+      fixture.componentInstance.removeSavedSearch.subscribe((id) => emitted.push(id));
+      const menu = openMenu(fixture, 'climate');
+
+      menu.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click();
       fixture.detectChanges();
 
-      const emitted: SavedSearchDto[] = [];
-      fixture.componentInstance.toggleDigest.subscribe((row) => emitted.push(row));
+      expect(emitted).toEqual([1]);
+      expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeNull();
+    });
 
-      const button: HTMLButtonElement = fixture.nativeElement.querySelector('.digest-toggle');
-      const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
-      const stopSpy = jest.spyOn(clickEvent, 'stopPropagation');
-      const preventSpy = jest.spyOn(clickEvent, 'preventDefault');
-      button.dispatchEvent(clickEvent);
-      fixture.detectChanges();
+    it('links the row to its search', () => {
+      const fixture = mountRows();
 
-      expect(emitted).toHaveLength(1);
-      expect(emitted[0]).toEqual(climate);
-      expect(stopSpy).toHaveBeenCalled();
-      expect(preventSpy).toHaveBeenCalled();
+      expect(rowOf(fixture, 'climate').querySelector('.nav')?.getAttribute('href')).toContain(
+        '/searches/saved/1-climate',
+      );
     });
   });
 

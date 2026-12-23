@@ -484,7 +484,7 @@ test.describe('Hide-on-scroll header on a phone', () => {
     // The Saved-searches group defaults collapsed; its own chevron expands it.
     // The label beside the chevron is now a link to the combined view, not the
     // expander (#769), so expanding must click the chevron.
-    const savedItem = page.locator('.savedsearch-item').first();
+    const savedItem = page.locator('.savedsearch-item .nav').first();
     if (!(await savedItem.isVisible())) {
       await page.locator('.savedsearch-head .chevzone').click(); // expand the section
     }

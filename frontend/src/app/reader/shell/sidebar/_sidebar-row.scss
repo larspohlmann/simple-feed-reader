@@ -229,9 +229,9 @@
   }
 
   // The marker takes over the auto margin. The count keeps its width when empty or hidden (#3108), so the
-  // marker stays where it is.
+  // marker stays where it is. Three tabular digits are a little wider than 3ch.
   app-digest-marker + .count {
-    min-width: 3ch;
+    min-width: calc(3ch + var(--space-0));
     margin-left: 0;
   }
 

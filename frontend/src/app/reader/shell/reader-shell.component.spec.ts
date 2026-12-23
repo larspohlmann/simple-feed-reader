@@ -5076,6 +5076,26 @@ describe('ReaderShellComponent', () => {
       ctrl.expectOne('https://api.test/api/saved-searches/4').flush(null);
       expect(nav).toHaveBeenCalledWith(['/searches/saved/all']);
     });
+
+    function confirmRemoval(id: number) {
+      const fixture = bootSingleSavedSearch();
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
+      const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.savedSearch.confirmRemove(id);
+      ctrl.expectOne(`https://api.test/api/saved-searches/${id}`).flush(null);
+      return navigate;
+    }
+
+    it('leaves the open list alone when another search is removed', () => {
+      expect(confirmRemoval(5)).not.toHaveBeenCalled();
+    });
+
+    it('falls back to all saved searches when the open one is removed', () => {
+      expect(confirmRemoval(4)).toHaveBeenCalledWith(['/searches/saved/all']);
+    });
   });
 
   describe('the unread filter lives in localStorage (#1126)', () => {
@@ -5556,48 +5576,19 @@ describe('ReaderShellComponent', () => {
       ]);
     });
 
-    it('enables the digest for a row when confirmed, keyed by the row id and its flipped flag', () => {
+    it('removes a saved search from its menu once confirmed', () => {
       const fixture = bootWithSearchSelected([savedClimate]);
-      const ref = { closed: of('confirmed') };
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
-      const setIncludeInDigest = jest
-        .spyOn(fixture.componentInstance.savedSearchesStore, 'setIncludeInDigest')
-        .mockImplementation(() => undefined);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
 
-      fixture.componentInstance.savedSearch.confirmToggleDigest(savedClimateView);
+      fixture.componentInstance.savedSearch.confirmRemove(4);
 
-      expect(setIncludeInDigest).toHaveBeenCalledWith(4, true);
+      const testRequest = ctrl.expectOne('https://api.test/api/saved-searches/4');
+      expect(testRequest.request.method).toBe('DELETE');
+      testRequest.flush(null);
+      expect(fixture.componentInstance.savedSearchesStore.savedSearches()).toEqual([]);
     });
-
-    it('disables the digest for a row already included, when confirmed', () => {
-      const fixture = bootWithSearchSelected([savedClimate]);
-      const ref = { closed: of('confirmed') };
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
-      const setIncludeInDigest = jest
-        .spyOn(fixture.componentInstance.savedSearchesStore, 'setIncludeInDigest')
-        .mockImplementation(() => undefined);
-
-      fixture.componentInstance.savedSearch.confirmToggleDigest({
-        ...savedClimateView,
-        includeInDigest: true,
-      });
-
-      expect(setIncludeInDigest).toHaveBeenCalledWith(4, false);
-    });
-
-    it('does nothing when the digest toggle confirmation is cancelled', () => {
-      const fixture = bootWithSearchSelected([savedClimate]);
-      const ref = { closed: of('cancelled') };
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
-      const setIncludeInDigest = jest
-        .spyOn(fixture.componentInstance.savedSearchesStore, 'setIncludeInDigest')
-        .mockImplementation(() => undefined);
-
-      fixture.componentInstance.savedSearch.confirmToggleDigest(savedClimateView);
-
-      expect(setIncludeInDigest).not.toHaveBeenCalled();
-    });
-
     it('matches a saved search by its decoded pair, not by the raw term string', () => {
       // A no-break space is a whole-word signal to the decoder but never equals
       // a plain trailing space, which is what a string comparison would need.

@@ -98,7 +98,7 @@ test.describe('saved-search reading layout', () => {
     await expect(page.locator('.main.split')).toHaveCount(0);
 
     await page.locator('.savedsearch-head .chevzone').click();
-    await page.locator('a.savedsearch-item').click();
+    await page.locator('.savedsearch-item .nav').click();
     await expect(page).toHaveURL(/searches\/saved\/501-climate/);
     await expect(page.locator('app-sidebar input')).toHaveValue('');
     await expect(page.locator('.rows.magazine article')).toHaveCount(1);
@@ -122,7 +122,7 @@ test.describe('saved-search reading layout', () => {
 
     await page.locator('.savedsearch-head .chevzone').click();
     await field.fill('cl');
-    await page.locator('a.savedsearch-item').click();
+    await page.locator('.savedsearch-item .nav').click();
     await expect(field).toHaveValue('');
     await expect(page.locator('.rows.magazine article')).toHaveCount(1);
     await expect(page.locator('.main.split')).toHaveCount(0);
