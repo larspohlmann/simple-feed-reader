@@ -16,9 +16,10 @@ Transloco, PHPUnit, Jest, Playwright.
 ## What the spec left to the builder
 
 - **The link** is a unidirectional many-to-many on `MutedTerm`, no entity of its own.
-- **A slice against a change of feeds:** a row lock on the term, taken by both. On SQLite the lock is the transaction itself,
-  because `SqliteConnectionSetupDriver` begins every one `IMMEDIATE`. A change waits for the running slice, then removes its rows
-  for dropped feeds and restarts its mark: the outcome the spec asks for, without an extra column.
+- **A slice against a change of feeds:** a named `symfony/lock` per term, taken by both. A change waits for the running slice,
+  then removes its rows for dropped feeds and restarts its mark: the outcome the spec asks for, without an extra column. A lock
+  on the term's row was tried first and dropped: on MySQL an arriving post's `muted_entry` insert needs that row too, and the
+  two deadlocked.
 - **A replaced subscription:** `PrivateFeeds` copies the links through `MutedTermRepository`; a repository is no module, so
   there is no cycle.
 - **The picker's list** is the feed directory's checklist, lifted to `shared/checklist/`. Its removable chips come with it, so
@@ -126,7 +127,7 @@ private function persistRestrictedTerm(User $user, MutedTermKind $kind, string $
 - Produces:
 
 ```php
-MutedTermModel::__construct(int $id, int $userId, MutedTermKind $kind, string $needle, ?array $feedIds = null); // null = all feeds, [] = none
+MutedTermModel::__construct(int $id, int $userId, MutedTermKind $kind, string $needle, ?array $feedIds); // null = all feeds, [] = none; no default
 MutedTermModel::isForFeed(int $feedId): bool;
 MutedTermModel::fromTerm(MutedTerm $term, ?array $feedIds): self;   // required, so no caller can forget it
 MatchableEntryModel::__construct(int $entryId, int $feedId, string $title, ?string $summary, ?SocialNetwork $network, ?string $authorUrl);
@@ -163,7 +164,7 @@ MutedEntryRepository::deleteForUserInFeeds(int $userId, array $feedIds): void;
 ### Task 3: Changing a term's feeds
 
 **Files:**
-- Create: `backend/src/Service/Library/Mute/Model/MutedTermFeedsModel.php`, `backend/tests/Service/Library/Mute/Model/MutedTermFeedsModelTest.php`
+- Create: `backend/src/Service/Library/Mute/MutedTermLock.php`, `backend/src/Service/Library/Mute/Model/MutedTermFeedsModel.php`, `backend/tests/Service/Library/Mute/Model/MutedTermFeedsModelTest.php`
 - Modify: `backend/src/Service/Library/Mute/{MutedTermEditor,MutedTermBackfill}.php`, `backend/src/Repository/MutedEntryRepository.php`,
   `backend/src/Controller/Api/MutedTermController.php` (passes `MutedTermFeedsModel::all()` until Task 4)
 - Test: `backend/tests/Service/Library/Mute/{MutedTermEditorTest,MutedTermBackfillTest}.php`
@@ -198,23 +199,23 @@ MutedEntryRepository::deleteForTermOutsideFeeds(int $termId, array $feedIds): ar
 | `testSwappingFeedsDropsOneAndMatchesTheOther` | A → B | A's post back, backfilling |
 | `testATermWithNoFeedLeftCanBeGivenAFeed` | none → A | restricted to A, backfilling |
 | `testAnUnchangedChoiceDoesNothing` | A, B → B, A | not backfilling, no `DELETE FROM muted_entry` recorded |
-| `testAnAddedFeedRestartsABackfillThatAdvancedMeanwhile` | term loaded, then raw SQL sets `matched_up_to_entry_id = 1, backfill_ceiling_entry_id = 1` behind it; A → A, B | reloaded mark 0. Without the locked refresh Doctrine sees 0 → 0 and writes nothing |
+| `testAnAddedFeedRestartsABackfillThatAdvancedMeanwhile` | term loaded, then raw SQL sets `matched_up_to_entry_id = 1, backfill_ceiling_entry_id = 1` behind it; A → A, B | reloaded mark 0. Without the refresh Doctrine sees 0 → 0 and writes nothing |
 
 - [ ] **Step 2: Write the failing backfill tests**
-  - `testASliceHoldsTheTermWhileItMatches`: a `postLoad` listener on `MutedTerm` records `getTransactionNestingLevel()`; it is one above
-    the level outside. On MySQL also: a recorded query contains `FOR UPDATE`.
-  - `testAChangeBetweenTwoSlicesCountsForBoth`: term on A, ceiling 5000, `sweep()` with a past deadline mutes A's post;
-    `changeFeeds()` to B; `sweep()` again. Only B's post is muted and the term is finished.
+  - `testASliceHoldsTheTermWhileItMatches`: while the slice reads the term, a second lock of its name cannot be acquired; afterwards
+    it can.
+  - `testAChangeBetweenTwoSlicesCountsForBoth`: term on A, one slice mutes A's post, `changeFeeds()` to B, a second slice. Only B's
+    post is muted and the term is finished. Mark and ceiling are relative to the posts' ids, which keep growing on MySQL.
 - [ ] **Step 3: Run both files.** Expected: the new tests FAIL.
 - [ ] **Step 4: Implement `changeFeeds()` in this order**, which is what makes it safe beside the worker:
   1. Resolve the ids to subscriptions; throw when the count differs.
-  2. In `wrapInTransaction()`: `refresh($term, LockMode::PESSIMISTIC_WRITE)`, which also forgets the loaded feeds. Return if the choice
-     is unchanged. Apply it, flush, then `deleteForTermOutsideFeeds()` for a restricted term.
-  3. After the commit, match the returned entries against all the user's terms, in the chunks of 500 `remove()` uses; both share
-     one private method.
-  4. If a feed was added, `startBackfillUpTo(findNewestEntryId())` and flush. Read after the commit, for the reason `add()` states.
-- [ ] **Step 5: Lock the slice.** `walkNextSlice()` runs in `wrapInTransaction()` and loads its term with `LockMode::PESSIMISTIC_WRITE` as the
-  first statement, so MySQL's snapshot starts after the lock. `clear()` follows the commit.
+  2. Under `MutedTermLock::run()`: `refresh($term)`, which also forgets the loaded feeds. Return if the choice is unchanged. In one
+     transaction apply it, flush, and call `deleteForTermOutsideFeeds()` for a restricted term. After its commit, if a feed was
+     added, `startBackfillUpTo(findNewestEntryId())` and flush: read after the commit, for the reason `add()` states.
+  3. Outside the lock, match the returned entries against all the user's terms, in the chunks of 500 `remove()` uses; both share
+     one private method. It comes last, so its failure cannot lose the restart.
+- [ ] **Step 5: Lock the slice.** `walkNextSlice()` runs under `MutedTermLock::run()`, from loading its term to `clear()`, without a
+  surrounding transaction.
 - [ ] **Step 6: Run the Mute tests on SQLite, and once on MySQL** (`DATABASE_URL` for a native run on `feedreader_test_wt3195`). Expected: PASS.
 - [ ] **Step 7: Commit** `feat(#3195): change the feeds of a muted term`
 
