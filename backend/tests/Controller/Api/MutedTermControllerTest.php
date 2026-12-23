@@ -263,8 +263,9 @@ final class MutedTermControllerTest extends ApiTestCase
         self::assertSame($ids, $changed['term']['subscriptionIds']);
     }
 
+    /** @param array<string, bool> $allFeeds */
     #[DataProvider('contradictoryChoices')]
-    public function testAContradictoryChoiceIsUnprocessableOnCreate(bool $allFeeds, bool $namesAFeed): void
+    public function testAContradictoryChoiceIsUnprocessableOnCreate(array $allFeeds, bool $namesAFeed): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-contradiction@example.com');
@@ -274,35 +275,35 @@ final class MutedTermControllerTest extends ApiTestCase
         $this->send($client, 'POST', self::LIST, $headers, [
             'kind' => 'words',
             'term' => 'Bayern',
-            'allFeeds' => $allFeeds,
             'subscriptionIds' => $namesAFeed ? [$subscription->requireId()] : [],
-        ]);
+        ] + $allFeeds);
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['terms' => []], $this->send($client, 'GET', self::LIST, $headers));
     }
 
+    /** @param array<string, bool> $allFeeds */
     #[DataProvider('contradictoryChoices')]
-    public function testAContradictoryChoiceIsUnprocessableOnChange(bool $allFeeds, bool $namesAFeed): void
+    public function testAContradictoryChoiceIsUnprocessableOnChange(array $allFeeds, bool $namesAFeed): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-contradiction@example.com');
         [$term, $subscriptionId] = $this->persistTermOnOneFeed($user);
 
         $this->send($client, 'PATCH', self::LIST . '/' . $term->requireId(), $this->jsonBearerFor($user), [
-            'allFeeds' => $allFeeds,
             'subscriptionIds' => $namesAFeed ? [$subscriptionId] : [],
-        ]);
+        ] + $allFeeds);
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertStillOnFeed($term, $subscriptionId);
     }
 
-    /** @return iterable<string, array{bool, bool}> */
+    /** @return iterable<string, array{array<string, bool>, bool}> */
     public static function contradictoryChoices(): iterable
     {
-        yield 'no feed chosen' => [false, false];
-        yield 'all feeds and one' => [true, true];
+        yield 'no feed chosen' => [['allFeeds' => false], false];
+        yield 'all feeds and one' => [['allFeeds' => true], true];
+        yield 'one feed without allFeeds' => [[], true];
     }
 
     /** @param array<string, mixed> $allFeeds */

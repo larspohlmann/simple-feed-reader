@@ -120,7 +120,7 @@ final class MutedTerm
         return $this->allFeeds;
     }
 
-    /** @return list<Subscription> lowest id first; empty for a term on all feeds, and for one with no feed left */
+    /** @return list<Subscription> empty for a term on all feeds, and for one with no feed left */
     public function getSubscriptions(): array
     {
         return array_values($this->subscriptions->toArray());

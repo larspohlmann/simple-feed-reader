@@ -40,8 +40,13 @@ final class Version20261223120000 extends AbstractMigration
                 $isMySql ? 'TINYINT' : 'BOOLEAN',
             ));
         }
-        if (!$hasLinks) {
-            $isMySql ? $this->createLinksOnMySql() : $this->createLinksOnSqlite();
+        if ($hasLinks) {
+            return;
+        }
+        if ($isMySql) {
+            $this->createLinksOnMySql();
+        } else {
+            $this->createLinksOnSqlite();
         }
     }
 

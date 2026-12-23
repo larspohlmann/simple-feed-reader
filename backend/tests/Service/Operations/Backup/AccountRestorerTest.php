@@ -19,13 +19,16 @@ use App\Entity\ReadingSettings;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\SharingSettings;
+use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
 use App\Enum\MutedTermKind;
+use App\Enum\SocialFeedKind;
 use App\Enum\SocialNetwork;
+use App\Enum\SourceFormat;
 use App\Enum\SubscriptionSet;
 use App\Exception\ValidationException;
 use App\Repository\EntryLabelRepository;
@@ -42,10 +45,14 @@ use App\Service\Operations\Backup\Exception\BackupDoesNotFitException;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BackupFieldDeclarations;
+use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\ExportedFoundation;
 use App\Tests\Support\FullyPopulatedAccount;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\ReloadsEntities;
+use App\Tests\Support\SocialAccounts;
+use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\UserFactory;
@@ -791,6 +798,30 @@ final class AccountRestorerTest extends DbTestCase
                 . ' WHERE muted.user_id = ?',
                 [$user->requireId()],
             ),
+        );
+    }
+
+    public function testATermOnAnAuthorFeedRoundTripsOntoThatFeed(): void
+    {
+        $user = $this->userFactory->create('author-round-trip@example.com');
+        $author = new NetworkFeedSubscriptions($this->entityManager)
+            ->subscribe($user, 'social:bluesky:4:author:' . BlueskyProfiles::RUSTY, SourceFormat::BLUESKY_API)
+            ->getFeed();
+        $account = SocialFeeds::persistedAccount($this->entityManager, SocialAccounts::blueskyOf($user));
+        $this->entityManager->persist(
+            new SocialFeed($account, $author, SocialFeedKind::Author, BlueskyProfiles::RUSTY),
+        );
+        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $author);
+        $foundation = $this->backupOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restoreFrom($user, $foundation, []);
+
+        $term = $this->theOnlyMutedTermOf($user);
+        self::assertFalse($term->isForAllFeeds());
+        self::assertSame(
+            ['https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss'],
+            self::chosenFeedUrls($term),
         );
     }
 

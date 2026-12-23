@@ -36,7 +36,7 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * The foundation's load (settings, tags, labels, saved searches, feeds, subscriptions), built per restore for its
- * name => Tag and url => Feed maps. It assumes a freshly reset account; entries and states belong to EntryPartRestorer.
+ * maps from names and URLs. It assumes a freshly reset account; entries and states belong to EntryPartRestorer.
  */
 final class RestoreLoadPass
 {

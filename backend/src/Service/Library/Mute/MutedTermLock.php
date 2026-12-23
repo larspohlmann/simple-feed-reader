@@ -35,7 +35,7 @@ final readonly class MutedTermLock
     }
 
     /**
-     * Waits for the slice that is running, at most one.
+     * Waits for a running slice.
      *
      * @template TResult
      *

@@ -332,6 +332,22 @@ final class MutedTermEditorTest extends DbTestCase
         self::assertFalse($stored->isBackfilling());
     }
 
+    public function testDroppingAFeedBringsBackMorePostsThanOneDeleteTakes(): void
+    {
+        $term = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, '(g+)', $this->feed, $this->otherFeed);
+        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
+        for ($index = 0; $index < 501; ++$index) {
+            $entry = new Entry($this->otherFeed, 'bulk-' . $index, null, '(g+)', $published, $published);
+            $this->entityManager->persist($entry);
+            $this->entityManager->persist(new MutedEntry($this->user, $entry, $term, $published));
+        }
+        $this->entityManager->flush();
+
+        $this->editor->changeFeeds($term, $this->only($this->subscription));
+
+        self::assertSame(0, $this->entityManager->getRepository(MutedEntry::class)->count([]));
+    }
+
     public function testAPostAnotherTermMutesStaysHiddenUnderThatTerm(): void
     {
         [$kept, $dropped] = $this->persistMatchingPosts();
