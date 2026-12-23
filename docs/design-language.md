@@ -1931,9 +1931,9 @@ larger hit area.
 - **Pressed** is the `--accent-soft` fill with `--accent` rim and text. A status tone wins over it: a failed
   network that is still selected stays red.
 - **Hover** shows on links and buttons only. `neutral` and `outline` take a `--border-strong` rim and
-  `--text-primary` text. `filled`, `accent` and `plain` take `--card-hover-bg` as their fill, by default
-  `--surface-0`: on a `--surface-0` ground that would not show, so the container sets
-  `--card-hover-bg: var(--surface-1)`. `signal`, the status tones and a pressed pill do not change.
+  `--text-primary` text. `filled` and `plain` take `--text-primary` text too, on a stronger tint of it: 12% and 7%,
+  laid over `--pill-fill` where one is set, so the hover shows on every ground. `accent` takes `--surface-0` as its
+  fill. `signal`, the status tones and a pressed pill do not change.
 - **`--pill-fill`** replaces the tone's own fill where the ground hides it or costs contrast. On an `--accent-soft`
   ground (a selected row) it is `var(--surface-1)`; a tint over the accent falls below 4.5:1 in dark. A pressed
   pill ignores it.
@@ -1945,12 +1945,13 @@ larger hit area.
   the start. A trailing icon needs its text in a `.pill-label`: CSS does not see bare text, and would take the
   icon for the first child.
 - **An icon or spinner without text carries `class="alone"`**, only while there is no text; the pill keeps its height.
-- A count is rendered only above 0.
+- An unseen count or a title count is rendered only above 0.
 
 `e2e/pill-sizes.spec.ts` pins the heights on real surfaces, and that pressing a pill moves nothing.
 
 **Not for:** the unread discs on icons (`_count-badge`), labels on pictures (`_media-badge`), the vote pill and a
-post's actions (boxes with the `--radius` corner, `theme/_action-button.scss`), and square buttons beside controls.
+post's actions (boxes with the `--radius` corner, `theme/_action-button.scss`), a thread's `n/N` box
+(`<app-thread-count>`), and square buttons beside controls.
 
 ---
 
@@ -2193,7 +2194,7 @@ thread line. `<app-thread-line>` is the list (`role="list"`); each
 `--space-3` rail and the projected content. The rail holds a `--space-2` dot,
 `--text-muted`, the first post's `--text-secondary`, and, on every post but the
 last, a 2px `--border-strong` line down to the next dot. `<app-thread-count>` is
-the `n/N` pill: `--fs-xs`, `--text-secondary` on a `--border` fill,
+the `n/N` box: `--fs-xs`, `--text-secondary` on a `--border` fill,
 `--radius-sm`, `aria-hidden`, since the list roles already announce the position.
 
 | Component | Input | Type |

@@ -97,7 +97,8 @@ so tones never differ in height.
 - **Pressed:** `--accent-soft` fill, `--accent` rim, `--accent` text. A status tone wins over it, so a failed network that
   is still selected stays red.
 - **Hover**, on links and buttons only, inside `(hover: hover)`: rimmed tones take `--border-strong` and `--text-primary`
-  (`signal` and pressed keep their colours); rimless ones take `--card-hover-bg`.
+  (`signal` and pressed keep their colours). `filled` and `plain` take `--text-primary` text on a 12% and a 7% tint of
+  it, which shows on every ground; `accent` takes `--surface-0`. Status tones do not change.
 - **Disabled** (`:disabled` or `aria-disabled="true"`): opacity 0.7 and a plain cursor, as `pill-toggle` has now. A
   status tone does not dim: a sent network stays readable, as today.
 - Rims come from `glass-rim` in the `control` tier: `ring` for the see-through rimmed tones, `filled` for the rest. Only
@@ -195,6 +196,7 @@ Two pills keep local colours or borders, recorded in the design doc:
 
 - Tracks, dots, knobs, discs, avatars, round icon buttons and the floating link and selection bubbles.
 - `_count-badge` (the unread discs on icons) and `_media-badge` (Short, ALT and GIF labels on pictures).
+- `<app-thread-count>`, a thread's `n/N`: a box with the `--radius-sm` corner, inside the text line.
 - The vote pill and the post actions (like, repost, reply): boxes with the `--radius` corner, sized by the action row.
 - Organise's "Tags" filter button and the muted-terms sort buttons: boxes matching the controls beside them.
 
