@@ -23,24 +23,40 @@ final class Version20261223120000 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        $this->skipIf($schema->getTable(self::TERMS)->hasColumn(self::COLUMN), 'Already applied.');
+        $hasColumn = $schema->getTable(self::TERMS)->hasColumn(self::COLUMN);
+        $hasLinks = $schema->hasTable(self::LINKS);
+        $this->skipIf($hasColumn && $hasLinks, 'Already applied.');
 
         $platform = $this->connection->getDatabasePlatform();
-        if ($platform instanceof AbstractMySQLPlatform) {
-            $this->upMySql();
-
-            return;
+        $isMySql = $platform instanceof AbstractMySQLPlatform;
+        if (!$isMySql) {
+            $this->requireSqlite($platform);
         }
-        $this->requireSqlite($platform);
-        $this->upSqlite();
+        if (!$hasColumn) {
+            $this->addSql(\sprintf(
+                'ALTER TABLE %s ADD COLUMN %s %s DEFAULT 1 NOT NULL',
+                self::TERMS,
+                self::COLUMN,
+                $isMySql ? 'TINYINT' : 'BOOLEAN',
+            ));
+        }
+        if (!$hasLinks) {
+            $isMySql ? $this->createLinksOnMySql() : $this->createLinksOnSqlite();
+        }
     }
 
     public function down(Schema $schema): void
     {
-        $this->skipIf(!$schema->getTable(self::TERMS)->hasColumn(self::COLUMN), 'Not applied.');
+        $hasColumn = $schema->getTable(self::TERMS)->hasColumn(self::COLUMN);
+        $hasLinks = $schema->hasTable(self::LINKS);
+        $this->skipIf(!$hasColumn && !$hasLinks, 'Not applied.');
 
-        $this->addSql('DROP TABLE ' . self::LINKS);
-        $this->addSql(\sprintf('ALTER TABLE %s DROP COLUMN %s', self::TERMS, self::COLUMN));
+        if ($hasLinks) {
+            $this->addSql('DROP TABLE ' . self::LINKS);
+        }
+        if ($hasColumn) {
+            $this->addSql(\sprintf('ALTER TABLE %s DROP COLUMN %s', self::TERMS, self::COLUMN));
+        }
     }
 
     /** MySQL commits each DDL statement, so a transaction would protect nothing. */
@@ -49,9 +65,8 @@ final class Version20261223120000 extends AbstractMigration
         return false;
     }
 
-    private function upMySql(): void
+    private function createLinksOnMySql(): void
     {
-        $this->addSql('ALTER TABLE muted_term ADD COLUMN all_feeds TINYINT DEFAULT 1 NOT NULL');
         $this->addSql('CREATE TABLE muted_term_subscription (muted_term_id INT NOT NULL,'
             . ' subscription_id INT NOT NULL, INDEX IDX_A70919209DBE3F43 (muted_term_id),'
             . ' INDEX IDX_A70919209A1887DC (subscription_id), PRIMARY KEY (muted_term_id, subscription_id),'
@@ -61,9 +76,8 @@ final class Version20261223120000 extends AbstractMigration
             . ' DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB');
     }
 
-    private function upSqlite(): void
+    private function createLinksOnSqlite(): void
     {
-        $this->addSql('ALTER TABLE muted_term ADD COLUMN all_feeds BOOLEAN DEFAULT 1 NOT NULL');
         $this->addSql('CREATE TABLE muted_term_subscription (muted_term_id INTEGER NOT NULL,'
             . ' subscription_id INTEGER NOT NULL, PRIMARY KEY (muted_term_id, subscription_id),'
             . ' CONSTRAINT FK_A70919209DBE3F43 FOREIGN KEY (muted_term_id) REFERENCES muted_term (id)'
