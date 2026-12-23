@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.15.4] - 2026-12-23
+
+## What's Changed
+* fix(#3188): pin the redis extension to 6.3.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3189
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.15.3...v1.15.4
+
 ## [v1.15.3] - 2026-12-22
 
 ## What's Changed
