@@ -1,0 +1,9 @@
+<div class="hidden-story-placeholder">
+  <span class="message">
+    <app-icon name="visibility_off" size="sm" />
+    <span role="status">{{ 'reader.storyHidden' | transloco }}</span>
+  </span>
+  <app-button size="sm" variant="ghost" (click)="offer().undo()">
+    {{ 'reader.undoHideStory' | transloco }}
+  </app-button>
+</div>

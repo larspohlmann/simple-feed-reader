@@ -9,7 +9,8 @@ import {
 } from './support/ai-models';
 import { countTextLines } from './support/first-line';
 import { boxOf, rightEdge } from './support/geometry';
-import { stubOneFeedReader } from './support/reader';
+import { entryWire, stubOneFeedReader } from './support/reader';
+import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 
 const PHONE_WIDTHS = [320, 390];
 const LANGUAGES = ['en', 'de', 'fr', 'es'];
@@ -22,6 +23,27 @@ interface Notification {
   /** Stubs what raises the notification, opens the reader and returns the notification's row. */
   raise(page: Page): Promise<Locator>;
 }
+
+const TRENDING: TrendingResponseDto = {
+  window: 'day',
+  builtAt: '2026-11-04T08:00:00Z',
+  stories: [
+    {
+      id: 501,
+      title: 'Fixture event',
+      synopsis: null,
+      followed: false,
+      outletCount: 1,
+      viewed: false,
+      shareCount: 0,
+      rising: false,
+      createdAt: '2026-11-03T08:00:00Z',
+      lastAddedAt: '2026-11-04T07:00:00Z',
+      leadEntryId: 9001,
+      articles: [{ ...entryWire({ id: 9001, title: 'Fixture lead' }), shares: [] }],
+    },
+  ],
+};
 
 const NOTIFICATIONS: Notification[] = [
   {
@@ -88,6 +110,16 @@ const NOTIFICATIONS: Notification[] = [
       return page.locator('app-ai-section .added');
     },
   },
+  {
+    name: 'hidden-story placeholder',
+    raise: async (page) => {
+      await page.route(/\/api\/trending(?:[?#]|$)/, (route) => route.fulfill({ json: TRENDING }));
+      await page.route('**/api/trending/hidden', (route) => route.fulfill({ status: 204 }));
+      await page.goto('/?view=trending');
+      await page.locator('app-story-actions button').first().click();
+      return page.locator('.hidden-story-placeholder');
+    },
+  },
 ];
 
 for (const { name, raise } of NOTIFICATIONS) {
@@ -103,7 +135,9 @@ for (const { name, raise } of NOTIFICATIONS) {
         await expect(row).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
 
-        const message = await boxOf(row.locator('.notice-message, .text, .msg, .added-text'));
+        const message = await boxOf(
+          row.locator('.notice-message, .text, .msg, .added-text, .message'),
+        );
         expect(message.width).toBeGreaterThan(READABLE_MESSAGE_WIDTH);
         const controls = await row.locator('button, a').all();
         expect(controls.length).toBeGreaterThan(0);

@@ -2176,6 +2176,8 @@
     "unshare": "Quitar de compartidos",
     "toggleRead": "Marcar como leído o no leído",
     "hideStory": "Ocultar noticia",
+    "storyHidden": "Noticia oculta",
+    "undoHideStory": "Deshacer",
     "followStory": "Seguir noticia",
     "unfollowStory": "Dejar de seguir noticia",
     "storyActions": "Noticia",

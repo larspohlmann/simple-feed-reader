@@ -133,11 +133,13 @@
             [label]="'reader.beforeLastVisit' | transloco"
           />
         } @else {
+          @let entry = singleEntry(b);
+          <ng-container *ngTemplateOutlet="undoSlot; context: { $implicit: entry }" />
           <!-- Same leave animation as the list layout: the slot collapses the
                block's height once its content has faded, closing the gap (#478). -->
-          <div class="row-slot magazine-slot" [class.leaving]="isBlockLeaving(b)">
+          <div class="row-slot magazine-slot" [class.leaving]="entry && leavingIds().has(entry.id)">
             <div class="row-slot-inner">
-              <app-recommendation-strip [entry]="strippableEntry(b)">
+              <app-recommendation-strip [entry]="entry">
                 <app-magazine-block [block]="b" [feedTags]="feedTags()" />
               </app-recommendation-strip>
             </div>
@@ -196,6 +198,7 @@
         }
         @for (item of segment.items; track leadOf(item).id) {
           @let e = leadOf(item);
+          <ng-container *ngTemplateOutlet="undoSlot; context: { $implicit: e }" />
           <!-- The slot collapses the gap when a row leaves; the inner box clips the
                fading content so the collapse reads as the row closing up (#478). -->
           <div class="row-slot" [class.leaving]="leavingIds().has(e.id)">
@@ -278,3 +281,15 @@
     </div>
   </ng-container>
 </app-list-frame>
+
+<ng-template #undoSlot let-entry>
+  @if (entry && undoOffers().get(entry.id); as offer) {
+    <div
+      class="row-slot placeholder-slot"
+      [class.magazine-slot]="layout() === 'magazine'"
+      [class.leaving]="offer.expired"
+    >
+      <div class="row-slot-inner"><app-hidden-story-placeholder [offer]="offer" /></div>
+    </div>
+  }
+</ng-template>

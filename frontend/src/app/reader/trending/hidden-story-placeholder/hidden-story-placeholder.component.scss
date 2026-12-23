@@ -1,0 +1,36 @@
+@use '../../../theme/glass-rim';
+@use '../../../theme/notice-row';
+
+/* The toast's colours on an accent tint: a notice from the app, not a piece of content. */
+.hidden-story-placeholder {
+  @include notice-row.row;
+
+  margin: var(--list-card-inset, 0);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+
+  @include glass-rim.ring(color-mix(in srgb, var(--accent) 40%, transparent));
+}
+
+.message {
+  @include notice-row.message;
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.message app-icon {
+  color: var(--accent);
+}
+
+app-button {
+  @include notice-row.controls;
+
+  --text-secondary: var(--accent);
+
+  font-weight: 600;
+}

@@ -38,15 +38,15 @@ describe('StoryActionsComponent (#2128)', () => {
     provided.set({ follow, hide, isFollowed });
   });
 
-  it('groups Follow before Hide under the story', () => {
+  it('groups Hide before Follow under the story', () => {
     const element = mount(card());
 
     expect(element.querySelector('.story-actions')!.getAttribute('aria-label')).toBe('Story');
-    expect(labels(element)).toEqual(['Follow story', 'Hide story']);
+    expect(labels(element)).toEqual(['Hide story', 'Follow story']);
   });
 
   it('offers to follow an unfollowed story with an empty bell, not pressed', () => {
-    const [toggle] = buttons(mount(card(false)));
+    const [, toggle] = buttons(mount(card(false)));
 
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(toggle.getAttribute('title')).toBe(
@@ -57,7 +57,7 @@ describe('StoryActionsComponent (#2128)', () => {
   });
 
   it('shows a followed story pressed, with a filled ringing bell that unfollows', () => {
-    const [toggle] = buttons(mount(card(true)));
+    const [, toggle] = buttons(mount(card(true)));
 
     expect(toggle.getAttribute('aria-label')).toBe('Unfollow story');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
@@ -86,13 +86,13 @@ describe('StoryActionsComponent (#2128)', () => {
     followedStories().unfollow(12);
     TestBed.tick();
 
-    const [toggle] = buttons(element);
+    const [, toggle] = buttons(element);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(glyph(toggle).textContent!.trim()).toBe('notification_add');
   });
 
   it('leaves Hide unmarked, since it is no toggle', () => {
-    const hideButton = buttons(mount(card())).at(-1)!;
+    const [hideButton] = buttons(mount(card()));
 
     expect(hideButton.hasAttribute('aria-pressed')).toBe(false);
     expect(hideButton.getAttribute('title')).toBe(

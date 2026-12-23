@@ -385,25 +385,25 @@ describe('StoryLayerComponent (#2329)', () => {
       expect(unread()).toBe('1');
     });
 
-    it('ends with Follow and Hide, and the bar above it holds no Follow', () => {
+    it('ends with Hide and Follow, and the bar above it holds no Follow', () => {
       const card = mountCard();
 
       expect(card.lastElementChild?.matches('.story-foot')).toBe(true);
       const labels = [...card.querySelectorAll('.story-foot button')].map((button) =>
         button.getAttribute('aria-label'),
       );
-      expect(labels).toEqual(['Follow story', 'Hide story']);
+      expect(labels).toEqual(['Hide story', 'Follow story']);
       expect(card.ownerDocument.querySelector('.actions .follow-story')).toBeNull();
     });
 
     it('follows the open story', () => {
-      mountCard().querySelector<HTMLButtonElement>('.story-foot button')!.click();
+      mountCard().querySelectorAll<HTMLButtonElement>('.story-foot button')[1].click();
 
       expect(toggleOpen).toHaveBeenCalled();
     });
 
     it('hides the story on the list beneath and closes the layer', () => {
-      mountCard().querySelectorAll<HTMLButtonElement>('.story-foot button')[1].click();
+      mountCard().querySelector<HTMLButtonElement>('.story-foot button')!.click();
 
       expect(close).toHaveBeenCalled();
       expect(hideRun).toHaveBeenCalledWith(expect.objectContaining({ id: 42, followed: false }));

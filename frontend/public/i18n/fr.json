@@ -2176,6 +2176,8 @@
     "unshare": "Retirer des partagés",
     "toggleRead": "Marquer comme lu ou non lu",
     "hideStory": "Masquer le sujet",
+    "storyHidden": "Sujet masqué",
+    "undoHideStory": "Annuler",
     "followStory": "Suivre le sujet",
     "unfollowStory": "Ne plus suivre le sujet",
     "storyActions": "Sujet",

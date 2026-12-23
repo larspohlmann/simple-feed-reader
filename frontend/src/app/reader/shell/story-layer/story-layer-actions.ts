@@ -4,7 +4,7 @@ import { TrendingHideAction } from '../../trending/trending-hide-action';
 import { StoryFollowing } from '../story-following.service';
 import { StoryOverlay } from '../story-overlay.service';
 
-/** Follow and Hide on the open story's title card (#2442). Hide closes the layer and runs on the list beneath, so
+/** Hide and Follow on the open story's title card (#2442). Hide closes the layer and runs on the list beneath, so
  *  a Trending card of the story leaves there. */
 export function provideStoryLayerActions(): Provider {
   return {

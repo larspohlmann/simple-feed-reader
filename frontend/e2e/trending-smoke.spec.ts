@@ -10,7 +10,7 @@ import type {
 } from '../src/app/reader/trending/trending.models';
 
 /**
- * Stubs `GET /api/trending` and `POST /api/trending/hidden` so the spec owns every story it asserts on
+ * Stubs `GET /api/trending` and `/api/trending/hidden` so the spec owns every story it asserts on
  * (#2017): a fresh database has no snapshot, and the seeded account's real one changes every few minutes.
  * No card is opened and every Trending request is stubbed, so no state on the shared stack moves.
  */
@@ -96,7 +96,7 @@ async function stubTrending(page: Page): Promise<void> {
     },
   );
   await page.route(
-    (url) => url.pathname === '/api/trending/hidden',
+    (url) => /^\/api\/trending\/hidden(\/\d+)?$/.test(url.pathname),
     (route) => route.fulfill({ status: 204 }),
   );
 }
@@ -108,6 +108,9 @@ const trendingRequest = (window: TrendingWindow) => (request: Request) => {
 
 const hideRequest = (request: Request) =>
   new URL(request.url()).pathname === '/api/trending/hidden' && request.method() === 'POST';
+
+const unhideRequest = (request: Request) =>
+  new URL(request.url()).pathname === '/api/trending/hidden/502' && request.method() === 'DELETE';
 
 const slotOf = (page: Page, id: number) =>
   page.locator('.row-slot', { has: page.locator(`[data-entry-id="${id}"]`) });
@@ -160,6 +163,16 @@ for (const layout of ['magazine', 'list'] as const) {
     expect((await hidden).postDataJSON()).toEqual({ storyId: 502 });
     await expect(opened).toHaveClass(/\bleaving\b/);
     await expect(story.getByText('Trending fixture day story')).toBeVisible();
+
+    const unhidden = page.waitForRequest(unhideRequest);
+    await page
+      .locator('app-hidden-story-placeholder')
+      .getByRole('button', { name: 'Undo', exact: true })
+      .click();
+    await unhidden;
+    await expect(page.locator('app-hidden-story-placeholder')).toHaveCount(0);
+    await expect(opened).not.toHaveClass(/\bleaving\b/);
+    await expect(opened).toBeVisible();
 
     const weekLoaded = page.waitForRequest(trendingRequest('week'));
     await header.getByRole('link', { name: '7 days' }).click();

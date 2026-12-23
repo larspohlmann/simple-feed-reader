@@ -15,7 +15,7 @@ import {
 import { DEFAULT_TRENDING_WINDOW } from './trending-window';
 
 /** Trending's own endpoints (#2017): a window's stories and their unread members (#3104), the badge's count, hiding
- *  one, and following one (#2128). */
+ *  one and taking that back (#3192), and following one (#2128). */
 @Injectable({ providedIn: 'root' })
 export class TrendingApi {
   private readonly http = inject(HttpClient);
@@ -51,6 +51,10 @@ export class TrendingApi {
 
   hideStory(storyId: number): Observable<void> {
     return this.http.post<void>(`${this.base}/api/trending/hidden`, { storyId });
+  }
+
+  unhideStory(storyId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/trending/hidden/${storyId}`);
   }
 
   follow(storyId: number): Observable<void> {

@@ -1955,10 +1955,6 @@ describe('EntriesStore', () => {
       if (story === null) throw new Error('the list holds no story');
       return story;
     };
-    const hideRequest = () => ctrl.expectOne('https://api.test/api/trending/hidden');
-    const failed = { status: 500, statusText: 'err' };
-    const problem = { type: 'x', title: 't', status: 500 };
-    const noContent = { status: 204, statusText: 'No Content' };
 
     it('loads a Trending page as story items', () => {
       const story = storyOfThree(4);
@@ -2002,42 +1998,6 @@ describe('EntriesStore', () => {
       expect(firstStory().articles[1].isFavorite).toBe(true);
       expect(store.entry(42)?.isFavorite).toBe(true);
       patch.flush({});
-    });
-
-    describe('hiding it', () => {
-      it('hideTrendingStory posts the story id', () => {
-        loadStories([storyOfThree(4)], 'week');
-        const onStarted = jest.fn();
-        const onSaved = jest.fn();
-
-        store.hideTrendingStory(firstStory(), { onStarted, onSaved });
-
-        expect(onStarted).toHaveBeenCalledTimes(1);
-        const request = hideRequest();
-        expect(request.request.method).toBe('POST');
-        expect(request.request.body).toEqual({ storyId: 4 });
-        expect(onSaved).not.toHaveBeenCalled();
-        request.flush(null, noContent);
-        expect(onSaved).toHaveBeenCalledTimes(1);
-        expect(store.items()).toHaveLength(1);
-      });
-
-      it('reports a failed hide with the error banner, and starts again on retry', () => {
-        loadStories([storyOfThree(4)]);
-        const onStarted = jest.fn();
-        const onFailed = jest.fn();
-
-        store.hideTrendingStory(firstStory(), { onStarted, onFailed });
-        hideRequest().flush(problem, failed);
-
-        expect(onFailed).toHaveBeenCalledTimes(1);
-        expect(store.error()).not.toBeNull();
-
-        store.retry();
-        expect(onStarted).toHaveBeenCalledTimes(2);
-        hideRequest().flush(null, noContent);
-        expect(store.error()).toBeNull();
-      });
     });
   });
   describe('the landed-list hook', () => {

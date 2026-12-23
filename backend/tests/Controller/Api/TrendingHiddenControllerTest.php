@@ -64,6 +64,45 @@ final class TrendingHiddenControllerTest extends ApiTestCase
         self::assertSame([$othersStory->requireId()], $this->storyIdsOfTheDay());
     }
 
+    public function testUnhidingAStoryPutsItBackAndLeavesTheOthersHidden(): void
+    {
+        $reader = $this->signInAsOwner('trending-unhide@example.com');
+        $feeds = $this->followedFeeds($reader);
+        $restored = $this->story($feeds);
+        $stillHidden = $this->story(\array_slice($feeds, 0, 3));
+        $this->hide($restored->requireId());
+        $this->hide($stillHidden->requireId());
+
+        $this->unhide($restored->requireId());
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([$restored->requireId()], $this->storyIdsOfTheDay());
+        self::assertSame([$stillHidden->requireId()], $this->hiddenStoryIdsOf($reader));
+    }
+
+    public function testUnhidingAStoryThatIsNotHiddenAnswersTheSame(): void
+    {
+        $reader = $this->signInAsOwner('trending-unhide-shown@example.com');
+        $story = $this->story($this->followedFeeds($reader));
+
+        $this->unhide($story->requireId());
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([$story->requireId()], $this->storyIdsOfTheDay());
+    }
+
+    public function testUnhidingLeavesAnotherReadersHideAlone(): void
+    {
+        $owner = $this->signInAsOwner('trending-unhide-owner@example.com');
+        $story = $this->story($this->followedFeeds($owner));
+        $this->hide($story->requireId());
+        $this->signIn($this->client, 'trending-unhide-other@example.com');
+
+        $this->unhide($story->requireId());
+
+        self::assertSame([$story->requireId()], $this->hiddenStoryIdsOf($owner));
+    }
+
     public function testAnUnknownStoryIsNotFound(): void
     {
         $reader = $this->signInAsOwner('trending-hide-missing@example.com');
@@ -142,6 +181,11 @@ final class TrendingHiddenControllerTest extends ApiTestCase
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(['storyId' => $storyId], \JSON_THROW_ON_ERROR),
         );
+    }
+
+    private function unhide(int $storyId): void
+    {
+        $this->client->request('DELETE', \sprintf('/api/trending/hidden/%d', $storyId));
     }
 
     /** @return list<int> */

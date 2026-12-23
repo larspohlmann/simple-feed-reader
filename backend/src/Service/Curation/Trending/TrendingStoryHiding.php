@@ -25,4 +25,9 @@ final readonly class TrendingStoryHiding
         $this->stories->requireOwnedBy($userId, $storyId);
         $this->hides->hide($userId, $storyId, $this->clock->now());
     }
+
+    public function unhide(int $userId, int $storyId): void
+    {
+        $this->hides->unhide($userId, $storyId);
+    }
 }

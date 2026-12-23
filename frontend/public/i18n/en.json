@@ -2176,6 +2176,8 @@
     "unshare": "Remove from shared",
     "toggleRead": "Toggle read",
     "hideStory": "Hide story",
+    "storyHidden": "Story hidden",
+    "undoHideStory": "Undo",
     "followStory": "Follow story",
     "unfollowStory": "Unfollow story",
     "storyActions": "Story",

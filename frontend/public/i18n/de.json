@@ -2176,6 +2176,8 @@
     "unshare": "Aus Geteilt entfernen",
     "toggleRead": "Gelesen umschalten",
     "hideStory": "Story ausblenden",
+    "storyHidden": "Story ausgeblendet",
+    "undoHideStory": "Rückgängig",
     "followStory": "Story folgen",
     "unfollowStory": "Story nicht mehr folgen",
     "storyActions": "Story",
