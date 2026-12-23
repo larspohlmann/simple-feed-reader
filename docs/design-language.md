@@ -921,6 +921,10 @@ included, so no content-sized dialog should ever set them. Discover sets both, s
 its category rail can cap itself with `100cqh`; see "Sticky and scroll" for why a
 percentage cannot do that job.
 
+`--panel-body-display: flex` makes the body a column, for content that gives up
+height before the body scrolls: the muted-term feed picker (#3195) keeps its chips
+and filter box in view and lets only its options scroll.
+
 The add-feed dialog is the wide variant: `--panel-w: 520px`, sized so a preview
 row's 88×66 thumbnail and four-line snippet sit comfortably. It sets
 `fillOnMobile`, so on a phone it becomes the full screen rather than a 92vw card
@@ -1708,6 +1712,7 @@ reads `keys()` and `hasPick()` for its own Save.
 | `list` | `Checklist<K, O>` (required) | — |
 | `filterLabel` | `string` (required) | — already translated; the filter box's placeholder and name |
 | `removeLabelKey` | `string` (required) | — translation key taking `name`, for a chip's `aria-label` |
+| `noMatchText` | `string \| null` | `null` — already translated; shown where the options would be when none is left |
 
 ```html
 <app-checklist [list]="countries" [filterLabel]="label" removeLabelKey="…scope.remove">
@@ -1722,6 +1727,12 @@ is not among the options: an option makes it a chip and keeps it in `keys()`,
 `null` leaves it out of chips, `keys()` and `hasPick()`. The options scroll inside
 `--checklist-max-h` (default `20rem`). The host has `display: contents`, so the
 box, heading and count around it are the owner's.
+
+An owner that lays the parts out in a flex column also has `--checklist-h` (the
+options' height, default `auto`), `--checklist-min-h` (default `auto`),
+`--checklist-flex` (default `0 1 auto`), `--checklist-chips-max-h` (default
+`none`; the chips scroll beyond it) and `--checklist-inset` (the parts' side
+padding, default `--space-4`). The muted-term feed picker sets all of them.
 
 **Not for:** a few fixed choices (`<app-segmented-choice>`) or the entry search.
 

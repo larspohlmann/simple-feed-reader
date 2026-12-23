@@ -350,6 +350,17 @@
         "account": "Muted account {{term}}",
         "title": "Muted title “{{term}}”",
         "category": "Muted category “{{term}}”"
+      },
+      "feeds": {
+        "headingNew": "Feeds for the new term",
+        "heading": "Feeds for “{{term}}”",
+        "choice": "Where the term applies",
+        "all": "All feeds",
+        "only": "Only these feeds",
+        "filter": "Filter feeds",
+        "remove": "Remove {{name}}",
+        "noMatch": "No feed matches.",
+        "noSocial": "You follow no social feeds, and an account can only appear in those."
       }
     },
     "appearance": {

@@ -350,6 +350,17 @@
         "account": "Stummgeschalteter Account {{term}}",
         "title": "Stummgeschalteter Titel „{{term}}“",
         "category": "Stummgeschaltete Kategorie „{{term}}“"
+      },
+      "feeds": {
+        "headingNew": "Feeds für den neuen Begriff",
+        "heading": "Feeds für „{{term}}“",
+        "choice": "Wo der Begriff gilt",
+        "all": "Alle Feeds",
+        "only": "Nur diese Feeds",
+        "filter": "Feeds filtern",
+        "remove": "{{name}} entfernen",
+        "noMatch": "Kein Feed passt.",
+        "noSocial": "Du folgst keinen Social-Media-Feeds, und nur dort kann ein Account vorkommen."
       }
     },
     "appearance": {

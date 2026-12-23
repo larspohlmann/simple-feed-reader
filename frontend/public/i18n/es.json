@@ -350,6 +350,17 @@
         "account": "Cuenta silenciada {{term}}",
         "title": "Título silenciado «{{term}}»",
         "category": "Categoría silenciada «{{term}}»"
+      },
+      "feeds": {
+        "headingNew": "Feeds para el nuevo término",
+        "heading": "Feeds para «{{term}}»",
+        "choice": "Dónde se aplica el término",
+        "all": "Todos los feeds",
+        "only": "Solo estos feeds",
+        "filter": "Filtrar feeds",
+        "remove": "Quitar {{name}}",
+        "noMatch": "Ningún feed coincide.",
+        "noSocial": "No sigues ningún feed de redes sociales, y una cuenta solo puede aparecer ahí."
       }
     },
     "appearance": {

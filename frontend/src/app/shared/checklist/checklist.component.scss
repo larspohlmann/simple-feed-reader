@@ -8,9 +8,12 @@
 
 .chips {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
+  max-height: var(--checklist-chips-max-h, none);
+  overflow-y: auto;
+  padding: var(--space-3) var(--checklist-inset, var(--space-4));
   border-bottom: 1px solid var(--border);
 }
 
@@ -20,6 +23,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-0);
+  max-width: 100%;
   padding: calc(var(--space-0) / 2) var(--space-2);
   border-radius: var(--radius-pill);
   color: var(--accent);
@@ -29,14 +33,19 @@
   cursor: pointer;
 }
 
+.chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .search {
   @include filter-field.box;
 
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--checklist-inset, var(--space-4));
 }
 
 .search-icon {
-  @include filter-field.icon(calc(var(--space-4) + var(--space-3)));
+  @include filter-field.icon(calc(var(--checklist-inset, var(--space-4)) + var(--space-3)));
 }
 
 .filter {
@@ -47,15 +56,25 @@
 }
 
 .options {
+  flex: var(--checklist-flex, 0 1 auto);
+  height: var(--checklist-h, auto);
+  min-height: var(--checklist-min-h, auto);
   max-height: var(--checklist-max-h, 20rem);
   overflow-y: auto;
+}
+
+.none {
+  margin: 0;
+  padding: var(--space-2) var(--checklist-inset, var(--space-4));
+  color: var(--text-muted);
+  font-size: var(--fs-dense);
 }
 
 .opt {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: calc(var(--space-2) - var(--space-0) / 2) var(--space-4);
+  padding: calc(var(--space-2) - var(--space-0) / 2) var(--checklist-inset, var(--space-4));
   font-size: var(--fs-dense);
   cursor: pointer;
 }

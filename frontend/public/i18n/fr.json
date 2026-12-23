@@ -350,6 +350,17 @@
         "account": "Compte masqué {{term}}",
         "title": "Titre masqué « {{term}} »",
         "category": "Catégorie masquée « {{term}} »"
+      },
+      "feeds": {
+        "headingNew": "Flux pour le nouveau terme",
+        "heading": "Flux pour « {{term}} »",
+        "choice": "Où le terme s'applique",
+        "all": "Tous les flux",
+        "only": "Seulement ces flux",
+        "filter": "Filtrer les flux",
+        "remove": "Retirer {{name}}",
+        "noMatch": "Aucun flux ne correspond.",
+        "noSocial": "Vous ne suivez aucun flux de réseau social, et un compte ne peut apparaître que là."
       }
     },
     "appearance": {

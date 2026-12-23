@@ -38,5 +38,9 @@
         [ngTemplateOutletContext]="{ $implicit: option }"
       />
     </label>
+  } @empty {
+    @if (noMatchText(); as text) {
+      <p class="none">{{ text }}</p>
+    }
   }
 </div>

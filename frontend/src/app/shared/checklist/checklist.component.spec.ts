@@ -10,6 +10,7 @@ import { ChecklistComponent } from './checklist.component';
     [list]="list"
     filterLabel="Filter feeds"
     removeLabelKey="settings.feedDirectory.scope.remove"
+    [noMatchText]="noMatchText()"
   >
     <ng-template let-option
       ><span class="rendered">{{ option.name }}!</span></ng-template
@@ -17,6 +18,7 @@ import { ChecklistComponent } from './checklist.component';
   </app-checklist>`,
 })
 class HostComponent {
+  readonly noMatchText = signal<string | null>(null);
   readonly list = new Checklist<number, ChecklistOption<number>>(
     signal([
       { key: 1, name: 'Heise' },
@@ -59,5 +61,16 @@ describe('ChecklistComponent', () => {
 
     expect(checked()).toEqual([false, false]);
     expect(all('.chips')).toEqual([]);
+  });
+
+  it('says nothing matches where the options were, when the owner gives the text', () => {
+    fixture.componentInstance.list.filter.set('nothing like it');
+    fixture.detectChanges();
+    expect(all('.options .none')).toHaveLength(0);
+
+    fixture.componentInstance.noMatchText.set('No match.');
+    fixture.detectChanges();
+
+    expect(all('.options .none').map((element) => element.textContent)).toEqual(['No match.']);
   });
 });
