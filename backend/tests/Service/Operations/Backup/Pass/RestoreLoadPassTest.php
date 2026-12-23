@@ -9,6 +9,7 @@ use App\Entity\InclusionSwitches;
 use App\Entity\Label;
 use App\Entity\LabelStyle;
 use App\Entity\MutedTerm;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
@@ -245,6 +246,61 @@ final class RestoreLoadPassTest extends DbTestCase
                 ],
             ]);
         })());
+    }
+
+    public function testTheTermsAndTheirFeedsAreStoredInOneFlush(): void
+    {
+        $user = $this->user('one-flush@example.com');
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $persisted = [];
+        $entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
+            $persisted[] = $entity;
+        });
+        $feedUrlsAtFlush = [];
+        $entityManager->expects($this->once())->method('flush')->willReturnCallback(
+            static function () use (&$persisted, &$feedUrlsAtFlush): void {
+                foreach ($persisted as $entity) {
+                    if ($entity instanceof MutedTerm) {
+                        $feedUrlsAtFlush[$entity->getTerm()] = $entity->isForAllFeeds() ? null : array_map(
+                            static fn (Subscription $chosen): string => $chosen->getFeed()->getUrl(),
+                            $entity->getSubscriptions(),
+                        );
+                    }
+                }
+            },
+        );
+        $pass = new RestoreLoadPass(
+            $entityManager,
+            $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
+        );
+
+        $pass->run($user, (function () {
+            yield self::lines()->parseLine([
+                'kind' => 'account',
+                'locale' => 'de',
+                'scrapeFallbackEnabled' => true,
+                'mutedTerms' => [
+                    ['kind' => 'words', 'term' => 'chosen', 'feeds' => ['https://chosen.example/feed.xml']],
+                    ['kind' => 'words', 'term' => 'none left', 'feeds' => []],
+                    ['kind' => 'words', 'term' => 'everywhere'],
+                ],
+            ]);
+            yield $this->feedLine('https://chosen.example/feed.xml');
+            yield $this->feedLine('https://other.example/feed.xml');
+            yield $this->subscriptionLine('https://chosen.example/feed.xml');
+            yield $this->subscriptionLine('https://other.example/feed.xml');
+        })());
+
+        self::assertSame(
+            ['chosen' => ['https://chosen.example/feed.xml'], 'none left' => [], 'everywhere' => null],
+            $feedUrlsAtFlush,
+        );
     }
 
     public function testADatabaseFailureDuringTheAccountShapeFlushIsAWrappedBackupError(): void

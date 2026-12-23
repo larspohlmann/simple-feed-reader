@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Entity\NetworkExclusion;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
+use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
@@ -16,7 +17,7 @@ use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
@@ -27,6 +28,7 @@ use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Exception\BackupLoadFailedException;
 use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
+use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\RestoreResultModel;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
 use Doctrine\DBAL\Exception as DbalException;
@@ -46,6 +48,12 @@ final class RestoreLoadPass
 
     /** @var list<FeedLine> held back until one lookup resolves them all */
     private array $heldFeedLines = [];
+
+    /** @var array<string, Subscription> */
+    private array $subscriptionsByFeedUrl = [];
+
+    /** @var list<MutedTermLineModel> held back until the subscriptions they name are loaded */
+    private array $heldMutedTerms = [];
 
     /** @var list<LabelLine> applied after the final flush, as ensureNamed() flushes on its own */
     private array $labelLines = [];
@@ -80,6 +88,7 @@ final class RestoreLoadPass
             $this->accept($line);
         }
         $this->resolveHeldFeeds();
+        $this->loadHeldMutedTerms();
         $this->flush();
         $this->regenerateSavedSearchSlugs();
         $this->orderLabels();
@@ -126,25 +135,43 @@ final class RestoreLoadPass
             $line->feedDirectoryScope->languages,
         );
         $this->loadNetworkSwitches($line->networks);
-        $this->loadMutedTerms($line->mutedTerms);
+        $this->heldMutedTerms = $line->mutedTerms;
     }
 
     /**
+     * In the flush that stores the subscriptions: a term stored before them would be backfilled without its feeds.
      * The restored entries are matched as they settle; the ones already on the shared feeds by the backfill.
-     *
-     * @param list<MutedTermDefinitionModel> $definitions
      */
-    private function loadMutedTerms(array $definitions): void
+    private function loadHeldMutedTerms(): void
     {
-        foreach ($definitions as $definition) {
+        foreach ($this->heldMutedTerms as $line) {
             try {
-                $term = $this->mutedTermFactory->create($this->user, $definition);
+                $term = $this->mutedTermFactory->create($this->user, $line->definition);
             } catch (MutedTermNotAHandleException) {
                 continue;
+            }
+            if (null !== $line->feedUrls) {
+                $term->restrictToSubscriptions($this->findSubscriptions($line->feedUrls));
             }
             $term->startBackfillUpTo($this->mutedTermCeilingEntryId);
             $this->entityManager->persist($term);
         }
+    }
+
+    /**
+     * @param list<string> $feedUrls
+     *
+     * @return list<Subscription> none for an address without a restored subscription
+     */
+    private function findSubscriptions(array $feedUrls): array
+    {
+        $userId = $this->user->requireId();
+        $reboundUrls = array_map(
+            static fn (string $feedUrl): string => SavedFeedUrl::rebound($feedUrl, $userId),
+            $feedUrls,
+        );
+
+        return array_values(array_intersect_key($this->subscriptionsByFeedUrl, array_flip($reboundUrls)));
     }
 
     private function loadNetworkSwitches(AccountNetworkSwitchesModel $networks): void
@@ -254,6 +281,7 @@ final class RestoreLoadPass
         }
 
         $this->entityManager->persist($subscription);
+        $this->subscriptionsByFeedUrl[$line->feedUrl] = $subscription;
         ++$this->counts['subscriptions'];
     }
 

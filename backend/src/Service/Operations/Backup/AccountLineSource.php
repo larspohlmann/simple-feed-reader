@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup;
 
 use App\Entity\MutedTerm;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\MutedTermRepository;
 use App\Repository\NetworkExclusionRepository;
@@ -13,7 +14,10 @@ use App\Service\Identity\Account\AccountSettings;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
+use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
+use App\Service\Social\Social\ExportedFeeds;
+use App\Service\Social\Social\Support\SocialFeedUrl;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
 
 final readonly class AccountLineSource
@@ -23,6 +27,7 @@ final readonly class AccountLineSource
         private SavedSearchNetworkInclusionRepository $includedNetworks,
         private NetworkExclusionRepository $excludedNetworks,
         private MutedTermRepository $mutedTerms,
+        private ExportedFeeds $exportedFeeds,
         private BackupLineSerializer $lines,
     ) {
     }
@@ -46,13 +51,33 @@ final readonly class AccountLineSource
                 $this->includedNetworks->findIncludedNetworks($userId),
                 $this->excludedNetworks->excludedNetworksBySurface($userId),
             ),
-            mutedTerms: array_map(
-                static fn (MutedTerm $term): MutedTermDefinitionModel => new MutedTermDefinitionModel(
-                    $term->getKind(),
-                    $term->getTerm(),
-                ),
-                $this->mutedTerms->findForUser($userId),
-            ),
+            mutedTerms: array_map($this->buildMutedTerm(...), $this->mutedTerms->findForUser($userId)),
         ));
+    }
+
+    private function buildMutedTerm(MutedTerm $term): MutedTermLineModel
+    {
+        return new MutedTermLineModel(
+            new MutedTermDefinitionModel($term->getKind(), $term->getTerm()),
+            $term->isForAllFeeds() ? null : $this->collectFeedUrls($term->getSubscriptions()),
+        );
+    }
+
+    /**
+     * @param list<Subscription> $subscriptions
+     *
+     * @return list<string> as their own lines name them; a private feed has no line
+     */
+    private function collectFeedUrls(array $subscriptions): array
+    {
+        $feedUrls = array_map(
+            fn (Subscription $subscription): string => $this->exportedFeeds->buildExport($subscription)->feedUrl,
+            $subscriptions,
+        );
+
+        return array_values(array_unique(array_filter(
+            $feedUrls,
+            static fn (string $feedUrl): bool => !SocialFeedUrl::isPrivate($feedUrl),
+        )));
     }
 }

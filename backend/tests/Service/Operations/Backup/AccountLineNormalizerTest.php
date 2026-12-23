@@ -18,8 +18,10 @@ use App\Service\Library\Mute\MutedTermEditor;
 use App\Service\Operations\Backup\AccountLineNormalizer;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
+use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
 use App\Tests\Support\SerializesBackupLines;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class AccountLineNormalizerTest extends KernelTestCase
@@ -451,9 +453,9 @@ final class AccountLineNormalizerTest extends KernelTestCase
         ]);
 
         self::assertEquals([
-            new MutedTermDefinitionModel(MutedTermKind::Words, '(g+)'),
-            new MutedTermDefinitionModel(MutedTermKind::Account, '(g+)'),
-            new MutedTermDefinitionModel(MutedTermKind::Words, ' ' . str_repeat('y', MutedTerm::TERM_MAX_LENGTH) . ' '),
+            self::termForAllFeeds(MutedTermKind::Words, '(g+)'),
+            self::termForAllFeeds(MutedTermKind::Account, '(g+)'),
+            self::termForAllFeeds(MutedTermKind::Words, ' ' . str_repeat('y', MutedTerm::TERM_MAX_LENGTH) . ' '),
         ], $line->mutedTerms);
     }
 
@@ -467,7 +469,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
             'mutedTerms' => [['kind' => 'words', 'term' => $term]],
         ]);
 
-        self::assertEquals([new MutedTermDefinitionModel(MutedTermKind::Words, $term)], $line->mutedTerms);
+        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, $term)], $line->mutedTerms);
     }
 
     public function testAnAccountTermWithALeadingAtIsADuplicateOfTheBareOne(): void
@@ -482,7 +484,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
         ]);
 
         self::assertEquals(
-            [new MutedTermDefinitionModel(MutedTermKind::Account, '@Alice@mastodon.social')],
+            [self::termForAllFeeds(MutedTermKind::Account, '@Alice@mastodon.social')],
             $line->mutedTerms,
         );
     }
@@ -497,7 +499,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
         $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $terms]);
 
         self::assertCount(MutedTermEditor::TERMS_PER_USER, $line->mutedTerms);
-        self::assertSame('term ' . MutedTermEditor::TERMS_PER_USER, array_last($line->mutedTerms)?->term);
+        self::assertSame('term ' . MutedTermEditor::TERMS_PER_USER, array_last($line->mutedTerms)?->definition->term);
     }
 
     public function testAFileWithoutMutedTermsRestoresNone(): void
@@ -529,6 +531,58 @@ final class AccountLineNormalizerTest extends KernelTestCase
         );
     }
 
+    public function testAFileWithoutFeedsRestoresTheTermForAllFeeds(): void
+    {
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [['kind' => 'words', 'term' => '(g+)']],
+        ]);
+
+        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, '(g+)')], $line->mutedTerms);
+    }
+
+    public function testTheFeedsOfATermAreRead(): void
+    {
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [
+                ['kind' => 'words', 'term' => 'one feed', 'feeds' => ['https://one.example/feed.xml']],
+                ['kind' => 'words', 'term' => 'none left', 'feeds' => []],
+            ],
+        ]);
+
+        self::assertSame(
+            [['https://one.example/feed.xml'], []],
+            array_map(static fn (MutedTermLineModel $term): ?array => $term->feedUrls, $line->mutedTerms),
+        );
+    }
+
+    #[DataProvider('feedsThatAreNoListOfAddresses')]
+    public function testATermWhoseFeedsAreNoListOfAddressesIsDropped(mixed $feeds): void
+    {
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [
+                ['kind' => 'words', 'term' => 'unreadable feeds', 'feeds' => $feeds],
+                ['kind' => 'words', 'term' => '(g+)'],
+            ],
+        ]);
+
+        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, '(g+)')], $line->mutedTerms);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function feedsThatAreNoListOfAddresses(): iterable
+    {
+        yield 'a string' => ['https://one.example/feed.xml'];
+        yield 'null' => [null];
+        yield 'an object' => [['first' => 'https://one.example/feed.xml']];
+        yield 'a list with a number' => [['https://one.example/feed.xml', 5]];
+    }
+
     public function testTheAccountNormalizerNormalizesNothingButAnAccountLine(): void
     {
         $this->expectException(\LogicException::class);
@@ -554,7 +608,12 @@ final class AccountLineNormalizerTest extends KernelTestCase
             ],
         ]);
 
-        self::assertEquals([new MutedTermDefinitionModel(MutedTermKind::Words, 'spoiler')], $line->mutedTerms);
+        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, 'spoiler')], $line->mutedTerms);
+    }
+
+    private static function termForAllFeeds(MutedTermKind $kind, string $term): MutedTermLineModel
+    {
+        return new MutedTermLineModel(new MutedTermDefinitionModel($kind, $term), null);
     }
 
     /** @param array<string, mixed> $fields */
