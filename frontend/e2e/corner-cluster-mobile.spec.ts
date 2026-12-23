@@ -214,17 +214,20 @@ test.describe('The corner cluster on a short phone list (#2203)', () => {
   });
 });
 
-test.describe('The corner cluster with a mouse (#2203)', () => {
+test.describe('The corner cluster with a mouse (#3155)', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('keeps the actions bottom-left and ignores the handedness', async ({ page }) => {
-    await signInAs(page, 'left');
-    await openScrolledList(page);
+  for (const handedness of ['right', 'left'] as const) {
+    test(`stacks the list discs in the ${handedness} corner, as on touch`, async ({ page }) => {
+      await signInAs(page, handedness);
+      await openScrolledList(page);
 
-    const markAll = await discAt(page, MARK_ALL);
-    const toTop = await discAt(page, 'app-entry-list app-to-top-button button');
-    expect(markAll.bottom).toBe(toTop.bottom);
-    expect(toTop.left - markAll.left).toBeGreaterThan(200);
-    await page.screenshot({ path: test.info().outputPath('desktop-left-handed.png') });
-  });
+      const toTop = await discAt(page, 'app-entry-list app-to-top-button button');
+      expect(toTop.bottom).toBe(EDGE);
+      expect(await discAt(page, MARK_ABOVE)).toEqual({ ...toTop, bottom: ABOVE_PAIR });
+      expect(await discAt(page, MARK_ALL)).toEqual({ ...toTop, bottom: ABOVE_PAIR + STEP });
+      expect(toTop.right < toTop.left).toBe(handedness === 'right');
+      await page.screenshot({ path: test.info().outputPath(`desktop-${handedness}-handed.png`) });
+    });
+  }
 });

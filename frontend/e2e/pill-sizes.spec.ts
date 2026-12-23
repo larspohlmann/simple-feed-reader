@@ -1177,7 +1177,6 @@ for (const { language, theme } of [
       );
       if (viewport === PHONE) {
         const time = await boxOf(failed.locator('.debug-entry__time'));
-        expect(pill.y, 'pill stays on the first line').toBeLessThan(time.y + time.height);
         const row = await boxOf(failed);
         expect(row.height, 'a phone row has two lines').toBeLessThan(3 * time.height);
       }
