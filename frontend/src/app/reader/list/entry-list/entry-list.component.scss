@@ -9,12 +9,6 @@
   display: block;
 }
 
-/* Each mark-read disc has its own row, so mark all read sits at one height in every list (#2203). */
-.corner-actions {
-  display: grid;
-  grid-template-rows: repeat(2, var(--corner-button-size));
-}
-
 /* Pull-to-refresh reveal tray: parked one --refresh-reveal above the bars,
    drawn down by inline translateY. Offset is measured from the bars, not the
    host's top edge, since #87 made the bars float above the host (#105). */
@@ -457,10 +451,6 @@ app-loading-overlay {
   @include list-chrome.corner-cluster;
 }
 
-.mark-above {
-  grid-row: 2;
-}
-
 /* The filler comes from another component's template; it inherits the taps from the
    list-owned group around it (#1952). */
 .corner-trailing {
@@ -475,9 +465,10 @@ app-loading-overlay {
    would ride up over the list header, and the player wins. */
 @include list-chrome.hide-corner-cluster-in-strip;
 
-/* A short list (a landscape phone) keeps the pair, which still fits; only the column would ride up. */
+/* A short list (a landscape phone) keeps the pair, which still fits; only the column would ride up.
+   Without `.corner-cluster` the mixin's own `display` outranks this. */
 @container list-tail (height < #{bp.$container-list-corner-cluster}) {
-  .corner-actions {
+  .corner-cluster .corner-actions {
     display: none;
   }
 }
