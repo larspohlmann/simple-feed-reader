@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - The time limit on save is **10 seconds**. The deadline is checked after a slice, as in `sweep()`.
-- Terms on all feeds keep `ID_SPAN = 2000` and the background run. Restricted terms use `FEED_BATCH_SIZE = 500`.
+- Terms on all feeds keep `ID_SPAN = 2000` and the background run. Restricted terms use `BATCH_SIZE = 500`.
 - No new index, column or migration. Measured on dev MySQL: one feed 33 ms, 300 feeds (174,681 posts scanned) 2.1 s.
 - `replaceSubscription()` stays in the background: it runs inside a sweep with its own budget.
 - No frontend change: the page reloads its lists after each save and polls only while `backfilling` is true.

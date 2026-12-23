@@ -241,6 +241,19 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertTrue($resumed->caughtUp);
     }
 
+    public function testAnIdSpanWithMoreThanABatchOfCandidatesLosesNone(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $posts = $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 1, $feed);
+        $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
+
+        $report = $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertTrue($report->caughtUp);
+        self::assertCount(\count($posts), $this->findMutedEntryIds());
+    }
+
     public function testARestrictedTermReachesAFarPostInOneSlice(): void
     {
         $chosen = $this->persistFeed();
@@ -266,15 +279,15 @@ final class MutedTermBackfillTest extends DbTestCase
         $second = $this->persistFeed('https://example.com/other.xml');
         $alice = $this->subscribedUser('alice@example.com', $first);
         $this->subscribe($alice, $second);
-        $posts = $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 2, $first, $second);
+        $posts = $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 2, $first, $second);
         $term = $this->startRestrictedBackfill($alice, '(g+)', $first, $second);
 
         $this->backfill->sweep($this->deadlineIn(-1));
 
-        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE, $this->findMutedEntryIds());
+        self::assertCount(MutedTermBackfill::BATCH_SIZE, $this->findMutedEntryIds());
         $stopped = $this->reloadTerm($term);
         self::assertSame(
-            $posts[MutedTermBackfill::FEED_BATCH_SIZE - 1]->requireId(),
+            $posts[MutedTermBackfill::BATCH_SIZE - 1]->requireId(),
             $stopped->getMatchedUpToEntryId(),
         );
         self::assertTrue($stopped->isBackfilling());
@@ -285,9 +298,9 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertFalse($this->reloadTerm($term)->isBackfilling());
     }
 
-    public function testATermOnAsManyFeedsAsABatchWalkTakesReachesAFarPostInOneSlice(): void
+    public function testATermOnTheMostFeedsOfAWholeRangeReachesAFarPostInOneSlice(): void
     {
-        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(MutedTermBackfill::FEED_BATCH_MAX_FEEDS);
+        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(MutedTermBackfill::WHOLE_RANGE_MAX_FEEDS);
         $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
 
         $report = $this->backfill->sweep($this->deadlineIn(-1));
@@ -301,7 +314,7 @@ final class MutedTermBackfillTest extends DbTestCase
         $unchosen = $this->persistFeed('https://example.com/unchosen.xml');
         $unchosenId = $unchosen->requireId();
         $this->persistEntry($unchosen, '(g+) elsewhere');
-        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(MutedTermBackfill::FEED_BATCH_MAX_FEEDS + 1);
+        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(MutedTermBackfill::WHOLE_RANGE_MAX_FEEDS + 1);
         $unchosen = $this->entityManager->find(Feed::class, $unchosenId);
         self::assertInstanceOf(Feed::class, $unchosen);
         $this->subscribe($alice, $unchosen);
@@ -316,9 +329,9 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame([$far->requireId()], $this->findMutedEntryIds());
     }
 
-    public function testMatchingNowFinishesATermOnMoreFeedsThanABatchWalkTakes(): void
+    public function testMatchingNowFinishesATermThatWalksIdSpans(): void
     {
-        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(MutedTermBackfill::FEED_BATCH_MAX_FEEDS + 1);
+        [$alice, $far, $feeds] = $this->persistFarPostAmongFeeds(MutedTermBackfill::WHOLE_RANGE_MAX_FEEDS + 1);
         $term = $this->startRestrictedBackfill($alice, '(g+)', ...$feeds);
 
         $this->backfill->matchChosenFeedsNow($term);
@@ -343,7 +356,7 @@ final class MutedTermBackfillTest extends DbTestCase
     {
         $chosen = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $chosen);
-        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE, $chosen);
+        $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE, $chosen);
         $term = $this->startRestrictedBackfill($alice, '(g+)', $chosen);
 
         $this->backfill->sweep($this->deadlineIn(-1));
@@ -351,20 +364,7 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertFalse($this->reloadTerm($term)->isBackfilling());
     }
 
-    public function testAFailedMatchLeavesTheMarkOfATermOnAllFeeds(): void
-    {
-        $feed = $this->persistFeed();
-        $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistEntry($feed, '(g+) x');
-        $term = $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
-
-        $this->sweepWithFailingInsert();
-        $this->entityManager->flush();
-
-        self::assertSame(0, $this->reloadTerm($term)->getMatchedUpToEntryId());
-    }
-
-    public function testAFailedMatchLeavesTheMarkOfARestrictedTerm(): void
+    public function testAFailedMatchLeavesTheMark(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
@@ -476,7 +476,7 @@ final class MutedTermBackfillTest extends DbTestCase
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
         $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
-        for ($count = 0; $count < MutedTermBackfill::FEED_BATCH_SIZE; ++$count) {
+        for ($count = 0; $count < MutedTermBackfill::BATCH_SIZE; ++$count) {
             $this->entityManager->persist(new Entry(
                 $feed,
                 'filler-' . $count,
@@ -647,11 +647,11 @@ final class MutedTermBackfillTest extends DbTestCase
         $added = $this->persistFeed('https://example.com/other.xml');
         $alice = $this->subscribedUser('alice@example.com', $dropped);
         $addedSubscription = $this->subscribe($alice, $added);
-        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $dropped);
+        $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 1, $dropped);
         $mutedLast = $this->persistEntry($added, '(g+) added');
         $term = $this->startRestrictedBackfill($alice, '(g+)', $dropped);
         $this->backfill->sweep($this->deadlineIn(-1));
-        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE, $this->findMutedEntryIds());
+        self::assertCount(MutedTermBackfill::BATCH_SIZE, $this->findMutedEntryIds());
         $stopped = $this->reloadTerm($term);
         self::assertTrue($stopped->isBackfilling());
 
@@ -694,32 +694,32 @@ final class MutedTermBackfillTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 1, $feed);
         $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
-        $this->passTimeAtEveryFlush(MutedTermBackfill::SAVE_SECONDS);
+        $this->runAfterTheNextFlush(fn () => $this->clock->sleep(MutedTermBackfill::SAVE_SECONDS));
 
         $this->backfill->matchChosenFeedsNow($term);
 
         self::assertTrue($term->isBackfilling());
-        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE, $this->findMutedEntryIds());
+        self::assertCount(MutedTermBackfill::BATCH_SIZE, $this->findMutedEntryIds());
 
         $this->backfill->sweep($this->deadlineIn(60));
 
-        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE + 1, $this->findMutedEntryIds());
+        self::assertCount(MutedTermBackfill::BATCH_SIZE + 1, $this->findMutedEntryIds());
     }
 
     public function testMatchingNowRunsAnotherSliceWithinItsTimeLimit(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 1, $feed);
         $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
-        $this->passTimeAtEveryFlush(MutedTermBackfill::SAVE_SECONDS - 1);
+        $this->runAfterTheNextFlush(fn () => $this->clock->sleep(MutedTermBackfill::SAVE_SECONDS - 1));
 
         $this->backfill->matchChosenFeedsNow($term);
 
         self::assertFalse($term->isBackfilling());
-        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE + 1, $this->findMutedEntryIds());
+        self::assertCount(MutedTermBackfill::BATCH_SIZE + 1, $this->findMutedEntryIds());
     }
 
     public function testMatchingNowGivesWayToARunningSlice(): void
@@ -742,7 +742,7 @@ final class MutedTermBackfillTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 1, $feed);
         $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(
             fn (Connection $connection) => $connection->delete('muted_term', ['id' => $term->requireId()]),
@@ -757,7 +757,7 @@ final class MutedTermBackfillTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
-        $this->persistCandidatesInTurn(MutedTermBackfill::FEED_BATCH_SIZE + 1, $feed);
+        $this->persistCandidatesInTurn(MutedTermBackfill::BATCH_SIZE + 1, $feed);
         $term = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(fn (Connection $connection) => $connection->executeStatement(
             'UPDATE muted_term SET matched_up_to_entry_id = backfill_ceiling_entry_id WHERE id = :id',
@@ -766,22 +766,7 @@ final class MutedTermBackfillTest extends DbTestCase
 
         $this->backfill->matchChosenFeedsNow($term);
 
-        self::assertCount(MutedTermBackfill::FEED_BATCH_SIZE, $this->findMutedEntryIds());
-    }
-
-    private function passTimeAtEveryFlush(int $seconds): void
-    {
-        $listener = new class ($this->clock, $seconds) {
-            public function __construct(private readonly MockClock $clock, private readonly int $seconds)
-            {
-            }
-
-            public function onFlush(): void
-            {
-                $this->clock->sleep($this->seconds);
-            }
-        };
-        $this->entityManager->getEventManager()->addEventListener(Events::onFlush, $listener);
+        self::assertCount(MutedTermBackfill::BATCH_SIZE, $this->findMutedEntryIds());
     }
 
     /** @param \Closure(Connection): mixed $work what another process stores between two slices */
@@ -844,13 +829,9 @@ final class MutedTermBackfillTest extends DbTestCase
 
     private function startRestrictedBackfill(User $user, string $term, Feed ...$feeds): MutedTerm
     {
-        $mutedTerm = $this->persistRestrictedTerm($user, MutedTermKind::Words, $term, ...$feeds);
-        $mutedTerm->startBackfillUpTo(
-            (new MutedTermCandidateRepository($this->entityManager))->findNewestEntryId(),
+        return $this->startBackfillOf(
+            $this->persistRestrictedTerm($user, MutedTermKind::Words, $term, ...$feeds),
         );
-        $this->entityManager->flush();
-
-        return $mutedTerm;
     }
 
     /** @return array{User, Entry, list<Feed>} a user who follows the feeds, the far post being in the first */
@@ -901,13 +882,15 @@ final class MutedTermBackfillTest extends DbTestCase
 
     private function startBackfill(User $user, MutedTermKind $kind, string $term): MutedTerm
     {
-        $mutedTerm = $this->persistMutedTerm($user, $kind, $term);
-        $mutedTerm->startBackfillUpTo(
-            (new MutedTermCandidateRepository($this->entityManager))->findNewestEntryId(),
-        );
+        return $this->startBackfillOf($this->persistMutedTerm($user, $kind, $term));
+    }
+
+    private function startBackfillOf(MutedTerm $term): MutedTerm
+    {
+        $term->startBackfillUpTo((new MutedTermCandidateRepository($this->entityManager))->findNewestEntryId());
         $this->entityManager->flush();
 
-        return $mutedTerm;
+        return $term;
     }
 
     private function deadlineIn(int $seconds): \DateTimeImmutable

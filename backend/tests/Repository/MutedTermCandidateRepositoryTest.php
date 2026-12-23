@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
-use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -136,7 +135,7 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
             0,
             $tagged->requireId() + 1,
             null,
-        ));
+        ), 10);
 
         self::assertSame(
             [$tagged->requireId()],
@@ -146,9 +145,20 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
 
     public function testARestrictedSliceReadsOnlyItsFeeds(): void
     {
-        [$slice, $inChosen] = $this->persistSliceOfOneChosenFeed();
+        $chosen = $this->persistFeed('https://example.com/a.xml');
+        $other = $this->persistFeed('https://example.com/b.xml');
+        $user = $this->subscribe($this->user('alice@example.com'), $chosen, $other);
+        $inChosen = $this->persistEntry($chosen, 'Hello');
+        $last = $this->persistEntry($other, 'Hello');
 
-        $entries = $this->candidates->findFirstCandidates($slice, 10);
+        $entries = $this->candidates->findCandidates(new MutedTermSliceModel(
+            $user->requireId(),
+            MutedTermKind::Words,
+            null,
+            0,
+            $last->requireId(),
+            [$chosen->requireId()],
+        ), 10);
 
         self::assertSame(
             [$inChosen->requireId()],
@@ -156,19 +166,7 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
         );
     }
 
-    public function testARestrictedIdSpanReadsOnlyItsFeeds(): void
-    {
-        [$slice, $inChosen] = $this->persistSliceOfOneChosenFeed();
-
-        $entries = $this->candidates->findCandidates($slice);
-
-        self::assertSame(
-            [$inChosen->requireId()],
-            array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
-        );
-    }
-
-    public function testFirstCandidatesAreTheLowestIdsAcrossTheFeedsUpToTheLimit(): void
+    public function testCandidatesAreTheLowestIdsAcrossTheFeedsUpToTheLimit(): void
     {
         $first = $this->persistFeed('https://example.com/a.xml');
         $second = $this->persistFeed('https://example.com/b.xml');
@@ -177,7 +175,7 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
         $next = $this->persistEntry($first, 'Hello');
         $last = $this->persistEntry($second, 'Hello');
 
-        $entries = $this->candidates->findFirstCandidates(new MutedTermSliceModel(
+        $entries = $this->candidates->findCandidates(new MutedTermSliceModel(
             $user->requireId(),
             MutedTermKind::Words,
             null,
@@ -198,33 +196,11 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
         self::assertInstanceOf(QueryRecorder::class, $recorder);
         $recorder->reset();
 
-        self::assertSame([], $this->candidates->findFirstCandidates(
+        self::assertSame([], $this->candidates->findCandidates(
             new MutedTermSliceModel(1, MutedTermKind::Words, null, 0, 10, []),
             10,
         ));
         self::assertSame([], $recorder->queries());
-    }
-
-    /** @return array{MutedTermSliceModel, Entry} a slice on one of the two followed feeds, and that feed's entry */
-    private function persistSliceOfOneChosenFeed(): array
-    {
-        $chosen = $this->persistFeed('https://example.com/a.xml');
-        $other = $this->persistFeed('https://example.com/b.xml');
-        $user = $this->subscribe($this->user('alice@example.com'), $chosen, $other);
-        $inChosen = $this->persistEntry($chosen, 'Hello');
-        $last = $this->persistEntry($other, 'Hello');
-
-        return [
-            new MutedTermSliceModel(
-                $user->requireId(),
-                MutedTermKind::Words,
-                null,
-                0,
-                $last->requireId(),
-                [$chosen->requireId()],
-            ),
-            $inChosen,
-        ];
     }
 
     private function subscribe(User $user, Feed ...$feeds): User
