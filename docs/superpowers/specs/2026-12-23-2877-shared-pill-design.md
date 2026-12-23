@@ -119,8 +119,8 @@ Heights are today → after, in px, from the stylesheets; the build measures the
 | Story-sources toggle | `reader/list/magazine/story-sources` | `compact` plain | 24.5 → 22.5 |
 | Recommendation score | `reader/list/recommendation-strip` | `badge` accent | 16.5 → 18.5 |
 | OP marker | `reader/article/entry-comments` | `badge` accent | 13.8 → 18.5 |
-| Whole-word and phrase markers | `reader/list/list-header`, `reader/shell/sidebar/sidebar-saved-searches` | `badge` accent | 13.8 → 18.5 |
-| Counts beside a title | `reader/list/list-header` | `badge` outline | ~18.5 → 18.5 |
+| Whole-word and phrase markers | `reader/list/list-header`, `reader/shell/sidebar/sidebar-saved-searches` | `badge` accent | 13.8 (sidebar 12.5) → 18.5 |
+| Counts beside a title | `reader/list/list-header` | `badge` outline | 18.5 (search result count 16) → 18.5 |
 | Mobile tag row | `reader/shell/header` | `chip` neutral, `--pill-fill: --surface-2`, pressed | 29.5 → 29.5 |
 | Offline | `offline/offline-pill` | `chip` signal | 29.5 → 29.5 |
 | Unseen count | `shared/count-pill` (component deleted) | `badge` accent | 18.3 → 18.5 |
@@ -162,7 +162,7 @@ Heights are today → after, in px, from the stylesheets; the build measures the
 | Bulk tag choice | `settings/organise/bulk-tag-dialog` | `chip` neutral, pressed | 29.5 → 29.5 |
 | Feed health | `settings/organise/health` | `badge` danger, warning | 16.5 → 18.5 |
 | Feed row tags | `settings/organise/organise-feed-row` | `compact` neutral, `--pill-fill: --surface-0` | 18.5 → 22.5 |
-| Tag-filter count | `settings/organise/organise-section` | `badge` accent | ~19.5 → 18.5 |
+| Tag-filter count | `settings/organise/organise-section` | `badge` accent | 16.5 → 18.5 |
 | Inactive | `admin/catalog` | `badge` outline | 18.5 → 18.5 |
 | User statuses, trial, custom limit | `admin/users` (list, header, limits) | `badge` filled, success, warning, danger | 19.5 → 18.5 |
 | User filters | `admin/users/admin-users` | `control` outline, pressed | 37.5 → 40 |
