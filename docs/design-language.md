@@ -2627,9 +2627,8 @@ the list's sidebar, the article's back).
   group, `--space-5` between the column and the pair. The list's column reads mark all
   read, mark above as read; the article's favourite, save, share.
 - **Always there:** the list shows back to top and mark above as read whenever it has
-  entries, not only once scrolled (at the top both are harmless no-ops). The
-  list's column keeps a row for each mark-read disc, so mark all read sits at one height
-  in every list, also where mark above as read is not offered (Trending).
+  entries, not only once scrolled (at the top both are harmless no-ops). Every list
+  with mark all read has mark above as read under it, so mark all read sits at one height.
 - **Handedness** (Settings → Appearance, per account): right puts the stack in the
   bottom-right corner; left mirrors all of it, the outer disc on the left edge.
 - Every disc is the same grey (`--text-muted`) at 35% over a frost, so the rows show
