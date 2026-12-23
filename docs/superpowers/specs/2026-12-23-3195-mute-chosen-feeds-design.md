@@ -1,6 +1,6 @@
 # Muted terms for chosen feeds — design
 
-Issue: #3195. Status: written 2026-12-23, waiting for Lars's review. The behaviour was agreed with Lars question by
+Issue: #3195. Status: approved by Lars on 2026-12-23. The behaviour was agreed with Lars question by
 question; what Claude filled in is listed under "Claude's calls".
 
 ## Intent
