@@ -21,7 +21,6 @@ use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\Model\MutedTermFeedsModel;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class MutedTermEditor
@@ -37,6 +36,7 @@ final readonly class MutedTermEditor
         private SubscriptionRepository $subscriptions,
         private MutedTermFactory $termFactory,
         private MutedEntryMatcher $matcher,
+        private MutedTermLock $termLock,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -78,13 +78,11 @@ final readonly class MutedTermEditor
     {
         $userId = $term->getUser()->requireId();
         $subscriptions = $this->requireSubscriptions($userId, $feeds);
-        [$broughtBackIds, $hasAddedFeed] = $this->entityManager->wrapInTransaction(
+        $broughtBackIds = $this->termLock->run(
+            $term->requireId(),
             fn (): array => $this->changeLockedTerm($term, $feeds, $subscriptions),
         );
         $this->matchAgain($userId, $broughtBackIds);
-        if ($hasAddedFeed) {
-            $this->startBackfill($term);
-        }
     }
 
     /** Its rows go with it; the entries they held are matched again against the user's other terms. */
@@ -98,27 +96,43 @@ final readonly class MutedTermEditor
     }
 
     /**
-     * The refresh waits for a backfill slice that is matching the term, and reads what it left behind.
+     * The refresh reads the mark and the feeds that a slice or another request stored since the term was loaded.
      *
      * @param list<Subscription> $subscriptions
      *
-     * @return array{list<int>, bool} the entries it brought back, and whether the term gained a feed
+     * @return list<int> the entries it brought back
      */
     private function changeLockedTerm(MutedTerm $term, MutedTermFeedsModel $feeds, array $subscriptions): array
     {
-        $this->entityManager->refresh($term, LockMode::PESSIMISTIC_WRITE);
+        $this->entityManager->refresh($term);
         $hasAddedFeed = self::hasAddedFeed($term, $feeds);
         if (!$hasAddedFeed && !self::hasDroppedFeed($term, $feeds)) {
-            return [[], false];
+            return [];
         }
+        $broughtBackIds = $this->entityManager->wrapInTransaction(
+            fn (): array => $this->storeFeeds($term, $feeds, $subscriptions),
+        );
+        if ($hasAddedFeed) {
+            $this->startBackfill($term);
+        }
+
+        return $broughtBackIds;
+    }
+
+    /**
+     * @param list<Subscription> $subscriptions
+     *
+     * @return list<int> the entries it brought back
+     */
+    private function storeFeeds(MutedTerm $term, MutedTermFeedsModel $feeds, array $subscriptions): array
+    {
         self::applyFeeds($term, $feeds, $subscriptions);
         $this->entityManager->flush();
-        $broughtBackIds = $feeds->allFeeds ? [] : $this->mutedEntries->deleteForTermOutsideFeeds(
+
+        return $feeds->allFeeds ? [] : $this->mutedEntries->deleteForTermOutsideFeeds(
             $term->requireId(),
             self::collectFeedIds($subscriptions),
         );
-
-        return [$broughtBackIds, $hasAddedFeed];
     }
 
     /**

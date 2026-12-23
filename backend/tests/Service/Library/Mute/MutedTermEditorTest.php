@@ -26,16 +26,20 @@ use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\Model\MutedTermFeedsModel;
 use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Service\Library\Mute\MutedTermEditor;
+use App\Service\Library\Mute\MutedTermLock;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
+use App\Tests\Support\MutedTermLockProbe;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\SimulatedFailure;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Event\PrePersistEventArgs;
 use Doctrine\ORM\Events;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
 
 final class MutedTermEditorTest extends DbTestCase
 {
@@ -71,6 +75,7 @@ final class MutedTermEditorTest extends DbTestCase
             $subscriptions,
             new MutedTermFactory(new NaiveUtcClock($clock)),
             $this->matcher,
+            new MutedTermLock($this->locks()),
             $this->entityManager,
         );
         $this->user = $this->user('muter@example.com');
@@ -435,17 +440,37 @@ final class MutedTermEditorTest extends DbTestCase
         self::assertSame(0, $this->reload($term)->getMatchedUpToEntryId());
     }
 
-    public function testAChangeLocksTheTermItReads(): void
+    public function testAChangeHoldsTheTermsLockUntilTheRestartIsStored(): void
     {
-        $this->skipWithoutRowLocks();
-        $term = $this->persistRestrictedTerm($this->user, MutedTermKind::Words, '(g+)', $this->feed);
-        $recorder = $this->queryRecorder();
+        $this->persistMatchingPosts();
+        $term = $this->persistFinishedTermOn($this->feed);
+        $probe = new MutedTermLockProbe($this->locks(), $term->requireId());
+        $this->entityManager->getEventManager()->addEventListener([Events::postLoad, Events::onFlush], $probe);
 
         $this->editor->changeFeeds($term, $this->only($this->otherSubscription));
 
-        $reads = $recorder->queriesSelectingFrom('muted_term');
-        self::assertNotSame([], $reads);
-        self::assertStringContainsString('FOR UPDATE', $reads[0]);
+        self::assertSame([false], array_unique($probe->freeAtReads()));
+        self::assertSame([false], array_unique($probe->freeAtFlushes()));
+        self::assertTrue($probe->isFree());
+    }
+
+    public function testAFailedReMatchLeavesTheRestartStored(): void
+    {
+        [$dropped, $added] = $this->persistMatchingPosts();
+        $term = $this->persistFinishedTermOn($this->feed);
+        $this->persistMutedTerm($this->user, MutedTermKind::Words, 'here');
+        $this->matcher->matchArrived([$dropped, $added]);
+        $this->queryRecorder()->failQueriesMatching('INTO muted_entry');
+
+        try {
+            $this->editor->changeFeeds($term, $this->only($this->otherSubscription));
+            self::fail('The re-match did not fail.');
+        } catch (SimulatedFailure) {
+        }
+
+        $stored = $this->reload($term);
+        self::assertChosenFeeds($stored, $this->otherFeed);
+        self::assertBackfillStartsOver($stored, $added);
     }
 
     private static function assertChosenFeeds(MutedTerm $term, Feed ...$feeds): void
@@ -530,6 +555,14 @@ final class MutedTermEditorTest extends DbTestCase
         ksort($reasons);
 
         return array_map(static fn (MutedTermDefinitionModel $reason): string => $reason->term, $reasons);
+    }
+
+    private function locks(): LockFactory
+    {
+        $locks = self::getContainer()->get(LockFactory::class);
+        self::assertInstanceOf(LockFactory::class, $locks);
+
+        return $locks;
     }
 
     private function queryRecorder(): QueryRecorder

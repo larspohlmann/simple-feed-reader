@@ -12,7 +12,6 @@ use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Service\Library\Mute\Model\MutedTermSliceModel;
 use App\Service\Library\Mute\Model\MutedTermSliceResultModel;
-use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -28,6 +27,7 @@ final readonly class MutedTermBackfill
         private MutedEntryRepository $mutedEntries,
         private MutedTermCandidateRepository $candidates,
         private MutedEntryMatcher $matcher,
+        private MutedTermLock $termLock,
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
     ) {
@@ -125,18 +125,15 @@ final readonly class MutedTermBackfill
     /** @return MutedTermSliceResultModel|null null when the term is gone or has caught up */
     private function walkNextSlice(int $termId): ?MutedTermSliceResultModel
     {
-        $result = $this->entityManager->wrapInTransaction(
+        return $this->termLock->run(
+            $termId,
             fn (): ?MutedTermSliceResultModel => $this->walkLockedSlice($termId),
         );
-        $this->entityManager->clear();
-
-        return $result;
     }
 
-    /** The lock comes first, so a change of the term's feeds falls before or after the slice, never inside it. */
     private function walkLockedSlice(int $termId): ?MutedTermSliceResultModel
     {
-        $term = $this->mutedTerms->find($termId, LockMode::PESSIMISTIC_WRITE);
+        $term = $this->mutedTerms->find($termId);
         if (!$term instanceof MutedTerm || !$term->isBackfilling()) {
             return null;
         }
@@ -144,6 +141,8 @@ final readonly class MutedTermBackfill
         $model = MutedTermModel::fromTerm($term, $this->findFeedIds($term));
         $result = $this->matchSlice($model, $term->getMatchedUpToEntryId(), $upTo);
         $term->advanceMatchedUpTo($upTo);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
 
         return $result;
     }

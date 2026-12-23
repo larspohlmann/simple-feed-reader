@@ -12,7 +12,6 @@ use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
-use App\Repository\DatabasePlatform;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
@@ -20,16 +19,17 @@ use App\Service\Library\Mute\Model\MutedTermFeedsModel;
 use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Service\Library\Mute\MutedTermBackfill;
 use App\Service\Library\Mute\MutedTermEditor;
+use App\Service\Library\Mute\MutedTermLock;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
+use App\Tests\Support\MutedTermLockProbe;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
-use Doctrine\DBAL\Connection;
-use Doctrine\ORM\Event\PostLoadEventArgs;
 use Doctrine\ORM\Events;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
 
 final class MutedTermBackfillTest extends DbTestCase
 {
@@ -55,6 +55,7 @@ final class MutedTermBackfillTest extends DbTestCase
             $mutedEntries,
             new MutedTermCandidateRepository($this->entityManager),
             $this->matcher,
+            new MutedTermLock($this->locks()),
             $this->entityManager,
             $this->clock,
         );
@@ -447,35 +448,16 @@ final class MutedTermBackfillTest extends DbTestCase
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
         $this->persistEntry($feed, '(g+) x');
-        $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
+        $term = $this->startBackfill($alice, MutedTermKind::Words, '(g+)');
         $this->entityManager->clear();
-        $connection = $this->entityManager->getConnection();
-        $outside = $connection->getTransactionNestingLevel();
-        $loads = new class ($connection) {
-            /** @var list<int> */
-            public array $nestingLevels = [];
-
-            public function __construct(private readonly Connection $connection)
-            {
-            }
-
-            public function postLoad(PostLoadEventArgs $event): void
-            {
-                if ($event->getObject() instanceof MutedTerm) {
-                    $this->nestingLevels[] = $this->connection->getTransactionNestingLevel();
-                }
-            }
-        };
-        $this->entityManager->getEventManager()->addEventListener(Events::postLoad, $loads);
-        $recorder = $this->queryRecorder();
+        $probe = new MutedTermLockProbe($this->locks(), $term->requireId());
+        $this->entityManager->getEventManager()->addEventListener([Events::postLoad, Events::onFlush], $probe);
 
         $this->backfill->sweep($this->deadlineIn(60));
 
-        self::assertNotSame([], $loads->nestingLevels);
-        self::assertSame([$outside + 1], array_values(array_unique($loads->nestingLevels)));
-        if (DatabasePlatform::isMySql($connection)) {
-            self::assertNotSame([], $recorder->queriesMatching('FOR UPDATE'));
-        }
+        self::assertSame([false], array_unique($probe->freeAtReads()));
+        self::assertSame([false], array_unique($probe->freeAtFlushes()));
+        self::assertTrue($probe->isFree());
     }
 
     public function testAChangeBetweenTwoSlicesCountsForBoth(): void
@@ -509,6 +491,14 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertInstanceOf(MutedTermEditor::class, $editor);
 
         return $editor;
+    }
+
+    private function locks(): LockFactory
+    {
+        $locks = self::getContainer()->get(LockFactory::class);
+        self::assertInstanceOf(LockFactory::class, $locks);
+
+        return $locks;
     }
 
     private function queryRecorder(): QueryRecorder

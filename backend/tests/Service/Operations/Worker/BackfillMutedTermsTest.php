@@ -10,11 +10,14 @@ use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Mute\MutedTermLock;
 use App\Service\Operations\Worker\BackfillMutedTerms;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\RecordingLogger;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 
 final class BackfillMutedTermsTest extends DbTestCase
 {
@@ -31,6 +34,7 @@ final class BackfillMutedTermsTest extends DbTestCase
             $mutedEntries,
             new MutedTermCandidateRepository($this->entityManager),
             ArrivedEntriesWiring::buildMatcher($this->entityManager, $clock),
+            new MutedTermLock(new LockFactory(new InMemoryStore())),
             $this->entityManager,
             $clock,
         );
