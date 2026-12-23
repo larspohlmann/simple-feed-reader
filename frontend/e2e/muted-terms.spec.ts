@@ -214,6 +214,7 @@ test("an account term's Back returns to the Account tab", async ({ page }) => {
 test('"Show all muted posts" lists every term\'s posts, each with its reason', async ({ page }) => {
   const mutedTerms = await stubEntries(page);
   await stubTerms(page);
+  await stubFeeds(page);
   const signedIn = await signInAsAdmin(page);
   test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
 
