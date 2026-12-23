@@ -108,14 +108,10 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             ->groupBy('followed.story');
         $this->restrictToMembersByStory($qb, $userId, $storyIds);
 
-        /** @var list<array{storyId: int|string, memberCount: int|string}> $rows */
+        /** @var list<array{storyId: int, memberCount: int}> $rows */
         $rows = $qb->getQuery()->getArrayResult();
-        $countsByStory = [];
-        foreach ($rows as $row) {
-            $countsByStory[(int) $row['storyId']] = (int) $row['memberCount'];
-        }
 
-        return $countsByStory;
+        return array_column($rows, 'memberCount', 'storyId');
     }
 
     /**

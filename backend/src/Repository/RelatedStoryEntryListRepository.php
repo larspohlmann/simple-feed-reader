@@ -75,7 +75,7 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
         if ($entryIds === []) {
             return [];
         }
-        /** @var list<array{entryId: int|string, storyId: int|string}> $rows */
+        /** @var list<array{entryId: int, storyId: int}> $rows */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             'SELECT member.entry_id AS entryId, story.id AS storyId FROM trending_story_entry member'
             . ' JOIN trending_story story ON story.id = member.story_id'
@@ -88,7 +88,7 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
         );
         $storyIdsByEntry = [];
         foreach ($rows as $row) {
-            $storyIdsByEntry[(int) $row['entryId']][] = (int) $row['storyId'];
+            $storyIdsByEntry[$row['entryId']][] = $row['storyId'];
         }
 
         return $storyIdsByEntry;
