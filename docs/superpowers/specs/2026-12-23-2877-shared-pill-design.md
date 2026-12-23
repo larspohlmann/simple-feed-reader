@@ -170,7 +170,8 @@ These follow from sharing one style, and the sign-off should look at them first:
 3. **Rounded boxes become pills:** the feed preview facts and the model badges.
 4. **Bold goes** from the score, unseen counts, run statuses, update badges, the video buttons and selected pills.
 5. **Composer network pills** go from 15px to 13px text.
-6. **Chips with a leading icon** get 4px wider, the mobile tag row included.
+6. **The sidebar's whole-word and phrase markers** go from `--fs-2xs` to `--fs-xs` text and get wider.
+7. **Chips with a leading icon** get 4px wider, the mobile tag row included.
 
 ### Exceptions
 
@@ -192,8 +193,6 @@ Two pills keep local colours or borders, recorded in the design doc:
   `shared/count-pill/`, and `.accent-pill`, `.whole-word-badge`, `.phrase-badge`, `.count-pill` in `_utilities.scss`.
 - `theme/_pill-toggle.scss`: the post actions are its only users left, so what they need moves into
   `_action-button.scss`. Their pressed colours come from the same mixin as the pill's.
-- `--fs-2xs` is used but never defined, so the sidebar's search markers inherit their size. The pill settles those; the
-  other uses get a real token.
 
 ## Tests and verification
 
@@ -206,7 +205,7 @@ Two pills keep local colours or borders, recorded in the design doc:
 - **Before/after screenshots:** a throwaway script outside the repo's test config, on the dev stack at
   `localhost:4200`. It captures every mapped surface before the first style change and again at the end, in light and dark,
   desktop and phone, with the same stubbed data; plus graphite and classic themes for one surface per size. Lars gets
-  side-by-side pairs, the six changes above first. Nothing merges before his sign-off.
+  side-by-side pairs, the seven changes above first. Nothing merges before his sign-off.
 
 ## Framework check
 
