@@ -18,7 +18,10 @@
     >
       <button #button appIconButton class="open" type="button" (click)="open(pointed)">
         <app-icon name="chrome_reader_mode" size="sm" />
-        <span class="label">{{ 'reader.openInReader' | transloco }}</span>
+        <span class="label"
+          >{{ 'reader.openInReader' | transloco }}
+          <span class="host">{{ linkedHost(pointed) }}</span></span
+        >
       </button>
     </div>
   </ng-template>

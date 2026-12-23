@@ -20,6 +20,12 @@ export function hostOf(url: URL): string {
   return stripWww(url.hostname);
 }
 
+/** The host of an address, or the text itself when it is none. */
+export function hostLabelOf(url: string): string {
+  const parsed = parseUrl(url);
+  return parsed === null ? url : hostOf(parsed);
+}
+
 export function stripWww(host: string): string {
   return host.startsWith('www.') ? host.slice('www.'.length) : host;
 }
