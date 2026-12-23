@@ -52,6 +52,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.state-chip[aria-pressed='true'] .count {
+  color: inherit;
+}
+
 .truncated {
   margin-top: var(--space-3);
 }
@@ -87,6 +91,8 @@
 }
 
 .row.is-chosen {
+  --pill-fill: var(--surface-1);
+
   background: var(--accent-soft);
 }
 

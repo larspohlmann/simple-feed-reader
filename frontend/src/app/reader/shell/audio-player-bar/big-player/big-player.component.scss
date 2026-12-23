@@ -138,9 +138,6 @@
 }
 
 .video-actions {
-  // The player's own ground is surface-0, where a rimless pill's default hover would not show.
-  --card-hover-bg: var(--surface-1);
-
   display: flex;
   grid-row: 3;
   gap: var(--space-2);

@@ -29,6 +29,9 @@
 }
 
 .mini {
+  // The hovered card's ground is too dark for the sharers' tint.
+  --sharer-fill: var(--surface-2);
+
   position: relative;
   display: flex;
   flex-direction: column;

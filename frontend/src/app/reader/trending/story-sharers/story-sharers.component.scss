@@ -13,6 +13,10 @@
   font-size: var(--fs-xs);
 }
 
+.sharer {
+  --pill-fill: var(--sharer-fill);
+}
+
 .name {
   max-width: var(--footer-chip-name-max);
 }

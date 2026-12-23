@@ -137,8 +137,18 @@ $usable: ':where(a, button):where(:not(:disabled, [aria-disabled="true"]))';
     color: var(--text-primary);
   }
 
-  .app-pill:is(.app-pill-filled, .app-pill-accent, .app-pill-plain)#{$usable}:where(:hover) {
-    background: var(--card-hover-bg, var(--surface-0));
+  .app-pill.app-pill-filled#{$usable}:where(:hover) {
+    background: color-mix(in srgb, var(--text-primary) 12%, var(--pill-fill, transparent));
+    color: var(--text-primary);
+  }
+
+  .app-pill.app-pill-plain#{$usable}:where(:hover) {
+    background: color-mix(in srgb, var(--text-primary) 7%, var(--pill-fill, transparent));
+    color: var(--text-primary);
+  }
+
+  .app-pill.app-pill-accent#{$usable}:where(:hover) {
+    background: var(--surface-0);
   }
 }
 

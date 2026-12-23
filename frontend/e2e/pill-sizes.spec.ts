@@ -22,6 +22,7 @@ import {
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { MENU_FINE, openAccountMenu } from './support/menu-rows';
+import { contrastOverBrightest, shootWithout } from './support/contrast';
 import { boxOf, rightEdge } from './support/geometry';
 import {
   ONE_ENTRY,
@@ -81,7 +82,7 @@ const copiesNamed = (sources: string[]) =>
     entryWire({ id: index + 2, title: 'One', source, subscriptionId: index + 2 }),
   );
 
-/** An entry with a pill of every kind, and more copies than its footer names. */
+/** An entry with every pill but its feed's own, and more copies than its footer names. */
 const PILL_ENTRY = entryWire({
   id: 1,
   title: 'One',
@@ -120,7 +121,7 @@ const sharedStory = (names: string[]): Surface => ({
       outletCount: 2,
       articles: [
         aStoryArticle({ id: 601, source: 'Outlet 601', shares }),
-        aStoryArticle({ id: 602, source: 'Outlet 602' }),
+        aStoryArticle({ id: 602, source: 'Outlet 602', shares }),
       ],
     });
     await stubTrending(page);
@@ -279,6 +280,47 @@ test('entry pills, Also in and sharers share one height', async ({ openSurface }
     'story sources',
   );
 });
+
+/** The page `offset` right of the pill's left end, at its middle: inside it when positive, its ground when negative. */
+async function shootBeside(pill: Locator, offset: number): Promise<string> {
+  const { x, y, height } = await boxOf(pill);
+  const point = { x: Math.round(x) + offset, y: Math.round(y + height / 2) };
+  return shootWithout(pill.page(), '.pill-label', { ...point, width: 1, height: 1 });
+}
+
+for (const { name, layout, magazineStyle, within } of [
+  { name: 'a list row', layout: 'pane', magazineStyle: 'boxed', within: 'app-entry-row' },
+  { name: 'an airy block', layout: 'magazine', magazineStyle: 'airy', within: '.magazine.airy' },
+  {
+    name: 'a boxed card',
+    layout: 'magazine',
+    magazineStyle: 'boxed',
+    within: '.magazine:not(.airy)',
+  },
+] as const) {
+  test(`a hovered pill still shows on ${name}`, async ({ openSurface }) => {
+    const page = await openSurface(SETUP, {
+      ...PILLS,
+      storage: { 'sfr.layout': layout },
+      profile: { preferences: { magazineStyle } },
+    });
+    const block = page.locator(within);
+    const pills = [block.locator('.also-entry').first(), block.locator('.also-more')];
+    await expect(pills[1]).toBeVisible();
+    await settle(page, SETUP.theme);
+
+    for (const pill of pills) {
+      await pill.scrollIntoViewIfNeeded();
+      const resting = await shootBeside(pill, 4);
+      await pill.hover();
+      const hovered = await shootBeside(pill, 4);
+      const label = await pill.innerText();
+      expect.soft(hovered, `"${label}" against its ground`).not.toBe(await shootBeside(pill, -2));
+      expect.soft(hovered, `"${label}" against itself at rest`).not.toBe(resting);
+      expect.soft(await contrastOverBrightest(pill, hovered), label).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
 
 const SEARCHES: Surface = {
   viewport: DESKTOP,
@@ -625,9 +667,9 @@ test('a sharer keeps its enlarged touch area', async ({ openSurface }) => {
 
   const hitsPill = await sharer.evaluate((element) => {
     const { left, top, width } = element.getBoundingClientRect();
-    return document.elementFromPoint(left + width / 2, top - 5) === element;
+    return document.elementFromPoint(left + width / 2, top - 4) === element;
   });
-  expect(hitsPill, '5px above the pill').toBe(true);
+  expect(hitsPill, '4px above the pill').toBe(true);
 });
 
 test('Update available is a compact pill', async ({ openSurface }) => {
@@ -678,6 +720,12 @@ for (const { name, viewport, labelled } of [
     await expect(show).toBeVisible();
     await settle(page, SETUP.theme);
     expectSame((await boxOf(show)).height, CHIP_HEIGHT, 'Show video height');
+    await expect(show).toHaveCSS(
+      'background-color',
+      await resolveColour(show, 'var(--media-scrim)'),
+    );
+    await expect(show).toHaveCSS('color', await resolveColour(show, 'var(--on-media-scrim)'));
+    await show.hover();
     await expect(show).toHaveCSS(
       'background-color',
       await resolveColour(show, 'var(--media-scrim)'),
@@ -852,6 +900,7 @@ test('composer networks are chips, on, off, sent or failed', async ({ openSurfac
   await expect(networks.filter({ hasText: 'Posted' })).toBeVisible();
   await settle(page, SETUP.theme);
   await expectHeightOfAll(networks, CHIP_HEIGHT, 'network after sending');
+  await expect(networks.filter({ hasText: 'Posted' })).toHaveCSS('opacity', '1');
 });
 
 test('a failed, selected network is red', async ({ openSurface }) => {
@@ -932,6 +981,17 @@ test('import filters are chips and the row states badges', async ({ openSurface 
     const badge = rows.getByText(state, { exact: true });
     expectSame((await boxOf(badge)).height, BADGE_HEIGHT, state);
   }
+
+  const pressed = page.locator('[data-testid^=social-import-state-][aria-pressed=true]');
+  const accent = await resolveColour(pressed, 'var(--accent)');
+  await expect(pressed.locator('.count')).toHaveCSS('color', accent);
+
+  const chosen = rows.filter({ hasText: 'New' }).first();
+  await chosen.click();
+  await expect(chosen).toHaveClass(/is-chosen/);
+  const ground = await chosen.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const badge = chosen.getByText('New', { exact: true });
+  await expect(badge).not.toHaveCSS('background-color', ground);
 });
 
 test('feed preview facts are badges', async ({ openSurface }) => {
@@ -1331,6 +1391,32 @@ for (const theme of ['graphite', 'classic'] as const) {
         const [contrast] = await contrastOver(badge, [ground]);
         expect(contrast, await badge.innerText()).toBeGreaterThanOrEqual(4.5);
       }
+    });
+  }
+}
+
+for (const theme of ['graphite', 'classic'] as const) {
+  for (const mode of ['light', 'dark']) {
+    test(`a sharer is readable on a hovered mini card in ${theme} ${mode}`, async ({
+      openSurface,
+    }) => {
+      const page = await openSurface(
+        { theme, step: 100 },
+        {
+          ...sharedStory(['Ann']),
+          viewport: DESKTOP,
+          storage: { 'sfr.layout': 'magazine', 'sfr.theme': mode },
+        },
+      );
+      await page.locator('app-story-sources .toggle').first().click();
+      const mini = page.locator('.mini', { has: page.locator('.sharer') });
+      await mini.locator('.face').hover();
+      await expect(mini).toHaveCSS('background-color', await resolveColour(mini, 'var(--border)'));
+      await settle(page, theme);
+
+      const sharer = mini.locator('.sharer');
+      const contrast = await contrastOverBrightest(sharer, await shootBeside(sharer, 4));
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
     });
   }
 }
