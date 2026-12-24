@@ -22,6 +22,7 @@ use App\Service\Library\Rule\Exception\RuleUnknownLabelException;
 use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
+use App\Service\Library\Rule\Model\WithdrawnResultsModel;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -91,7 +92,7 @@ final readonly class RuleEditor
     public function change(Rule $rule, RuleDefinitionModel $definition, RuleFeedsModel $feeds): void
     {
         $subscriptions = $this->requireSubscriptions($rule->getUser()->requireId(), $feeds);
-        $this->changeUnderLock($rule, fn (Rule $stored): array =>
+        $this->changeUnderLock($rule, fn (Rule $stored): ?WithdrawnResultsModel =>
             RuleDefinitionModel::fromRule($stored)->isSameAs($definition)
                 ? $this->changeLockedFeeds($stored, $feeds, $subscriptions)
                 : $this->redefineLocked($stored, $definition, $feeds, $subscriptions));
@@ -106,17 +107,17 @@ final readonly class RuleEditor
         }
     }
 
-    /** What the rule did is undone, and the entries that brings back are matched again against the user's other rules. */
+    /** What the rule did is undone, and the entries that brings back are matched again against rules that do the same. */
     public function remove(Rule $rule): void
     {
         $userId = $rule->getUser()->requireId();
         $ruleId = $rule->requireId();
-        $broughtBackIds = $this->ruleLock->runChange($ruleId, function () use ($ruleId): array {
+        $withdrawn = $this->ruleLock->runChange($ruleId, function () use ($ruleId): ?WithdrawnResultsModel {
             $stored = $this->rules->findStored($ruleId);
 
-            return null === $stored ? [] : $this->removeLocked($stored);
+            return null === $stored ? null : $this->removeLocked($stored);
         });
-        $this->matchAgain($userId, $broughtBackIds);
+        $this->matchAgain($userId, $withdrawn);
     }
 
     /** Matches nothing again: a label taken back could only pass to another rule that sets it, and those go too. */
@@ -145,40 +146,38 @@ final readonly class RuleEditor
         $subscriptions = $this->requireSubscriptions($rule->getUser()->requireId(), $feeds);
         $this->changeUnderLock(
             $rule,
-            fn (Rule $stored): array => $this->changeLockedFeeds($stored, $feeds, $subscriptions),
+            fn (Rule $stored): ?WithdrawnResultsModel => $this->changeLockedFeeds($stored, $feeds, $subscriptions),
         );
     }
 
     /**
      * The change gets the rule as it is stored by then: a slice or another request may have written to it.
      *
-     * @param \Closure(Rule): list<int> $change returns the entries it brought back
+     * @param \Closure(Rule): ?WithdrawnResultsModel $change
      */
     private function changeUnderLock(Rule $rule, \Closure $change): void
     {
         $userId = $rule->getUser()->requireId();
         $ruleId = $rule->requireId();
-        $broughtBackIds = $this->ruleLock->runChange(
+        $withdrawn = $this->ruleLock->runChange(
             $ruleId,
-            fn (): array => $change($this->rules->requireOneForUser($userId, $ruleId)),
+            fn (): ?WithdrawnResultsModel => $change($this->rules->requireOneForUser($userId, $ruleId)),
         );
-        $this->matchAgain($userId, $broughtBackIds);
+        $this->matchAgain($userId, $withdrawn);
     }
 
-    /** @return list<int> the entries it brought back */
-    private function removeLocked(Rule $rule): array
+    private function removeLocked(Rule $rule): WithdrawnResultsModel
     {
-        return $this->entityManager->wrapInTransaction(fn (): array => $this->withdrawAndDelete($rule));
+        return $this->entityManager->wrapInTransaction(fn (): WithdrawnResultsModel => $this->withdrawAndDelete($rule));
     }
 
-    /** @return list<int> the entries it brought back */
-    private function withdrawAndDelete(Rule $rule): array
+    private function withdrawAndDelete(Rule $rule): WithdrawnResultsModel
     {
         $this->lockRow($rule);
-        $broughtBackIds = $this->actions->withdraw($rule, []);
+        $withdrawn = $this->actions->withdraw($rule, []);
         $this->entityManager->remove($rule);
 
-        return $broughtBackIds;
+        return $withdrawn;
     }
 
     /**
@@ -190,75 +189,66 @@ final readonly class RuleEditor
         $this->entityManager->lock($rule, LockMode::PESSIMISTIC_WRITE);
     }
 
-    /**
-     * @param list<Subscription> $subscriptions
-     *
-     * @return list<int> the entries it brought back
-     */
+    /** @param list<Subscription> $subscriptions */
     private function redefineLocked(
         Rule $rule,
         RuleDefinitionModel $definition,
         RuleFeedsModel $feeds,
         array $subscriptions,
-    ): array {
+    ): WithdrawnResultsModel {
         $user = $rule->getUser();
         $draft = $this->ruleFactory->create($user, $definition);
         $normalizedTerm = $draft->getNormalizedTerm();
         if ($this->rules->existsForUser($user->requireId(), $definition, $normalizedTerm, $rule->requireId())) {
             throw new RuleTakenException(self::TAKEN);
         }
-        $broughtBackIds = $this->entityManager->wrapInTransaction(
-            fn (): array => $this->storeDefinition($rule, $draft, $feeds, $subscriptions),
+        $withdrawn = $this->entityManager->wrapInTransaction(
+            fn (): WithdrawnResultsModel => $this->storeDefinition($rule, $draft, $feeds, $subscriptions),
         );
         $this->startBackfill($rule);
 
-        return $broughtBackIds;
+        return $withdrawn;
     }
 
-    /**
-     * @param list<Subscription> $subscriptions
-     *
-     * @return list<int> the entries it brought back
-     */
-    private function storeDefinition(Rule $rule, Rule $draft, RuleFeedsModel $feeds, array $subscriptions): array
-    {
+    /** @param list<Subscription> $subscriptions */
+    private function storeDefinition(
+        Rule $rule,
+        Rule $draft,
+        RuleFeedsModel $feeds,
+        array $subscriptions,
+    ): WithdrawnResultsModel {
         $this->lockRow($rule);
-        $broughtBackIds = $this->actions->withdraw($rule, []);
+        $withdrawn = $this->actions->withdraw($rule, []);
         $rule->redefine($draft);
         self::applyFeeds($rule, $feeds, $subscriptions);
         $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
         $this->flushUnlessTaken();
 
-        return $broughtBackIds;
+        return $withdrawn;
     }
 
-    /**
-     * @param list<Subscription> $subscriptions
-     *
-     * @return list<int> the entries it brought back
-     */
-    private function changeLockedFeeds(Rule $rule, RuleFeedsModel $feeds, array $subscriptions): array
-    {
+    /** @param list<Subscription> $subscriptions */
+    private function changeLockedFeeds(
+        Rule $rule,
+        RuleFeedsModel $feeds,
+        array $subscriptions,
+    ): ?WithdrawnResultsModel {
         $hasAddedFeed = self::hasAddedFeed($rule, $feeds);
         if (!$hasAddedFeed && !self::hasDroppedFeed($rule, $feeds)) {
-            return [];
+            return null;
         }
-        $broughtBackIds = $this->entityManager->wrapInTransaction(
-            fn (): array => $this->storeFeeds($rule, $feeds, $subscriptions),
+        $withdrawn = $this->entityManager->wrapInTransaction(
+            fn (): ?WithdrawnResultsModel => $this->storeFeeds($rule, $feeds, $subscriptions),
         );
         if ($hasAddedFeed) {
             $this->startBackfill($rule);
         }
 
-        return $broughtBackIds;
+        return $withdrawn;
     }
 
-    /**
-     * @param list<Subscription> $subscriptions
-     *
-     * @return list<int> the entries it brought back
-     */
-    private function storeFeeds(Rule $rule, RuleFeedsModel $feeds, array $subscriptions): array
+    /** @param list<Subscription> $subscriptions */
+    private function storeFeeds(Rule $rule, RuleFeedsModel $feeds, array $subscriptions): ?WithdrawnResultsModel
     {
         $this->lockRow($rule);
         if (self::hasAddedFeed($rule, $feeds)) {
@@ -267,7 +257,7 @@ final readonly class RuleEditor
         self::applyFeeds($rule, $feeds, $subscriptions);
         $this->entityManager->flush();
 
-        return $feeds->allFeeds ? [] : $this->actions->withdraw($rule, self::collectFeedIds($subscriptions));
+        return $feeds->allFeeds ? null : $this->actions->withdraw($rule, self::collectFeedIds($subscriptions));
     }
 
     private function flushUnlessTaken(): void
@@ -290,17 +280,19 @@ final readonly class RuleEditor
         $this->entityManager->flush();
     }
 
-    /** @param list<int> $entryIds entries a rule's result was taken from */
-    private function matchAgain(int $userId, array $entryIds): void
+    private function matchAgain(int $userId, ?WithdrawnResultsModel $withdrawn): void
     {
-        if ([] === $entryIds) {
+        if (null === $withdrawn || [] === $withdrawn->entryIds) {
             return;
         }
-        $rules = $this->rules->findModelsForUsers([$userId]);
+        $rules = array_values(array_filter(
+            $this->rules->findModelsForUsers([$userId]),
+            $withdrawn->allowsTakeoverBy(...),
+        ));
         if ([] === $rules) {
             return;
         }
-        foreach (array_chunk($entryIds, self::REMATCH_CHUNK_SIZE) as $chunk) {
+        foreach (array_chunk($withdrawn->entryIds, self::REMATCH_CHUNK_SIZE) as $chunk) {
             $this->matcher->matchRules($rules, $this->candidates->findMatchableEntries($chunk));
         }
     }

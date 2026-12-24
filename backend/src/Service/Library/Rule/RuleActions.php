@@ -6,6 +6,7 @@ namespace App\Service\Library\Rule;
 
 use App\Entity\Rule;
 use App\Service\Library\Rule\Model\RuleMatchModel;
+use App\Service\Library\Rule\Model\WithdrawnResultsModel;
 use App\Service\Library\Rule\RuleActionHandler\RuleActionHandlerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Contracts\Service\ServiceCollectionInterface;
@@ -38,14 +39,18 @@ final readonly class RuleActions
         return $stored;
     }
 
-    /**
-     * @param list<int> $keptFeedIds with none, everything the rule did goes
-     *
-     * @return list<int> the entries the rule's action took its result from
-     */
-    public function withdraw(Rule $rule, array $keptFeedIds): array
+    /** @param list<int> $keptFeedIds with none, everything the rule did goes */
+    public function withdraw(Rule $rule, array $keptFeedIds): WithdrawnResultsModel
     {
-        return $this->handlers->get($rule->getAction()->value)->withdraw($rule->requireId(), $keptFeedIds);
+        $ruleId = $rule->requireId();
+        $action = $rule->getAction();
+
+        return new WithdrawnResultsModel(
+            $ruleId,
+            $action,
+            $rule->getLabel()?->requireId(),
+            $this->handlers->get($action->value)->withdraw($ruleId, $keptFeedIds),
+        );
     }
 
     /** @param list<int> $entryIds */

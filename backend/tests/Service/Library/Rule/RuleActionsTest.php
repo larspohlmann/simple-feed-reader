@@ -10,6 +10,7 @@ use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
+use App\Service\Library\Rule\Model\WithdrawnResultsModel;
 use App\Service\Library\Rule\RuleActions;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\RecordingRuleActionHandler;
@@ -96,7 +97,10 @@ final class RuleActionsTest extends KernelTestCase
 
     public function testWithdrawAsksOnlyTheRulesOwnHandler(): void
     {
-        self::assertSame([21, 22], $this->actions->withdraw(self::buildMuteRule(7), [3]));
+        self::assertEquals(
+            new WithdrawnResultsModel(7, RuleAction::Mute, null, [21, 22]),
+            $this->actions->withdraw(self::buildMuteRule(7), [3]),
+        );
 
         self::assertSame([['withdraw', 7, [3]]], $this->muting->calls);
         self::assertSame([], $this->labelling->calls);

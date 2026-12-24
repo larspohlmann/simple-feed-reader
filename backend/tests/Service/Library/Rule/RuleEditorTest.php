@@ -278,6 +278,32 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([], $recorder->queriesMatching('FROM entry '));
     }
 
+    /** @param \Closure(self): Rule $persistRemoved */
+    #[DataProvider('rulesNoOtherRuleActsLike')]
+    public function testRemovingARuleReadsNoEntryWhenNoOtherRuleDoesTheSame(\Closure $persistRemoved): void
+    {
+        $removed = $persistRemoved($this);
+        $this->persistLabelingRule($this->labelNamed($this->user, 'Later'), 'tablet');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, 'A tablet')]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->remove($removed);
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
+    }
+
+    /** @return iterable<string, array{\Closure(self): Rule}> */
+    public static function rulesNoOtherRuleActsLike(): iterable
+    {
+        yield 'a mute' => [
+            static fn (self $test): Rule => $test->persistRule($test->user, RuleConditionKind::Words, 'tablet'),
+        ];
+        yield 'another label' => [
+            static fn (self $test): Rule
+                => $test->persistLabelingRule($test->labelNamed($test->user, 'Work'), 'tablet'),
+        ];
+    }
+
     public function testRemovingTheOnlyRuleUnmutes(): void
     {
         $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
