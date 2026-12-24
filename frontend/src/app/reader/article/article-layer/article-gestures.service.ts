@@ -15,6 +15,7 @@ import {
   overscrollTriggersBack,
   rubberBand,
 } from '../../reader-gestures';
+import { LayoutService } from '../../layout.service';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { prefersReducedMotion } from '../../../core/reduced-motion';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
@@ -54,6 +55,7 @@ export interface ArticleGestureHost {
 export class ArticleGestures {
   private readonly layer = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly reduceMotion = prefersReducedMotion();
+  private readonly layout = inject(LayoutService);
   private host: ArticleGestureHost = {
     fullscreen: signal(false),
     scroller: signal(undefined),
@@ -66,8 +68,9 @@ export class ArticleGestures {
   private readonly snapping = signal(false);
   private readonly leavingState = signal(false);
   readonly leaving = this.leavingState.asReadonly();
-  private readonly tooLongToSlideState = signal(false);
-  readonly tooLongToSlide = this.tooLongToSlideState.asReadonly();
+  private readonly pastSlidingArea = signal(false);
+  /** Touch only: a mouse device never ends the page, and its wide layer passes the area early (#3216). */
+  readonly tooLongToSlide = computed(() => this.pastSlidingArea() && this.layout.isCoarse());
   private touchStartX = 0;
   private touchStartY = 0;
   private touchDx = 0;
@@ -134,7 +137,7 @@ export class ArticleGestures {
 
   private watchSlidingArea(): void {
     const stop = observeResize(inject(NgZone), [this.layer], () =>
-      this.tooLongToSlideState.set(
+      this.pastSlidingArea.set(
         this.layer.offsetWidth * this.layer.offsetHeight > MAX_SLIDING_AREA_PX,
       ),
     );
