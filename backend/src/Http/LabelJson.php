@@ -24,10 +24,20 @@ final class LabelJson
     }
 
     /**
+     * @param list<int> $entryIds the entries a label came off
+     *
+     * @return array{entryIds: list<int>}
+     */
+    public static function detached(array $entryIds): array
+    {
+        return ['entryIds' => $entryIds];
+    }
+
+    /**
      * @return array{
      *   labels: list<array{
      *     id: int, name: string, color: ?string, icon: ?string,
-     *     favoriteCount: int, keptCount: int, articleCount: int
+     *     favoriteCount: int, keptCount: int, articleCount: int, ruleCount: int
      *   }>,
      *   unlabeled: array{favoriteCount: int, keptCount: int},
      *   labeledCount: int
@@ -45,6 +55,7 @@ final class LabelJson
                     'favoriteCount' => $tally->favoriteCount,
                     'keptCount' => $tally->keptCount,
                     'articleCount' => $tally->articleCount,
+                    'ruleCount' => $tally->ruleCount,
                 ],
                 $tallies->labels,
             ),

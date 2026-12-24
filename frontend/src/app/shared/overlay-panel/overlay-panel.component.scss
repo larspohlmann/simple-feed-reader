@@ -80,10 +80,6 @@ h2 {
   overflow-y: auto;
   overscroll-behavior: contain;
 
-  /* Opt-in flex column, for content that gives up height before the body scrolls (#3195). */
-  display: var(--panel-body-display, block);
-  flex-direction: column;
-
   /* Opt-in SIZE container so a descendant can cap itself with `cqh` (#561):
      `%` can't satisfy both a tall containing block (for a sticky sidebar to
      travel in) and a one-screenful cap. Useless without --panel-h (#561). */
@@ -97,6 +93,9 @@ h2 {
   align-items: center;
   justify-content: flex-end;
   padding: var(--space-3) var(--space-5) var(--space-5);
+
+  /* The counterpart of --panel-head-divider, for a dialog whose footer is a distinct bar too. */
+  border-top: var(--panel-footer-divider, none);
 }
 
 // Footer buttons keep their own width and take a second line, so a long confirm

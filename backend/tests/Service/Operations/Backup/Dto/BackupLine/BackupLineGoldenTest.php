@@ -15,6 +15,7 @@ use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
@@ -38,8 +39,8 @@ use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionTagReference;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
-use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
+use App\Service\Operations\Backup\Model\RuleLineModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
 use App\Tests\Support\SerializesBackupLines;
@@ -276,15 +277,22 @@ final class BackupLineGoldenTest extends KernelTestCase
                     ],
                 ),
                 [
-                    new MutedTermLineModel(
+                    new RuleLineModel(
                         new RuleConditionModel(RuleConditionKind::Words, 'spoiler alert'),
                         ['https://example.com/feed.xml', 'https://example.org/feed.xml'],
+                        RuleAction::Mute,
                     ),
-                    new MutedTermLineModel(
+                    new RuleLineModel(
                         new RuleConditionModel(RuleConditionKind::Account, '@troll@example.social'),
                         null,
+                        RuleAction::Mute,
                     ),
-                    new MutedTermLineModel(new RuleConditionModel(RuleConditionKind::Title, 'Weekly Roundup'), []),
+                    new RuleLineModel(
+                        new RuleConditionModel(RuleConditionKind::Title, 'Weekly Roundup'),
+                        [],
+                        RuleAction::Label,
+                        'Später lesen',
+                    ),
                 ],
             ),
             '{"kind":"account","locale":"fr","scrapeFallbackEnabled":false,"magazineStyle":"airy",'
@@ -295,10 +303,10 @@ final class BackupLineGoldenTest extends KernelTestCase
             . '"savedSearchIncludedNetworks":["bluesky","lemmy"],'
             . '"forYouExcludedNetworks":["mastodon"],"allItemsExcludedNetworks":["lemmy","bluesky"],'
             . '"trendingExcludedNetworks":["bluesky"],"yourStreamExcludedNetworks":["mastodon",'
-            . '"lemmy"],"mutedTerms":[{"kind":"words","term":"spoiler alert",'
-            . '"feeds":["https://example.com/feed.xml","https://example.org/feed.xml"]},'
-            . '{"kind":"account","term":"@troll@example.social"},'
-            . '{"kind":"title","term":"Weekly Roundup","feeds":[]}]}',
+            . '"lemmy"],"rules":[{"kind":"words","term":"spoiler alert",'
+            . '"feeds":["https://example.com/feed.xml","https://example.org/feed.xml"],"action":"mute"},'
+            . '{"kind":"account","term":"@troll@example.social","action":"mute"},'
+            . '{"kind":"title","term":"Weekly Roundup","feeds":[],"action":"label","label":"Später lesen"}]}',
         ];
         yield 'account defaults' => [
             new AccountLine(
@@ -328,7 +336,7 @@ final class BackupLineGoldenTest extends KernelTestCase
             . '"feedDirectoryScope":{"countries":[],"languages":[]},'
             . '"savedSearchIncludedNetworks":[],"forYouExcludedNetworks":[],'
             . '"allItemsExcludedNetworks":[],"trendingExcludedNetworks":[],'
-            . '"yourStreamExcludedNetworks":[],"mutedTerms":[]}',
+            . '"yourStreamExcludedNetworks":[],"rules":[]}',
         ];
     }
 

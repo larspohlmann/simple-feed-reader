@@ -80,7 +80,8 @@ final class RulesTickSweepTest extends DbTestCase
         $this->persistEntry($feed, '(g+) x');
         $rule = $this->persistRule($user, RuleConditionKind::Words, '(g+)');
         $newestEntryId = (new RuleCandidateRepository($this->entityManager))->findNewestEntryId();
-        $rule->startBackfillUpTo(max($ceiling, $newestEntryId));
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(max($ceiling, $newestEntryId));
         $this->entityManager->flush();
 
         return $rule;

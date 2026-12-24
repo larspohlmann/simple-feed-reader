@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { aLabelTally } from '../../../testing/label-testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
 import { LabelsStore } from './labels.store';
@@ -8,15 +9,7 @@ import { LabelTally } from './labels.models';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 
-const work: LabelTally = {
-  id: 3,
-  name: 'Work',
-  favoriteCount: 2,
-  keptCount: 1,
-  articleCount: 3,
-  color: null,
-  icon: null,
-};
+const work = aLabelTally({ id: 3, favoriteCount: 2, keptCount: 1, articleCount: 3 });
 const LABELS_URL = 'https://api.test/api/labels';
 
 describe('LabelsStore (#2581)', () => {
@@ -203,8 +196,55 @@ describe('LabelsStore (#2581)', () => {
         favoriteCount: 0,
         keptCount: 0,
         articleCount: 0,
+        ruleCount: 0,
       },
     ]);
+  });
+
+  describe('a label created while tallies are on their way', () => {
+    const home: LabelTally = { ...work, id: 1, name: 'Home' };
+    const answerCreation = (): void =>
+      ctrl
+        .expectOne({ method: 'POST', url: LABELS_URL })
+        .flush({ label: { id: 3, name: 'Work', color: null, icon: null } });
+    const names = (): string[] => store.labels().map((label) => label.name);
+
+    it('is not lost to an answer read before it: the tallies are asked for again', () => {
+      store.create('Work').subscribe();
+      store.reload();
+      const early = ctrl.expectOne({ method: 'GET', url: LABELS_URL });
+      answerCreation();
+
+      expect(early.cancelled).toBe(true);
+      expect(names()).toEqual(['Work']);
+      answerTallies([home, work]);
+      expect(names()).toEqual(['Home', 'Work']);
+    });
+
+    it('is listed once when the tallies name it before its own answer', () => {
+      store.create('Work').subscribe();
+      store.reload();
+      ctrl
+        .expectOne({ method: 'GET', url: LABELS_URL })
+        .flush({ labels: [home, work], unlabeled: {}, labeledCount: 0 });
+      answerCreation();
+
+      expect(store.labels()).toEqual([home, work]);
+    });
+  });
+
+  it('holds why the tallies could not be loaded, until the next try', () => {
+    expect(store.error()).toBeNull();
+    store.reload();
+    ctrl
+      .expectOne(LABELS_URL)
+      .flush({ type: 'about:blank', title: 'No' }, { status: 502, statusText: 'Bad Gateway' });
+    expect(store.error()?.title).toBe('No');
+
+    store.reload();
+    expect(store.error()).toBeNull();
+    answerTallies([work]);
+    expect(store.error()).toBeNull();
   });
 
   it('edits a label and reloads the tallies', () => {
@@ -261,10 +301,13 @@ describe('LabelsStore (#2581)', () => {
     ctrl
       .expectOne({ method: 'PUT', url: 'https://api.test/api/entries/9/labels/3' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    store.detach(9, 3).subscribe();
+    let takenOffIds: number[] = [];
+    store.detach(9, 3).subscribe((entryIds) => (takenOffIds = entryIds));
     ctrl
       .expectOne({ method: 'DELETE', url: 'https://api.test/api/entries/9/labels/3' })
-      .flush(null, { status: 204, statusText: 'No Content' });
+      .flush({ entryIds: [9, 10] });
+
+    expect(takenOffIds).toEqual([9, 10]);
 
     ctrl.expectNone(LABELS_URL);
   });

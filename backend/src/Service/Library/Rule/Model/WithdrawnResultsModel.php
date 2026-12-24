@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Library\Rule\Model;
+
+use App\Enum\RuleAction;
+
+/** The entries a rule's action took its result from, with what the rule did to them until then. */
+final readonly class WithdrawnResultsModel
+{
+    /**
+     * @param list<int> $keptFeedIds the feeds the rule kept its results in; none when it was redefined or removed
+     * @param list<int> $entryIds
+     */
+    public function __construct(
+        public int $ruleId,
+        public RuleAction $action,
+        public int $actionTargetId,
+        public array $keptFeedIds,
+        public array $entryIds,
+    ) {
+    }
+
+    /**
+     * Whether the rule can have a new result on these entries: the rule itself unless it only dropped feeds, or one
+     * that does the same. Any other stored its own before.
+     */
+    public function allowsTakeoverBy(RuleModel $rule): bool
+    {
+        if ($rule->id === $this->ruleId) {
+            return [] === $this->keptFeedIds;
+        }
+
+        return $rule->action === $this->action && $rule->actionTargetId === $this->actionTargetId;
+    }
+}

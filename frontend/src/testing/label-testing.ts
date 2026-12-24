@@ -9,5 +9,6 @@ export const aLabelTally = (over: Partial<LabelTally> = {}): LabelTally => ({
   favoriteCount: 0,
   keptCount: 0,
   articleCount: 0,
+  ruleCount: 0,
   ...over,
 });

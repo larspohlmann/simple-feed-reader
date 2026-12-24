@@ -16,7 +16,7 @@ final readonly class RulesInUse implements FeatureUseInterface
 
     public function plannedTasks(): array
     {
-        return [PlannedTask::MutedTerms];
+        return [PlannedTask::Rules];
     }
 
     public function isInUse(): bool

@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: EntryLabelRepository::class)]
 #[ORM\Table(name: 'entry_label')]
 #[ORM\Index(name: 'idx_entry_label_entry', columns: ['entry_id'])]
+#[ORM\Index(name: 'idx_entry_label_rule', columns: ['rule_id'])]
 final class EntryLabel
 {
     #[ORM\Id]
@@ -26,11 +27,17 @@ final class EntryLabel
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $labeledAt;
 
-    public function __construct(Label $label, Entry $entry, \DateTimeImmutable $labeledAt)
+    /** The rule that set the label; null for one the reader set by hand. */
+    #[ORM\ManyToOne(targetEntity: Rule::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?Rule $rule;
+
+    public function __construct(Label $label, Entry $entry, \DateTimeImmutable $labeledAt, ?Rule $rule = null)
     {
         $this->label = $label;
         $this->entry = $entry;
         $this->labeledAt = $labeledAt;
+        $this->rule = $rule;
     }
 
     public function getLabel(): Label
@@ -46,5 +53,10 @@ final class EntryLabel
     public function getLabeledAt(): \DateTimeImmutable
     {
         return $this->labeledAt;
+    }
+
+    public function getRule(): ?Rule
+    {
+        return $this->rule;
     }
 }

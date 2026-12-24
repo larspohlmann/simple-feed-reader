@@ -33,7 +33,19 @@ final class ActivityScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             static fn () => $labels->countTalliesForUser($userId),
-            new PlanPin('LabelRepository::countLabeled', 'entry', 'PRIMARY'),
+            new PlanPin('LabelRepository::countFolders', 'entry', 'idx_entry_fold_keys'),
+        );
+    }
+
+    public function testLabelRuleCounts(): void
+    {
+        $labels = $this->service(LabelRepository::class);
+        $userId = $this->mainUser()->requireId();
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => $labels->countByRuleForUser($userId),
+            new PlanPin('LabelRepository::countByRuleForUser', 'entry', 'idx_entry_fold_keys'),
         );
     }
 

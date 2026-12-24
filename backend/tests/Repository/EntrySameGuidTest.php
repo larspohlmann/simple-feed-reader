@@ -13,11 +13,13 @@ use App\Enum\CanonicalItemKind;
 use App\Repository\EntryTwinRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 
 final class EntrySameGuidTest extends DbTestCase
 {
+    use NamesLabels;
     use SeedsUsers;
 
     private User $user;
@@ -68,6 +70,23 @@ final class EntrySameGuidTest extends DbTestCase
         $expected = [$read->requireId() => $readTwin->requireId(), $liked->requireId() => $likedTwin->requireId()];
         ksort($expected);
         self::assertSame($expected, $pairs);
+    }
+
+    public function testAPostTheUserOnlyTookALabelOffIsPairedToo(): void
+    {
+        $source = $this->entry($this->source, 'post-taken-off');
+        $target = $this->entry($this->target, 'post-taken-off');
+        $strangers = $this->entry($this->source, 'post-of-a-stranger');
+        $this->entry($this->target, 'post-of-a-stranger');
+        $this->markTakenOff($this->labelNamed($this->user, 'Work'), $source);
+        $stranger = $this->user('entry-same-guid-other@example.test');
+        $this->markTakenOff($this->labelNamed($stranger, 'Work'), $strangers);
+
+        self::assertSame([$source->requireId() => $target->requireId()], $this->entryTwins()->sameGuidEntryIds(
+            $this->user->requireId(),
+            $this->source->requireId(),
+            $this->target->requireId(),
+        ));
     }
 
     private function feed(string $url): Feed

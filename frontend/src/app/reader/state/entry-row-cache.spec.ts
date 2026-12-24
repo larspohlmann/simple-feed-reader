@@ -236,6 +236,27 @@ describe('EntryRowCache', () => {
       expect(readShownEntry(1).labels).toEqual([home]);
       expect(readShownEntry(2).labels).toEqual([]);
     });
+
+    it('drops the pill from the rows it came off alone', () => {
+      holdEntries(
+        buildCopy(1, null, { labels: [home, work] }),
+        buildCopy(2, null, { labels: [work] }),
+      );
+
+      cache.takeLabelOffLocally([1], work);
+
+      expect(readShownEntry(1).labels).toEqual([home]);
+      expect(readShownEntry(2).labels).toEqual([work]);
+    });
+
+    it('keeps the pill the reader is putting on a row it came off', () => {
+      holdEntries(buildCopy(1, null));
+      cache.attachLabel(1, work, new Subject()).subscribe();
+
+      cache.takeLabelOffLocally([1], work);
+
+      expect(readShownEntry(1).labels).toEqual([work]);
+    });
   });
 
   describe('per-user state (#2779)', () => {

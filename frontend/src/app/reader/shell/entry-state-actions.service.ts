@@ -164,8 +164,17 @@ export class EntryStateActions implements EntryActionHandler {
   }
 
   detachLabel(entry: EntryDto, label: LabelPill): void {
+    const list = this.list();
     this.changeLabel(entry, { entryId: entry.id, label, attached: false }, () =>
-      this.rows.detachLabel(entry.id, label, this.labels.detach(entry.id, label.id)),
+      this.rows.detachLabel(entry.id, label, this.labels.detach(entry.id, label.id)).pipe(
+        tap((entryIds) =>
+          this.takeLabelOffCopies(
+            list,
+            label,
+            entryIds.filter((id) => id !== entry.id),
+          ),
+        ),
+      ),
     );
   }
 
@@ -281,6 +290,13 @@ export class EntryStateActions implements EntryActionHandler {
         this.toast.showProblem(parseProblem(error));
       },
     });
+  }
+
+  /** Only the server knows on which copies of the article a rule had set the label (#3219). */
+  private takeLabelOffCopies(list: ListContext, label: LabelPill, copyIds: number[]): void {
+    const copies = copyIds.flatMap((id) => this.rows.entry(id) ?? []);
+    this.rows.takeLabelOffLocally(copyIds, label);
+    copies.forEach((copy) => moveWithLabels(list, copy, this.rows.entry(copy.id) ?? copy));
   }
 
   private saveState(entry: EntryDto, patch: EntryStatePatch, outcome: StateSaveOutcome): void {

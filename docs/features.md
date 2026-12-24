@@ -16,10 +16,10 @@ screenshots; the [gallery](screenshots.md) has more.
   which fills the reader pane while keeping a margin of page on both sides.
 - Read/unread tracking with "mark all read", favorites, and a separate
   "keep" list. Put your own labels on any article: they show as pills on each
-  row and in the article header, and a labelled article is never cleaned up.
-  Labels in the sidebar, there once an article has a label, lists everything you
-  labelled, with a folder per label; Favorites and Kept have a folder for each
-  label in use there.
+  row and in the article header, and an article you labelled yourself is never
+  cleaned up. Labels in the sidebar, there once an article has a label, lists
+  everything you labelled, with a folder per label; Favorites and Kept have a
+  folder for each label in use there.
 - Export Favorites, Kept, Labels or a single label as a bookmarks file (`bookmarks.html`,
   for browsers and tools such as Raindrop, Linkding, Wallabag or Pinboard) or as
   Google Reader JSON with the article text and labels, for feed readers such as
@@ -47,15 +47,18 @@ screenshots; the [gallery](screenshots.md) has more.
   tap or click still opens the original page.
 - Article links lose their tracking parameters, so the same article arriving
   through two feeds or a shared post is recognised as one.
-- Muted terms: hide posts that mention a word or come from an account (a
-  Mastodon, Bluesky or Lemmy handle), in every list. Favorites, kept, liked,
-  shared and labelled posts always stay. A term applies to all feeds or only to
-  the ones you choose, and you can change that later: drop a feed and its posts
-  are back at once, unless another term mutes them too. A term whose feeds you
-  have all unsubscribed stays listed and hides nothing. The reader shows no
-  count of what is hidden: the Settings section lists each term with how many
-  posts it hides, and that count, like "Show all muted posts" under the list,
-  opens a plain Settings page of what the mutes hide, and why.
+- Rules: mute posts that match, or give them a label. A rule looks for words, a
+  whole title or a category (`*` and `?` are wildcards), or for an account (a
+  Mastodon, Bluesky or Lemmy handle), in all feeds or only in the ones you
+  choose, and works through older posts as well as new ones. Everything about a
+  rule can be changed later, and what it did is redone to match. A mute hides
+  the post in every list; favorites, kept, liked and shared posts always stay,
+  and so do posts you labelled yourself. A label set by a rule does not keep a
+  post from being cleaned up, nor carry it over when you unsubscribe from its
+  feed; keeping it or making it a favorite does. A label you take off a post
+  stays off, and a post that matches both a mute and a label rule is hidden.
+  Settings → Rules lists each rule with how many posts it hides or labels, and
+  that count opens them.
 
 ## Listening
 

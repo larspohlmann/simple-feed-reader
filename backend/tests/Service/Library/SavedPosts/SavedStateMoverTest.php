@@ -7,9 +7,13 @@ namespace App\Tests\Service\Library\SavedPosts;
 use App\Entity\BackedUpReadMark;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
+use App\Entity\EntryLabelRemoval;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\Label;
+use App\Entity\Rule;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
@@ -17,14 +21,17 @@ use App\Service\Library\SavedPosts\SavedStateMover;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\NamesLabels;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SavedPostFixtures;
+use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\SimulatedFailure;
 use App\Tests\Support\StateMarks;
-use App\Tests\Support\UserFactory;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class SavedStateMoverTest extends DbTestCase
 {
     use NamesLabels;
+    use SeedsUsers;
 
     private const string READ_AT = '2026-10-16 08:00:00';
     private const string VIEWED_AT = '2026-10-16 08:05:00';
@@ -40,9 +47,7 @@ final class SavedStateMoverTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        /** @var UserPasswordHasherInterface $hasher */
-        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
-        $this->user = (new UserFactory($this->entityManager, $hasher))->create('mover@example.test');
+        $this->user = $this->user('mover@example.test');
         $feed = new Feed('https://mover.example/feed.xml');
         $this->entityManager->persist($feed);
         $this->source = SavedPostFixtures::entry($this->entityManager, $feed, 'source', 'https://mover.example/1');
@@ -232,18 +237,32 @@ final class SavedStateMoverTest extends DbTestCase
         self::assertNull($target->getHiddenAt());
     }
 
-    public function testASourceWithoutAnyStateStillGetsATargetRowAndNothingMoves(): void
+    /** A row would say "unread" and so beat the feed's mark-all-read date. */
+    public function testASourceWithoutAnyStateGivesTheTargetNone(): void
     {
-        $sourceId = $this->source->requireId();
-        $targetId = $this->target->requireId();
+        $this->moveSourceToTarget();
 
-        $this->mover()->move($this->user->requireId(), [$sourceId => $targetId]);
-        $this->entityManager->clear();
+        self::assertSame(0, $this->entityManager->getRepository(EntryState::class)->count([]));
+    }
 
-        $target = $this->stateOf($targetId);
-        self::assertFalse($target->isFavorite());
-        self::assertFalse($target->isKept());
-        self::assertFalse($target->isHidden());
+    public function testAMoveOfLabelsThatBreaksOffLeavesTheMarkOnTheSource(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $this->attachLabelByRule($work, $this->target, $rule);
+        $this->markTakenOff($work, $this->source);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->failQueriesMatching('DELETE FROM entry_label WHERE');
+
+        try {
+            $this->moveSourceToTarget();
+            self::fail('The move did not break off.');
+        } catch (SimulatedFailure) {
+        }
+
+        self::assertSame([$this->source->requireId()], $this->findTakenOffEntryIds($work));
+        self::assertSame([[$this->target->requireId(), $rule->requireId()]], $this->findLabelRows($work));
     }
 
     public function testTheReadMarkAndTheOpeningCarryOver(): void
@@ -300,23 +319,13 @@ final class SavedStateMoverTest extends DbTestCase
     public function testTwoSourcesOntoOneTargetLeaveEachLabelOnceOnTheTarget(): void
     {
         $work = $this->labelNamed($this->user, 'Work');
-        $otherSource = SavedPostFixtures::entry(
-            $this->entityManager,
-            $this->source->getFeed(),
-            'other-source',
-            'https://mover.example/3',
-        );
+        $otherSource = $this->persistOtherSource();
         $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::LATER_LABELING));
         $this->attachLabel($work, $otherSource, new \DateTimeImmutable(self::EARLIER_LABELING));
-        $targetId = $this->target->requireId();
 
-        $this->mover()->move(
-            $this->user->requireId(),
-            [$this->source->requireId() => $targetId, $otherSource->requireId() => $targetId],
-        );
-        $this->entityManager->clear();
+        $this->moveBothSourcesToTarget($otherSource);
 
-        self::assertSame(['Work'], $this->labelNamesOn($this->user, $targetId));
+        self::assertSame(['Work'], $this->labelNamesOn($this->user, $this->target->requireId()));
         self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
@@ -346,9 +355,7 @@ final class SavedStateMoverTest extends DbTestCase
 
     public function testAnotherUsersLabelOnTheSourceStaysWhereItIs(): void
     {
-        /** @var UserPasswordHasherInterface $hasher */
-        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
-        $stranger = (new UserFactory($this->entityManager, $hasher))->create('stranger@example.test');
+        $stranger = $this->user('stranger@example.test');
         $this->attachLabel($this->labelNamed($stranger, 'Theirs'), $this->source);
         $this->attachLabel($this->labelNamed($this->user, 'Mine'), $this->source);
 
@@ -357,6 +364,331 @@ final class SavedStateMoverTest extends DbTestCase
         self::assertSame(['Theirs'], $this->labelNamesOn($stranger, $this->source->requireId()));
         self::assertSame([], $this->labelNamesOn($stranger, $this->target->requireId()));
         self::assertSame(['Mine'], $this->labelNamesOn($this->user, $this->target->requireId()));
+    }
+
+    #[TestWith([true], 'all feeds')]
+    #[TestWith([false], 'the target\'s feed is chosen')]
+    public function testARuleLabelStaysTheRulesWhereTheRuleStillCovers(bool $isForAllFeeds): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $isForAllFeeds
+            ? $this->persistLabelingRule($work)
+            : $this->persistRuleOnFeed($work, $this->target->getFeed());
+        $this->attachLabelByRule($work, $this->source, $rule, new \DateTimeImmutable(self::EARLIER_LABELING));
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), $rule->requireId()]], $this->findLabelRows($work));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testARuleLabelBecomesAHandLabelWhereTheRuleDoesNotCover(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistRuleOnFeed($work, $this->persistFeed('https://chosen.example/feed.xml'));
+        $this->attachLabelByRule($work, $this->source, $rule, new \DateTimeImmutable(self::EARLIER_LABELING));
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testAHandLabelWinsOverARuleLabelOnTheTarget(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->attachLabelByRule(
+            $work,
+            $this->target,
+            $this->persistLabelingRule($work),
+            new \DateTimeImmutable(self::LATER_LABELING),
+        );
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testOfTwoHandLabelsTheEarlierDateReplacesARuleLabelOnTheTarget(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::LATER_LABELING));
+        $this->attachLabel($work, $other, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->attachLabelByRule($work, $this->target, $this->persistLabelingRule($work));
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testARuleLabelLeavesAHandLabelOnTheTargetAsItIs(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabelByRule($work, $this->source, $this->persistLabelingRule($work));
+        $this->attachLabel($work, $this->target, new \DateTimeImmutable(self::LATER_LABELING));
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testATargetAnotherRuleLabelledStaysThatRules(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $elsewhere = $this->persistRuleOnFeed($work, $this->persistFeed('https://chosen.example/feed.xml'));
+        $covering = $this->persistLabelingRule($work, 'covering');
+        $this->attachLabelByRule($work, $this->source, $elsewhere);
+        $this->attachLabelByRule($work, $this->target, $covering);
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), $covering->requireId()]], $this->findLabelRows($work));
+    }
+
+    public function testRemovalMarksMoveAlong(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabelByRule($work, $this->target, $this->persistLabelingRule($work));
+        $this->markTakenOff($work, $this->source);
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([], $this->findLabelRows($work));
+        self::assertSame([$this->target->requireId()], $this->findTakenOffEntryIds($work));
+    }
+
+    #[TestWith([true], 'covered')]
+    #[TestWith([false], 'not covered')]
+    public function testARuleLabelDoesNotArriveWhereTheLabelWasTakenOff(bool $isForAllFeeds): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $isForAllFeeds
+            ? $this->persistLabelingRule($work)
+            : $this->persistRuleOnFeed($work, $this->persistFeed('https://chosen.example/feed.xml'));
+        $this->attachLabelByRule($work, $this->source, $rule);
+        $this->markTakenOff($work, $this->target);
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([], $this->findLabelRows($work));
+        self::assertSame([$this->target->requireId()], $this->findTakenOffEntryIds($work));
+    }
+
+    #[TestWith([true], 'the label is on the source')]
+    #[TestWith([false], 'the label is on the target')]
+    public function testAHandLabelBeatsARemovalMark(bool $isLabelOnSource): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $isLabelOnSource ? $this->source : $this->target);
+        $this->markTakenOff($work, $isLabelOnSource ? $this->target : $this->source);
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame([], $this->findTakenOffEntryIds($work));
+    }
+
+    public function testAMarkOnlyConcernsItsOwnLabel(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $readLater = $this->labelNamed($this->user, 'Read later');
+        $rule = $this->persistLabelingRule($work);
+        $this->attachLabelByRule($work, $this->source, $rule);
+        $this->attachLabel($readLater, $this->target);
+        $this->markTakenOff($readLater, $this->source);
+        $this->markTakenOff($this->labelNamed($this->user, 'Unwanted'), $this->source);
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), $rule->requireId()]], $this->findLabelRows($work));
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($readLater));
+        self::assertSame(
+            [$this->target->requireId()],
+            $this->findTakenOffEntryIds($this->labelNamed($this->user, 'Unwanted')),
+        );
+    }
+
+    #[TestWith([true], 'the hand label comes first')]
+    #[TestWith([false], 'the hand label comes last')]
+    public function testOfTwoSourcesAHandLabelWinsOverARuleLabelAndAMark(bool $isHandFirst): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $readLater = $this->labelNamed($this->user, 'Read later');
+        $other = $this->persistOtherSource();
+        [$byHand, $byRule] = $isHandFirst ? [$this->source, $other] : [$other, $this->source];
+        $this->attachLabel($work, $byHand, new \DateTimeImmutable(self::LATER_LABELING));
+        $this->attachLabelByRule($work, $byRule, $this->persistLabelingRule($work));
+        $this->attachLabel($readLater, $byHand);
+        $this->markTakenOff($readLater, $byRule);
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($readLater));
+        self::assertSame([], $this->findTakenOffEntryIds($readLater));
+    }
+
+    public function testOfTwoSourcesAMarkWinsOverARuleLabel(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $elsewhere = $this->persistRuleOnFeed($work, $this->persistFeed('https://chosen.example/feed.xml'));
+        $this->attachLabelByRule($work, $this->source, $elsewhere);
+        $this->markTakenOff($work, $other);
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([], $this->findLabelRows($work));
+        self::assertSame([$this->target->requireId()], $this->findTakenOffEntryIds($work));
+    }
+
+    public function testOfTwoSourcesTheRuleThatCoversTheTargetKeepsTheLabel(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $elsewhere = $this->persistRuleOnFeed($work, $this->persistFeed('https://chosen.example/feed.xml'));
+        $covering = $this->persistLabelingRule($work, 'covering');
+        $this->attachLabelByRule($work, $this->source, $elsewhere, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->attachLabelByRule($work, $other, $covering, new \DateTimeImmutable(self::LATER_LABELING));
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([[$this->target->requireId(), $covering->requireId()]], $this->findLabelRows($work));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testOfTwoSourcesWithOneDateTheLowestRuleKeepsTheLabel(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $lowest = $this->persistLabelingRule($work, 'lowest');
+        $this->attachLabelByRule($work, $this->source, $this->persistLabelingRule($work, 'second'));
+        $this->attachLabelByRule($work, $other, $lowest);
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([[$this->target->requireId(), $lowest->requireId()]], $this->findLabelRows($work));
+    }
+
+    public function testAnotherUsersRuleLabelsAndMarksStayWhereTheyAre(): void
+    {
+        $stranger = $this->user('stranger@example.test');
+        $theirs = $this->labelNamed($stranger, 'Theirs');
+        $theirRule = $this->persistLabelingRule($theirs);
+        $this->attachLabelByRule($theirs, $this->source, $theirRule);
+        $this->attachLabelByRule($theirs, $this->target, $theirRule);
+        $unwanted = $this->labelNamed($stranger, 'Unwanted');
+        $this->markTakenOff($unwanted, $this->source);
+        $markedByRule = $this->labelNamed($stranger, 'Marked, by rule');
+        $this->attachLabelByRule($markedByRule, $this->target, $this->persistLabelingRule($markedByRule));
+        $markedByHand = $this->labelNamed($stranger, 'Marked, by hand');
+        $this->attachLabel($markedByHand, $this->target);
+        $this->markTakenOff($markedByRule, $this->target);
+        $this->markTakenOff($markedByHand, $this->target);
+        $mine = $this->labelNamed($this->user, 'Mine');
+        $this->attachLabelByRule($mine, $this->source, $this->persistLabelingRule($mine));
+
+        $this->moveSourceToTarget();
+
+        $theirRuleId = $theirRule->requireId();
+        self::assertSame(
+            [[$this->source->requireId(), $theirRuleId], [$this->target->requireId(), $theirRuleId]],
+            $this->findLabelRows($theirs),
+        );
+        self::assertSame([$this->source->requireId()], $this->findTakenOffEntryIds($unwanted));
+        self::assertCount(1, $this->findLabelRows($markedByRule));
+        self::assertSame([$this->target->requireId()], $this->findTakenOffEntryIds($markedByRule));
+        self::assertSame([$this->target->requireId()], $this->findTakenOffEntryIds($markedByHand));
+    }
+
+    public function testManySourcesTakeAFewStatementsAndTheEarliestDateCounts(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $unwanted = $this->labelNamed($this->user, 'Unwanted');
+        $sources = $this->persistManySources(501);
+        foreach ($sources as $index => $source) {
+            $labeledAt = new \DateTimeImmutable(500 === $index ? self::EARLIER_LABELING : self::LATER_LABELING);
+            $this->entityManager->persist(new EntryLabel($work, $source, $labeledAt, $rule));
+            $this->entityManager->persist(new EntryLabelRemoval($unwanted, $source));
+        }
+        $this->entityManager->flush();
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+        $targetId = $this->target->requireId();
+
+        $this->mover()->move($this->user->requireId(), array_fill_keys(
+            array_map(static fn (Entry $source): int => $source->requireId(), $sources),
+            $targetId,
+        ));
+
+        self::assertLessThan(15, \count($recorder->queriesMatching('entry_label')));
+        self::assertSame([[$targetId, $rule->requireId()]], $this->findLabelRows($work));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+        self::assertSame([$targetId], $this->findTakenOffEntryIds($unwanted));
+    }
+
+    /** @return list<Entry> */
+    private function persistManySources(int $count): array
+    {
+        $sources = [];
+        $publishedAt = new \DateTimeImmutable(self::READ_AT);
+        for ($index = 0; $index < $count; ++$index) {
+            $guid = 'many-' . $index;
+            $source = new Entry($this->source->getFeed(), $guid, null, $guid, $publishedAt, $publishedAt);
+            $this->entityManager->persist($source);
+            $sources[] = $source;
+        }
+        $this->entityManager->flush();
+
+        return $sources;
+    }
+
+    private function persistFeed(string $url): Feed
+    {
+        $feed = new Feed($url);
+        $this->entityManager->persist($feed);
+        $this->entityManager->flush();
+
+        return $feed;
+    }
+
+    private function persistRuleOnFeed(Label $label, Feed $feed): Rule
+    {
+        $subscription = new Subscription($this->user, $feed, new \DateTimeImmutable(self::READ_AT));
+        $this->entityManager->persist($subscription);
+        $rule = $this->persistLabelingRule($label, 'restricted');
+        $rule->restrictToSubscriptions([$subscription]);
+        $this->entityManager->flush();
+
+        return $rule;
+    }
+
+    private function persistOtherSource(): Entry
+    {
+        return SavedPostFixtures::entry(
+            $this->entityManager,
+            $this->source->getFeed(),
+            'other-source',
+            'https://mover.example/3',
+        );
+    }
+
+    private function moveBothSourcesToTarget(Entry $otherSource): void
+    {
+        $targetId = $this->target->requireId();
+        $this->mover()->move(
+            $this->user->requireId(),
+            [$this->source->requireId() => $targetId, $otherSource->requireId() => $targetId],
+        );
+        $this->entityManager->clear();
     }
 
     private function moveSourceToTarget(): void

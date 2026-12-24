@@ -41,4 +41,9 @@ final readonly class MuteActionHandler implements RuleActionHandlerInterface
     {
         $this->mutedEntries->deleteForUserInFeeds($userId, $feedIds);
     }
+
+    public function countByRule(int $userId): array
+    {
+        return $this->mutedEntries->countHiddenByRuleForUser($userId);
+    }
 }

@@ -22,6 +22,12 @@ enum EntryPlanHint
      */
     case FeedRootWalk;
 
+    /**
+     * Forces idx_entry_fold_keys for a count that folds copies: unhinted, MySQL takes the primary key and reads a page
+     * of wide rows for nearly every entry (#3219).
+     */
+    case FoldKeyLookup;
+
     /** Drives the saved-search tallies from the memberships; unhinted, MySQL may walk every subscribed root. */
     case SavedSearchMemberWalk;
 
@@ -36,6 +42,8 @@ enum EntryPlanHint
     public const string ARTICLE_HASH_INDEX_NAME = 'idx_entry_article_hash';
 
     public const string FEED_ROOT_INDEX_NAME = 'idx_entry_feed_root';
+
+    public const string FOLD_KEYS_INDEX_NAME = 'idx_entry_fold_keys';
 
     public const string ENTRY_DQL_ALIAS = 'e';
 
@@ -59,6 +67,7 @@ enum EntryPlanHint
             self::DuplicateLookup => $joinPrefix . ' ' . $forceIndex(self::URL_HASH_INDEX_NAME),
             self::ArticleShareLookup => $joinPrefix . ' ' . $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
             self::FeedRootWalk => $forceIndex(self::FEED_ROOT_INDEX_NAME),
+            self::FoldKeyLookup => $forceIndex(self::FOLD_KEYS_INDEX_NAME),
             self::SavedSearchMembershipFilter => 'NO_INDEX(' . $entryAlias . ' ' . self::FEED_ROOT_INDEX_NAME . ')',
             self::StreamMemberWalk => 'JOIN_PREFIX('
                 . $resolveSqlAlias(self::STREAM_MEMBER_DQL_ALIAS) . ', ' . $entryAlias . ')',

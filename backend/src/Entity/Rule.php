@@ -15,15 +15,19 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: RuleRepository::class)]
 #[ORM\Table(name: 'rule')]
 #[ORM\Index(name: 'idx_rule_user', columns: ['user_id'])]
+#[ORM\Index(name: 'idx_rule_label', columns: ['label_id'])]
 #[ORM\UniqueConstraint(
-    name: 'uniq_rule_user_action_kind_term',
-    columns: ['user_id', 'action', 'kind', 'normalized_term'],
+    name: 'uniq_rule_user_action_target_kind_term',
+    columns: ['user_id', 'action', 'action_target_id', 'kind', 'normalized_term'],
 )]
 final class Rule
 {
     use PersistedId;
 
     public const int TERM_MAX_LENGTH = 100;
+
+    /** Above every entry id: the highest value the signed INT column takes. */
+    private const int OPEN_BACKFILL_CEILING = 2147483647;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -36,6 +40,14 @@ final class Rule
 
     #[ORM\Column(length: 16, enumType: RuleAction::class, options: ['default' => RuleAction::Mute->value])]
     private RuleAction $action;
+
+    #[ORM\ManyToOne(targetEntity: Label::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?Label $label = null;
+
+    /** The label's id, or 0 for an action without one: a unique index lets NULLs repeat. */
+    #[ORM\Column(name: 'action_target_id', options: ['default' => 0])]
+    private int $actionTargetId = 0;
 
     #[ORM\Column(length: 16, enumType: RuleConditionKind::class)]
     private RuleConditionKind $kind;
@@ -74,6 +86,7 @@ final class Rule
         string $term,
         string $normalizedTerm,
         \DateTimeImmutable $createdAt,
+        ?Label $label = null,
     ) {
         $this->user = $user;
         $this->action = $action;
@@ -81,6 +94,8 @@ final class Rule
         $this->term = $term;
         $this->normalizedTerm = $normalizedTerm;
         $this->createdAt = $createdAt;
+        $this->label = $label;
+        $this->actionTargetId = $label?->requireId() ?? 0;
         $this->subscriptions = new ArrayCollection();
     }
 
@@ -97,6 +112,16 @@ final class Rule
     public function getAction(): RuleAction
     {
         return $this->action;
+    }
+
+    public function getLabel(): ?Label
+    {
+        return $this->label;
+    }
+
+    public function getActionTargetId(): int
+    {
+        return $this->actionTargetId;
     }
 
     public function getKind(): RuleConditionKind
@@ -117,6 +142,17 @@ final class Rule
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    /** Takes the action, label, kind and term of $draft, a rule that is never stored itself. */
+    public function redefine(self $draft): void
+    {
+        $this->action = $draft->action;
+        $this->label = $draft->label;
+        $this->actionTargetId = $draft->actionTargetId;
+        $this->kind = $draft->kind;
+        $this->term = $draft->term;
+        $this->normalizedTerm = $draft->normalizedTerm;
     }
 
     public function getMatchedUpToEntryId(): int
@@ -181,10 +217,21 @@ final class Rule
         return $this->matchedUpToEntryId < $this->backfillCeilingEntryId;
     }
 
-    public function startBackfillUpTo(int $ceilingEntryId): void
+    /** Leaves the ceiling open: only the first slice, which runs once this is committed, can tell it. */
+    public function startBackfill(): void
     {
-        $this->backfillCeilingEntryId = $ceilingEntryId;
+        $this->backfillCeilingEntryId = self::OPEN_BACKFILL_CEILING;
         $this->matchedUpToEntryId = 0;
+    }
+
+    public function hasOpenBackfillCeiling(): bool
+    {
+        return self::OPEN_BACKFILL_CEILING === $this->backfillCeilingEntryId;
+    }
+
+    public function fixBackfillCeiling(int $newestEntryId): void
+    {
+        $this->backfillCeilingEntryId = $newestEntryId;
     }
 
     public function advanceMatchedUpTo(int $entryId): void

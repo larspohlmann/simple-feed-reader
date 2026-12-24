@@ -12,8 +12,8 @@ use App\Service\Library\Rule\RuleMatcher;
 use App\Service\Library\Search\EntryIndexer;
 
 /**
- * What every entry that has just arrived needs once the flush gave it its id: mutes, the index, its copies' read. Mutes
- * come first: the index call is slow, and a list read during it would show an entry that then vanishes.
+ * What every entry that has just arrived needs once the flush gave it its id: the rules, the index, its copies' read.
+ * The rules come first: the index call is slow, and a list read during it would show a muted entry that then vanishes.
  */
 final readonly class ArrivedEntries
 {
@@ -58,6 +58,7 @@ final readonly class ArrivedEntries
     {
         $mutes = array_filter($matches, static fn (RuleMatchModel $match): bool => match ($match->rule->action) {
             RuleAction::Mute => true,
+            RuleAction::Label => false,
         });
 
         return array_column($mutes, 'entryId', 'entryId');

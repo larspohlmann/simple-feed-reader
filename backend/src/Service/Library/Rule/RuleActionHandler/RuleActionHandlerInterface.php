@@ -12,6 +12,9 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 interface RuleActionHandlerInterface
 {
     /**
+     * The rule may have changed since it matched: a match counts only while the stored rule has the same definition and
+     * covers the entry's feed.
+     *
      * @param list<RuleMatchModel> $matches every matching rule; for an entry, each user's lowest rule id first
      *
      * @return int the results stored, without a match that adds nothing to what is there
@@ -30,4 +33,7 @@ interface RuleActionHandlerInterface
 
     /** @param list<int> $feedIds */
     public function forgetFeeds(int $userId, array $feedIds): void;
+
+    /** @return array<int, int> by rule id; a rule without a result may be missing */
+    public function countByRule(int $userId): array;
 }

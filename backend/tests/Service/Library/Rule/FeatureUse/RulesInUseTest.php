@@ -18,9 +18,9 @@ final class RulesInUseTest extends DbTestCase
     use MutesEntries;
     use SeedsUsers;
 
-    public function testNamesTheMutedTermsTask(): void
+    public function testNamesTheRulesTask(): void
     {
-        self::assertSame([PlannedTask::MutedTerms], $this->check()->plannedTasks());
+        self::assertSame([PlannedTask::Rules], $this->check()->plannedTasks());
     }
 
     public function testRulesAreNotInUseWithoutARule(): void
@@ -31,7 +31,8 @@ final class RulesInUseTest extends DbTestCase
     public function testRulesAreInUseForARuleStillBackfilling(): void
     {
         $rule = $this->persistRule($this->user('muted@example.test'), RuleConditionKind::Words, 'Bayern');
-        $rule->startBackfillUpTo(10);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(10);
         $this->entityManager->flush();
 
         self::assertTrue($this->check()->isInUse());
@@ -40,7 +41,8 @@ final class RulesInUseTest extends DbTestCase
     public function testRulesAreInUseOnceEveryRuleCaughtUp(): void
     {
         $rule = $this->persistRule($this->user('muted-done@example.test'), RuleConditionKind::Words, 'Bayern');
-        $rule->startBackfillUpTo(10);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(10);
         $rule->advanceMatchedUpTo(10);
         $this->entityManager->flush();
 

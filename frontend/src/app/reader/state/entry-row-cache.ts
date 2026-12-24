@@ -155,11 +155,7 @@ export class EntryRowCache {
   }
 
   /** The label leaves the entry at once; a failure puts back this label alone. */
-  detachLabel(
-    entryId: number,
-    label: LabelPill,
-    request$: Observable<unknown>,
-  ): Observable<unknown> {
+  detachLabel<T>(entryId: number, label: LabelPill, request$: Observable<T>): Observable<T> {
     return this.changeLabel({ entryId, label, attached: false }, request$);
   }
 
@@ -202,6 +198,16 @@ export class EntryRowCache {
   /** Takes a label deleted on the server off every row; no request. */
   dropLabelLocally(labelId: number): void {
     this.patchLabelled(labelId, (labels) => labels.filter((label) => label.id !== labelId));
+  }
+
+  /** Takes a label off the rows of the entries the server took it off; no request. A change to it still on the wire
+   *  stands. */
+  takeLabelOffLocally(entryIds: readonly number[], label: LabelPill): void {
+    this.patch(entryIds, (row) =>
+      this.labelsInFlight.overlay(
+        withLabelChange(row, { entryId: row.id, label, attached: false }),
+      ),
+    );
   }
 
   private writeListRow(row: EntryListRowDto): Signal<EntryDto> {
@@ -249,7 +255,7 @@ export class EntryRowCache {
     );
   }
 
-  private changeLabel(change: LabelChange, request$: Observable<unknown>): Observable<unknown> {
+  private changeLabel<T>(change: LabelChange, request$: Observable<T>): Observable<T> {
     const release = this.labelsInFlight.add(change);
     this.patch([change.entryId], (row) => withLabelChange(row, change));
     return request$.pipe(

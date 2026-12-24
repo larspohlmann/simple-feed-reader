@@ -6,6 +6,7 @@ namespace App\Service\Library\Rule;
 
 use App\Entity\Rule;
 use App\Service\Library\Rule\Model\RuleMatchModel;
+use App\Service\Library\Rule\Model\WithdrawnResultsModel;
 use App\Service\Library\Rule\RuleActionHandler\RuleActionHandlerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Contracts\Service\ServiceCollectionInterface;
@@ -38,14 +39,19 @@ final readonly class RuleActions
         return $stored;
     }
 
-    /**
-     * @param list<int> $keptFeedIds with none, everything the rule did goes
-     *
-     * @return list<int> the entries the rule's action took its result from
-     */
-    public function withdraw(Rule $rule, array $keptFeedIds): array
+    /** @param list<int> $keptFeedIds with none, everything the rule did goes */
+    public function withdraw(Rule $rule, array $keptFeedIds): WithdrawnResultsModel
     {
-        return $this->handlers->get($rule->getAction()->value)->withdraw($rule->requireId(), $keptFeedIds);
+        $ruleId = $rule->requireId();
+        $action = $rule->getAction();
+
+        return new WithdrawnResultsModel(
+            $ruleId,
+            $action,
+            $rule->getActionTargetId(),
+            $keptFeedIds,
+            $this->handlers->get($action->value)->withdraw($ruleId, $keptFeedIds),
+        );
     }
 
     /** @param list<int> $entryIds */
@@ -62,5 +68,23 @@ final readonly class RuleActions
         foreach ($this->handlers as $handler) {
             $handler->forgetFeeds($userId, $feedIds);
         }
+    }
+
+    public function countForRule(Rule $rule): int
+    {
+        $counts = $this->handlers->get($rule->getAction()->value)->countByRule($rule->getUser()->requireId());
+
+        return $counts[$rule->requireId()] ?? 0;
+    }
+
+    /** @return array<int, int> by rule id; a rule without a result may be missing */
+    public function countByRule(int $userId): array
+    {
+        $counts = [];
+        foreach ($this->handlers as $handler) {
+            $counts += $handler->countByRule($userId);
+        }
+
+        return $counts;
     }
 }

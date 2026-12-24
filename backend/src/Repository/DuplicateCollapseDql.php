@@ -27,35 +27,63 @@ final readonly class DuplicateCollapseDql
 
     public function apply(QueryBuilder $qb, CollapseScope $scope, int $userId): void
     {
-        self::hideWhenEarlierExists(
-            $qb,
-            'e.location.urlHash',
-            $this->buildEarlierCopyDql('location.urlHash', EntryAliases::collapse(), $scope->copies),
-        );
-        self::hideWhenEarlierExists(
-            $qb,
-            'e.canonicalItem',
-            $this->buildEarlierCopyDql('canonicalItem', EntryAliases::itemCollapse(), $scope->copies),
-        );
-        $item = self::resolveJoinAlias($qb, 'e.canonicalItem', 'collapseItem');
-        self::hideWhenEarlierExists(
-            $qb,
-            $item . '.crossPostHash',
-            $this->buildEarlierCrossPostDql($item, $scope->crossPosts),
-        );
-        if ($scope->foldsArticles) {
-            self::hideWhenEarlierExists(
-                $qb,
-                'e.location.articleHash',
-                $this->buildOutletArticleDql(self::resolveJoinAlias($qb, 'e.feed', 'collapseFeed'), $scope->copies),
-            );
+        foreach ($this->buildConditions($qb, $scope, '') as $condition) {
+            $qb->andWhere($condition);
         }
         $qb->setParameter('user', $userId);
     }
 
-    private static function hideWhenEarlierExists(QueryBuilder $qb, string $key, string $earlierDql): void
+    /**
+     * apply() as one condition, for a second collapse in one query; $aliasPrefix keeps the two apart. The caller binds
+     * :user.
+     */
+    public function buildCondition(QueryBuilder $qb, CollapseScope $scope, string $aliasPrefix): string
     {
-        $qb->andWhere(\sprintf('%s IS NULL OR NOT EXISTS (%s)', $key, $earlierDql));
+        return '(' . implode(') AND (', $this->buildConditions($qb, $scope, $aliasPrefix)) . ')';
+    }
+
+    /** @return list<string> */
+    private function buildConditions(QueryBuilder $qb, CollapseScope $scope, string $aliasPrefix): array
+    {
+        $item = self::resolveJoinAlias($qb, 'e.canonicalItem', 'collapseItem');
+        $conditions = [
+            self::hideWhenEarlierExists('e.location.urlHash', $this->buildEarlierCopyDql(
+                'location.urlHash',
+                EntryAliases::collapse()->withPrefix($aliasPrefix),
+                $scope->copies,
+            )),
+            self::hideWhenEarlierExists('e.canonicalItem', $this->buildEarlierCopyDql(
+                'canonicalItem',
+                EntryAliases::itemCollapse()->withPrefix($aliasPrefix),
+                $scope->copies,
+            )),
+            self::hideWhenEarlierExists(
+                $item . '.crossPostHash',
+                $this->buildEarlierCrossPostDql(
+                    $item,
+                    EntryAliases::crossPostCollapse()->withPrefix($aliasPrefix),
+                    $scope->crossPosts,
+                ),
+            ),
+        ];
+        if ($scope->foldsArticles) {
+            $feed = self::resolveJoinAlias($qb, 'e.feed', 'collapseFeed');
+            $conditions[] = self::hideWhenEarlierExists(
+                'e.location.articleHash',
+                $this->buildOutletArticleDql(
+                    $feed,
+                    EntryAliases::articleCollapse()->withPrefix($aliasPrefix),
+                    $scope->copies,
+                ),
+            );
+        }
+
+        return $conditions;
+    }
+
+    private static function hideWhenEarlierExists(string $key, string $earlierDql): string
+    {
+        return \sprintf('%s IS NULL OR NOT EXISTS (%s)', $key, $earlierDql);
     }
 
     private static function resolveJoinAlias(QueryBuilder $qb, string $association, string $fallbackAlias): string
@@ -89,14 +117,14 @@ final readonly class DuplicateCollapseDql
     /**
      * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
      */
-    private function buildEarlierCrossPostDql(string $item, \Closure $applyScope): string
+    private function buildEarlierCrossPostDql(string $item, EntryAliases $aliases, \Closure $applyScope): string
     {
-        $aliases = EntryAliases::crossPostCollapse();
         $earlier = $aliases->entry;
+        $crossPostItem = 'crossPostItem' . ucfirst($earlier);
         $inner = $this->buildSubscribedEntryQuery($aliases)
-            ->join(\sprintf('%s.canonicalItem', $earlier), 'crossPostItem')
-            ->andWhere(\sprintf('crossPostItem.crossPostHash = %s.crossPostHash', $item))
-            ->andWhere(\sprintf('crossPostItem <> %s', $item))
+            ->join(\sprintf('%s.canonicalItem', $earlier), $crossPostItem)
+            ->andWhere(\sprintf('%s.crossPostHash = %s.crossPostHash', $crossPostItem, $item))
+            ->andWhere(\sprintf('%s <> %s', $crossPostItem, $item))
             // Hole-free only while every copy of an item shares publishedAt; a kind whose copies diverge loses groups.
             ->andWhere(\sprintf(
                 '%1$s.dates.publishedAt < e.dates.publishedAt'
@@ -111,14 +139,14 @@ final readonly class DuplicateCollapseDql
     /**
      * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
      */
-    private function buildOutletArticleDql(string $outerFeed, \Closure $applyScope): string
+    private function buildOutletArticleDql(string $outerFeed, EntryAliases $aliases, \Closure $applyScope): string
     {
-        $aliases = EntryAliases::articleCollapse();
         $outlet = $aliases->entry;
+        $articleFeed = 'articleFeed' . ucfirst($outlet);
         $inner = $this->buildSubscribedEntryQuery($aliases)
-            ->join(\sprintf('%s.feed', $outlet), 'articleFeed')
+            ->join(\sprintf('%s.feed', $outlet), $articleFeed)
             ->andWhere(\sprintf('%s.location.articleHash = e.location.articleHash', $outlet))
-            ->andWhere(\sprintf('articleFeed.network IS NULL AND %s.network IS NOT NULL', $outerFeed));
+            ->andWhere(\sprintf('%s.network IS NULL AND %s.network IS NOT NULL', $articleFeed, $outerFeed));
         $applyScope($inner, $aliases);
 
         return $inner->getDQL();

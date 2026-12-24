@@ -7,6 +7,8 @@ namespace App\Service\Library\Label;
 use App\Entity\Entry;
 use App\Entity\Label;
 use App\Entity\User;
+use App\Repository\EntryCopyRepository;
+use App\Repository\EntryLabelRemovalRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryListRow;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -18,6 +20,8 @@ final readonly class EntryLabeling
 {
     public function __construct(
         private EntryLabelRepository $entryLabels,
+        private EntryLabelRemovalRepository $entryLabelRemovals,
+        private EntryCopyRepository $entryCopies,
         private LabelEditor $labelEditor,
         private EntryStateResolver $stateResolver,
         private MuteExemptionWrites $exemptionWrites,
@@ -29,7 +33,12 @@ final readonly class EntryLabeling
     {
         $user = $label->getUser();
         $this->stateResolver->resolve($user, $row);
-        $this->entryLabels->addMissing([$row->entry->requireId() => [$label->requireId() => $this->clock->now()]]);
+        $entryId = $row->entry->requireId();
+        $this->entryLabels->attachByHand([$entryId => [$label->requireId() => $this->clock->now()]]);
+        $this->entryLabelRemovals->forget(
+            $label->requireId(),
+            $this->entryCopies->findCopyIds($user->requireId(), $entryId),
+        );
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $row->entry);
     }
 
@@ -51,12 +60,21 @@ final readonly class EntryLabeling
             }
         }
 
-        $this->entryLabels->addMissing($labeledAtByEntryId);
+        $this->entryLabels->attachByHand($labeledAtByEntryId);
     }
 
-    public function detach(Label $label, Entry $entry): void
+    /** @return list<int> the entries the label came off, copies included */
+    public function detach(Label $label, Entry $entry): array
     {
-        $this->entryLabels->removeFor($label, $entry);
-        $this->exemptionWrites->recordExemptionChange($label->getUser()->requireId(), $entry);
+        $user = $label->getUser();
+        [$labelId, $entryId] = [$label->requireId(), $entry->requireId()];
+        // Marked before its copies are listed: a copy stored later finds the mark, one stored earlier is listed.
+        $this->entryLabelRemovals->addMissing($labelId, [$entryId]);
+        $copyIds = $this->entryCopies->findCopyIds($user->requireId(), $entryId);
+        $this->entryLabelRemovals->addMissing($labelId, $copyIds);
+        $takenOffIds = $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
+        $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
+
+        return $takenOffIds;
     }
 }

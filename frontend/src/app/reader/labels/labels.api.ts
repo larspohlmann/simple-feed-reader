@@ -38,8 +38,11 @@ export class LabelsApi {
     return this.http.put<void>(this.entryLabelUrl(entryId, labelId), null);
   }
 
-  detach(entryId: number, labelId: number): Observable<void> {
-    return this.http.delete<void>(this.entryLabelUrl(entryId, labelId));
+  /** Answers with the entries the label came off: a label a rule set is off the entry's copies too. */
+  detach(entryId: number, labelId: number): Observable<number[]> {
+    return this.http
+      .delete<{ entryIds: number[] }>(this.entryLabelUrl(entryId, labelId))
+      .pipe(map((response) => response.entryIds));
   }
 
   private entryLabelUrl(entryId: number, labelId: number): string {

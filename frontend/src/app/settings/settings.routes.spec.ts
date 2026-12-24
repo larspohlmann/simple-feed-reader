@@ -65,11 +65,11 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('VisibilitySectionComponent');
   });
 
-  it('loads the Muted terms page on its own path', async () => {
-    const route = sections.find((candidate) => candidate.path === 'muted-terms')!;
+  it('loads the Rules page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'rules')!;
     const loaded = await (route.loadComponent as () => Promise<unknown>)();
 
-    expect((loaded as { name: string }).name).toBe('MutedTermsSectionComponent');
+    expect((loaded as { name: string }).name).toBe('RulesSectionComponent');
   });
 
   it('loads the Sharing page on its own path', async () => {
@@ -93,13 +93,26 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('SavedSearchesSectionComponent');
   });
 
-  it('loads the muted posts, of every term and of one, as pages under Muted terms', async () => {
-    for (const path of ['muted-terms/hidden', 'muted-terms/hidden/:termId']) {
+  it('loads the muted posts, of every rule and of one, as pages under Rules', async () => {
+    for (const path of ['rules/muted', 'rules/muted/:ruleId']) {
       const route = sections.find((candidate) => candidate.path === path)!;
       const loaded = await (route.loadComponent as () => Promise<unknown>)();
 
       expect((loaded as { name: string }).name).toBe('MutedPostsComponent');
     }
+  });
+
+  it.each([
+    ['/muted-terms', '/rules'],
+    ['/muted-terms/hidden', '/rules/muted'],
+    ['/muted-terms/hidden/4', '/rules/muted/4'],
+  ])('forwards the retired %s to %s, so an old bookmark still lands (#3219)', async (from, to) => {
+    TestBed.configureTestingModule({ providers: [provideRouter(SETTINGS_ROUTES)] });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl(from);
+
+    expect(router.url).toBe(to);
   });
 
   it('forwards the retired Tags path to Organise, so an old bookmark still lands', async () => {

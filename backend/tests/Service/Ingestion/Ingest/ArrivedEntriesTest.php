@@ -18,6 +18,7 @@ use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Clock\MockClock;
@@ -25,6 +26,7 @@ use Symfony\Component\Clock\MockClock;
 final class ArrivedEntriesTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use SeedsUsers;
 
     private RecordingSearchIndexWriter $indexWriter;
@@ -121,6 +123,16 @@ final class ArrivedEntriesTest extends DbTestCase
             1,
             $this->arrived->settle([$this->persistEntry($feed, '(g+) x'), $this->persistEntry($feed, 'Other')]),
         );
+    }
+
+    public function testALabelledPostCountsAsUnread(): void
+    {
+        $label = $this->labelNamed($this->reader, 'Work');
+        $rule = $this->persistLabelingRule($label, 'neues');
+        $labelled = $this->persistEntry($this->copies->all->getFeed(), 'Neues');
+
+        self::assertSame(0, $this->arrived->settle([$labelled]));
+        self::assertSame([[$labelled->requireId(), $rule->requireId()]], $this->findLabelRows($label));
     }
 
     public function testAPostHiddenByTwoRulesCountsOnceAsNotUnread(): void

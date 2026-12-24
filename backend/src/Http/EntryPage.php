@@ -62,7 +62,7 @@ final readonly class EntryPage
      * @return array{
      *     entries: list<array<string, mixed>>,
      *     nextCursor: string|null,
-     *     mutedTerm?: array{kind: string, term: string},
+     *     rule?: array{kind: string, term: string},
      * }
      */
     public function withMutedRule(array $page, ?Rule $rule): array
@@ -71,7 +71,7 @@ final readonly class EntryPage
             return $page;
         }
 
-        return $page + ['mutedTerm' => ['kind' => $rule->getKind()->value, 'term' => $rule->getTerm()]];
+        return $page + ['rule' => ['kind' => $rule->getKind()->value, 'term' => $rule->getTerm()]];
     }
 
     /**

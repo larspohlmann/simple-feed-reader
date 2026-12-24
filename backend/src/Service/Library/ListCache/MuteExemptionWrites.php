@@ -7,7 +7,10 @@ namespace App\Service\Library\ListCache;
 use App\Entity\Entry;
 use App\Repository\MutedEntryRepository;
 
-/** A favourite, keep, like, vote, share or label lifts a mute, so it changes a page only when it touches a muted entry. */
+/**
+ * A favourite, keep, like, vote, share or label set by hand lifts a mute, so it changes a page only when it touches a
+ * muted entry.
+ */
 final readonly class MuteExemptionWrites
 {
     public function __construct(

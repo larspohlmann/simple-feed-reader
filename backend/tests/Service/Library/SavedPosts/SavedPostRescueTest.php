@@ -11,6 +11,7 @@ use App\Entity\EntryOrigin;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\Rule;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\SocialLike;
 use App\Entity\Subscription;
@@ -25,6 +26,7 @@ use App\Repository\EntryStateRepository;
 use App\Repository\SavedEntryOriginRepository;
 use App\Repository\SavedPostRepository;
 use App\Service\Library\Label\Model\NamedLabelModel;
+use App\Service\Library\Rule\RuleEditor;
 use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Service\Library\SavedPosts\SavedPostRescue;
 use App\Service\Library\SavedPosts\SavedStateMover;
@@ -150,6 +152,84 @@ final class SavedPostRescueTest extends DbTestCase
         self::assertSame(['labelled'], self::guidsOf($copies));
         self::assertEquals([new NamedLabelModel('Work', $labeledAt)], $this->labelsOn($copies[0]));
         self::assertNull($this->feedAt('https://labelled.example/feed.xml'));
+    }
+
+    public function testUnsubscribingLeavesAPostWithOnlyARuleLabelBehind(): void
+    {
+        $feed = $this->feed('https://labelled.example/feed.xml', 'Labelled');
+        $subscription = $this->subscribe($this->user, $feed);
+        $byHand = $this->entry($feed, 'by-hand', 'https://labelled.example/1');
+        $byRule = $this->entry($feed, 'by-rule', 'https://labelled.example/2');
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $byHand);
+        $this->attachLabelByRule($work, $byRule, $this->persistLabelingRule($work));
+
+        $this->service()->unsubscribe($subscription);
+        $this->entityManager->clear();
+
+        self::assertSame(['by-hand'], self::guidsOf($this->entriesOf($this->savedFeed(null))));
+        self::assertNull($this->feedAt('https://labelled.example/feed.xml'));
+    }
+
+    public function testAFavouriteKeepsTheLabelOfARuleOnAllFeedsAndRemovingThatRuleTakesOnlyItsOwn(): void
+    {
+        $feed = $this->feed('https://labelled.example/feed.xml', 'Labelled');
+        $subscription = $this->subscribe($this->user, $feed);
+        $byRule = $this->favourite($feed, 'by-rule', 'https://labelled.example/1');
+        $byHand = $this->favourite($feed, 'by-hand', 'https://labelled.example/2');
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $this->attachLabelByRule($work, $byRule, $rule);
+        $this->attachLabel($work, $byHand);
+
+        $this->service()->unsubscribe($subscription);
+
+        $ruleId = $rule->requireId();
+        $savedIds = $this->savedEntryIdsByGuid();
+        self::assertSame(
+            [[$savedIds['by-rule'], $ruleId], [$savedIds['by-hand'], null]],
+            $this->findLabelRows($work),
+        );
+
+        $this->removeRule($ruleId);
+
+        self::assertSame([[$savedIds['by-hand'], null]], $this->findLabelRows($work));
+    }
+
+    public function testAFavouriteKeepsTheLabelOfARuleOnTheFeedItLeaves(): void
+    {
+        $feed = $this->feed('https://labelled.example/feed.xml', 'Labelled');
+        $subscription = $this->subscribe($this->user, $feed);
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $rule->restrictToSubscriptions([$subscription]);
+        $this->attachLabelByRule($work, $this->favourite($feed, 'by-rule', 'https://labelled.example/1'), $rule);
+
+        $this->service()->unsubscribe($subscription);
+
+        $expected = [[$this->savedEntryIdsByGuid()['by-rule'], null]];
+        self::assertSame($expected, $this->findLabelRows($work));
+
+        $this->removeRule($rule->requireId());
+
+        self::assertSame($expected, $this->findLabelRows($work));
+    }
+
+    public function testATwinInAKeptFeedTheRuleChoseTakesTheLabelAsTheRules(): void
+    {
+        $leaving = $this->feed('https://twin-leaving.example/feed.xml', 'Leaving');
+        $kept = $this->feed('https://twin-kept.example/feed.xml', 'Kept');
+        $subscription = $this->subscribe($this->user, $leaving);
+        $keptSubscription = $this->subscribe($this->user, $kept);
+        $twin = $this->entry($kept, 'b', 'https://news.example/twin');
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $rule->restrictToSubscriptions([$subscription, $keptSubscription]);
+        $this->attachLabelByRule($work, $this->favourite($leaving, 'a', 'https://news.example/twin'), $rule);
+
+        $this->service()->unsubscribe($subscription);
+
+        self::assertSame([[$twin->requireId(), $rule->requireId()]], $this->findLabelRows($work));
     }
 
     public function testAProfileTitleLongerThanThePosterColumnIsCutTo255Characters(): void
@@ -489,6 +569,35 @@ final class SavedPostRescueTest extends DbTestCase
         return SavedPostFixtures::entry($this->entityManager, $feed, $guid, $url);
     }
 
+    private function favourite(Feed $feed, string $guid, string $url): Entry
+    {
+        $entry = $this->entry($feed, $guid, $url);
+        StateMarks::markFavorite($this->state($this->user, $entry));
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+
+    /** @return array<string, int> */
+    private function savedEntryIdsByGuid(): array
+    {
+        $idsByGuid = [];
+        foreach ($this->entriesOf($this->savedFeed(null)) as $copy) {
+            $idsByGuid[$copy->getGuid()] = $copy->requireId();
+        }
+
+        return $idsByGuid;
+    }
+
+    private function removeRule(int $ruleId): void
+    {
+        $rule = $this->entityManager->find(Rule::class, $ruleId);
+        self::assertNotNull($rule);
+        $editor = self::getContainer()->get(RuleEditor::class);
+        self::assertInstanceOf(RuleEditor::class, $editor);
+        $editor->remove($rule);
+    }
+
     private function state(User $user, Entry $entry): EntryState
     {
         return SavedPostFixtures::state($this->entityManager, $user, $entry);
@@ -539,7 +648,7 @@ final class SavedPostRescueTest extends DbTestCase
         $entryLabels = $this->entityManager->getRepository(EntryLabel::class);
         $entryId = $entry->requireId();
 
-        return $entryLabels->findDatedLabelsByEntryIds($this->user->requireId(), [$entryId])[$entryId] ?? [];
+        return $entryLabels->findHandLabelsByEntryIds($this->user->requireId(), [$entryId])[$entryId] ?? [];
     }
 
     private function stateOf(Entry $entry): EntryState

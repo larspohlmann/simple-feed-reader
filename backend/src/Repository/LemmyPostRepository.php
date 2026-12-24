@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\BulkInsert;
 use App\Entity\Entry;
 use App\Entity\LemmyPost;
 use App\Entity\PostCommunity;
 use App\Entity\Subscription;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -85,18 +85,15 @@ final class LemmyPostRepository extends ServiceEntityRepository
             ['community_identity', 'community_url'],
         );
 
-        foreach (array_chunk($communitiesByItemId, self::ROWS_PER_STATEMENT, true) as $chunk) {
-            $parameters = [];
-            foreach ($chunk as $itemId => $community) {
-                array_push($parameters, $itemId, $community->identity, $community->url);
-            }
-
-            $connection->executeStatement(
-                'INSERT INTO lemmy_post (canonical_item_id, community_identity, community_url) VALUES '
-                    . implode(', ', array_fill(0, count($chunk), '(?, ?, ?)')) . ' ' . $onConflict,
-                $parameters,
-                array_merge(...array_fill(0, count($chunk), [Types::INTEGER, Types::STRING, Types::STRING])),
-            );
-        }
+        BulkInsert::into(
+            'INSERT INTO lemmy_post (canonical_item_id, community_identity, community_url)',
+            self::ROWS_PER_STATEMENT,
+            $onConflict,
+        )->rows($connection, array_map(
+            static fn (int $itemId, PostCommunity $community): array
+                => [$itemId, $community->identity, $community->url],
+            array_keys($communitiesByItemId),
+            $communitiesByItemId,
+        ));
     }
 }

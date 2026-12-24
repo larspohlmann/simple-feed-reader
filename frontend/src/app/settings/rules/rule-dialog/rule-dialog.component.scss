@@ -1,0 +1,87 @@
+@use '../../../theme/breakpoints' as bp;
+@use '../../../theme/glass-rim';
+@use '../../../theme/name-over-detail';
+
+:host {
+  display: contents;
+
+  --panel-w: 520px;
+  --panel-bg: var(--surface-1);
+  --panel-head-divider: 1px solid var(--border);
+  --panel-footer-divider: 1px solid var(--border);
+  --field-rim-base: var(--border-strong);
+  --checklist-inset: var(--space-2);
+  --checklist-chips-max-h: min(6.5rem, 12dvh);
+  --checklist-max-h: min(20rem, 30dvh);
+}
+
+.problem {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-block: var(--space-5);
+}
+
+.caption {
+  margin: 0 0 var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.condition,
+.result {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.result {
+  flex-wrap: wrap;
+}
+
+.term {
+  flex: 1;
+  min-width: 0;
+}
+
+.note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+app-segmented-choice {
+  display: flex;
+}
+
+.feeds,
+.load-state {
+  margin-top: var(--space-2);
+}
+
+.feeds {
+  @include glass-rim.ring(var(--border));
+
+  border-radius: var(--radius);
+}
+
+.load-state {
+  display: flex;
+  justify-content: center;
+}
+
+@include name-over-detail.column('.detail');
+
+@media (width <= bp.$bp-sm) {
+  .condition {
+    flex-direction: column;
+  }
+
+  .term {
+    flex: none;
+  }
+}

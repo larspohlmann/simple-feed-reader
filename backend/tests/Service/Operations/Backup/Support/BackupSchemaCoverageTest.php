@@ -14,6 +14,8 @@ use App\Entity\Category;
 use App\Entity\DigestSettings;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
+use App\Entity\EntryLabel;
+use App\Entity\EntryLabelRemoval;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\EntryTranscript;
@@ -264,6 +266,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'a restore, which regroups Trending from the restored entries.',
         MutedEntry::class => 'Which articles a rule hides. A derived row: a restore matches every restored '
             . 'rule again, so it carries none.',
+        EntryLabelRemoval::class => 'The labels the reader took off an article (#3219). A restore does not know them, '
+            . 'so a rule can set such a label again.',
         UserChange::class => 'A per-reader freshness log (#2808) the caches rebuild from scratch; a restore '
             . 'never needs it.',
     ];
@@ -392,8 +396,12 @@ final class BackupSchemaCoverageTest extends DbTestCase
         Label::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
         ],
+        EntryLabel::class => [
+            'rule' => 'The rule that set the label; a restored rule is matched again.',
+        ],
         Rule::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
+            'actionTargetId' => 'The id of the label, which the file names instead.',
             'normalizedTerm' => 'Derived from term on restore.',
             'createdAt' => 'The restore\'s own time.',
             'matchedUpToEntryId' => 'Backfill bookkeeping; a restored rule is matched again.',

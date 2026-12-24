@@ -6,6 +6,7 @@ namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
+use App\Http\LabelJson;
 use App\Repository\EntryListRepository;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\EntryLabeling;
@@ -41,11 +42,9 @@ final readonly class EntryLabelController
     #[Route('', name: 'api_entry_labels_detach', methods: ['DELETE'])]
     public function detach(int $id, int $labelId, #[CurrentUser] User $user): JsonResponse
     {
-        $this->labeling->detach(
+        return new JsonResponse(LabelJson::detached($this->labeling->detach(
             $this->labels->requireOneForUser($user->requireId(), $labelId),
             $this->entryList->getOneSubscribedForUser($user->requireId(), $id),
-        );
-
-        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+        )));
     }
 }

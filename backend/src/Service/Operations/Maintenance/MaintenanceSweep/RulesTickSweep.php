@@ -11,7 +11,7 @@ use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
-#[AsTaggedItem(index: 'mutedTerms', priority: 28)]
+#[AsTaggedItem(index: 'rules', priority: 28)]
 final readonly class RulesTickSweep implements MaintenanceSweepInterface
 {
     private const int BUDGET_SECONDS = 10;
@@ -33,7 +33,7 @@ final readonly class RulesTickSweep implements MaintenanceSweepInterface
 
     public function plannedTasks(): array
     {
-        return [PlannedTask::MutedTerms];
+        return [PlannedTask::Rules];
     }
 
     public function idleReport(): RuleBackfillReportModel

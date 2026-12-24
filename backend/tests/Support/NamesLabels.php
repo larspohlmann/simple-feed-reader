@@ -6,8 +6,12 @@ namespace App\Tests\Support;
 
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
+use App\Entity\EntryLabelRemoval;
 use App\Entity\Label;
+use App\Entity\Rule;
 use App\Entity\User;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
 use App\Repository\LabelRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -37,12 +41,76 @@ trait NamesLabels
         Entry $entry,
         \DateTimeImmutable $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z'),
     ): EntryLabel {
+        return $this->storeEntryLabel(new EntryLabel($label, $entry, $labeledAt));
+    }
+
+    private function attachLabelByRule(
+        Label $label,
+        Entry $entry,
+        Rule $rule,
+        \DateTimeImmutable $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z'),
+    ): EntryLabel {
+        return $this->storeEntryLabel(new EntryLabel($label, $entry, $labeledAt, $rule));
+    }
+
+    private function storeEntryLabel(EntryLabel $entryLabel): EntryLabel
+    {
         $entityManager = $this->labelEntityManager();
-        $entryLabel = new EntryLabel($label, $entry, $labeledAt);
         $entityManager->persist($entryLabel);
         $entityManager->flush();
 
         return $entryLabel;
+    }
+
+    private function persistLabelingRule(Label $label, string $term = 'labelled'): Rule
+    {
+        $entityManager = $this->labelEntityManager();
+        $createdAt = new \DateTimeImmutable('2026-12-24T09:00:00Z');
+        $rule = new Rule(
+            $label->getUser(),
+            RuleAction::Label,
+            RuleConditionKind::Words,
+            $term,
+            $term,
+            $createdAt,
+            $label,
+        );
+        $entityManager->persist($rule);
+        $entityManager->flush();
+
+        return $rule;
+    }
+
+    private function markTakenOff(Label $label, Entry ...$entries): void
+    {
+        $entityManager = $this->labelEntityManager();
+        foreach ($entries as $entry) {
+            $entityManager->persist(new EntryLabelRemoval($label, $entry));
+        }
+        $entityManager->flush();
+    }
+
+    /** @return list<array{int, ?int}> entry id and rule id of each row that carries the label */
+    private function findLabelRows(Label $label): array
+    {
+        $entityManager = $this->labelEntityManager();
+        $entityManager->clear();
+
+        return array_map(
+            static fn (EntryLabel $row): array => [$row->getEntry()->requireId(), $row->getRule()?->requireId()],
+            $entityManager->getRepository(EntryLabel::class)
+                ->findBy(['label' => $label->requireId()], ['entry' => 'ASC']),
+        );
+    }
+
+    /** @return list<int> */
+    private function findTakenOffEntryIds(Label $label): array
+    {
+        return array_map(
+            static fn (EntryLabelRemoval $removal): int => $removal->getEntry()->requireId(),
+            $this->labelEntityManager()->getRepository(EntryLabelRemoval::class)
+                ->findBy(['label' => $label->requireId()], ['entry' => 'ASC']),
+        );
     }
 
     private function readLabeledAt(Label $label, Entry $entry): mixed

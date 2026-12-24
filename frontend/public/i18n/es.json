@@ -304,49 +304,61 @@
       "quota": "El navegador permite a este sitio usar hasta {{quota}}.",
       "syncNow": "Sincronizar ahora"
     },
-    "mutedTerms": {
-      "title": "Términos silenciados",
-      "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos o una de estas categorías se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con rótulo siempre se mantienen. Un término se aplica a todos los feeds o solo a los que elijas.",
+    "rules": {
+      "title": "Reglas",
+      "caption": "Silencia o rotula automáticamente las publicaciones que coincidan.",
+      "new": "Nueva regla",
+      "edit": "Editar",
+      "editRule": "Editar la regla «{{term}}»",
+      "editTitle": "Editar regla",
+      "empty": {
+        "all": "Aún no hay reglas.",
+        "mute": "Aún no hay reglas para silenciar.",
+        "label": "Aún no hay reglas con rótulo."
+      },
       "kind": {
         "words": "Palabras",
         "account": "Cuenta",
         "title": "Título",
         "category": "Categoría"
       },
-      "placeholder": {
-        "words": "p. ej. cripto",
-        "account": "p. ej. nombre@mastodon.social",
-        "title": "p. ej. Resumen semanal",
-        "category": "p. ej. Patrocinado"
+      "action": {
+        "mute": "Silenciar",
+        "label": "Añadir rótulo"
       },
-      "appliesTo": "Se aplica a:",
-      "wildcardHint": "* sustituye cualquier número de caracteres y ?, exactamente uno: deport* también oculta «deportes» y «deportivo».",
-      "add": "Silenciar",
-      "remove": "Quitar",
-      "hiddenCount": "Ocultos: {{count}}",
-      "matching": "Buscando",
+      "filterRules": "Filtrar reglas",
+      "filter": {
+        "all": "Todas",
+        "mute": "Silenciar",
+        "label": "Rótulo"
+      },
       "sort": {
         "label": "Ordenar",
         "name": "Nombre",
-        "hidden": "Ocultos",
+        "matches": "Coincidencias",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
+        "matchesAscending": "↑",
+        "matchesDescending": "↓",
         "nameAscendingSpoken": ", de A a Z",
         "nameDescendingSpoken": ", de Z a A",
-        "hiddenDescendingSpoken": ", de más a menos",
-        "hiddenAscendingSpoken": ", de menos a más",
-        "hiddenAscending": "↑",
-        "hiddenDescending": "↓"
+        "matchesAscendingSpoken": ", de menos a más",
+        "matchesDescendingSpoken": ", de más a menos"
       },
-      "emptyKind": {
-        "words": "Aún no hay palabras silenciadas.",
-        "account": "Aún no hay cuentas silenciadas.",
-        "title": "Aún no hay títulos silenciados.",
-        "category": "Aún no hay categorías silenciadas."
+      "count": {
+        "mute": "Ocultos: {{count}}",
+        "label": "Con rótulo: {{count}}"
+      },
+      "matching": "Buscando",
+      "explanation": {
+        "mute": "Oculta la publicación en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",
+        "label": "Pone el rótulo a la publicación. Aun así, se limpia como cualquier otra. Para no perderla, consérvala o márcala como favorita.",
+        "bothTitle": "Cuando una publicación coincide con ambas reglas",
+        "both": "Se oculta."
       },
       "showAll": "Ver todas las publicaciones silenciadas",
-      "hiddenTitle": "Publicaciones silenciadas",
-      "hiddenEmpty": "Ya no hay nada silenciado.",
+      "mutedTitle": "Publicaciones silenciadas",
+      "mutedEmpty": "Ya no hay nada silenciado.",
       "reason": {
         "words": "Silenciado por «{{term}}»",
         "account": "Cuenta silenciada {{term}}",
@@ -354,9 +366,7 @@
         "category": "Categoría silenciada «{{term}}»"
       },
       "feeds": {
-        "headingNew": "Feeds para el nuevo término",
-        "heading": "Feeds para «{{term}}»",
-        "choice": "Dónde se aplica el término",
+        "choice": "Dónde se aplica la regla",
         "all": "Todos los feeds",
         "only": "Solo estos feeds",
         "filter": "Filtrar feeds",
@@ -364,8 +374,37 @@
         "noMatch": "Ningún feed coincide.",
         "noSocial": "No sigues ningún feed de redes sociales, y una cuenta solo puede aparecer ahí.",
         "more": "{{names}} +{{count}}",
-        "gone": "Ya no queda ninguno de sus feeds",
-        "change": "Cambiar los feeds de «{{term}}»: {{feeds}}"
+        "gone": "Ya no queda ninguno de sus feeds"
+      },
+      "dialog": {
+        "condition": "Si una publicación coincide",
+        "kind": "Tipo",
+        "feeds": "En",
+        "result": "Entonces",
+        "action": "Acción",
+        "label": "Rótulo",
+        "chooseLabel": "Elige un rótulo",
+        "remove": "Quitar",
+        "removeTitle": "Quitar la regla",
+        "removeQuestion": {
+          "mute": "¿Quitar “{{term}}”? Las publicaciones que solo oculta esta regla vuelven a aparecer.",
+          "label": "¿Quitar “{{term}}”? Las publicaciones que tienen el rótulo solo por esta regla lo pierden."
+        },
+        "add": "Añadir regla",
+        "placeholder": {
+          "words": "p. ej. cripto",
+          "account": "p. ej. nombre@mastodon.social",
+          "title": "p. ej. Resumen semanal",
+          "category": "p. ej. Patrocinado"
+        },
+        "hint": {
+          "words": "En el título o en el texto. * sustituye cualquier número de caracteres y ?, exactamente uno.",
+          "account": "Publicaciones que escribió esta cuenta: Mastodon, Bluesky o Lemmy.",
+          "title": "El título completo. * sustituye cualquier número de caracteres y ?, exactamente uno.",
+          "category": "Una categoría que el feed le dio a la publicación. * sustituye cualquier número de caracteres y ?, exactamente uno.",
+          "mute": "Oculta de todas las listas las publicaciones que coincidan. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",
+          "label": "Pone el rótulo a las publicaciones que coinciden y que ya tienes, y a cada nueva en cuanto llega."
+        }
       }
     },
     "appearance": {
@@ -708,7 +747,7 @@
       "reconnect": "Volver a conectar",
       "disconnect": "Desconectar",
       "disconnectTitle": "¿Desconectar {{handle}}?",
-      "disconnectMessage": "Se elimina la credencial guardada y se quitan la cronología, las listas y los feeds de la cuenta. Los favoritos y las publicaciones conservadas, compartidas o con rótulo pasan a Guardado de {{network}}. Los feeds que importaste se mantienen.",
+      "disconnectMessage": "Se elimina la credencial guardada y se quitan la cronología, las listas y los feeds de la cuenta. Los favoritos, las publicaciones conservadas o compartidas y las que tú hayas rotulado pasan a Guardado de {{network}}. Los feeds que importaste se mantienen.",
       "empty": "No hay ninguna cuenta conectada.",
       "openAppPasswords": "Abrir contraseñas de aplicación",
       "openOnInstance": "Abrir en {{host}}",
@@ -1074,7 +1113,7 @@
         "hidden_profiles": "Perfiles ocultos",
         "saved_search_memberships": "Resultados de búsquedas guardadas",
         "your_stream": "Tu flujo",
-        "muted_terms": "Términos silenciados",
+        "rules": "Reglas",
         "private_feed_sync": "Sincronización de feeds privados",
         "notification_poll": "Consulta de notificaciones",
         "trending": "Tendencias",
@@ -1102,7 +1141,7 @@
     },
     "retention": {
       "title": "Conservación",
-      "caption": "Cuánto tiempo se conservan las entradas antes de que la actualización las elimine. Las 20 entradas más recientes de un feed, los favoritos y las entradas conservadas, compartidas o con rótulo nunca se eliminan.",
+      "caption": "Cuánto tiempo se conservan las entradas antes de que la actualización las elimine. Las 20 entradas más recientes de un feed, los favoritos, las entradas conservadas o compartidas y las que tú hayas rotulado nunca se eliminan.",
       "entryDays": "Entradas de feeds",
       "entryDaysDesc": "Días que se conserva una entrada de un feed RSS o Atom tras descargarla. Por defecto, 90.",
       "socialDays": "Publicaciones de redes sociales",
@@ -1569,7 +1608,7 @@
       "title": "Editar feed",
       "customTitle": "Título personalizado",
       "resetTitle": "Usar el título del feed",
-      "queryNote": "Al guardar una consulta nueva se eliminan las publicaciones guardadas que ya no coinciden; los favoritos y las publicaciones conservadas, compartidas o con rótulo se mantienen.",
+      "queryNote": "Al guardar una consulta nueva se eliminan las publicaciones guardadas que ya no coinciden; los favoritos, las publicaciones conservadas o compartidas y las que tú hayas rotulado se mantienen.",
       "feedUrl": "URL del feed",
       "siteUrl": "Sitio web",
       "tags": "Etiquetas",
@@ -1595,11 +1634,12 @@
     "social_media_refused": "La red rechazó un archivo adjunto.",
     "social_video_too_large": "Este video es demasiado grande. Los videos pueden ocupar hasta 60 MB.",
     "social_video_storage_full": "No hay espacio para este video en este momento. Inténtalo de nuevo mañana.",
-    "muted_term_taken": "Ese término ya está silenciado.",
-    "muted_term_limit_reached": "Puedes silenciar hasta 100 términos.",
-    "muted_term_not_a_handle": "Eso no es un identificador de cuenta, como nombre@mastodon.social.",
-    "muted_term_too_vague": "Un término con * o ? necesita al menos dos letras o cifras.",
-    "muted_term_unknown_feed": "Uno de estos feeds ya no está en tu lista. Revisa tu selección y vuelve a intentarlo.",
+    "rule_taken": "Ya tienes esta regla.",
+    "rule_limit_reached": "Puedes tener hasta 100 reglas.",
+    "rule_not_a_handle": "Eso no es un identificador de cuenta, como nombre@mastodon.social.",
+    "rule_too_vague": "Un término con * o ? necesita al menos dos letras o cifras.",
+    "rule_unknown_feed": "Uno de estos feeds ya no está en tu lista. Revisa tu selección y vuelve a intentarlo.",
+    "rule_unknown_label": "Este rótulo ya no existe. Elige otro.",
     "not_a_feed": "No se pudo leer ningún feed en esa dirección.",
     "already_subscribed": "Ya tienes una suscripción a este feed.",
     "feed_unreadable": "El sitio no entregó el feed; vuelve a intentarlo más tarde.",
@@ -1609,8 +1649,8 @@
   "manage": {
     "unsubscribeTitle": "Cancelar suscripción",
     "unsubscribeMessage": "¿Quitar “{{title}}” y sus entradas de tus feeds?",
-    "savedPostsMove": "Los favoritos y las publicaciones conservadas, compartidas o con rótulo pasan a {{saved}}.",
-    "savedPostsMoveNew": "Los favoritos y las publicaciones conservadas, compartidas o con rótulo pasan a un nuevo {{saved}}.",
+    "savedPostsMove": "Los favoritos, las publicaciones conservadas o compartidas y las que tú hayas rotulado pasan a {{saved}}.",
+    "savedPostsMoveNew": "Los favoritos, las publicaciones conservadas o compartidas y las que tú hayas rotulado pasan a un nuevo {{saved}}.",
     "unsubscribeSavedMessage": "¿Quitar “{{title}}”? Sus publicaciones guardadas se eliminan para siempre.",
     "unsubscribeConfirm": "Cancelar suscripción",
     "deleteTagTitle": "Eliminar etiqueta",
@@ -1627,7 +1667,7 @@
       "unsubscribeTitleOther": "¿Cancelar la suscripción a {{count}} feeds?",
       "unsubscribeMessage": "{{named}}. Esto también elimina sus artículos. No se puede deshacer.",
       "unsubscribeMessageMore": "{{named}} y {{rest}} más. Esto también elimina sus artículos. No se puede deshacer.",
-      "savedPostsMoveMany": "Los favoritos y las publicaciones conservadas, compartidas o con rótulo pasan a sus feeds de Guardado.",
+      "savedPostsMoveMany": "Los favoritos, las publicaciones conservadas o compartidas y las que tú hayas rotulado pasan a sus feeds de Guardado.",
       "savedPostsDeleted": "Las publicaciones guardadas en {{named}} se eliminan para siempre.",
       "unsubscribedOne": "Suscripción cancelada a {{count}} feed",
       "unsubscribedOther": "Suscripción cancelada a {{count}} feeds"
@@ -2078,7 +2118,7 @@
       "lemmy": "Guardado de Lemmy",
       "feeds": "Artículos guardados"
     },
-    "savedArticlesIntro": "Páginas web que abriste aquí y marcaste como favoritas o conservadas, y, de los feeds de los que cancelaste la suscripción, las publicaciones favoritas, conservadas, compartidas o con rótulo.",
+    "savedArticlesIntro": "Páginas web que abriste aquí y marcaste como favoritas o conservadas, y, de los feeds de los que cancelaste la suscripción, tus publicaciones favoritas, conservadas o compartidas y las que tú hayas rotulado.",
     "toggleSocialFeeds": "Mostrar u ocultar feeds de {{network}}",
     "toggleLemmyCommunities": "Mostrar u ocultar comunidades de {{network}}",
     "toggleSocialSearches": "Mostrar u ocultar búsquedas de {{network}}",
@@ -2460,8 +2500,10 @@
       "delete": "Eliminar",
       "deleteTitle": "Eliminar rótulo",
       "deleteConfirmUnused": "¿Eliminar “{{name}}”? No está en ningún artículo.",
-      "deleteConfirmOne": "¿Eliminar “{{name}}”? Está en 1 artículo. Después, la limpieza de entradas antiguas podrá eliminar ese artículo, salvo que sea favorito, esté conservado o compartido, o tenga otro rótulo.",
-      "deleteConfirmOther": "¿Eliminar “{{name}}”? Está en {{count}} artículos. Después, la limpieza de entradas antiguas podrá eliminarlos, salvo que sean favoritos, estén conservados o compartidos, o tengan otro rótulo.",
+      "deleteConfirmOne": "¿Eliminar “{{name}}”? Está en 1 artículo. La limpieza de entradas antiguas podrá eliminar ese artículo, salvo que sea favorito, esté conservado o compartido, o le hayas puesto tú otro rótulo.",
+      "deleteConfirmOther": "¿Eliminar “{{name}}”? Está en {{count}} artículos. La limpieza de entradas antiguas podrá eliminarlos, salvo que sean favoritos, estén conservados o compartidos, o les hayas puesto tú otro rótulo.",
+      "deleteRulesOne": "1 regla pone este rótulo y también se eliminará.",
+      "deleteRulesOther": "{{count}} reglas ponen este rótulo y también se eliminarán.",
       "toggleFavorites": "Mostrar u ocultar los rótulos de Favoritos",
       "toggleKept": "Mostrar u ocultar los rótulos de Conservados",
       "toggleLabeled": "Mostrar u ocultar los rótulos",

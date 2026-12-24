@@ -528,6 +528,7 @@ final class LabelControllerTest extends ApiTestCase
             'favoriteCount' => $favorites,
             'keptCount' => $kept,
             'articleCount' => $articles,
+            'ruleCount' => 0,
         ];
     }
 

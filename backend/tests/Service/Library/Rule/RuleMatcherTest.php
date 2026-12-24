@@ -372,7 +372,7 @@ final class RuleMatcherTest extends DbTestCase
 
         $this->matcher->matchArrived($entries);
 
-        self::assertCount(1, $recorder->queriesMatching('rule_subscription'));
+        self::assertCount(1, $recorder->queriesMatching('JOIN rule_subscription'));
     }
 
     public function testRematchKeepsARestrictedRuleOutOfOtherFeeds(): void

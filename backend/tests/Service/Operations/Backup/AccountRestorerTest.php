@@ -32,11 +32,14 @@ use App\Enum\SourceFormat;
 use App\Enum\SubscriptionSet;
 use App\Exception\ValidationException;
 use App\Repository\EntryLabelRepository;
+use App\Repository\EntryListRepository;
 use App\Repository\FeedRepository;
 use App\Repository\LinkCardRepository;
 use App\Repository\NetworkExclusionRepository;
 use App\Repository\SavedSearchNetworkInclusionRepository;
 use App\Repository\SubscriptionRepository;
+use App\Service\Library\Rule\RuleBackfill;
+use App\Service\Library\Rule\RuleEditor;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\AccountBackupExporter;
 use App\Service\Operations\Backup\AccountRestorer;
@@ -60,6 +63,8 @@ use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Events;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
@@ -776,6 +781,28 @@ final class AccountRestorerTest extends DbTestCase
         ));
     }
 
+    public function testAPostStoredBetweenTheRestoreAndTheFirstSliceIsMuted(): void
+    {
+        $user = $this->userFactory->create('muted-late-post@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $this->persistRule($user, RuleConditionKind::Words, '(g+)');
+        $this->restoreFrom($user, $this->backupOf($user), []);
+        $this->persistEntry($this->reload($feed), '(g+) stored by a refresh');
+
+        $this->sweepRules();
+
+        self::assertSame(
+            ['(g+) stored by a refresh'],
+            $this->entityManager->getConnection()->fetchFirstColumn(
+                'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id'
+                . ' WHERE muted.user_id = ?',
+                [$user->requireId()],
+            ),
+        );
+        self::assertFalse($this->requireOnlyRule($user)->isBackfilling());
+    }
+
     public function testARestrictedRuleRoundTripsOntoItsFeed(): void
     {
         $user = $this->userFactory->create('restricted-round-trip@example.com');
@@ -858,12 +885,9 @@ final class AccountRestorerTest extends DbTestCase
     /** @param list<string> $feedUrls */
     private function foundationWithRuleOn(array $feedUrls): string
     {
-        return $this->withLinesEdited(
-            $this->foundationGzip(),
-            static fn (array $line): array => 'account' === $line['kind']
-                ? [...$line, 'mutedTerms' => [['kind' => 'words', 'term' => '(g+)', 'feeds' => $feedUrls]]]
-                : $line,
-        );
+        return $this->foundationWithRules([
+            ['kind' => 'words', 'term' => '(g+)', 'feeds' => $feedUrls, 'action' => 'mute'],
+        ]);
     }
 
     private function requireOnlyRule(User $user): Rule
@@ -881,6 +905,317 @@ final class AccountRestorerTest extends DbTestCase
         return array_map(
             static fn (Subscription $subscription): string => $subscription->getFeed()->getUrl(),
             $rule->getSubscriptions(),
+        );
+    }
+
+    #[DataProvider('whetherThePostsAreStillThere')]
+    public function testRulesRoundTripWithTheirLabels(bool $arePostsStillThere): void
+    {
+        $user = $this->userFactory->create('rules-round-trip@example.com');
+        $this->seedLabelledPosts($user);
+        $foundation = $this->withoutLabelLine($this->backupOf($user), 'Unlisted');
+        $entryParts = $this->entryPartsOf($user);
+        if (!$arePostsStillThere) {
+            $this->deleteEveryFeed();
+            $this->entityManager->getConnection()->executeStatement('DELETE FROM label WHERE name = ?', ['Unlisted']);
+        }
+
+        $this->restoreFrom($user, $foundation, $entryParts);
+        $this->sweepRules();
+
+        self::assertSame([
+            ['(spoiler)', 'mute', null, null],
+            ['golem', 'label', 'Unlisted', null],
+            ['review', 'label', 'Work', self::ONE_URL],
+        ], $this->findRuleRows($user));
+        $labelledByHand = [
+            ['Review with both', 'Private', '2026-12-02 08:00:00', null],
+            ['Review with the same label by hand', 'Work', '2026-12-01 08:00:00', null],
+        ];
+        $labelledByGolem = ['Golem elsewhere', 'Unlisted', '2026-11-29 10:00:00', 'golem'];
+        self::assertSame([
+            $labelledByGolem,
+            ['Review by rule', 'Work', '2026-11-29 10:00:00', 'review'],
+            ['Review taken off', 'Work', '2026-11-29 10:00:00', 'review'],
+            $labelledByHand[0],
+            ['Review with both', 'Work', '2026-11-29 10:00:00', 'review'],
+            $labelledByHand[1],
+        ], $this->findEntryLabelRows($user));
+        self::assertSame(['Ending (spoiler)'], $this->findMutedTitles($user));
+
+        $this->removeRule($user, 'review');
+
+        self::assertSame([$labelledByGolem, ...$labelledByHand], $this->findEntryLabelRows($user));
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function whetherThePostsAreStillThere(): iterable
+    {
+        yield 'the restore brings the posts back' => [false];
+        yield 'the posts are still there' => [true];
+    }
+
+    #[TestWith([1], 'sent once')]
+    #[TestWith([2], 'sent twice')]
+    public function testAHandLabelComesBackWithItsDateWhenARuleReachesThePostFirst(int $timesSent): void
+    {
+        $user = $this->userFactory->create('rule-first@example.com');
+        $this->seedLabelledPosts($user);
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $title = 'Review with the same label by hand';
+
+        $this->restoreFrom($user, $foundation, []);
+        $this->sweepRules();
+
+        self::assertContains([$title, 'Work', '2026-11-29 10:00:00', 'review'], $this->findEntryLabelRows($user));
+
+        for ($sent = 0; $sent < $timesSent; ++$sent) {
+            foreach ($entryParts as $entryPart) {
+                $this->entryPartRestorer()->load($this->reload($user), $entryPart);
+            }
+        }
+
+        self::assertSame([
+            ['Golem elsewhere', 'Unlisted', '2026-11-29 10:00:00', 'golem'],
+            ['Review by rule', 'Work', '2026-11-29 10:00:00', 'review'],
+            ['Review taken off', 'Work', '2026-11-29 10:00:00', 'review'],
+            ['Review with both', 'Private', '2026-12-02 08:00:00', null],
+            ['Review with both', 'Work', '2026-11-29 10:00:00', 'review'],
+            [$title, 'Work', '2026-12-01 08:00:00', null],
+        ], $this->findEntryLabelRows($user));
+    }
+
+    public function testARestoreReplacesTheRulesOfTheAccount(): void
+    {
+        $user = $this->emptyAccount();
+        $this->persistRule($user, RuleConditionKind::Words, 'muted here');
+        $this->persistLabelingRule($this->labelNamed($user, 'Work'), 'labelled here');
+
+        $this->restoreFrom($user, $this->foundationWithRules([
+            ['kind' => 'words', 'term' => 'from the file', 'action' => 'mute'],
+        ]), []);
+
+        self::assertSame([['from the file', 'mute', null, null]], $this->findRuleRows($user));
+    }
+
+    public function testAnAccountLineOfTheOldFormatRestoresItsMutedTermsAsMuteRules(): void
+    {
+        $user = $this->emptyAccount();
+        $oldLine = '{"kind":"account","locale":"de","scrapeFallbackEnabled":true,"magazineStyle":"airy",'
+            . '"sidebarStyle":"airy","theme":"classic","handedness":"left","readingWidth":"wide","sharingEnabled":true,'
+            . '"hiddenShareTargets":["mastodon","email"],"rememberShares":false,"trendingEnabled":false,'
+            . '"confirmMarkRead":false,"articleLinkMenu":true,'
+            . '"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
+            . '"savedSearchIncludedNetworks":["bluesky"],"forYouExcludedNetworks":["mastodon"],'
+            . '"allItemsExcludedNetworks":["bluesky"],"trendingExcludedNetworks":["mastodon"],'
+            . '"yourStreamExcludedNetworks":[],"mutedTerms":[{"kind":"words","term":"(g+)"},'
+            . '{"kind":"account","term":"@Name@Host","feeds":["' . self::FOUNDATION_FEED_URL . '"]}]}';
+
+        $this->restoreFrom($user, $this->foundationWithAccountLine($oldLine), []);
+
+        self::assertSame([
+            ['(g+)', 'mute', null, null],
+            ['@Name@Host', 'mute', null, self::FOUNDATION_FEED_URL],
+        ], $this->findRuleRows($user));
+        self::assertSame('de', $this->reload($user)->getLocale());
+    }
+
+    public function testARuleRestoresTheLabelNoLabelLineLists(): void
+    {
+        $user = $this->emptyAccount();
+
+        $this->restoreFrom($user, $this->foundationWithRules([
+            ['kind' => 'words', 'term' => 'one', 'action' => 'label', 'label' => 'Also unlisted'],
+            ['kind' => 'words', 'term' => 'two', 'action' => 'label', 'label' => 'read LATER'],
+        ]), []);
+
+        self::assertSame(
+            [['one', 'label', 'Also unlisted', null], ['two', 'label', 'Read later', null]],
+            $this->findRuleRows($user),
+        );
+        self::assertSame(['Read later', 'Also unlisted'], $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT name FROM label WHERE user_id = ? ORDER BY position',
+            [$user->requireId()],
+        ));
+    }
+
+    public function testRulesWhoseLabelsDifferOnlyInCaseRestoreAsOne(): void
+    {
+        $user = $this->emptyAccount();
+
+        $this->restoreFrom($user, $this->foundationWithRules([
+            ['kind' => 'words', 'term' => 'one', 'action' => 'label', 'label' => 'Work'],
+            ['kind' => 'words', 'term' => 'One', 'action' => 'label', 'label' => 'WORK'],
+            ['kind' => 'words', 'term' => 'two', 'action' => 'mute'],
+        ]), []);
+
+        self::assertSame(
+            [['one', 'label', 'Work', null], ['two', 'mute', null, null]],
+            $this->findRuleRows($user),
+        );
+    }
+
+    #[DataProvider('markAllReadDates')]
+    public function testAHandLabelOnAnArticleWithoutAMarkComesBackAndTheArticleReadsAsBefore(
+        ?string $markedReadUntil,
+        bool $expectedRead,
+    ): void {
+        $user = $this->userFactory->create('label-without-mark@example.com');
+        $feed = $this->persistFeed();
+        $this->subscribe($user, $feed)->setMarkedReadUntil(
+            null === $markedReadUntil ? null : new \DateTimeImmutable($markedReadUntil),
+        );
+        $labelledAt = new \DateTimeImmutable('2026-12-01 08:00:00');
+        $this->attachLabel($this->labelNamed($user, 'Work'), $this->persistEntry($feed, 'Never opened'), $labelledAt);
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM entry_state'));
+        self::assertSame($expectedRead, $this->readsAsRead($user, 'Never opened'));
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restoreFrom($user, $foundation, $entryParts);
+
+        self::assertSame(
+            [['Never opened', 'Work', '2026-12-01 08:00:00', null]],
+            $this->findEntryLabelRows($user),
+        );
+        self::assertSame($expectedRead, $this->readsAsRead($user, 'Never opened'));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM entry_state WHERE is_viewed = 1'));
+    }
+
+    /** @return iterable<string, array{?string, bool}> the article is of 2026-11-29 10:00 */
+    public static function markAllReadDates(): iterable
+    {
+        yield 'unread' => [null, false];
+        yield 'read with its whole feed' => ['2026-11-30 10:00:00', true];
+    }
+
+    private function readsAsRead(User $user, string $title): bool
+    {
+        $entries = self::getContainer()->get(EntryListRepository::class);
+        self::assertInstanceOf(EntryListRepository::class, $entries);
+        $entryId = $this->scalarInt('SELECT id FROM entry WHERE title = ?', [$title]);
+
+        return $entries->getRowForUser($user->requireId(), $entryId)->marks->isHidden;
+    }
+
+    /** A mute rule and two label rules, one on a chosen feed, over posts with each mix of hand and rule labels. */
+    private function seedLabelledPosts(User $user): void
+    {
+        $chosen = $this->persistFeed(self::ONE_URL);
+        $other = $this->persistFeed(self::TWO_URL);
+        $this->subscribe($user, $chosen);
+        $this->subscribe($user, $other);
+        $this->persistRule($user, RuleConditionKind::Words, '(spoiler)');
+        $work = $this->labelNamed($user, 'Work');
+        $private = $this->labelNamed($user, 'Private');
+        $review = $this->persistLabelingRule($work, 'review');
+        $review->restrictToSubscriptions([
+            $this->entityManager->getRepository(Subscription::class)->findOneBy(['user' => $user, 'feed' => $chosen])
+                ?? throw new \LogicException('The user follows the chosen feed.'),
+        ]);
+        $this->persistLabelingRule($this->labelNamed($user, 'Unlisted'), 'golem');
+
+        $this->persistEntry($chosen, 'Ending (spoiler)');
+        $this->attachLabelByRule($work, $this->persistEntry($chosen, 'Review by rule'), $review);
+        $this->attachLabel(
+            $work,
+            $this->persistEntry($chosen, 'Review with the same label by hand'),
+            new \DateTimeImmutable('2026-12-01 08:00:00'),
+        );
+        $both = $this->persistEntry($chosen, 'Review with both');
+        $this->attachLabelByRule($work, $both, $review);
+        $this->attachLabel($private, $both, new \DateTimeImmutable('2026-12-02 08:00:00'));
+        $this->markTakenOff($work, $this->persistEntry($chosen, 'Review taken off'));
+        $this->persistEntry($other, 'Review in the other feed');
+        $this->persistEntry($other, 'Golem elsewhere');
+    }
+
+    private function sweepRules(): void
+    {
+        $this->entityManager->clear();
+        $backfill = self::getContainer()->get(RuleBackfill::class);
+        self::assertInstanceOf(RuleBackfill::class, $backfill);
+
+        self::assertTrue($backfill->sweep(new \DateTimeImmutable('+1 minute'))->caughtUp);
+    }
+
+    private function removeRule(User $user, string $term): void
+    {
+        $editor = self::getContainer()->get(RuleEditor::class);
+        self::assertInstanceOf(RuleEditor::class, $editor);
+        $rule = $this->entityManager->getRepository(Rule::class)
+            ->findOneBy(['user' => $user->requireId(), 'term' => $term]);
+        self::assertInstanceOf(Rule::class, $rule);
+
+        $editor->remove($rule);
+    }
+
+    /** @return list<array<mixed>> term, action, label name and chosen feed of each rule */
+    private function findRuleRows(User $user): array
+    {
+        return $this->entityManager->getConnection()->fetchAllNumeric(
+            'SELECT rule.term, rule.action, label.name, feed.url FROM rule'
+            . ' LEFT JOIN label ON label.id = rule.label_id'
+            . ' LEFT JOIN rule_subscription chosen ON chosen.rule_id = rule.id'
+            . ' LEFT JOIN subscription ON subscription.id = chosen.subscription_id'
+            . ' LEFT JOIN feed ON feed.id = subscription.feed_id'
+            . ' WHERE rule.user_id = ? ORDER BY rule.term',
+            [$user->requireId()],
+        );
+    }
+
+    /** @return list<array<mixed>> title, label name, date and the term of the rule that set it, null by hand */
+    private function findEntryLabelRows(User $user): array
+    {
+        return $this->entityManager->getConnection()->fetchAllNumeric(
+            'SELECT entry.title, label.name, link.labeled_at, rule.term FROM entry_label link'
+            . ' JOIN label ON label.id = link.label_id JOIN entry ON entry.id = link.entry_id'
+            . ' LEFT JOIN rule ON rule.id = link.rule_id'
+            . ' WHERE label.user_id = ? ORDER BY entry.title, label.name',
+            [$user->requireId()],
+        );
+    }
+
+    /** @return list<mixed> */
+    private function findMutedTitles(User $user): array
+    {
+        return $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id WHERE muted.user_id = ?',
+            [$user->requireId()],
+        );
+    }
+
+    private function withoutLabelLine(string $foundation, string $name): string
+    {
+        return $this->withLinesEdited($foundation, static function (array $line) use ($name): ?array {
+            if ('footer' === $line['kind'] && \is_array($line['counts']) && \is_int($line['counts']['label'])) {
+                --$line['counts']['label'];
+            }
+
+            return 'label' === $line['kind'] && $name === $line['name'] ? null : $line;
+        });
+    }
+
+    private function foundationWithAccountLine(string $accountLine): string
+    {
+        $decoded = json_decode($accountLine, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        /** @var array<string, mixed> $decoded */
+
+        return $this->withLinesEdited(
+            $this->foundationGzip(),
+            static fn (array $line): array => 'account' === $line['kind'] ? $decoded : $line,
+        );
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    private function foundationWithRules(array $rules): string
+    {
+        return $this->withLinesEdited(
+            $this->foundationGzip(),
+            static fn (array $line): array => 'account' === $line['kind'] ? [...$line, 'rules' => $rules] : $line,
         );
     }
 

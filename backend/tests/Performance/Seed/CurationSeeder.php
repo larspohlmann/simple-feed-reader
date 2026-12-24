@@ -7,7 +7,7 @@ namespace App\Tests\Performance\Seed;
 /**
  * ~51k categories on ~70k articles, 32 saved searches with ~11 700 matches, the main user's 80 recommendation runs
  * and the labels on their favourites, after the dev database on 2026-12-06. Two thousand more articles carry a label,
- * so that a label list has pages to walk.
+ * so that a label list has pages to walk; the last label is one that a rule sets (#3219).
  */
 final readonly class CurationSeeder implements AreaSeederInterface
 {
@@ -58,6 +58,8 @@ final readonly class CurationSeeder implements AreaSeederInterface
     private const int LABELLED_SAVED_ENTRIES = 13;
 
     private const int LABELLED_ARTICLES = 2_000;
+
+    private const int LABEL_RULE_ID = 1_000;
 
     public function seed(SeedContext $context): void
     {
@@ -257,12 +259,25 @@ final readonly class CurationSeeder implements AreaSeederInterface
         }
         $context->inserter->insertRows('label', ['id', 'name', 'user_id', 'position'], $labelRows);
 
+        $ruleLabelId = \count(self::LABELS);
+        $this->seedLabelRule($context, $ruleLabelId);
         $entryRows = [];
         foreach ($this->pickLabelledEntryIds($context) as $index => $entryId) {
             $labelId = $index % \count(self::LABELS) + 1;
-            $entryRows[] = [$labelId, $entryId, $context->formatSecondsAgo($index * self::HOUR)];
+            $ruleId = $labelId === $ruleLabelId ? self::LABEL_RULE_ID : null;
+            $entryRows[] = [$labelId, $entryId, $context->formatSecondsAgo($index * self::HOUR), $ruleId];
         }
-        $context->inserter->insertRows('entry_label', ['label_id', 'entry_id', 'labeled_at'], $entryRows);
+        $context->inserter->insertRows('entry_label', ['label_id', 'entry_id', 'labeled_at', 'rule_id'], $entryRows);
+    }
+
+    private function seedLabelRule(SeedContext $context, int $labelId): void
+    {
+        $context->inserter->insertRows('rule', [
+            'id', 'action', 'label_id', 'action_target_id', 'kind', 'term', 'normalized_term', 'created_at', 'user_id',
+        ], [[
+            self::LABEL_RULE_ID, 'label', $labelId, $labelId, 'words', 'council', 'council',
+            $context->formatSecondsAgo(self::DAY), $context->mainUserId(),
+        ]]);
     }
 
     /** @return list<int> a few saved entries, then articles taken evenly from every subscribed one */
@@ -274,9 +289,10 @@ final readonly class CurationSeeder implements AreaSeederInterface
             self::LABELLED_SAVED_ENTRIES,
         );
         $articles = array_values(array_diff($context->collectSubscribedRootEntryIds($userId), $saved));
-        $step = max(1, intdiv(\count($articles), self::LABELLED_ARTICLES));
+        $articleCount = \count($articles);
+        $step = max(1, intdiv($articleCount, self::LABELLED_ARTICLES));
         $labelled = $saved;
-        for ($index = 0; $index < \count($articles); $index += $step) {
+        for ($index = 0; $index < $articleCount; $index += $step) {
             $labelled[] = $articles[$index];
         }
 

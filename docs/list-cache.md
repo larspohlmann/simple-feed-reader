@@ -64,8 +64,8 @@ reader dirty too.
   concurrent upsert can leave a copy unrecorded; the cache accepts this gap.
 - **Large batches:** a call that changes more than 500 entry states (`ReaderWrites::MAX_PATCHED_STATES`) records
   `ReaderWide`, and a page with more than 500 state changes since its stamp is a miss, which bounds the patch cost.
-- **Mute exemptions:** a favourite, keep, like, vote, share or label lifts a mute, so it records `ReaderWide` only
-  when the entry, or a copy of its item, is muted (`MuteExemptionWrites`, one muted-entry lookup per write).
+- **Mute exemptions:** a favourite, keep, like, vote, share or a label set by hand lifts a mute, so it records
+  `ReaderWide` only when the entry, or a copy of its item, is muted (`MuteExemptionWrites`, one muted-entry lookup per write).
   Deleting a label does so when a muted entry carries it, and discarding an unprotected saved post records
   `ReaderWide`.
 - **Failed writes:** in a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), a

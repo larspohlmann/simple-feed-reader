@@ -1,17 +1,9 @@
+import { aLabelTally } from '../../testing/label-testing';
 import { aSubscription } from '../../testing/subscription-testing';
 import { isSubscriptionDrag } from './drag-payload';
-import { LabelTally } from './labels/labels.models';
 import { TagDto } from './models';
 
-const label: LabelTally = {
-  id: 1,
-  name: 'Work',
-  favoriteCount: 2,
-  keptCount: 0,
-  articleCount: 2,
-  color: null,
-  icon: null,
-};
+const label = aLabelTally({ favoriteCount: 2, articleCount: 2 });
 const tag: TagDto = {
   id: 2,
   name: 'News',

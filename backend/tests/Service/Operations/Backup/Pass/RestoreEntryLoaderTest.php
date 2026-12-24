@@ -10,10 +10,6 @@ use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\CategoryRepository;
 use App\Repository\EntryBatchInserter;
-use App\Repository\EntryLabelRepository;
-use App\Repository\EntryStateRepository;
-use App\Repository\LabelRepository;
-use App\Repository\NextPosition;
 use App\Repository\SharedLinkRepository;
 use App\Repository\SharedLinkResolutionRepository;
 use App\Service\Content\LinkCard\SharedLinkWriter;
@@ -25,9 +21,6 @@ use App\Service\Ingestion\Language\Factory\LanguageDetectionFactory;
 use App\Service\Ingestion\Language\LanguageGuess;
 use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Service\Library\Label\EntryLabeling;
-use App\Service\Library\Label\LabelEditor;
-use App\Service\Library\Label\LabelNameLock;
-use App\Service\Library\Reading\EntryStateResolver;
 use App\Service\Operations\Backup\Dto\BackupLine\BackedUpLabel;
 use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
@@ -209,21 +202,7 @@ final class RestoreEntryLoaderTest extends DbTestCase
                 new PreviewLanguage(new LanguageGuess(new LanguageDetectionFactory()->createForFeedLanguages())),
                 new NaiveUtcClock(new MockClock('2026-08-01 00:00:00', 'UTC')),
             ),
-            new EntryLabeling(
-                new EntryLabelRepository($this->createStub(ManagerRegistry::class)),
-                new LabelEditor(
-                    new LabelRepository($this->createStub(ManagerRegistry::class), new NextPosition()),
-                    new LabelNameLock(
-                        $this->createStub(EntityManagerInterface::class),
-                        new LabelRepository($this->createStub(ManagerRegistry::class), new NextPosition()),
-                    ),
-                    $this->createStub(EntityManagerInterface::class),
-                    $this->exemptionWrites(),
-                ),
-                new EntryStateResolver(new EntryStateRepository($this->createStub(ManagerRegistry::class))),
-                $this->exemptionWrites(),
-                new NaiveUtcClock(new MockClock('2026-08-01 00:00:00', 'UTC')),
-            ),
+            $this->labeling(),
             new RestoredEntryStateFactory(new MockClock('2026-08-01 00:00:00', 'UTC')),
             new EntryCategoryWriter(
                 $this->createStub(EntityManagerInterface::class),
@@ -232,6 +211,14 @@ final class RestoreEntryLoaderTest extends DbTestCase
             ),
             new RestoreDestination($this->user(), $this->targets($entries)),
         );
+    }
+
+    private function labeling(): EntryLabeling
+    {
+        $labeling = self::getContainer()->get(EntryLabeling::class);
+        self::assertInstanceOf(EntryLabeling::class, $labeling);
+
+        return $labeling;
     }
 
     private function targets(RestoreEntriesInterface $entries): RestoreFeedTargets

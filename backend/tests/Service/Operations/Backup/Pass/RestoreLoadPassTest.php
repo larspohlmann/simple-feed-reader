@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup\Pass;
 
+use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\InclusionSwitches;
 use App\Entity\Label;
@@ -13,10 +14,12 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
+use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
+use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
@@ -26,6 +29,7 @@ use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
 use App\Service\Operations\Backup\Pass\RestoreLoadPass;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\UnsavedUserSettings;
@@ -40,28 +44,19 @@ use Symfony\Component\String\Slugger\AsciiSlugger;
  */
 final class RestoreLoadPassTest extends DbTestCase
 {
+    use MutesEntries;
     use SeedsUsers;
     use SerializesBackupLines;
 
     public function testTheFeedLookupRunsOnceForTheWholeFileAndCreatesWhatItMisses(): void
     {
         $user = $this->user('one-lookup@example.com');
-        $entityManager = $this->createStub(EntityManagerInterface::class);
         $feeds = $this->createMock(RestoreFeedsInterface::class);
         $feeds->expects($this->once())
             ->method('findByUrlsIndexedByUrl')
             ->with(['https://known.example/feed.xml', 'https://new.example/feed.xml'])
             ->willReturn(['https://known.example/feed.xml' => new Feed('https://known.example/feed.xml')]);
-        $pass = new RestoreLoadPass(
-            $entityManager,
-            $feeds,
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of($user),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
+        $pass = $this->passOver($user, feeds: $feeds);
 
         $result = $pass->run($user, (function () {
             yield $this->feedLine('https://known.example/feed.xml');
@@ -77,22 +72,12 @@ final class RestoreLoadPassTest extends DbTestCase
     public function testFeedsWithNoSubscriptionAreStillResolvedAtTheFinalFlush(): void
     {
         $user = $this->user('feeds-only@example.com');
-        $entityManager = $this->createStub(EntityManagerInterface::class);
         $feeds = $this->createMock(RestoreFeedsInterface::class);
         $feeds->expects($this->once())
             ->method('findByUrlsIndexedByUrl')
             ->with(['https://orphan-one.example/feed.xml', 'https://orphan-two.example/feed.xml'])
             ->willReturn([]);
-        $pass = new RestoreLoadPass(
-            $entityManager,
-            $feeds,
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of($user),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
+        $pass = $this->passOver($user, feeds: $feeds);
 
         // No subscription line ever runs, so loadSubscription() never gets a
         // chance to call resolveHeldFeeds() itself — only the final flush can
@@ -109,16 +94,7 @@ final class RestoreLoadPassTest extends DbTestCase
     public function testLabelLinesAreOrderedByTheirPositionNotByTheirPlaceInTheFile(): void
     {
         $user = $this->user('label-positions@example.com');
-        $pass = new RestoreLoadPass(
-            $this->createStub(EntityManagerInterface::class),
-            $this->createStub(RestoreFeedsInterface::class),
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of($user),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
+        $pass = $this->passOver($user);
 
         $pass->run($user, (function () {
             yield new LabelLine('Archiv', 1, null, null);
@@ -137,16 +113,7 @@ final class RestoreLoadPassTest extends DbTestCase
     public function testARestoredLabelGetsTheColourAndIconTheFileCarries(): void
     {
         $user = $this->user('label-style-restore@example.com');
-        $pass = new RestoreLoadPass(
-            $this->createStub(EntityManagerInterface::class),
-            $this->createStub(RestoreFeedsInterface::class),
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of($user),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
+        $pass = $this->passOver($user);
 
         $pass->run($user, (function () {
             yield new LabelLine('Rezepte', 0, '#ff8800', 'restaurant');
@@ -165,16 +132,7 @@ final class RestoreLoadPassTest extends DbTestCase
     public function testALabelListedTwiceTakesItsStyleFromTheFirstLine(): void
     {
         $user = $this->user('label-style-twice@example.com');
-        $pass = new RestoreLoadPass(
-            $this->createStub(EntityManagerInterface::class),
-            $this->createStub(RestoreFeedsInterface::class),
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of($user),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
+        $pass = $this->passOver($user);
 
         $pass->run($user, (function () {
             yield new LabelLine('Rezepte', 0, '#ff8800', 'restaurant');
@@ -214,81 +172,28 @@ final class RestoreLoadPassTest extends DbTestCase
         );
     }
 
-    public function testAnAccountRuleThatIsNotAHandleIsSkippedAndTheRestAreLoaded(): void
+    public function testTheRulesAreStoredWithTheirFeedsOnceTheSubscriptionsAre(): void
     {
-        $user = $this->user('not-a-handle@example.com');
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects($this->once())
-            ->method('persist')
-            ->with($this->callback(static fn (object $rule): bool => $rule instanceof Rule
-                && '(g+)' === $rule->getTerm()
-                && 42 === $rule->getBackfillCeilingEntryId()));
-        $pass = new RestoreLoadPass(
-            $entityManager,
-            $this->createStub(RestoreFeedsInterface::class),
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of($user),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            42,
-        );
-
-        $pass->run($user, (function () {
-            yield self::lines()->parseLine([
-                'kind' => 'account',
-                'locale' => 'de',
-                'scrapeFallbackEnabled' => true,
-                'mutedTerms' => [
-                    ['kind' => 'account', 'term' => 'not a handle!'],
-                    ['kind' => 'words', 'term' => '(g+)'],
-                ],
-            ]);
-        })());
-    }
-
-    public function testTheRulesAndTheirFeedsAreStoredInOneFlush(): void
-    {
-        $user = $this->user('one-flush@example.com');
-        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $user = $this->user('rules-last@example.com');
         $persisted = [];
+        $storedPerFlush = [];
+        $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
             $persisted[] = $entity;
         });
-        $feedUrlsAtFlush = [];
-        $entityManager->expects($this->once())->method('flush')->willReturnCallback(
-            static function () use (&$persisted, &$feedUrlsAtFlush): void {
-                foreach ($persisted as $entity) {
-                    if ($entity instanceof Rule) {
-                        $feedUrlsAtFlush[$entity->getTerm()] = $entity->isForAllFeeds() ? null : array_map(
-                            static fn (Subscription $chosen): string => $chosen->getFeed()->getUrl(),
-                            $entity->getSubscriptions(),
-                        );
-                    }
-                }
+        $entityManager->method('flush')->willReturnCallback(
+            static function () use (&$persisted, &$storedPerFlush): void {
+                $storedPerFlush[] = $persisted;
+                $persisted = [];
             },
         );
-        $pass = new RestoreLoadPass(
-            $entityManager,
-            $this->createStub(RestoreFeedsInterface::class),
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of($user),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
 
-        $pass->run($user, (function () {
-            yield self::lines()->parseLine([
-                'kind' => 'account',
-                'locale' => 'de',
-                'scrapeFallbackEnabled' => true,
-                'mutedTerms' => [
-                    ['kind' => 'words', 'term' => 'chosen', 'feeds' => ['https://chosen.example/feed.xml']],
-                    ['kind' => 'words', 'term' => 'none left', 'feeds' => []],
-                    ['kind' => 'words', 'term' => 'everywhere'],
-                ],
+        $this->passOver($user, $entityManager)->run($user, (function () {
+            yield self::accountLine([
+                ['kind' => 'words', 'term' => 'chosen', 'feeds' => ['https://chosen.example/feed.xml'],
+                    'action' => 'mute'],
+                ['kind' => 'words', 'term' => 'none left', 'feeds' => [], 'action' => 'mute'],
+                ['kind' => 'words', 'term' => 'everywhere', 'action' => 'label', 'label' => 'Work'],
             ]);
             yield $this->feedLine('https://chosen.example/feed.xml');
             yield $this->feedLine('https://other.example/feed.xml');
@@ -296,9 +201,88 @@ final class RestoreLoadPassTest extends DbTestCase
             yield $this->subscriptionLine('https://other.example/feed.xml');
         })());
 
+        self::assertCount(2, array_filter(
+            $storedPerFlush[0],
+            static fn (object $entity): bool => $entity instanceof Subscription,
+        ));
         self::assertSame(
             ['chosen' => ['https://chosen.example/feed.xml'], 'none left' => [], 'everywhere' => null],
-            $feedUrlsAtFlush,
+            self::findFeedUrlsByTerm($storedPerFlush[1]),
+        );
+    }
+
+    public function testNoRestoredRuleIsStoredWithoutItsPass(): void
+    {
+        $user = $this->user('restored-rules@example.com');
+        $rules = [];
+        $openAtFlushes = [];
+        $entityManager = $this->createStub(EntityManagerInterface::class);
+        $entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$rules): void {
+            if ($entity instanceof Rule) {
+                $rules[] = $entity;
+            }
+        });
+        $entityManager->method('flush')->willReturnCallback(static function () use (&$rules, &$openAtFlushes): void {
+            foreach ($rules as $rule) {
+                $openAtFlushes[] = $rule->hasOpenBackfillCeiling();
+            }
+        });
+
+        $this->passOver($user, $entityManager)->run($user, (function () {
+            yield self::accountLine([
+                ['kind' => 'words', 'term' => '(g+)', 'action' => 'mute'],
+                ['kind' => 'words', 'term' => 'tablet', 'action' => 'mute'],
+            ]);
+        })());
+
+        self::assertSame([true, true], $openAtFlushes);
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    private static function accountLine(array $rules): AccountLine
+    {
+        return self::lines()->requireLine(AccountLine::class, [
+            'kind' => 'account',
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'rules' => $rules,
+        ]);
+    }
+
+    /**
+     * @param list<object> $entities
+     *
+     * @return array<string, list<string>|null> null for a rule on all feeds
+     */
+    private static function findFeedUrlsByTerm(array $entities): array
+    {
+        $feedUrls = [];
+        foreach ($entities as $entity) {
+            if ($entity instanceof Rule) {
+                $feedUrls[$entity->getTerm()] = $entity->isForAllFeeds() ? null : array_map(
+                    static fn (Subscription $chosen): string => $chosen->getFeed()->getUrl(),
+                    $entity->getSubscriptions(),
+                );
+            }
+        }
+
+        return $feedUrls;
+    }
+
+    private function passOver(
+        User $user,
+        ?EntityManagerInterface $entityManager = null,
+        ?RestoreFeedsInterface $feeds = null,
+    ): RestoreLoadPass {
+        return new RestoreLoadPass(
+            $entityManager ?? $this->createStub(EntityManagerInterface::class),
+            $feeds ?? $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+            $this->labelEditor(),
+            $this->ruleFactory(),
         );
     }
 
@@ -306,38 +290,22 @@ final class RestoreLoadPassTest extends DbTestCase
     {
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('flush')->willThrowException($this->dbalException());
-        $pass = new RestoreLoadPass(
-            $entityManager,
-            $this->createStub(RestoreFeedsInterface::class),
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
+        $user = new User('flush-fails@example.com', new \DateTimeImmutable('2026-08-01'));
+        $pass = $this->passOver($user, $entityManager);
 
         $this->expectException(BackupLoadFailedException::class);
-        $pass->run(new User('flush-fails@example.com', new \DateTimeImmutable('2026-08-01')), (function () {
+        $pass->run($user, (function () {
             yield from [];
         })());
     }
 
     public function testAParentTagTheFileNeverDeclaresIsADanglingReference(): void
     {
-        $pass = new RestoreLoadPass(
-            $this->createStub(EntityManagerInterface::class),
-            $this->createStub(RestoreFeedsInterface::class),
-            $this->savedSearchSlug(),
-            self::rows(),
-            UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
-            $this->labelOrdering(),
-            $this->ruleFactory(),
-            0,
-        );
+        $user = new User('dangling-parent@example.com', new \DateTimeImmutable('2026-08-01'));
+        $pass = $this->passOver($user);
 
         try {
-            $pass->run(new User('dangling-parent@example.com', new \DateTimeImmutable('2026-08-01')), (function () {
+            $pass->run($user, (function () {
                 yield new TagLine('Long reads', null, null, 0, 'Reading');
             })());
             self::fail('The restore accepted a parent tag the file never declares.');
@@ -355,6 +323,14 @@ final class RestoreLoadPassTest extends DbTestCase
         self::assertInstanceOf(LabelOrdering::class, $ordering);
 
         return $ordering;
+    }
+
+    private function labelEditor(): LabelEditor
+    {
+        $editor = self::getContainer()->get(LabelEditor::class);
+        self::assertInstanceOf(LabelEditor::class, $editor);
+
+        return $editor;
     }
 
     private function ruleFactory(): RuleFactory

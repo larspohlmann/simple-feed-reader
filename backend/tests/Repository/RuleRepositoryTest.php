@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
+use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -11,17 +12,17 @@ use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Repository\RuleRepository;
-use App\Service\Library\Rule\Model\RuleConditionModel;
-use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\RecordsQueries;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 final class RuleRepositoryTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use RecordsQueries;
 
     private User $user;
@@ -85,18 +86,42 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertSame(1, $this->rules()->countForUser($this->user->requireId()));
     }
 
-    public function testExistsForUserComparesTheNormalizedTermExactly(): void
+    public function testExistsLikeComparesUserKindAndNormalizedTermExactly(): void
     {
         $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
-        $userId = $this->user->requireId();
-        $otherId = $this->other->requireId();
-        $words = self::toMute(RuleConditionKind::Words);
-        $account = self::toMute(RuleConditionKind::Account);
 
-        self::assertTrue($this->rules()->existsForUser($userId, $words, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($userId, $words, 'bayérn'));
-        self::assertFalse($this->rules()->existsForUser($userId, $account, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($otherId, $words, 'bayern'));
+        self::assertTrue($this->rules()->existsLike(self::draft($this->user, 'bayern')));
+        self::assertFalse($this->rules()->existsLike(self::draft($this->user, 'bayérn')));
+        self::assertFalse($this->rules()->existsLike(
+            self::draft($this->user, 'bayern', kind: RuleConditionKind::Account),
+        ));
+        self::assertFalse($this->rules()->existsLike(self::draft($this->other, 'bayern')));
+    }
+
+    public function testExistsLikeTellsLabelsApartAndLeavesOutTheExcludedRule(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($label, 'bayern');
+        $setsLabel = self::draft($this->user, 'bayern', $label);
+        $setsOther = self::draft($this->user, 'bayern', $this->labelNamed($this->user, 'Other'));
+
+        self::assertTrue($this->rules()->existsLike($setsLabel));
+        self::assertFalse($this->rules()->existsLike($setsOther));
+        self::assertFalse($this->rules()->existsLike(self::draft($this->user, 'bayern')));
+        self::assertFalse($this->rules()->existsLike($setsLabel, $rule->requireId()));
+        self::assertTrue($this->rules()->existsLike($setsLabel, $rule->requireId() + 1));
+    }
+
+    public function testAModelNamesTheTargetOfItsRulesAction(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $this->persistLabelingRule($label);
+        $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
+
+        self::assertSame([$label->requireId(), 0], array_map(
+            static fn (RuleModel $model): int => $model->actionTargetId,
+            $this->rules()->findModelsForUsers([$this->user->requireId()]),
+        ));
     }
 
     public function testRequireOneForUserRefusesAnotherUsersRule(): void
@@ -112,13 +137,28 @@ final class RuleRepositoryTest extends DbTestCase
         $this->rules()->requireOneForUser($this->other->requireId(), $rule->requireId());
     }
 
+    public function testRequireOneForUserRefusesARuleWithAnotherAction(): void
+    {
+        $userId = $this->user->requireId();
+        $mute = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
+        $labelRule = $this->persistLabelingRule($this->labelNamed($this->user, 'Politics'));
+
+        self::assertSame($mute, $this->rules()->requireOneForUser($userId, $mute->requireId(), RuleAction::Mute));
+        self::assertSame($labelRule, $this->rules()->requireOneForUser($userId, $labelRule->requireId()));
+        $this->expectException(RecordNotFoundException::class);
+
+        $this->rules()->requireOneForUser($userId, $labelRule->requireId(), RuleAction::Mute);
+    }
+
     public function testFindBackfillingRuleIdsListsOnlyRulesBelowTheirCeiling(): void
     {
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
-        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->startBackfill();
+        $caughtUp->fixBackfillCeiling(10);
         $caughtUp->advanceMatchedUpTo(10);
         $running = $this->persistRule($this->user, RuleConditionKind::Words, 'running');
-        $running->startBackfillUpTo(10);
+        $running->startBackfill();
+        $running->fixBackfillCeiling(10);
         $running->advanceMatchedUpTo(4);
         $this->persistRule($this->user, RuleConditionKind::Words, 'fresh');
         $this->entityManager->flush();
@@ -131,7 +171,8 @@ final class RuleRepositoryTest extends DbTestCase
     public function testHasBackfillingIsFalseOnceEveryRuleCaughtUp(): void
     {
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
-        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->startBackfill();
+        $caughtUp->fixBackfillCeiling(10);
         $caughtUp->advanceMatchedUpTo(10);
         $this->persistRule($this->user, RuleConditionKind::Words, 'fresh');
         $this->entityManager->flush();
@@ -145,7 +186,8 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertFalse($this->rules()->hasRule());
 
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
-        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->startBackfill();
+        $caughtUp->fixBackfillCeiling(10);
         $caughtUp->advanceMatchedUpTo(10);
         $this->entityManager->flush();
 
@@ -230,9 +272,22 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertSame([], $this->rules()->findChosenFeedIds([]));
     }
 
-    private static function toMute(RuleConditionKind $kind): RuleDefinitionModel
-    {
-        return new RuleDefinitionModel(new RuleConditionModel($kind, 'Bayern'), RuleAction::Mute);
+    /** Mutes without a label. */
+    private static function draft(
+        User $user,
+        string $normalizedTerm,
+        ?Label $label = null,
+        RuleConditionKind $kind = RuleConditionKind::Words,
+    ): Rule {
+        return new Rule(
+            $user,
+            null === $label ? RuleAction::Mute : RuleAction::Label,
+            $kind,
+            'Bayern',
+            $normalizedTerm,
+            new \DateTimeImmutable('2026-11-29 10:00:00'),
+            $label,
+        );
     }
 
     private function persistSubscription(string $url): Subscription

@@ -10,17 +10,21 @@ use Doctrine\DBAL\Connection;
 final readonly class BulkInsert
 {
     /** @param positive-int $rowsPerStatement */
-    private function __construct(private string $insertInto, private int $rowsPerStatement)
-    {
+    private function __construct(
+        private string $insertInto,
+        private int $rowsPerStatement,
+        private string $conflictClause,
+    ) {
     }
 
     /**
      * @param string $insertInto the statement up to VALUES, e.g. "INSERT INTO tag (name, user_id)"
      * @param positive-int $rowsPerStatement
+     * @param string $conflictClause what follows the rows, e.g. DatabasePlatform::buildUpsertClause()
      */
-    public static function into(string $insertInto, int $rowsPerStatement): self
+    public static function into(string $insertInto, int $rowsPerStatement, string $conflictClause = ''): self
     {
-        return new self($insertInto, $rowsPerStatement);
+        return new self($insertInto, $rowsPerStatement, $conflictClause);
     }
 
     /**
@@ -34,7 +38,12 @@ final readonly class BulkInsert
         foreach (array_chunk($rows, $this->rowsPerStatement) as $chunk) {
             $rowPlaceholders = '(' . implode(', ', array_fill(0, \count($chunk[0]), '?')) . ')';
             $written += (int) $connection->executeStatement(
-                $this->insertInto . ' VALUES ' . implode(', ', array_fill(0, \count($chunk), $rowPlaceholders)),
+                rtrim(\sprintf(
+                    '%s VALUES %s %s',
+                    $this->insertInto,
+                    implode(', ', array_fill(0, \count($chunk), $rowPlaceholders)),
+                    $this->conflictClause,
+                )),
                 array_merge(...$chunk),
             );
         }

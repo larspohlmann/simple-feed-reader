@@ -28,7 +28,7 @@ final readonly class SavedPostRepository
     ) {
     }
 
-    /** @return array<int, ?string> url hashes by entry id: what the user favorited, kept, shared or labelled */
+    /** @return array<int, ?string> url hashes by entry id: what the user favorited, kept, shared or labelled by hand */
     public function findFlagged(int $userId, int $feedId): array
     {
         $marked = $this->buildFeedEntriesQuery($userId, $feedId)
@@ -39,7 +39,8 @@ final readonly class SavedPostRepository
         $labelled = $this->buildFeedEntriesQuery($userId, $feedId)
             ->join(EntryLabel::class, 'entryLabel', 'ON', 'entryLabel.entry = e')
             ->join('entryLabel.label', 'label')
-            ->andWhere('label.user = :user');
+            ->andWhere('label.user = :user')
+            ->andWhere('entryLabel.rule IS NULL');
         $flagged = $this->urlHashesById($marked) + $this->urlHashesById($shared) + $this->urlHashesById($labelled);
         ksort($flagged);
 
@@ -262,17 +263,17 @@ final readonly class SavedPostRepository
     }
 
     /**
-     * @param array<int, int> $copyByParentId
+     * @param non-empty-array<int, int> $copyByParentId
      *
      * @return array<int, int> the copies made, by child id
      */
     private function copyChildren(int $savedFeedId, array $copyByParentId): array
     {
         $childIds = $this->threadChains->findChildIds(array_keys($copyByParentId));
-        [$parentCopy, $parameters] = self::buildMapping('e.parent_id', $copyByParentId);
+        $parentCopy = IdMappingSql::build('e.parent_id', $copyByParentId);
         $parent = $this->entityManager->getClassMetadata(Entry::class)->getSingleAssociationJoinColumnName('parent');
 
-        return $this->copyWith($savedFeedId, $childIds, [$parent => $parentCopy], $parameters);
+        return $this->copyWith($savedFeedId, $childIds, [$parent => $parentCopy->expression], $parentCopy->parameters);
     }
 
     /** @param array<int, int> $copyByEntryId */
@@ -281,15 +282,15 @@ final readonly class SavedPostRepository
         if ([] === $copyByEntryId) {
             return;
         }
-        [$copy, $parameters] = self::buildMapping('card.entry_id', $copyByEntryId);
+        $copy = IdMappingSql::build('card.entry_id', $copyByEntryId);
         $this->entityManager->getConnection()->executeStatement(
             sprintf(
                 'INSERT INTO link_card (entry_id, position, shared_link_id)'
                 . ' SELECT %s, card.position, card.shared_link_id FROM link_card card'
                 . ' WHERE card.entry_id IN (:originals)',
-                $copy,
+                $copy->expression,
             ),
-            ['originals' => array_keys($copyByEntryId)] + $parameters,
+            ['originals' => array_keys($copyByEntryId)] + $copy->parameters,
             ['originals' => ArrayParameterType::INTEGER],
         );
     }
@@ -314,25 +315,6 @@ final readonly class SavedPostRepository
         );
 
         return array_diff_key($this->findCopies($savedFeedId, $entryIds), $held);
-    }
-
-    /**
-     * @param array<int, int> $valueByKey
-     *
-     * @return array{string, array<string, int>} an SQL CASE mapping the column's value, and its parameters
-     */
-    private static function buildMapping(string $column, array $valueByKey): array
-    {
-        $arms = [];
-        $parameters = [];
-        foreach ($valueByKey as $key => $value) {
-            $index = \count($arms);
-            $arms[] = sprintf('WHEN :mappedKey%1$d THEN :mappedValue%1$d', $index);
-            $parameters['mappedKey' . $index] = $key;
-            $parameters['mappedValue' . $index] = $value;
-        }
-
-        return [sprintf('CASE %s %s END', $column, implode(' ', $arms)), $parameters];
     }
 
     private function recordOrigin(int $copyId, ?EntryOrigin $origin): void

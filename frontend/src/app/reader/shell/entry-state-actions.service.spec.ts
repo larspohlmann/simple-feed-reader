@@ -82,7 +82,9 @@ function createActions(collaborators: Collaborators): EntryStateActions {
     imports: [provideTranslocoTesting()],
     providers: [
       EntryStateActions,
-      { provide: EntryRowCache, useValue: collaborators.rows ?? {} },
+      collaborators.rows === undefined
+        ? EntryRowCache
+        : { provide: EntryRowCache, useValue: collaborators.rows },
       { provide: EntrySocialActs, useValue: collaborators.socialActs ?? {} },
       { provide: ReaderApi, useValue: collaborators.api ?? {} },
       {
@@ -1233,21 +1235,21 @@ describe('EntryStateActions labelling a row (#2581)', () => {
 
 describe('EntryStateActions toggling several labels on one row (#2581)', () => {
   const selection = signal<Selection>({ kind: 'all', unread: false });
-  let requests: Subject<void>[];
+  let requests: Subject<number[]>[];
   let cache: EntryRowCache;
   let actions: EntryStateActions;
 
   const isLeaving = (id: number) => TestBed.inject(ListContext).leavingIds().has(id);
   const send = () => {
-    const request = new Subject<void>();
+    const request = new Subject<number[]>();
     requests.push(request);
     return request;
   };
-  const succeed = (request: Subject<void>) => {
-    request.next();
+  const succeed = (request: Subject<number[]>) => {
+    request.next([]);
     request.complete();
   };
-  const fail = (request: Subject<void>) =>
+  const fail = (request: Subject<number[]>) =>
     request.error(new HttpErrorResponse({ status: 500, error: { title: 'Broken' } }));
 
   /** The row as the list on screen holds it, its own state loaded. */
@@ -1377,6 +1379,129 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
     actions.attachLabel(row, work);
 
     expect(isLeaving(9)).toBe(true);
+  });
+});
+
+describe('EntryStateActions taking a label off one of several copies (#3219)', () => {
+  const selection = signal<Selection>({ kind: 'labeled', label: 3 });
+  const listed = signal<EntryDto[]>([]);
+  const detach = jest.fn<Observable<number[]>, []>();
+  let cache: EntryRowCache;
+  let actions: EntryStateActions;
+
+  const isLeaving = (id: number) => TestBed.inject(ListContext).leavingIds().has(id);
+  const labelsOn = (id: number) => cache.entry(id)?.labels;
+
+  /** One row of the list on screen, its copies folded into it, each with its own state loaded. */
+  const showRow = (row: EntryDto): EntryDto => {
+    const [held] = cache.cached([row]);
+    cache.hold(held, new Set(held.ids));
+    const states = [row, ...(row.duplicates ?? [])].map(pickEntryState);
+    cache.adoptStates(states, held.ids, cache.changesSince(held.ids));
+    listed.set([held.item()]);
+    return held.item();
+  };
+
+  const showElsewhere = (row: EntryDto): void => {
+    cache.hold(cache.cached([row]), new Set([row.id]));
+    cache.adoptStates([pickEntryState(row)], [row.id], cache.changesSince([row.id]));
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    selection.set({ kind: 'labeled', label: 3 });
+    actions = createActions({
+      entries: { entries: listed },
+      subscriptions: {},
+      routeState: { openEntryId: signal(null), openEntry: signal(null), selection },
+      labels: { attach: jest.fn(() => of(undefined)), detach },
+      toast: { showProblem: jest.fn() },
+    });
+    cache = TestBed.inject(EntryRowCache);
+  });
+
+  it('takes it off the copies the server took it off, and off no other', () => {
+    const row = showRow(
+      anEntry({
+        id: 9,
+        labels: [work],
+        duplicates: [anEntry({ id: 10, labels: [work] }), anEntry({ id: 11, labels: [work] })],
+      }),
+    );
+    detach.mockReturnValue(of([9, 10]));
+
+    actions.detachLabel(row, work);
+
+    expect(labelsOn(9)).toEqual([]);
+    expect(labelsOn(10)).toEqual([]);
+    expect(labelsOn(11)).toEqual([work]);
+    expect(isLeaving(9)).toBe(true);
+  });
+
+  it("takes the row out of the label's folder when a copy under it loses the label for both", () => {
+    const copy = anEntry({ id: 10, labels: [work] });
+    showRow(anEntry({ id: 9, labels: [work], duplicates: [copy] }));
+    detach.mockReturnValue(of([9, 10]));
+
+    actions.detachLabel(copy, work);
+
+    expect(labelsOn(9)).toEqual([]);
+    expect(isLeaving(9)).toBe(true);
+  });
+
+  it('keeps the row whose own label was set by hand when a copy under it loses the label', () => {
+    const copy = anEntry({ id: 10, labels: [work] });
+    showRow(anEntry({ id: 9, labels: [work], duplicates: [copy] }));
+    detach.mockReturnValue(of([10]));
+
+    actions.detachLabel(copy, work);
+
+    expect(labelsOn(9)).toEqual([work]);
+    expect(isLeaving(9)).toBe(false);
+  });
+
+  it('takes it off a copy another list holds', () => {
+    showRow(anEntry({ id: 9, labels: [work] }));
+    showElsewhere(anEntry({ id: 10, labels: [home, work] }));
+    detach.mockReturnValue(of([9, 10]));
+
+    actions.detachLabel(listed()[0], work);
+
+    expect(labelsOn(10)).toEqual([home]);
+  });
+
+  it('leaves the copies alone when a label is put on, which they never get', () => {
+    const row = showRow(anEntry({ id: 9, duplicates: [anEntry({ id: 10, labels: [home] })] }));
+
+    actions.attachLabel(row, work);
+
+    expect(labelsOn(10)).toEqual([home]);
+  });
+
+  it('leaves the copies alone when the removal failed', () => {
+    const row = showRow(
+      anEntry({ id: 9, labels: [work], duplicates: [anEntry({ id: 10, labels: [work] })] }),
+    );
+    detach.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    actions.detachLabel(row, work);
+
+    expect(labelsOn(9)).toEqual([work]);
+    expect(labelsOn(10)).toEqual([work]);
+    expect(isLeaving(9)).toBe(false);
+  });
+
+  it('keeps the label the reader puts back on the row before the removal is saved', () => {
+    const row = showRow(anEntry({ id: 9, labels: [work] }));
+    const removal = new Subject<number[]>();
+    detach.mockReturnValue(removal);
+    actions.detachLabel(row, work);
+    actions.attachLabel(row, work);
+
+    removal.next([9]);
+
+    expect(labelsOn(9)).toEqual([work]);
+    expect(isLeaving(9)).toBe(false);
   });
 });
 

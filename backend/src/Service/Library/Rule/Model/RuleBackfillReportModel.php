@@ -23,14 +23,14 @@ final readonly class RuleBackfillReportModel implements VerdictReportInterface
     }
 
     /**
-     * @return array{termsSwept: int, candidatesScanned: int, entriesMuted: int, caughtUp: bool}
+     * @return array{rulesSwept: int, candidatesScanned: int, resultsStored: int, caughtUp: bool}
      */
     public function toLogContext(): array
     {
         return [
-            'termsSwept' => $this->rulesSwept,
+            'rulesSwept' => $this->rulesSwept,
             'candidatesScanned' => $this->candidatesScanned,
-            'entriesMuted' => $this->resultsStored,
+            'resultsStored' => $this->resultsStored,
             'caughtUp' => $this->caughtUp,
         ];
     }

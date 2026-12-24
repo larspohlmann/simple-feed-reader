@@ -55,14 +55,14 @@ final class EntryViewTest extends TestCase
         self::assertSame([EntryView::All, EntryView::Unread], $chronological);
     }
 
-    public function testOnlyAllUnreadAndViewedHideMutedEntries(): void
+    public function testOnlyAllUnreadLabeledAndViewedHideMutedEntries(): void
     {
         $hiding = array_values(array_filter(
             EntryView::cases(),
             static fn (EntryView $view): bool => $view->hidesMutedEntries(),
         ));
 
-        self::assertSame([EntryView::All, EntryView::Unread, EntryView::Viewed], $hiding);
+        self::assertSame([EntryView::All, EntryView::Unread, EntryView::Labeled, EntryView::Viewed], $hiding);
     }
 
     public function testOnlyAllAllowsTheMutedListing(): void

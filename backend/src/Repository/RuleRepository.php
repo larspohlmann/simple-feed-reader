@@ -9,7 +9,6 @@ use App\Entity\Subscription;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\Exception\RecordNotFoundException;
-use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query;
@@ -69,7 +68,7 @@ final class RuleRepository extends ServiceEntityRepository
         /**
          * @var list<array{
          *     id: int|string, userId: int|string, action: RuleAction, kind: RuleConditionKind, needle: string,
-         *     allFeeds: bool,
+         *     allFeeds: bool, actionTargetId: int,
          * }> $rows
          */
         $rows = $this->createQueryBuilder('rule')
@@ -80,6 +79,7 @@ final class RuleRepository extends ServiceEntityRepository
                 'rule.kind AS kind',
                 'rule.normalizedTerm AS needle',
                 'rule.allFeeds AS allFeeds',
+                'rule.actionTargetId AS actionTargetId',
             )
             ->where('IDENTITY(rule.user) IN (:userIds)')
             ->setParameter('userIds', $userIds)
@@ -100,6 +100,7 @@ final class RuleRepository extends ServiceEntityRepository
                 $row['kind'],
                 $row['needle'],
                 $row['allFeeds'] ? null : $feedIds[(int) $row['id']],
+                $row['actionTargetId'],
             ),
             $rows,
         );
@@ -145,34 +146,42 @@ final class RuleRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
     }
 
-    public function existsForUser(int $userId, RuleDefinitionModel $definition, string $normalizedTerm): bool
+    /** Whether the user has a rule with the draft's action, label, kind and term; its feeds do not count. */
+    public function existsLike(Rule $draft, ?int $excludedRuleId = null): bool
     {
-        return null !== $this->createQueryBuilder('rule')
+        $query = $this->createQueryBuilder('rule')
             ->select('rule.id')
             ->where('IDENTITY(rule.user) = :user')
             ->andWhere('rule.action = :action')
+            ->andWhere('rule.actionTargetId = :target')
             ->andWhere('rule.kind = :kind')
             ->andWhere('rule.normalizedTerm = :normalizedTerm')
-            ->setParameter('user', $userId)
-            ->setParameter('action', $definition->action)
-            ->setParameter('kind', $definition->condition->kind)
-            ->setParameter('normalizedTerm', $normalizedTerm)
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
+            ->setParameter('user', $draft->getUser()->requireId())
+            ->setParameter('action', $draft->getAction())
+            ->setParameter('target', $draft->getActionTargetId())
+            ->setParameter('kind', $draft->getKind())
+            ->setParameter('normalizedTerm', $draft->getNormalizedTerm());
+        if (null !== $excludedRuleId) {
+            $query->andWhere('rule.id != :excluded')->setParameter('excluded', $excludedRuleId);
+        }
+
+        return ExistenceQuery::hasAnyRow($query);
     }
 
-    public function requireOneForUser(int $userId, int $ruleId): Rule
+    /** @throws RecordNotFoundException also for a rule with another action than $action */
+    public function requireOneForUser(int $userId, int $ruleId, ?RuleAction $action = null): Rule
     {
-        $rule = $this->createQueryBuilder('rule')
+        $query = $this->createQueryBuilder('rule')
             ->where('rule.id = :id')
             ->andWhere('IDENTITY(rule.user) = :user')
             ->setParameter('id', $ruleId)
-            ->setParameter('user', $userId)
-            ->getQuery()
-            ->getOneOrNullResult();
+            ->setParameter('user', $userId);
+        if (null !== $action) {
+            $query->andWhere('rule.action = :action')->setParameter('action', $action);
+        }
+        $rule = $query->getQuery()->getOneOrNullResult();
 
-        return $rule instanceof Rule ? $rule : throw new RecordNotFoundException('No such muted term.');
+        return $rule instanceof Rule ? $rule : throw new RecordNotFoundException('No such rule.');
     }
 
     /** Unlike find(), a managed rule takes the stored values and a deleted one gives null. */

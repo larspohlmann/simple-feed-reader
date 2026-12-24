@@ -145,7 +145,7 @@ export type PlannedTaskNameDto =
   | 'hidden_profiles'
   | 'saved_search_memberships'
   | 'your_stream'
-  | 'muted_terms'
+  | 'rules'
   | 'private_feed_sync'
   | 'notification_poll'
   | 'trending'

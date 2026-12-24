@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup;
 
+use App\Entity\Label;
 use App\Entity\Rule;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
@@ -21,8 +23,8 @@ use App\Service\Library\Rule\Support\RuleText;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
-use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
+use App\Service\Operations\Backup\Model\RuleLineModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
 use App\Service\Operations\Backup\Support\LineField;
 use App\Service\Operations\Backup\Support\LineFieldWithDefault;
@@ -73,7 +75,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
         ], ...array_map(
             fn (InclusionSurface $surface): array => SocialNetwork::toValues($data->networks->excludedFrom($surface)),
             self::EXCLUDED_NETWORKS_KEYS,
-        ), 'mutedTerms' => array_map(self::buildRuleFields(...), $data->mutedTerms)];
+        ), 'rules' => array_map(self::buildRuleFields(...), $data->rules)];
     }
 
     /**
@@ -109,7 +111,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
                 self::parseNetworks($data, 'savedSearchIncludedNetworks'),
                 self::parseExcludedNetworks($data),
             ),
-            mutedTerms: self::parseRuleLines($data),
+            rules: self::parseRuleLines($data),
         );
     }
 
@@ -133,12 +135,16 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
         return [AccountLine::class => true];
     }
 
-    /** @return array{kind: string, term: string, feeds?: list<string>} */
-    private static function buildRuleFields(MutedTermLineModel $rule): array
+    /** @return array{kind: string, term: string, feeds?: list<string>, action: string, label?: string} */
+    private static function buildRuleFields(RuleLineModel $rule): array
     {
-        $fields = ['kind' => $rule->condition->kind->value, 'term' => $rule->condition->term];
-
-        return null === $rule->feedUrls ? $fields : [...$fields, 'feeds' => $rule->feedUrls];
+        return [
+            'kind' => $rule->condition->kind->value,
+            'term' => $rule->condition->term,
+            ...(null === $rule->feedUrls ? [] : ['feeds' => $rule->feedUrls]),
+            'action' => $rule->action->value,
+            ...(null === $rule->labelName ? [] : ['label' => $rule->labelName]),
+        ];
     }
 
     /**
@@ -213,39 +219,83 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     /**
      * @param array<string, mixed> $line
      *
-     * @return list<MutedTermLineModel>
+     * @return list<RuleLineModel>
      */
     private static function parseRuleLines(array $line): array
     {
-        $items = $line['mutedTerms'] ?? [];
         $rules = [];
-        foreach (\is_array($items) ? $items : [] as $item) {
-            $rule = \is_array($item) ? self::parseRuleLine($item) : null;
+        foreach (self::collectRuleItems($line) as $item) {
+            $rule = self::parseRuleLine($item);
             if (null === $rule) {
                 continue;
             }
             $normalized = self::parseNormalizedTerm($rule->condition);
             if (null !== $normalized) {
-                $rules[$rule->condition->kind->value . ' ' . $normalized] ??= $rule;
+                $key = implode("\n", [
+                    $rule->action->value,
+                    $rule->condition->kind->value,
+                    $normalized,
+                    $rule->labelName,
+                ]);
+                $rules[$key] ??= $rule;
             }
         }
 
         return \array_slice(array_values($rules), 0, RuleEditor::RULES_PER_USER);
     }
 
+    /**
+     * A file from before rules lists `mutedTerms`, each a mute without an action.
+     *
+     * @param array<string, mixed> $line
+     *
+     * @return array<array<mixed>>
+     */
+    private static function collectRuleItems(array $line): array
+    {
+        if (\array_key_exists('rules', $line)) {
+            return self::collectObjects($line['rules']);
+        }
+
+        return array_map(
+            static fn (array $item): array => [...$item, 'action' => RuleAction::Mute->value],
+            self::collectObjects($line['mutedTerms'] ?? []),
+        );
+    }
+
+    /** @return array<array<mixed>> */
+    private static function collectObjects(mixed $items): array
+    {
+        return \is_array($items) ? array_filter($items, \is_array(...)) : [];
+    }
+
     /** @param array<mixed> $item */
-    private static function parseRuleLine(array $item): ?MutedTermLineModel
+    private static function parseRuleLine(array $item): ?RuleLineModel
     {
         $condition = self::parseCondition($item);
-        if (null === $condition) {
+        $action = \is_string($item['action'] ?? null) ? RuleAction::tryFrom($item['action']) : null;
+        if (null === $condition || null === $action || !self::allowsLabel($action, $item['label'] ?? null)) {
             return null;
         }
+        $labelName = self::parseLabelName($item['label'] ?? null);
         if (!\array_key_exists('feeds', $item)) {
-            return new MutedTermLineModel($condition, null);
+            return new RuleLineModel($condition, null, $action, $labelName);
         }
         $feedUrls = self::parseFeedUrls($item['feeds']);
 
-        return null === $feedUrls ? null : new MutedTermLineModel($condition, $feedUrls);
+        return null === $feedUrls ? null : new RuleLineModel($condition, $feedUrls, $action, $labelName);
+    }
+
+    private static function allowsLabel(RuleAction $action, mixed $label): bool
+    {
+        return $action->needsLabel() ? null !== self::parseLabelName($label) : null === $label;
+    }
+
+    private static function parseLabelName(mixed $label): ?string
+    {
+        $name = \is_string($label) ? trim($label) : '';
+
+        return '' === $name || mb_strlen($name) > Label::NAME_MAX_LENGTH ? null : $name;
     }
 
     /** @return list<string>|null */
@@ -277,9 +327,13 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     private static function parseNormalizedTerm(RuleConditionModel $condition): ?string
     {
         try {
-            return RuleText::requireNormalized($condition->kind, $condition->term);
+            $normalized = RuleText::requireNormalized($condition->kind, $condition->term);
         } catch (InvalidRuleException | RuleTooVagueException) {
             return null;
         }
+
+        return RuleConditionKind::Account === $condition->kind && !RuleText::isHandle($normalized)
+            ? null
+            : $normalized;
     }
 }

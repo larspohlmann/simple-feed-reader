@@ -41,6 +41,18 @@ final readonly class EntryAliases
         return new self('e5', 'es5', 'esh5', 's5', 'nf5');
     }
 
+    #[\NoDiscard]
+    public function withPrefix(string $prefix): self
+    {
+        return new self(
+            self::buildPrefixed($prefix, $this->entry),
+            self::buildPrefixed($prefix, $this->state),
+            self::buildPrefixed($prefix, $this->share),
+            self::buildPrefixed($prefix, $this->subscription),
+            self::buildPrefixed($prefix, $this->networkFeed),
+        );
+    }
+
     public static function buildPrefixed(string $prefix, string $alias): string
     {
         return $prefix === '' ? $alias : $prefix . ucfirst($alias);

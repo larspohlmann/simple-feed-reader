@@ -54,7 +54,7 @@ describe('SETTINGS_SECTIONS', () => {
       SETTINGS_SECTIONS.filter((section) => section.group === group).map((section) => section.path);
     expect(pathsIn('feeds')).toEqual([
       'visibility',
-      'muted-terms',
+      'rules',
       'feed-directory',
       'import',
       'send-to-reader',
@@ -79,7 +79,7 @@ describe('SETTINGS_SECTIONS', () => {
   });
 
   it('finds the section for a nested url', () => {
-    expect(findSectionForUrl('/settings/muted-terms/hidden/4')?.path).toBe('muted-terms');
+    expect(findSectionForUrl('/settings/rules/muted/4')?.path).toBe('rules');
     expect(findSectionForUrl('/settings')).toBeNull();
   });
 

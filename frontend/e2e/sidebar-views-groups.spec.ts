@@ -3,6 +3,7 @@ import type { SubscriptionDto } from '../src/app/reader/models';
 import type { LabelTalliesResponse } from '../src/app/reader/labels/labels.models';
 import type { FollowedStoriesResponseDto } from '../src/app/reader/trending/trending.models';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
+import { aLabelTally } from '../src/testing/label-testing';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import { ACCOUNT_PREFERENCES, presetLocalStorage, stubAccountProfile } from './support/auth';
@@ -26,17 +27,7 @@ const SUBSCRIPTIONS: SubscriptionDto[] = [
 ];
 
 const LABELS: LabelTalliesResponse = {
-  labels: [
-    {
-      id: 1,
-      name: 'Read later',
-      favoriteCount: 1,
-      keptCount: 0,
-      articleCount: 1,
-      color: null,
-      icon: null,
-    },
-  ],
+  labels: [aLabelTally({ name: 'Read later', favoriteCount: 1, articleCount: 1 })],
   unlabeled: { favoriteCount: 52, keptCount: 33 },
   labeledCount: 1,
 };

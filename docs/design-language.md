@@ -910,7 +910,7 @@ an overlay) passes `1`.
 Width and max-height are per-consumer and come from `--panel-w` / `--panel-max-h`
 set on the consumer's host — not from inputs, so they stay in the stylesheet with
 the rest of the sizing. In use: 400px (confirm), 440px (edit subscription), 460px
-(tag form, and the component default), 520px (add feed), 760px (feed directory
+(tag form, and the component default), 520px (add feed, rule), 760px (feed directory
 scope, OPML import, icon overlay), 1040px (discover).
 
 Two further knobs exist, and both are **opt-in and useless apart** (#561):
@@ -921,9 +921,8 @@ included, so no content-sized dialog should ever set them. Discover sets both, s
 its category rail can cap itself with `100cqh`; see "Sticky and scroll" for why a
 percentage cannot do that job.
 
-`--panel-body-display: flex` makes the body a column, for content that gives up
-height before the body scrolls: the muted-term feed picker (#3195) keeps its chips
-and filter box in view and lets only its options scroll.
+`--panel-head-divider` and `--panel-footer-divider` draw a rule under the heading and above
+the footer, for a dialog whose head and footer are bars of their own (the rule dialog, #3219).
 
 The add-feed dialog is the wide variant: `--panel-w: 520px`, sized so a preview
 row's 88×66 thumbnail and four-line snippet sit comfortably. It sets
@@ -939,6 +938,8 @@ they stack and the panel stays a card. The OPML import dialog (#2531) is the fou
 760px for a checkbox, a title, a host and a tag picker per row, and `fillOnMobile`
 because a file runs to hundreds of rows. The icon overlay (#2708) is the fifth:
 760px so the tiles run seven or eight to a row, and `fillOnMobile` because it holds 462 tiles.
+The rule dialog (#3219) is the sixth: 520px for a select and a term side by side, and
+`fillOnMobile` because it carries a feed list between its other parts.
 
 **Not for:** a non-modal popover or dropdown menu. The panel declares
 `role="dialog" aria-modal="true"`.
@@ -1388,7 +1389,6 @@ clicked option; the consumer owns the selection and passes it back as
 | `counts` | `Partial<Record<T, number>>` | `{}` — a number shown after an option's label, such as how many items a tab holds |
 | `links` | `Readonly<Record<T, Params>> \| null` | `null` — link mode: each option is a link merging these query params into the URL |
 | `compact` | `boolean` | `false` — tighter padding, no wrap; for many short options (offline cache size) |
-| `variant` | `'segments' \| 'tabs'` | `'segments'` — `tabs` draws underline tabs that span the host, for a page whose sections the options switch (muted terms, #3034) |
 
 ```html
 <app-segmented-choice
@@ -1413,10 +1413,6 @@ takes no focus and a keyboard user would otherwise never hear the reason.
 The selected option takes the accent treatment of a pressed pill: `--accent-soft`
 fill, `--accent` text, semibold, so it reads in light and dark alike. `aria-pressed`
 stays the semantic state; the `on` class only draws it.
-
-The tabs look takes no rim or fill: a hairline runs under the options, and the selected one
-takes an `--accent` underline and `--accent` text. Its options size to their labels and share
-the width below `bp-md`, so four fit a phone. `--segmented-tabs-start` sets where the first label's text begins on wide screens (the hairline stays full width), so a page aligns it with its own content inset: muted terms passes `var(--panel-inset-x)`.
 
 On a coarse pointer the control keeps its compact look; only each option's hit area grows
 to `--tap-target` (an invisible `::after`, as the corner buttons do, #1912). A drawn 44px
@@ -1596,9 +1592,12 @@ immediately after the title text inside `.row-title` — an `<app-info-tip>`, or
 small badge such as the preferences page's "Experimental" pill. The slot is
 positional, not typed. A second slot, `<ng-content select="[rowDescription]">`, sits
 under the title in place of `description` when the description is more than
-text, such as the muted terms' hidden count, which links to what it hides. The
+text, such as a rule's count, which links to the posts it counts. The
 row sets it in its own `.row-desc` type, and hides the slot while it is empty;
-the projecting component styles only what it adds, such as its link. The inset
+the projecting component styles only what it adds, such as its link. A third slot,
+`<ng-content select="[rowPill]">`, takes an `[appPill]` that says what the row stands for (a
+rule's label, #3219). It sits before the control, at most 40% wide; on a phone it moves below the
+text and the control stays beside the title. The inset
 hairline divider between rows is
 automatic — `:host(:not(:last-child))` draws it, so the parent group supplies
 only the box. When `stackable`, on a narrow viewport (`bp.$bp-sm`) a select or
@@ -1701,6 +1700,50 @@ checkbox outside a menu.
 
 ---
 
+### `<app-menu-select>` (`shared/menu-select/`, #3219)
+
+A select whose options carry a glyph, for a short list; the last item can create an option.
+Built on the CDK's listbox in a connected overlay. The overlay is an inline popover: it stands
+beside the trigger in the DOM, because a screen reader may ignore what lies outside an open
+`aria-modal` dialog, and the browser still draws it on top of everything. The options scroll;
+the item that creates one stays in view below them.
+
+| Input | Type | Default |
+|---|---|---|
+| `options` | `readonly MenuSelectOption<T>[]` (required) | — `{ value, label, symbol?, labelGlyph? }`; `label` already translated, `symbol` an icon name, `labelGlyph` a label's `{ icon, color }` |
+| `value` | `T \| null` | `null` — a value that is no option shows the placeholder |
+| `(pick)` | `T` | — what the reader picked; the owner sets `value` to it |
+| `ariaLabel` | `string` (required) | — already translated; the field's name |
+| `placeholder` | `string` | `''` |
+| `createLabel` | `string \| null` | `null` — the last item's text; without it there is no such item |
+| `createNameLabel`, `createNameMax` | `string`, `number \| null` | `''`, `null` — the name field's placeholder and name, and its longest value |
+| `creating` | `boolean` | `false` — the owner is creating the option |
+| `createError` | `string \| null` (two-way) | `null` — why the name was refused; the next letter clears it |
+
+```html
+<app-menu-select
+  ariaLabel="Label"
+  [options]="labels()"
+  createLabel="New label"
+  createNameLabel="Label name"
+  [creating]="creating()"
+  [(createError)]="createError"
+  [value]="labelId()"
+  (pick)="labelId.set($event)"
+  (create)="createLabel($event)"
+/>
+```
+
+`(create)` emits the trimmed name. The owner then sets `value`, which closes the menu, or
+`createError`, which keeps the name and shows the text under it. Arrow keys, Home, End and a
+first letter move through the options; Escape leaves the name field first, then closes the menu,
+never the dialog behind it. The trigger takes `--field-rim-base`, as the text fields beside it do.
+
+**Not for:** a list too long to scan (`<app-searchable-select>`), or a few choices that can all
+stay visible (`<app-segmented-choice>`).
+
+---
+
 ### `<app-checklist>` (`shared/checklist/`, #3195)
 
 Pick several from a long list: removable chips for the picks (pressed `compact`
@@ -1728,11 +1771,9 @@ is not among the options: an option makes it a chip and keeps it in `keys()`,
 `--checklist-max-h` (default `20rem`). The host has `display: contents`, so the
 box, heading and count around it are the owner's.
 
-An owner that lays the parts out in a flex column also has `--checklist-min-h`
-(default `auto`), `--checklist-flex` (default `0 1 auto`),
-`--checklist-chips-max-h` (default `none`; the chips scroll beyond it) and
-`--checklist-inset` (the parts' side padding, default `--space-4`). The
-muted-term feed picker sets all of them.
+There are also `--checklist-chips-max-h` (default `none`; the chips scroll beyond it) and
+`--checklist-inset` (the parts' side padding, default `--space-4`). The rule dialog, whose
+checklist is one part among three, sets all of them.
 
 **Not for:** a few fixed choices (`<app-segmented-choice>`) or the entry search.
 

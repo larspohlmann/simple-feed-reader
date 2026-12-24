@@ -767,7 +767,7 @@ final class BulkSubscriberTest extends DbTestCase
 
         $this->subscriber()->subscribeAll($alice, $items);
 
-        self::assertCount(1, $recorder->queriesMatching('from rule'));
+        self::assertCount(1, $recorder->queriesMatching('from rule r0_'));
         self::assertCount(5, $recorder->queriesMatching('WHERE e0_.feed_id = ? AND e0_.id > ?'));
         self::assertCount(5, $this->entityManager->getRepository(MutedEntry::class)->findAll());
     }

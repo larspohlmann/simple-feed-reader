@@ -304,49 +304,61 @@
       "quota": "Der Browser erlaubt dieser Seite bis zu {{quota}}.",
       "syncNow": "Jetzt synchronisieren"
     },
-    "mutedTerms": {
-      "title": "Stummgeschaltete Begriffe",
-      "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel oder eine dieser Kategorien tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar. Ein Begriff gilt für alle Feeds oder nur für die, die du auswählst.",
+    "rules": {
+      "title": "Regeln",
+      "caption": "Passende Beiträge automatisch stummschalten oder mit einem Label versehen.",
+      "new": "Neue Regel",
+      "edit": "Bearbeiten",
+      "editRule": "Regel „{{term}}“ bearbeiten",
+      "editTitle": "Regel bearbeiten",
+      "empty": {
+        "all": "Noch keine Regeln.",
+        "mute": "Noch keine Regeln zum Stummschalten.",
+        "label": "Noch keine Regeln mit Label."
+      },
       "kind": {
         "words": "Wörter",
         "account": "Account",
         "title": "Titel",
         "category": "Kategorie"
       },
-      "placeholder": {
-        "words": "z. B. Krypto",
-        "account": "z. B. name@mastodon.social",
-        "title": "z. B. Wochenrückblick",
-        "category": "z. B. Anzeige"
+      "action": {
+        "mute": "Stummschalten",
+        "label": "Label hinzufügen"
       },
-      "appliesTo": "Gilt für:",
-      "wildcardHint": "* steht für beliebig viele Zeichen, ? für genau eines: Sport* blendet auch „Sportschau“ und „Sportwagen“ aus.",
-      "add": "Stummschalten",
-      "remove": "Entfernen",
-      "hiddenCount": "Ausgeblendet: {{count}}",
-      "matching": "Wird abgeglichen",
+      "filterRules": "Regeln filtern",
+      "filter": {
+        "all": "Alle",
+        "mute": "Stummschalten",
+        "label": "Label"
+      },
       "sort": {
         "label": "Sortieren",
         "name": "Name",
-        "hidden": "Ausgeblendet",
+        "matches": "Treffer",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
+        "matchesAscending": "↑",
+        "matchesDescending": "↓",
         "nameAscendingSpoken": ", A bis Z",
         "nameDescendingSpoken": ", Z bis A",
-        "hiddenDescendingSpoken": ", meiste zuerst",
-        "hiddenAscendingSpoken": ", wenigste zuerst",
-        "hiddenAscending": "↑",
-        "hiddenDescending": "↓"
+        "matchesAscendingSpoken": ", wenigste zuerst",
+        "matchesDescendingSpoken": ", meiste zuerst"
       },
-      "emptyKind": {
-        "words": "Noch keine stummgeschalteten Wörter.",
-        "account": "Noch keine stummgeschalteten Accounts.",
-        "title": "Noch keine stummgeschalteten Titel.",
-        "category": "Noch keine stummgeschalteten Kategorien."
+      "count": {
+        "mute": "Ausgeblendet: {{count}}",
+        "label": "Mit Label: {{count}}"
+      },
+      "matching": "Wird abgeglichen",
+      "explanation": {
+        "mute": "Blendet den Beitrag in allen Listen aus. Favoriten sowie gemerkte, gelikte und geteilte Beiträge bleiben sichtbar, ebenso Beiträge, denen du selbst ein Label gegeben hast.",
+        "label": "Versieht den Beitrag mit dem Label. Er wird trotzdem wie jeder andere aufgeräumt. Wenn du ihn behalten willst, merke ihn oder mach ihn zum Favoriten.",
+        "bothTitle": "Wenn beides auf einen Beitrag zutrifft",
+        "both": "Er wird ausgeblendet."
       },
       "showAll": "Alle stummgeschalteten Beiträge anzeigen",
-      "hiddenTitle": "Stummgeschaltete Beiträge",
-      "hiddenEmpty": "Es ist nichts mehr stummgeschaltet.",
+      "mutedTitle": "Stummgeschaltete Beiträge",
+      "mutedEmpty": "Es ist nichts mehr stummgeschaltet.",
       "reason": {
         "words": "Stummgeschaltet wegen „{{term}}“",
         "account": "Stummgeschalteter Account {{term}}",
@@ -354,9 +366,7 @@
         "category": "Stummgeschaltete Kategorie „{{term}}“"
       },
       "feeds": {
-        "headingNew": "Feeds für den neuen Begriff",
-        "heading": "Feeds für „{{term}}“",
-        "choice": "Wo der Begriff gilt",
+        "choice": "Wo die Regel gilt",
         "all": "Alle Feeds",
         "only": "Nur diese Feeds",
         "filter": "Feeds filtern",
@@ -364,8 +374,37 @@
         "noMatch": "Kein Feed passt.",
         "noSocial": "Du folgst keinen Social-Media-Feeds, und nur dort kann ein Account vorkommen.",
         "more": "{{names}} +{{count}}",
-        "gone": "Keiner seiner Feeds ist noch abonniert",
-        "change": "Feeds von „{{term}}“ ändern: {{feeds}}"
+        "gone": "Keiner ihrer Feeds ist noch abonniert"
+      },
+      "dialog": {
+        "condition": "Wenn ein Beitrag passt",
+        "kind": "Art",
+        "feeds": "In",
+        "result": "Dann",
+        "action": "Aktion",
+        "label": "Label",
+        "chooseLabel": "Wähle ein Label",
+        "remove": "Entfernen",
+        "removeTitle": "Regel entfernen",
+        "removeQuestion": {
+          "mute": "„{{term}}“ entfernen? Beiträge, die nur diese Regel ausblendet, erscheinen wieder.",
+          "label": "„{{term}}“ entfernen? Beiträge, die ihr Label nur durch diese Regel haben, verlieren es."
+        },
+        "add": "Regel hinzufügen",
+        "placeholder": {
+          "words": "z. B. Krypto",
+          "account": "z. B. name@mastodon.social",
+          "title": "z. B. Wochenrückblick",
+          "category": "z. B. Anzeige"
+        },
+        "hint": {
+          "words": "Im Titel oder im Text. * steht für beliebig viele Zeichen, ? für genau eines.",
+          "account": "Beiträge, die dieser Account geschrieben hat: Mastodon, Bluesky oder Lemmy.",
+          "title": "Der ganze Titel. * steht für beliebig viele Zeichen, ? für genau eines.",
+          "category": "Eine Kategorie, die der Feed dem Beitrag gegeben hat. * steht für beliebig viele Zeichen, ? für genau eines.",
+          "mute": "Blendet passende Beiträge in allen Listen aus. Favoriten sowie gemerkte, gelikte und geteilte Beiträge bleiben sichtbar, ebenso Beiträge, denen du selbst ein Label gegeben hast.",
+          "label": "Versieht die passenden Beiträge, die du schon hast, mit dem Label, und jeden neuen, sobald er eintrifft."
+        }
       }
     },
     "appearance": {
@@ -708,7 +747,7 @@
       "reconnect": "Neu verbinden",
       "disconnect": "Trennen",
       "disconnectTitle": "{{handle}} trennen?",
-      "disconnectMessage": "Die gespeicherten Zugangsdaten werden gelöscht, und Timeline, Listen und Feeds des Kontos werden entfernt. Favoriten sowie gemerkte, geteilte und mit Label versehene Beiträge wandern nach „Gespeichert aus {{network}}“. Importierte Feeds bleiben.",
+      "disconnectMessage": "Die gespeicherten Zugangsdaten werden gelöscht, und Timeline, Listen und Feeds des Kontos werden entfernt. Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern nach „Gespeichert aus {{network}}“. Importierte Feeds bleiben.",
       "empty": "Kein Konto verbunden.",
       "openAppPasswords": "App-Passwörter öffnen",
       "openOnInstance": "Auf {{host}} öffnen",
@@ -1074,7 +1113,7 @@
         "hidden_profiles": "Ausgeblendete Profile",
         "saved_search_memberships": "Treffer gespeicherter Suchen",
         "your_stream": "Dein Stream",
-        "muted_terms": "Stummgeschaltete Begriffe",
+        "rules": "Regeln",
         "private_feed_sync": "Private Feeds synchronisieren",
         "notification_poll": "Benachrichtigungen abrufen",
         "trending": "Im Trend",
@@ -1102,7 +1141,7 @@
     },
     "retention": {
       "title": "Aufbewahrung",
-      "caption": "Wie lange Einträge bleiben, bevor die Aktualisierung sie löscht. Nie gelöscht werden die neuesten 20 Einträge eines Feeds, Favoriten sowie gemerkte, geteilte und mit Label versehene Einträge.",
+      "caption": "Wie lange Einträge bleiben, bevor die Aktualisierung sie löscht. Nie gelöscht werden die neuesten 20 Einträge eines Feeds, Favoriten, gemerkte und geteilte Einträge sowie Einträge, denen du selbst ein Label gegeben hast.",
       "entryDays": "Feed-Einträge",
       "entryDaysDesc": "Tage, die ein Eintrag eines RSS- oder Atom-Feeds nach dem Abruf bleibt. Standard 90.",
       "socialDays": "Social-Media-Beiträge",
@@ -1569,7 +1608,7 @@
       "title": "Feed bearbeiten",
       "customTitle": "Eigener Titel",
       "resetTitle": "Feed-Titel verwenden",
-      "queryNote": "Eine neue Suche entfernt beim Speichern die gespeicherten Beiträge, die nicht mehr passen; Favoriten sowie gemerkte, geteilte und mit Label versehene Beiträge bleiben.",
+      "queryNote": "Eine neue Suche entfernt beim Speichern die gespeicherten Beiträge, die nicht mehr passen; Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, bleiben.",
       "feedUrl": "Feed-URL",
       "siteUrl": "Website",
       "tags": "Tags",
@@ -1595,11 +1634,12 @@
     "social_media_refused": "Das Netzwerk hat einen Anhang abgelehnt.",
     "social_video_too_large": "Dieses Video ist zu groß. Videos dürfen höchstens 60 MB groß sein.",
     "social_video_storage_full": "Für dieses Video ist gerade kein Platz. Versuche es morgen noch einmal.",
-    "muted_term_taken": "Dieser Begriff ist schon stummgeschaltet.",
-    "muted_term_limit_reached": "Du kannst bis zu 100 Begriffe stummschalten.",
-    "muted_term_not_a_handle": "Das ist kein Account-Handle wie name@mastodon.social.",
-    "muted_term_too_vague": "Ein Begriff mit * oder ? braucht mindestens zwei Buchstaben oder Ziffern.",
-    "muted_term_unknown_feed": "Einer dieser Feeds ist nicht mehr in deiner Liste. Prüfe deine Auswahl und versuche es erneut.",
+    "rule_taken": "Du hast diese Regel schon.",
+    "rule_limit_reached": "Du kannst bis zu 100 Regeln haben.",
+    "rule_not_a_handle": "Das ist kein Account-Handle wie name@mastodon.social.",
+    "rule_too_vague": "Ein Begriff mit * oder ? braucht mindestens zwei Buchstaben oder Ziffern.",
+    "rule_unknown_feed": "Einer dieser Feeds ist nicht mehr in deiner Liste. Prüfe deine Auswahl und versuche es erneut.",
+    "rule_unknown_label": "Dieses Label gibt es nicht mehr. Wähle ein anderes.",
     "not_a_feed": "Unter dieser Adresse ließ sich kein Feed lesen.",
     "already_subscribed": "Du hast diesen Feed bereits abonniert.",
     "feed_unreadable": "Die Seite hat den Feed nicht geliefert – versuche es später erneut.",
@@ -1609,8 +1649,8 @@
   "manage": {
     "unsubscribeTitle": "Abbestellen",
     "unsubscribeMessage": "„{{title}}“ und seine Einträge aus deinen Feeds entfernen?",
-    "savedPostsMove": "Favoriten sowie gemerkte, geteilte und mit Label versehene Beiträge wandern nach „{{saved}}“.",
-    "savedPostsMoveNew": "Favoriten sowie gemerkte, geteilte und mit Label versehene Beiträge wandern in einen neuen Feed „{{saved}}“.",
+    "savedPostsMove": "Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern nach „{{saved}}“.",
+    "savedPostsMoveNew": "Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern in einen neuen Feed „{{saved}}“.",
     "unsubscribeSavedMessage": "„{{title}}“ entfernen? Seine gespeicherten Beiträge werden endgültig gelöscht.",
     "unsubscribeConfirm": "Abbestellen",
     "deleteTagTitle": "Tag löschen",
@@ -1627,7 +1667,7 @@
       "unsubscribeTitleOther": "{{count}} Feeds abbestellen?",
       "unsubscribeMessage": "{{named}}. Dies entfernt auch ihre Artikel. Das lässt sich nicht rückgängig machen.",
       "unsubscribeMessageMore": "{{named}} und {{rest}} weitere. Dies entfernt auch ihre Artikel. Das lässt sich nicht rückgängig machen.",
-      "savedPostsMoveMany": "Favoriten sowie gemerkte, geteilte und mit Label versehene Beiträge wandern in die passenden Gespeichert-Feeds.",
+      "savedPostsMoveMany": "Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern in die passenden Gespeichert-Feeds.",
       "savedPostsDeleted": "Die gespeicherten Beiträge in {{named}} werden endgültig gelöscht.",
       "unsubscribedOne": "{{count}} Feed abbestellt",
       "unsubscribedOther": "{{count}} Feeds abbestellt"
@@ -2078,7 +2118,7 @@
       "lemmy": "Gespeichert aus Lemmy",
       "feeds": "Gespeicherte Artikel"
     },
-    "savedArticlesIntro": "Webseiten, die du hier geöffnet und favorisiert oder gemerkt hast, sowie die favorisierten, gemerkten, geteilten und mit Label versehenen Beiträge von Feeds, die du abbestellt hast.",
+    "savedArticlesIntro": "Webseiten, die du hier geöffnet und favorisiert oder gemerkt hast, sowie aus Feeds, die du abbestellt hast, deine favorisierten, gemerkten und geteilten Beiträge und die, denen du selbst ein Label gegeben hast.",
     "toggleSocialFeeds": "{{network}}-Feeds ein-/ausklappen",
     "toggleLemmyCommunities": "{{network}}-Communities ein-/ausklappen",
     "toggleSocialSearches": "{{network}}-Suchen ein-/ausklappen",
@@ -2460,8 +2500,10 @@
       "delete": "Löschen",
       "deleteTitle": "Label löschen",
       "deleteConfirmUnused": "„{{name}}“ löschen? Es ist keinem Artikel zugeordnet.",
-      "deleteConfirmOne": "„{{name}}“ löschen? Es ist 1 Artikel zugeordnet. Das Aufräumen alter Einträge darf ihn dann löschen, es sei denn, er ist Favorit, gemerkt oder geteilt oder hat noch ein anderes Label.",
-      "deleteConfirmOther": "„{{name}}“ löschen? Es ist {{count}} Artikeln zugeordnet. Das Aufräumen alter Einträge darf sie dann löschen, es sei denn, sie sind Favoriten, gemerkt oder geteilt oder haben noch ein anderes Label.",
+      "deleteConfirmOne": "„{{name}}“ löschen? Es ist 1 Artikel zugeordnet. Das Aufräumen alter Einträge darf ihn löschen, es sei denn, er ist Favorit, gemerkt oder geteilt oder du hast ihm selbst noch ein anderes Label gegeben.",
+      "deleteConfirmOther": "„{{name}}“ löschen? Es ist {{count}} Artikeln zugeordnet. Das Aufräumen alter Einträge darf sie löschen, es sei denn, sie sind Favoriten, gemerkt oder geteilt oder du hast ihnen selbst noch ein anderes Label gegeben.",
+      "deleteRulesOne": "1 Regel setzt dieses Label und wird ebenfalls gelöscht.",
+      "deleteRulesOther": "{{count}} Regeln setzen dieses Label und werden ebenfalls gelöscht.",
       "toggleFavorites": "Labels in „Favoriten“ ein- oder ausklappen",
       "toggleKept": "Labels in „Gemerkt“ ein- oder ausklappen",
       "toggleLabeled": "Labels ein- oder ausklappen",

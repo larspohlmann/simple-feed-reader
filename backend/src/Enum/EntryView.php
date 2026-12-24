@@ -42,7 +42,10 @@ enum EntryView: string
 
     public function hidesMutedEntries(): bool
     {
-        return $this === self::All || $this === self::Unread || $this === self::Viewed;
+        return match ($this) {
+            self::All, self::Unread, self::Labeled, self::Viewed => true,
+            default => false,
+        };
     }
 
     public function allowsMutedListing(): bool

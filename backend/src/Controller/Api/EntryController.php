@@ -12,6 +12,7 @@ use App\Entity\User;
 use App\Enum\EntryView;
 use App\Enum\FeedGroup;
 use App\Enum\ListOrder;
+use App\Enum\RuleAction;
 use App\Http\EntryPage;
 use App\Http\EntryStateJson;
 use App\Http\ListSourceHeaders;
@@ -108,9 +109,9 @@ final readonly class EntryController
 
         if ($mutedList->muted) {
             $query = $query->requireMutedListing();
-            $rule = $mutedList->mutedTerm === null
+            $rule = $mutedList->rule === null
                 ? null
-                : $this->rules->requireOneForUser($userId, $mutedList->mutedTerm);
+                : $this->rules->requireOneForUser($userId, $mutedList->rule, RuleAction::Mute);
             $query = $query->withMutedRule($rule?->requireId());
             $rows = $this->enricher->enrichContent($this->entryList->listMutedForUser($query), $userId);
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));

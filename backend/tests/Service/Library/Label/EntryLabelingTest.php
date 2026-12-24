@@ -8,18 +8,30 @@ use App\Entity\Entry;
 use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\Label;
+use App\Entity\Rule;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\Model\NamedLabelModel;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
+use App\Service\Library\Rule\Model\RuleFeedsModel;
+use App\Service\Library\Rule\RuleBackfill;
+use App\Service\Library\Rule\RuleEditor;
+use App\Service\Library\Rule\RuleMatcher;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
+use App\Tests\Support\PersistsEntryCopies;
+use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\RequiresServices;
 use App\Tests\Support\SeedsUsers;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\MockClock;
 
@@ -27,7 +39,9 @@ final class EntryLabelingTest extends DbTestCase
 {
     use MutesEntries;
     use NamesLabels;
+    use PersistsEntryCopies;
     use ReadsListCacheServices;
+    use RequiresServices;
     use SeedsUsers;
 
     public function testAttachingALabelToAMutedEntryRecordsReaderWide(): void
@@ -121,6 +135,207 @@ final class EntryLabelingTest extends DbTestCase
         self::assertSame('2026-12-03 09:00:00', $this->readLabeledAt($this->labelNamed($user, '2024'), $entry));
     }
 
+    public function testAttachingByHandTurnsARuleLabelIntoAHandLabel(): void
+    {
+        $this->stopClockAt('2026-12-25T08:00:00Z');
+        [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-take-over@example.com');
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
+        $this->markTakenOff($label, $entry);
+
+        $this->labeling()->attach($label, $this->findRow($user, $entry));
+
+        self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($label));
+        self::assertSame('2026-12-25 08:00:00', $this->readLabeledAt($label, $entry));
+        self::assertSame([], $this->findTakenOffEntryIds($label));
+    }
+
+    public function testAttachingByNameTurnsARuleLabelIntoAHandLabel(): void
+    {
+        [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-name-take-over@example.com');
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
+
+        $this->labeling()->attachByName($user, [$entry->requireId() => [
+            new NamedLabelModel('Later', new \DateTimeImmutable('2026-12-01T09:00:00Z')),
+        ]]);
+
+        self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($label));
+        self::assertSame('2026-12-01 09:00:00', $this->readLabeledAt($label, $entry));
+    }
+
+    public function testAttachingByNameLeavesAHandLabelItsDate(): void
+    {
+        [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-name-again@example.com');
+        $this->attachLabel($label, $entry);
+
+        $this->labeling()->attachByName($user, [$entry->requireId() => [
+            new NamedLabelModel('Later', new \DateTimeImmutable('2026-12-01T09:00:00Z')),
+        ]]);
+
+        self::assertSame('2026-12-24 10:00:00', $this->readLabeledAt($label, $entry));
+    }
+
+    public function testAttachingLiftsTheRemovalFromEveryCopyAndLeavesTheirRuleLabels(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-lift@example.com');
+        [$entry, $copy] = $this->persistItemCopies($user);
+        $rule = $this->persistLabelingRule($label);
+        $this->attachLabelByRule($label, $copy, $rule);
+        $this->markTakenOff($label, $entry, $copy);
+
+        $this->labeling()->attach($label, $this->findRow($user, $entry));
+
+        self::assertSame(
+            [[$entry->requireId(), null], [$copy->requireId(), $rule->requireId()]],
+            $this->findLabelRows($label),
+        );
+        self::assertSame([], $this->findTakenOffEntryIds($label));
+    }
+
+    public function testAttachingOneLabelLeavesTheRemovalOfAnother(): void
+    {
+        [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-other-removal@example.com');
+        $other = $this->labelNamed($user, 'Other');
+        $this->markTakenOff($other, $entry);
+
+        $this->labeling()->attach($label, $this->findRow($user, $entry));
+
+        self::assertSame([$entry->requireId()], $this->findTakenOffEntryIds($other));
+    }
+
+    #[TestWith([true], 'one item')]
+    #[TestWith([false], 'one URL without an item')]
+    public function testDetachTakesTheRuleLabelOffEveryCopy(bool $shareAnItem): void
+    {
+        [$user, $label, $unrelated] = $this->seedLabelAndEntry('labeling-copies@example.com');
+        [$entry, $copy] = $shareAnItem ? $this->persistItemCopies($user) : $this->persistAddressCopies($user);
+        $rule = $this->persistLabelingRule($label);
+        $other = $this->labelNamed($user, 'Other');
+        $this->attachLabelByRule($label, $entry, $rule);
+        $this->attachLabelByRule($label, $copy, $rule);
+        $this->attachLabelByRule($label, $unrelated, $rule);
+        $this->attachLabelByRule($other, $entry, $rule);
+
+        self::assertSame(
+            [$entry->requireId(), $copy->requireId()],
+            $this->labeling()->detach($label, $entry),
+        );
+
+        self::assertSame([[$unrelated->requireId(), $rule->requireId()]], $this->findLabelRows($label));
+        self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findLabelRows($other));
+    }
+
+    public function testDetachLeavesAHandLabelOnAnotherCopy(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-hand-copy@example.com');
+        [$entry, $copy] = $this->persistItemCopies($user);
+        $this->attachLabel($label, $entry);
+        $this->attachLabel($label, $copy);
+
+        self::assertSame([$entry->requireId()], $this->labeling()->detach($label, $entry));
+
+        self::assertSame([[$copy->requireId(), null]], $this->findLabelRows($label));
+    }
+
+    public function testDetachFromACopyWithoutTheLabelNamesTheOneItCameOff(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-other-copy@example.com');
+        [$entry, $copy] = $this->persistItemCopies($user);
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
+
+        self::assertSame([$entry->requireId()], $this->labeling()->detach($label, $copy));
+    }
+
+    public function testDetachMarksEveryCopyAsTakenOff(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-mark@example.com');
+        [$entry, $copy] = $this->persistItemCopies($user);
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
+
+        $this->labeling()->detach($label, $entry);
+        self::assertSame([], $this->labeling()->detach($label, $entry));
+
+        self::assertSame([$entry->requireId(), $copy->requireId()], $this->findTakenOffEntryIds($label));
+    }
+
+    public function testACopyThatArrivesDuringADetachDoesNotKeepTheLabel(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-arriving-copy@example.com');
+        $entry = $this->persistInNewFeed($user, 'https://copies.example/a.xml', 'https://article.example/1');
+        $this->persistLabelingRule($label, 'copy');
+        $matcher = $this->requireFromContainer(RuleMatcher::class);
+        $matcher->matchArrived([$entry]);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->interruptBefore('INTO entry_label_removal', function () use ($user, $matcher): void {
+            $copy = $this->persistInNewFeed($user, 'https://copies.example/b.xml', 'https://article.example/1');
+            self::assertCount(1, $matcher->matchArrived([$copy]));
+        });
+
+        $this->labeling()->detach($label, $entry);
+
+        self::assertSame([], $this->findLabelRows($label));
+        self::assertCount(2, $this->findTakenOffEntryIds($label));
+    }
+
+    public function testDetachTakesTheRuleLabelOffACrossPostAndMarksIt(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-cross-post@example.com');
+        [$entry, $crossPost] = $this->persistCrossPosts($user);
+        $rule = $this->persistLabelingRule($label);
+        $this->attachLabelByRule($label, $entry, $rule);
+        $this->attachLabelByRule($label, $crossPost, $rule);
+
+        $this->labeling()->detach($label, $entry);
+
+        self::assertSame([], $this->findLabelRows($label));
+        self::assertSame([$entry->requireId(), $crossPost->requireId()], $this->findTakenOffEntryIds($label));
+    }
+
+    public function testDetachLeavesAHandLabelOnACrossPost(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-hand-cross-post@example.com');
+        [$entry, $crossPost] = $this->persistCrossPosts($user);
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
+        $this->attachLabel($label, $crossPost);
+
+        $this->labeling()->detach($label, $entry);
+
+        self::assertSame([[$crossPost->requireId(), null]], $this->findLabelRows($label));
+    }
+
+    public function testALabelTakenOffStaysOffWhateverHappensToTheRule(): void
+    {
+        $user = $this->user('labeling-stays-off@example.com');
+        $label = $this->labelNamed($user, 'Later');
+        [$entry, $copy] = $this->persistAddressCopies($user);
+        $rule = $this->persistLabelingRule($label, 'copy');
+        $matcher = $this->requireFromContainer(RuleMatcher::class);
+        $matcher->matchArrived([$entry, $copy]);
+        self::assertCount(2, $this->findLabelRows($label));
+
+        $this->labeling()->detach($label, $entry);
+        $this->requireFromContainer(RuleEditor::class)->change(
+            $this->findManaged($rule),
+            new RuleDefinitionModel(
+                new RuleConditionModel(RuleConditionKind::Title, 'Copy'),
+                RuleAction::Label,
+                $label->requireId(),
+            ),
+            new RuleFeedsModel(true, []),
+        );
+        $this->requireFromContainer(RuleBackfill::class)->sweep(new \DateTimeImmutable('+1 minute'));
+        self::assertFalse($this->findManaged($rule)->isBackfilling());
+        $matcher->rematch([$this->findManaged($entry), $this->findManaged($copy)]);
+        $late = $this->persistInNewFeed(
+            $this->findManaged($user),
+            'https://copies.example/late.xml',
+            'https://article.example/1',
+        );
+        self::assertCount(1, $matcher->matchArrived([$late]));
+
+        self::assertSame([], $this->findLabelRows($label));
+    }
+
     /** @return array{User, Label, Entry} */
     private function seedLabelAndEntry(string $email): array
     {
@@ -137,10 +352,8 @@ final class EntryLabelingTest extends DbTestCase
 
     private function findRow(User $user, Entry $entry): EntryListRow
     {
-        $entryList = self::getContainer()->get(EntryListRepository::class);
-        self::assertInstanceOf(EntryListRepository::class, $entryList);
-
-        return $entryList->getRowForUser($user->requireId(), $entry->requireId());
+        return $this->requireFromContainer(EntryListRepository::class)
+            ->getRowForUser($user->requireId(), $entry->requireId());
     }
 
     private function stopClockAt(string $time): MockClock
@@ -153,9 +366,21 @@ final class EntryLabelingTest extends DbTestCase
 
     private function labeling(): EntryLabeling
     {
-        $labeling = self::getContainer()->get(EntryLabeling::class);
-        self::assertInstanceOf(EntryLabeling::class, $labeling);
+        return $this->requireFromContainer(EntryLabeling::class);
+    }
 
-        return $labeling;
+    /**
+     * @template TEntity of User|Entry|Rule
+     *
+     * @param TEntity $entity
+     *
+     * @return TEntity
+     */
+    private function findManaged(User|Entry|Rule $entity): User|Entry|Rule
+    {
+        $managed = $this->entityManager->find($entity::class, $entity->requireId());
+        self::assertInstanceOf($entity::class, $managed);
+
+        return $managed;
     }
 }

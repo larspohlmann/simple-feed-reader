@@ -14,7 +14,7 @@ use App\Service\Library\Rule\Model\RuleSliceResultModel;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Matches a rule that is new or gained a feed against the entries stored by then, in slices the worker resumes. */
+/** Matches a new or changed rule against the entries stored by then, in slices the worker resumes. */
 final readonly class RuleBackfill
 {
     public const int ID_SPAN = 2000;
@@ -174,7 +174,11 @@ final readonly class RuleBackfill
     private function walkLockedSlice(int $ruleId): ?RuleSliceResultModel
     {
         $rule = $this->rules->findStored($ruleId);
-        if (!$rule instanceof Rule || !$rule->isBackfilling()) {
+        if (!$rule instanceof Rule) {
+            return null;
+        }
+        $this->fixOpenCeiling($rule);
+        if (!$rule->isBackfilling()) {
             return null;
         }
         $model = RuleModel::fromRule($rule, $this->findFeedIds($rule));
@@ -182,6 +186,19 @@ final readonly class RuleBackfill
         $this->entityManager->flush();
 
         return $result;
+    }
+
+    /**
+     * The rule is committed by now, so a post stored after this read is matched as it arrives. Stored on its own: a
+     * slice that breaks off goes on below the same ceiling.
+     */
+    private function fixOpenCeiling(Rule $rule): void
+    {
+        if (!$rule->hasOpenBackfillCeiling()) {
+            return;
+        }
+        $rule->fixBackfillCeiling($this->candidates->findNewestEntryId());
+        $this->entityManager->flush();
     }
 
     /** @return list<int>|null */

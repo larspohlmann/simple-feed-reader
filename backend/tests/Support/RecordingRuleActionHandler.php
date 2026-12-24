@@ -11,9 +11,15 @@ final class RecordingRuleActionHandler implements RuleActionHandlerInterface
     /** @var list<list<mixed>> the method and its arguments, call by call */
     public array $calls = [];
 
-    /** @param list<int> $withdrawnIds */
-    public function __construct(private readonly int $storedCount = 0, private readonly array $withdrawnIds = [])
-    {
+    /**
+     * @param list<int> $withdrawnIds
+     * @param array<int, int> $countsByRule
+     */
+    public function __construct(
+        private readonly int $storedCount = 0,
+        private readonly array $withdrawnIds = [],
+        private readonly array $countsByRule = [],
+    ) {
     }
 
     public function apply(array $matches): int
@@ -38,5 +44,12 @@ final class RecordingRuleActionHandler implements RuleActionHandlerInterface
     public function forgetFeeds(int $userId, array $feedIds): void
     {
         $this->calls[] = ['forgetFeeds', $userId, $feedIds];
+    }
+
+    public function countByRule(int $userId): array
+    {
+        $this->calls[] = ['countByRule', $userId];
+
+        return $this->countsByRule;
     }
 }

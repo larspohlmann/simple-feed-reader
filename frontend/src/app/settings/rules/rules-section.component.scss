@@ -1,0 +1,98 @@
+@use '../../theme/explanation';
+@use '../../theme/tap-target';
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--panel-inset-x);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+.chips {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.sort-label {
+  color: var(--text-muted);
+}
+
+.chip {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+
+  @include tap-target.coarse-hit-area;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  color: var(--text-muted);
+}
+
+.show-all {
+  display: inline-block;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  font-size: var(--fs-sm);
+}
+
+/* Quiet, never the accent: a faint underline says link on touch, where no hover reveals it. */
+.quiet-link {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: var(--space-0);
+}
+
+.quiet-link:focus-visible {
+  text-decoration-color: currentcolor;
+}
+
+@media (hover: hover) {
+  .quiet-link:hover {
+    text-decoration-color: currentcolor;
+  }
+}
+
+.gone {
+  color: var(--warning);
+}
+
+/* The row's own text colour, not the dots' accent. */
+.matching-dots {
+  color: inherit;
+  vertical-align: middle;
+}
+
+.explanation {
+  @include explanation.text;
+
+  gap: var(--space-3);
+  margin: 0;
+}
+
+dt {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+dd {
+  margin: var(--space-0) 0 0;
+}

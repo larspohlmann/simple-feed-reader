@@ -35,20 +35,17 @@ final class EntryLabelControllerTest extends ApiTestCase
         self::assertSame(1, $this->countEntryLabels($label));
     }
 
-    public function testDetachingAnAbsentLabelIs204(): void
+    public function testDetachingAnswersWithTheEntriesTheLabelCameOff(): void
     {
         $client = self::createClient();
         $user = $this->factory()->create('entry-label-absent@example.com');
         $entry = $this->subscribedEntry($user);
         $label = $this->labelNamed($user, 'Work');
-
         $this->put($client, $user, $entry, $label);
-        $this->delete($client, $user, $entry, $label);
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        self::assertSame(0, $this->countEntryLabels($label));
 
-        $this->delete($client, $user, $entry, $label);
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame(['entryIds' => [$entry->requireId()]], $this->detach($client, $user, $entry, $label));
+        self::assertSame(0, $this->countEntryLabels($label));
+        self::assertSame(['entryIds' => []], $this->detach($client, $user, $entry, $label));
     }
 
     public function testForeignLabelIs404(): void
@@ -142,6 +139,15 @@ final class EntryLabelControllerTest extends ApiTestCase
     private function delete(KernelBrowser $client, User $user, Entry $entry, Label $label): void
     {
         $client->request('DELETE', $this->path($entry, $label), server: $this->jsonBearerFor($user));
+    }
+
+    /** @return array<mixed> */
+    private function detach(KernelBrowser $client, User $user, Entry $entry, Label $label): array
+    {
+        $this->delete($client, $user, $entry, $label);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        return $this->payload($client);
     }
 
     /** @return array<mixed> */

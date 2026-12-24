@@ -477,7 +477,7 @@ describe('SocialImportDialogComponent', () => {
     const [data] = confirmStub.confirmThen.mock.calls[0];
     expect(data.message).toContain('News');
     expect(data.message).toContain(
-      'Favourites and kept, shared and labelled posts move to Saved from Bluesky.',
+      'Favourites, kept and shared posts, and posts you labelled yourself, move to Saved from Bluesky.',
     );
     http.expectOne(IMPORT).flush({
       imported: 0,

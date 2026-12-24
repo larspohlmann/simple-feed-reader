@@ -76,7 +76,7 @@ final readonly class RetentionRepository
         return self::readIds($qb);
     }
 
-    /** @return list<int> the saved feed's entries that nobody favourites, keeps, shares or labels any more (#1666) */
+    /** @return list<int> the saved feed's entries that nobody favourites, keeps, shares or hand-labels any more (#1666) */
     public function unsavedIdsInSavedFeed(int $feedId): array
     {
         $qb = $this->entityManager->createQueryBuilder()
@@ -91,7 +91,7 @@ final readonly class RetentionRepository
     }
 
     /**
-     * A protected entry is skipped: it may have been favourited, kept, shared or labelled since its id was read.
+     * A protected entry is skipped: it may have been favourited, kept, shared or hand-labelled since its id was read.
      *
      * @param list<int> $ids
      *

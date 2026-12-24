@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\PlannedTaskRun;
+use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskMissReason;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskEventModel;
 use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
@@ -23,11 +24,11 @@ final class PlannedTaskRunRepository extends ServiceEntityRepository implements 
         parent::__construct($registry, PlannedTaskRun::class);
     }
 
-    /** @return array<string, PlannedTaskRun> keyed by the task's value */
+    /** @return array<string, PlannedTaskRun> keyed by the task's value, without a task this release does not know */
     public function findAllByTask(): array
     {
         $runs = [];
-        foreach ($this->findAll() as $run) {
+        foreach ($this->findBy(['task' => PlannedTask::cases()]) as $run) {
             $runs[$run->getTask()->value] = $run;
         }
 

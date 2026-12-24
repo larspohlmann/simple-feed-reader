@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Label;
 
 use App\Entity\LabelStyle;
+use App\Entity\Rule;
 use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\Model\LabelChangeModel;
+use App\Service\Library\Rule\RuleLock;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\MutesEntries;
@@ -18,6 +20,7 @@ use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Lock\LockFactory;
 
 final class LabelEditorTest extends DbTestCase
 {
@@ -122,6 +125,46 @@ final class LabelEditorTest extends DbTestCase
         $this->editor()->delete($label);
 
         self::assertSame([], $this->collectRecordedKinds($user->requireId()));
+    }
+
+    public function testDeletingALabelRemovesItsRules(): void
+    {
+        $user = $this->user('label-delete-rules@example.com');
+        $label = $this->editor()->create($user, 'Later');
+        $kept = $this->editor()->create($user, 'Kept');
+        $entry = $this->persistEntry($this->persistFeed(), 'ruled');
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label, 'ruled'));
+        $this->persistLabelingRule($label, 'entry');
+        $ofKeptLabel = $this->persistLabelingRule($kept, 'ruled');
+        $mute = $this->persistRule($user, RuleConditionKind::Words, 'ruled');
+        $this->attachLabelByRule($kept, $entry, $ofKeptLabel);
+        $this->entityManager->clear();
+
+        $this->editor()->delete($this->labels()->requireOneForUser($user->requireId(), $label->requireId()));
+
+        self::assertSame([[$entry->requireId(), $ofKeptLabel->requireId()]], $this->findLabelRows($kept));
+        self::assertSame([$ofKeptLabel->requireId(), $mute->requireId()], array_map(
+            static fn (Rule $rule): int => $rule->requireId(),
+            $this->entityManager->getRepository(Rule::class)->findBy([], ['id' => 'ASC']),
+        ));
+        self::assertNull($this->labels()->findForUserByName($user->requireId(), 'Later'));
+    }
+
+    public function testASliceGivesWayToTheDeletionOfItsLabel(): void
+    {
+        $user = $this->user('label-delete-slice@example.com');
+        $label = $this->editor()->create($user, 'Later');
+        $ruleId = $this->persistLabelingRule($label)->requireId();
+        $locks = self::getContainer()->get(LockFactory::class);
+        self::assertInstanceOf(LockFactory::class, $locks);
+        $hasSliceRun = null;
+        $this->recorder()->interruptBefore('DELETE FROM rule ', function () use ($locks, $ruleId, &$hasSliceRun): void {
+            $hasSliceRun = new RuleLock($locks)->runSlice($ruleId, static fn (): bool => true) ?? false;
+        });
+
+        $this->editor()->delete($label);
+
+        self::assertFalse($hasSliceRun);
     }
 
     private function editor(): LabelEditor

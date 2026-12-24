@@ -22,7 +22,7 @@ final class RuleText
     public static function requireNormalized(RuleConditionKind $kind, string $term): string
     {
         if (1 === preg_match('/[\x00-\x1F\x7F]/', $term)) {
-            throw new InvalidRuleException('A muted term holds no control character.');
+            throw new InvalidRuleException('The term of a rule holds no control character.');
         }
         $normalized = match ($kind) {
             RuleConditionKind::Words,
@@ -31,7 +31,7 @@ final class RuleText
             RuleConditionKind::Account => self::normalizeAccount($term),
         };
         if ('' === $normalized) {
-            throw new InvalidRuleException('A muted term is not blank.');
+            throw new InvalidRuleException('The term of a rule is not blank.');
         }
         if (RuleConditionKind::Account !== $kind && self::isTooVague($normalized)) {
             throw new RuleTooVagueException('A term with a wildcard needs at least two letters or digits.');

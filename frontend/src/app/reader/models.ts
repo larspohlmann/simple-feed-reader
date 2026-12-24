@@ -203,7 +203,7 @@ export interface EntryDto {
   title: string;
   url: string | null;
   author: string | null;
-  /** The author's handle on a social network, as an Account muted term matches it (`ada@lemmy.world`). */
+  /** The author's handle on a social network, as a rule for an account matches it (`ada@lemmy.world`). */
   authorHandle: string | null;
   summary: string | null;
   /** Plain-text dek the server derives from the summary or the body — never

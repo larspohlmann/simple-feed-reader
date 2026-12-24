@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
-use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
+use App\Service\Operations\Backup\Model\RuleLineModel;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
 
 /**
@@ -16,7 +16,7 @@ final readonly class AccountLine implements BackupLineInterface
 {
     /**
      * @param list<string> $hiddenShareTargets
-     * @param list<MutedTermLineModel> $mutedTerms
+     * @param list<RuleLineModel> $rules
      */
     public function __construct(
         public string $locale,
@@ -26,7 +26,7 @@ final readonly class AccountLine implements BackupLineInterface
         public bool $rememberShares,
         public FeedDirectoryScopeModel $feedDirectoryScope,
         public AccountNetworkSwitchesModel $networks,
-        public array $mutedTerms,
+        public array $rules,
     ) {
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Pass;
 
 use App\Entity\Entry;
+use App\Entity\EntryState;
 use App\Repository\EntryCategoryRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryRepository;
@@ -12,10 +13,12 @@ use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\LinkCardRepository;
 use App\Repository\SavedEntryOriginRepository;
+use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
+use App\Service\Operations\Backup\Model\BackedUpFeedModel;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\EntryCompanionsModel;
 use Doctrine\ORM\EntityManagerInterface;
@@ -43,14 +46,14 @@ final class BackupPartWalk
     }
 
     /**
-     * @param array<int, string> $feedUrlsByFeedId
+     * @param array<int, BackedUpFeedModel> $feedsById
      *
      * @return \Generator<int, BackupPartModel>
      */
-    public function entryParts(array $feedUrlsByFeedId): \Generator
+    public function entryParts(array $feedsById): \Generator
     {
-        foreach ($feedUrlsByFeedId as $feedId => $feedUrl) {
-            yield from $this->walkFeed($feedId, $feedUrl);
+        foreach ($feedsById as $feedId => $feed) {
+            yield from $this->walkFeed($feedId, $feed);
         }
 
         if (!$this->buffer->isEmpty()) {
@@ -71,12 +74,12 @@ final class BackupPartWalk
     /**
      * @return \Generator<int, BackupPartModel>
      */
-    private function walkFeed(int $feedId, string $feedUrl): \Generator
+    private function walkFeed(int $feedId, BackedUpFeedModel $feed): \Generator
     {
         $lastId = 0;
         do {
             $batch = $this->entries->findForFeedAfterId($feedId, $lastId, self::ENTRY_BATCH);
-            yield from $this->bufferBatch($batch, $feedUrl);
+            yield from $this->bufferBatch($batch, $feed);
             $batchSize = \count($batch);
             $lastId = $this->pickLastId($batch, $lastId);
             $this->entityManager->clear();
@@ -88,35 +91,49 @@ final class BackupPartWalk
      *
      * @return \Generator<int, BackupPartModel>
      */
-    private function bufferBatch(array $batch, string $feedUrl): \Generator
+    private function bufferBatch(array $batch, BackedUpFeedModel $feed): \Generator
     {
         $entryIds = array_map(static fn (Entry $entry): int => $entry->requireId(), $batch);
         $statesByEntryId = $this->entryStates->forUserByEntryIds($this->userId, $entryIds);
         $sharedAtByEntryId = $this->entryShares->sharedAtByEntryIds($this->userId, $entryIds);
-        $labelsByEntryId = $this->entryLabels->findDatedLabelsByEntryIds($this->userId, $entryIds);
+        $labelsByEntryId = $this->entryLabels->findHandLabelsByEntryIds($this->userId, $entryIds);
         $cardsByEntryId = $this->linkCards->contentsByEntryIds($entryIds);
         $categoriesByEntryId = $this->entryCategories->findDeclaredByEntryIds($entryIds);
         $originsByEntryId = $this->savedOrigins->originsByEntryIds($entryIds);
 
         foreach ($batch as $entry) {
-            $state = $statesByEntryId[$entry->requireId()] ?? null;
             $sharedAt = $sharedAtByEntryId[$entry->requireId()] ?? null;
             if (null !== $sharedAt) {
-                $this->buffer->addShare(EntryShareLine::fromEntry($entry, $sharedAt, $feedUrl));
+                $this->buffer->addShare(EntryShareLine::fromEntry($entry, $sharedAt, $feed->url));
             }
             yield from $this->bufferLines(
-                EntryLine::fromEntry($entry, $feedUrl, new EntryCompanionsModel(
+                EntryLine::fromEntry($entry, $feed->url, new EntryCompanionsModel(
                     $cardsByEntryId[$entry->requireId()] ?? [],
                     $originsByEntryId[$entry->requireId()] ?? null,
                     $categoriesByEntryId[$entry->requireId()] ?? [],
                 )),
-                null !== $state ? EntryStateLine::fromState(
-                    $state,
-                    $feedUrl,
+                self::buildStateLine(
+                    $statesByEntryId[$entry->requireId()] ?? null,
+                    $entry,
+                    $feed,
                     $labelsByEntryId[$entry->requireId()] ?? [],
-                ) : null,
+                ),
             );
         }
+    }
+
+    /** @param list<NamedLabelModel> $labels */
+    private static function buildStateLine(
+        ?EntryState $state,
+        Entry $entry,
+        BackedUpFeedModel $feed,
+        array $labels,
+    ): ?EntryStateLine {
+        if (null !== $state) {
+            return EntryStateLine::fromState($state, $feed->url, $labels);
+        }
+
+        return [] === $labels ? null : EntryStateLine::fromLabels($labels, $entry, $feed);
     }
 
     /**

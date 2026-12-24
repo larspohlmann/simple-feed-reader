@@ -1,0 +1,109 @@
+<button
+  #trigger
+  #origin="cdkOverlayOrigin"
+  type="button"
+  class="trigger"
+  cdkOverlayOrigin
+  role="combobox"
+  aria-haspopup="listbox"
+  [attr.aria-label]="ariaLabel()"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="open() ? listId : null"
+  (click)="open.set(!open())"
+  (keydown.arrowdown)="openByKey($event)"
+  (keydown.arrowup)="openByKey($event)"
+>
+  @if (chosen(); as option) {
+    <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: option }" />
+  } @else {
+    <span class="text placeholder">{{ placeholder() }}</span>
+  }
+  <app-icon class="caret" name="expand_more" size="sm" />
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayViewportMargin]="viewportMargin"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  [cdkConnectedOverlayDisposeOnNavigation]="true"
+  cdkConnectedOverlayUsePopover="inline"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="open.set(false)"
+  (attach)="focusList()"
+  (detach)="finishClosing()"
+>
+  <div class="menu" cdkTrapFocus>
+    <div
+      class="list"
+      [id]="listId"
+      [cdkListboxValue]="chosenValues()"
+      [cdkListboxDisabled]="creating()"
+      [attr.aria-label]="ariaLabel()"
+      (cdkListboxValueChange)="choose($event)"
+      cdkListbox
+    >
+      <div class="scroller">
+        @for (option of options(); track option.value) {
+          <!-- The listbox reports only a changed value; these close the menu when the chosen option is taken again. -->
+          <div
+            class="option"
+            tabindex="0"
+            [cdkOption]="option.value"
+            [cdkOptionTypeaheadLabel]="option.label"
+            (click)="open.set(false)"
+            (keydown.enter)="open.set(false)"
+            (keydown.space)="open.set(false)"
+          >
+            <ng-container
+              [ngTemplateOutlet]="content"
+              [ngTemplateOutletContext]="{ $implicit: option }"
+            />
+          </div>
+        }
+      </div>
+      @if (createLabel() !== null && options().length > 0) {
+        <hr aria-hidden="true" />
+      }
+      @if (createLabel() !== null && !naming()) {
+        <div class="option" [cdkOption]="createItem" [cdkOptionTypeaheadLabel]="createLabel()">
+          <app-icon name="add" size="sm" />
+          <span class="text">{{ createLabel() }}</span>
+        </div>
+      }
+    </div>
+    @if (naming()) {
+      <div class="naming">
+        <input
+          #nameField
+          type="text"
+          autocomplete="off"
+          [attr.maxlength]="createNameMax()"
+          [readOnly]="creating()"
+          [placeholder]="createNameLabel()"
+          [attr.aria-label]="createNameLabel()"
+          [attr.aria-invalid]="createError() !== null"
+          [attr.aria-describedby]="createError() === null ? null : errorId"
+          (input)="createError.set(null)"
+          (keydown.enter)="submitName(nameField.value)"
+          (keydown.escape)="stopNaming($event)"
+        />
+        @if (createError(); as message) {
+          <p class="error" role="alert" [id]="errorId">{{ message }}</p>
+        }
+      </div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #content let-option>
+  @if (option.labelGlyph; as glyph) {
+    <app-label-glyph [icon]="glyph.icon" [color]="glyph.color" size="sm" />
+  } @else if (option.symbol) {
+    <app-icon [name]="option.symbol" size="sm" />
+  }
+  <span class="text">{{ option.label }}</span>
+</ng-template>

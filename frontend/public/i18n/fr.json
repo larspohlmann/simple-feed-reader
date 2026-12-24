@@ -304,49 +304,61 @@
       "quota": "Le navigateur autorise ce site à utiliser jusqu'à {{quota}}.",
       "syncNow": "Synchroniser"
     },
-    "mutedTerms": {
-      "title": "Termes masqués",
-      "caption": "Les publications qui contiennent l'un de ces mots, qui viennent de l'un de ces comptes ou qui portent exactement l'un de ces titres ou l'une de ces catégories sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un libellé restent toujours visibles. Un terme s'applique à tous les flux, ou seulement à ceux que vous choisissez.",
+    "rules": {
+      "title": "Règles",
+      "caption": "Masquer les publications correspondantes ou leur ajouter un libellé, automatiquement.",
+      "new": "Nouvelle règle",
+      "edit": "Modifier",
+      "editRule": "Modifier la règle « {{term}} »",
+      "editTitle": "Modifier la règle",
+      "empty": {
+        "all": "Aucune règle pour l'instant.",
+        "mute": "Aucune règle de masquage pour l'instant.",
+        "label": "Aucune règle avec libellé pour l'instant."
+      },
       "kind": {
         "words": "Mots",
         "account": "Compte",
         "title": "Titre",
         "category": "Catégorie"
       },
-      "placeholder": {
-        "words": "par ex. crypto",
-        "account": "par ex. nom@mastodon.social",
-        "title": "par ex. Revue de la semaine",
-        "category": "par ex. Sponsorisé"
+      "action": {
+        "mute": "Masquer",
+        "label": "Ajouter un libellé"
       },
-      "appliesTo": "S'applique à :",
-      "wildcardHint": "* remplace n'importe quel nombre de caractères, ? un seul : sport* masque aussi « sportif » et « sportive ».",
-      "add": "Masquer",
-      "remove": "Retirer",
-      "hiddenCount": "Masqués : {{count}}",
-      "matching": "Recherche en cours",
+      "filterRules": "Filtrer les règles",
+      "filter": {
+        "all": "Toutes",
+        "mute": "Masquer",
+        "label": "Libellé"
+      },
       "sort": {
         "label": "Trier",
         "name": "Nom",
-        "hidden": "Masqués",
+        "matches": "Correspondances",
         "nameAscending": "A–Z",
         "nameDescending": "Z–A",
+        "matchesAscending": "↑",
+        "matchesDescending": "↓",
         "nameAscendingSpoken": ", de A à Z",
         "nameDescendingSpoken": ", de Z à A",
-        "hiddenDescendingSpoken": ", du plus grand nombre au plus petit",
-        "hiddenAscendingSpoken": ", du plus petit nombre au plus grand",
-        "hiddenAscending": "↑",
-        "hiddenDescending": "↓"
+        "matchesAscendingSpoken": ", du plus petit nombre au plus grand",
+        "matchesDescendingSpoken": ", du plus grand nombre au plus petit"
       },
-      "emptyKind": {
-        "words": "Aucun mot masqué pour l'instant.",
-        "account": "Aucun compte masqué pour l'instant.",
-        "title": "Aucun titre masqué pour l'instant.",
-        "category": "Aucune catégorie masquée pour l'instant."
+      "count": {
+        "mute": "Masqués : {{count}}",
+        "label": "Avec libellé : {{count}}"
+      },
+      "matching": "Recherche en cours",
+      "explanation": {
+        "mute": "Masque la publication dans toutes les listes. Les favoris et les publications mises de côté, aimées ou partagées restent visibles, tout comme celles auxquelles vous avez ajouté un libellé vous-même.",
+        "label": "Ajoute le libellé à la publication. Elle est quand même nettoyée comme les autres. Pour la garder, mettez-la de côté ou en favori.",
+        "bothTitle": "Quand une publication correspond aux deux",
+        "both": "Elle est masquée."
       },
       "showAll": "Voir toutes les publications masquées",
-      "hiddenTitle": "Publications masquées",
-      "hiddenEmpty": "Plus rien n'est masqué.",
+      "mutedTitle": "Publications masquées",
+      "mutedEmpty": "Plus rien n'est masqué.",
       "reason": {
         "words": "Masqué pour « {{term}} »",
         "account": "Compte masqué {{term}}",
@@ -354,9 +366,7 @@
         "category": "Catégorie masquée « {{term}} »"
       },
       "feeds": {
-        "headingNew": "Flux pour le nouveau terme",
-        "heading": "Flux pour « {{term}} »",
-        "choice": "Où le terme s'applique",
+        "choice": "Où la règle s'applique",
         "all": "Tous les flux",
         "only": "Seulement ces flux",
         "filter": "Filtrer les flux",
@@ -364,8 +374,37 @@
         "noMatch": "Aucun flux ne correspond.",
         "noSocial": "Vous ne suivez aucun flux de réseau social, et un compte ne peut apparaître que là.",
         "more": "{{names}} +{{count}}",
-        "gone": "Il ne reste aucun de ses flux",
-        "change": "Modifier les flux de « {{term}} » : {{feeds}}"
+        "gone": "Il ne reste aucun de ses flux"
+      },
+      "dialog": {
+        "condition": "Si une publication correspond",
+        "kind": "Type",
+        "feeds": "Dans",
+        "result": "Alors",
+        "action": "Action",
+        "label": "Libellé",
+        "chooseLabel": "Choisissez un libellé",
+        "remove": "Retirer",
+        "removeTitle": "Retirer la règle",
+        "removeQuestion": {
+          "mute": "Retirer « {{term}} » ? Les publications que seule cette règle masque réapparaissent.",
+          "label": "Retirer « {{term}} » ? Les publications qui n'ont leur libellé que par cette règle le perdent."
+        },
+        "add": "Ajouter la règle",
+        "placeholder": {
+          "words": "par ex. crypto",
+          "account": "par ex. nom@mastodon.social",
+          "title": "par ex. Revue de la semaine",
+          "category": "par ex. Sponsorisé"
+        },
+        "hint": {
+          "words": "Dans le titre ou le texte. * remplace n'importe quel nombre de caractères, ? un seul.",
+          "account": "Les publications écrites par ce compte : Mastodon, Bluesky ou Lemmy.",
+          "title": "Le titre entier. * remplace n'importe quel nombre de caractères, ? un seul.",
+          "category": "Une catégorie que le flux a donnée à la publication. * remplace n'importe quel nombre de caractères, ? un seul.",
+          "mute": "Masque les publications correspondantes dans toutes les listes. Les favoris et les publications mises de côté, aimées ou partagées restent visibles, tout comme celles auxquelles vous avez ajouté un libellé vous-même.",
+          "label": "Ajoute le libellé aux publications correspondantes que vous avez déjà, et à chaque nouvelle dès son arrivée."
+        }
       }
     },
     "appearance": {
@@ -708,7 +747,7 @@
       "reconnect": "Reconnecter",
       "disconnect": "Déconnecter",
       "disconnectTitle": "Déconnecter {{handle}} ?",
-      "disconnectMessage": "L'identifiant enregistré est supprimé et le fil, les listes et les flux du compte sont retirés. Les favoris et les publications mises de côté, partagées ou avec un libellé passent dans Enregistrés depuis {{network}}. Les flux que vous avez importés restent.",
+      "disconnectMessage": "L'identifiant enregistré est supprimé et le fil, les listes et les flux du compte sont retirés. Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même passent dans Enregistrés depuis {{network}}. Les flux que vous avez importés restent.",
       "empty": "Aucun compte connecté.",
       "openAppPasswords": "Ouvrir les mots de passe d'application",
       "openOnInstance": "Ouvrir sur {{host}}",
@@ -1074,7 +1113,7 @@
         "hidden_profiles": "Profils masqués",
         "saved_search_memberships": "Résultats des recherches enregistrées",
         "your_stream": "Votre fil",
-        "muted_terms": "Termes masqués",
+        "rules": "Règles",
         "private_feed_sync": "Synchronisation des flux privés",
         "notification_poll": "Relève des notifications",
         "trending": "Tendances",
@@ -1102,7 +1141,7 @@
     },
     "retention": {
       "title": "Conservation",
-      "caption": "Durée pendant laquelle les articles sont conservés avant que l'actualisation ne les supprime. Les 20 articles les plus récents d'un flux, les favoris et les articles mis de côté, partagés ou avec un libellé ne sont jamais supprimés.",
+      "caption": "Durée pendant laquelle les articles sont conservés avant que l'actualisation ne les supprime. Les 20 articles les plus récents d'un flux, les favoris, les articles mis de côté ou partagés et ceux auxquels vous avez ajouté un libellé vous-même ne sont jamais supprimés.",
       "entryDays": "Articles des flux",
       "entryDaysDesc": "Nombre de jours de conservation d'un article de flux RSS ou Atom après sa récupération. 90 par défaut.",
       "socialDays": "Publications des réseaux sociaux",
@@ -1569,7 +1608,7 @@
       "title": "Modifier le flux",
       "customTitle": "Titre personnalisé",
       "resetTitle": "Utiliser le titre du flux",
-      "queryNote": "Enregistrer une nouvelle requête supprime les publications stockées qui n'y correspondent plus ; les favoris et les publications mises de côté, partagées ou avec un libellé restent.",
+      "queryNote": "Enregistrer une nouvelle requête supprime les publications stockées qui n'y correspondent plus ; les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même restent.",
       "feedUrl": "URL du flux",
       "siteUrl": "Site web",
       "tags": "Étiquettes",
@@ -1595,11 +1634,12 @@
     "social_media_refused": "Le réseau a refusé une pièce jointe.",
     "social_video_too_large": "Cette vidéo est trop volumineuse. Les vidéos sont limitées à 60 Mo.",
     "social_video_storage_full": "Il n'y a pas de place pour cette vidéo pour le moment. Réessayez demain.",
-    "muted_term_taken": "Ce terme est déjà masqué.",
-    "muted_term_limit_reached": "Vous pouvez masquer jusqu'à 100 termes.",
-    "muted_term_not_a_handle": "Ce n'est pas un identifiant de compte, comme nom@mastodon.social.",
-    "muted_term_too_vague": "Un terme avec * ou ? doit contenir au moins deux lettres ou chiffres.",
-    "muted_term_unknown_feed": "L'un de ces flux n'est plus dans votre liste. Vérifiez votre choix et réessayez.",
+    "rule_taken": "Vous avez déjà cette règle.",
+    "rule_limit_reached": "Vous pouvez avoir jusqu'à 100 règles.",
+    "rule_not_a_handle": "Ce n'est pas un identifiant de compte, comme nom@mastodon.social.",
+    "rule_too_vague": "Un terme avec * ou ? doit contenir au moins deux lettres ou chiffres.",
+    "rule_unknown_feed": "L'un de ces flux n'est plus dans votre liste. Vérifiez votre choix et réessayez.",
+    "rule_unknown_label": "Ce libellé n'existe plus. Choisissez-en un autre.",
     "not_a_feed": "Aucun flux n'a pu être lu à cette adresse.",
     "already_subscribed": "Vous êtes déjà abonné à ce flux.",
     "feed_unreadable": "Le site n'a pas fourni le flux — réessayez plus tard.",
@@ -1609,8 +1649,8 @@
   "manage": {
     "unsubscribeTitle": "Se désabonner",
     "unsubscribeMessage": "Retirer « {{title}} » et ses articles de vos flux ?",
-    "savedPostsMove": "Les favoris et les publications mises de côté, partagées ou avec un libellé sont déplacés vers {{saved}}.",
-    "savedPostsMoveNew": "Les favoris et les publications mises de côté, partagées ou avec un libellé sont déplacés vers {{saved}}, qui sera créé.",
+    "savedPostsMove": "Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même sont déplacés vers {{saved}}.",
+    "savedPostsMoveNew": "Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même sont déplacés vers {{saved}}, qui sera créé.",
     "unsubscribeSavedMessage": "Retirer « {{title}} » ? Ses publications enregistrées seront définitivement supprimées.",
     "unsubscribeConfirm": "Se désabonner",
     "deleteTagTitle": "Supprimer l'étiquette",
@@ -1627,7 +1667,7 @@
       "unsubscribeTitleOther": "Se désabonner de {{count}} flux ?",
       "unsubscribeMessage": "{{named}}. Leurs articles seront aussi supprimés. Cette action est irréversible.",
       "unsubscribeMessageMore": "{{named}} et {{rest}} autres. Leurs articles seront aussi supprimés. Cette action est irréversible.",
-      "savedPostsMoveMany": "Les favoris et les publications mises de côté, partagées ou avec un libellé sont déplacés vers leurs flux Enregistrés.",
+      "savedPostsMoveMany": "Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même sont déplacés vers leurs flux Enregistrés.",
       "savedPostsDeleted": "Les publications enregistrées dans {{named}} seront définitivement supprimées.",
       "unsubscribedOne": "Désabonnement effectué : {{count}} flux",
       "unsubscribedOther": "Désabonnement effectué : {{count}} flux"
@@ -2078,7 +2118,7 @@
       "lemmy": "Enregistrés depuis Lemmy",
       "feeds": "Articles enregistrés"
     },
-    "savedArticlesIntro": "Pages web que vous avez ouvertes ici et mises en favori ou de côté, ainsi que, pour les flux dont vous vous êtes désabonné, les publications favorites, mises de côté, partagées ou avec un libellé.",
+    "savedArticlesIntro": "Pages web que vous avez ouvertes ici et mises en favori ou de côté, ainsi que, pour les flux dont vous vous êtes désabonné, vos publications favorites, mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même.",
     "toggleSocialFeeds": "Afficher/masquer les flux {{network}}",
     "toggleLemmyCommunities": "Afficher/masquer les communautés {{network}}",
     "toggleSocialSearches": "Afficher/masquer les recherches {{network}}",
@@ -2460,8 +2500,10 @@
       "delete": "Supprimer",
       "deleteTitle": "Supprimer le libellé",
       "deleteConfirmUnused": "Supprimer « {{name}} » ? Il ne figure sur aucun article.",
-      "deleteConfirmOne": "Supprimer « {{name}} » ? Il figure sur 1 article. Le nettoyage des anciens articles pourra alors supprimer cet article, sauf s'il est en favori, mis de côté ou partagé, ou s'il porte un autre libellé.",
-      "deleteConfirmOther": "Supprimer « {{name}} » ? Il figure sur {{count}} articles. Le nettoyage des anciens articles pourra alors les supprimer, sauf s'ils sont en favori, mis de côté ou partagés, ou s'ils portent un autre libellé.",
+      "deleteConfirmOne": "Supprimer « {{name}} » ? Il figure sur 1 article. Le nettoyage des anciens articles pourra supprimer cet article, sauf s'il est en favori, mis de côté ou partagé, ou si vous lui avez ajouté vous-même un autre libellé.",
+      "deleteConfirmOther": "Supprimer « {{name}} » ? Il figure sur {{count}} articles. Le nettoyage des anciens articles pourra les supprimer, sauf s'ils sont en favori, mis de côté ou partagés, ou si vous leur avez ajouté vous-même un autre libellé.",
+      "deleteRulesOne": "1 règle ajoute ce libellé et sera aussi supprimée.",
+      "deleteRulesOther": "{{count}} règles ajoutent ce libellé et seront aussi supprimées.",
       "toggleFavorites": "Afficher ou masquer les libellés de « Favoris »",
       "toggleKept": "Afficher ou masquer les libellés de « Mis de côté »",
       "toggleLabeled": "Afficher ou masquer les libellés",

@@ -14,7 +14,7 @@ final class MutedListParametersTest extends TestCase
     #[DoesNotPerformAssertions]
     public function testARuleMayNarrowTheMutedList(): void
     {
-        (new MutedListParameters(muted: true, mutedTerm: 4))->ensureRuleNarrowsMutedList();
+        (new MutedListParameters(muted: true, rule: 4))->ensureRuleNarrowsMutedList();
         (new MutedListParameters(muted: true))->ensureRuleNarrowsMutedList();
         (new MutedListParameters())->ensureRuleNarrowsMutedList();
     }
@@ -23,6 +23,6 @@ final class MutedListParametersTest extends TestCase
     {
         $this->expectException(ValidationException::class);
 
-        (new MutedListParameters(mutedTerm: 4))->ensureRuleNarrowsMutedList();
+        (new MutedListParameters(rule: 4))->ensureRuleNarrowsMutedList();
     }
 }

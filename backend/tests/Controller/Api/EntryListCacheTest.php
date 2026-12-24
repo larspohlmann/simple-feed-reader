@@ -24,6 +24,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
+use App\Tests\Support\RequestsRules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
@@ -31,6 +32,7 @@ use Symfony\Component\Cache\Adapter\AdapterInterface;
 final class EntryListCacheTest extends ApiTestCase
 {
     use PointsRedisAtAClosedPort;
+    use RequestsRules;
     use SwitchesListCache;
 
     private const string LIST_URL = '/api/entries?limit=100&';
@@ -228,7 +230,7 @@ final class EntryListCacheTest extends ApiTestCase
     {
         [$client, $user] = $this->warmMainLists('mute-cache@example.com');
 
-        $this->sendJson($client, 'POST', '/api/me/muted-terms', ['kind' => 'words', 'term' => 'tagged']);
+        $this->sendJson($client, 'POST', '/api/me/rules', self::buildBody('words', 'tagged'));
 
         $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }

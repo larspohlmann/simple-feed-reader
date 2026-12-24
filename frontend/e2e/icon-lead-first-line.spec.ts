@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { aCommentPost, aStory, anEntryComment } from '../src/testing/entry-testing';
-import type { LabelTally } from '../src/app/reader/labels/labels.models';
+import { aLabelTally } from '../src/testing/label-testing';
 import { boxOf, centreY } from './support/geometry';
 import { stubImageHost } from './support/images';
 import {
@@ -793,15 +793,13 @@ interface HeaderCase extends LeadCase {
 
 const WRAPPING_LABEL = 'A label long enough to wrap onto a second line in the article';
 
-const READ_LATER: LabelTally = {
+const READ_LATER = aLabelTally({
   id: 5,
   name: 'Read later',
-  favoriteCount: 0,
+  icon: 'menu_book',
   keptCount: 1,
   articleCount: 1,
-  color: null,
-  icon: 'menu_book',
-};
+});
 
 async function stubLabelledKept(page: Page): Promise<void> {
   await stubMagazine(page, ONE_ENTRY);
