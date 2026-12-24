@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Repository\EntryListRepository;
-use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
@@ -26,7 +25,7 @@ final readonly class EntryListPageJson implements EntryListPagesInterface
     public function buildPage(EntryQuery $query): ListPageModel
     {
         $rows = $this->enricher->enrichContent($this->entryList->listForUser($query), $query->userId);
-        $page = $this->entryPage->from($rows, $query->limit, EntryListSort::forView($query->view));
+        $page = $this->entryPage->from($rows, $query->limit, $query->ordering()->sort);
 
         return new ListPageModel(
             json_encode($page, JsonResponse::DEFAULT_ENCODING_OPTIONS | \JSON_THROW_ON_ERROR),

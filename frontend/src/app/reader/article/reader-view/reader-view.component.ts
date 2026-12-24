@@ -48,7 +48,6 @@ import { HandedAutoplayRegion, handedAutoplayRegion } from '../../media/autoplay
 import { entryRelativeTime } from '../../format';
 import { EntryDiscussionLinkComponent } from '../entry-comments/entry-discussion-link.component';
 import { LabelButtonDirective } from '../../labels/label-button.directive';
-import { isLabellable } from '../../labels/labellable';
 import { EntryCornerFlagsComponent } from '../../entry/entry-corner-flags/entry-corner-flags.component';
 import { VotePillComponent } from '../../vote-pill/vote-pill.component';
 import {
@@ -188,7 +187,6 @@ export class ReaderViewComponent implements OnChanges {
   );
 
   readonly mode = this.readerMode.mode;
-  protected readonly labelsShown = computed(() => isLabellable(this.entry()));
   private readonly openId = computed(() => this.entry().id);
 
   constructor() {

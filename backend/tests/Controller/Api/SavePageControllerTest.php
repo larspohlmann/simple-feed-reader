@@ -23,6 +23,7 @@ use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\FakeArticleExtractor;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\ReaderEndpointFixtures;
 use App\Tests\Support\SignsReaderUrls;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -33,6 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class SavePageControllerTest extends ApiTestCase
 {
+    use NamesLabels;
     use ReaderEndpointFixtures;
     use SignsReaderUrls;
 
@@ -285,15 +287,26 @@ final class SavePageControllerTest extends ApiTestCase
         $reader = $this->factory()->create('save-remove@example.com');
         $entryId = $this->savePage($reader, 'kept');
 
-        $this->client->request(
-            'PATCH',
-            '/api/entries/' . $entryId . '/state',
-            server: [...$this->bearerFor($reader), 'CONTENT_TYPE' => 'application/json'],
-            content: '{"isKept":false}',
-        );
+        $this->removeKeep($reader, $entryId);
 
-        self::assertResponseIsSuccessful();
         self::assertSame(0, $this->entityManager()->getRepository(Entry::class)->count([]));
+    }
+
+    public function testRemovingTheLastMarkOfALabelledPageLeavesItToTheCleanUp(): void
+    {
+        $reader = $this->factory()->create('save-labelled@example.com');
+        $labelId = $this->labelNamed($reader, 'Work')->requireId();
+        $entryId = $this->savePage($reader, 'kept');
+        $labelPath = '/api/entries/' . $entryId . '/labels/' . $labelId;
+        $this->client->request('PUT', $labelPath, server: $this->bearerFor($reader));
+        self::assertResponseIsSuccessful();
+
+        $this->removeKeep($reader, $entryId);
+        self::assertFalse($this->requireState($entryId)->isKept());
+
+        $this->client->request('DELETE', $labelPath, server: $this->bearerFor($reader));
+        self::assertResponseIsSuccessful();
+        self::assertSame($entryId, $this->requireEntry($entryId)->requireId());
     }
 
     public function testSavingSpendsTheReaderBudget(): void
@@ -347,6 +360,17 @@ final class SavePageControllerTest extends ApiTestCase
         self::assertIsInt($entryId);
 
         return $entryId;
+    }
+
+    private function removeKeep(User $reader, int $entryId): void
+    {
+        $this->client->request(
+            'PATCH',
+            '/api/entries/' . $entryId . '/state',
+            server: [...$this->bearerFor($reader), 'CONTENT_TYPE' => 'application/json'],
+            content: '{"isKept":false}',
+        );
+        self::assertResponseIsSuccessful();
     }
 
     private function requestOpen(User $reader): void

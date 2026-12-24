@@ -464,7 +464,7 @@ describe('SocialImportDialogComponent', () => {
     expect(selectNew(fixture).disabled).toBe(true);
   });
 
-  it('asks first, naming the lists and where favourites and kept posts go', () => {
+  it('asks first, naming the lists and where the saved posts go', () => {
     const fixture = loaded(
       candidates({ lists: [collection({ state: 'subscribed', subscriptionId: 12 })] }),
     );
@@ -476,7 +476,9 @@ describe('SocialImportDialogComponent', () => {
 
     const [data] = confirmStub.confirmThen.mock.calls[0];
     expect(data.message).toContain('News');
-    expect(data.message).toContain('Favourites and kept posts move to Saved from Bluesky.');
+    expect(data.message).toContain(
+      'Favourites and kept, shared and labelled posts move to Saved from Bluesky.',
+    );
     http.expectOne(IMPORT).flush({
       imported: 0,
       alreadySubscribed: 0,

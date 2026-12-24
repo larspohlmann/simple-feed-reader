@@ -19,6 +19,7 @@ use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Service\Social\Social\Model\StoredPostModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\ProfileFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SocialAccounts;
@@ -30,6 +31,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SocialFeedRepositoryTest extends DbTestCase
 {
+    use NamesLabels;
+
     private const string AMY = 'https://bsky.app/profile/amy.bsky.social';
     private const string FETCHED_AT = '2026-11-07 10:00:00';
     private const string WRITERS = 'at://did:plc:alice/app.bsky.graph.list/3l1';
@@ -314,7 +317,7 @@ final class SocialFeedRepositoryTest extends DbTestCase
         );
     }
 
-    public function testAFavouritedKeptOrSharedPostIsProtected(): void
+    public function testAFavouritedKeptSharedOrLabelledPostIsProtected(): void
     {
         $search = $this->socialFeed($this->account, SocialFeedKind::Search, 'rss');
         $favourite = new EntryState($this->user, $this->post($search->getFeed(), 'favourite', null, null));
@@ -324,8 +327,10 @@ final class SocialFeedRepositoryTest extends DbTestCase
         $this->entityManager->persist($favourite);
         $this->entityManager->persist($kept);
         $shared = $this->post($search->getFeed(), 'shared', null, null);
-        $this->entityManager->persist(new EntryShare($this->user, $shared, new \DateTimeImmutable(self::FETCHED_AT)));
-        $this->entityManager->flush();
+        $markedAt = new \DateTimeImmutable(self::FETCHED_AT);
+        $this->entityManager->persist(new EntryShare($this->user, $shared, $markedAt));
+        $labelled = $this->post($search->getFeed(), 'labelled', null, null);
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
 
         self::assertSame([], SocialFeeds::repository($this->entityManager)->unprotectedPostsAfter($search, 0));
     }

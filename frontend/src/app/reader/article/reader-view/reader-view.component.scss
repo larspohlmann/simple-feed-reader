@@ -39,7 +39,7 @@ app-vote-pill {
 
   app-entry-actions {
     display: flex;
-    gap: var(--space-4);
+    column-gap: var(--space-4);
   }
 }
 

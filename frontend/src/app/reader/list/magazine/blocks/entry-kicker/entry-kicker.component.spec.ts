@@ -58,16 +58,16 @@ describe('EntryKickerComponent', () => {
     expect(element.querySelector('img.img')).toBeNull();
   });
 
-  it('carries the three actions on its meta row', () => {
+  it('carries its actions on its meta row', () => {
     const fixture = mount(entry());
     expect(
       fixture.nativeElement.querySelectorAll('app-entry-meta app-entry-actions button').length,
-    ).toBe(4);
+    ).toBe(5);
 
     const read = jest.fn();
     entryActions.toggleRead.mockImplementation(read);
     const buttons = fixture.nativeElement.querySelectorAll('app-entry-actions button');
-    (buttons[3] as HTMLElement).click();
+    (buttons[4] as HTMLElement).click();
     expect(read).toHaveBeenCalled();
   });
 });

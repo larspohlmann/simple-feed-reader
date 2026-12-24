@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Repository;
 
 /**
- * The reader's own marks on a row's entry; isHidden already has the subscription's watermark folded in. latestLikeAt
- * is set only on a list ordered by it.
+ * The reader's own marks on a row's entry; isHidden already has the subscription's watermark folded in.
+ * computedSortInstant is set only on a list with a computed sort: its like or label date.
  */
 final readonly class EntryListRowMarks
 {
@@ -17,7 +17,7 @@ final readonly class EntryListRowMarks
         public bool $isLiked,
         public ?\DateTimeImmutable $viewedAt,
         public ?\DateTimeImmutable $sharedAt,
-        public ?\DateTimeImmutable $latestLikeAt,
+        public ?\DateTimeImmutable $computedSortInstant,
     ) {
     }
 

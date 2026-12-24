@@ -6,14 +6,15 @@ namespace App\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\EntryState;
 use App\Entity\Label;
+use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 
 /**
- * The account's per-entry state: read/viewed flags, their dates, the marks and the account's label
- * names on the entry, matched to a restored entry by (feed, guidHash) — never by guid, since hashing
+ * The account's per-entry state: read/viewed flags, their dates, the marks and the account's labels
+ * on the entry, matched to a restored entry by (feed, guidHash) — never by guid, since hashing
  * it outside the Entry constructor is forbidden. A file from before the marks object holds them flat,
- * with isFavorite/isKept flags; reading one nests them.
+ * with isFavorite/isKept flags, and one from before label dates lists bare label names; reading nests both.
  */
 final readonly class EntryStateLine implements BackupLineInterface, RestoreGateInterface
 {
@@ -25,13 +26,13 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
         public bool $isViewed,
         public ?\DateTimeImmutable $viewedAt,
         public BackedUpMarks $marks,
-        /** @var list<string> */
-        public array $labels = [],
+        /** @var list<BackedUpLabel> */
+        public array $datedLabels = [],
     ) {
     }
 
-    /** @param list<string> $labels the names of the account's labels on the state's entry */
-    public static function fromState(EntryState $state, string $feedUrl, array $labels): self
+    /** @param list<NamedLabelModel> $datedLabels the account's labels on the state's entry */
+    public static function fromState(EntryState $state, string $feedUrl, array $datedLabels): self
     {
         return new self(
             feedUrl: $feedUrl,
@@ -41,7 +42,24 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
             isViewed: $state->isViewed(),
             viewedAt: $state->getViewedAt(),
             marks: BackedUpMarks::fromMarks($state->marks()),
-            labels: $labels,
+            datedLabels: array_map(
+                static fn (NamedLabelModel $label): BackedUpLabel => new BackedUpLabel($label->name, $label->labeledAt),
+                $datedLabels,
+            ),
+        );
+    }
+
+    /** @return list<NamedLabelModel> a label without a date takes the later mark date, or else the article's own */
+    public function toNamedLabels(\DateTimeImmutable $effectiveDate): array
+    {
+        $fallbackDate = $this->marks->toEntryMarks($effectiveDate)->findLastSavedAt() ?? $effectiveDate;
+
+        return array_map(
+            static fn (BackedUpLabel $label): NamedLabelModel => new NamedLabelModel(
+                $label->name,
+                $label->labeledAt ?? $fallbackDate,
+            ),
+            $this->datedLabels,
         );
     }
 
@@ -49,11 +67,15 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
     #[\NoDiscard]
     public function requireRestorable(): static
     {
-        $names = array_map(trim(...), $this->labels);
+        $trimmed = array_map(
+            static fn (BackedUpLabel $label): BackedUpLabel => new BackedUpLabel(trim($label->name), $label->labeledAt),
+            $this->datedLabels,
+        );
 
-        return clone($this, ['labels' => array_values(array_filter(
-            $names,
-            static fn (string $name): bool => '' !== $name && mb_strlen($name) <= Label::NAME_MAX_LENGTH,
+        return clone($this, ['datedLabels' => array_values(array_filter(
+            $trimmed,
+            static fn (BackedUpLabel $label): bool => '' !== $label->name
+                && mb_strlen($label->name) <= Label::NAME_MAX_LENGTH,
         ))]);
     }
 
@@ -66,12 +88,44 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
      */
     public static function resolveWire(array $decoded): array
     {
-        $decoded = self::nestLegacyMarks($decoded);
-        if (null === ($decoded['labels'] ?? null)) {
-            unset($decoded['labels']);
-        }
+        return self::nestLegacyLabels(self::nestLegacyMarks($decoded));
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @return array<string, mixed>
+     *
+     * @throws InvalidBackupException
+     */
+    private static function nestLegacyLabels(array $decoded): array
+    {
+        $decoded['datedLabels'] ??= self::buildUndatedLabels($decoded['labels'] ?? []);
+        unset($decoded['labels']);
 
         return $decoded;
+    }
+
+    /**
+     * @return list<array{name: string, labeledAt: null}>
+     *
+     * @throws InvalidBackupException
+     */
+    private static function buildUndatedLabels(mixed $names): array
+    {
+        if (!\is_array($names)) {
+            throw new InvalidBackupException('Field "labels" is missing or not an array.');
+        }
+
+        $undatedLabels = [];
+        foreach ($names as $index => $name) {
+            if (!\is_string($name)) {
+                throw new InvalidBackupException(\sprintf('Field "labels[%s]" is missing or not a string.', $index));
+            }
+            $undatedLabels[] = ['name' => $name, 'labeledAt' => null];
+        }
+
+        return $undatedLabels;
     }
 
     /**

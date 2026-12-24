@@ -22,6 +22,7 @@ use App\Enum\Theme;
 use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpLabel;
 use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
@@ -210,13 +211,17 @@ final class BackupLineGoldenTest extends KernelTestCase
                     new \DateTimeImmutable('2026-03-07T13:00:00Z'),
                     new \DateTimeImmutable('2026-03-05T11:00:00-08:00'),
                 ),
-                ['Später', 'Read'],
+                [
+                    new BackedUpLabel('Später', new \DateTimeImmutable('2026-03-08T14:00:00+01:00')),
+                    new BackedUpLabel('Read', null),
+                ],
             ),
             '{"kind":"entryState","feedUrl":"https://example.com/feed.xml","guidHash":"hash-1",'
             . '"isHidden":true,"hiddenAt":"2026-03-04T03:06:07+00:00","isViewed":true,'
             . '"viewedAt":"2026-03-04T10:00:00+00:00","marks":{"favoritedAt":"2026-03-06T11:00:00+00:00",'
             . '"keptAt":"2026-03-07T13:00:00+00:00","likedAt":"2026-03-05T19:00:00+00:00"},'
-            . '"labels":["Später","Read"]}',
+            . '"datedLabels":[{"name":"Später","labeledAt":"2026-03-08T13:00:00+00:00"},'
+            . '{"name":"Read","labeledAt":null}]}',
         ];
         yield 'entry state all dates null, no labels' => [
             new EntryStateLine(
@@ -231,7 +236,7 @@ final class BackupLineGoldenTest extends KernelTestCase
             ),
             '{"kind":"entryState","feedUrl":"https://example.com/feed.xml","guidHash":"hash-2",'
             . '"isHidden":false,"hiddenAt":null,"isViewed":false,"viewedAt":null,'
-            . '"marks":{"favoritedAt":null,"keptAt":null,"likedAt":null},"labels":[]}',
+            . '"marks":{"favoritedAt":null,"keptAt":null,"likedAt":null},"datedLabels":[]}',
         ];
         yield 'entry share' => [
             new EntryShareLine('https://example.com/feed.xml', 'hash-3', self::instant()),

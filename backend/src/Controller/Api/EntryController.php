@@ -18,7 +18,6 @@ use App\Http\ListSourceHeaders;
 use App\Http\RecommendationFeedJson;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
-use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
 use App\Repository\ForYouFeedQuery;
 use App\Repository\LabelScope;
@@ -108,7 +107,6 @@ final readonly class EntryController
         }
 
         if ($mutedList->muted) {
-            $sort = EntryListSort::forView($entryView);
             $query = $query->requireMutedListing();
             $mutedTerm = $mutedList->mutedTerm === null
                 ? null
@@ -116,7 +114,7 @@ final readonly class EntryController
             $query = $query->withMutedTerm($mutedTerm?->requireId());
             $rows = $this->enricher->enrichContent($this->entryList->listMutedForUser($query), $userId);
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
-            $mutedPage = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort);
+            $mutedPage = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $query->ordering()->sort);
 
             return $this->sourceHeaders->addUncachedHeaders(
                 new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm)),

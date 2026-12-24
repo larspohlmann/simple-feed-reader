@@ -28,6 +28,16 @@ final readonly class EntryMarks
         return null !== $this->keptAt;
     }
 
+    /** The later of the favorite and the kept date. */
+    public function findLastSavedAt(): ?\DateTimeImmutable
+    {
+        if (null === $this->favoritedAt || null === $this->keptAt) {
+            return $this->favoritedAt ?? $this->keptAt;
+        }
+
+        return max($this->favoritedAt, $this->keptAt);
+    }
+
     #[\NoDiscard]
     public function withFavoritedAt(\DateTimeImmutable $when): self
     {

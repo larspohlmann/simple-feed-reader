@@ -162,4 +162,23 @@ final class EntryMarksTest extends TestCase
         self::assertTrue($marks->isFavorite());
         self::assertTrue($marks->isKept());
     }
+
+    public function testTheLastSavedDateIsTheLaterOfFavoriteAndKept(): void
+    {
+        $earlier = new \DateTimeImmutable(self::EARLIER);
+        $later = new \DateTimeImmutable(self::LATER);
+
+        self::assertEquals($later, (new EntryMarks($earlier, $later, null))->findLastSavedAt());
+        self::assertEquals($later, (new EntryMarks($later, $earlier, null))->findLastSavedAt());
+    }
+
+    public function testTheLastSavedDateIsTheOnlyOneSetAndNeverTheLikes(): void
+    {
+        $saved = new \DateTimeImmutable(self::EARLIER);
+        $liked = new \DateTimeImmutable(self::LATER);
+
+        self::assertEquals($saved, (new EntryMarks($saved, null, $liked))->findLastSavedAt());
+        self::assertEquals($saved, (new EntryMarks(null, $saved, $liked))->findLastSavedAt());
+        self::assertNull((new EntryMarks(null, null, $liked))->findLastSavedAt());
+    }
 }

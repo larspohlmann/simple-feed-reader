@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
@@ -85,6 +84,59 @@ final class SavedListExportBookmarksTest extends ApiTestCase
         self::assertStringNotContainsString('Has label', $body);
     }
 
+    public function testTheLabeledViewExportsEveryLabelledArticle(): void
+    {
+        [$headers, $user] = $this->bearerAndUser('export-bookmarks-labeled@example.com');
+        $feed = $this->subscribe($user);
+        $this->label($user, $this->keptEntry($user, $feed, 'Kept one', 'https://export.example/kept'), 'Work');
+        $this->label($user, $this->entry($feed, 'Only labelled', 'https://export.example/only'), 'Home');
+        $this->keptEntry($user, $feed, 'No label', 'https://export.example/none');
+
+        $body = $this->download($headers, 'view=labeled');
+
+        self::assertSame(
+            sprintf('attachment; filename=simplefeedreader-labels-%s.html', $this->today()),
+            $this->client->getResponse()->headers->get('Content-Disposition'),
+        );
+        self::assertStringContainsString('<H3>Labels</H3>', $body);
+        self::assertStringContainsString('>Kept one</A>', $body);
+        self::assertStringContainsString(
+            sprintf(
+                'HREF="https://export.example/only" ADD_DATE="%d" TAGS="Home">Only labelled</A>',
+                (new \DateTimeImmutable('2026-07-01T00:00:00Z'))->getTimestamp(),
+            ),
+            $body,
+        );
+        self::assertStringNotContainsString('No label', $body);
+    }
+
+    public function testALabelOnTheLabeledViewExportsItsArticlesOnly(): void
+    {
+        [$headers, $user] = $this->bearerAndUser('export-bookmarks-labeled-one@example.com');
+        $feed = $this->subscribe($user);
+        $work = $this->label($user, $this->entry($feed, 'At work', 'https://export.example/work'), 'Work');
+        $this->label($user, $this->entry($feed, 'At home', 'https://export.example/home'), 'Home');
+
+        $body = $this->download($headers, 'view=labeled&label=' . $work->requireId());
+
+        self::assertStringContainsString('<H3>Labels – Work</H3>', $body);
+        self::assertStringContainsString('>At work</A>', $body);
+        self::assertStringNotContainsString('At home', $body);
+    }
+
+    public function testUnlabeledOnTheLabeledViewIsAValidationError(): void
+    {
+        [$headers] = $this->bearerAndUser('export-bookmarks-labeled-unlabeled@example.com');
+
+        $this->client->request('GET', '/api/exports/bookmarks?view=labeled&label=unlabeled', server: $headers);
+
+        $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(
+            ['label' => ['"unlabeled" needs view=favorites or view=kept.']],
+            $this->payload($this->client)['errors'],
+        );
+    }
+
     public function testMarkupInTitlesUrlsAndLabelsIsEscaped(): void
     {
         [$headers, $user] = $this->bearerAndUser('export-bookmarks-escape@example.com');
@@ -144,7 +196,7 @@ final class SavedListExportBookmarksTest extends ApiTestCase
         $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
         $body = $this->payload($this->client);
         self::assertSame('validation_error', $body['type']);
-        self::assertSame(['view' => ['An export needs view=favorites or view=kept.']], $body['errors']);
+        self::assertSame(['view' => ['An export needs view=favorites, view=kept or view=labeled.']], $body['errors']);
     }
 
     public function testAnotherUsersLabelIsNotFound(): void
@@ -192,11 +244,19 @@ final class SavedListExportBookmarksTest extends ApiTestCase
         return $feed;
     }
 
-    private function keptEntry(User $user, Feed $feed, string $title, ?string $url): Entry
+    private function entry(Feed $feed, string $title, ?string $url): Entry
     {
         $moment = new \DateTimeImmutable('2026-07-01T00:00:00Z');
         $entry = new Entry($feed, uniqid($title, true), $url, $title, $moment, $moment);
         $this->entityManager()->persist($entry);
+        $this->entityManager()->flush();
+
+        return $entry;
+    }
+
+    private function keptEntry(User $user, Feed $feed, string $title, ?string $url): Entry
+    {
+        $entry = $this->entry($feed, $title, $url);
         $state = new EntryState($user, $entry);
         StateMarks::markKept($state);
         $this->entityManager()->persist($state);
@@ -208,8 +268,7 @@ final class SavedListExportBookmarksTest extends ApiTestCase
     private function label(User $user, Entry $entry, string $name): Label
     {
         $label = $this->labelNamed($user, $name);
-        $this->entityManager()->persist(new EntryLabel($label, $entry));
-        $this->entityManager()->flush();
+        $this->attachLabel($label, $entry);
 
         return $label;
     }

@@ -36,8 +36,8 @@ import { OpenStory } from '../state/open-story';
 import { StoryCard } from '../trending/trending.models';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { TestListContext } from '../../../testing/list-context-testing';
+import { aLabelTally } from '../../../testing/label-testing';
 import { LabelsStore } from '../labels/labels.store';
-import { LabelTally } from '../labels/labels.models';
 
 const home = (accountId: number, over: Partial<SubscriptionDto> = {}): SubscriptionDto =>
   makeSubscription({
@@ -459,15 +459,7 @@ describe('ListHeading for the Shared list (#2007)', () => {
 });
 
 describe('ListHeading for a Favorites or Kept label (#2581)', () => {
-  const work: LabelTally = {
-    id: 3,
-    name: 'Work',
-    favoriteCount: 3,
-    keptCount: 1,
-    articleCount: 4,
-    color: null,
-    icon: null,
-  };
+  const work = aLabelTally({ id: 3, favoriteCount: 3, keptCount: 1, articleCount: 4 });
   const collectionCounts = { favoritesCount: signal(42), keptCount: signal(7) };
 
   function labelledHeading(selection: Selection, loaded = true): ListHeading {
@@ -552,6 +544,52 @@ describe('ListHeading for a Favorites or Kept label (#2581)', () => {
     ['a list that sorts no labels', { kind: 'all', unread: false }],
   ])('leaves the collection icon for %s (#2652)', (_case, selection) => {
     expect(labelledHeading(selection).titleLabel()).toBeNull();
+  });
+});
+
+describe('ListHeading for the labelled articles (#3215)', () => {
+  const work = aLabelTally({
+    id: 3,
+    favoriteCount: 3,
+    keptCount: 1,
+    articleCount: 6,
+    color: '#ff0000',
+    icon: 'rocket',
+  });
+
+  function labeledHeading(selection: SelectionOf<'labeled'>): ListHeading {
+    TestBed.overrideProvider(LabelsStore, {
+      useValue: {
+        loaded: signal(true),
+        labels: signal([work]),
+        unlabeled: signal({ favoriteCount: 5, keptCount: 2 }),
+        labeledCount: signal(11),
+      },
+    });
+    return headingWith(selection, {});
+  }
+
+  it('is titled Labels and counts every labelled article', () => {
+    const heading = labeledHeading({ kind: 'labeled' });
+
+    expect(heading.title()).toBe('Labels');
+    expect(heading.titleCount()).toEqual({ value: 11, counts: 'items' });
+    expect(heading.titleLabel()).toBeNull();
+  });
+
+  it('takes the name, glyph and article count of the label it is narrowed to', () => {
+    const heading = labeledHeading({ kind: 'labeled', label: 3 });
+
+    expect(heading.title()).toBe('Work');
+    expect(heading.titleCount()).toEqual({ value: 6, counts: 'items' });
+    expect(heading.titleLabel()).toEqual({ icon: 'rocket', color: '#ff0000' });
+  });
+
+  it('heads the whole list for a label that no longer exists', () => {
+    const heading = labeledHeading({ kind: 'labeled', label: 99 });
+
+    expect(heading.title()).toBe('Labels');
+    expect(heading.titleCount()).toEqual({ value: 11, counts: 'items' });
   });
 });
 
@@ -734,7 +772,7 @@ describe('ListHeading feed intro for Saved articles', () => {
 
     expect(heading.feedIntroSubscription()).toEqual(savedArticles);
     expect(heading.feedIntroDescription()).toBe(
-      'Web pages you opened here and marked favourite or keep, and the favourite, kept and shared posts of feeds you unsubscribed from.',
+      'Web pages you opened here and marked favourite or keep, and the favourite, kept, shared and labelled posts of feeds you unsubscribed from.',
     );
   });
 

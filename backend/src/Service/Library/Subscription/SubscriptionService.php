@@ -123,7 +123,7 @@ final readonly class SubscriptionService
 
     /**
      * @param list<Subscription> $subscriptions
-     * @param list<Subscription> $rescued       the ones whose favourites and kept posts are saved before they go
+     * @param list<Subscription> $rescued       the ones whose flagged posts are saved before they go
      *
      * @return list<int> the saved copies the rescue created
      */

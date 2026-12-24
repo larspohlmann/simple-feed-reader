@@ -69,7 +69,6 @@
       [cdkConnectedOverlayHasBackdrop]="true"
       cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
       (backdropClick)="close()"
-      (overlayOutsideClick)="close()"
       (overlayKeydown)="$event.key === 'Escape' && close()"
     >
       @if (displayed(); as copy) {

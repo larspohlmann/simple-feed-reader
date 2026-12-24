@@ -3,9 +3,12 @@
    block-level child, which would silently drop the buttons onto their own line. */
 :host {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
   flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  max-width: 100%;
 
   /* The glyph size the coarse-pointer tap-target math sizes against. It has to
      track the actual icon size so the hit box lands on exactly --tap-target for
@@ -40,10 +43,11 @@ button {
 
 /* Touch density, applied locally: vertical padding reaches --tap-target then
    is cancelled by a negative margin, so a card never grows taller on a phone.
-   Horizontal padding is half the gap, so hit boxes tile edge to edge without overlap. */
+   Horizontal padding is half the gap, and a wrapped line sits a hit box lower, so hit
+   boxes tile edge to edge without overlap. */
 @media (pointer: coarse) {
   :host {
-    gap: var(--space-4);
+    gap: calc(var(--tap-target) - var(--tap-glyph)) var(--space-4);
   }
 
   button {

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from './entry-action-handler';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -12,7 +12,6 @@ import { EntryAudio } from '../../audio/entry-audio';
 import { EntryLikeComponent } from '../entry-like/entry-like.component';
 import { ListenLauncher } from '../../audio/listen-launcher';
 import { LabelButtonDirective } from '../../labels/label-button.directive';
-import { isLabellable } from '../../labels/labellable';
 import { injectOffline } from '../../../offline/connectivity.service';
 
 /** The per-entry action cluster; its handlers stop propagation but never `preventDefault()`, which would cancel the button's own activation. */
@@ -54,5 +53,4 @@ export class EntryActionsComponent {
     inject(ListenLauncher),
   );
   protected readonly actions = inject(EntryActionHandler);
-  protected readonly labelsShown = computed(() => isLabellable(this.entry()));
 }

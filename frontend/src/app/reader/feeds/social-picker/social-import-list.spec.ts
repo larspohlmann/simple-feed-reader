@@ -178,7 +178,9 @@ describe('SocialImportList', () => {
     expect(applied(list)).toEqual({ subscribe: [], unsubscribe: [12], collections: [] });
     const [data] = confirmStub.confirmThen.mock.calls[0];
     expect(data.message).toContain('News');
-    expect(data.message).toContain('Favourites and kept posts move to Saved from Bluesky.');
+    expect(data.message).toContain(
+      'Favourites and kept, shared and labelled posts move to Saved from Bluesky.',
+    );
   });
 
   it('unsubscribes an unticked follow and Home after asking', () => {

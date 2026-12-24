@@ -156,7 +156,7 @@ describe('SourceGroupComponent', () => {
     entryActions.favorite.mockImplementation(favorite);
 
     const rows = fixture.nativeElement.querySelectorAll('app-entry-compact');
-    const secondRowStar = rows[1].querySelectorAll('app-entry-actions button')[2] as HTMLElement;
+    const secondRowStar = rows[1].querySelectorAll('app-entry-actions button')[3] as HTMLElement;
     secondRowStar.click();
 
     expect(favorite).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
@@ -170,8 +170,8 @@ describe('SourceGroupComponent', () => {
     entryActions.toggleRead.mockImplementation(read);
 
     const buttons = fixture.nativeElement.querySelectorAll('app-entry-actions button');
-    (buttons[1] as HTMLElement).click();
-    (buttons[3] as HTMLElement).click();
+    (buttons[2] as HTMLElement).click();
+    (buttons[4] as HTMLElement).click();
 
     expect(keep).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
     expect(read).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));

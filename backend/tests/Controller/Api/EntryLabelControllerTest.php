@@ -105,6 +105,35 @@ final class EntryLabelControllerTest extends ApiTestCase
         self::assertSame(1, $this->tallyFor($client, $headers, $label)['favoriteCount']);
     }
 
+    public function testAnArticleThatIsNeitherFavoriteNorKeptTakesALabel(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('entry-label-unmarked@example.com');
+        $entry = $this->subscribedEntry($user);
+        $label = $this->labelNamed($user, 'Work');
+
+        $this->put($client, $user, $entry, $label);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame(
+            [['id' => $label->requireId(), 'name' => 'Work', 'color' => null, 'icon' => null]],
+            $this->fetchEntry($client, $user, $entry)['labels'],
+        );
+    }
+
+    public function testLabellingAnArticleReadByMarkAllReadLeavesItRead(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('entry-label-read@example.com');
+        $entry = $this->subscribedEntry($user, new \DateTimeImmutable('2026-07-02T00:00:00Z'));
+        $label = $this->labelNamed($user, 'Work');
+
+        $this->put($client, $user, $entry, $label);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertTrue($this->fetchEntry($client, $user, $entry)['isHidden']);
+    }
+
     private function put(KernelBrowser $client, User $user, Entry $entry, Label $label): void
     {
         $client->request('PUT', $this->path($entry, $label), server: $this->jsonBearerFor($user));
@@ -113,6 +142,18 @@ final class EntryLabelControllerTest extends ApiTestCase
     private function delete(KernelBrowser $client, User $user, Entry $entry, Label $label): void
     {
         $client->request('DELETE', $this->path($entry, $label), server: $this->jsonBearerFor($user));
+    }
+
+    /** @return array<mixed> */
+    private function fetchEntry(KernelBrowser $client, User $user, Entry $entry): array
+    {
+        $client->request('GET', '/api/entries/' . $entry->requireId(), server: $this->jsonBearerFor($user));
+        self::assertResponseIsSuccessful();
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertIsArray($body['entry']);
+
+        return $body['entry'];
     }
 
     private function path(Entry $entry, Label $label): string
@@ -171,13 +212,15 @@ final class EntryLabelControllerTest extends ApiTestCase
         return $label;
     }
 
-    private function subscribedEntry(User $user): Entry
+    private function subscribedEntry(User $user, ?\DateTimeImmutable $markedReadUntil = null): Entry
     {
         $moment = new \DateTimeImmutable('2026-07-01T00:00:00Z');
         $feed = new Feed('https://entry-label.example/' . uniqid('', true) . '.xml');
         $entry = new Entry($feed, 'guid', 'https://entry-label.example/post', 'Post', $moment, $moment);
         $this->entityManager()->persist($feed);
-        $this->entityManager()->persist(new Subscription($user, $feed, $moment));
+        $subscription = new Subscription($user, $feed, $moment);
+        $subscription->setMarkedReadUntil($markedReadUntil);
+        $this->entityManager()->persist($subscription);
         $this->entityManager()->persist($entry);
         $this->entityManager()->flush();
 

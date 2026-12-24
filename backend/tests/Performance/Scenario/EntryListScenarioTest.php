@@ -9,8 +9,8 @@ use App\Enum\FeedGroup;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
-use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
+use App\Repository\LabelScope;
 use App\Repository\NetworkScope;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
@@ -27,14 +27,7 @@ final class EntryListScenarioTest extends PerfTestCase
 
     public function testListAllItemsSecondPage(): void
     {
-        $lastRow = array_last($this->entries()->listForUser(new EntryQuery($this->mainUserId())));
-        self::assertInstanceOf(EntryListRow::class, $lastRow);
-        $cursor = new EntryCursor(
-            EntryListSort::forView(EntryView::All)->requireInstant($lastRow),
-            $lastRow->entry->requireId(),
-        );
-
-        $this->assertList(new EntryQuery($this->mainUserId(), cursor: $cursor));
+        $this->assertSecondPage(EntryView::All);
     }
 
     public function testListOneBigFeed(): void
@@ -96,14 +89,30 @@ final class EntryListScenarioTest extends PerfTestCase
 
     public function testListLikedSecondPage(): void
     {
-        $lastRow = array_last($this->entries()->listForUser(new EntryQuery($this->mainUserId(), EntryView::Liked)));
-        self::assertInstanceOf(EntryListRow::class, $lastRow);
-        $cursor = new EntryCursor(
-            EntryListSort::forView(EntryView::Liked)->requireInstant($lastRow),
-            $lastRow->entry->requireId(),
-        );
+        $this->assertSecondPage(EntryView::Liked);
+    }
 
-        $this->assertList(new EntryQuery($this->mainUserId(), EntryView::Liked, cursor: $cursor));
+    public function testListLabeled(): void
+    {
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), EntryView::Labeled),
+            new PlanPin('DateOrderedPage::plainResult', 'entry', 'PRIMARY'),
+        );
+    }
+
+    public function testListLabeledSecondPage(): void
+    {
+        $this->assertSecondPage(EntryView::Labeled);
+    }
+
+    public function testListOneLabel(): void
+    {
+        $labelId = $this->seededIds()->findBusiestLabelId($this->mainUserId());
+
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), EntryView::Labeled)->withLabelScope(LabelScope::forLabel($labelId)),
+            new PlanPin('DateOrderedPage::plainResult', 'entry', 'PRIMARY'),
+        );
     }
 
     public function testListMuted(): void
@@ -123,6 +132,19 @@ final class EntryListScenarioTest extends PerfTestCase
     private function assertList(EntryQuery $query, PlanPin ...$pins): void
     {
         $this->assertScenario(ScenarioKind::Request, fn () => $this->entries()->listForUser($query), ...$pins);
+    }
+
+    private function assertSecondPage(EntryView $view): void
+    {
+        $firstPage = new EntryQuery($this->mainUserId(), $view);
+        $lastRow = array_last($this->entries()->listForUser($firstPage));
+        self::assertInstanceOf(EntryListRow::class, $lastRow);
+        $cursor = new EntryCursor(
+            $firstPage->ordering()->sort->requireInstant($lastRow),
+            $lastRow->entry->requireId(),
+        );
+
+        $this->assertList(new EntryQuery($this->mainUserId(), $view, cursor: $cursor));
     }
 
     private function mainUserId(): int

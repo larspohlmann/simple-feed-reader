@@ -47,6 +47,7 @@ const LIST_ICON: Record<SelectionKind, string | null> = {
   group: null,
   favorites: 'star',
   kept: 'bookmark',
+  labeled: 'label',
   shared: 'share',
   liked: 'thumb_up',
   viewed: 'history',

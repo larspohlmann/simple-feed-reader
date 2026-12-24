@@ -76,7 +76,7 @@ final class SavedSearchPageTest extends TestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
-                latestLikeAt: null,
+                computedSortInstant: null,
             ),
             markedReadUntil: null,
             enrichment: $enrichment,

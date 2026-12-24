@@ -54,7 +54,7 @@ final class EntryQueryTest extends TestCase
 
     public function testFavoritesKeptAndViewedNeverHide(): void
     {
-        foreach ([EntryView::Favorites, EntryView::Kept, EntryView::Viewed] as $view) {
+        foreach ([EntryView::Favorites, EntryView::Kept, EntryView::Labeled, EntryView::Viewed] as $view) {
             self::assertFalse((new EntryQuery(1, $view))->hidesExcludedFeeds(), $view->value);
         }
     }
@@ -100,7 +100,7 @@ final class EntryQueryTest extends TestCase
 
     public function testStateDrivenViewsNeverFanIn(): void
     {
-        foreach ([EntryView::Favorites, EntryView::Kept, EntryView::Viewed] as $view) {
+        foreach ([EntryView::Favorites, EntryView::Kept, EntryView::Labeled, EntryView::Viewed] as $view) {
             self::assertFalse((new EntryQuery(1, $view))->isDateOrderedFanIn(), $view->value);
         }
     }
@@ -121,6 +121,17 @@ final class EntryQueryTest extends TestCase
         $all = (new EntryQuery(1))->ordering();
         self::assertSame(EntryListSort::PublishedDate, $all->sort);
         self::assertSame(ListOrder::NewestFirst, $all->order);
+    }
+
+    public function testTheLabeledViewNarrowedToALabelSortsByThatLabel(): void
+    {
+        $labeled = new EntryQuery(1, EntryView::Labeled);
+        $favorites = new EntryQuery(1, EntryView::Favorites);
+        $scope = LabelScope::forLabel(12);
+
+        self::assertSame(EntryListSort::LabeledAt, $labeled->ordering()->sort);
+        self::assertSame(EntryListSort::ScopedLabelAt, $labeled->withLabelScope($scope)->ordering()->sort);
+        self::assertSame(EntryListSort::FavoritedAt, $favorites->withLabelScope($scope)->ordering()->sort);
     }
 
     public function testTheAllViewKeepsEveryOtherConstructorField(): void

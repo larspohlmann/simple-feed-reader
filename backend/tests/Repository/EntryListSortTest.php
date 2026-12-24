@@ -11,6 +11,7 @@ use App\Repository\EntryListRow;
 use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
 use App\Repository\EntryListSort;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class EntryListSortTest extends TestCase
@@ -61,19 +62,19 @@ final class EntryListSortTest extends TestCase
 
     public function testTheFavoritesAndKeptViewsSortByTheirMarkInstants(): void
     {
-        self::assertSame(EntryListSort::FavoritedAt, EntryListSort::forView(EntryView::Favorites));
-        self::assertSame(EntryListSort::KeptAt, EntryListSort::forView(EntryView::Kept));
+        self::assertSame(EntryListSort::FavoritedAt, EntryListSort::forView(EntryView::Favorites, null));
+        self::assertSame(EntryListSort::KeptAt, EntryListSort::forView(EntryView::Kept, null));
         self::assertSame('es.favoritedAt', EntryListSort::FavoritedAt->orderColumn());
         self::assertSame('es.keptAt', EntryListSort::KeptAt->orderColumn());
     }
 
     public function testTheLikedViewSortsByItsNewestLike(): void
     {
-        $latestLikeAt = new \DateTimeImmutable('2026-11-09T14:00:00Z');
-        $row = $this->row(latestLikeAt: $latestLikeAt);
+        $computedSortInstant = new \DateTimeImmutable('2026-11-09T14:00:00Z');
+        $row = $this->row(computedSortInstant: $computedSortInstant);
 
-        self::assertSame(EntryListSort::LikedAt, EntryListSort::forView(EntryView::Liked));
-        self::assertSame($latestLikeAt, EntryListSort::LikedAt->requireInstant($row));
+        self::assertSame(EntryListSort::LikedAt, EntryListSort::forView(EntryView::Liked, null));
+        self::assertSame($computedSortInstant, EntryListSort::LikedAt->requireInstant($row));
         self::assertStringStartsWith('LATEST_INSTANT(es.likedAt, (SELECT MAX(', EntryListSort::LikedAt->orderColumn());
     }
 
@@ -84,10 +85,40 @@ final class EntryListSortTest extends TestCase
         EntryListSort::LikedAt->requireInstant($this->row());
     }
 
-    public function testOnlyTheLikedSortIsComputed(): void
+    public function testTheLabeledViewSortsByItsLatestLabel(): void
+    {
+        self::assertSame(EntryListSort::LabeledAt, EntryListSort::forView(EntryView::Labeled, null));
+        self::assertStringStartsWith('(SELECT MAX(', EntryListSort::LabeledAt->orderColumn());
+        self::assertStringContainsString(':labelScopeId', EntryListSort::ScopedLabelAt->orderColumn());
+    }
+
+    #[DataProvider('provideLabelSorts')]
+    public function testALabelSortReadsTheComputedInstant(EntryListSort $sort): void
+    {
+        $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z');
+
+        self::assertSame($labeledAt, $sort->requireInstant($this->row(computedSortInstant: $labeledAt)));
+    }
+
+    #[DataProvider('provideLabelSorts')]
+    public function testALabelSortRejectsARowWithoutItsLabelInstant(EntryListSort $sort): void
+    {
+        $this->expectException(\LogicException::class);
+
+        $sort->requireInstant($this->row());
+    }
+
+    /** @return iterable<string, array{EntryListSort}> */
+    public static function provideLabelSorts(): iterable
+    {
+        yield 'the latest label' => [EntryListSort::LabeledAt];
+        yield 'one label' => [EntryListSort::ScopedLabelAt];
+    }
+
+    public function testOnlyTheLikeAndLabelSortsAreComputed(): void
     {
         self::assertSame(
-            [EntryListSort::LikedAt],
+            [EntryListSort::LikedAt, EntryListSort::LabeledAt, EntryListSort::ScopedLabelAt],
             array_values(array_filter(
                 EntryListSort::cases(),
                 static fn (EntryListSort $sort): bool => $sort->isComputed(),
@@ -114,7 +145,7 @@ final class EntryListSortTest extends TestCase
         ?\DateTimeImmutable $sharedAt = null,
         ?\DateTimeImmutable $favoritedAt = null,
         ?\DateTimeImmutable $keptAt = null,
-        ?\DateTimeImmutable $latestLikeAt = null,
+        ?\DateTimeImmutable $computedSortInstant = null,
     ): EntryListRow {
         $publishedAt = new \DateTimeImmutable('2026-07-01T00:00:00Z');
 
@@ -135,7 +166,7 @@ final class EntryListSortTest extends TestCase
                 isLiked: false,
                 viewedAt: $viewedAt,
                 sharedAt: $sharedAt,
-                latestLikeAt: $latestLikeAt,
+                computedSortInstant: $computedSortInstant,
             ),
             markedReadUntil: null,
         );

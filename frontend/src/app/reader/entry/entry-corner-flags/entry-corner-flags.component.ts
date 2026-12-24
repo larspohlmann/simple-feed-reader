@@ -1,13 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
 import { LabelButtonDirective } from '../../labels/label-button.directive';
-import { isLabellable } from '../../labels/labellable';
 import { EntryDto } from '../../models';
 
-/** The favourite and keep discs in an article's bottom-left corner, and the label disc while the entry takes labels. */
+/** The favourite, keep and label discs in an article's bottom corner. */
 @Component({
   selector: 'app-entry-corner-flags',
   imports: [TranslocoPipe, FlagToggleDirective, LabelButtonDirective, IconComponent],
@@ -18,5 +17,4 @@ import { EntryDto } from '../../models';
 export class EntryCornerFlagsComponent {
   readonly entry = input.required<EntryDto>();
   protected readonly actions = inject(EntryActionHandler);
-  protected readonly labelsShown = computed(() => isLabellable(this.entry()));
 }

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup\Pass;
 
+use App\Entity\EntryLabel;
+use App\Entity\EntryState;
+use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\CategoryRepository;
 use App\Repository\EntryBatchInserter;
 use App\Repository\EntryLabelRepository;
+use App\Repository\EntryStateRepository;
 use App\Repository\LabelRepository;
 use App\Repository\NextPosition;
 use App\Repository\SharedLinkRepository;
@@ -23,11 +27,14 @@ use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelNameLock;
+use App\Service\Library\Reading\EntryStateResolver;
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpLabel;
 use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Factory\RestoredEntryStateFactory;
+use App\Service\Operations\Backup\Factory\RestoreEntryLoaderFactory;
 use App\Service\Operations\Backup\Pass\RestoreDestination;
 use App\Service\Operations\Backup\Pass\RestoreEntryLoader;
 use App\Service\Operations\Backup\Pass\RestoreFeedTargets;
@@ -35,19 +42,20 @@ use App\Service\Operations\Backup\RestoreEntries\RestoreEntriesInterface;
 use App\Service\Operations\Backup\RestoreEntryShares\RestoreEntrySharesInterface;
 use App\Service\Operations\Backup\RestoreEntryStates\RestoreEntryStatesInterface;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
+use App\Tests\DbTestCase;
 use App\Tests\Support\EntryUrlHashes;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
+use App\Tests\Support\SavedPostFixtures;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
 
 /**
  * Pins the read-back directly: after a batch insert the loader asks for the ids of exactly the hashes it wrote, never
  * the whole feed. AccountRestorerTest covers the same path end to end.
  */
-final class RestoreEntryLoaderTest extends KernelTestCase
+final class RestoreEntryLoaderTest extends DbTestCase
 {
     use ReadsListCacheServices;
 
@@ -116,6 +124,73 @@ final class RestoreEntryLoaderTest extends KernelTestCase
         $loader->loadState($state);
     }
 
+    public function testAStateWhoseEntryIsGoneIsSkippedAndTheRestOfItsBatchIsWritten(): void
+    {
+        $user = $this->user();
+        $feed = new Feed(self::FEED_URL);
+        $this->entityManager->persist($user);
+        $this->entityManager->persist($feed);
+        $first = SavedPostFixtures::entry($this->entityManager, $feed, 'first', null);
+        $gone = SavedPostFixtures::entry($this->entityManager, $feed, 'gone', null);
+        $last = SavedPostFixtures::entry($this->entityManager, $feed, 'last', null);
+        $expectedLabels = [$first->requireId() => 'Label first', $last->requireId() => 'Label last'];
+        $loader = $this->storingLoader($user, $feed);
+
+        $loader->loadState($this->labelledState('first'));
+        $loader->loadState($this->labelledState('gone'));
+        $loader->loadState($this->labelledState('last'));
+        $this->entityManager->remove($gone);
+        $this->entityManager->flush();
+        $loader->finish();
+
+        self::assertSame(2, $loader->entryStatesCreated());
+        self::assertSame(array_keys($expectedLabels), $this->storedStateEntryIds());
+        self::assertSame($expectedLabels, $this->storedLabelNamesByEntryId());
+    }
+
+    private function storingLoader(User $user, Feed $feed): RestoreEntryLoader
+    {
+        $factory = self::getContainer()->get(RestoreEntryLoaderFactory::class);
+        self::assertInstanceOf(RestoreEntryLoaderFactory::class, $factory);
+
+        return $factory->create($user, [self::FEED_URL => $feed->requireId()]);
+    }
+
+    private function labelledState(string $guid): EntryStateLine
+    {
+        return new EntryStateLine(
+            self::FEED_URL,
+            hash('sha256', $guid),
+            false,
+            null,
+            false,
+            null,
+            new BackedUpMarks(),
+            [new BackedUpLabel('Label ' . $guid, new \DateTimeImmutable('2026-12-01T08:00:00Z'))],
+        );
+    }
+
+    /** @return list<int> */
+    private function storedStateEntryIds(): array
+    {
+        return array_map(
+            static fn (EntryState $state): int => $state->getEntry()->requireId(),
+            $this->entityManager->getRepository(EntryState::class)->findBy([], ['entry' => 'ASC']),
+        );
+    }
+
+    /** @return array<int, string> */
+    private function storedLabelNamesByEntryId(): array
+    {
+        $entryLabels = $this->entityManager->getRepository(EntryLabel::class)->findBy([], ['entry' => 'ASC']);
+        $names = [];
+        foreach ($entryLabels as $entryLabel) {
+            $names[$entryLabel->getEntry()->requireId()] = $entryLabel->getLabel()->getName();
+        }
+
+        return $names;
+    }
+
     private function loader(RestoreEntriesInterface $entries): RestoreEntryLoader
     {
         return new RestoreEntryLoader(
@@ -145,7 +220,9 @@ final class RestoreEntryLoaderTest extends KernelTestCase
                     $this->createStub(EntityManagerInterface::class),
                     $this->exemptionWrites(),
                 ),
+                new EntryStateResolver(new EntryStateRepository($this->createStub(ManagerRegistry::class))),
                 $this->exemptionWrites(),
+                new NaiveUtcClock(new MockClock('2026-08-01 00:00:00', 'UTC')),
             ),
             new RestoredEntryStateFactory(new MockClock('2026-08-01 00:00:00', 'UTC')),
             new EntryCategoryWriter(

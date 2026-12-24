@@ -33,10 +33,23 @@ final class LabelScopeTest extends TestCase
         self::assertNull($scope?->labelId);
     }
 
-    public function testALabelOutsideFavoritesAndKeptIsAValidationError(): void
+    public function testAnIdOnTheLabeledViewScopesThatLabel(): void
+    {
+        self::assertEquals(LabelScope::forLabel(12), LabelScope::fromRequestValue('12', EntryView::Labeled));
+    }
+
+    public function testUnlabeledOnTheLabeledViewIsAValidationError(): void
     {
         $this->assertRefused(
-            ['label' => ['A label needs view=favorites or view=kept.']],
+            ['label' => ['"unlabeled" needs view=favorites or view=kept.']],
+            static fn () => LabelScope::fromRequestValue('unlabeled', EntryView::Labeled),
+        );
+    }
+
+    public function testALabelOnAnyOtherViewIsAValidationError(): void
+    {
+        $this->assertRefused(
+            ['label' => ['A label needs view=favorites, view=kept or view=labeled.']],
             static fn () => LabelScope::fromRequestValue('12', EntryView::All),
         );
     }

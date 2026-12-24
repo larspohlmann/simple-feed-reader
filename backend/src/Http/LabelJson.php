@@ -29,7 +29,8 @@ final class LabelJson
      *     id: int, name: string, color: ?string, icon: ?string,
      *     favoriteCount: int, keptCount: int, articleCount: int
      *   }>,
-     *   unlabeled: array{favoriteCount: int, keptCount: int}
+     *   unlabeled: array{favoriteCount: int, keptCount: int},
+     *   labeledCount: int
      * }
      */
     public static function tallies(LabelTalliesModel $tallies): array
@@ -51,6 +52,7 @@ final class LabelJson
                 'favoriteCount' => $tallies->unlabeledFavoriteCount,
                 'keptCount' => $tallies->unlabeledKeptCount,
             ],
+            'labeledCount' => $tallies->labeledCount,
         ];
     }
 }

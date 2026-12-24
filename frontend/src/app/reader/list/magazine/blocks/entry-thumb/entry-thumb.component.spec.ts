@@ -79,16 +79,16 @@ describe('EntryThumbComponent', () => {
     expect(element.textContent).toContain('A medium headline');
   });
 
-  it('carries the three actions on its meta row', () => {
+  it('carries its actions on its meta row', () => {
     const fixture = mount(entry());
     expect(
       fixture.nativeElement.querySelectorAll('app-entry-meta app-entry-actions button').length,
-    ).toBe(4);
+    ).toBe(5);
 
     const favorite = jest.fn();
     entryActions.favorite.mockImplementation(favorite);
     const buttons = fixture.nativeElement.querySelectorAll('app-entry-actions button');
-    (buttons[2] as HTMLElement).click();
+    (buttons[3] as HTMLElement).click();
     expect(favorite).toHaveBeenCalled();
   });
 

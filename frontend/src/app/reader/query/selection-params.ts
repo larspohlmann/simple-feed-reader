@@ -1,5 +1,5 @@
 import { ParamMap, Params, convertToParamMap } from '@angular/router';
-import { LabelFilter } from '../labels/labels.models';
+import { LabelFilter, isLabelCollection } from '../labels/labels.models';
 import { TrendingWindow } from '../trending/trending.models';
 import { isFeedGroupName } from '../../core/feed-group';
 import { entryIdFromParam } from './slug';
@@ -10,7 +10,7 @@ import {
   isNetworkFeedKind,
   isSocialNetworkName,
 } from '../../core/social-network';
-import { Selection, SelectionOf } from './query';
+import { Selection, SelectionOf, labelledSelection } from './query';
 
 /** Every query parameter that names which list is on screen, the saved search beneath a story (`savedSearch`: its
  *  path's slug, or `all`), or the way back to the article a search started from (`fromEntry`/`fromLink`). A
@@ -111,11 +111,8 @@ export function selectionFromParams(paramMap: ParamMap, context: ViewContext): P
   return { ...viewFromParams(paramMap, context), entryId, storyId: null };
 }
 
-/** The views of entry states: no feed, no unread switch. */
-const STATE_VIEWS = ['favorites', 'kept', 'shared', 'liked', 'viewed'] as const;
-
-/** The state views a label narrows. */
-const LABELLED_VIEWS = ['favorites', 'kept'] as const;
+/** The views of entry states that no label narrows: no feed, no unread switch. */
+const STATE_VIEWS = ['shared', 'liked', 'viewed'] as const;
 
 /** The views that name no feed but take the unread switch. */
 const FILTERED_VIEWS = ['for-you', 'your-stream', 'saved-searches'] as const;
@@ -128,19 +125,15 @@ function viewFromParams(paramMap: ParamMap, context: ViewContext): ParsedView {
   const view = selectionParam(paramMap, 'view');
   if (view === 'notifications') return notificationsFromParams(paramMap);
   if (view === 'trending') return trendingFromParams(paramMap, context);
-  if (isViewIn(LABELLED_VIEWS, view)) {
-    return { selection: labelledSelection(view, paramMap), urlCorrection: null };
+  if (view !== null && isLabelCollection(view)) {
+    const label = labelFilter(selectionParam(paramMap, 'label'));
+    return { selection: labelledSelection(view, label), urlCorrection: null };
   }
   if (isViewIn(STATE_VIEWS, view)) return { selection: { kind: view }, urlCorrection: null };
   if (isViewIn(FILTERED_VIEWS, view)) {
     return { selection: { kind: view, unread: false }, urlCorrection: null };
   }
   return { selection: feedScopedSelection(paramMap), urlCorrection: null };
-}
-
-function labelledSelection(kind: (typeof LABELLED_VIEWS)[number], paramMap: ParamMap): Selection {
-  const label = labelFilter(selectionParam(paramMap, 'label'));
-  return label === null ? { kind } : { kind, label };
 }
 
 function labelFilter(value: string | null): LabelFilter | null {

@@ -35,6 +35,7 @@ const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelT
 describe('SidebarCollectionComponent (#2581)', () => {
   const labels = signal<LabelTally[]>([]);
   const unlabeled = signal<UnlabeledTally>({ favoriteCount: 1, keptCount: 1 });
+  const labeledCount = signal(0);
   const edit = jest.fn();
   const remove = jest.fn();
   const reorder = jest.fn();
@@ -56,7 +57,10 @@ describe('SidebarCollectionComponent (#2581)', () => {
       imports: [SidebarCollectionComponent, provideTranslocoTesting()],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
-        { provide: LabelsStore, useValue: { labels, unlabeled, edit, remove, reorder } },
+        {
+          provide: LabelsStore,
+          useValue: { labels, unlabeled, labeledCount, edit, remove, reorder },
+        },
         {
           provide: SubscriptionsStore,
           useValue: { favoritesCount: signal(7), keptCount: signal(0) },
@@ -108,6 +112,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     localStorage.clear();
     labels.set([]);
     unlabeled.set({ favoriteCount: 1, keptCount: 1 });
+    labeledCount.set(0);
     menuFor.set(null);
     coarse.set(false);
   });
@@ -496,7 +501,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: "Delete “Home”? It's on 12 articles.",
+          message:
+            "Delete “Home”? It's on 12 articles. Old-entry cleanup may then delete them, " +
+            'unless they are favorites, kept or shared, or have another label.',
           danger: true,
         }),
       );
@@ -513,40 +520,49 @@ describe('SidebarCollectionComponent (#2581)', () => {
       menuItem(fixture, 'Delete').click();
 
       expect(ask).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Delete “Home”? It's on 1 article." }),
+        expect.objectContaining({
+          message:
+            "Delete “Home”? It's on 1 article. Old-entry cleanup may then delete the article, " +
+            'unless it is a favorite, kept or shared, or has another label.',
+        }),
       );
     });
 
-    it('deletes on confirm and stays on the list it is on', async () => {
+    it.each([
+      ['leaves the folder', '/?view=kept&label=1', '/?view=kept'],
+      ['leaves the folder in the Labels list', '/?view=labeled&label=1', '/?view=labeled'],
+      [
+        'leaves the folder beneath an open story',
+        '/trending/stories/5?view=kept&label=1',
+        '/trending/stories/5?view=kept',
+      ],
+      [
+        'leaves the folder beneath an open article',
+        '/?view=kept&label=1&entry=9-tide',
+        '/?view=kept&entry=9-tide',
+      ],
+      [
+        'leaves the folder beneath an article on a story',
+        '/trending/stories/5?view=kept&label=1&entry=9-tide',
+        '/trending/stories/5?view=kept&entry=9-tide',
+      ],
+      ['leaves the folder beneath a search', '/?view=kept&label=1&q=tide', '/?view=kept&q=tide'],
+      ["stays in another label's folder", '/?view=favorites&label=2', '/?view=favorites&label=2'],
+    ])('deletes on confirm and %s', async (_, before, after) => {
       ask.mockReturnValue(of(true));
       remove.mockReturnValue(of(undefined));
       labels.set([tally(1, 'Home'), tally(2, 'Work')]);
-      const fixture = mount('favorites', { kind: 'favorites', label: 2 });
+      const fixture = mount('favorites');
       const router = TestBed.inject(Router);
-      await router.navigateByUrl('/?view=favorites&label=2');
-      openMenu(fixture, 1);
-
-      menuItem(fixture, 'Delete').click();
-      await fixture.whenStable();
-
-      expect(remove).toHaveBeenCalledWith(1);
-      expect(router.url).toBe('/?view=favorites&label=2');
-    });
-
-    it('opens the whole collection when the active label is deleted', async () => {
-      ask.mockReturnValue(of(true));
-      remove.mockReturnValue(of(undefined));
-      labels.set([tally(1, 'Home')]);
-      const fixture = mount('favorites', { kind: 'kept', label: 1 });
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/?view=kept&label=1');
+      await router.navigateByUrl(before);
       toggle(fixture);
       openMenu(fixture, 1);
 
       menuItem(fixture, 'Delete').click();
       await fixture.whenStable();
 
-      expect(router.url).toBe('/?view=kept');
+      expect(remove).toHaveBeenCalledWith(1);
+      expect(router.url).toBe(after);
     });
 
     it('shows a failed delete as a toast, keeps the row and stays on the list', async () => {
@@ -673,7 +689,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
       root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
 
       expect(ask).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Delete “Home”? It's on 3 articles." }),
+        expect.objectContaining({
+          message: expect.stringContaining("Delete “Home”? It's on 3 articles."),
+        }),
       );
       expect(remove).toHaveBeenCalledWith(1);
     });
@@ -712,6 +730,139 @@ describe('SidebarCollectionComponent (#2581)', () => {
       ]);
     });
   });
+
+  describe('Labels (#3215)', () => {
+    const unused = tally(2, 'Unused', { favoriteCount: 0, keptCount: 0, articleCount: 0 });
+    const openMenuKey = (fixture: ComponentFixture<unknown>, key: string): void => {
+      menuFor.set(key);
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => labels.set([tally(1, 'Work', { articleCount: 5 }), unused]));
+
+    it('heads the block with its icon, every labelled article counted once, and its link', () => {
+      labeledCount.set(4);
+      const link = root(mount('labeled')).querySelector('.section-link')!;
+
+      expect(link.querySelector('.label')?.textContent?.trim()).toBe('Labels');
+      expect(link.querySelector('app-icon')?.textContent?.trim()).toBe('label');
+      expect(link.querySelector('.section-count')?.textContent?.trim()).toBe('4');
+      expect(link.getAttribute('href')).toBe('/?view=labeled');
+    });
+
+    it('still shows the head, without a number or a chevron, when there is no label', () => {
+      labels.set([]);
+      const fixture = mount('labeled');
+
+      expect(root(fixture).querySelector('.section-link .label')?.textContent).toContain('Labels');
+      expect(root(fixture).querySelector('.section-count')).toBeNull();
+      expect(root(fixture).querySelector('.chevzone')).toBeNull();
+    });
+
+    it('lists every label, one without articles without a number, and no Unlabeled', () => {
+      const fixture = mount('labeled');
+      toggle(fixture);
+
+      expect(rowNames(fixture)).toEqual(['Work', 'Unused']);
+      const links = Array.from(root(fixture).querySelectorAll('.label-row .nav'));
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/?view=labeled&label=1',
+        '/?view=labeled&label=2',
+      ]);
+      expect(links.map((link) => link.querySelector('.count')?.textContent?.trim())).toEqual([
+        '5',
+        undefined,
+      ]);
+    });
+
+    it('marks the head on the whole list and the folder on its label', () => {
+      const whole = root(mount('labeled', { kind: 'labeled' }));
+      expect(whole.querySelector('.folder-head')?.classList).toContain('current');
+
+      const narrowed = root(mount('labeled', { kind: 'labeled', label: 2 }));
+      expect(narrowed.querySelector('.folder-head')?.classList).not.toContain('current');
+      expect(narrowed.querySelector('.label-row.active .name')?.textContent).toContain('Unused');
+    });
+
+    it('stays closed when another collection opens on the same label', () => {
+      toggle(mount('favorites'));
+
+      expect(root(mount('labeled')).querySelector('.label-row')).toBeNull();
+      expect(
+        root(mount('labeled', { kind: 'favorites', label: 1 })).querySelector('.label-row'),
+      ).toBeNull();
+    });
+
+    it('exports the whole list and one label', () => {
+      const fixture = mount('labeled');
+      toggle(fixture);
+
+      openMenuKey(fixture, 'collection-labeled');
+      menuItem(fixture, 'Export').click();
+      openMenuKey(fixture, 'label-labeled-1');
+      menuItem(fixture, 'Export').click();
+
+      expect(openExport.mock.calls.map(([target]) => target)).toEqual([
+        { collection: 'labeled', label: null, title: 'Labels' },
+        { collection: 'labeled', label: 1, title: 'Labels – Work' },
+      ]);
+    });
+
+    it('edits a label no article carries', () => {
+      const fixture = mount('labeled');
+      toggle(fixture);
+      openMenuKey(fixture, 'label-labeled-2');
+
+      menuItem(fixture, 'Edit label…').click();
+
+      expect(openDialog).toHaveBeenCalledWith(
+        EditLabelDialogComponent,
+        expect.objectContaining({ data: { label: unused } }),
+      );
+    });
+
+    it('confirms the delete of a label no article carries without a warning', () => {
+      ask.mockReturnValue(of(false));
+      const fixture = mount('labeled');
+      toggle(fixture);
+      openMenuKey(fixture, 'label-labeled-2');
+
+      menuItem(fixture, 'Delete').click();
+
+      expect(ask).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Delete “Unused”? It's on no article." }),
+      );
+    });
+
+    it('stores a drop among all labels', () => {
+      labels.set([...labels(), tally(3, 'Home')]);
+      const fixture = mount('labeled');
+      toggle(fixture);
+      const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+
+      list.dropped.emit({ previousIndex: 2, currentIndex: 1 } as CdkDragDrop<unknown>);
+
+      expect(reorder).toHaveBeenCalledWith([1, 3, 2]);
+    });
+  });
+
+  it('names the list in each ⋯, as the same label stands in several blocks', () => {
+    labels.set([tally(1, 'Work')]);
+    const named = (['favorites', 'kept', 'labeled'] as const).map((collection) => {
+      const fixture = mount(collection);
+      toggle(fixture);
+      return Array.from(root(fixture).querySelectorAll('.dots')).map((dots) =>
+        dots.getAttribute('aria-label'),
+      );
+    });
+
+    expect(named).toEqual([
+      ['Manage Favorites', 'Manage Favorites – Work', 'Manage Favorites – Unlabeled'],
+      ['Manage Kept', 'Manage Kept – Work', 'Manage Kept – Unlabeled'],
+      ['Manage Labels', 'Manage Labels – Work'],
+    ]);
+  });
+
   describe('row limit (#2663)', () => {
     const eight = Array.from({ length: 8 }, (_, index) => tally(index + 1, `L${index + 1}`));
     const showMore = (fixture: ComponentFixture<unknown>): HTMLButtonElement | null =>
@@ -857,6 +1008,34 @@ describe('SidebarCollectionComponent (#2581)', () => {
       drop(fixture, 2, 0);
 
       expect(reorder).toHaveBeenCalledWith([play.id, home.id, work.id, keptOnly.id]);
+    });
+
+    describe('beyond the row limit', () => {
+      const eight = Array.from({ length: 8 }, (_, index) => tally(index + 1, `L${index + 1}`));
+
+      beforeEach(() => labels.set(eight));
+
+      it('moves the pinned label that is dragged, not the hidden one in its place', () => {
+        const fixture = mount('favorites', { kind: 'favorites', label: 8 });
+
+        drop(fixture, 6, 0);
+
+        expect(reorder).toHaveBeenCalledWith([8, 1, 2, 3, 4, 5, 6, 7]);
+      });
+
+      it('moves the last label up one place from the sheet while organising', () => {
+        openSheet.mockReturnValue(of('moveUp'));
+        const fixture = mount('favorites', { kind: 'favorites', label: 8 }, true);
+
+        root(fixture)
+          .querySelectorAll<HTMLButtonElement>('.label-drop .label-row .dots')[7]
+          .click();
+
+        expect(openSheet.mock.calls[0][0].actions).toContainEqual(
+          expect.objectContaining({ id: 'moveDown', disabled: true }),
+        );
+        expect(reorder).toHaveBeenCalledWith([1, 2, 3, 4, 5, 6, 8, 7]);
+      });
     });
 
     it('stores nothing when a label is dropped back where it was', () => {

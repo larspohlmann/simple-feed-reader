@@ -16,7 +16,6 @@ import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
-import { Selection } from '../query/query';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
 import { entryParam } from '../query/slug';
 import { entryChangeParams } from '../query/link-param';
@@ -30,6 +29,8 @@ import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
 import { RemovedPost, RemovedPosts } from '../removed-posts.service';
 import { VoteValue } from '../vote-pill/vote';
 import { injectListOnScreen } from './list-cover';
+import { leaveWithDeletedLabel, moveWithLabels } from './collection-membership';
+import { ListContext } from '../state/list-context';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
 import { LabelChange, withLabelChange } from '../state/in-flight-label-changes';
@@ -42,6 +43,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly list = injectListOnScreen();
+  private readonly routeList = inject(ListContext);
   private readonly rows = inject(EntryRowCache);
   private readonly socialActs = inject(EntrySocialActs);
   private readonly api = inject(ReaderApi);
@@ -88,6 +90,9 @@ export class EntryStateActions implements EntryActionHandler {
     inject(RemovedPosts)
       .removed$.pipe(takeUntilDestroyed())
       .subscribe((removed) => this.dropRemovedPost(removed));
+    this.labels.removed$
+      .pipe(takeUntilDestroyed())
+      .subscribe((labelId) => leaveWithDeletedLabel(this.routeList, labelId));
   }
 
   favorite(entry: EntryDto): void {
@@ -261,18 +266,18 @@ export class EntryStateActions implements EntryActionHandler {
   }
 
   /** Judged on the row as shown, not the caller's copy, which a menu may have held since it opened: a change it
-   *  already shows is dropped, and the row leaves a list narrowed to a label it no longer fits. */
+   *  already shows is dropped. After a failure the row is judged as the rollback left it, other changes included. */
   private changeLabel(entry: EntryDto, change: LabelChange, save: () => Observable<unknown>): void {
     const shown = this.rows.entry(entry.id) ?? entry;
     const changed = withLabelChange(shown, change);
     if (changed === shown) return;
     const list = this.list();
-    const leaves = leavesLabelledView(list.selection(), changed.labels);
-    if (leaves) list.markLeaving(change.entryId);
+    moveWithLabels(list, shown, changed);
     save().subscribe({
       next: () => this.labels.reload(),
       error: (error: HttpErrorResponse) => {
-        if (leaves) list.stayInList(change.entryId);
+        const rolledBack = this.rows.entry(entry.id) ?? shown;
+        moveWithLabels(list, withLabelChange(rolledBack, change), rolledBack);
         this.toast.showProblem(parseProblem(error));
       },
     });
@@ -316,12 +321,4 @@ export class EntryStateActions implements EntryActionHandler {
       error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
     });
   }
-}
-
-/** Whether a row with `labels` falls out of the label or unlabeled selection on screen. */
-function leavesLabelledView(selection: Selection, labels: LabelPill[]): boolean {
-  if (selection.kind !== 'favorites' && selection.kind !== 'kept') return false;
-  if (selection.label === undefined) return false;
-  if (selection.label === 'unlabeled') return labels.length > 0;
-  return !labels.some((label) => label.id === selection.label);
 }

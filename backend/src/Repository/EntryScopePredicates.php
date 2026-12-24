@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\EntryLabel;
 use App\Entity\Feed;
 use App\Enum\EntryView;
 use App\Enum\InclusionSurface;
@@ -103,22 +102,12 @@ final readonly class EntryScopePredicates
     /** Only the caller's labels count, through the `:user` every list-row query binds. */
     private function inLabelScope(QueryBuilder $qb, EntryAliases $aliases, LabelScope $scope): void
     {
-        $entryLabel = 'entryLabel' . ucfirst($aliases->entry);
-        $label = 'label' . ucfirst($aliases->entry);
-        $labeled = \sprintf(
-            'SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WITH %3$s.user = :user WHERE %2$s.entry = %4$s',
-            EntryLabel::class,
-            $entryLabel,
-            $label,
-            $aliases->entry,
-        );
         if ($scope->labelId === null) {
-            $qb->andWhere(\sprintf('NOT EXISTS (%s)', $labeled));
+            $qb->andWhere('NOT ' . EntryLabelDql::exists($aliases));
 
             return;
         }
-        $qb->andWhere(\sprintf('EXISTS (%s AND %s.id = :labelScopeId)', $labeled, $label))
-            ->setParameter('labelScopeId', $scope->labelId);
+        $qb->andWhere(EntryLabelDql::buildScopedCondition($aliases))->setParameter('labelScopeId', $scope->labelId);
     }
 
     public function applySearch(QueryBuilder $qb, EntryAliases $aliases, EntrySearchQuery $query): void
@@ -155,6 +144,9 @@ final readonly class EntryScopePredicates
                 break;
             case EntryView::Kept:
                 $qb->andWhere($aliases->state . '.keptAt IS NOT NULL');
+                break;
+            case EntryView::Labeled:
+                $qb->andWhere(EntryLabelDql::exists($aliases));
                 break;
             case EntryView::Shared:
                 $qb->andWhere($aliases->share . '.sharedAt IS NOT NULL');

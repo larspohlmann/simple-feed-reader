@@ -20,9 +20,9 @@ app-entry-pills {
   min-width: min(100%, 8rem);
 }
 
-/* No pills: no floor, or the actions would wrap below an empty line. */
+/* No pills: no box, or full-width actions would wrap below an empty line. */
 app-entry-pills:empty {
-  min-width: 0;
+  display: none;
 }
 
 app-entry-actions {

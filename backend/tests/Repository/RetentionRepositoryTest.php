@@ -11,6 +11,7 @@ use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\RetentionRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoresThreads;
@@ -20,6 +21,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class RetentionRepositoryTest extends DbTestCase
 {
+    use NamesLabels;
     use RecordsQueries;
     use StoresThreads;
 
@@ -57,6 +59,23 @@ final class RetentionRepositoryTest extends DbTestCase
 
         self::assertEqualsCanonicalizing([$plain->requireId(), $read->requireId()], $deleted);
         self::assertEqualsCanonicalizing(['favourite', 'kept', 'shared'], $this->remainingGuids());
+    }
+
+    public function testAnyUsersLabelProtectsTheEntry(): void
+    {
+        $labelled = $this->entry('labelled', '2026-11-01 10:00:00');
+        $this->entry('newest');
+        $entryLabel = $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
+        $labelledId = $labelled->requireId();
+
+        self::assertSame([[], [], []], $this->selectionsHolding($labelledId));
+        self::assertSame([], $this->repository()->deleteUnprotectedEntries([$labelledId]));
+
+        $this->entityManager->remove($entryLabel);
+        $this->entityManager->flush();
+
+        self::assertSame([[$labelledId], [$labelledId], [$labelledId]], $this->selectionsHolding($labelledId));
+        self::assertSame([$labelledId], $this->repository()->deleteUnprotectedEntries([$labelledId]));
     }
 
     public function testMoreIdsThanOneQueryTakesAreAllDeleted(): void
@@ -124,6 +143,22 @@ final class RetentionRepositoryTest extends DbTestCase
     public function testNoIdsDeleteNothing(): void
     {
         self::assertSame([], $this->repository()->deleteUnprotectedEntries([]));
+    }
+
+    /** @return list<list<int>> the id where the cap, age and saved-feed selections each pick it */
+    private function selectionsHolding(int $entryId): array
+    {
+        $feedId = $this->feed->requireId();
+        $cutoff = new \DateTimeImmutable(self::FETCHED_AT);
+
+        return array_map(
+            static fn (array $selected): array => array_values(array_intersect($selected, [$entryId])),
+            [
+                $this->repository()->idsPastBoundary($feedId, 1),
+                $this->repository()->staleIdsPastBoundary($feedId, 1, $cutoff),
+                $this->repository()->unsavedIdsInSavedFeed($feedId),
+            ],
+        );
     }
 
     private function repository(): RetentionRepository
