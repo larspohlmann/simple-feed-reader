@@ -3236,6 +3236,84 @@ describe('ReaderShellComponent', () => {
         'search',
       );
     });
+
+    describe('by a rightward swipe (#3212)', () => {
+      const REOPENS_ARTICLE = expect.objectContaining({
+        queryParams: expect.objectContaining({ q: null, entry: '12-title' }),
+      });
+
+      afterEach(() => pp.next(convertToParamMap({})));
+
+      function dispatchTouch(target: Element, type: string, clientX: number): void {
+        const touches = [{ clientX, clientY: 300 }];
+        target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches }));
+      }
+
+      function swipeRight(fixture: ComponentFixture<ReaderShellComponent>, start: string): void {
+        const target = fixture.nativeElement.querySelector(start) as Element;
+        dispatchTouch(target, 'touchstart', 20);
+        dispatchTouch(target, 'touchmove', 200);
+        dispatchTouch(target, 'touchend', 200);
+      }
+
+      it.each([
+        ['on the phone', true],
+        ['between the phone and the wide layout', false],
+      ])('reopens the article %s and leaves the drawer closed', async (_width, narrow) => {
+        screen.isNarrow.set(narrow);
+        const fixture = await searchWith('q=angular&fromEntry=12-title');
+        const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        swipeRight(fixture, 'section.list');
+
+        expect(nav).toHaveBeenCalledWith(['/'], REOPENS_ARTICLE);
+        expect(fixture.componentInstance.sidebarOpen()).toBe(false);
+      });
+
+      it('opens the drawer on a search typed on its own', async () => {
+        screen.isNarrow.set(true);
+        const fixture = await searchWith('q=angular');
+        const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        swipeRight(fixture, 'section.list');
+
+        expect(nav).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.sidebarOpen()).toBe(true);
+      });
+
+      it('opens the drawer from a story the sidebar opened over the search', async () => {
+        screen.isNarrow.set(true);
+        const fixture = await searchWith('q=angular&fromEntry=12-title');
+        jest.spyOn(fixture.componentInstance.storyOverlay, 'returnsToList').mockReturnValue(false);
+        pp.next(convertToParamMap({ story: '5' }));
+        fixture.detectChanges();
+        const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        swipeRight(fixture, 'section.list');
+
+        expect(nav).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.sidebarOpen()).toBe(true);
+      });
+
+      it('does nothing on the wide layout', async () => {
+        screen.isWide.set(true);
+        const fixture = await searchWith('q=angular&fromEntry=12-title');
+        const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        swipeRight(fixture, 'section.list');
+
+        expect(nav).not.toHaveBeenCalled();
+      });
+
+      it('leaves a swipe that starts on the sidebar column alone', async () => {
+        const fixture = await searchWith('q=angular&fromEntry=12-title');
+        const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        swipeRight(fixture, 'aside.sidebar');
+
+        expect(nav).not.toHaveBeenCalled();
+      });
+    });
   });
 
   it(
