@@ -295,8 +295,9 @@ final class SavePageControllerTest extends ApiTestCase
     public function testRemovingTheLastMarkOfALabelledPageLeavesItToTheCleanUp(): void
     {
         $reader = $this->factory()->create('save-labelled@example.com');
+        $labelId = $this->labelNamed($reader, 'Work')->requireId();
         $entryId = $this->savePage($reader, 'kept');
-        $labelPath = '/api/entries/' . $entryId . '/labels/' . $this->labelNamed($reader, 'Work')->requireId();
+        $labelPath = '/api/entries/' . $entryId . '/labels/' . $labelId;
         $this->client->request('PUT', $labelPath, server: $this->bearerFor($reader));
         self::assertResponseIsSuccessful();
 
