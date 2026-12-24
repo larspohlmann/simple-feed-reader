@@ -13,8 +13,8 @@
     <php>
         <ini name="display_errors" value="1" />
         <ini name="error_reporting" value="-1" />
-        <!-- A worker peaks ~400M under coverage; the ParaTest parent merges every worker's coverage under this same limit (~1G in CI). -->
-        <ini name="memory_limit" value="2G" />
+        <!-- A worker peaks ~400M under coverage; the ParaTest parent merges every worker's coverage under this same limit (2.1G with CI's four workers in 12/2026, #3224). -->
+        <ini name="memory_limit" value="4G" />
         <server name="APP_ENV" value="test" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
 
