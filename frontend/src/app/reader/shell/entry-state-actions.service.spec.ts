@@ -14,6 +14,7 @@ import { EntryStateActions } from './entry-state-actions.service';
 import { EntriesStore, StateSaveOutcome } from '../state/entries.store';
 import { ListContext } from '../state/list-context';
 import { EntryRowCache, ActOutcome } from '../state/entry-row-cache';
+import { pickEntryState } from '../state/entry-state';
 import { EntrySocialActs } from '../state/entry-social-acts';
 import { ReaderApi } from '../reader-api';
 import { SocialPostApi } from '../social-post-api';
@@ -1238,10 +1239,34 @@ describe('EntryStateActions labelling a row (#2581)', () => {
 describe('EntryStateActions toggling several labels on one row (#2581)', () => {
   const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
   const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
+  const selection = signal<Selection>({ kind: 'all', unread: false });
+  let requests: Subject<void>[];
   let cache: EntryRowCache;
   let actions: EntryStateActions;
 
+  const isLeaving = (id: number) => TestBed.inject(ListContext).leavingIds().has(id);
+  const send = () => {
+    const request = new Subject<void>();
+    requests.push(request);
+    return request;
+  };
+  const succeed = (request: Subject<void>) => {
+    request.next();
+    request.complete();
+  };
+  const fail = (request: Subject<void>) =>
+    request.error(new HttpErrorResponse({ status: 500, error: { title: 'Broken' } }));
+
+  /** The row as the list on screen holds it, its own state loaded. */
+  const showRow = (row: EntryDto): EntryDto => {
+    cache.hold(cache.cached([row]), new Set([row.id]));
+    cache.adoptStates([pickEntryState(row)], [row.id], cache.changesSince([row.id]));
+    return row;
+  };
+
   beforeEach(() => {
+    requests = [];
+    selection.set({ kind: 'all', unread: false });
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -1251,10 +1276,10 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         { provide: SocialPostApi, useValue: {} },
         {
           provide: LabelsStore,
-          useValue: { reload: jest.fn(), attach: () => new Subject(), detach: () => new Subject() },
+          useValue: { reload: jest.fn(), attach: send, detach: send },
         },
         provideRouter([]),
-        ...provideRouteListForTest({}),
+        ...provideRouteListForTest({}, selection),
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
         { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
@@ -1266,7 +1291,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
           provide: ReaderRouteState,
           useValue: { openEntryId: signal(null), openEntry: signal(null) },
         },
-        { provide: ToastService, useValue: {} },
+        { provide: ToastService, useValue: { showProblem: jest.fn() } },
         { provide: ArticlePostActions, useValue: {} },
       ],
     });
@@ -1283,6 +1308,82 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
     actions.attachLabel(stale, home);
 
     expect(cache.entry(9)?.labels).toEqual([work, home]);
+  });
+
+  it('keeps a row among the labelled articles when its only label is swapped (#3215)', () => {
+    selection.set({ kind: 'labeled' });
+    const row = showRow(anEntry({ id: 9, labels: [work] }));
+
+    actions.detachLabel(row, work);
+    actions.attachLabel(row, home);
+
+    expect(cache.entry(9)?.labels).toEqual([home]);
+    expect(isLeaving(9)).toBe(false);
+  });
+
+  it.each<[string, Selection]>([
+    ['the labelled articles', { kind: 'labeled' }],
+    ["a label's folder under Kept", { kind: 'kept', label: 3 }],
+  ])('brings a row back to %s when its label is ticked again (#3215)', (_case, shown) => {
+    selection.set(shown);
+    const row = showRow(anEntry({ id: 9, isKept: true, labels: [work] }));
+    actions.detachLabel(row, work);
+    expect(isLeaving(9)).toBe(true);
+
+    actions.attachLabel(row, work);
+
+    expect(isLeaving(9)).toBe(false);
+  });
+
+  it('shows a row with the label whose removal failed, though the other removal went through (#3215)', () => {
+    selection.set({ kind: 'labeled' });
+    const row = showRow(anEntry({ id: 9, labels: [work, home] }));
+    actions.detachLabel(row, work);
+    actions.detachLabel(row, home);
+    expect(isLeaving(9)).toBe(true);
+
+    fail(requests[0]);
+    succeed(requests[1]);
+
+    expect(cache.entry(9)?.labels).toEqual([work]);
+    expect(isLeaving(9)).toBe(false);
+  });
+
+  it('keeps a row out of Unlabeled while one of two new labels goes through (#3215)', () => {
+    selection.set({ kind: 'kept', label: 'unlabeled' });
+    const row = showRow(anEntry({ id: 9, isKept: true }));
+    actions.attachLabel(row, work);
+    actions.attachLabel(row, home);
+
+    fail(requests[0]);
+    succeed(requests[1]);
+
+    expect(cache.entry(9)?.labels).toEqual([home]);
+    expect(isLeaving(9)).toBe(true);
+  });
+
+  it('takes a row out again when the label that brought it back is not saved (#3215)', () => {
+    selection.set({ kind: 'labeled' });
+    const row = showRow(anEntry({ id: 9, labels: [work] }));
+    actions.detachLabel(row, work);
+    succeed(requests[0]);
+    actions.attachLabel(row, home);
+    expect(isLeaving(9)).toBe(false);
+
+    fail(requests[1]);
+
+    expect(isLeaving(9)).toBe(true);
+  });
+
+  it("does not bring an un-kept row back to its label's folder under Kept (#3215)", () => {
+    selection.set({ kind: 'kept', label: 3 });
+    const row = showRow(anEntry({ id: 9, isKept: false, labels: [work] }));
+    TestBed.inject(ListContext).markLeaving(9);
+
+    actions.detachLabel(row, work);
+    actions.attachLabel(row, work);
+
+    expect(isLeaving(9)).toBe(true);
   });
 });
 

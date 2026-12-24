@@ -28,7 +28,7 @@ export interface UnlabeledTally {
   keptCount: number;
 }
 
-/** What a favorites or kept list is narrowed to: one label, or the posts without any. */
+/** What narrows a list: one label, or, in favorites and kept only, the posts without any. */
 export type LabelFilter = number | 'unlabeled';
 
 /** The lists a label narrows: the saved collections, and every labelled article. */

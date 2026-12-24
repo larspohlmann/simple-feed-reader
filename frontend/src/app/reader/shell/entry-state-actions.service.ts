@@ -30,6 +30,7 @@ import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
 import { RemovedPost, RemovedPosts } from '../removed-posts.service';
 import { VoteValue } from '../vote-pill/vote';
 import { injectListOnScreen } from './list-cover';
+import { ListContext } from '../state/list-context';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
 import { isCollectionSelection } from '../labels/label-folder';
@@ -262,18 +263,18 @@ export class EntryStateActions implements EntryActionHandler {
   }
 
   /** Judged on the row as shown, not the caller's copy, which a menu may have held since it opened: a change it
-   *  already shows is dropped, and the row leaves a list whose labels it no longer fits. */
+   *  already shows is dropped. After a failure the row is judged as the rollback left it, other changes included. */
   private changeLabel(entry: EntryDto, change: LabelChange, save: () => Observable<unknown>): void {
     const shown = this.rows.entry(entry.id) ?? entry;
     const changed = withLabelChange(shown, change);
     if (changed === shown) return;
     const list = this.list();
-    const leaves = leavesLabelledView(list.selection(), changed.labels);
-    if (leaves) list.markLeaving(change.entryId);
+    moveWithLabels(list, shown, changed);
     save().subscribe({
       next: () => this.labels.reload(),
       error: (error: HttpErrorResponse) => {
-        if (leaves) list.stayInList(change.entryId);
+        const rolledBack = this.rows.entry(entry.id) ?? shown;
+        moveWithLabels(list, withLabelChange(rolledBack, change), rolledBack);
         this.toast.showProblem(parseProblem(error));
       },
     });
@@ -319,10 +320,19 @@ export class EntryStateActions implements EntryActionHandler {
   }
 }
 
-/** Whether a row with `labels` falls out of the label, unlabeled or all-labelled selection on screen. */
-function leavesLabelledView(selection: Selection, labels: LabelPill[]): boolean {
-  if (!isCollectionSelection(selection)) return false;
-  if (selection.label === undefined) return selection.kind === 'labeled' && labels.length === 0;
-  if (selection.label === 'unlabeled') return labels.length > 0;
-  return !labels.some((label) => label.id === selection.label);
+/** Takes the row out of `list`, or brings it back, when its new labels change whether it belongs there. */
+function moveWithLabels(list: ListContext, before: EntryDto, after: EntryDto): void {
+  const belonged = belongsInCollection(list.selection(), before);
+  const belongs = belongsInCollection(list.selection(), after);
+  if (belonged && !belongs) list.markLeaving(after.id);
+  if (!belonged && belongs) list.stayInList(after.id);
+}
+
+/** Whether a Favorites, Kept or Labels list holds the entry, by its mark and its labels; true for any other list. */
+function belongsInCollection(selection: Selection, entry: EntryDto): boolean {
+  if (!isCollectionSelection(selection)) return true;
+  if (isMark(selection.kind) && !MARKS[selection.kind](entry)) return false;
+  if (selection.label === undefined) return selection.kind !== 'labeled' || entry.labels.length > 0;
+  if (selection.label === 'unlabeled') return entry.labels.length === 0;
+  return entry.labels.some((label) => label.id === selection.label);
 }
