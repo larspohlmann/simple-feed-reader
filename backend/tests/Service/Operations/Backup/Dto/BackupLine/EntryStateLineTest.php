@@ -242,7 +242,7 @@ final class EntryStateLineTest extends KernelTestCase
 
     public function testADatedLabelKeepsItsDateWhateverTheMarks(): void
     {
-        self::assertSame('2026-12-01', $this->labeledDayOf([
+        self::assertSame('2026-12-01', $this->readLabeledDay([
             'datedLabels' => [['name' => 'Work', 'labeledAt' => '2026-12-01T08:00:00+00:00']],
             'marks' => ['favoritedAt' => '2026-10-01T08:00:00+00:00', 'keptAt' => '2026-12-05T08:00:00+00:00'],
         ]));
@@ -252,7 +252,7 @@ final class EntryStateLineTest extends KernelTestCase
     #[DataProvider('marksAndTheDateAnUndatedLabelTakes')]
     public function testAnUndatedLabelTakesTheLaterMarkDate(array $marks, string $expectedDay): void
     {
-        self::assertSame($expectedDay, $this->labeledDayOf(['labels' => ['Work'], 'marks' => $marks]));
+        self::assertSame($expectedDay, $this->readLabeledDay(['labels' => ['Work'], 'marks' => $marks]));
     }
 
     /** @return iterable<string, array{array<string, string|null>, string}> */
@@ -270,7 +270,7 @@ final class EntryStateLineTest extends KernelTestCase
     }
 
     /** @param array<string, mixed> $extra */
-    private function labeledDayOf(array $extra): string
+    private function readLabeledDay(array $extra): string
     {
         $line = self::lines()->requireLine(
             EntryStateLine::class,
