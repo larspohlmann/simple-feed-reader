@@ -104,12 +104,19 @@ final class Version20261224180000 extends AbstractMigration
         }
     }
 
+    /** MySQL refuses to rename a foreign key's column by copying, which a server with old_alter_table=ON would do. */
     private function renameColumn(Table $table, string $from, string $to): void
     {
         if ($table->hasColumn($to)) {
             return;
         }
-        $this->addSql(\sprintf('ALTER TABLE %s RENAME COLUMN %s TO %s', $table->getObjectName()->toString(), $from, $to));
+        $this->addSql(\sprintf(
+            'ALTER TABLE %s RENAME COLUMN %s TO %s%s',
+            $table->getObjectName()->toString(),
+            $from,
+            $to,
+            $this->isMySql() ? ', ALGORITHM=INPLACE' : '',
+        ));
     }
 
     /** SQLite cannot rename an index. */
