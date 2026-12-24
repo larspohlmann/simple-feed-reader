@@ -86,6 +86,11 @@ final class RestoredEntryFinisherTest extends DbTestCase
                 return [];
             }
 
+            public function findAllByIds(array $entryIds): array
+            {
+                return [];
+            }
+
             public function guidHashToIdMapForFeed(int $feedId): array
             {
                 return [];

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Pass;
 
 use App\Entity\Entry;
-use App\Entity\EntryState;
 use App\Entity\LinkCardContent;
 use App\Entity\User;
 use App\Repository\EntryBatchInserter;
@@ -143,14 +142,6 @@ final class RestoreEntryLoader
     public function entryStatesCreated(): int
     {
         return $this->entryStatesCreated;
-    }
-
-    private function buildState(EntryStateLine $line, int $entryId): EntryState
-    {
-        $entry = $this->entityManager->getReference(Entry::class, $entryId)
-            ?? throw new \LogicException('An entry this restore just wrote has no reference.');
-
-        return $this->stateFactory->create($this->user, $entry, $line);
     }
 
     private function target(string $feedUrl): RestoreFeedTarget
@@ -295,20 +286,20 @@ final class RestoreEntryLoader
             return;
         }
 
-        $entryIds = array_map(static fn (array $pair): int => $pair[1], $held);
-        $userId = $this->user->requireId();
-        $alreadyStated = array_flip($this->entryStates->entryIdsWithStateForUser($userId, $entryIds));
+        $entryIds = array_column($held, 1);
+        $alreadyStated = $this->entryStates->entryIdsWithStateForUser($this->user->requireId(), $entryIds);
+        $entriesById = $this->findEntriesById(array_values(array_diff($entryIds, $alreadyStated)));
         $labelsByEntryId = [];
         foreach ($held as [$line, $entryId]) {
-            if (isset($alreadyStated[$entryId])) {
+            $entry = $entriesById[$entryId] ?? null;
+            if (null === $entry) {
                 continue;
             }
 
-            $state = $this->buildState($line, $entryId);
-            $this->entityManager->persist($state);
+            $this->entityManager->persist($this->stateFactory->create($this->user, $entry, $line));
             ++$this->entryStatesCreated;
-            if ([] !== $line->labels) {
-                $labelsByEntryId[$entryId] = self::buildNamedLabels($line->labels, $state);
+            if ([] !== $line->datedLabels) {
+                $labelsByEntryId[$entryId] = $line->toNamedLabels($entry->getEffectiveDate());
             }
         }
 
@@ -317,15 +308,18 @@ final class RestoreEntryLoader
     }
 
     /**
-     * @param list<string> $names
+     * @param list<int> $entryIds
      *
-     * @return list<NamedLabelModel>
+     * @return array<int, Entry>
      */
-    private static function buildNamedLabels(array $names, EntryState $state): array
+    private function findEntriesById(array $entryIds): array
     {
-        $labeledAt = $state->marks()->findLastSavedAt() ?? $state->getEntry()->getEffectiveDate();
+        $entriesById = [];
+        foreach ($this->entries->findAllByIds($entryIds) as $entry) {
+            $entriesById[$entry->requireId()] = $entry;
+        }
 
-        return array_map(static fn (string $name): NamedLabelModel => new NamedLabelModel($name, $labeledAt), $names);
+        return $entriesById;
     }
 
     /** @param array<int, list<NamedLabelModel>> $labelsByEntryId */

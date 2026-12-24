@@ -6,11 +6,14 @@ namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\EntryState;
 use App\Entity\Label;
+use App\Service\Library\Label\Model\NamedLabelModel;
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpLabel;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\Support\BackupLineRecords;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\StateMarks;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class EntryStateLineTest extends KernelTestCase
@@ -29,11 +32,16 @@ final class EntryStateLineTest extends KernelTestCase
                 '{"kind":"entryState","feedUrl":"https://one.example/rss","guidHash":"%s","isHidden":true,'
                 . '"hiddenAt":"2026-08-04T08:00:00+00:00","isViewed":true,'
                 . '"viewedAt":"2026-08-04T08:30:00+00:00","marks":{"favoritedAt":"2026-08-05T10:00:00+00:00",'
-                . '"keptAt":null,"likedAt":null},"labels":["Read later","Work"]}',
+                . '"keptAt":null,"likedAt":null},"datedLabels":['
+                . '{"name":"Read later","labeledAt":"2026-08-05T10:00:00+00:00"},'
+                . '{"name":"Work","labeledAt":"2026-08-06T09:00:00+00:00"}]}',
                 $state->getEntry()->getGuidHash(),
             ),
             self::lines()->formatLine(
-                EntryStateLine::fromState($state, 'https://one.example/rss', ['Read later', 'Work']),
+                EntryStateLine::fromState($state, 'https://one.example/rss', [
+                    new NamedLabelModel('Read later', new \DateTimeImmutable('2026-08-05T12:00:00+02:00')),
+                    new NamedLabelModel('Work', new \DateTimeImmutable('2026-08-06T09:00:00Z')),
+                ]),
             ),
         );
     }
@@ -47,7 +55,7 @@ final class EntryStateLineTest extends KernelTestCase
             sprintf(
                 '{"kind":"entryState","feedUrl":"https://one.example/rss","guidHash":"%s","isHidden":false,'
                 . '"hiddenAt":null,"isViewed":false,"viewedAt":null,'
-                . '"marks":{"favoritedAt":null,"keptAt":"2026-08-06T09:00:00+00:00","likedAt":null},"labels":[]}',
+                . '"marks":{"favoritedAt":null,"keptAt":"2026-08-06T09:00:00+00:00","likedAt":null},"datedLabels":[]}',
                 $state->getEntry()->getGuidHash(),
             ),
             self::lines()->formatLine(EntryStateLine::fromState($state, 'https://one.example/rss', [])),
@@ -147,27 +155,67 @@ final class EntryStateLineTest extends KernelTestCase
         self::assertNull(self::lines()->requireLine(EntryStateLine::class, self::lineWith([]))->marks->likedAt);
     }
 
+    public function testALineWithDatedLabelsReadsAndWritesThemUnchanged(): void
+    {
+        $datedLabels = [['name' => '2024', 'labeledAt' => '2026-12-01T08:00:00+00:00']];
+
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith(['datedLabels' => $datedLabels]));
+        $written = json_decode(self::lines()->formatLine($line), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertEquals(
+            [new BackedUpLabel('2024', new \DateTimeImmutable('2026-12-01T08:00:00Z'))],
+            $line->datedLabels,
+        );
+        self::assertIsArray($written);
+        self::assertSame($datedLabels, $written['datedLabels']);
+        self::assertArrayNotHasKey('labels', $written);
+    }
+
     public function testLineWithoutLabelsRestores(): void
     {
         $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([]));
 
-        self::assertSame([], $line->labels);
+        self::assertSame([], $line->datedLabels);
     }
 
-    public function testALineReadsItsLabelNames(): void
+    public function testALegacyLabelListReadsWithoutDates(): void
     {
-        self::assertSame(['Work', 'Read later'], self::lines()->requireLine(EntryStateLine::class, self::lineWith([
-            'labels' => ['Work', 'Read later'],
-        ]))->labels);
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith(['labels' => ['Work', 'Read later']]));
+
+        self::assertEquals(
+            [new BackedUpLabel('Work', null), new BackedUpLabel('Read later', null)],
+            $line->datedLabels,
+        );
+    }
+
+    public function testDatedLabelsWinOverTheLegacyList(): void
+    {
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'labels' => ['Old'],
+            'datedLabels' => [['name' => 'Work', 'labeledAt' => null]],
+        ]));
+
+        self::assertEquals([new BackedUpLabel('Work', null)], $line->datedLabels);
     }
 
     public function testLabelsLeftAfterDroppingBlankOnesFormAList(): void
     {
         $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
-            'labels' => ['   ', 'Work', '', 'Read later'],
+            'datedLabels' => [
+                ['name' => '   ', 'labeledAt' => null],
+                ['name' => ' Work ', 'labeledAt' => '2026-12-01T08:00:00+00:00'],
+                ['name' => '', 'labeledAt' => null],
+                ['name' => 'Read later', 'labeledAt' => null],
+            ],
         ]));
 
-        self::assertSame(['Work', 'Read later'], $line->labels);
+        self::assertEquals(
+            [
+                new BackedUpLabel('Work', new \DateTimeImmutable('2026-12-01T08:00:00Z')),
+                new BackedUpLabel('Read later', null),
+            ],
+            $line->datedLabels,
+        );
     }
 
     public function testALabelNameOfExactlyTheMaximumLengthIsKept(): void
@@ -178,7 +226,7 @@ final class EntryStateLineTest extends KernelTestCase
             'labels' => [$name, $name . 'x'],
         ]));
 
-        self::assertSame([$name], $line->labels);
+        self::assertEquals([new BackedUpLabel($name, null)], $line->datedLabels);
     }
 
     public function testALabelNameCountsCharactersNotBytes(): void
@@ -189,7 +237,51 @@ final class EntryStateLineTest extends KernelTestCase
             'labels' => [$name, $name . 'é'],
         ]));
 
-        self::assertSame([$name], $line->labels);
+        self::assertEquals([new BackedUpLabel($name, null)], $line->datedLabels);
+    }
+
+    public function testADatedLabelKeepsItsDateWhateverTheMarks(): void
+    {
+        self::assertSame('2026-12-01', $this->labeledDayOf([
+            'datedLabels' => [['name' => 'Work', 'labeledAt' => '2026-12-01T08:00:00+00:00']],
+            'marks' => ['favoritedAt' => '2026-10-01T08:00:00+00:00', 'keptAt' => '2026-12-05T08:00:00+00:00'],
+        ]));
+    }
+
+    /** @param array<string, string|null> $marks */
+    #[DataProvider('marksAndTheDateAnUndatedLabelTakes')]
+    public function testAnUndatedLabelTakesTheLaterMarkDate(array $marks, string $expectedDay): void
+    {
+        self::assertSame($expectedDay, $this->labeledDayOf(['labels' => ['Work'], 'marks' => $marks]));
+    }
+
+    /** @return iterable<string, array{array<string, string|null>, string}> */
+    public static function marksAndTheDateAnUndatedLabelTakes(): iterable
+    {
+        $favorited = '2026-10-01T08:00:00+00:00';
+        $kept = '2026-10-05T08:00:00+00:00';
+
+        yield 'both, kept later' => [['favoritedAt' => $favorited, 'keptAt' => $kept], '2026-10-05'];
+        yield 'both, favorited later' => [['favoritedAt' => $kept, 'keptAt' => $favorited], '2026-10-05'];
+        yield 'only favorited' => [['favoritedAt' => $favorited, 'keptAt' => null], '2026-10-01'];
+        yield 'only kept' => [['favoritedAt' => null, 'keptAt' => $kept], '2026-10-05'];
+        yield 'neither' => [['favoritedAt' => null, 'keptAt' => null], '2026-09-01'];
+        yield 'only liked' => [['likedAt' => $kept], '2026-09-01'];
+    }
+
+    /** @param array<string, mixed> $extra */
+    private function labeledDayOf(array $extra): string
+    {
+        $line = self::lines()->requireLine(
+            EntryStateLine::class,
+            self::lineWith(['isFavorite' => false, ...$extra]),
+        );
+        $labels = $line->toNamedLabels(new \DateTimeImmutable('2026-09-01T00:00:00Z'));
+
+        self::assertCount(1, $labels);
+        self::assertSame('Work', $labels[0]->name);
+
+        return $labels[0]->labeledAt->format('Y-m-d');
     }
 
     /**

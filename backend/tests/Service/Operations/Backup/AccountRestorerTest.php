@@ -51,6 +51,7 @@ use App\Tests\Support\ExportedFoundation;
 use App\Tests\Support\FullyPopulatedAccount;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
@@ -68,6 +69,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class AccountRestorerTest extends DbTestCase
 {
     use MutesEntries;
+    use RecordsQueries;
     use ReloadsEntities;
 
     private const string ONE_URL = 'https://one.example/feed.xml';
@@ -1137,7 +1139,26 @@ final class AccountRestorerTest extends DbTestCase
         );
     }
 
-    public function testARestoredLabelTakesTheLaterMarkDate(): void
+    public function testALabelOnAnUnmarkedArticleComesBackWithItsDate(): void
+    {
+        $source = $this->fullyPopulatedAccount()->create('label-unmarked-source@example.com');
+        $this->replaceMarksOf($source, EntryMarks::none());
+        $label = new Label($source, '2024');
+        $this->entityManager->persist($label);
+        $this->entityManager->persist(new EntryLabel(
+            $label,
+            $this->fixtureRowsOf($source)['entry'],
+            new \DateTimeImmutable('2026-12-01 08:00:00'),
+        ));
+        $this->entityManager->flush();
+
+        self::assertSame(
+            ['2024' => '2026-12-01 08:00:00', 'Work' => '2026-12-24 10:00:00'],
+            $this->restoreAndReadLabelDates($source, $this->entryPartsOf($source)),
+        );
+    }
+
+    public function testAnUndatedLabelTakesTheLaterMarkDate(): void
     {
         $source = $this->fullyPopulatedAccount()->create('label-mark-date-source@example.com');
         $this->replaceMarksOf($source, new EntryMarks(
@@ -1146,15 +1167,35 @@ final class AccountRestorerTest extends DbTestCase
             null,
         ));
 
-        self::assertSame('2026-10-05 08:00:00', $this->restoreAndReadLabeledAt($source));
+        self::assertSame(
+            ['Work' => '2026-10-05 08:00:00'],
+            $this->restoreAndReadLabelDates($source, $this->entryPartsWithUndatedLabels($source)),
+        );
     }
 
-    public function testARestoredLabelOnAnUnmarkedArticleTakesTheArticlesDate(): void
+    public function testAnUndatedLabelOnAnUnmarkedArticleTakesTheArticlesDate(): void
     {
         $source = $this->fullyPopulatedAccount()->create('label-article-date-source@example.com');
         $this->replaceMarksOf($source, EntryMarks::none());
 
-        self::assertSame('2026-08-03 10:00:00', $this->restoreAndReadLabeledAt($source));
+        self::assertSame(
+            ['Work' => '2026-08-03 10:00:00'],
+            $this->restoreAndReadLabelDates($source, $this->entryPartsWithUndatedLabels($source)),
+        );
+    }
+
+    public function testRestoringStatesLoadsNoArticleOnItsOwn(): void
+    {
+        $user = $this->seededUser('batched-states@example.com');
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->startRecordingQueries();
+        $this->restoreFrom($user, $foundation, $entryParts);
+
+        self::assertSame([], $this->recordedQueriesMatching('/ FROM entry \w+ WHERE \w+\.id = \?/'));
+        self::assertSame(2, $this->scalarInt('SELECT COUNT(*) FROM entry_state'));
     }
 
     private function replaceMarksOf(User $account, EntryMarks $marks): void
@@ -1163,17 +1204,49 @@ final class AccountRestorerTest extends DbTestCase
         $this->entityManager->flush();
     }
 
-    private function restoreAndReadLabeledAt(User $source): mixed
+    /** @return list<string> the entry parts as a version without label dates wrote them */
+    private function entryPartsWithUndatedLabels(User $source): array
+    {
+        return $this->entryPartsWithStatesEdited($source, static function (array $line): array {
+            $datedLabels = $line['datedLabels'];
+            unset($line['datedLabels']);
+            self::assertIsArray($datedLabels);
+
+            return [...$line, 'labels' => array_column($datedLabels, 'name')];
+        });
+    }
+
+    /**
+     * @param callable(array<string, mixed>): array<string, mixed> $edit
+     *
+     * @return list<string>
+     */
+    private function entryPartsWithStatesEdited(User $source, callable $edit): array
+    {
+        return array_map(
+            fn (string $part): string => $this->withLinesEdited(
+                $part,
+                static fn (array $line): array => 'entryState' === ($line['kind'] ?? null) ? $edit($line) : $line,
+            ),
+            $this->entryPartsOf($source),
+        );
+    }
+
+    /**
+     * @param list<string> $entryParts
+     *
+     * @return array<mixed> the restored labels' dates by label name
+     */
+    private function restoreAndReadLabelDates(User $source, array $entryParts): array
     {
         $foundation = $this->backupOf($source);
-        $entryParts = $this->entryPartsOf($source);
         $target = $this->userFactory->create('label-date-target@example.com');
         $this->deleteEveryFeed();
         $this->restoreFrom($target, $foundation, $entryParts);
 
-        return $this->entityManager->getConnection()->fetchOne(
-            'SELECT entry_label.labeled_at FROM entry_label JOIN label ON label.id = entry_label.label_id'
-            . ' WHERE label.user_id = ?',
+        return $this->entityManager->getConnection()->fetchAllKeyValue(
+            'SELECT label.name, entry_label.labeled_at FROM entry_label JOIN label ON label.id = entry_label.label_id'
+            . ' WHERE label.user_id = ? ORDER BY label.name',
             [$target->requireId()],
         );
     }
@@ -1182,14 +1255,11 @@ final class AccountRestorerTest extends DbTestCase
     {
         $source = $this->fullyPopulatedAccount()->create('unlabeled-source@example.com');
         $foundation = $this->backupOf($source);
-        $entryParts = array_map(
-            static fn (string $part): string => (string) gzencode((string) preg_replace(
-                '/,"labels":\\[[^]]*]/',
-                '',
-                (string) gzdecode($part),
-            )),
-            $this->entryPartsOf($source),
-        );
+        $entryParts = $this->entryPartsWithStatesEdited($source, static function (array $line): array {
+            unset($line['datedLabels']);
+
+            return $line;
+        });
         $target = $this->userFactory->create('unlabeled-target@example.com');
         $this->deleteEveryFeed();
 

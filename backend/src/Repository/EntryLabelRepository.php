@@ -7,7 +7,9 @@ namespace App\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Label;
+use App\Service\Library\Label\Model\NamedLabelModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -47,7 +49,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
         }
 
         /** @var list<array{entryId: int, id: int, name: string, color: ?string, icon: ?string}> $rows */
-        $rows = $this->getEntityManager()->createQueryBuilder()
+        $rows = $this->buildOwnLabelsQuery($userId, $entryIds)
             ->select(
                 'entry.id AS entryId',
                 'label.id AS id',
@@ -55,13 +57,6 @@ final class EntryLabelRepository extends ServiceEntityRepository
                 'label.color AS color',
                 'label.icon AS icon',
             )
-            ->from(EntryLabel::class, 'entryLabel')
-            ->join('entryLabel.label', 'label')
-            ->join('entryLabel.entry', 'entry')
-            ->where('entryLabel.entry IN (:entryIds)')
-            ->andWhere('label.user = :user')
-            ->setParameter('entryIds', $entryIds)
-            ->setParameter('user', $userId)
             ->orderBy('label.position')
             ->addOrderBy('label.id')
             ->getQuery()
@@ -75,6 +70,33 @@ final class EntryLabelRepository extends ServiceEntityRepository
                 'color' => $row['color'],
                 'icon' => $row['icon'],
             ];
+        }
+
+        return $byEntry;
+    }
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return array<int, list<NamedLabelModel>> the user's own labels per entry, in the user's label order
+     */
+    public function findDatedLabelsByEntryIds(int $userId, array $entryIds): array
+    {
+        if ($entryIds === []) {
+            return [];
+        }
+
+        /** @var list<array{entryId: int, name: string, labeledAt: \DateTimeImmutable}> $rows */
+        $rows = $this->buildOwnLabelsQuery($userId, $entryIds)
+            ->select('entry.id AS entryId', 'label.name AS name', 'entryLabel.labeledAt AS labeledAt')
+            ->orderBy('label.position')
+            ->addOrderBy('label.id')
+            ->getQuery()
+            ->getArrayResult();
+
+        $byEntry = [];
+        foreach ($rows as $row) {
+            $byEntry[$row['entryId']][] = new NamedLabelModel($row['name'], $row['labeledAt']);
         }
 
         return $byEntry;
@@ -171,19 +193,25 @@ final class EntryLabelRepository extends ServiceEntityRepository
     private function findDatedLabelsOldestFirst(int $userId, array $entryIds): array
     {
         /** @var list<array{entryId: int, labelId: int, labeledAt: \DateTimeImmutable}> $rows */
-        $rows = $this->getEntityManager()->createQueryBuilder()
+        $rows = $this->buildOwnLabelsQuery($userId, $entryIds)
             ->select('entry.id AS entryId', 'label.id AS labelId', 'entryLabel.labeledAt AS labeledAt')
+            ->orderBy('entryLabel.labeledAt')
+            ->getQuery()
+            ->getArrayResult();
+
+        return $rows;
+    }
+
+    /** @param list<int> $entryIds */
+    private function buildOwnLabelsQuery(int $userId, array $entryIds): QueryBuilder
+    {
+        return $this->getEntityManager()->createQueryBuilder()
             ->from(EntryLabel::class, 'entryLabel')
             ->join('entryLabel.label', 'label')
             ->join('entryLabel.entry', 'entry')
             ->where('entryLabel.entry IN (:entryIds)')
             ->andWhere('label.user = :user')
             ->setParameter('entryIds', $entryIds)
-            ->setParameter('user', $userId)
-            ->orderBy('entryLabel.labeledAt')
-            ->getQuery()
-            ->getArrayResult();
-
-        return $rows;
+            ->setParameter('user', $userId);
     }
 }
