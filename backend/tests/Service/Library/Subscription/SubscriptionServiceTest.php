@@ -19,7 +19,7 @@ use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
-use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\SavedPosts\SavedPostRescue;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Library\Subscription\Exception\NotAFeedException;
@@ -117,7 +117,7 @@ final class SubscriptionServiceTest extends DbTestCase
                 $clock,
                 new SubscriptionLimitResolver(),
                 new FeedFactory(),
-                $this->mutedTermBackfill(),
+                $this->ruleBackfill(),
             ),
             new ScrapeFallbackPolicy($readingSettings),
             new FirstFetchRecorder(
@@ -138,10 +138,10 @@ final class SubscriptionServiceTest extends DbTestCase
         );
     }
 
-    private function mutedTermBackfill(): MutedTermBackfill
+    private function ruleBackfill(): RuleBackfill
     {
-        $backfill = self::getContainer()->get(MutedTermBackfill::class);
-        self::assertInstanceOf(MutedTermBackfill::class, $backfill);
+        $backfill = self::getContainer()->get(RuleBackfill::class);
+        self::assertInstanceOf(RuleBackfill::class, $backfill);
 
         return $backfill;
     }

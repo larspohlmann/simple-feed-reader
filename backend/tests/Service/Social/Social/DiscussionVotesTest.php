@@ -12,7 +12,7 @@ use App\Entity\SocialAccount;
 use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialFeedKind;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
@@ -95,7 +95,7 @@ final class DiscussionVotesTest extends DbTestCase
         $this->lemmyAccount();
         $entry = $this->lemmyPost();
         $copy = $this->persistCopy($this->feed('https://example.com/lemmy.xml'));
-        $this->muteEntry($this->owner, $copy, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->owner, $copy, $this->persistRule($this->owner, RuleConditionKind::Words, 'x'));
 
         $votes->vote($this->owner, $this->rowOf($entry), VoteScore::Up);
 
@@ -108,7 +108,7 @@ final class DiscussionVotesTest extends DbTestCase
         $account = $this->lemmyAccount();
         $entry = $this->lemmyPost();
         $this->storeVote($account, VoteScore::Up);
-        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->owner, $entry, $this->persistRule($this->owner, RuleConditionKind::Words, 'x'));
 
         $votes->vote($this->owner, $this->rowOf($entry), VoteScore::None);
 
@@ -122,7 +122,7 @@ final class DiscussionVotesTest extends DbTestCase
         $account = $this->lemmyAccount();
         $entry = $this->lemmyPost();
         $this->storeVote($account, VoteScore::Up);
-        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->owner, $entry, $this->persistRule($this->owner, RuleConditionKind::Words, 'x'));
 
         $votes->syncFromNetwork($this->owner, $entry);
 
@@ -136,7 +136,7 @@ final class DiscussionVotesTest extends DbTestCase
         $account = $this->lemmyAccount();
         $entry = $this->lemmyPost();
         $this->storeVote($account, VoteScore::Down);
-        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->owner, $entry, $this->persistRule($this->owner, RuleConditionKind::Words, 'x'));
 
         $votes->syncFromNetwork($this->owner, $entry);
 

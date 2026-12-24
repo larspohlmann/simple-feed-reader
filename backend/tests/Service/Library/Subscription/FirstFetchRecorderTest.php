@@ -11,7 +11,7 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\ShareEnrichment;
 use App\Entity\Subscription;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\ShareEnrichmentKind;
 use App\Repository\EntryStateRepository;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
@@ -221,7 +221,7 @@ final class FirstFetchRecorderTest extends DbTestCase
         $feed = $this->feed();
         $subscriber = $this->user('first-fetch-muter@example.com');
         $this->entityManager->persist(new Subscription($subscriber, $feed, new \DateTimeImmutable('2026-05-31')));
-        $this->persistMutedTerm($subscriber, MutedTermKind::Words, '(g+)');
+        $this->persistRule($subscriber, RuleConditionKind::Words, '(g+)');
         $muted = $this->parsedEntry('muted', new \DateTimeImmutable('2026-05-30 00:00:00'))
             ->withPostText(Headline::fromFeed('(g+) x'), null, '<p>Body.</p>');
         $discovered = $this->discovered($feed, [

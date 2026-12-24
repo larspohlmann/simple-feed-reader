@@ -7,14 +7,14 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\EntryView;
 use App\Enum\FeedGroup;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\VoteScore;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
@@ -44,7 +44,7 @@ final class MutedEntryListReadsTest extends DbTestCase
 
     private Subscription $subscription;
 
-    private MutedTerm $term;
+    private Rule $rule;
 
     private Entry $muted;
 
@@ -64,7 +64,7 @@ final class MutedEntryListReadsTest extends DbTestCase
         $this->entityManager->persist($this->other);
         $this->feed = $this->persistFeed('https://muted-lists.example/feed.xml');
         $this->subscription = $this->subscribe($this->user, $this->feed);
-        $this->term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'election');
+        $this->rule = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
 
         $this->muted = $this->persistMutedEntry('Election A');
         $this->starred = $this->persistMutedEntry('Election B');
@@ -178,7 +178,7 @@ final class MutedEntryListReadsTest extends DbTestCase
         $shareFeed = $this->persistFeed('https://muted-lists-shares.example/feed.xml');
         $this->subscribe($this->user, $shareFeed);
         $mutedCopy = $this->persistCopy($this->feed, 'Election copy');
-        $this->muteEntry($this->user, $mutedCopy, $this->term);
+        $this->muteEntry($this->user, $mutedCopy, $this->rule);
         $share = $this->persistCopy($shareFeed, 'A share');
 
         $listed = $this->listedIds(new EntryQuery($this->user->requireId()));
@@ -190,8 +190,8 @@ final class MutedEntryListReadsTest extends DbTestCase
     public function testAnotherUsersMuteDoesNotHideMyEntry(): void
     {
         $this->subscribe($this->other, $this->feed);
-        $othersTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'election');
-        $this->muteEntry($this->other, $this->plain, $othersTerm);
+        $othersRule = $this->persistRule($this->other, RuleConditionKind::Words, 'election');
+        $this->muteEntry($this->other, $this->plain, $othersRule);
 
         self::assertContains($this->plain->requireId(), $this->listedIds(new EntryQuery($this->user->requireId())));
     }
@@ -249,7 +249,7 @@ final class MutedEntryListReadsTest extends DbTestCase
     private function persistMutedEntry(string $title): Entry
     {
         $entry = $this->persistEntry($this->feed, $title);
-        $this->muteEntry($this->user, $entry, $this->term);
+        $this->muteEntry($this->user, $entry, $this->rule);
 
         return $entry;
     }

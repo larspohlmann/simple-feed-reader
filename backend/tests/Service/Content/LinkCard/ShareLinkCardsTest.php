@@ -13,7 +13,7 @@ use App\Entity\MutedEntry;
 use App\Entity\QuotedPostContent;
 use App\Entity\ShareEnrichment;
 use App\Entity\Subscription;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\ShareKind;
 use App\Repository\ShareEnrichmentRepository;
@@ -101,13 +101,13 @@ final class ShareLinkCardsTest extends DbTestCase
     {
         $alice = $this->user('alice@example.com');
         $this->entityManager->persist(new Subscription($alice, $this->feed, new \DateTimeImmutable('2026-11-01')));
-        $term = $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
         $post = $this->queuedPost(
             1,
             '<p>RE: <a href="https://q.example/@a/1">https://q.example/@a/1</a></p><p>Reposting for the crew</p>',
         );
         $post->recordText($post->getText()->withSummary('(g+) RE: https://q.example/@a/1'));
-        $this->muteEntry($alice, $post, $term);
+        $this->muteEntry($alice, $post, $rule);
 
         $this->shareLinkCards->complete($this->claimable(), self::fiveFetches());
 

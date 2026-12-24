@@ -8,7 +8,7 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\MutedEntry;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\EntryStateRepository;
 use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Library\Search\Index\Model\IndexedEntryModel;
@@ -52,7 +52,7 @@ final class ArrivedEntriesTest extends DbTestCase
 
     public function testSettleIndexesInheritsAndMutes(): void
     {
-        $this->persistMutedTerm($this->reader, MutedTermKind::Words, '(g+)');
+        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
         $muted = $this->persistEntry($this->copies->all->getFeed(), '(g+) Neues');
 
         $settled = $this->arrived->settle([$this->copies->allCopy, $muted]);
@@ -68,7 +68,7 @@ final class ArrivedEntriesTest extends DbTestCase
 
     public function testAnEntryIsMutedBeforeTheIndexSeesIt(): void
     {
-        $this->persistMutedTerm($this->reader, MutedTermKind::Words, '(g+)');
+        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
         $muted = $this->persistEntry($this->copies->all->getFeed(), '(g+) Neues');
         $connection = $this->entityManager->getConnection();
         $indexWriter = new class ($connection) implements SearchIndexWriterInterface {
@@ -113,7 +113,7 @@ final class ArrivedEntriesTest extends DbTestCase
 
     public function testSettleCountsMutedEntriesAsNotUnread(): void
     {
-        $this->persistMutedTerm($this->reader, MutedTermKind::Words, '(g+)');
+        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
 
         $feed = $this->copies->all->getFeed();
 
@@ -123,9 +123,19 @@ final class ArrivedEntriesTest extends DbTestCase
         );
     }
 
+    public function testAPostHiddenByTwoRulesCountsOnceAsNotUnread(): void
+    {
+        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
+        $this->persistRule($this->reader, RuleConditionKind::Words, 'tablet');
+        $hidden = $this->persistEntry($this->copies->all->getFeed(), '(g+) tablet');
+
+        self::assertSame(1, $this->arrived->settle([$hidden]));
+        self::assertSame([$hidden->requireId()], $this->findMutedEntryIds());
+    }
+
     public function testAMutedCopyStillInheritsTheReadAndCountsOnce(): void
     {
-        $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'post title');
+        $this->persistRule($this->reader, RuleConditionKind::Words, 'post title');
 
         self::assertSame(1, $this->arrived->settle([$this->copies->allCopy]));
         self::assertTrue($this->isReadByReader($this->copies->allCopy));

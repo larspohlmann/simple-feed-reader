@@ -11,7 +11,7 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
@@ -167,7 +167,7 @@ final class EntryStateUpdaterTest extends DbTestCase
     public function testKeepingAMutedEntryRecordsReaderWide(): void
     {
         [$user, $target] = $this->seedGroup();
-        $this->muteEntry($user, $target, $this->persistMutedTerm($user, MutedTermKind::Words, 'shared'));
+        $this->muteEntry($user, $target, $this->persistRule($user, RuleConditionKind::Words, 'shared'));
 
         $this->applyChange($user, $target, $this->change(isKept: true));
 

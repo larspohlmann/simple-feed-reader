@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Worker;
 
 use App\Service\Operations\Worker\AdvanceRecommendationRuns;
-use App\Service\Operations\Worker\BackfillMutedTerms;
+use App\Service\Operations\Worker\BackfillRules;
 use App\Service\Operations\Worker\CleanUpEntries;
 use App\Service\Operations\Worker\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\CompleteQueuedTranscripts;
@@ -53,7 +53,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
 
         self::assertEquals([
             AdvanceRecommendationRuns::class => 'every 10 seconds',
-            BackfillMutedTerms::class => 'every 1 minute',
+            BackfillRules::class => 'every 1 minute',
             CleanUpEntries::class => 'every 5 minutes',
             CompleteQueuedLinkCards::class => 'every 1 minute',
             CompleteQueuedTranscripts::class => 'every 1 minute',

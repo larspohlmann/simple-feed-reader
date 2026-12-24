@@ -12,17 +12,17 @@ use PHPUnit\Framework\TestCase;
 final class MutedListParametersTest extends TestCase
 {
     #[DoesNotPerformAssertions]
-    public function testATermMayNarrowTheMutedList(): void
+    public function testARuleMayNarrowTheMutedList(): void
     {
-        (new MutedListParameters(muted: true, mutedTerm: 4))->ensureTermNarrowsMutedList();
-        (new MutedListParameters(muted: true))->ensureTermNarrowsMutedList();
-        (new MutedListParameters())->ensureTermNarrowsMutedList();
+        (new MutedListParameters(muted: true, mutedTerm: 4))->ensureRuleNarrowsMutedList();
+        (new MutedListParameters(muted: true))->ensureRuleNarrowsMutedList();
+        (new MutedListParameters())->ensureRuleNarrowsMutedList();
     }
 
-    public function testATermWithoutTheMutedListIsRefused(): void
+    public function testARuleWithoutTheMutedListIsRefused(): void
     {
         $this->expectException(ValidationException::class);
 
-        (new MutedListParameters(mutedTerm: 4))->ensureTermNarrowsMutedList();
+        (new MutedListParameters(mutedTerm: 4))->ensureRuleNarrowsMutedList();
     }
 }

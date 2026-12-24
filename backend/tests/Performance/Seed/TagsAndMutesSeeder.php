@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Seed;
 
-/** The main user's three-level tag tree over ~1 100 subscription tags, ten muted terms and ~550 muted entries. */
+/** The main user's three-level tag tree over ~1 100 subscription tags, ten rules and ~550 muted entries. */
 final readonly class TagsAndMutesSeeder implements AreaSeederInterface
 {
     /** tag name => parent name; parents come first */
@@ -100,7 +100,7 @@ final readonly class TagsAndMutesSeeder implements AreaSeederInterface
                 $context->mainUserId(),
             ];
         }
-        $context->inserter->insertRows('muted_term', [
+        $context->inserter->insertRows('rule', [
             'id', 'kind', 'term', 'normalized_term', 'created_at', 'matched_up_to_entry_id',
             'backfill_ceiling_entry_id', 'user_id',
         ], $termRows);
@@ -115,6 +115,6 @@ final readonly class TagsAndMutesSeeder implements AreaSeederInterface
                 $random->pickInt(1, \count($termRows)),
             ];
         }
-        $context->inserter->insertRows('muted_entry', ['muted_at', 'user_id', 'entry_id', 'muted_term_id'], $entryRows);
+        $context->inserter->insertRows('muted_entry', ['muted_at', 'user_id', 'entry_id', 'rule_id'], $entryRows);
     }
 }

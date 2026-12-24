@@ -50,9 +50,9 @@ final readonly class EntryScopePredicates
     {
         if ($query->mutedOnly) {
             $qb->andWhere(MutedEntryDql::buildMutedOnly($aliases->entry));
-            if ($query->mutedTermId !== null) {
-                $qb->andWhere(MutedEntryDql::buildMutedByTerm($aliases->entry))
-                    ->setParameter('mutedTermId', $query->mutedTermId);
+            if ($query->mutedRuleId !== null) {
+                $qb->andWhere(MutedEntryDql::buildMutedByRule($aliases->entry))
+                    ->setParameter('mutedRuleId', $query->mutedRuleId);
             }
 
             return;

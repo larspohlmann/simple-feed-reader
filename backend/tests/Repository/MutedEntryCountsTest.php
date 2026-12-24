@@ -7,10 +7,10 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\MutedEntry;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\MutedEntryRepository;
 use App\Repository\SubscriptionEntryCountRepository;
 use App\Repository\UnreadCountRepository;
@@ -28,7 +28,7 @@ final class MutedEntryCountsTest extends DbTestCase
 
     private Subscription $subscription;
 
-    private MutedTerm $term;
+    private Rule $rule;
 
     /** @var list<Entry> ten entries: 0-1 muted and unread, 2 muted, starred and read, 3-4 unread, 5-9 read */
     private array $entries = [];
@@ -42,7 +42,7 @@ final class MutedEntryCountsTest extends DbTestCase
         $feed = $this->persistFeed('https://muted-counts.example/feed.xml');
         $this->subscription = new Subscription($this->user, $feed, new \DateTimeImmutable(self::AT));
         $this->entityManager->persist($this->subscription);
-        $this->term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'election');
+        $this->rule = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
         for ($index = 0; $index < 10; ++$index) {
             $this->entries[] = $this->persistEntry($feed, 'Entry ' . $index);
         }
@@ -50,7 +50,7 @@ final class MutedEntryCountsTest extends DbTestCase
         $this->hideAsRead($this->entries[2]);
         $this->markStarred($this->entries[2]);
         foreach ([0, 1, 2] as $index) {
-            $this->muteEntry($this->user, $this->entries[$index], $this->term);
+            $this->muteEntry($this->user, $this->entries[$index], $this->rule);
         }
     }
 
@@ -75,20 +75,20 @@ final class MutedEntryCountsTest extends DbTestCase
         self::assertSame([$this->subscription->requireId() => 8], $totals);
     }
 
-    public function testEachTermCountsOnlyWhatItHides(): void
+    public function testEachRuleCountsOnlyWhatItHides(): void
     {
         self::assertSame(
-            [$this->term->requireId() => 2],
-            $this->mutedEntries()->countHiddenByTermForUser($this->user->requireId()),
+            [$this->rule->requireId() => 2],
+            $this->mutedEntries()->countHiddenByRuleForUser($this->user->requireId()),
         );
     }
 
-    public function testATermCountsNothingForAFeedTheUserDoesNotFollow(): void
+    public function testARuleCountsNothingForAFeedTheUserDoesNotFollow(): void
     {
         $this->entityManager->remove($this->subscription);
         $this->entityManager->flush();
 
-        self::assertSame([], $this->mutedEntries()->countHiddenByTermForUser($this->user->requireId()));
+        self::assertSame([], $this->mutedEntries()->countHiddenByRuleForUser($this->user->requireId()));
     }
 
     private function hideAsRead(Entry ...$entries): void

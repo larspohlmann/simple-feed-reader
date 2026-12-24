@@ -15,12 +15,12 @@ use App\Service\Operations\Maintenance\MaintenanceSweep\LinkCardsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\LinkResolutionsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\ListPagesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MaintenanceSweepInterface;
-use App\Service\Operations\Maintenance\MaintenanceSweep\MutedTermsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\NotificationPollTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\PlannerStatisticsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\PrivateFeedSyncTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\ProfileImagesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\RecommendationsTickSweep;
+use App\Service\Operations\Maintenance\MaintenanceSweep\RulesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SocialCachesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\StoryAiTickSweep;
@@ -49,7 +49,7 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
             'profileImages' => ProfileImagesTickSweep::class,
             'hiddenProfiles' => HiddenProfilesTickSweep::class,
             'savedSearchMemberships' => SavedSearchMembershipsTickSweep::class,
-            'mutedTerms' => MutedTermsTickSweep::class,
+            'mutedTerms' => RulesTickSweep::class,
             'yourStream' => YourStreamTickSweep::class,
             'privateFeedSync' => PrivateFeedSyncTickSweep::class,
             'notificationPoll' => NotificationPollTickSweep::class,

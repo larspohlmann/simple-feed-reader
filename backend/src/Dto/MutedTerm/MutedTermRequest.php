@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Dto\MutedTerm;
 
-use App\Entity\MutedTerm;
-use App\Enum\MutedTermKind;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
-use App\Service\Library\Mute\Model\MutedTermFeedsModel;
+use App\Entity\Rule;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
+use App\Service\Library\Rule\Model\RuleFeedsModel;
 use App\Service\Library\Subscription\SubscriptionService;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -18,7 +20,7 @@ final readonly class MutedTermRequest
         #[Assert\Choice(callback: 'kinds')]
         public string $kind = '',
         #[Assert\NotBlank(normalizer: 'trim')]
-        #[Assert\Length(max: MutedTerm::TERM_MAX_LENGTH, normalizer: 'trim')]
+        #[Assert\Length(max: Rule::TERM_MAX_LENGTH, normalizer: 'trim')]
         public string $term = '',
         public bool $allFeeds = true,
         #[Assert\Count(max: SubscriptionService::MAX_BULK_REQUEST_IDS)]
@@ -30,16 +32,19 @@ final readonly class MutedTermRequest
     /** @return list<string> */
     public static function kinds(): array
     {
-        return array_map(static fn (MutedTermKind $kind): string => $kind->value, MutedTermKind::cases());
+        return array_map(static fn (RuleConditionKind $kind): string => $kind->value, RuleConditionKind::cases());
     }
 
-    public function toDefinition(): MutedTermDefinitionModel
+    public function toDefinition(): RuleDefinitionModel
     {
-        return new MutedTermDefinitionModel(MutedTermKind::from($this->kind), $this->term);
+        return new RuleDefinitionModel(
+            new RuleConditionModel(RuleConditionKind::from($this->kind), $this->term),
+            RuleAction::Mute,
+        );
     }
 
-    public function toFeeds(): MutedTermFeedsModel
+    public function toFeeds(): RuleFeedsModel
     {
-        return new MutedTermFeedsModel($this->allFeeds, $this->subscriptionIds);
+        return new RuleFeedsModel($this->allFeeds, $this->subscriptionIds);
     }
 }

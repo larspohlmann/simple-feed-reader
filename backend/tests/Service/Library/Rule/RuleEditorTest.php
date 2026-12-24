@@ -1,0 +1,779 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Library\Rule;
+
+use App\Entity\Entry;
+use App\Entity\Feed;
+use App\Entity\MutedEntry;
+use App\Entity\Rule;
+use App\Entity\Subscription;
+use App\Entity\User;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
+use App\Repository\MutedEntryRepository;
+use App\Repository\RuleCandidateRepository;
+use App\Repository\RuleRepository;
+use App\Repository\SubscriptionRepository;
+use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Library\Rule\Exception\InvalidRuleException;
+use App\Service\Library\Rule\Exception\RuleLimitReachedException;
+use App\Service\Library\Rule\Exception\RuleNotAHandleException;
+use App\Service\Library\Rule\Exception\RuleTakenException;
+use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
+use App\Service\Library\Rule\Factory\RuleFactory;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
+use App\Service\Library\Rule\Model\RuleFeedsModel;
+use App\Service\Library\Rule\RuleEditor;
+use App\Service\Library\Rule\RuleLock;
+use App\Service\Library\Rule\RuleMatcher;
+use App\Tests\DbTestCase;
+use App\Tests\Support\ArrivedEntriesWiring;
+use App\Tests\Support\MutesEntries;
+use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\RuleLockProbe;
+use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\SimulatedFailure;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Event\PrePersistEventArgs;
+use Doctrine\ORM\Events;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
+
+final class RuleEditorTest extends DbTestCase
+{
+    use MutesEntries;
+    use SeedsUsers;
+
+    private RuleEditor $editor;
+    private RuleMatcher $matcher;
+    private MutedEntryRepository $mutedEntries;
+    private User $user;
+    private Feed $feed;
+    private Feed $otherFeed;
+    private Subscription $subscription;
+    private Subscription $otherSubscription;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $clock = new MockClock('2026-11-29 12:00:00');
+        $this->matcher = ArrivedEntriesWiring::buildMatcher($this->entityManager, $clock);
+        $rules = $this->entityManager->getRepository(Rule::class);
+        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
+        self::assertInstanceOf(RuleRepository::class, $rules);
+        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
+        $subscriptions = $this->entityManager->getRepository(Subscription::class);
+        self::assertInstanceOf(SubscriptionRepository::class, $subscriptions);
+        $this->mutedEntries = $mutedEntries;
+        $this->editor = new RuleEditor(
+            $rules,
+            new RuleCandidateRepository($this->entityManager),
+            $subscriptions,
+            new RuleFactory(new NaiveUtcClock($clock)),
+            $this->matcher,
+            ArrivedEntriesWiring::buildRuleActions($this->entityManager, $clock),
+            new RuleLock($this->locks()),
+            $this->entityManager,
+        );
+        $this->user = $this->user('muter@example.com');
+        $this->feed = $this->persistFeed('https://example.com/feed.xml');
+        $this->otherFeed = $this->persistFeed('https://example.com/other.xml');
+        $this->subscription = $this->subscribe($this->user, $this->feed);
+        $this->otherSubscription = $this->subscribe($this->user, $this->otherFeed);
+    }
+
+    public function testAddStoresTheNormalizedTermAndAWaitingBackfill(): void
+    {
+        $this->persistEntry($this->feed, 'Older');
+        $newest = $this->persistEntry($this->feed, 'Newest');
+
+        $rule = $this->addOnAllFeeds(RuleConditionKind::Words, '  FC   Bayern ');
+
+        self::assertNotNull($rule->getId());
+        self::assertSame('FC   Bayern', $rule->getTerm());
+        self::assertSame('fc bayern', $rule->getNormalizedTerm());
+        self::assertTrue($rule->isBackfilling());
+        self::assertSame($newest->requireId(), $rule->getBackfillCeilingEntryId());
+        self::assertSame(0, $rule->getMatchedUpToEntryId());
+    }
+
+    public function testAddStoresTheAction(): void
+    {
+        $rule = $this->reload($this->addOnAllFeeds(RuleConditionKind::Words, 'Bayern'));
+
+        self::assertSame(RuleAction::Mute, $rule->getAction());
+    }
+
+    public function testAddReadsTheCeilingOnceTheRuleIsStored(): void
+    {
+        $this->persistEntry($this->feed, 'Newest');
+        $recorder = $this->queryRecorder();
+
+        $this->addOnAllFeeds(RuleConditionKind::Words, 'Bayern');
+
+        $statements = $recorder->queries();
+        $stored = array_key_first(array_filter($statements, static fn (string $sql): bool => str_starts_with(
+            $sql,
+            'INSERT INTO rule',
+        )));
+        $ceiling = array_key_first(array_filter($statements, static fn (string $sql): bool => str_contains(
+            $sql,
+            'MAX(e0_.id)',
+        )));
+        self::assertNotNull($stored);
+        self::assertNotNull($ceiling);
+        self::assertGreaterThan($stored, $ceiling);
+    }
+
+    public function testAddRefusesADuplicateWhateverItsCase(): void
+    {
+        $this->addOnAllFeeds(RuleConditionKind::Words, 'Bayern');
+
+        $this->expectException(RuleTakenException::class);
+
+        $this->addOnAllFeeds(RuleConditionKind::Words, 'bayern');
+    }
+
+    public function testARacingDuplicateThatReachesTheUniqueKeyIsTaken(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $userId = $this->user->requireId();
+        $this->entityManager->getEventManager()->addEventListener(
+            Events::prePersist,
+            new class ($connection, $userId) {
+                public function __construct(
+                    private readonly Connection $connection,
+                    private readonly int $userId,
+                ) {
+                }
+
+                public function prePersist(PrePersistEventArgs $event): void
+                {
+                    if (!$event->getObject() instanceof Rule) {
+                        return;
+                    }
+                    $this->connection->executeStatement(
+                        'INSERT INTO rule (user_id, kind, term, normalized_term, created_at,'
+                        . ' matched_up_to_entry_id, backfill_ceiling_entry_id)'
+                        . " VALUES (:user, 'words', 'Racer', 'racer', '2026-11-29 12:00:00', 0, 0)",
+                        ['user' => $this->userId],
+                    );
+                }
+            },
+        );
+
+        $this->expectException(RuleTakenException::class);
+
+        $this->addOnAllFeeds(RuleConditionKind::Words, 'Racer');
+    }
+
+    public function testTheSameTextIsNoDuplicateUnderTheOtherKind(): void
+    {
+        $this->addOnAllFeeds(RuleConditionKind::Words, 'troll');
+
+        $rule = $this->addOnAllFeeds(RuleConditionKind::Account, 'troll');
+
+        self::assertSame(RuleConditionKind::Account, $rule->getKind());
+    }
+
+    public function testAddRefusesTheHundredAndFirstRule(): void
+    {
+        for ($index = 1; $index < RuleEditor::RULES_PER_USER; $index++) {
+            $this->persistRule($this->user, RuleConditionKind::Words, 'term ' . $index);
+        }
+        $this->addOnAllFeeds(RuleConditionKind::Words, 'the hundredth');
+
+        $this->expectException(RuleLimitReachedException::class);
+
+        $this->addOnAllFeeds(RuleConditionKind::Words, 'one too many');
+    }
+
+    public function testAddRefusesAnAccountRuleThatIsNoHandle(): void
+    {
+        $this->expectException(RuleNotAHandleException::class);
+
+        $this->addOnAllFeeds(RuleConditionKind::Account, 'did:plc:x');
+    }
+
+    public function testAddRefusesABlankTerm(): void
+    {
+        $this->expectException(InvalidRuleException::class);
+
+        $this->addOnAllFeeds(RuleConditionKind::Words, '   ');
+    }
+
+    public function testAddAcceptsATermAtTheLengthLimit(): void
+    {
+        $text = str_repeat('ü', Rule::TERM_MAX_LENGTH);
+
+        $rule = $this->addOnAllFeeds(RuleConditionKind::Words, $text);
+
+        self::assertSame($text, $rule->getTerm());
+    }
+
+    public function testAddRefusesATermOverTheLengthLimit(): void
+    {
+        $this->expectException(InvalidRuleException::class);
+
+        $this->addOnAllFeeds(RuleConditionKind::Words, str_repeat('ü', Rule::TERM_MAX_LENGTH + 1));
+    }
+
+    public function testRemovingOneOfTwoMatchingRulesKeepsTheEntryMutedByTheOther(): void
+    {
+        $first = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+
+        $this->editor->remove($first);
+
+        $reasons = $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]);
+        self::assertSame(
+            ['tablet'],
+            array_map(static fn (RuleConditionModel $reason): string => $reason->term, array_values($reasons)),
+        );
+    }
+
+    public function testRemovingTheLastRuleReadsNoEntryToMatchAgain(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, '(g+) tablet')]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->remove($rule);
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
+    }
+
+    public function testRemovingTheOnlyRuleUnmutes(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $ruleId = $rule->requireId();
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+
+        $this->editor->remove($rule);
+
+        self::assertSame([], $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]));
+        self::assertNull($this->entityManager->getRepository(Rule::class)->find($ruleId));
+    }
+
+    public function testRemovingARuleLeavesThePostHiddenUnderTheOtherMatchingRule(): void
+    {
+        $removed = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
+        $matchedByBoth = $this->persistEntry($this->feed, '(g+) tablet');
+        $matchedByTheRemoved = $this->persistEntry($this->feed, '(g+) phone');
+        $this->matcher->matchArrived([$matchedByBoth, $matchedByTheRemoved]);
+
+        $this->editor->remove($removed);
+
+        self::assertSame(
+            [$matchedByBoth->requireId() => 'tablet'],
+            $this->findReasons($matchedByBoth, $matchedByTheRemoved),
+        );
+    }
+
+    public function testRemovalHoldsTheRulesLockUntilTheDeletionIsStored(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, '(g+) tablet')]);
+        $probe = new RuleLockProbe($this->locks(), $rule->requireId());
+        $this->entityManager->getEventManager()->addEventListener(Events::onFlush, $probe);
+
+        $this->editor->remove($rule);
+
+        self::assertSame([false], array_unique($probe->freeAtFlushes()));
+        self::assertTrue($probe->isFree());
+    }
+
+    public function testASliceGivesWayToARemoval(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $ruleId = $rule->requireId();
+        $hasSliceRun = null;
+        $this->queryRecorder()->interruptBefore('DELETE FROM rule ', function () use ($ruleId, &$hasSliceRun): void {
+            $hasSliceRun = new RuleLock($this->locks())->runSlice($ruleId, static fn (): bool => true) ?? false;
+        });
+
+        $this->editor->remove($rule);
+
+        self::assertFalse($hasSliceRun);
+    }
+
+    public function testTheRowOfAPostHiddenJustBeforeItsRuleIsDeletedGoesByTheCascade(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $hidden = $this->persistEntry($this->feed, '(g+) tablet');
+        $arriving = $this->persistEntry($this->feed, '(g+) phone');
+        $this->matcher->matchArrived([$hidden]);
+        $this->queryRecorder()->interruptBefore('DELETE FROM rule ', function () use ($arriving): void {
+            self::assertCount(1, $this->matcher->matchArrived([$arriving]));
+        });
+
+        $this->editor->remove($rule);
+
+        self::assertSame(0, $this->entityManager->getRepository(MutedEntry::class)->count([]));
+    }
+
+    public function testRemovingLocksTheRuleBeforeItTouchesWhatTheRuleDid(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, '(g+) tablet')]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->remove($rule);
+
+        $statements = $recorder->queries();
+        $locked = array_find_key(
+            $statements,
+            static fn (string $sql): bool => str_starts_with($sql, 'SELECT 1 FROM rule '),
+        );
+        $withdrawn = array_find_key($statements, static fn (string $sql): bool => str_contains($sql, 'muted_entry'));
+        self::assertNotNull($locked);
+        self::assertNotNull($withdrawn);
+        self::assertLessThan($withdrawn, $locked);
+    }
+
+    public function testAFailedRemovalKeepsTheRuleAndWhatItHid(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+        $this->queryRecorder()->failQueriesMatching('DELETE FROM rule ');
+
+        try {
+            $this->editor->remove($rule);
+            self::fail('The removal did not fail.');
+        } catch (SimulatedFailure) {
+        }
+
+        self::assertSame(['(g+)'], array_values($this->findReasons($entry)));
+    }
+
+    public function testAddStoresTheChosenFeeds(): void
+    {
+        $this->persistEntry($this->feed, '(g+) here');
+
+        $rule = $this->reload($this->editor->add(
+            $this->user,
+            self::toMute(RuleConditionKind::Words, '(g+)'),
+            $this->only($this->subscription),
+        ));
+
+        self::assertChosenFeeds($rule, $this->feed);
+        self::assertTrue($rule->isBackfilling());
+    }
+
+    /** @param \Closure(int, int): list<int> $chooseIds from an id of the user's own and another user's */
+    #[DataProvider('feedsThatAreNotAllTheUsersOwn')]
+    public function testAddRefusesFeedsThatAreNotAllTheUsersOwn(\Closure $chooseIds): void
+    {
+        $foreign = $this->subscribe($this->user('other@example.com'), $this->otherFeed);
+        $chosenIds = $chooseIds($this->subscription->requireId(), $foreign->requireId());
+
+        try {
+            $this->editor->add(
+                $this->user,
+                self::toMute(RuleConditionKind::Words, '(g+)'),
+                new RuleFeedsModel(false, $chosenIds),
+            );
+            self::fail('The choice was accepted.');
+        } catch (RuleUnknownFeedException) {
+            $this->entityManager->flush();
+        }
+
+        self::assertSame([], $this->entityManager->getRepository(Rule::class)->findAll());
+    }
+
+    /** @param \Closure(int, int): list<int> $chooseIds from an id of the user's own and another user's */
+    #[DataProvider('feedsThatAreNotAllTheUsersOwn')]
+    public function testAChangeRefusesFeedsThatAreNotAllTheUsersOwn(\Closure $chooseIds): void
+    {
+        $foreign = $this->subscribe($this->user('other@example.com'), $this->otherFeed);
+        $rule = $this->persistFinishedRuleOn($this->feed);
+
+        $this->expectException(RuleUnknownFeedException::class);
+
+        $this->editor->changeFeeds(
+            $rule,
+            new RuleFeedsModel(false, $chooseIds($this->subscription->requireId(), $foreign->requireId())),
+        );
+    }
+
+    /** @return iterable<string, array{\Closure(int, int): list<int>}> */
+    public static function feedsThatAreNotAllTheUsersOwn(): iterable
+    {
+        yield 'foreign' => [static fn (int $ownId, int $foreignId): array => [$ownId, $foreignId]];
+        yield 'unknown' => [static fn (int $ownId, int $foreignId): array => [$ownId, $foreignId + 1000]];
+        yield 'repeated' => [static fn (int $ownId, int $foreignId): array => [$ownId, $ownId]];
+    }
+
+    public function testDroppingAFeedBringsItsPostsBackAtOnce(): void
+    {
+        [$kept, $dropped] = $this->persistMatchingPosts();
+        $rule = $this->persistRestrictedRule(
+            $this->user,
+            RuleConditionKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $this->matcher->matchArrived([$kept, $dropped]);
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $dropped));
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertFalse($stored->isBackfilling());
+    }
+
+    public function testDroppingAFeedBringsBackMorePostsThanOneDeleteTakes(): void
+    {
+        $rule = $this->persistRestrictedRule(
+            $this->user,
+            RuleConditionKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
+        for ($index = 0; $index < 501; ++$index) {
+            $entry = new Entry($this->otherFeed, 'bulk-' . $index, null, '(g+)', $published, $published);
+            $this->entityManager->persist($entry);
+            $this->entityManager->persist(new MutedEntry($this->user, $entry, $rule, $published));
+        }
+        $this->entityManager->flush();
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+
+        self::assertSame(0, $this->entityManager->getRepository(MutedEntry::class)->count([]));
+    }
+
+    public function testEveryPostAnotherRuleMutesStaysHiddenUnderThatRule(): void
+    {
+        [$kept, $dropped] = $this->persistMatchingPosts();
+        $alsoDropped = $this->persistEntry($this->otherFeed, '(g+) elsewhere again');
+        $rule = $this->persistRestrictedRule(
+            $this->user,
+            RuleConditionKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $this->persistRule($this->user, RuleConditionKind::Words, 'elsewhere');
+        $this->matcher->matchArrived([$kept, $dropped, $alsoDropped]);
+        self::assertSame('(g+)', $this->findReasons($dropped)[$dropped->requireId()]);
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+
+        self::assertSame(
+            [
+                $kept->requireId() => '(g+)',
+                $dropped->requireId() => 'elsewhere',
+                $alsoDropped->requireId() => 'elsewhere',
+            ],
+            $this->findReasons($kept, $dropped, $alsoDropped),
+        );
+    }
+
+    public function testFromAllFeedsToSomeDropsTheRest(): void
+    {
+        [$kept, $dropped] = $this->persistMatchingPosts();
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->matcher->matchArrived([$kept, $dropped]);
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $dropped));
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertFalse($stored->isBackfilling());
+    }
+
+    public function testAddingAFeedMatchesItsOlderPostsInTheBackground(): void
+    {
+        [$kept, $added] = $this->persistMatchingPosts();
+        $rule = $this->persistFinishedRuleOn($this->feed);
+        $this->matcher->matchArrived([$kept, $added]);
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription, $this->otherSubscription));
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $added));
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->feed, $this->otherFeed);
+        self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testFromSomeFeedsToAllMatchesInTheBackground(): void
+    {
+        [$kept, $added] = $this->persistMatchingPosts();
+        $rule = $this->persistFinishedRuleOn($this->feed);
+        $this->matcher->matchArrived([$kept, $added]);
+
+        $this->editor->changeFeeds($rule, new RuleFeedsModel(true, []));
+
+        self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $added));
+        $stored = $this->reload($rule);
+        self::assertTrue($stored->isForAllFeeds());
+        self::assertSame([], $stored->getSubscriptions());
+        self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testSwappingFeedsDropsOneAndMatchesTheOther(): void
+    {
+        [$dropped, $added] = $this->persistMatchingPosts();
+        $rule = $this->persistFinishedRuleOn($this->feed);
+        $this->matcher->matchArrived([$dropped, $added]);
+
+        $this->editor->changeFeeds($rule, $this->only($this->otherSubscription));
+
+        self::assertSame([], $this->findReasons($dropped, $added));
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->otherFeed);
+        self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testARuleWithNoFeedLeftCanBeGivenAFeed(): void
+    {
+        $this->persistEntry($this->feed, '(g+) here');
+        $rule = $this->persistRestrictedRule($this->user, RuleConditionKind::Words, '(g+)');
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertTrue($stored->isBackfilling());
+    }
+
+    public function testARuleWithNoFeedLeftMatchesNothingAfterAnEdit(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+        $stillFollowed = $this->persistEntry($this->otherFeed, '(g+) elsewhere');
+        $this->entityManager->remove($this->subscription);
+        $this->entityManager->flush();
+
+        self::assertSame([], $this->matcher->matchArrived([$stillFollowed]));
+
+        self::assertSame([], $this->findReasons($stillFollowed));
+        self::assertChosenFeeds($this->reload($rule));
+    }
+
+    public function testAnUnchangedChoiceDoesNothing(): void
+    {
+        $this->persistMatchingPosts();
+        $rule = $this->persistRestrictedRule(
+            $this->user,
+            RuleConditionKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $recorder = $this->queryRecorder();
+
+        $this->editor->changeFeeds($rule, $this->only($this->otherSubscription, $this->subscription));
+
+        self::assertSame([], $recorder->queriesMatching('DELETE FROM muted_entry'));
+        self::assertFalse($this->reload($rule)->isBackfilling());
+    }
+
+    public function testAnAddedFeedRestartsABackfillThatAdvancedMeanwhile(): void
+    {
+        $this->persistMatchingPosts();
+        $rule = $this->persistRestrictedRule($this->user, RuleConditionKind::Words, '(g+)', $this->feed);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE rule SET matched_up_to_entry_id = 1, backfill_ceiling_entry_id = 1 WHERE id = :term',
+            ['term' => $rule->requireId()],
+        );
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription, $this->otherSubscription));
+
+        self::assertSame(0, $this->reload($rule)->getMatchedUpToEntryId());
+    }
+
+    public function testAChangeIsJudgedAgainstTheStoredFeeds(): void
+    {
+        [, $newest] = $this->persistMatchingPosts();
+        $rule = $this->persistFinishedRuleOn($this->feed);
+        self::assertChosenFeeds($rule, $this->feed);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE rule_subscription SET subscription_id = :other WHERE rule_id = :term',
+            ['other' => $this->otherSubscription->requireId(), 'term' => $rule->requireId()],
+        );
+
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertBackfillStartsOver($stored, $newest);
+    }
+
+    public function testAChangeHoldsTheRulesLockUntilTheRestartIsStored(): void
+    {
+        $this->persistMatchingPosts();
+        $rule = $this->persistFinishedRuleOn($this->feed);
+        $probe = new RuleLockProbe($this->locks(), $rule->requireId());
+        $this->entityManager->getEventManager()->addEventListener([Events::postLoad, Events::onFlush], $probe);
+
+        $this->editor->changeFeeds($rule, $this->only($this->otherSubscription));
+
+        self::assertSame([false], array_unique($probe->freeAtReads()));
+        self::assertSame([false], array_unique($probe->freeAtFlushes()));
+        self::assertTrue($probe->isFree());
+    }
+
+    public function testAFailedReMatchLeavesTheRestartStored(): void
+    {
+        [$dropped, $added] = $this->persistMatchingPosts();
+        $rule = $this->persistFinishedRuleOn($this->feed);
+        $this->persistRule($this->user, RuleConditionKind::Words, 'here');
+        $this->matcher->matchArrived([$dropped, $added]);
+        $this->queryRecorder()->failQueriesMatching('INTO muted_entry');
+
+        try {
+            $this->editor->changeFeeds($rule, $this->only($this->otherSubscription));
+            self::fail('The re-match did not fail.');
+        } catch (SimulatedFailure) {
+        }
+
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->otherFeed);
+        self::assertBackfillStartsOver($stored, $added);
+    }
+
+    public function testAReplacementJoinsTheFeedsARuleAlreadyHas(): void
+    {
+        $rule = $this->persistRestrictedRule(
+            $this->user,
+            RuleConditionKind::Words,
+            '(g+)',
+            $this->feed,
+            $this->otherFeed,
+        );
+        $replacementFeed = $this->persistFeed('https://example.com/replacement.xml');
+        $replacement = $this->subscribe($this->user, $replacementFeed);
+
+        $this->editor->replaceSubscription($this->subscription, $replacement);
+
+        self::assertChosenFeeds($this->reload($rule), $this->feed, $this->otherFeed, $replacementFeed);
+    }
+
+    public function testReplacingASubscriptionLeavesRulesThatDidNotChooseItUntouched(): void
+    {
+        $this->persistMatchingPosts();
+        $replacement = $this->subscribe($this->user, $this->persistFeed('https://example.com/replacement.xml'));
+        $onOtherFeed = $this->persistFinishedRuleOn($this->otherFeed);
+        $onAllFeeds = $this->persistRule($this->user, RuleConditionKind::Words, 'elsewhere');
+
+        $this->editor->replaceSubscription($this->subscription, $replacement);
+
+        self::assertChosenFeeds($this->reload($onOtherFeed), $this->otherFeed);
+        $stored = $this->reload($onAllFeeds);
+        self::assertTrue($stored->isForAllFeeds());
+        self::assertSame([], $stored->getSubscriptions());
+    }
+
+    private static function assertChosenFeeds(Rule $rule, Feed ...$feeds): void
+    {
+        self::assertFalse($rule->isForAllFeeds());
+        self::assertSame(
+            array_map(static fn (Feed $feed): int => $feed->requireId(), array_values($feeds)),
+            array_map(
+                static fn (Subscription $subscription): int => $subscription->getFeed()->requireId(),
+                $rule->getSubscriptions(),
+            ),
+        );
+    }
+
+    private static function assertBackfillStartsOver(Rule $rule, Entry $newest): void
+    {
+        self::assertSame(0, $rule->getMatchedUpToEntryId());
+        self::assertSame($newest->requireId(), $rule->getBackfillCeilingEntryId());
+    }
+
+    private function addOnAllFeeds(RuleConditionKind $kind, string $text): Rule
+    {
+        return $this->editor->add(
+            $this->user,
+            self::toMute($kind, $text),
+            new RuleFeedsModel(true, []),
+        );
+    }
+
+    private static function toMute(RuleConditionKind $kind, string $text): RuleDefinitionModel
+    {
+        return new RuleDefinitionModel(new RuleConditionModel($kind, $text), RuleAction::Mute);
+    }
+
+    private function only(Subscription ...$subscriptions): RuleFeedsModel
+    {
+        return new RuleFeedsModel(false, array_map(
+            static fn (Subscription $subscription): int => $subscription->requireId(),
+            array_values($subscriptions),
+        ));
+    }
+
+    /** @return array{Entry, Entry} one post in the feed, then one in the other feed */
+    private function persistMatchingPosts(): array
+    {
+        return [
+            $this->persistEntry($this->feed, '(g+) here'),
+            $this->persistEntry($this->otherFeed, '(g+) elsewhere'),
+        ];
+    }
+
+    private function persistFinishedRuleOn(Feed $feed): Rule
+    {
+        $rule = $this->persistRestrictedRule($this->user, RuleConditionKind::Words, '(g+)', $feed);
+        $rule->startBackfillUpTo(1);
+        $rule->advanceMatchedUpTo(1);
+        $this->entityManager->flush();
+
+        return $rule;
+    }
+
+    private function reload(Rule $rule): Rule
+    {
+        $this->entityManager->clear();
+        $stored = $this->entityManager->find(Rule::class, $rule->requireId());
+        self::assertInstanceOf(Rule::class, $stored);
+
+        return $stored;
+    }
+
+    /** @return array<int, string> the muting rule by entry id; no key for a post that is not muted */
+    private function findReasons(Entry ...$entries): array
+    {
+        $reasons = $this->mutedEntries->findReasonsForUser(
+            $this->user->requireId(),
+            array_map(static fn (Entry $entry): int => $entry->requireId(), array_values($entries)),
+        );
+        ksort($reasons);
+
+        return array_map(static fn (RuleConditionModel $reason): string => $reason->term, $reasons);
+    }
+
+    private function locks(): LockFactory
+    {
+        $locks = self::getContainer()->get(LockFactory::class);
+        self::assertInstanceOf(LockFactory::class, $locks);
+
+        return $locks;
+    }
+
+    private function queryRecorder(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        return $recorder;
+    }
+}

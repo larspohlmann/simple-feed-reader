@@ -23,10 +23,10 @@ use App\Entity\Label;
 use App\Entity\LabelStyle;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
-use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\QuotedPostContent;
 use App\Entity\QuotedPostReference;
+use App\Entity\Rule;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
@@ -38,14 +38,15 @@ use App\Enum\FeedLanguage;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
-use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
 use App\Enum\Theme;
 use App\Service\Foundation\Url\UrlNormalizer;
-use App\Service\Library\Mute\Support\MutedTermText;
+use App\Service\Library\Rule\Support\RuleText;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -99,15 +100,15 @@ final readonly class FullyPopulatedAccount
         $this->entityManager->persist(
             new NetworkExclusion($user, SocialNetwork::Lemmy, InclusionSurface::YourStream),
         );
-        $this->entityManager->persist($this->mutedTermFor($user, MutedTermKind::Account, '@name@mastodon.example'));
+        $this->entityManager->persist($this->ruleFor($user, RuleConditionKind::Account, '@name@mastodon.example'));
 
         $feed = $this->feedFor($email);
         $this->entityManager->persist($feed);
         $subscription = $this->subscriptionFor($user, $feed, $tag);
         $this->entityManager->persist($subscription);
-        $restrictedTerm = $this->mutedTermFor($user, MutedTermKind::Words, '(g+)');
-        $restrictedTerm->restrictToSubscriptions([$subscription]);
-        $this->entityManager->persist($restrictedTerm);
+        $restrictedRule = $this->ruleFor($user, RuleConditionKind::Words, '(g+)');
+        $restrictedRule->restrictToSubscriptions([$subscription]);
+        $this->entityManager->persist($restrictedRule);
 
         $entry = $this->entryFor($feed);
         $this->entityManager->persist($entry);
@@ -136,11 +137,18 @@ final readonly class FullyPopulatedAccount
         return $user;
     }
 
-    private function mutedTermFor(User $user, MutedTermKind $kind, string $term): MutedTerm
+    private function ruleFor(User $user, RuleConditionKind $kind, string $term): Rule
     {
-        $normalized = MutedTermText::requireNormalized($kind, $term);
+        $normalized = RuleText::requireNormalized($kind, $term);
 
-        return new MutedTerm($user, $kind, $term, $normalized, new \DateTimeImmutable('2026-11-29 12:00:00'));
+        return new Rule(
+            $user,
+            RuleAction::Mute,
+            $kind,
+            $term,
+            $normalized,
+            new \DateTimeImmutable('2026-11-29 12:00:00'),
+        );
     }
 
     private function savedSearchFor(User $user): SavedSearch

@@ -7,13 +7,13 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\EntryListPage;
 use App\Repository\EntryListRepository;
 use App\Repository\EntrySearchQuery;
@@ -35,7 +35,7 @@ final class MutedEntryMembershipReadsTest extends DbTestCase
 
     private Feed $feed;
 
-    private MutedTerm $term;
+    private Rule $rule;
 
     private Entry $muted;
 
@@ -51,7 +51,7 @@ final class MutedEntryMembershipReadsTest extends DbTestCase
         $this->entityManager->persist($this->user);
         $this->feed = $this->persistFeed('https://muted-members.example/feed.xml');
         $this->entityManager->persist(new Subscription($this->user, $this->feed, new \DateTimeImmutable(self::AT)));
-        $this->term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'election');
+        $this->rule = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
         $this->muted = $this->mutedEntry('Election A');
         $this->starred = $this->mutedEntry('Election B');
         $this->plain = $this->persistEntry($this->feed, 'Election C');
@@ -126,7 +126,7 @@ final class MutedEntryMembershipReadsTest extends DbTestCase
     private function mutedEntry(string $title): Entry
     {
         $entry = $this->persistEntry($this->feed, $title);
-        $this->muteEntry($this->user, $entry, $this->term);
+        $this->muteEntry($this->user, $entry, $this->rule);
 
         return $entry;
     }

@@ -11,8 +11,8 @@ use App\Entity\User;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
-use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
@@ -33,7 +33,7 @@ final class AccountLineSourceTest extends DbTestCase
     private const string AUTHOR_FEED = 'social:bluesky:4:author:' . BlueskyProfiles::RUSTY;
     private const string AUTHOR_FEED_EXPORTED = 'https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss';
 
-    public function testItWritesTheAccountsSettingsNetworkSwitchesAndMutedTerms(): void
+    public function testItWritesTheAccountsSettingsNetworkSwitchesAndRules(): void
     {
         $user = $this->user('account-line@example.com');
         $user->setLocale('de');
@@ -56,8 +56,8 @@ final class AccountLineSourceTest extends DbTestCase
         $this->entityManager->persist(new NetworkExclusion($user, SocialNetwork::Mastodon, InclusionSurface::ForYou));
         $this->entityManager->persist(new NetworkExclusion($user, SocialNetwork::Mastodon, InclusionSurface::Trending));
         $this->entityManager->flush();
-        $this->persistMutedTerm($user, MutedTermKind::Words, '(g+)');
-        $this->persistMutedTerm($user, MutedTermKind::Account, '@Name@Host');
+        $this->persistRule($user, RuleConditionKind::Words, '(g+)');
+        $this->persistRule($user, RuleConditionKind::Account, '@Name@Host');
 
         self::assertSame(
             '{"kind":"account","locale":"de","scrapeFallbackEnabled":true,"magazineStyle":"airy",'
@@ -76,21 +76,21 @@ final class AccountLineSourceTest extends DbTestCase
         );
     }
 
-    public function testAnAccountWithoutMutedTermsWritesAnEmptyList(): void
+    public function testAnAccountWithoutRulesWritesAnEmptyList(): void
     {
         $user = $this->user('no-muted-terms@example.com');
 
         self::assertStringEndsWith(',"mutedTerms":[]}', $this->source()->buildAccountLine($user));
     }
 
-    public function testARestrictedTermNamesItsFeeds(): void
+    public function testARestrictedRuleNamesItsFeeds(): void
     {
         $user = $this->user('restricted-term@example.com');
         $first = $this->follow($user, 'https://one.example/feed.xml');
         $second = $this->follow($user, 'https://two.example/feed.xml');
         $this->follow($user, 'https://three.example/feed.xml');
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $first, $second);
-        $this->persistMutedTerm($user, MutedTermKind::Words, 'everywhere');
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $first, $second);
+        $this->persistRule($user, RuleConditionKind::Words, 'everywhere');
 
         self::assertStringEndsWith(
             ',"mutedTerms":[{"kind":"words","term":"(g+)",'
@@ -100,10 +100,10 @@ final class AccountLineSourceTest extends DbTestCase
         );
     }
 
-    public function testATermWithNoFeedLeftHasAnEmptyList(): void
+    public function testARuleWithNoFeedLeftHasAnEmptyList(): void
     {
         $user = $this->user('no-feed-left@example.com');
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)');
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)');
 
         self::assertStringEndsWith(
             ',"mutedTerms":[{"kind":"words","term":"(g+)","feeds":[]}]}',
@@ -115,7 +115,7 @@ final class AccountLineSourceTest extends DbTestCase
     {
         $user = $this->user('author-term@example.com');
         $author = $this->follow($user, self::AUTHOR_FEED, SourceFormat::BLUESKY_API);
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $author);
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $author);
 
         self::assertStringEndsWith(
             ',"mutedTerms":[{"kind":"words","term":"(g+)","feeds":["' . self::AUTHOR_FEED_EXPORTED . '"]}]}',
@@ -129,7 +129,7 @@ final class AccountLineSourceTest extends DbTestCase
         $rss = $this->follow($user, self::AUTHOR_FEED_EXPORTED);
         $author = $this->follow($user, self::AUTHOR_FEED, SourceFormat::BLUESKY_API);
         $plain = $this->follow($user, 'https://one.example/feed.xml');
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $rss, $author, $plain);
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $rss, $author, $plain);
 
         self::assertStringEndsWith(
             ',"feeds":["' . self::AUTHOR_FEED_EXPORTED . '","https://one.example/feed.xml"]}]}',
@@ -137,13 +137,13 @@ final class AccountLineSourceTest extends DbTestCase
         );
     }
 
-    public function testATermOnlyOnPrivateFeedsHasAnEmptyList(): void
+    public function testARuleOnlyOnPrivateFeedsHasAnEmptyList(): void
     {
         $user = $this->user('private-term@example.com');
         $home = $this->follow($user, NetworkFeedSubscriptions::blueskyHome(4), SourceFormat::BLUESKY_API);
         $plain = $this->follow($user, 'https://one.example/feed.xml');
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, 'private only', $home);
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, 'private and public', $home, $plain);
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, 'private only', $home);
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, 'private and public', $home, $plain);
 
         self::assertStringEndsWith(
             ',"mutedTerms":[{"kind":"words","term":"private only","feeds":[]},'

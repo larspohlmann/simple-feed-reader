@@ -22,8 +22,8 @@ use App\Repository\EntryQuery;
 use App\Repository\ForYouFeedQuery;
 use App\Repository\LabelScope;
 use App\Repository\MutedEntryRepository;
-use App\Repository\MutedTermRepository;
 use App\Repository\NetworkScope;
+use App\Repository\RuleRepository;
 use App\Service\Curation\Recommendation\Feed\ForYouFeed;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
@@ -48,7 +48,7 @@ final readonly class EntryController
         private EntryPage $entryPage,
         private RecommendationFeedJson $recommendationFeedJson,
         private MutedEntryRepository $mutedEntries,
-        private MutedTermRepository $mutedTerms,
+        private RuleRepository $rules,
         private EntryListPagesInterface $pages,
         private ListSourceHeaders $sourceHeaders,
     ) {
@@ -72,7 +72,7 @@ final readonly class EntryController
         // Parsed here, not by a MapQueryParameter filter, so a bad view is the same
         // `validation_error` as every other invalid field, which the client switches on.
         $entryView = EntryView::fromRequestValue($view);
-        $mutedList->ensureTermNarrowsMutedList();
+        $mutedList->ensureRuleNarrowsMutedList();
         if ($mutedList->muted) {
             $entryView->requireMutedListing();
         }
@@ -108,16 +108,16 @@ final readonly class EntryController
 
         if ($mutedList->muted) {
             $query = $query->requireMutedListing();
-            $mutedTerm = $mutedList->mutedTerm === null
+            $rule = $mutedList->mutedTerm === null
                 ? null
-                : $this->mutedTerms->requireOneForUser($userId, $mutedList->mutedTerm);
-            $query = $query->withMutedTerm($mutedTerm?->requireId());
+                : $this->rules->requireOneForUser($userId, $mutedList->mutedTerm);
+            $query = $query->withMutedRule($rule?->requireId());
             $rows = $this->enricher->enrichContent($this->entryList->listMutedForUser($query), $userId);
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
             $mutedPage = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $query->ordering()->sort);
 
             return $this->sourceHeaders->addUncachedHeaders(
-                new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm)),
+                new JsonResponse($this->entryPage->withMutedRule($mutedPage, $rule)),
             );
         }
 

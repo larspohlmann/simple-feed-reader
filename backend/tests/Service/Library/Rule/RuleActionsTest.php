@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Library\Rule;
+
+use App\Entity\Rule;
+use App\Entity\User;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
+use App\Service\Library\Rule\Model\RuleMatchModel;
+use App\Service\Library\Rule\Model\RuleModel;
+use App\Service\Library\Rule\RuleActions;
+use App\Tests\Support\AssignsEntityIds;
+use App\Tests\Support\RecordingRuleActionHandler;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Contracts\Service\ServiceCollectionInterface;
+
+final class RuleActionsTest extends KernelTestCase
+{
+    use AssignsEntityIds;
+
+    private RecordingRuleActionHandler $muting;
+    private RecordingRuleActionHandler $other;
+    private RuleActions $actions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->muting = new RecordingRuleActionHandler(storedCount: 2, withdrawnIds: [21, 22]);
+        $this->other = new RecordingRuleActionHandler(storedCount: 5, withdrawnIds: [99]);
+        $this->actions = new RuleActions(new ServiceLocator([
+            RuleAction::Mute->value => fn (): RecordingRuleActionHandler => $this->muting,
+            'other' => fn (): RecordingRuleActionHandler => $this->other,
+        ]));
+    }
+
+    public function testMatchesGoToTheHandlerOfTheirActionInOneCall(): void
+    {
+        $matches = [self::buildMuteMatch(ruleId: 1, entryId: 21), self::buildMuteMatch(ruleId: 2, entryId: 22)];
+
+        self::assertSame(2, $this->actions->apply($matches));
+
+        self::assertSame([['apply', $matches]], $this->muting->calls);
+        self::assertSame([], $this->other->calls);
+    }
+
+    public function testNoMatchReachesNoHandler(): void
+    {
+        self::assertSame(0, $this->actions->apply([]));
+
+        self::assertSame([], $this->muting->calls);
+        self::assertSame([], $this->other->calls);
+    }
+
+    public function testWithdrawAsksOnlyTheRulesOwnHandler(): void
+    {
+        self::assertSame([21, 22], $this->actions->withdraw(self::buildMuteRule(7), [3]));
+
+        self::assertSame([['withdraw', 7, [3]]], $this->muting->calls);
+        self::assertSame([], $this->other->calls);
+    }
+
+    public function testForgetEntriesReachesEveryHandler(): void
+    {
+        $this->actions->forgetEntries([21, 22]);
+
+        self::assertSame([['forgetEntries', [21, 22]]], $this->muting->calls);
+        self::assertSame([['forgetEntries', [21, 22]]], $this->other->calls);
+    }
+
+    public function testForgetFeedsReachesEveryHandler(): void
+    {
+        $this->actions->forgetFeeds(1, [3, 4]);
+
+        self::assertSame([['forgetFeeds', 1, [3, 4]]], $this->muting->calls);
+        self::assertSame([['forgetFeeds', 1, [3, 4]]], $this->other->calls);
+    }
+
+    /** A locator fails only at runtime where a `match` would fail PHPStan. */
+    public function testEveryActionHasAHandlerInTheContainer(): void
+    {
+        $actions = self::getContainer()->get(RuleActions::class);
+        self::assertInstanceOf(RuleActions::class, $actions);
+        $handlers = new \ReflectionProperty(RuleActions::class, 'handlers')->getValue($actions);
+        self::assertInstanceOf(ServiceCollectionInterface::class, $handlers);
+
+        self::assertEqualsCanonicalizing(
+            array_column(RuleAction::cases(), 'value'),
+            array_keys($handlers->getProvidedServices()),
+        );
+    }
+
+    private static function buildMuteMatch(int $ruleId, int $entryId): RuleMatchModel
+    {
+        return new RuleMatchModel(
+            new RuleModel($ruleId, 1, RuleAction::Mute, RuleConditionKind::Words, 'tablet', null),
+            $entryId,
+        );
+    }
+
+    private static function buildMuteRule(int $id): Rule
+    {
+        $createdAt = new \DateTimeImmutable('2026-11-29 12:00:00');
+
+        return self::withId(new Rule(
+            new User('muter@example.com', $createdAt),
+            RuleAction::Mute,
+            RuleConditionKind::Words,
+            'tablet',
+            'tablet',
+            $createdAt,
+        ), $id);
+    }
+}

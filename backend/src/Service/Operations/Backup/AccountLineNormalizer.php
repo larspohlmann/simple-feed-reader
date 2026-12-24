@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup;
 
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
-use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
 use App\Enum\Theme;
-use App\Service\Library\Mute\Exception\InvalidMutedTermException;
-use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
-use App\Service\Library\Mute\MutedTermEditor;
-use App\Service\Library\Mute\Support\MutedTermText;
+use App\Service\Library\Rule\Exception\InvalidRuleException;
+use App\Service\Library\Rule\Exception\RuleTooVagueException;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\RuleEditor;
+use App\Service\Library\Rule\Support\RuleText;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
@@ -73,7 +73,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
         ], ...array_map(
             fn (InclusionSurface $surface): array => SocialNetwork::toValues($data->networks->excludedFrom($surface)),
             self::EXCLUDED_NETWORKS_KEYS,
-        ), 'mutedTerms' => array_map(self::buildMutedTermFields(...), $data->mutedTerms)];
+        ), 'mutedTerms' => array_map(self::buildRuleFields(...), $data->mutedTerms)];
     }
 
     /**
@@ -109,7 +109,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
                 self::parseNetworks($data, 'savedSearchIncludedNetworks'),
                 self::parseExcludedNetworks($data),
             ),
-            mutedTerms: self::parseMutedTerms($data),
+            mutedTerms: self::parseRuleLines($data),
         );
     }
 
@@ -134,11 +134,11 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     }
 
     /** @return array{kind: string, term: string, feeds?: list<string>} */
-    private static function buildMutedTermFields(MutedTermLineModel $term): array
+    private static function buildRuleFields(MutedTermLineModel $rule): array
     {
-        $fields = ['kind' => $term->definition->kind->value, 'term' => $term->definition->term];
+        $fields = ['kind' => $rule->condition->kind->value, 'term' => $rule->condition->term];
 
-        return null === $term->feedUrls ? $fields : [...$fields, 'feeds' => $term->feedUrls];
+        return null === $rule->feedUrls ? $fields : [...$fields, 'feeds' => $rule->feedUrls];
     }
 
     /**
@@ -215,37 +215,37 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
      *
      * @return list<MutedTermLineModel>
      */
-    private static function parseMutedTerms(array $line): array
+    private static function parseRuleLines(array $line): array
     {
         $items = $line['mutedTerms'] ?? [];
-        $terms = [];
+        $rules = [];
         foreach (\is_array($items) ? $items : [] as $item) {
-            $term = \is_array($item) ? self::parseMutedTerm($item) : null;
-            if (null === $term) {
+            $rule = \is_array($item) ? self::parseRuleLine($item) : null;
+            if (null === $rule) {
                 continue;
             }
-            $normalized = self::parseNormalizedTerm($term->definition);
+            $normalized = self::parseNormalizedTerm($rule->condition);
             if (null !== $normalized) {
-                $terms[$term->definition->kind->value . ' ' . $normalized] ??= $term;
+                $rules[$rule->condition->kind->value . ' ' . $normalized] ??= $rule;
             }
         }
 
-        return \array_slice(array_values($terms), 0, MutedTermEditor::TERMS_PER_USER);
+        return \array_slice(array_values($rules), 0, RuleEditor::RULES_PER_USER);
     }
 
     /** @param array<mixed> $item */
-    private static function parseMutedTerm(array $item): ?MutedTermLineModel
+    private static function parseRuleLine(array $item): ?MutedTermLineModel
     {
-        $definition = self::parseDefinition($item);
-        if (null === $definition) {
+        $condition = self::parseCondition($item);
+        if (null === $condition) {
             return null;
         }
         if (!\array_key_exists('feeds', $item)) {
-            return new MutedTermLineModel($definition, null);
+            return new MutedTermLineModel($condition, null);
         }
         $feedUrls = self::parseFeedUrls($item['feeds']);
 
-        return null === $feedUrls ? null : new MutedTermLineModel($definition, $feedUrls);
+        return null === $feedUrls ? null : new MutedTermLineModel($condition, $feedUrls);
     }
 
     /** @return list<string>|null */
@@ -260,25 +260,25 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     }
 
     /** @param array<mixed> $item */
-    private static function parseDefinition(array $item): ?MutedTermDefinitionModel
+    private static function parseCondition(array $item): ?RuleConditionModel
     {
         if (!\is_string($item['kind'] ?? null) || !\is_string($item['term'] ?? null)) {
             return null;
         }
-        $kind = MutedTermKind::tryFrom($item['kind']);
+        $kind = RuleConditionKind::tryFrom($item['kind']);
         if (null === $kind) {
             return null;
         }
-        $definition = new MutedTermDefinitionModel($kind, $item['term']);
+        $condition = new RuleConditionModel($kind, $item['term']);
 
-        return mb_strlen($definition->term) > MutedTerm::TERM_MAX_LENGTH ? null : $definition;
+        return mb_strlen($condition->term) > Rule::TERM_MAX_LENGTH ? null : $condition;
     }
 
-    private static function parseNormalizedTerm(MutedTermDefinitionModel $definition): ?string
+    private static function parseNormalizedTerm(RuleConditionModel $condition): ?string
     {
         try {
-            return MutedTermText::requireNormalized($definition->kind, $definition->term);
-        } catch (InvalidMutedTermException | MutedTermTooVagueException) {
+            return RuleText::requireNormalized($condition->kind, $condition->term);
+        } catch (InvalidRuleException | RuleTooVagueException) {
             return null;
         }
     }

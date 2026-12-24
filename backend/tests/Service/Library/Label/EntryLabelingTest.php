@@ -9,7 +9,7 @@ use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\Label;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
@@ -33,7 +33,7 @@ final class EntryLabelingTest extends DbTestCase
     public function testAttachingALabelToAMutedEntryRecordsReaderWide(): void
     {
         [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-attach-muted@example.com');
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'entry'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, 'entry'));
 
         $this->labeling()->attach($label, $this->findRow($user, $entry));
 
@@ -53,7 +53,7 @@ final class EntryLabelingTest extends DbTestCase
     {
         [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-detach-muted@example.com');
         $this->labeling()->attach($label, $this->findRow($user, $entry));
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'entry'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, 'entry'));
 
         $this->labeling()->detach($label, $entry);
 
@@ -64,7 +64,7 @@ final class EntryLabelingTest extends DbTestCase
     {
         [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-other-mute@example.com');
         $other = $this->user('labeling-other-muter@example.com');
-        $this->muteEntry($other, $entry, $this->persistMutedTerm($other, MutedTermKind::Words, 'entry'));
+        $this->muteEntry($other, $entry, $this->persistRule($other, RuleConditionKind::Words, 'entry'));
 
         $this->labeling()->attach($label, $this->findRow($user, $entry));
 

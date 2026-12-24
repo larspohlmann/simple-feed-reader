@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto\MutedTerm;
 
-use App\Service\Library\Mute\Model\MutedTermFeedsModel;
+use App\Service\Library\Rule\Model\RuleFeedsModel;
 use App\Service\Library\Subscription\SubscriptionService;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -19,8 +19,8 @@ final readonly class MutedTermFeedsRequest
     ) {
     }
 
-    public function toFeeds(): MutedTermFeedsModel
+    public function toFeeds(): RuleFeedsModel
     {
-        return new MutedTermFeedsModel($this->allFeeds, $this->subscriptionIds);
+        return new RuleFeedsModel($this->allFeeds, $this->subscriptionIds);
     }
 }

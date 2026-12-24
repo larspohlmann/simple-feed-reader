@@ -8,11 +8,11 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\StateMarks;
@@ -40,7 +40,7 @@ final class EntryControllerMutedTest extends ApiTestCase
 
     private Subscription $subscription;
 
-    private MutedTerm $term;
+    private Rule $rule;
 
     private Entry $newestMuted;
 
@@ -60,14 +60,14 @@ final class EntryControllerMutedTest extends ApiTestCase
         $this->tag = new Tag($this->user, 'muted news');
         $this->entityManager->persist($this->tag);
         $this->subscription = $this->subscribeTagged($this->feed);
-        $this->term = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
+        $this->rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
 
         $this->newestMuted = $this->persistDatedEntry($this->feed, 'A', '2026-11-29 04:00:00');
         $this->plain = $this->persistDatedEntry($this->feed, 'C', '2026-11-29 03:00:00');
         $this->starredMuted = $this->persistDatedEntry($this->feed, 'B', '2026-11-29 02:00:00');
         $this->readMuted = $this->persistDatedEntry($this->feed, 'E', '2026-11-29 01:00:00');
         foreach ([$this->newestMuted, $this->starredMuted, $this->readMuted] as $entry) {
-            $this->muteEntry($this->user, $entry, $this->term);
+            $this->muteEntry($this->user, $entry, $this->rule);
         }
         $this->entityManager->persist(StateMarks::markFavorite(new EntryState($this->user, $this->starredMuted)));
         $read = new EntryState($this->user, $this->readMuted);
@@ -106,7 +106,7 @@ final class EntryControllerMutedTest extends ApiTestCase
             $this->persistCopy($otherFeed, '2026-11-29 06:00:00'),
         ];
         foreach ($copies as $copy) {
-            $this->muteEntry($this->user, $copy, $this->term);
+            $this->muteEntry($this->user, $copy, $this->rule);
         }
 
         $listed = self::collectIds($this->fetchList('muted=1'));
@@ -114,17 +114,17 @@ final class EntryControllerMutedTest extends ApiTestCase
         self::assertSame($this->collectEntryIds($copies), \array_slice($listed, 0, 2));
     }
 
-    public function testATermNarrowsTheMutedListToWhatItHides(): void
+    public function testARuleNarrowsTheMutedListToWhatItHides(): void
     {
-        $otherTerm = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'other');
-        $this->muteEntry($this->user, $this->plain, $otherTerm);
+        $otherRule = $this->persistRule($this->user, RuleConditionKind::Words, 'other');
+        $this->muteEntry($this->user, $this->plain, $otherRule);
 
-        $page = $this->fetchList('muted=1&mutedTerm=' . $this->term->requireId());
+        $page = $this->fetchList('muted=1&mutedTerm=' . $this->rule->requireId());
 
         self::assertSame($this->collectEntryIds([$this->newestMuted, $this->readMuted]), self::collectIds($page));
         self::assertSame(
             $this->collectEntryIds([$this->plain]),
-            self::collectIds($this->fetchList('muted=1&mutedTerm=' . $otherTerm->requireId())),
+            self::collectIds($this->fetchList('muted=1&mutedTerm=' . $otherRule->requireId())),
         );
     }
 
@@ -136,64 +136,64 @@ final class EntryControllerMutedTest extends ApiTestCase
         self::assertSame([], self::collectIds($this->fetchList('view=all')));
         self::assertSame(
             $this->collectEntryIds([$this->newestMuted, $this->readMuted]),
-            self::collectIds($this->fetchList('muted=1&mutedTerm=' . $this->term->requireId())),
+            self::collectIds($this->fetchList('muted=1&mutedTerm=' . $this->rule->requireId())),
         );
     }
 
-    public function testATermListsAsManyEntriesAsSettingsSaysItHides(): void
+    public function testARuleListsAsManyEntriesAsSettingsSaysItHides(): void
     {
         $this->client->request('GET', '/api/me/muted-terms', server: $this->headers);
-        $terms = $this->payload($this->client)['terms'];
-        self::assertIsArray($terms);
-        self::assertIsArray($terms[0]);
+        $rules = $this->payload($this->client)['terms'];
+        self::assertIsArray($rules);
+        self::assertIsArray($rules[0]);
 
-        $listed = self::collectIds($this->fetchList('muted=1&mutedTerm=' . $this->term->requireId()));
+        $listed = self::collectIds($this->fetchList('muted=1&mutedTerm=' . $this->rule->requireId()));
 
-        self::assertCount(\is_int($terms[0]['mutedCount']) ? $terms[0]['mutedCount'] : -1, $listed);
+        self::assertCount(\is_int($rules[0]['mutedCount']) ? $rules[0]['mutedCount'] : -1, $listed);
     }
 
-    public function testAnotherUsersTermIsNotFound(): void
+    public function testAnotherUsersRuleIsNotFound(): void
     {
         $stranger = $this->factory()->create('muted-stranger@example.com');
-        $strangersTerm = $this->persistMutedTerm($stranger, MutedTermKind::Words, '(g+)');
+        $strangersRule = $this->persistRule($stranger, RuleConditionKind::Words, '(g+)');
 
         $this->client->request(
             'GET',
-            '/api/entries?muted=1&mutedTerm=' . $strangersTerm->requireId(),
+            '/api/entries?muted=1&mutedTerm=' . $strangersRule->requireId(),
             server: $this->headers,
         );
 
         $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
     }
 
-    public function testAMutedPageNamesTheTermItIsNarrowedTo(): void
+    public function testAMutedPageNamesTheRuleItIsNarrowedTo(): void
     {
-        $narrowed = $this->fetchList('muted=1&mutedTerm=' . $this->term->requireId());
+        $narrowed = $this->fetchList('muted=1&mutedTerm=' . $this->rule->requireId());
 
         self::assertSame(['kind' => 'words', 'term' => '(g+)'], $narrowed['mutedTerm']);
         self::assertArrayNotHasKey('mutedTerm', $this->fetchList('muted=1'));
     }
 
-    public function testAMutedPageNamesItsTermEvenWithNoRow(): void
+    public function testAMutedPageNamesItsRuleEvenWithNoRow(): void
     {
-        $quietTerm = $this->persistMutedTerm($this->user, MutedTermKind::Account, 'alice@example.social');
+        $quietRule = $this->persistRule($this->user, RuleConditionKind::Account, 'alice@example.social');
 
-        $page = $this->fetchList('muted=1&mutedTerm=' . $quietTerm->requireId());
+        $page = $this->fetchList('muted=1&mutedTerm=' . $quietRule->requireId());
 
         self::assertSame([], self::collectIds($page));
         self::assertSame(['kind' => 'account', 'term' => 'alice@example.social'], $page['mutedTerm']);
     }
 
-    public function testAWrongScopeIsRefusedBeforeTheTermIsLookedUp(): void
+    public function testAWrongScopeIsRefusedBeforeTheRuleIsLookedUp(): void
     {
         $this->client->request('GET', '/api/entries?muted=1&view=unread&mutedTerm=999999', server: $this->headers);
 
         $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
-    public function testATermWithoutTheMutedListIsRefused(): void
+    public function testARuleWithoutTheMutedListIsRefused(): void
     {
-        $this->client->request('GET', '/api/entries?mutedTerm=' . $this->term->requireId(), server: $this->headers);
+        $this->client->request('GET', '/api/entries?mutedTerm=' . $this->rule->requireId(), server: $this->headers);
 
         $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('validation_error', $this->payload($this->client)['type']);

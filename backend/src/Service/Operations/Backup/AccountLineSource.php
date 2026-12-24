@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup;
 
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Repository\MutedTermRepository;
 use App\Repository\NetworkExclusionRepository;
+use App\Repository\RuleRepository;
 use App\Repository\SavedSearchNetworkInclusionRepository;
 use App\Service\Identity\Account\AccountSettings;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Rule\Model\RuleConditionModel;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Operations\Backup\Model\MutedTermLineModel;
@@ -27,7 +27,7 @@ final readonly class AccountLineSource
         private AccountSettings $accountSettings,
         private SavedSearchNetworkInclusionRepository $includedNetworks,
         private NetworkExclusionRepository $excludedNetworks,
-        private MutedTermRepository $mutedTerms,
+        private RuleRepository $rules,
         private ExportedFeeds $exportedFeeds,
         private BackupLineSerializer $lines,
     ) {
@@ -52,15 +52,15 @@ final readonly class AccountLineSource
                 $this->includedNetworks->findIncludedNetworks($userId),
                 $this->excludedNetworks->excludedNetworksBySurface($userId),
             ),
-            mutedTerms: array_map($this->buildMutedTerm(...), $this->mutedTerms->findForUser($userId)),
+            mutedTerms: array_map($this->buildRuleLine(...), $this->rules->findForUser($userId)),
         ));
     }
 
-    private function buildMutedTerm(MutedTerm $term): MutedTermLineModel
+    private function buildRuleLine(Rule $rule): MutedTermLineModel
     {
         return new MutedTermLineModel(
-            new MutedTermDefinitionModel($term->getKind(), $term->getTerm()),
-            $term->isForAllFeeds() ? null : $this->collectFeedUrls($term->getSubscriptions()),
+            new RuleConditionModel($rule->getKind(), $rule->getTerm()),
+            $rule->isForAllFeeds() ? null : $this->collectFeedUrls($rule->getSubscriptions()),
         );
     }
 

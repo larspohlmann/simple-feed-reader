@@ -8,12 +8,12 @@ use App\Entity\Entry;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\FeedLanguage;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\SourceFormat;
 use App\Repository\SavedEntryOriginRepository;
 use App\Service\Operations\Backup\AccountBackupExporter;
@@ -89,21 +89,21 @@ final class SavedFeedBackupTest extends DbTestCase
         self::assertCount(1, $entries->findBy(['feed' => $restoredFeed]));
     }
 
-    public function testATermOnTheSavedFeedComesBackOnTheRestoringUsersOwn(): void
+    public function testARuleOnTheSavedFeedComesBackOnTheRestoringUsersOwn(): void
     {
         $exporter = $this->userFactory->create('saved-term-exporter@example.test');
         $restorer = $this->userFactory->create('saved-term-restorer@example.test');
-        $this->persistRestrictedTerm($exporter, MutedTermKind::Words, '(g+)', $this->savedFeedOf($exporter));
+        $this->persistRestrictedRule($exporter, RuleConditionKind::Words, '(g+)', $this->savedFeedOf($exporter));
 
         $this->restoreInto($restorer, $exporter);
 
         $this->entityManager->clear();
-        $term = $this->entityManager->getRepository(MutedTerm::class)->findOneBy(['user' => $restorer->requireId()]);
+        $rule = $this->entityManager->getRepository(Rule::class)->findOneBy(['user' => $restorer->requireId()]);
         self::assertSame(
             [sprintf('saved:%d', $restorer->requireId())],
             array_map(
                 static fn (Subscription $subscription): string => $subscription->getFeed()->getUrl(),
-                $term?->getSubscriptions() ?? [],
+                $rule?->getSubscriptions() ?? [],
             ),
         );
     }

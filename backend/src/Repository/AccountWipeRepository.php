@@ -9,7 +9,6 @@ use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\KnownSocialCollection;
 use App\Entity\MutedEntry;
-use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\OpenedPage;
 use App\Entity\PrivateFeedSyncChange;
@@ -18,6 +17,7 @@ use App\Entity\RecommendationItem;
 use App\Entity\RecommendationRun;
 use App\Entity\RecommendationRunLog;
 use App\Entity\RecommendationSettings;
+use App\Entity\Rule;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\SocialAccount;
@@ -79,7 +79,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(EntryState::class, $user);
         $this->deleteByUser(EntryShare::class, $user);
         $this->deleteByUser(MutedEntry::class, $user);
-        $this->deleteByUser(MutedTerm::class, $user);
+        $this->deleteByUser(Rule::class, $user);
         // The labels themselves stay, the default one included: a restore resolves the file's names onto them.
         $this->entryLabels->deleteForUser($user->requireId());
         $this->deleteByUser(TrendingStoryFollow::class, $user);

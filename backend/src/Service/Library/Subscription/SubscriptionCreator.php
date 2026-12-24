@@ -12,7 +12,7 @@ use App\Repository\FeedRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\SubscriptionTagRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
-use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Library\Subscription\Exception\SubscriptionLimitReachedException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -32,7 +32,7 @@ final readonly class SubscriptionCreator
         private ClockInterface $clock,
         private SubscriptionLimitResolver $subscriptionLimits,
         private FeedFactory $feedFactory,
-        private MutedTermBackfill $mutedTermBackfill,
+        private RuleBackfill $ruleBackfill,
     ) {
     }
 
@@ -96,7 +96,7 @@ final readonly class SubscriptionCreator
         $this->entityManager->persist($subscription);
         $this->entityManager->flush();
         if ($feedExisted) {
-            $this->mutedTermBackfill->matchFeedsForUser($userId, [$feed->requireId()]);
+            $this->ruleBackfill->matchFeedsForUser($userId, [$feed->requireId()]);
         }
 
         return $subscription;

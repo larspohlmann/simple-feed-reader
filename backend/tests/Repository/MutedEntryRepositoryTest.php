@@ -7,13 +7,14 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\MutedEntryRepository;
-use App\Service\Library\Mute\Model\MutedEntryRowModel;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleMatchModel;
+use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\MutesEntries;
@@ -49,19 +50,19 @@ final class MutedEntryRepositoryTest extends DbTestCase
     public function testInsertMissingSkipsARowAlreadyStored(): void
     {
         $entry = $this->entryNamed('a');
-        $first = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'first');
-        $second = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'second');
+        $first = $this->persistRule($this->user, RuleConditionKind::Words, 'first');
+        $second = $this->persistRule($this->user, RuleConditionKind::Words, 'second');
         $at = new \DateTimeImmutable(self::AT);
 
-        $written = $this->mutedEntries()->insertMissing([$this->row($entry, $first)], $at);
-        $writtenAgain = $this->mutedEntries()->insertMissing([$this->row($entry, $second)], $at);
+        $written = $this->mutedEntries()->insertMissing([self::row($entry, $first)], $at);
+        $writtenAgain = $this->mutedEntries()->insertMissing([self::row($entry, $second)], $at);
 
         self::assertSame(1, $written);
         self::assertSame(0, $writtenAgain);
         self::assertSame(
             [$entry->requireId() => 'first'],
             array_map(
-                static fn (MutedTermDefinitionModel $reason): string => $reason->term,
+                static fn (RuleConditionModel $reason): string => $reason->term,
                 $this->mutedEntries()->findReasonsForUser($this->user->requireId(), [$entry->requireId()]),
             ),
         );
@@ -72,24 +73,24 @@ final class MutedEntryRepositoryTest extends DbTestCase
         self::assertSame(0, $this->mutedEntries()->insertMissing([], new \DateTimeImmutable(self::AT)));
     }
 
-    public function testRowsDieWithTheirEntryAndTheirTerm(): void
+    public function testRowsDieWithTheirEntryAndTheirRule(): void
     {
         $keptEntry = $this->entryNamed('kept');
         $goneEntry = $this->entryNamed('gone');
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
-        $otherTerm = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'y');
-        $this->muteEntry($this->user, $keptEntry, $term);
-        $this->muteEntry($this->user, $goneEntry, $otherTerm);
-        $this->muteEntry($this->user, $this->entryNamed('third'), $term);
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
+        $otherRule = $this->persistRule($this->user, RuleConditionKind::Words, 'y');
+        $this->muteEntry($this->user, $keptEntry, $rule);
+        $this->muteEntry($this->user, $goneEntry, $otherRule);
+        $this->muteEntry($this->user, $this->entryNamed('third'), $rule);
 
         $this->entityManager->remove($goneEntry);
         $this->entityManager->flush();
         $this->entityManager->clear();
         self::assertSame(2, $this->countRows());
 
-        $term = $this->entityManager->find(MutedTerm::class, $term->requireId());
-        self::assertInstanceOf(MutedTerm::class, $term);
-        $this->entityManager->remove($term);
+        $rule = $this->entityManager->find(Rule::class, $rule->requireId());
+        self::assertInstanceOf(Rule::class, $rule);
+        $this->entityManager->remove($rule);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
@@ -98,8 +99,8 @@ final class MutedEntryRepositoryTest extends DbTestCase
 
     public function testRowsDieWithTheirUser(): void
     {
-        $term = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
-        $this->muteEntry($this->other, $this->entryNamed('a'), $term);
+        $rule = $this->persistRule($this->other, RuleConditionKind::Words, 'x');
+        $this->muteEntry($this->other, $this->entryNamed('a'), $rule);
         $otherId = $this->other->requireId();
         $this->entityManager->clear();
 
@@ -110,24 +111,24 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->entityManager->clear();
 
         self::assertSame(0, $this->countRows());
-        self::assertSame([], $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $otherId]));
+        self::assertSame([], $this->entityManager->getRepository(Rule::class)->findBy(['user' => $otherId]));
     }
 
     public function testDeleteForEntriesRemovesEveryUsersRowOfThoseEntries(): void
     {
         $gone = $this->entryNamed('gone');
         $kept = $this->entryNamed('kept');
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
-        $otherTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
-        $this->muteEntry($this->user, $gone, $term);
-        $this->muteEntry($this->other, $gone, $otherTerm);
-        $this->muteEntry($this->user, $kept, $term);
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
+        $otherRule = $this->persistRule($this->other, RuleConditionKind::Words, 'x');
+        $this->muteEntry($this->user, $gone, $rule);
+        $this->muteEntry($this->other, $gone, $otherRule);
+        $this->muteEntry($this->user, $kept, $rule);
 
         $this->mutedEntries()->deleteForEntries([$gone->requireId()]);
         $this->mutedEntries()->deleteForEntries([]);
 
         self::assertSame(1, $this->countRows());
-        self::assertSame([$kept->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+        self::assertSame([$kept->requireId()], $this->findEntryIdsForRule($rule));
     }
 
     public function testDeleteForUserInFeedsKeepsOtherReadersAndOtherFeeds(): void
@@ -145,11 +146,11 @@ final class MutedEntryRepositoryTest extends DbTestCase
         );
         $this->entityManager->persist($outside);
         $this->entityManager->flush();
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
-        $otherTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
-        $this->muteEntry($this->user, $inFeed, $term);
-        $this->muteEntry($this->user, $outside, $term);
-        $this->muteEntry($this->other, $inFeed, $otherTerm);
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
+        $otherRule = $this->persistRule($this->other, RuleConditionKind::Words, 'x');
+        $this->muteEntry($this->user, $inFeed, $rule);
+        $this->muteEntry($this->user, $outside, $rule);
+        $this->muteEntry($this->other, $inFeed, $otherRule);
 
         $this->mutedEntries()->deleteForUserInFeeds($this->user->requireId(), [$this->feed->requireId()]);
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
@@ -158,92 +159,83 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->mutedEntries()->deleteForUserInFeeds($this->user->requireId(), []);
         self::assertSame([], $recorder->queries());
 
-        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
-        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()));
+        self::assertSame([$outside->requireId()], $this->findEntryIdsForRule($rule));
+        self::assertSame([$inFeed->requireId()], $this->findEntryIdsForRule($otherRule));
     }
 
-    public function testDeleteForTermOutsideFeedsKeepsTheFeedsAndTheOtherTerms(): void
+    public function testDeleteForRuleOutsideFeedsKeepsTheFeedsAndTheOtherRules(): void
     {
         $elsewhere = $this->persistFeed('https://mute-entries.example/elsewhere.xml');
         $inFeed = $this->entryNamed('in the feed');
         $outside = $this->persistEntry($elsewhere, 'outside');
-        $outsideOfOtherTerm = $this->persistEntry($elsewhere, 'outside too');
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
-        $otherTerm = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'y');
-        $this->muteEntry($this->user, $inFeed, $term);
-        $this->muteEntry($this->user, $outside, $term);
-        $this->muteEntry($this->user, $outsideOfOtherTerm, $otherTerm);
-        $othersTerm = $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x');
-        $this->muteEntry($this->other, $outside, $othersTerm);
+        $outsideOfOtherRule = $this->persistEntry($elsewhere, 'outside too');
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
+        $otherRule = $this->persistRule($this->user, RuleConditionKind::Words, 'y');
+        $this->muteEntry($this->user, $inFeed, $rule);
+        $this->muteEntry($this->user, $outside, $rule);
+        $this->muteEntry($this->user, $outsideOfOtherRule, $otherRule);
+        $othersRule = $this->persistRule($this->other, RuleConditionKind::Words, 'x');
+        $this->muteEntry($this->other, $outside, $othersRule);
 
-        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds(
-            $term->requireId(),
+        $broughtBack = $this->mutedEntries()->deleteForRuleOutsideFeeds(
+            $rule->requireId(),
             [$this->feed->requireId()],
         );
 
         self::assertSame([$outside->requireId()], $broughtBack);
-        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+        self::assertSame([$inFeed->requireId()], $this->findEntryIdsForRule($rule));
         self::assertSame(
-            [$outsideOfOtherTerm->requireId()],
-            $this->mutedEntries()->findEntryIdsForTerm($otherTerm->requireId()),
+            [$outsideOfOtherRule->requireId()],
+            $this->findEntryIdsForRule($otherRule),
         );
-        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForTerm($othersTerm->requireId()));
+        self::assertSame([$outside->requireId()], $this->findEntryIdsForRule($othersRule));
     }
 
-    public function testDeleteForTermOutsideFeedsLeavesARowThatArrivesAfterItsRead(): void
+    public function testDeleteForRuleOutsideFeedsLeavesARowThatArrivesAfterItsRead(): void
     {
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
         $read = $this->entryNamed('read');
-        $this->muteEntry($this->user, $read, $term);
+        $this->muteEntry($this->user, $read, $rule);
         $arriving = $this->entryNamed('arriving');
+        $kept = $this->persistFeed('https://mute-entries.example/kept.xml');
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->interruptBefore('DELETE FROM muted_entry', function () use ($arriving, $term): void {
-            $this->mutedEntries()->insertMissing([$this->row($arriving, $term)], new \DateTimeImmutable(self::AT));
+        $recorder->interruptBefore('DELETE FROM muted_entry', function () use ($arriving, $rule): void {
+            $this->mutedEntries()->insertMissing([self::row($arriving, $rule)], new \DateTimeImmutable(self::AT));
         });
 
-        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds($term->requireId(), []);
+        $broughtBack = $this->mutedEntries()->deleteForRuleOutsideFeeds($rule->requireId(), [$kept->requireId()]);
 
         self::assertSame([$read->requireId()], $broughtBack);
-        self::assertSame([$arriving->requireId()], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
+        self::assertSame([$arriving->requireId()], $this->findEntryIdsForRule($rule));
     }
 
-    public function testDeleteForTermOutsideNoFeedAtAllDeletesEveryRowOfTheTerm(): void
+    public function testDeleteForRuleDeletesEveryRowOfTheRuleAndNoOther(): void
     {
         $entry = $this->entryNamed('in the feed');
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
-        $this->muteEntry($this->user, $entry, $term);
+        $entryOfOtherRule = $this->entryNamed('in the feed too');
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
+        $otherRule = $this->persistRule($this->user, RuleConditionKind::Words, 'y');
+        $this->muteEntry($this->user, $entry, $rule);
+        $this->muteEntry($this->user, $entryOfOtherRule, $otherRule);
 
-        $broughtBack = $this->mutedEntries()->deleteForTermOutsideFeeds($term->requireId(), []);
+        $broughtBack = $this->mutedEntries()->deleteForRule($rule->requireId());
 
         self::assertSame([$entry->requireId()], $broughtBack);
-        self::assertSame([], $this->mutedEntries()->findEntryIdsForTerm($term->requireId()));
-    }
-
-    public function testFindEntryIdsForTermListsItsEntriesAscending(): void
-    {
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x');
-        $older = $this->entryNamed('older');
-        $newer = $this->entryNamed('newer');
-        $this->muteEntry($this->user, $newer, $term);
-        $this->muteEntry($this->user, $older, $term);
-
-        self::assertSame(
-            [$older->requireId(), $newer->requireId()],
-            $this->mutedEntries()->findEntryIdsForTerm($term->requireId()),
-        );
+        self::assertSame([], $this->findEntryIdsForRule($rule));
+        self::assertSame([$entryOfOtherRule->requireId()], $this->findEntryIdsForRule($otherRule));
     }
 
     public function testFindReasonsForUserIgnoresAnotherUsersRows(): void
     {
         $entry = $this->entryNamed('a');
-        $this->muteEntry($this->other, $entry, $this->persistMutedTerm($this->other, MutedTermKind::Words, 'theirs'));
-        $this->muteEntry($this->user, $entry, $this->persistMutedTerm($this->user, MutedTermKind::Account, '@mine'));
+        $this->muteEntry($this->other, $entry, $this->persistRule($this->other, RuleConditionKind::Words, 'theirs'));
+        $this->muteEntry($this->user, $entry, $this->persistRule($this->user, RuleConditionKind::Account, '@mine'));
 
         $reasons = $this->mutedEntries()->findReasonsForUser($this->user->requireId(), [$entry->requireId()]);
 
         self::assertEquals(
-            [$entry->requireId() => new MutedTermDefinitionModel(MutedTermKind::Account, '@mine')],
+            [$entry->requireId() => new RuleConditionModel(RuleConditionKind::Account, '@mine')],
             $reasons,
         );
         self::assertSame([], $this->mutedEntries()->findReasonsForUser($this->user->requireId(), []));
@@ -252,7 +244,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
     public function testAMutedEntryIsFound(): void
     {
         $entry = $this->entryNamed('muted');
-        $this->muteEntry($this->user, $entry, $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->user, $entry, $this->persistRule($this->user, RuleConditionKind::Words, 'x'));
         $unmuted = $this->entryNamed('unmuted');
 
         self::assertTrue(
@@ -272,7 +264,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $entry->linkTo($item);
         $copy->linkTo($item);
         $this->entityManager->flush();
-        $this->muteEntry($this->user, $copy, $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->user, $copy, $this->persistRule($this->user, RuleConditionKind::Words, 'x'));
 
         self::assertTrue($this->mutedEntries()->hasMutedEntryOrItemCopy(
             $this->user->requireId(),
@@ -293,7 +285,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $entry = $this->entryNamed('theirs');
         $entry->linkTo($item);
         $this->entityManager->flush();
-        $this->muteEntry($this->other, $entry, $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->other, $entry, $this->persistRule($this->other, RuleConditionKind::Words, 'x'));
 
         self::assertFalse($this->mutedEntries()->hasMutedEntryOrItemCopy(
             $this->user->requireId(),
@@ -311,7 +303,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $muted = $this->entryNamed('muted');
         $this->attachLabel($label, $this->entryNamed('plain'));
         $this->attachLabel($label, $muted);
-        $this->muteEntry($this->user, $muted, $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->user, $muted, $this->persistRule($this->user, RuleConditionKind::Words, 'x'));
 
         self::assertTrue($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
         self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->other->requireId(), $label->requireId()));
@@ -324,15 +316,24 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->muteEntry(
             $this->user,
             $this->entryNamed('muted elsewhere'),
-            $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'),
+            $this->persistRule($this->user, RuleConditionKind::Words, 'x'),
         );
 
         self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
     }
 
-    private function row(Entry $entry, MutedTerm $term): MutedEntryRowModel
+    private static function row(Entry $entry, Rule $rule): RuleMatchModel
     {
-        return new MutedEntryRowModel($this->user->requireId(), $entry->requireId(), $term->requireId());
+        return new RuleMatchModel(RuleModel::fromRule($rule, null), $entry->requireId());
+    }
+
+    /** @return list<int> */
+    private function findEntryIdsForRule(Rule $rule): array
+    {
+        return array_map(
+            static fn (MutedEntry $row): int => $row->getEntry()->requireId(),
+            $this->mutedEntries()->findBy(['rule' => $rule], ['entry' => 'ASC']),
+        );
     }
 
     private function entryNamed(string $guid): Entry

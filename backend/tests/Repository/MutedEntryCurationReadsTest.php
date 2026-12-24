@@ -7,13 +7,13 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\MutedTerm;
 use App\Entity\RecommendationItem;
 use App\Entity\RecommendationRun;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
 use App\Enum\RecommendationEngineKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\ForYouFeedQuery;
 use App\Repository\ReadingHistoryRepository;
 use App\Repository\RecommendationCandidateRepository;
@@ -36,7 +36,7 @@ final class MutedEntryCurationReadsTest extends DbTestCase
 
     private Feed $feed;
 
-    private MutedTerm $term;
+    private Rule $rule;
 
     private Entry $muted;
 
@@ -54,11 +54,11 @@ final class MutedEntryCurationReadsTest extends DbTestCase
         $this->entityManager->persist($this->user);
         $this->feed = $this->persistFeed('https://muted-curation.example/feed.xml');
         $this->entityManager->persist(new Subscription($this->user, $this->feed, new \DateTimeImmutable(self::AT)));
-        $this->term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'election');
+        $this->rule = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
         $this->muted = $this->persistEntry($this->feed, 'Election A');
-        $this->muteEntry($this->user, $this->muted, $this->term);
+        $this->muteEntry($this->user, $this->muted, $this->rule);
         $this->starred = $this->persistEntry($this->feed, 'Election B');
-        $this->muteEntry($this->user, $this->starred, $this->term);
+        $this->muteEntry($this->user, $this->starred, $this->rule);
         $this->plain = $this->persistEntry($this->feed, 'Election C');
         $this->entityManager->flush();
     }
@@ -98,7 +98,7 @@ final class MutedEntryCurationReadsTest extends DbTestCase
     public function testThePoolLeavesAMutedEntryOutAndKeepsAMutedLabelledOne(): void
     {
         $labelled = $this->persistEntry($this->feed, 'Election D');
-        $this->muteEntry($this->user, $labelled, $this->term);
+        $this->muteEntry($this->user, $labelled, $this->rule);
         $this->attachLabel($this->labelNamed($this->user, 'keep'), $labelled);
 
         $pool = $this->candidates()->newestPool(

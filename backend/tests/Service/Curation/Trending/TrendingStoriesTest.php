@@ -12,7 +12,7 @@ use App\Entity\LinkCardContent;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Repository\EntryListRepository;
@@ -518,7 +518,7 @@ final class TrendingStoriesTest extends DbTestCase
     public function testAnOlderMemberTheReaderMutedKeepsADayStoryOutOfTheWeek(): void
     {
         $older = $this->olderMemberOfAShownDayStory();
-        $this->muteEntry($this->reader, $older, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'older'));
+        $this->muteEntry($this->reader, $older, $this->persistRule($this->reader, RuleConditionKind::Words, 'older'));
 
         self::assertSame([], $this->storyIdsFor(TrendingWindow::Week));
     }
@@ -536,7 +536,7 @@ final class TrendingStoriesTest extends DbTestCase
     public function testACardLeavesAMutedMemberOutOfItsCount(): void
     {
         $older = $this->olderMemberOfAShownDayStory();
-        $this->muteEntry($this->reader, $older, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'older'));
+        $this->muteEntry($this->reader, $older, $this->persistRule($this->reader, RuleConditionKind::Words, 'older'));
 
         self::assertSame(5, $this->storiesFor(TrendingWindow::Day)[0]->story->memberCount);
     }
@@ -551,9 +551,9 @@ final class TrendingStoriesTest extends DbTestCase
             $feeds,
         );
         $this->fixtures->story(TrendingWindow::Day, '2031-05-14 08:00:00', ...$members);
-        $term = $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'muted');
+        $rule = $this->persistRule($this->reader, RuleConditionKind::Words, 'muted');
         foreach ($members as $member) {
-            $this->muteEntry($this->reader, $member, $term);
+            $this->muteEntry($this->reader, $member, $rule);
         }
 
         self::assertCount(1, $this->storiesFor(TrendingWindow::Day));

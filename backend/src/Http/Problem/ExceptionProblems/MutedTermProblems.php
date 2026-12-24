@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\MessageProblem;
-use App\Service\Library\Mute\Exception\InvalidMutedTermException;
-use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
-use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
-use App\Service\Library\Mute\Exception\MutedTermTakenException;
-use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
-use App\Service\Library\Mute\Exception\MutedTermUnknownFeedException;
+use App\Service\Library\Rule\Exception\InvalidRuleException;
+use App\Service\Library\Rule\Exception\RuleLimitReachedException;
+use App\Service\Library\Rule\Exception\RuleNotAHandleException;
+use App\Service\Library\Rule\Exception\RuleTakenException;
+use App\Service\Library\Rule\Exception\RuleTooVagueException;
+use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MutedTermProblems implements ExceptionProblemsInterface
@@ -18,32 +18,32 @@ final readonly class MutedTermProblems implements ExceptionProblemsInterface
     public function problems(): array
     {
         return [
-            MutedTermTakenException::class => new MessageProblem(
+            RuleTakenException::class => new MessageProblem(
                 'muted_term_taken',
                 'Term already muted',
                 Response::HTTP_CONFLICT,
             ),
-            MutedTermLimitReachedException::class => new MessageProblem(
+            RuleLimitReachedException::class => new MessageProblem(
                 'muted_term_limit_reached',
                 'Too many muted terms',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
-            MutedTermNotAHandleException::class => new MessageProblem(
+            RuleNotAHandleException::class => new MessageProblem(
                 'muted_term_not_a_handle',
                 'Not an account handle',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
-            MutedTermTooVagueException::class => new MessageProblem(
+            RuleTooVagueException::class => new MessageProblem(
                 'muted_term_too_vague',
                 'Muted term too vague',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
-            MutedTermUnknownFeedException::class => new MessageProblem(
+            RuleUnknownFeedException::class => new MessageProblem(
                 'muted_term_unknown_feed',
                 'Unknown feed',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
-            InvalidMutedTermException::class => new MessageProblem(
+            InvalidRuleException::class => new MessageProblem(
                 'invalid_muted_term',
                 'Invalid muted term',
                 Response::HTTP_UNPROCESSABLE_ENTITY,

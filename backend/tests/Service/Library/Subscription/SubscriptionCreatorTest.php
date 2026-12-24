@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Subscription;
 
 use App\Entity\MutedEntry;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Service\Library\Subscription\SubscriptionCreator;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
@@ -30,7 +30,7 @@ final class SubscriptionCreatorTest extends DbTestCase
         $matching = $this->persistEntry($feed, '(g+) x');
         $this->persistEntry($feed, 'Plain');
         $alice = $this->user('alice@example.com');
-        $term = $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
 
         $this->creator()->create($alice, $feed->getUrl(), 'xml', []);
 
@@ -39,7 +39,7 @@ final class SubscriptionCreatorTest extends DbTestCase
             static fn (MutedEntry $row): int => $row->getEntry()->requireId(),
             $rows,
         ));
-        self::assertSame($term->requireId(), $rows[0]->getMutedTerm()->requireId());
+        self::assertSame($rule->requireId(), $rows[0]->getRule()->requireId());
     }
 
     public function testSubscribingMutesTheEntriesWhoseWholeTitleIsATitleTerm(): void
@@ -48,7 +48,7 @@ final class SubscriptionCreatorTest extends DbTestCase
         $matching = $this->persistEntry($feed, 'Weekly Roundup');
         $this->persistEntry($feed, 'Weekly Roundup #12');
         $alice = $this->user('alice@example.com');
-        $this->persistMutedTerm($alice, MutedTermKind::Title, 'weekly roundup');
+        $this->persistRule($alice, RuleConditionKind::Title, 'weekly roundup');
 
         $this->creator()->create($alice, $feed->getUrl(), 'xml', []);
 
@@ -58,7 +58,7 @@ final class SubscriptionCreatorTest extends DbTestCase
         ));
     }
 
-    public function testSubscribingMutesNothingForAUserWithoutTerms(): void
+    public function testSubscribingMutesNothingForAUserWithoutRules(): void
     {
         $feed = $this->persistFeed();
         $this->persistEntry($feed, '(g+) x');
@@ -73,7 +73,7 @@ final class SubscriptionCreatorTest extends DbTestCase
         $feed = $this->persistFeed();
         $matching = $this->persistEntry($feed, '(g+) x');
         $alice = $this->user('alice@example.com');
-        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
         $subscription = $this->creator()->create($alice, $feed->getUrl(), 'xml', []);
         $this->entityManager->remove($subscription);
         $this->entityManager->flush();

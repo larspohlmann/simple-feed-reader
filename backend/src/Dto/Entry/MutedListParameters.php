@@ -6,7 +6,7 @@ namespace App\Dto\Entry;
 
 use App\Exception\ValidationException;
 
-/** What the muted list reads from its query string (#2649): `muted=1`, narrowed to one term by `mutedTerm`. */
+/** What the muted list reads from its query string (#2649): `muted=1`, narrowed to one rule by `mutedTerm`. */
 final readonly class MutedListParameters
 {
     public function __construct(
@@ -16,9 +16,9 @@ final readonly class MutedListParameters
     }
 
     /**
-     * @throws ValidationException when a term narrows a list that is not the muted one
+     * @throws ValidationException when a rule narrows a list that is not the muted one
      */
-    public function ensureTermNarrowsMutedList(): void
+    public function ensureRuleNarrowsMutedList(): void
     {
         if ($this->mutedTerm !== null && !$this->muted) {
             throw new ValidationException(['mutedTerm' => ['mutedTerm needs muted=1.']]);

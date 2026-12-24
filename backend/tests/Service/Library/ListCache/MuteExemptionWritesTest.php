@@ -8,7 +8,7 @@ use App\Entity\Entry;
 use App\Entity\Label;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
@@ -44,7 +44,7 @@ final class MuteExemptionWritesTest extends DbTestCase
         $entry->linkTo($item);
         $copy->linkTo($item);
         $this->entityManager->flush();
-        $this->muteEntry($user, $copy, $this->persistMutedTerm($user, MutedTermKind::Words, 'copy'));
+        $this->muteEntry($user, $copy, $this->persistRule($user, RuleConditionKind::Words, 'copy'));
 
         $this->exemptionWrites()->recordExemptionChange($user->requireId(), $entry);
 
@@ -56,7 +56,7 @@ final class MuteExemptionWritesTest extends DbTestCase
         $user = $this->user('exemption-label@example.com');
         $entry = $this->persistEntry($this->persistFeed(), 'labelled');
         $label = $this->persistLabel($user, $entry);
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'labelled'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, 'labelled'));
 
         self::assertTrue($this->exemptionWrites()->hasExemptingLabel($user->requireId(), $label->requireId()));
     }

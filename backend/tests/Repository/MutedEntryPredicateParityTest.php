@@ -7,10 +7,10 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\VoteScore;
 use App\Repository\MutedEntryDql;
 use App\Repository\MutedEntrySql;
@@ -35,7 +35,7 @@ final class MutedEntryPredicateParityTest extends DbTestCase
 
     private Feed $feed;
 
-    private MutedTerm $term;
+    private Rule $rule;
 
     /** @var array<string, int> entry id by fixture name */
     private array $entryIds = [];
@@ -48,7 +48,7 @@ final class MutedEntryPredicateParityTest extends DbTestCase
         $this->entityManager->persist($this->user);
         $this->entityManager->persist($this->other);
         $this->feed = $this->persistFeed('https://muted-parity.example/feed.xml');
-        $this->term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'election');
+        $this->rule = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
 
         $this->remember('unmuted', $this->persistEntry($this->feed, 'Election unmuted'));
         $this->remember('muted', $this->persistMutedEntry('Election muted'));
@@ -150,7 +150,7 @@ final class MutedEntryPredicateParityTest extends DbTestCase
     private function persistMutedEntry(string $name): Entry
     {
         $entry = $this->persistEntry($this->feed, 'Election ' . $name);
-        $this->muteEntry($this->user, $entry, $this->term);
+        $this->muteEntry($this->user, $entry, $this->rule);
         $this->remember($name, $entry);
 
         return $entry;

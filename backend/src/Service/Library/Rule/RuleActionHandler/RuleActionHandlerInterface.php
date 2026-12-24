@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Library\Rule\RuleActionHandler;
+
+use App\Service\Library\Rule\Model\RuleMatchModel;
+use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+
+/** What one RuleAction does with the posts its rules match, indexed by the action's value; it owns what it stores. */
+#[AutoconfigureTag('app.rule_action_handler')]
+interface RuleActionHandlerInterface
+{
+    /**
+     * @param list<RuleMatchModel> $matches every matching rule; for an entry, each user's lowest rule id first
+     *
+     * @return int the results stored, without a match that adds nothing to what is there
+     */
+    public function apply(array $matches): int;
+
+    /**
+     * @param list<int> $keptFeedIds with none, everything the rule did goes
+     *
+     * @return list<int> the entries it took its result from
+     */
+    public function withdraw(int $ruleId, array $keptFeedIds): array;
+
+    /** @param list<int> $entryIds */
+    public function forgetEntries(array $entryIds): void;
+
+    /** @param list<int> $feedIds */
+    public function forgetFeeds(int $userId, array $feedIds): void;
+}

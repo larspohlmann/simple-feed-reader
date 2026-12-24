@@ -8,14 +8,15 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\SocialAccount;
 use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
@@ -25,7 +26,7 @@ use App\Repository\RefusedProfileSubscriptionRepository;
 use App\Repository\SocialAccountRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
-use App\Service\Library\Mute\MutedTermEditor;
+use App\Service\Library\Rule\RuleEditor;
 use App\Service\Library\SavedPosts\SavedStateMover;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Library\Subscription\SubscriptionService;
@@ -143,51 +144,51 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         self::assertTrue($moved->isHidden());
     }
 
-    public function testATermOnTheRefusedFeedEndsUpOnTheAuthorFeedAlone(): void
+    public function testARuleOnTheRefusedFeedEndsUpOnTheAuthorFeedAlone(): void
     {
         $user = $this->user('switch-muted@example.test');
         $account = $this->blueskyAccountOf($user);
-        $term = $this->termOn($this->rssSubscription($user));
+        $rule = $this->ruleOn($this->rssSubscription($user));
         $this->sweep(1);
         $this->fetch($this->authorSubscriptionOf($account)?->getFeed());
 
         self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
 
         $this->entityManager->clear();
-        $stored = $this->reload($term);
+        $stored = $this->reload($rule);
         self::assertSame([$this->authorSubscriptionOf($account)?->requireId()], self::chosenIds($stored));
         self::assertFalse($stored->isBackfilling());
     }
 
-    public function testATermFollowsOntoAnAuthorFeedTheSubscriberFollowedAlready(): void
+    public function testARuleFollowsOntoAnAuthorFeedTheSubscriberFollowedAlready(): void
     {
         $user = $this->user('switch-muted-followed@example.test');
         $account = $this->blueskyAccountOf($user);
         $author = PrivateFeedModel::author(BlueskyProfiles::RUSTY, 'Rusty');
         $this->fetch(self::service(PrivateFeeds::class)->subscribe($account, $author, [])->getFeed());
-        $term = $this->termOn($this->rssSubscription($user));
+        $rule = $this->ruleOn($this->rssSubscription($user));
 
         self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
 
         $this->entityManager->clear();
-        $stored = $this->reload($term);
+        $stored = $this->reload($rule);
         self::assertSame([$this->authorSubscriptionOf($account)?->requireId()], self::chosenIds($stored));
         self::assertTrue($stored->isBackfilling());
     }
 
-    public function testATermRestrictedWhileTheMoveWaitsFollowsWhenItFinishes(): void
+    public function testARuleRestrictedWhileTheMoveWaitsFollowsWhenItFinishes(): void
     {
         $user = $this->user('switch-muted-waiting@example.test');
         $account = $this->blueskyAccountOf($user);
         $rss = $this->rssSubscription($user);
         $this->sweep(1);
-        $term = $this->termOn($rss);
+        $rule = $this->ruleOn($rss);
         $this->fetch($this->authorSubscriptionOf($account)?->getFeed());
 
         self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
 
         $this->entityManager->clear();
-        $stored = $this->reload($term);
+        $stored = $this->reload($rule);
         self::assertSame([$this->authorSubscriptionOf($account)?->requireId()], self::chosenIds($stored));
         self::assertTrue($stored->isBackfilling());
     }
@@ -599,15 +600,22 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         );
     }
 
-    private function termOn(Subscription $subscription): MutedTerm
+    private function ruleOn(Subscription $subscription): Rule
     {
         $at = new \DateTimeImmutable(self::NOW);
-        $term = new MutedTerm($subscription->getUser(), MutedTermKind::Words, 'post', 'post', $at);
-        $term->restrictToSubscriptions([$subscription]);
-        $this->entityManager->persist($term);
+        $rule = new Rule(
+            $subscription->getUser(),
+            RuleAction::Mute,
+            RuleConditionKind::Words,
+            'post',
+            'post',
+            $at,
+        );
+        $rule->restrictToSubscriptions([$subscription]);
+        $this->entityManager->persist($rule);
         $this->entityManager->flush();
 
-        return $term;
+        return $rule;
     }
 
     /** A first fetch that brought one post. */
@@ -619,18 +627,18 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         $this->entityManager->flush();
     }
 
-    private function reload(MutedTerm $term): MutedTerm
+    private function reload(Rule $rule): Rule
     {
-        $stored = $this->entityManager->find(MutedTerm::class, $term->requireId());
+        $stored = $this->entityManager->find(Rule::class, $rule->requireId());
         self::assertNotNull($stored);
 
         return $stored;
     }
 
     /** @return list<int> */
-    private static function chosenIds(MutedTerm $term): array
+    private static function chosenIds(Rule $rule): array
     {
-        return array_map(static fn (Subscription $each): int => $each->requireId(), $term->getSubscriptions());
+        return array_map(static fn (Subscription $each): int => $each->requireId(), $rule->getSubscriptions());
     }
 
     private function sweep(int $calls): HiddenProfileSwitchReportModel
@@ -658,7 +666,7 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
                 $this->entityManager,
             ),
             self::service(SubscriptionService::class),
-            self::service(MutedTermEditor::class),
+            self::service(RuleEditor::class),
         );
     }
 

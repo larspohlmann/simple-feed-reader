@@ -8,7 +8,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\Subscription;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\EntryRepository;
 use App\Service\Foundation\CanonicalItem\CanonicalItemLinker;
 use App\Service\Ingestion\Ingest\ArrivedEntries;
@@ -42,13 +42,13 @@ final class RestoredEntryFinisherTest extends DbTestCase
         self::assertSame([], $walked->getArrayCopy());
     }
 
-    public function testRestoredEntriesAreMatchedAgainstTheRestoredTerms(): void
+    public function testRestoredEntriesAreMatchedAgainstTheRestoredRules(): void
     {
         $user = $this->user('restorer@example.com');
         $feed = new Feed('https://example.com/feed.xml');
         $this->entityManager->persist($feed);
         $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01')));
-        $this->persistMutedTerm($user, MutedTermKind::Words, '(g+)');
+        $this->persistRule($user, RuleConditionKind::Words, '(g+)');
         $published = new \DateTimeImmutable('2026-11-29 10:00:00');
         $muted = new Entry($feed, 'muted', null, '(g+) Neues', $published, $published);
         $kept = new Entry($feed, 'kept', null, 'Neues', $published, $published);
