@@ -123,8 +123,10 @@ final readonly class RuleEditor
     public function removeAllForLabel(Label $label): void
     {
         $labelId = $label->requireId();
-        foreach ($this->rules->findBy(['label' => $label], ['id' => 'ASC']) as $rule) {
-            $this->removeIfSetting($labelId, $rule->requireId());
+        foreach ($this->rules->findForUser($label->getUser()->requireId()) as $rule) {
+            if ($rule->getLabel()?->requireId() === $labelId) {
+                $this->removeIfSetting($labelId, $rule->requireId());
+            }
         }
     }
 
