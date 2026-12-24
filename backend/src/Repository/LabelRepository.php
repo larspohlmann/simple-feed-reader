@@ -143,6 +143,10 @@ final class LabelRepository extends ServiceEntityRepository
             ->select('IDENTITY(labeled.label) AS labelId', 'IDENTITY(labeled.rule) AS ruleId')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'label')) . ' AS folderCount')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'rule')) . ' AS ruleCount')
+            ->andWhere(\sprintf(
+                'labeled.label IN (SELECT IDENTITY(ownRule.label) FROM %s ownRule WHERE ownRule.user = :user)',
+                Rule::class,
+            ))
             ->groupBy('labeled.label', 'labeled.rule');
         /** @var list<array{labelId: int|string, ruleId: int|string|null, folderCount: int|string, ruleCount: int|string}> $rows */
         $rows = self::buildFoldKeyQuery($query)->getScalarResult();
