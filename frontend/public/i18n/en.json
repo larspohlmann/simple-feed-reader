@@ -345,8 +345,10 @@
         "matchesAscendingSpoken": ", fewest first",
         "matchesDescendingSpoken": ", most first"
       },
-      "hiddenCount": "{{count}} hidden",
-      "labelledCount": "{{count}} labelled",
+      "count": {
+        "mute": "{{count}} hidden",
+        "label": "{{count}} labelled"
+      },
       "matching": "Matching",
       "explanation": {
         "mute": "Hides the post from every list. Favorites, kept, liked and shared posts stay, and so does a post you labelled yourself.",

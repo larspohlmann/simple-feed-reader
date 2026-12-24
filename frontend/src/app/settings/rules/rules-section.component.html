@@ -71,6 +71,8 @@
 
     @for (rule of visibleRules(); track rule.id) {
       @let action = rule.action;
+      @let label = findLabel(action);
+      @let showsResult = action.type !== 'label' || label !== null;
       <app-settings-row data-testid="rule-row" [title]="rule.term">
         <span rowDescription [id]="'rule-line-' + rule.id">
           @let feedless = hasNoFeedLeft(rule);
@@ -91,8 +93,8 @@
           }
           @if (!named || !feedless) {
             &ngsp;<span aria-hidden="true">·</span>&ngsp;
-            @let countKey = action.type === 'mute' ? 'hiddenCount' : 'labelledCount';
-            @let countText = 'settings.rules.' + countKey | transloco: { count: rule.matchCount };
+            @let countText =
+              'settings.rules.count.' + action.type | transloco: { count: rule.matchCount };
             @if (rule.matching) {
               {{ 'settings.rules.matching' | transloco }}
               <app-pending-dots class="matching-dots" />
@@ -110,21 +112,23 @@
                 class="quiet-link"
                 data-testid="rule-count"
                 routerLink="/"
-                [queryParams]="{ view: 'labeled', label: action.labelId }"
+                [queryParams]="selectionQueryParams({ view: 'labeled', label: action.labelId })"
                 >{{ countText }}</a
               >
             }
           }
         </span>
-        @if (action.type === 'mute') {
+        @if (showsResult) {
           <span rowPill appPill="chip" data-testid="rule-result" [id]="'rule-result-' + rule.id">
-            <app-icon name="visibility_off" size="sm" />
-            <span class="pill-label">{{ 'settings.rules.action.mute' | transloco }}</span>
-          </span>
-        } @else if (findLabel(action); as label) {
-          <span rowPill appPill="chip" data-testid="rule-result" [id]="'rule-result-' + rule.id">
-            <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
-            <span class="pill-label">{{ label.name }}</span>
+            @if (label !== null) {
+              <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+              <span class="pill-label">{{ label.name }}</span>
+            } @else {
+              <app-icon [name]="actionSymbols[action.type]" size="sm" />
+              <span class="pill-label">{{
+                'settings.rules.action.' + action.type | transloco
+              }}</span>
+            }
           </span>
         }
         <app-button
@@ -132,7 +136,9 @@
           size="sm"
           data-testid="rule-edit"
           [ariaLabel]="'settings.rules.editRule' | transloco: { term: rule.term }"
-          [ariaDescribedBy]="'rule-line-' + rule.id + ' rule-result-' + rule.id"
+          [ariaDescribedBy]="
+            'rule-line-' + rule.id + (showsResult ? ' rule-result-' + rule.id : '')
+          "
           (click)="openDialog(rule)"
         >
           {{ 'settings.rules.edit' | transloco }}
@@ -152,14 +158,12 @@
 
   <app-settings-group headless>
     <dl class="explanation">
-      <div>
-        <dt>{{ 'settings.rules.action.mute' | transloco }}</dt>
-        <dd>{{ 'settings.rules.explanation.mute' | transloco }}</dd>
-      </div>
-      <div>
-        <dt>{{ 'settings.rules.action.label' | transloco }}</dt>
-        <dd>{{ 'settings.rules.explanation.label' | transloco }}</dd>
-      </div>
+      @for (type of actionTypes; track type) {
+        <div>
+          <dt>{{ 'settings.rules.action.' + type | transloco }}</dt>
+          <dd>{{ 'settings.rules.explanation.' + type | transloco }}</dd>
+        </div>
+      }
       <div>
         <dt>{{ 'settings.rules.explanation.bothTitle' | transloco }}</dt>
         <dd>{{ 'settings.rules.explanation.both' | transloco }}</dd>

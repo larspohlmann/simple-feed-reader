@@ -345,8 +345,10 @@
         "matchesAscendingSpoken": ", wenigste zuerst",
         "matchesDescendingSpoken": ", meiste zuerst"
       },
-      "hiddenCount": "Ausgeblendet: {{count}}",
-      "labelledCount": "Mit Label: {{count}}",
+      "count": {
+        "mute": "Ausgeblendet: {{count}}",
+        "label": "Mit Label: {{count}}"
+      },
       "matching": "Wird abgeglichen",
       "explanation": {
         "mute": "Blendet den Beitrag in allen Listen aus. Favoriten sowie gemerkte, gelikte und geteilte Beiträge bleiben sichtbar, ebenso Beiträge, denen du selbst ein Label gegeben hast.",

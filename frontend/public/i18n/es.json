@@ -345,8 +345,10 @@
         "matchesAscendingSpoken": ", de menos a más",
         "matchesDescendingSpoken": ", de más a menos"
       },
-      "hiddenCount": "Ocultos: {{count}}",
-      "labelledCount": "Con rótulo: {{count}}",
+      "count": {
+        "mute": "Ocultos: {{count}}",
+        "label": "Con rótulo: {{count}}"
+      },
       "matching": "Buscando",
       "explanation": {
         "mute": "Oculta la publicación en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",

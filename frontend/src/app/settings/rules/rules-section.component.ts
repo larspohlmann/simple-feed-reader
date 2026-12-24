@@ -20,6 +20,7 @@ import { Subscription } from 'rxjs';
 import { parseProblem, problemText } from '../../core/problem';
 import { LabelTally } from '../../reader/labels/labels.models';
 import { LabelsStore } from '../../reader/labels/labels.store';
+import { selectionQueryParams } from '../../reader/query/selection-params';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { TrendingCountStore } from '../../reader/trending/trending-count.store';
@@ -32,7 +33,7 @@ import { PillDirective } from '../../shared/pill/pill.directive';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { RULE_ACTION_TYPES, RuleAction, RuleActionType } from './rule';
+import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RuleAction, RuleActionType } from './rule';
 import {
   RuleDialogComponent,
   RuleDialogData,
@@ -80,6 +81,9 @@ export class RulesSectionComponent implements OnInit {
   protected readonly feedLines = inject(RuleFeedLines);
 
   protected readonly hasNoFeedLeft = hasNoFeedLeft;
+  protected readonly selectionQueryParams = selectionQueryParams;
+  protected readonly actionTypes = RULE_ACTION_TYPES;
+  protected readonly actionSymbols = ACTION_SYMBOLS;
   protected readonly filters: readonly RulesFilter[] = ['all', ...RULE_ACTION_TYPES];
   protected readonly sortKeys: readonly RulesSortKey[] = ['name', 'matches'];
 
@@ -92,19 +96,15 @@ export class RulesSectionComponent implements OnInit {
   protected readonly showsBar = computed(() => this.rules().length > 1);
   /** Without the bar nothing could lift a filter, so none applies. */
   protected readonly filter = computed(() => (this.showsBar() ? this.pickedFilter() : 'all'));
-  protected readonly filterCounts = computed<Record<RulesFilter, number>>(() => ({
-    all: this.rules().length,
-    mute: this.rules().filter((rule) => rule.action.type === 'mute').length,
-    label: this.rules().filter((rule) => rule.action.type === 'label').length,
-  }));
-  protected readonly visibleRules = computed(() => {
-    const filter = this.filter();
-    return sortRules(
-      this.rules().filter((rule) => filter === 'all' || rule.action.type === filter),
-      this.order(),
-      this.feedLines.collator(),
-    );
-  });
+  protected readonly filterCounts = computed(
+    () =>
+      Object.fromEntries(
+        this.filters.map((filter) => [filter, this.filterRules(filter).length]),
+      ) as Record<RulesFilter, number>,
+  );
+  protected readonly visibleRules = computed(() =>
+    sortRules(this.filterRules(this.filter()), this.order(), this.feedLines.collator()),
+  );
 
   private readonly newRuleButton = viewChild.required<ButtonComponent>('newRule');
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -144,6 +144,10 @@ export class RulesSectionComponent implements OnInit {
       .closed.subscribe((result) => {
         if (result !== undefined) this.adoptChange(result);
       });
+  }
+
+  private filterRules(filter: RulesFilter): RuleDto[] {
+    return this.rules().filter((rule) => filter === 'all' || rule.action.type === filter);
   }
 
   private adoptChange(change: RuleDialogResult): void {

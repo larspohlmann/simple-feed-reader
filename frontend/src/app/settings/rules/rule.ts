@@ -9,4 +9,8 @@ export interface RuleCondition {
 
 export const RULE_ACTION_TYPES = ['mute', 'label'] as const;
 export type RuleActionType = (typeof RULE_ACTION_TYPES)[number];
+export const ACTION_SYMBOLS: Record<RuleActionType, string> = {
+  mute: 'visibility_off',
+  label: 'label',
+};
 export type RuleAction = { type: 'mute' } | { type: 'label'; labelId: number };

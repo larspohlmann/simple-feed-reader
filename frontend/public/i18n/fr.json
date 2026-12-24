@@ -345,8 +345,10 @@
         "matchesAscendingSpoken": ", du plus petit nombre au plus grand",
         "matchesDescendingSpoken": ", du plus grand nombre au plus petit"
       },
-      "hiddenCount": "Masqués : {{count}}",
-      "labelledCount": "Avec libellé : {{count}}",
+      "count": {
+        "mute": "Masqués : {{count}}",
+        "label": "Avec libellé : {{count}}"
+      },
       "matching": "Recherche en cours",
       "explanation": {
         "mute": "Masque la publication dans toutes les listes. Les favoris et les publications mises de côté, aimées ou partagées restent visibles, tout comme celles auxquelles vous avez ajouté un libellé vous-même.",

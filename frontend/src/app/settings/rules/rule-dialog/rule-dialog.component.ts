@@ -22,15 +22,13 @@ import {
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
 import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.component';
 import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
-import { RULE_ACTION_TYPES, RULE_KINDS, RuleActionType, RuleKind } from '../rule';
+import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RULE_KINDS, RuleActionType, RuleKind } from '../rule';
 import { UNKNOWN_FEED_PROBLEM, buildNameCollator } from '../rule-feeds';
 import { RuleDto, RulesApi } from '../rules-api';
 import { FeedsScope, RuleForm } from './rule-form';
 
 const UNKNOWN_LABEL_PROBLEM = 'rule_unknown_label';
 const RULE_GONE_PROBLEM = 'not_found';
-
-const ACTION_SYMBOLS: Record<RuleActionType, string> = { mute: 'visibility_off', label: 'label' };
 
 export interface RuleDialogData {
   /** Null for a new rule. */

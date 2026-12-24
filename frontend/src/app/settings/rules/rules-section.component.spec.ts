@@ -488,6 +488,19 @@ describe('RulesSectionComponent', () => {
       ]);
     });
 
+    it('describes an Edit button by the pill only once the label is known', () => {
+      labels.labels.set([]);
+      mount([aLabelRule()]);
+      const describedBy = (): string | null =>
+        editButton(rows()[0]).getAttribute('aria-describedby');
+      expect(describedBy()).toBe('rule-line-2');
+
+      labels.labels.set([ENERGY]);
+      fixture.detectChanges();
+
+      expect(describedBy()).toBe('rule-line-2 rule-result-2');
+    });
+
     it('lists a rule it added and reloads what the rule changes', () => {
       mount([aRule()]);
       openNewRule();
