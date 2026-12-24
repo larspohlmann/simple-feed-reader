@@ -63,10 +63,12 @@ final readonly class EntryLabeling
     public function detach(Label $label, Entry $entry): void
     {
         $user = $label->getUser();
-        $copyIds = $this->findCopyIds($user, $entry->requireId());
-        // Marked first, so that no rule puts the label back between the two writes.
-        $this->entryLabelRemovals->addMissing($label->requireId(), $copyIds);
-        $this->entryLabels->removeWithCopies($label->requireId(), $entry->requireId(), $copyIds);
+        [$labelId, $entryId] = [$label->requireId(), $entry->requireId()];
+        // Marked before its copies are listed: a copy stored later finds the mark, one stored earlier is listed.
+        $this->entryLabelRemovals->addMissing($labelId, [$entryId]);
+        $copyIds = $this->findCopyIds($user, $entryId);
+        $this->entryLabelRemovals->addMissing($labelId, $copyIds);
+        $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
     }
 

@@ -28,6 +28,7 @@ use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Clock\ClockInterface;
@@ -229,6 +230,25 @@ final class EntryLabelingTest extends DbTestCase
         self::assertSame([$entry->requireId(), $copy->requireId()], $this->findTakenOffEntryIds($label));
     }
 
+    public function testACopyThatArrivesDuringADetachDoesNotKeepTheLabel(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-arriving-copy@example.com');
+        $entry = $this->persistInNewFeed($user, 'https://copies.example/a.xml', 'https://article.example/1');
+        $this->persistLabelingRule($label, 'copy');
+        $matcher = $this->service(RuleMatcher::class);
+        $matcher->matchArrived([$entry]);
+        $recorder = $this->service(QueryRecorder::class, QueryRecorder::SERVICE_ID);
+        $recorder->interruptBefore('INTO entry_label_removal', function () use ($user, $matcher): void {
+            $copy = $this->persistInNewFeed($user, 'https://copies.example/b.xml', 'https://article.example/1');
+            self::assertCount(1, $matcher->matchArrived([$copy]));
+        });
+
+        $this->labeling()->detach($label, $entry);
+
+        self::assertSame([], $this->findLabelRows($label));
+        self::assertCount(2, $this->findTakenOffEntryIds($label));
+    }
+
     public function testDetachTakesTheRuleLabelOffACrossPostAndMarksIt(): void
     {
         [$user, $label] = $this->seedLabelAndEntry('labeling-cross-post@example.com');
@@ -330,9 +350,9 @@ final class EntryLabelingTest extends DbTestCase
      *
      * @return TService
      */
-    private function service(string $class): object
+    private function service(string $class, ?string $serviceId = null): object
     {
-        $service = self::getContainer()->get($class);
+        $service = self::getContainer()->get($serviceId ?? $class);
         self::assertInstanceOf($class, $service);
 
         return $service;
