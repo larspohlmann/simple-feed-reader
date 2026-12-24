@@ -20,11 +20,22 @@ const leadOf = (id: number) =>
 interface Counts {
   readonly outletCount: number;
   readonly shareCount: number;
+  readonly memberCount: number;
   readonly rising: boolean;
 }
-const TYPICAL_COUNTS: Counts = { outletCount: 33, shareCount: 10, rising: false };
+const TYPICAL_COUNTS: Counts = {
+  outletCount: 33,
+  shareCount: 10,
+  memberCount: 24,
+  rising: false,
+};
 /** The widest counts the foot can carry: three-digit counts, rising, in the longest wording (es). */
-const WIDEST_COUNTS: Counts = { outletCount: 123, shareCount: 123, rising: true };
+const WIDEST_COUNTS: Counts = {
+  outletCount: 123,
+  shareCount: 123,
+  memberCount: 123,
+  rising: true,
+};
 
 function trending(counts: Counts): TrendingResponseDto {
   return {
@@ -37,7 +48,6 @@ function trending(counts: Counts): TrendingResponseDto {
       followed: false,
       viewed: false,
       ...counts,
-      memberCount: 1,
       createdAt: '2026-11-17T08:00:00Z',
       lastAddedAt: '2026-11-18T07:00:00Z',
       leadEntryId: leadOf(id).id,
@@ -56,12 +66,12 @@ function storyPage(id: number): StoryPageDto {
       synopsis: SYNOPSIS,
       outletCount: TYPICAL_COUNTS.outletCount,
       shareCount: TYPICAL_COUNTS.shareCount,
-      memberCount: 1,
+      memberCount: TYPICAL_COUNTS.memberCount,
       followed: false,
       createdAt: '2026-11-17T08:00:00Z',
       lastAddedAt: '2026-11-18T07:00:00Z',
     },
-    memberCount: 1,
+    memberCount: TYPICAL_COUNTS.memberCount,
     unreadCount: 1,
     unreadEntryIds: [leadOf(id).id],
     outletCount: TYPICAL_COUNTS.outletCount,
@@ -241,6 +251,21 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
         expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5);
         expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 0.5);
       }
+    });
+
+    test('the date line with the widest total stays inside the column', async ({ page }) => {
+      await openTrending(page, { magazineStyle: 'airy', counts: WIDEST_COUNTS, lang: 'es' });
+      const title = airyTitles(page).first();
+      const dates = title.locator('app-story-dates');
+      await expect(dates.locator('.total')).toHaveText('123 entradas');
+      const column = await boxOf(title.locator('.story-foot'));
+      const box = await boxOf(dates);
+
+      expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 0.5);
+      expect(
+        await dates.evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0);
     });
   });
 });
