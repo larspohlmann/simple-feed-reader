@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Entry;
+use App\Entity\EntryLabelRemoval;
 use App\Entity\EntryState;
 use App\Entity\SocialLike;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -37,9 +38,12 @@ final class EntryTwinRepository extends ServiceEntityRepository
                 . ' WHERE userState.entry = sourceEntry AND userState.user = :user)'
                 . ' OR EXISTS (SELECT userLike.id FROM %s userLike'
                 . ' WHERE userLike.canonicalItem = sourceEntry.canonicalItem AND userLike.user = :user)'
+                . ' OR EXISTS (SELECT IDENTITY(removal.entry) FROM %s removal JOIN removal.label label'
+                . ' WHERE removal.entry = sourceEntry AND label.user = :user)'
                 . ' OR %s)',
                 EntryState::class,
                 SocialLike::class,
+                EntryLabelRemoval::class,
                 EntryShareDql::buildSharedCondition('sourceEntry'),
             ))
             ->setParameter('targetFeed', $targetFeedId)

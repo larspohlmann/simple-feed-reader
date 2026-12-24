@@ -9,6 +9,7 @@ use App\Entity\Entry;
 use App\Entity\EntryMarks;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
+use App\Repository\EntryLabelRemovalRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
@@ -20,6 +21,7 @@ final readonly class SavedStateMover
         private EntryStateRepository $entryStates,
         private EntryShareRepository $entryShares,
         private EntryLabelRepository $entryLabels,
+        private EntryLabelRemovalRepository $entryLabelRemovals,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -39,7 +41,7 @@ final readonly class SavedStateMover
             self::merge($sources[$entryId] ?? null, $targets[$targetId] ?? null);
         }
         $this->moveShares($userId, $targetByEntryId);
-        $this->entryLabels->moveToEntries($userId, $targetByEntryId);
+        $this->moveLabels($userId, $targetByEntryId);
         $this->entityManager->flush();
     }
 
@@ -56,6 +58,17 @@ final readonly class SavedStateMover
             $targets[$targetId] = $this->shareOnto($source, $targets[$targetId] ?? null, $targetId);
             $this->entityManager->remove($source);
         }
+    }
+
+    /** @param non-empty-array<int, int> $targetByEntryId */
+    private function moveLabels(int $userId, array $targetByEntryId): void
+    {
+        $this->entryLabelRemovals->moveToEntries($userId, $targetByEntryId);
+        $this->entryLabels->moveToEntries($userId, $targetByEntryId);
+        $this->entryLabelRemovals->forgetWhereLabelledByHand(
+            $userId,
+            array_values(array_unique($targetByEntryId)),
+        );
     }
 
     private function shareOnto(EntryShare $source, ?EntryShare $target, int $targetId): EntryShare

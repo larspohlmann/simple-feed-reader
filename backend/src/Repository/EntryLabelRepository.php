@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\BulkInsert;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Label;
 use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -35,21 +37,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
      */
     public function attachByHand(array $labeledAtByEntryId): void
     {
-        $connection = $this->getEntityManager()->getConnection();
-        $takeOver = DatabasePlatform::buildUpsertClause($connection, ['label_id', 'entry_id'], ['rule_id']);
-        $chunks = array_chunk(self::buildInsertRows($labeledAtByEntryId), self::INSERT_CHUNK_SIZE);
-        $connection->transactional(static function () use ($connection, $takeOver, $chunks): void {
-            foreach ($chunks as $rows) {
-                $connection->executeStatement(
-                    sprintf(
-                        'INSERT INTO entry_label (label_id, entry_id, labeled_at, rule_id) VALUES %s %s',
-                        implode(', ', array_fill(0, \count($rows), '(?, ?, ?, NULL)')),
-                        $takeOver,
-                    ),
-                    array_merge(...$rows),
-                );
-            }
-        });
+        $this->storeByHand(self::buildInsertRows($labeledAtByEntryId));
     }
 
     /**
@@ -209,33 +197,156 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Moves this user's labels, each with its date, from each source entry onto its target; other users' labels on a
-     * source stay put. Two sources with one label leave the earlier date.
+     * Moves this user's labels, each with its date, from each source entry onto its target. One set by hand wins over
+     * the target's row; one a rule set goes only where the target has no row and the reader did not take it off.
+     * Expects the removal marks to be on the targets already.
      *
      * @param array<int, int> $targetByEntryId
      */
     public function moveToEntries(int $userId, array $targetByEntryId): void
     {
-        if ($targetByEntryId === []) {
-            return;
-        }
+        $labels = $this->findMovingLabels($userId, $targetByEntryId);
+        $this->storeByHand(self::buildMovedRows(
+            array_filter($labels, static fn (array $label): bool => (bool) $label['isByHand']),
+        ));
+        $this->storeMissing(self::buildMovedRows(
+            array_filter($labels, static fn (array $label): bool => !$label['isByHand']),
+        ));
+        $this->deleteTakenOffRuleLabels($userId, array_values(array_unique($targetByEntryId)));
+        $this->deleteOfUser($userId, array_keys($targetByEntryId));
+    }
 
-        $sourceIds = array_keys($targetByEntryId);
-        $labeledAtByTargetId = [];
-        foreach ($this->findDatedLabelsOldestFirst($userId, $sourceIds) as $row) {
-            $labeledAtByTargetId[$targetByEntryId[$row['entryId']]][$row['labelId']] ??= $row['labeledAt'];
+    /**
+     * Of labels that meet on one target the first is kept: one whose rule covers the target's feed, then the oldest.
+     *
+     * @param array<int, int> $targetByEntryId
+     *
+     * @return list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, coveringRuleId: ?int}>
+     */
+    private function findMovingLabels(int $userId, array $targetByEntryId): array
+    {
+        $labels = [];
+        foreach (array_chunk($targetByEntryId, self::ID_CHUNK_SIZE, true) as $chunk) {
+            array_push($labels, ...$this->findMovingLabelsOfChunk($userId, $chunk));
         }
-        $this->attachByHand($labeledAtByTargetId);
+        usort($labels, static fn (array $left, array $right): int => [
+            null === $left['coveringRuleId'], $left['labeledAt'], $left['coveringRuleId'],
+        ] <=> [
+            null === $right['coveringRuleId'], $right['labeledAt'], $right['coveringRuleId'],
+        ]);
 
-        $this->getEntityManager()->createQuery(sprintf(
+        return $labels;
+    }
+
+    /**
+     * @param non-empty-array<int, int> $targetByEntryId
+     *
+     * @return list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, coveringRuleId: ?int}>
+     */
+    private function findMovingLabelsOfChunk(int $userId, array $targetByEntryId): array
+    {
+        $target = IdMappingSql::build('source.entry_id', $targetByEntryId);
+        /** @var list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, coveringRuleId: ?int}> $labels */
+        $labels = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT source.label_id AS labelId, target.id AS targetId, source.labeled_at AS labeledAt,'
+            . ' source.rule_id IS NULL AS isByHand, rule.id AS coveringRuleId'
+            . ' FROM entry_label source'
+            . ' JOIN label ON label.id = source.label_id AND label.user_id = :user'
+            . ' JOIN entry target ON target.id = ' . $target->expression
+            . ' LEFT JOIN rule ON rule.id = source.rule_id AND (rule.all_feeds = 1 OR EXISTS ('
+            . 'SELECT 1 FROM rule_subscription chosen JOIN subscription ON subscription.id = chosen.subscription_id'
+            . ' WHERE chosen.rule_id = rule.id AND subscription.feed_id = target.feed_id))'
+            . ' WHERE source.entry_id IN (:sources) AND (source.rule_id IS NULL OR NOT EXISTS ('
+            . 'SELECT 1 FROM entry_label_removal removal'
+            . ' WHERE removal.label_id = source.label_id AND removal.entry_id = target.id))',
+            ['user' => $userId, 'sources' => array_keys($targetByEntryId)] + $target->parameters,
+            ['sources' => ArrayParameterType::INTEGER] + $target->buildTypes(),
+        );
+
+        return $labels;
+    }
+
+    /**
+     * A pair already stored keeps its date and becomes the reader's own.
+     *
+     * @param list<array{int, int, string, ?int}> $rows
+     */
+    private function storeByHand(array $rows): void
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        $takeOver = DatabasePlatform::buildUpsertClause($connection, ['label_id', 'entry_id'], ['rule_id']);
+        $connection->transactional(static function () use ($connection, $takeOver, $rows): void {
+            foreach (array_chunk($rows, self::INSERT_CHUNK_SIZE) as $chunk) {
+                $connection->executeStatement(
+                    sprintf(
+                        'INSERT INTO entry_label (label_id, entry_id, labeled_at, rule_id) VALUES %s %s',
+                        implode(', ', array_fill(0, \count($chunk), '(?, ?, ?, ?)')),
+                        $takeOver,
+                    ),
+                    array_merge(...$chunk),
+                );
+            }
+        });
+    }
+
+    /** @param list<array{int, int, string, ?int}> $rows */
+    private function storeMissing(array $rows): void
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        BulkInsert::into(
+            sprintf(
+                'INSERT %s INTO entry_label (label_id, entry_id, labeled_at, rule_id)',
+                DatabasePlatform::insertIgnoreClause($connection),
+            ),
+            self::INSERT_CHUNK_SIZE,
+        )->rows($connection, $rows);
+    }
+
+    /**
+     * Native, as a DQL DELETE names its own columns without the table and the subquery would compare its own.
+     *
+     * @param list<int> $entryIds
+     */
+    private function deleteTakenOffRuleLabels(int $userId, array $entryIds): void
+    {
+        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
+            $this->getEntityManager()->getConnection()->executeStatement(
+                'DELETE FROM entry_label WHERE entry_id IN (:entryIds) AND rule_id IS NOT NULL'
+                . ' AND label_id IN (SELECT id FROM label WHERE user_id = :user)'
+                . ' AND EXISTS (SELECT 1 FROM entry_label_removal removal'
+                . ' WHERE removal.label_id = entry_label.label_id AND removal.entry_id = entry_label.entry_id)',
+                ['entryIds' => $chunk, 'user' => $userId],
+                ['entryIds' => ArrayParameterType::INTEGER],
+            );
+        }
+    }
+
+    /** @param list<int> $entryIds */
+    private function deleteOfUser(int $userId, array $entryIds): void
+    {
+        $delete = $this->getEntityManager()->createQuery(sprintf(
             'DELETE FROM %s entryLabel WHERE entryLabel.entry IN (:entryIds) '
             . 'AND entryLabel.label IN (SELECT label.id FROM %s label WHERE label.user = :user)',
             EntryLabel::class,
             Label::class,
-        ))
-            ->setParameter('entryIds', $sourceIds)
-            ->setParameter('user', $userId)
-            ->execute();
+        ))->setParameter('user', $userId);
+        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
+            $delete->setParameter('entryIds', $chunk)->execute();
+        }
+    }
+
+    /**
+     * @param array<array{labelId: int, targetId: int, labeledAt: string, coveringRuleId: ?int, ...}> $labels
+     *
+     * @return list<array{int, int, string, ?int}> label id, entry id, stored date, rule id
+     */
+    private static function buildMovedRows(array $labels): array
+    {
+        return array_values(array_map(
+            static fn (array $label): array
+                => [$label['labelId'], $label['targetId'], $label['labeledAt'], $label['coveringRuleId']],
+            $labels,
+        ));
     }
 
     /**
@@ -264,33 +375,16 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * @param array<int, array<int, \DateTimeImmutable>> $labeledAtByEntryId
      *
-     * @return list<array{int, int, string}> label id, entry id, stored date
+     * @return list<array{int, int, string, null}> label id, entry id, stored date, no rule
      */
     private static function buildInsertRows(array $labeledAtByEntryId): array
     {
         $rows = [];
         foreach ($labeledAtByEntryId as $entryId => $labeledAtByLabelId) {
             foreach ($labeledAtByLabelId as $labelId => $labeledAt) {
-                $rows[] = [$labelId, $entryId, NaiveUtc::format($labeledAt)];
+                $rows[] = [$labelId, $entryId, NaiveUtc::format($labeledAt), null];
             }
         }
-
-        return $rows;
-    }
-
-    /**
-     * @param list<int> $entryIds
-     *
-     * @return list<array{entryId: int, labelId: int, labeledAt: \DateTimeImmutable}>
-     */
-    private function findDatedLabelsOldestFirst(int $userId, array $entryIds): array
-    {
-        /** @var list<array{entryId: int, labelId: int, labeledAt: \DateTimeImmutable}> $rows */
-        $rows = $this->buildOwnLabelsQuery($userId, $entryIds)
-            ->select('entry.id AS entryId', 'label.id AS labelId', 'entryLabel.labeledAt AS labeledAt')
-            ->orderBy('entryLabel.labeledAt')
-            ->getQuery()
-            ->getArrayResult();
 
         return $rows;
     }

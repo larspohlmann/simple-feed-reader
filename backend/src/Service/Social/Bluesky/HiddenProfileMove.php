@@ -61,12 +61,13 @@ final readonly class HiddenProfileMove
     private function finish(Subscription $rssSubscription, Subscription $authorSubscription): void
     {
         $userId = $rssSubscription->getUser()->requireId();
+        // Before the labels move: a rule that does not cover the author feed yet would lose its labels to the reader.
+        $this->ruleEditor->replaceSubscription($rssSubscription, $authorSubscription);
         $this->savedStateMover->move($userId, $this->entryTwins->sameGuidEntryIds(
             $userId,
             $rssSubscription->getFeed()->requireId(),
             $authorSubscription->getFeed()->requireId(),
         ));
-        $this->ruleEditor->replaceSubscription($rssSubscription, $authorSubscription);
         $this->subscriptionService->unsubscribe($rssSubscription);
     }
 }

@@ -18,8 +18,6 @@ use App\Enum\InclusionSurface;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
-use App\Repository\EntryLabelRepository;
-use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\EntryTwinRepository;
 use App\Repository\RefusedProfileSubscriptionRepository;
@@ -45,6 +43,7 @@ use App\Service\Social\Social\PrivateFeeds;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\ConnectsBlueskyAccounts;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SeedsUsers;
@@ -58,6 +57,7 @@ use Symfony\Component\Clock\MockClock;
 final class HiddenProfileSwitchSweepTest extends DbTestCase
 {
     use ConnectsBlueskyAccounts;
+    use NamesLabels;
     use SeedsUsers;
 
     private const string CAROL = 'did:plc:carol';
@@ -191,6 +191,45 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         $stored = $this->reload($rule);
         self::assertSame([$this->authorSubscriptionOf($account)?->requireId()], self::chosenIds($stored));
         self::assertTrue($stored->isBackfilling());
+    }
+
+    /** The rule was restricted to the refused feed after the switch began, so only its last step adds the new one. */
+    public function testAMovedProfileKeepsItsRuleLabelsAsRuleLabels(): void
+    {
+        $user = $this->user('switch-labelled@example.test');
+        $account = $this->blueskyAccountOf($user);
+        $rss = $this->rssSubscription($user);
+        $post = $this->entry($rss->getFeed());
+        $this->entityManager->persist(new EntryState($user, $post));
+        $this->sweep(1);
+        $work = $this->labelNamed($user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $rule->restrictToSubscriptions([$rss]);
+        $this->attachLabelByRule($work, $post, $rule);
+        $authorFeed = $this->authorSubscriptionOf($account)?->getFeed();
+        $this->fetch($authorFeed);
+
+        self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
+
+        $twin = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $authorFeed]);
+        self::assertSame([[$twin?->requireId(), $rule->requireId()]], $this->findLabelRows($work));
+    }
+
+    public function testALabelTakenOffAnUnreadPostStaysOffInTheAuthorFeed(): void
+    {
+        $user = $this->user('switch-taken-off@example.test');
+        $account = $this->blueskyAccountOf($user);
+        $rss = $this->rssSubscription($user);
+        $work = $this->labelNamed($user, 'Work');
+        $this->markTakenOff($work, $this->entry($rss->getFeed()));
+        $this->sweep(1);
+        $authorFeed = $this->authorSubscriptionOf($account)?->getFeed();
+        $this->fetch($authorFeed);
+
+        self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
+
+        $twin = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $authorFeed]);
+        self::assertSame([$twin?->requireId()], $this->findTakenOffEntryIds($work));
     }
 
     public function testAFavouriteWithoutATwinInTheAuthorFeedEndsUpInTheSavedFeed(): void
@@ -659,12 +698,7 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
             self::service(SocialAccountRepository::class),
             self::service(PrivateFeeds::class),
             self::service(EntryTwinRepository::class),
-            new SavedStateMover(
-                self::service(EntryStateRepository::class),
-                self::service(EntryShareRepository::class),
-                self::service(EntryLabelRepository::class),
-                $this->entityManager,
-            ),
+            self::service(SavedStateMover::class),
             self::service(SubscriptionService::class),
             self::service(RuleEditor::class),
         );
