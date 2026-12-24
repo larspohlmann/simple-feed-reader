@@ -112,14 +112,14 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertTrue($this->rules()->existsLike($setsLabel, $rule->requireId() + 1));
     }
 
-    public function testAModelNamesTheLabelItsRuleSets(): void
+    public function testAModelNamesTheTargetOfItsRulesAction(): void
     {
         $label = $this->labelNamed($this->user, 'Work');
         $this->persistLabelingRule($label);
         $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
 
-        self::assertSame([$label->requireId(), null], array_map(
-            static fn (RuleModel $model): ?int => $model->labelId,
+        self::assertSame([$label->requireId(), 0], array_map(
+            static fn (RuleModel $model): int => $model->actionTargetId,
             $this->rules()->findModelsForUsers([$this->user->requireId()]),
         ));
     }

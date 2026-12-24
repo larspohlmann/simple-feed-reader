@@ -292,6 +292,20 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([], $recorder->queriesMatching('FROM entry '));
     }
 
+    public function testDroppingAFeedReadsNoPostWhenNoOtherRuleDoesTheSame(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->persistLabelingRule($this->labelNamed($this->user, 'Later'), '(g+)');
+        $posts = $this->persistMatchingPosts();
+        $this->matcher->matchArrived($posts);
+        $recorder = $this->queryRecorder();
+
+        $this->changeFeeds($rule, $this->only($this->subscription));
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry e0_ '));
+        self::assertSame([$posts[0]->requireId() => '(g+)'], $this->findReasons(...$posts));
+    }
+
     /** @return iterable<string, array{\Closure(self): Rule}> */
     public static function rulesNoOtherRuleActsLike(): iterable
     {

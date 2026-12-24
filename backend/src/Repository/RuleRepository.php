@@ -68,7 +68,7 @@ final class RuleRepository extends ServiceEntityRepository
         /**
          * @var list<array{
          *     id: int|string, userId: int|string, action: RuleAction, kind: RuleConditionKind, needle: string,
-         *     allFeeds: bool, labelId: int|string|null,
+         *     allFeeds: bool, actionTargetId: int,
          * }> $rows
          */
         $rows = $this->createQueryBuilder('rule')
@@ -79,7 +79,7 @@ final class RuleRepository extends ServiceEntityRepository
                 'rule.kind AS kind',
                 'rule.normalizedTerm AS needle',
                 'rule.allFeeds AS allFeeds',
-                'IDENTITY(rule.label) AS labelId',
+                'rule.actionTargetId AS actionTargetId',
             )
             ->where('IDENTITY(rule.user) IN (:userIds)')
             ->setParameter('userIds', $userIds)
@@ -100,7 +100,7 @@ final class RuleRepository extends ServiceEntityRepository
                 $row['kind'],
                 $row['needle'],
                 $row['allFeeds'] ? null : $feedIds[(int) $row['id']],
-                null === $row['labelId'] ? null : (int) $row['labelId'],
+                $row['actionTargetId'],
             ),
             $rows,
         );

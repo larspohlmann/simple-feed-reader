@@ -126,7 +126,7 @@ final readonly class RuleMatchInsert
         return [
             $rule->id,
             $rule->action->value,
-            $rule->labelId ?? 0,
+            $rule->actionTargetId,
             $rule->kind->value,
             $rule->needle,
             array_column($matches, 'entryId'),

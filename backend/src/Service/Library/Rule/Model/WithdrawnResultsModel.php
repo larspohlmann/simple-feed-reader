@@ -9,19 +9,29 @@ use App\Enum\RuleAction;
 /** The entries a rule's action took its result from, with what the rule did to them until then. */
 final readonly class WithdrawnResultsModel
 {
-    /** @param list<int> $entryIds */
+    /**
+     * @param list<int> $keptFeedIds the feeds the rule kept its results in; none when it was redefined or removed
+     * @param list<int> $entryIds
+     */
     public function __construct(
         public int $ruleId,
         public RuleAction $action,
-        public ?int $labelId,
+        public int $actionTargetId,
+        public array $keptFeedIds,
         public array $entryIds,
     ) {
     }
 
-    /** Whether the rule can have a new result on these entries: any other than these two stored its own before. */
+    /**
+     * Whether the rule can have a new result on these entries: the rule itself unless it only dropped feeds, or one
+     * that does the same. Any other stored its own before.
+     */
     public function allowsTakeoverBy(RuleModel $rule): bool
     {
-        return $rule->id === $this->ruleId
-            || ($rule->action === $this->action && $rule->labelId === $this->labelId);
+        if ($rule->id === $this->ruleId) {
+            return [] === $this->keptFeedIds;
+        }
+
+        return $rule->action === $this->action && $rule->actionTargetId === $this->actionTargetId;
     }
 }

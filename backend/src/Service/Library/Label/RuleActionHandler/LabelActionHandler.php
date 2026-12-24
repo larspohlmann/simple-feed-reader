@@ -64,7 +64,7 @@ final readonly class LabelActionHandler implements RuleActionHandlerInterface
         return array_values(array_filter(
             $matches,
             static fn (RuleMatchModel $match): bool
-                => !\in_array($match->rule->labelId, $takenOff[$match->entryId] ?? [], true),
+                => !\in_array($match->rule->actionTargetId, $takenOff[$match->entryId] ?? [], true),
         ));
     }
 }
