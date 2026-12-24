@@ -42,6 +42,7 @@ final class StoryCardSourceTest extends DbTestCase
             [6 => 0],
             [6 => 0],
             [],
+            [6 => 9],
         );
 
         $lastSeen = new \DateTimeImmutable('2031-05-14 10:00:00');
@@ -51,14 +52,14 @@ final class StoryCardSourceTest extends DbTestCase
 
         self::assertCount(1, $cards);
         self::assertSame($entry, $cards[0]->articles->lead->row->entry);
-        self::assertEquals($wider, $cards[0]->story);
+        self::assertEquals($wider->withMemberCount(9), $cards[0]->story);
         self::assertTrue($cards[0]->viewed);
         self::assertTrue($cards[0]->followed);
     }
 
     public function testAStoryWithoutAnyEntryIdsGetsNoCard(): void
     {
-        self::assertSame([], (new StoryCardSource([], [], [], [], []))->buildCards([
+        self::assertSame([], (new StoryCardSource([], [], [], [], [], []))->buildCards([
             new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
         ]));
     }
@@ -88,6 +89,7 @@ final class StoryCardSourceTest extends DbTestCase
             [],
             [],
             [6 => new StoryHeadingModel('Hafenstreik in Hamburg', 'Die Arbeit ruht.')],
+            [],
         );
 
         $cards = $source->buildCards([
@@ -98,6 +100,7 @@ final class StoryCardSourceTest extends DbTestCase
             new StoryHeadingModel('Hafenstreik in Hamburg', 'Die Arbeit ruht.'),
             $cards[0]->story->heading,
         );
+        self::assertSame(0, $cards[0]->story->memberCount);
     }
 
     private static function lifespan(): StoryLifespanModel

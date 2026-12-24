@@ -19,6 +19,7 @@ final class StoryCardJsonTest extends TestCase
             12,
             new StoryHeadingModel('Hafenstreik in Hamburg', 'Die Arbeit ruht.'),
             new StorySourcesModel(4, 3),
+            24,
             true,
             new StoryLifespanModel(
                 new \DateTimeImmutable('2031-05-14 08:00:00'),
@@ -33,6 +34,7 @@ final class StoryCardJsonTest extends TestCase
                 'synopsis' => 'Die Arbeit ruht.',
                 'outletCount' => 4,
                 'shareCount' => 3,
+                'memberCount' => 24,
                 'followed' => true,
                 'createdAt' => '2031-05-14T08:00:00+00:00',
                 'lastAddedAt' => '2031-05-14T11:00:00+00:00',

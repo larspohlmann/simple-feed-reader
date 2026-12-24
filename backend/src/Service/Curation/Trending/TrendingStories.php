@@ -10,6 +10,7 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\ReadingSettingsRepository;
 use App\Repository\TrendingSnapshotRepository;
+use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
@@ -32,6 +33,7 @@ final readonly class TrendingStories
         private EntryListRowEnricher $enricher,
         private ReadingSettingsRepository $readingSettings,
         private TrendingStoryFollowRepository $follows,
+        private TrendingStoryEntryListRepository $storyEntries,
     ) {
     }
 
@@ -78,6 +80,7 @@ final readonly class TrendingStories
             array_flip($this->stories->viewedStoryIds($userId, $window, $storyIds)),
             array_flip($this->follows->followedStoryIds($userId, $storyIds)),
             $this->stories->findHeadings($storyIds),
+            $this->storyEntries->countMembersByStory($userId, $storyIds),
         );
     }
 

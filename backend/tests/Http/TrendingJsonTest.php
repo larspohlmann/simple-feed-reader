@@ -31,7 +31,8 @@ final class TrendingJsonTest extends TestCase
                 new StoryArticleModel($this->row(501), [$this->row(601), $this->row(602)]),
                 [new StoryArticleModel($this->row(502), []), new StoryArticleModel($this->row(503), [$this->row(603)])],
             ),
-            new RankedStoryModel(12, 4, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
+            (new RankedStoryModel(12, 4, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()))
+                ->withMemberCount(24),
             false,
             true,
         );
@@ -44,6 +45,7 @@ final class TrendingJsonTest extends TestCase
         self::assertSame(4, $story['outletCount']);
         self::assertFalse($story['viewed']);
         self::assertSame(3, $story['shareCount']);
+        self::assertSame(24, $story['memberCount']);
         self::assertTrue($story['followed']);
         self::assertFalse($story['rising']);
         self::assertSame('2031-05-14T08:00:00+00:00', $story['createdAt']);

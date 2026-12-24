@@ -33,6 +33,7 @@ final readonly class TrendingJson
      *     synopsis: string|null,
      *     outletCount: int,
      *     shareCount: int,
+     *     memberCount: int,
      *     followed: bool,
      *     createdAt: string,
      *     lastAddedAt: string,
