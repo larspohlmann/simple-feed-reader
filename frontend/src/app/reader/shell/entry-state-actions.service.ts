@@ -30,7 +30,6 @@ import { RemovedPost, RemovedPosts } from '../removed-posts.service';
 import { VoteValue } from '../vote-pill/vote';
 import { injectListOnScreen } from './list-cover';
 import { leaveWithDeletedLabel, moveWithLabels } from './collection-membership';
-import { LabelledCopies } from './labelled-copies.service';
 import { ListContext } from '../state/list-context';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
@@ -55,7 +54,6 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly trendingUnread = inject(TrendingUnreadStore);
   private readonly storyUnread = inject(StoryUnreadStore);
   private readonly labels = inject(LabelsStore);
-  private readonly labelledCopies = inject(LabelledCopies);
   private readonly routeState = inject(ReaderRouteState);
   private readonly pageSwap = inject(PageArticleSwap);
   private readonly toast = inject(ToastService);
@@ -166,8 +164,17 @@ export class EntryStateActions implements EntryActionHandler {
   }
 
   detachLabel(entry: EntryDto, label: LabelPill): void {
+    const list = this.list();
     this.changeLabel(entry, { entryId: entry.id, label, attached: false }, () =>
-      this.rows.detachLabel(entry.id, label, this.labels.detach(entry.id, label.id)),
+      this.rows.detachLabel(entry.id, label, this.labels.detach(entry.id, label.id)).pipe(
+        tap((entryIds) =>
+          this.takeLabelOffCopies(
+            list,
+            label,
+            entryIds.filter((id) => id !== entry.id),
+          ),
+        ),
+      ),
     );
   }
 
@@ -276,16 +283,20 @@ export class EntryStateActions implements EntryActionHandler {
     const list = this.list();
     moveWithLabels(list, shown, changed);
     save().subscribe({
-      next: () => {
-        this.labels.reload();
-        if (!change.attached) this.labelledCopies.refreshAfterDetach(list, change);
-      },
+      next: () => this.labels.reload(),
       error: (error: HttpErrorResponse) => {
         const rolledBack = this.rows.entry(entry.id) ?? shown;
         moveWithLabels(list, withLabelChange(rolledBack, change), rolledBack);
         this.toast.showProblem(parseProblem(error));
       },
     });
+  }
+
+  /** Only the server knows on which copies of the article a rule had set the label (#3219). */
+  private takeLabelOffCopies(list: ListContext, label: LabelPill, copyIds: number[]): void {
+    const copies = copyIds.flatMap((id) => this.rows.entry(id) ?? []);
+    this.rows.takeLabelOffLocally(copyIds, label);
+    copies.forEach((copy) => moveWithLabels(list, copy, this.rows.entry(copy.id) ?? copy));
   }
 
   private saveState(entry: EntryDto, patch: EntryStatePatch, outcome: StateSaveOutcome): void {

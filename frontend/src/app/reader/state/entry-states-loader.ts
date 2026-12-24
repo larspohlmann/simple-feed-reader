@@ -27,29 +27,25 @@ export class EntryStatesLoader {
   }
 
   /** `load` for a list loaded afresh: rows already loaded are asked again too, and keep showing what they have
-   *  until the answer lands; `onAdopted` then hears of it. */
-  refresh(ids: readonly number[], onAdopted?: () => void): void {
-    this.askAbout(ids, () => true, onAdopted);
+   *  until the answer lands. */
+  refresh(ids: readonly number[]): void {
+    this.askAbout(ids, () => true);
   }
 
   /** Offline a failed ask would lay neutral state over the rows, wiping the Kept and labels they show. */
-  private askAbout(
-    ids: readonly number[],
-    wanted: (entry: EntryDto) => boolean,
-    onAdopted?: () => void,
-  ): void {
+  private askAbout(ids: readonly number[], wanted: (entry: EntryDto) => boolean): void {
     if (this.offline()) return;
     const unasked = [...new Set(ids)].filter((id) => {
       const entry = this.rows.entry(id);
       return entry !== null && wanted(entry) && !this.asking.has(id);
     });
     for (let start = 0; start < unasked.length; start += MAX_STATE_IDS) {
-      this.ask(unasked.slice(start, start + MAX_STATE_IDS), onAdopted);
+      this.ask(unasked.slice(start, start + MAX_STATE_IDS));
     }
   }
 
   /** An answer for an identity since left behind lands in its own `asking` set, never in the rows. */
-  private ask(ids: number[], onAdopted?: () => void): void {
+  private ask(ids: number[]): void {
     const asking = this.asking;
     const changedSince = this.rows.changesSince(ids);
     ids.forEach((id) => asking.add(id));
@@ -60,9 +56,7 @@ export class EntryStatesLoader {
       )
       .subscribe({
         next: (states) => {
-          if (asking !== this.asking) return;
-          this.rows.adoptStates(states, ids, changedSince);
-          onAdopted?.();
+          if (asking === this.asking) this.rows.adoptStates(states, ids, changedSince);
         },
         error: () => {
           if (asking === this.asking) this.rows.adoptStates([], ids, changedSince);

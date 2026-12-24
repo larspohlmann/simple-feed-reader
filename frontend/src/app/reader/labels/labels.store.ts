@@ -109,7 +109,7 @@ export class LabelsStore {
     return this.api.attach(entryId, labelId);
   }
 
-  detach(entryId: number, labelId: number): Observable<void> {
+  detach(entryId: number, labelId: number): Observable<number[]> {
     return this.api.detach(entryId, labelId);
   }
 

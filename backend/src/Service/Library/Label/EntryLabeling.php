@@ -60,7 +60,8 @@ final readonly class EntryLabeling
         $this->entryLabels->attachByHand($labeledAtByEntryId);
     }
 
-    public function detach(Label $label, Entry $entry): void
+    /** @return list<int> the entries the label came off, copies included */
+    public function detach(Label $label, Entry $entry): array
     {
         $user = $label->getUser();
         [$labelId, $entryId] = [$label->requireId(), $entry->requireId()];
@@ -68,8 +69,10 @@ final readonly class EntryLabeling
         $this->entryLabelRemovals->addMissing($labelId, [$entryId]);
         $copyIds = $this->findCopyIds($user, $entryId);
         $this->entryLabelRemovals->addMissing($labelId, $copyIds);
-        $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
+        $takenOffIds = $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
+
+        return $takenOffIds;
     }
 
     /** @return list<int> the entry's own id included */

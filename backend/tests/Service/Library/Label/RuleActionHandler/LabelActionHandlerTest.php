@@ -258,7 +258,9 @@ final class LabelActionHandlerTest extends DbTestCase
         $match = self::match($this->persistLabelingRule($this->work), $entry);
         $this->recorder()->interruptBefore(
             'INTO entry_label (',
-            fn () => $this->labeling()->detach($this->work, $entry),
+            function () use ($entry): void {
+                $this->labeling()->detach($this->work, $entry);
+            },
         );
 
         self::assertSame(0, $this->handler->apply([$match]));

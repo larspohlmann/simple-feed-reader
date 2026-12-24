@@ -213,7 +213,10 @@ final class EntryLabelingTest extends DbTestCase
         $this->attachLabelByRule($label, $unrelated, $rule);
         $this->attachLabelByRule($other, $entry, $rule);
 
-        $this->labeling()->detach($label, $entry);
+        self::assertSame(
+            [$entry->requireId(), $copy->requireId()],
+            $this->labeling()->detach($label, $entry),
+        );
 
         self::assertSame([[$unrelated->requireId(), $rule->requireId()]], $this->findLabelRows($label));
         self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findLabelRows($other));
@@ -226,9 +229,18 @@ final class EntryLabelingTest extends DbTestCase
         $this->attachLabel($label, $entry);
         $this->attachLabel($label, $copy);
 
-        $this->labeling()->detach($label, $entry);
+        self::assertSame([$entry->requireId()], $this->labeling()->detach($label, $entry));
 
         self::assertSame([[$copy->requireId(), null]], $this->findLabelRows($label));
+    }
+
+    public function testDetachFromACopyWithoutTheLabelNamesTheOneItCameOff(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-other-copy@example.com');
+        [$entry, $copy] = $this->persistItemCopies($user);
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
+
+        self::assertSame([$entry->requireId()], $this->labeling()->detach($label, $copy));
     }
 
     public function testDetachMarksEveryCopyAsTakenOff(): void
@@ -238,7 +250,7 @@ final class EntryLabelingTest extends DbTestCase
         $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
 
         $this->labeling()->detach($label, $entry);
-        $this->labeling()->detach($label, $entry);
+        self::assertSame([], $this->labeling()->detach($label, $entry));
 
         self::assertSame([$entry->requireId(), $copy->requireId()], $this->findTakenOffEntryIds($label));
     }

@@ -116,18 +116,25 @@ final class EntryLabelRepository extends ServiceEntityRepository
      * Takes the label off the entry, and off those of its copies where a rule set it.
      *
      * @param list<int> $copyIds the entry's own id included
+     *
+     * @return list<int> the entries it took the label off, lowest id first
      */
-    public function removeWithCopies(int $labelId, int $entryId, array $copyIds): void
+    public function removeWithCopies(int $labelId, int $entryId, array $copyIds): array
     {
-        $this->getEntityManager()->createQuery(\sprintf(
-            'DELETE FROM %s entryLabel WHERE entryLabel.label = :label AND entryLabel.entry IN (:copyIds)'
-            . ' AND (entryLabel.entry = :entry OR entryLabel.rule IS NOT NULL)',
+        $condition = 'entryLabel.label = :label AND entryLabel.entry IN (:copyIds)'
+            . ' AND (entryLabel.entry = :entry OR entryLabel.rule IS NOT NULL)';
+        $parameters = ['label' => $labelId, 'copyIds' => $copyIds, 'entry' => $entryId];
+        $entityManager = $this->getEntityManager();
+        /** @var list<int|string> $labelledIds */
+        $labelledIds = $entityManager->createQuery(\sprintf(
+            'SELECT IDENTITY(entryLabel.entry) AS entryId FROM %s entryLabel WHERE %s ORDER BY entryId',
             EntryLabel::class,
-        ))
-            ->setParameter('label', $labelId)
-            ->setParameter('entry', $entryId)
-            ->setParameter('copyIds', $copyIds)
-            ->execute();
+            $condition,
+        ))->setParameters($parameters)->getSingleColumnResult();
+        $entityManager->createQuery(\sprintf('DELETE FROM %s entryLabel WHERE %s', EntryLabel::class, $condition))
+            ->execute($parameters);
+
+        return array_map(intval(...), $labelledIds);
     }
 
     /**

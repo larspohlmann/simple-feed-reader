@@ -309,10 +309,13 @@ describe('LabelsStore (#2581)', () => {
     ctrl
       .expectOne({ method: 'PUT', url: 'https://api.test/api/entries/9/labels/3' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    store.detach(9, 3).subscribe();
+    let takenOffIds: number[] = [];
+    store.detach(9, 3).subscribe((entryIds) => (takenOffIds = entryIds));
     ctrl
       .expectOne({ method: 'DELETE', url: 'https://api.test/api/entries/9/labels/3' })
-      .flush(null, { status: 204, statusText: 'No Content' });
+      .flush({ entryIds: [9, 10] });
+
+    expect(takenOffIds).toEqual([9, 10]);
 
     ctrl.expectNone(LABELS_URL);
   });
