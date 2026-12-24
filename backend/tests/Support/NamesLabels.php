@@ -41,12 +41,7 @@ trait NamesLabels
         Entry $entry,
         \DateTimeImmutable $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z'),
     ): EntryLabel {
-        $entityManager = $this->labelEntityManager();
-        $entryLabel = new EntryLabel($label, $entry, $labeledAt);
-        $entityManager->persist($entryLabel);
-        $entityManager->flush();
-
-        return $entryLabel;
+        return $this->storeEntryLabel(new EntryLabel($label, $entry, $labeledAt));
     }
 
     private function attachLabelByRule(
@@ -55,8 +50,12 @@ trait NamesLabels
         Rule $rule,
         \DateTimeImmutable $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z'),
     ): EntryLabel {
+        return $this->storeEntryLabel(new EntryLabel($label, $entry, $labeledAt, $rule));
+    }
+
+    private function storeEntryLabel(EntryLabel $entryLabel): EntryLabel
+    {
         $entityManager = $this->labelEntityManager();
-        $entryLabel = new EntryLabel($label, $entry, $labeledAt, $rule);
         $entityManager->persist($entryLabel);
         $entityManager->flush();
 

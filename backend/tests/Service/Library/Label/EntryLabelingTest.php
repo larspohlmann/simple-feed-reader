@@ -29,6 +29,7 @@ use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
 use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\RequiresServices;
 use App\Tests\Support\SeedsUsers;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Clock\ClockInterface;
@@ -40,6 +41,7 @@ final class EntryLabelingTest extends DbTestCase
     use NamesLabels;
     use PersistsEntryCopies;
     use ReadsListCacheServices;
+    use RequiresServices;
     use SeedsUsers;
 
     public function testAttachingALabelToAMutedEntryRecordsReaderWide(): void
@@ -260,9 +262,10 @@ final class EntryLabelingTest extends DbTestCase
         [$user, $label] = $this->seedLabelAndEntry('labeling-arriving-copy@example.com');
         $entry = $this->persistInNewFeed($user, 'https://copies.example/a.xml', 'https://article.example/1');
         $this->persistLabelingRule($label, 'copy');
-        $matcher = $this->service(RuleMatcher::class);
+        $matcher = $this->requireFromContainer(RuleMatcher::class);
         $matcher->matchArrived([$entry]);
-        $recorder = $this->service(QueryRecorder::class, QueryRecorder::SERVICE_ID);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
         $recorder->interruptBefore('INTO entry_label_removal', function () use ($user, $matcher): void {
             $copy = $this->persistInNewFeed($user, 'https://copies.example/b.xml', 'https://article.example/1');
             self::assertCount(1, $matcher->matchArrived([$copy]));
@@ -306,12 +309,12 @@ final class EntryLabelingTest extends DbTestCase
         $label = $this->labelNamed($user, 'Later');
         [$entry, $copy] = $this->persistAddressCopies($user);
         $rule = $this->persistLabelingRule($label, 'copy');
-        $matcher = $this->service(RuleMatcher::class);
+        $matcher = $this->requireFromContainer(RuleMatcher::class);
         $matcher->matchArrived([$entry, $copy]);
         self::assertCount(2, $this->findLabelRows($label));
 
         $this->labeling()->detach($label, $entry);
-        $this->service(RuleEditor::class)->change(
+        $this->requireFromContainer(RuleEditor::class)->change(
             $this->findManaged($rule),
             new RuleDefinitionModel(
                 new RuleConditionModel(RuleConditionKind::Title, 'Copy'),
@@ -320,7 +323,7 @@ final class EntryLabelingTest extends DbTestCase
             ),
             new RuleFeedsModel(true, []),
         );
-        $this->service(RuleBackfill::class)->sweep(new \DateTimeImmutable('+1 minute'));
+        $this->requireFromContainer(RuleBackfill::class)->sweep(new \DateTimeImmutable('+1 minute'));
         self::assertFalse($this->findManaged($rule)->isBackfilling());
         $matcher->rematch([$this->findManaged($entry), $this->findManaged($copy)]);
         $late = $this->persistInNewFeed(
@@ -349,10 +352,8 @@ final class EntryLabelingTest extends DbTestCase
 
     private function findRow(User $user, Entry $entry): EntryListRow
     {
-        $entryList = self::getContainer()->get(EntryListRepository::class);
-        self::assertInstanceOf(EntryListRepository::class, $entryList);
-
-        return $entryList->getRowForUser($user->requireId(), $entry->requireId());
+        return $this->requireFromContainer(EntryListRepository::class)
+            ->getRowForUser($user->requireId(), $entry->requireId());
     }
 
     private function stopClockAt(string $time): MockClock
@@ -365,22 +366,7 @@ final class EntryLabelingTest extends DbTestCase
 
     private function labeling(): EntryLabeling
     {
-        return $this->service(EntryLabeling::class);
-    }
-
-    /**
-     * @template TService of object
-     *
-     * @param class-string<TService> $class
-     *
-     * @return TService
-     */
-    private function service(string $class, ?string $serviceId = null): object
-    {
-        $service = self::getContainer()->get($serviceId ?? $class);
-        self::assertInstanceOf($class, $service);
-
-        return $service;
+        return $this->requireFromContainer(EntryLabeling::class);
     }
 
     /**

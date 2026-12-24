@@ -16,6 +16,8 @@ use App\Service\Library\Rule\RuleMatcher;
 /** A post arrives while a reader changes the rule that matches it. For a kernel test case. */
 trait ChangesRulesMeanwhile
 {
+    use RequiresServices;
+
     /** The change commits between the matching and the statement that contains $insert. */
     private function matchWhileTheRuleChanges(
         Entry $entry,
@@ -48,19 +50,15 @@ trait ChangesRulesMeanwhile
     {
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $editor = self::getContainer()->get(RuleEditor::class);
-        self::assertInstanceOf(RuleEditor::class, $editor);
-        $matcher = self::getContainer()->get(RuleMatcher::class);
-        self::assertInstanceOf(RuleMatcher::class, $matcher);
+        $editor = $this->requireFromContainer(RuleEditor::class);
         $recorder->interruptBefore($insert, static fn () => $change($editor));
 
-        self::assertCount(1, $matcher->matchArrived([$entry]));
+        self::assertCount(1, $this->requireFromContainer(RuleMatcher::class)->matchArrived([$entry]));
     }
 
     private function finishBackfills(): void
     {
-        $backfill = self::getContainer()->get(RuleBackfill::class);
-        self::assertInstanceOf(RuleBackfill::class, $backfill);
+        $backfill = $this->requireFromContainer(RuleBackfill::class);
 
         self::assertTrue($backfill->sweep(new \DateTimeImmutable('+1 minute'))->caughtUp);
     }

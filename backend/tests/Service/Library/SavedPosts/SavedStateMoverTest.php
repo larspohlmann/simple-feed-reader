@@ -23,15 +23,15 @@ use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SavedPostFixtures;
+use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SimulatedFailure;
 use App\Tests\Support\StateMarks;
-use App\Tests\Support\UserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SavedStateMoverTest extends DbTestCase
 {
     use NamesLabels;
+    use SeedsUsers;
 
     private const string READ_AT = '2026-10-16 08:00:00';
     private const string VIEWED_AT = '2026-10-16 08:05:00';
@@ -47,7 +47,7 @@ final class SavedStateMoverTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = $this->persistUser('mover@example.test');
+        $this->user = $this->user('mover@example.test');
         $feed = new Feed('https://mover.example/feed.xml');
         $this->entityManager->persist($feed);
         $this->source = SavedPostFixtures::entry($this->entityManager, $feed, 'source', 'https://mover.example/1');
@@ -355,7 +355,7 @@ final class SavedStateMoverTest extends DbTestCase
 
     public function testAnotherUsersLabelOnTheSourceStaysWhereItIs(): void
     {
-        $stranger = $this->persistUser('stranger@example.test');
+        $stranger = $this->user('stranger@example.test');
         $this->attachLabel($this->labelNamed($stranger, 'Theirs'), $this->source);
         $this->attachLabel($this->labelNamed($this->user, 'Mine'), $this->source);
 
@@ -578,7 +578,7 @@ final class SavedStateMoverTest extends DbTestCase
 
     public function testAnotherUsersRuleLabelsAndMarksStayWhereTheyAre(): void
     {
-        $stranger = $this->persistUser('stranger@example.test');
+        $stranger = $this->user('stranger@example.test');
         $theirs = $this->labelNamed($stranger, 'Theirs');
         $theirRule = $this->persistLabelingRule($theirs);
         $this->attachLabelByRule($theirs, $this->source, $theirRule);
@@ -679,14 +679,6 @@ final class SavedStateMoverTest extends DbTestCase
             'other-source',
             'https://mover.example/3',
         );
-    }
-
-    private function persistUser(string $email): User
-    {
-        /** @var UserPasswordHasherInterface $hasher */
-        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
-
-        return (new UserFactory($this->entityManager, $hasher))->create($email);
     }
 
     private function moveBothSourcesToTarget(Entry $otherSource): void
