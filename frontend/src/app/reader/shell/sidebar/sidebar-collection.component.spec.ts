@@ -15,7 +15,6 @@ import { LayoutService } from '../../layout.service';
 import { LabelCollection, LabelTally, UnlabeledTally } from '../../labels/labels.models';
 import { LabelsStore } from '../../labels/labels.store';
 import { Selection, trendingStorySelection } from '../../query/query';
-import { ListContext } from '../../state/list-context';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { ExportDialogService } from '../../export/export-dialog.service';
 import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
@@ -45,7 +44,6 @@ describe('SidebarCollectionComponent (#2581)', () => {
   const openSheet = jest.fn();
   const menuFor = signal<string | null>(null);
   const coarse = signal(false);
-  const listBeneathStory = signal<Selection | null>(null);
   const openExport = jest.fn();
   const openDialog = jest.fn();
 
@@ -73,10 +71,6 @@ describe('SidebarCollectionComponent (#2581)', () => {
         { provide: ExportDialogService, useValue: { open: openExport } },
         { provide: Dialog, useValue: { open: openDialog } },
         { provide: LayoutService, useValue: { isCoarse: coarse } },
-        {
-          provide: ListContext,
-          useValue: { selection: () => listBeneathStory() ?? selection },
-        },
         {
           provide: SidebarRowActions,
           useValue: {
@@ -121,7 +115,6 @@ describe('SidebarCollectionComponent (#2581)', () => {
     labeledCount.set(0);
     menuFor.set(null);
     coarse.set(false);
-    listBeneathStory.set(null);
   });
 
   it('heads the block with the collection, its icon, its total and its link', () => {
@@ -565,7 +558,6 @@ describe('SidebarCollectionComponent (#2581)', () => {
       ask.mockReturnValue(of(true));
       remove.mockReturnValue(of(undefined));
       labels.set([tally(1, 'Home')]);
-      listBeneathStory.set({ kind: 'kept', label: 1 });
       const fixture = mount('kept', trendingStorySelection(5));
       const router = TestBed.inject(Router);
       await router.navigateByUrl('/trending/stories/5?view=kept&label=1');
@@ -577,6 +569,30 @@ describe('SidebarCollectionComponent (#2581)', () => {
       await fixture.whenStable();
 
       expect(router.url).toBe('/trending/stories/5?view=kept');
+    });
+
+    it.each([
+      ['an article on the folder', '/?view=kept&label=1&entry=9-tide', '/?view=kept&entry=9-tide'],
+      [
+        'an article on a story on the folder',
+        '/trending/stories/5?view=kept&label=1&entry=9-tide',
+        '/trending/stories/5?view=kept&entry=9-tide',
+      ],
+      ['a search started from the folder', '/?view=kept&label=1&q=tide', '/?view=kept&q=tide'],
+    ])('leaves the folder and keeps %s open', async (_, before, after) => {
+      ask.mockReturnValue(of(true));
+      remove.mockReturnValue(of(undefined));
+      labels.set([tally(1, 'Home')]);
+      const fixture = mount('kept', { kind: 'kept', label: 1 });
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl(before);
+      menuFor.set('label-kept-1');
+      fixture.detectChanges();
+
+      menuItem(fixture, 'Delete').click();
+      await fixture.whenStable();
+
+      expect(router.url).toBe(after);
     });
 
     it('shows a failed delete as a toast, keeps the row and stays on the list', async () => {

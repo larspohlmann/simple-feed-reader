@@ -43,7 +43,6 @@ import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../mo
 import { YourStreamTallyDto } from '../../state/your-stream-tally';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { aFollowedStory } from '../../../../testing/entry-testing';
-import { provideRouteListForTest } from '../../../../testing/list-context-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { makeNetworkSavedFeed } from '../../testing/subscription.factory';
 import { LayoutService } from '../../layout.service';
@@ -263,7 +262,6 @@ function mount(
         },
       },
       { provide: ActionSheet, useValue: { open: jest.fn(() => of(over.sheetChoice)) } },
-      provideRouteListForTest({}),
       { provide: TextPostComposer, useValue: textPosts },
       { provide: ConnectivityService, useValue: { offline: signal(over.offline ?? false) } },
       provideBadgeCounts(over),
@@ -2768,7 +2766,6 @@ describe('for-you row', () => {
         { provide: AuthService, useValue: { user: signal(account(null)) } },
         { provide: LayoutService, useValue: { isCoarse: signal(false), isNarrow: signal(false) } },
         { provide: ActionSheet, useValue: { open: jest.fn(() => of(undefined)) } },
-        provideRouteListForTest({}),
         { provide: AiAvailabilityService, useValue: { ready: signal(ready) } },
         {
           provide: RecommendationsService,
@@ -2875,7 +2872,6 @@ describe('organise mode', () => {
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: AuthService, useValue: { user: signal(account(null)) } },
         { provide: LayoutService, useValue: { isCoarse, isNarrow: signal(false) } },
-        provideRouteListForTest({}),
         provideFeatureCountStubs(),
         provideTrendingCountStub(),
       ],
@@ -3231,7 +3227,6 @@ describe('organise mode', () => {
         { provide: AuthService, useValue: { user: signal(account(null)) } },
         { provide: LayoutService, useValue: { isCoarse, isNarrow: signal(false) } },
         { provide: ActionSheet, useValue: { open: jest.fn(() => of(undefined)) } },
-        provideRouteListForTest({}),
         provideFeatureCountStubs(),
         provideTrendingCountStub(),
       ],
@@ -3274,7 +3269,6 @@ describe('organise mode', () => {
             useValue: { isCoarse: signal(coarse), isNarrow: signal(false) },
           },
           { provide: ActionSheet, useValue: { open: jest.fn(() => of(undefined)) } },
-          provideRouteListForTest({}),
           provideFeatureCountStubs(),
           provideTrendingCountStub(),
         ],
