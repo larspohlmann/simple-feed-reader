@@ -1,0 +1,21 @@
+// The text of a row: `.who` holds `.name` over the `$detail` line, each cut to one line with an ellipsis.
+@mixin column($detail) {
+  .who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .name,
+  #{$detail} {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #{$detail} {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+}

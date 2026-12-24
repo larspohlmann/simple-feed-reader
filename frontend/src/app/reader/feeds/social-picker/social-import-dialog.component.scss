@@ -1,3 +1,5 @@
+@use '../../../theme/name-over-detail';
+
 :host {
   display: contents;
 
@@ -108,19 +110,7 @@
   color: var(--text-secondary);
 }
 
-.who {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.name,
-.handle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+@include name-over-detail.column('.handle');
 
 .name {
   font-weight: 500;
@@ -129,11 +119,6 @@
 .row.is-done .name {
   color: var(--text-secondary);
   font-weight: normal;
-}
-
-.handle {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
 }
 
 .state {
