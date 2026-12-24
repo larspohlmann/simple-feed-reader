@@ -116,15 +116,18 @@ export class SidebarCollectionComponent {
     }
   });
 
-  private readonly countIn = computed(() => COLLECTIONS[this.collection()].countField);
-
   protected readonly labelFolders = computed((): LabelFolder[] => {
-    const countIn = this.countIn();
-    const listsEveryLabel = this.collection() === 'labeled';
+    const collection = this.collection();
+    const { countField } = COLLECTIONS[collection];
+    const listsEveryLabel = collection === 'labeled';
     return this.labels
       .labels()
-      .filter((label) => listsEveryLabel || label[countIn] > 0)
-      .map((label) => ({ ...this.folderFor(label.id, label[countIn]), filter: label.id, label }));
+      .filter((label) => listsEveryLabel || label[countField] > 0)
+      .map((label) => ({
+        ...this.folderFor(label.id, label[countField]),
+        filter: label.id,
+        label,
+      }));
   });
 
   /** Unlabeled, last and outside the drag order, shown only beside a label folder. */

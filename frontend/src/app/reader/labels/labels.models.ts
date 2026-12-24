@@ -48,6 +48,10 @@ export const COLLECTIONS = {
   { icon: string; toggleKey: string; countField: 'favoriteCount' | 'keptCount' | 'articleCount' }
 >;
 
+export function isLabelCollection(kind: string): kind is LabelCollection {
+  return Object.hasOwn(COLLECTIONS, kind);
+}
+
 export interface LabelTalliesResponse {
   labels: LabelTally[];
   unlabeled: UnlabeledTally;

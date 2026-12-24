@@ -1,7 +1,7 @@
 import { TranslocoService } from '@jsverse/transloco';
 import { Selection, SelectionOf } from '../query/query';
 import { LabelsStore } from './labels.store';
-import { COLLECTIONS, LabelCollection, LabelGlyph } from './labels.models';
+import { COLLECTIONS, LabelCollection, LabelGlyph, isLabelCollection } from './labels.models';
 
 /** The label subfolder a Favorites, Kept or Labels list is narrowed to, as its heading names, counts and draws it. */
 export interface LabelFolder {
@@ -15,7 +15,7 @@ const UNLABELED_GLYPH: LabelGlyph = { icon: 'label_off', color: null };
 export function isCollectionSelection(
   selection: Selection,
 ): selection is SelectionOf<LabelCollection> {
-  return Object.hasOwn(COLLECTIONS, selection.kind);
+  return isLabelCollection(selection.kind);
 }
 
 /** Null for the whole collection, before the tallies first load, and for a label that no longer exists. */

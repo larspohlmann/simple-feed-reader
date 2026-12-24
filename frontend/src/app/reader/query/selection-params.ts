@@ -1,5 +1,5 @@
 import { ParamMap, Params, convertToParamMap } from '@angular/router';
-import { LabelFilter } from '../labels/labels.models';
+import { LabelFilter, isLabelCollection } from '../labels/labels.models';
 import { TrendingWindow } from '../trending/trending.models';
 import { isFeedGroupName } from '../../core/feed-group';
 import { entryIdFromParam } from './slug';
@@ -114,9 +114,6 @@ export function selectionFromParams(paramMap: ParamMap, context: ViewContext): P
 /** The views of entry states that no label narrows: no feed, no unread switch. */
 const STATE_VIEWS = ['shared', 'liked', 'viewed'] as const;
 
-/** The views a label narrows. */
-const LABELLED_VIEWS = ['favorites', 'kept', 'labeled'] as const;
-
 /** The views that name no feed but take the unread switch. */
 const FILTERED_VIEWS = ['for-you', 'your-stream', 'saved-searches'] as const;
 
@@ -128,7 +125,7 @@ function viewFromParams(paramMap: ParamMap, context: ViewContext): ParsedView {
   const view = selectionParam(paramMap, 'view');
   if (view === 'notifications') return notificationsFromParams(paramMap);
   if (view === 'trending') return trendingFromParams(paramMap, context);
-  if (isViewIn(LABELLED_VIEWS, view)) {
+  if (view !== null && isLabelCollection(view)) {
     const label = labelFilter(selectionParam(paramMap, 'label'));
     return { selection: labelledSelection(view, label), urlCorrection: null };
   }
