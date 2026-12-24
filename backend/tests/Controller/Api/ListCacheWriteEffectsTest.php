@@ -27,6 +27,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\RequestsRules;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SettingsRequests;
@@ -39,6 +40,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 final class ListCacheWriteEffectsTest extends ApiTestCase
 {
+    use RequestsRules;
     use RoutesSocialApis;
     use SwitchesListCache;
 
@@ -337,6 +339,24 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
             },
             [UserChangeKind::ReaderWide],
         ];
+        yield 'ReaderWide: a new rule' => [
+            static function (self $test, KernelBrowser $client): void {
+                $test->sendJson($client, 'POST', self::RULES, self::buildBody('words', 'climate'));
+            },
+            [UserChangeKind::ReaderWide],
+        ];
+        yield 'ReaderWide: a changed rule' => [
+            static function (self $test, KernelBrowser $client): void {
+                $test->sendJson($client, 'PUT', $test->findRuleUri(), self::buildBody('words', 'climate'));
+            },
+            [UserChangeKind::ReaderWide],
+        ];
+        yield 'ReaderWide: a deleted rule' => [
+            static function (self $test, KernelBrowser $client): void {
+                $client->request('DELETE', $test->findRuleUri());
+            },
+            [UserChangeKind::ReaderWide],
+        ];
     }
 
     /**
@@ -388,6 +408,14 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         return (string) $client->getResponse()->getContent();
+    }
+
+    private function findRuleUri(): string
+    {
+        $rule = $this->entityManager()->getRepository(Rule::class)->findOneBy([]);
+        self::assertInstanceOf(Rule::class, $rule);
+
+        return self::buildRuleUri($rule->requireId());
     }
 
     private function muteForReader(User $reader, Entry $entry): void

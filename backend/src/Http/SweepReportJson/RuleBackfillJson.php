@@ -6,9 +6,9 @@ namespace App\Http\SweepReportJson;
 
 use App\Service\Library\Rule\Model\RuleBackfillReportModel;
 
-final readonly class MutedTermBackfillJson implements SweepReportJsonInterface
+final readonly class RuleBackfillJson implements SweepReportJsonInterface
 {
-    /** @return array{termsSwept: int, candidatesScanned: int, entriesMuted: int, caughtUp: bool}|null */
+    /** @return array{rulesSwept: int, candidatesScanned: int, resultsStored: int, caughtUp: bool}|null */
     public function figures(object $report): ?array
     {
         if (!$report instanceof RuleBackfillReportModel) {
@@ -16,9 +16,9 @@ final readonly class MutedTermBackfillJson implements SweepReportJsonInterface
         }
 
         return [
-            'termsSwept' => $report->rulesSwept,
+            'rulesSwept' => $report->rulesSwept,
             'candidatesScanned' => $report->candidatesScanned,
-            'entriesMuted' => $report->resultsStored,
+            'resultsStored' => $report->resultsStored,
             'caughtUp' => $report->caughtUp,
         ];
     }

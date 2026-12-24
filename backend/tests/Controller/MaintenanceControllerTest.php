@@ -303,7 +303,7 @@ final class MaintenanceControllerTest extends WebTestCase
                 'profileImages',
                 'hiddenProfiles',
                 'savedSearchMemberships',
-                'mutedTerms',
+                'rules',
                 'yourStream',
                 'privateFeedSync',
                 'notificationPoll',

@@ -48,7 +48,7 @@ final readonly class ScheduledPlannedTasks
             SwitchHiddenProfileFeeds::class => PlannedTask::HiddenProfiles,
             SweepSavedSearchMemberships::class => PlannedTask::SavedSearchMemberships,
             SweepYourStream::class => PlannedTask::YourStream,
-            BackfillRules::class => PlannedTask::MutedTerms,
+            BackfillRules::class => PlannedTask::Rules,
             SyncPrivateFeeds::class => PlannedTask::PrivateFeedSync,
             PollSocialNotifications::class => PlannedTask::NotificationPoll,
             RebuildDueTrendingStories::class => PlannedTask::Trending,

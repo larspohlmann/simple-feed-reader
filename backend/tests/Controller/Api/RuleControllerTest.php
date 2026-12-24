@@ -11,24 +11,34 @@ use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\RuleEditor;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\RequestsRules;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
-final class MutedTermControllerTest extends ApiTestCase
+final class RuleControllerTest extends ApiTestCase
 {
     use MutesEntries;
-
-    private const string LIST = '/api/me/muted-terms';
+    use RequestsRules;
 
     private EntityManagerInterface $entityManager;
 
-    public function testAnonymousIsRejected(): void
+    #[DataProvider('routes')]
+    public function testAnonymousIsRejected(string $method, string $uri): void
     {
         $client = self::createClient();
-        $client->request('GET', self::LIST);
+        $client->request($method, $uri);
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function routes(): iterable
+    {
+        yield 'list' => ['GET', self::RULES];
+        yield 'create' => ['POST', self::RULES];
+        yield 'change' => ['PUT', self::buildRuleUri(1)];
+        yield 'delete' => ['DELETE', self::buildRuleUri(1)];
     }
 
     public function testCreateListAndDelete(): void
@@ -38,25 +48,25 @@ final class MutedTermControllerTest extends ApiTestCase
         $headers = $this->jsonBearerFor($user);
         $this->persistEntry($this->persistFeed('https://muted-crud.example/feed.xml'), 'Anything');
 
-        $created = $this->send($client, 'POST', self::LIST, $headers, ['kind' => 'words', 'term' => ' (g+) ']);
+        $created = $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', ' (g+) '));
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertIsArray($created['term']);
-        self::assertSame('(g+)', $created['term']['term']);
-        self::assertSame('words', $created['term']['kind']);
-        self::assertSame(0, $created['term']['mutedCount']);
-        self::assertTrue($created['term']['backfilling']);
-        $id = $created['term']['id'];
+        self::assertIsArray($created['rule']);
+        self::assertSame('(g+)', $created['rule']['term']);
+        self::assertSame('words', $created['rule']['kind']);
+        self::assertSame(0, $created['rule']['matchCount']);
+        self::assertTrue($created['rule']['matching']);
+        $id = $created['rule']['id'];
         self::assertIsInt($id);
 
-        $listed = $this->send($client, 'GET', self::LIST, $headers);
+        $listed = $this->send($client, 'GET', self::RULES, $headers);
         self::assertResponseIsSuccessful();
-        self::assertSame(['terms' => [$created['term']]], $listed);
+        self::assertSame(['rules' => [$created['rule']]], $listed);
 
-        $this->send($client, 'DELETE', self::LIST . '/' . $id, $headers);
+        $this->send($client, 'DELETE', self::buildRuleUri($id), $headers);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
-        self::assertSame(['terms' => []], $this->send($client, 'GET', self::LIST, $headers));
+        self::assertSame(['rules' => []], $this->send($client, 'GET', self::RULES, $headers));
     }
 
     public function testListIsOldestFirst(): void
@@ -64,25 +74,25 @@ final class MutedTermControllerTest extends ApiTestCase
         $client = $this->bootClient();
         $headers = $this->jsonBearerFor($this->factory()->create('muted-order@example.com'));
         foreach (['zulu', 'alpha'] as $term) {
-            $this->send($client, 'POST', self::LIST, $headers, ['kind' => 'words', 'term' => $term]);
+            $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', $term));
         }
 
-        $listed = $this->send($client, 'GET', self::LIST, $headers);
+        $listed = $this->send($client, 'GET', self::RULES, $headers);
 
-        self::assertIsArray($listed['terms']);
-        self::assertSame(['zulu', 'alpha'], array_column($listed['terms'], 'term'));
+        self::assertIsArray($listed['rules']);
+        self::assertSame(['zulu', 'alpha'], array_column($listed['rules'], 'term'));
     }
 
     public function testDuplicateIsAConflict(): void
     {
         $client = $this->bootClient();
         $headers = $this->jsonBearerFor($this->factory()->create('muted-dupe@example.com'));
-        $this->send($client, 'POST', self::LIST, $headers, ['kind' => 'words', 'term' => 'Bayern']);
+        $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'Bayern'));
 
-        $conflict = $this->send($client, 'POST', self::LIST, $headers, ['kind' => 'words', 'term' => 'bayern']);
+        $conflict = $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'bayern'));
 
         $this->assertRejected($client, Response::HTTP_CONFLICT);
-        self::assertSame('muted_term_taken', $conflict['type']);
+        self::assertSame('rule_taken', $conflict['type']);
     }
 
     public function testAnAccountTermIsStoredAsTyped(): void
@@ -93,14 +103,14 @@ final class MutedTermControllerTest extends ApiTestCase
         $created = $this->send(
             $client,
             'POST',
-            self::LIST,
+            self::RULES,
             $headers,
-            ['kind' => 'account', 'term' => '@Jane@Mastodon.social'],
+            self::buildBody('account', '@Jane@Mastodon.social'),
         );
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertIsArray($created['term']);
-        self::assertSame('@Jane@Mastodon.social', $created['term']['term']);
+        self::assertIsArray($created['rule']);
+        self::assertSame('@Jane@Mastodon.social', $created['rule']['term']);
         $stored = $this->entityManager->getRepository(Rule::class)
             ->findOneBy(['kind' => RuleConditionKind::Account]);
         self::assertInstanceOf(Rule::class, $stored);
@@ -115,43 +125,70 @@ final class MutedTermControllerTest extends ApiTestCase
         $created = $this->send(
             $client,
             'POST',
-            self::LIST,
+            self::RULES,
             $headers,
-            ['kind' => 'title', 'term' => ' Weekly  Roundup '],
+            self::buildBody('title', ' Weekly  Roundup '),
         );
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertIsArray($created['term']);
-        self::assertSame('title', $created['term']['kind']);
-        self::assertSame('Weekly  Roundup', $created['term']['term']);
+        self::assertIsArray($created['rule']);
+        self::assertSame('title', $created['rule']['kind']);
+        self::assertSame('Weekly  Roundup', $created['rule']['term']);
         $stored = $this->entityManager->getRepository(Rule::class)
             ->findOneBy(['kind' => RuleConditionKind::Title]);
         self::assertInstanceOf(Rule::class, $stored);
         self::assertSame('weekly roundup', $stored->getNormalizedTerm());
     }
 
-    /** @param array<string, mixed> $payload */
+    /** @param array<string, mixed> $body */
     #[DataProvider('invalidRules')]
-    public function testInvalidRulesAreUnprocessable(array $payload, string $type): void
+    public function testAnInvalidRuleIsUnprocessableOnCreate(array $body, string $type): void
     {
         $client = $this->bootClient();
         $headers = $this->jsonBearerFor($this->factory()->create('muted-invalid@example.com'));
 
-        $problem = $this->send($client, 'POST', self::LIST, $headers, $payload);
+        $problem = $this->send($client, 'POST', self::RULES, $headers, $body);
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame($type, $problem['type']);
+        self::assertSame(['rules' => []], $this->send($client, 'GET', self::RULES, $headers));
+    }
+
+    /** @param array<string, mixed> $body */
+    #[DataProvider('invalidRules')]
+    public function testAnInvalidRuleIsUnprocessableOnChange(array $body, string $type): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-invalid@example.com');
+        $headers = $this->jsonBearerFor($user);
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $before = $this->send($client, 'GET', self::RULES, $headers);
+
+        $problem = $this->changeRule($client, $user, $rule, $body);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($type, $problem['type']);
+        self::assertSame($before, $this->send($client, 'GET', self::RULES, $headers));
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function invalidRules(): iterable
     {
-        yield 'blank' => [['kind' => 'words', 'term' => '   '], 'validation_error'];
-        yield 'too long' => [['kind' => 'words', 'term' => str_repeat('a', 101)], 'validation_error'];
-        yield 'unknown kind' => [['kind' => 'regex', 'term' => 'x+'], 'validation_error'];
-        yield 'not a handle' => [['kind' => 'account', 'term' => 'did:plc:x'], 'muted_term_not_a_handle'];
-        yield 'too vague' => [['kind' => 'words', 'term' => 'a*'], 'muted_term_too_vague'];
-        yield 'control character' => [['kind' => 'words', 'term' => "a\x07b"], 'invalid_muted_term'];
+        yield 'blank' => [self::buildBody('words', '   '), 'validation_error'];
+        yield 'too long' => [self::buildBody('words', str_repeat('a', 101)), 'validation_error'];
+        yield 'unknown kind' => [self::buildBody('regex', 'x+'), 'validation_error'];
+        yield 'not a handle' => [self::buildBody('account', 'did:plc:x'), 'rule_not_a_handle'];
+        yield 'too vague' => [self::buildBody('words', 'a*'), 'rule_too_vague'];
+        yield 'control character' => [self::buildBody('words', "a\x07b"), 'invalid_rule'];
+        foreach (['kind', 'term', 'allFeeds', 'action'] as $field) {
+            yield $field . ' missing' => [
+                array_diff_key(self::buildBody('words', 'Bayern'), [$field => true]),
+                'validation_error',
+            ];
+        }
+        yield 'allFeeds null' => [self::buildBody('words', 'Bayern', ['allFeeds' => null]), 'validation_error'];
+        yield 'allFeeds a string' => [self::buildBody('words', 'Bayern', ['allFeeds' => 'false']), 'validation_error'];
+        yield 'allFeeds zero' => [self::buildBody('words', 'Bayern', ['allFeeds' => 0]), 'validation_error'];
     }
 
     public function testTheRuleBeyondTheLimitIsUnprocessable(): void
@@ -163,10 +200,10 @@ final class MutedTermControllerTest extends ApiTestCase
             $this->persistRule($user, RuleConditionKind::Words, 'term' . $index);
         }
 
-        $problem = $this->send($client, 'POST', self::LIST, $headers, ['kind' => 'words', 'term' => 'one more']);
+        $problem = $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'one more'));
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame('muted_term_limit_reached', $problem['type']);
+        self::assertSame('rule_limit_reached', $problem['type']);
     }
 
     public function testAnotherUsersRuleIsNotFound(): void
@@ -176,23 +213,10 @@ final class MutedTermControllerTest extends ApiTestCase
         $rule = $this->persistRule($owner, RuleConditionKind::Words, 'private');
         $headers = $this->jsonBearerFor($this->factory()->create('muted-thief@example.com'));
 
-        $this->send($client, 'DELETE', self::LIST . '/' . $rule->requireId(), $headers);
+        $this->send($client, 'DELETE', self::buildRuleUri($rule->requireId()), $headers);
 
         $this->assertRejected($client, Response::HTTP_NOT_FOUND);
         self::assertNotNull($this->entityManager->getRepository(Rule::class)->find($rule->requireId()));
-    }
-
-    public function testARuleWithoutFeedsInTheRequestMutesEverywhere(): void
-    {
-        $client = $this->bootClient();
-        $headers = $this->jsonBearerFor($this->factory()->create('muted-everywhere@example.com'));
-
-        $created = $this->send($client, 'POST', self::LIST, $headers, ['kind' => 'words', 'term' => 'Bayern']);
-
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertIsArray($created['term']);
-        self::assertTrue($created['term']['allFeeds']);
-        self::assertSame([], $created['term']['subscriptionIds']);
     }
 
     public function testCreateOnChosenFeeds(): void
@@ -202,18 +226,16 @@ final class MutedTermControllerTest extends ApiTestCase
         $subscription = $this->subscribe($user, $this->persistFeed('https://muted-chosen.example/feed.xml'));
         $headers = $this->jsonBearerFor($user);
 
-        $created = $this->send($client, 'POST', self::LIST, $headers, [
-            'kind' => 'words',
-            'term' => 'Bayern',
+        $created = $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'Bayern', [
             'allFeeds' => false,
             'subscriptionIds' => [$subscription->requireId()],
-        ]);
+        ]));
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertIsArray($created['term']);
-        self::assertFalse($created['term']['allFeeds']);
-        self::assertSame([$subscription->requireId()], $created['term']['subscriptionIds']);
-        self::assertSame(['terms' => [$created['term']]], $this->send($client, 'GET', self::LIST, $headers));
+        self::assertIsArray($created['rule']);
+        self::assertFalse($created['rule']['allFeeds']);
+        self::assertSame([$subscription->requireId()], $created['rule']['subscriptionIds']);
+        self::assertSame(['rules' => [$created['rule']]], $this->send($client, 'GET', self::RULES, $headers));
     }
 
     public function testARestrictedRuleIsMatchedWhenItIsAdded(): void
@@ -223,18 +245,17 @@ final class MutedTermControllerTest extends ApiTestCase
         $feed = $this->persistFeed('https://muted-at-once.example/feed.xml');
         $subscription = $this->subscribe($user, $feed);
         $this->persistEntry($feed, '(g+) x');
-
-        $created = $this->send($client, 'POST', self::LIST, $this->jsonBearerFor($user), [
-            'kind' => 'words',
-            'term' => '(g+)',
+        $body = self::buildBody('words', '(g+)', [
             'allFeeds' => false,
             'subscriptionIds' => [$subscription->requireId()],
         ]);
 
+        $created = $this->send($client, 'POST', self::RULES, $this->jsonBearerFor($user), $body);
+
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertIsArray($created['term']);
-        self::assertFalse($created['term']['backfilling']);
-        self::assertSame(1, $created['term']['mutedCount']);
+        self::assertIsArray($created['rule']);
+        self::assertFalse($created['rule']['matching']);
+        self::assertSame(1, $created['rule']['matchCount']);
     }
 
     public function testAnAddedFeedIsMatchedWhenItIsSaved(): void
@@ -251,15 +272,15 @@ final class MutedTermControllerTest extends ApiTestCase
         $this->muteEntry($user, $this->persistEntry($chosen, '(g+) here'), $rule);
         $this->persistEntry($added, '(g+) there');
 
-        $changed = $this->send($client, 'PATCH', self::LIST . '/' . $rule->requireId(), $this->jsonBearerFor($user), [
+        $changed = $this->changeRule($client, $user, $rule, self::buildBody('words', '(g+)', [
             'allFeeds' => false,
             'subscriptionIds' => $subscriptionIds,
-        ]);
+        ]));
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
-        self::assertIsArray($changed['term']);
-        self::assertFalse($changed['term']['backfilling']);
-        self::assertSame(2, $changed['term']['mutedCount']);
+        self::assertIsArray($changed['rule']);
+        self::assertFalse($changed['rule']['matching']);
+        self::assertSame(2, $changed['rule']['matchCount']);
     }
 
     public function testChangingTheFeedsAnswersWithTheRuleAndItsCount(): void
@@ -275,16 +296,16 @@ final class MutedTermControllerTest extends ApiTestCase
             $this->muteEntry($user, $this->persistEntry($feed, 'Election night'), $rule);
         }
 
-        $changed = $this->send($client, 'PATCH', self::LIST . '/' . $rule->requireId(), $this->jsonBearerFor($user), [
+        $changed = $this->changeRule($client, $user, $rule, self::buildBody('words', 'election', [
             'allFeeds' => false,
             'subscriptionIds' => [$keptSubscription->requireId()],
-        ]);
+        ]));
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
-        self::assertIsArray($changed['term']);
-        self::assertSame($rule->requireId(), $changed['term']['id']);
-        self::assertSame([$keptSubscription->requireId()], $changed['term']['subscriptionIds']);
-        self::assertSame(1, $changed['term']['mutedCount']);
+        self::assertIsArray($changed['rule']);
+        self::assertSame($rule->requireId(), $changed['rule']['id']);
+        self::assertSame([$keptSubscription->requireId()], $changed['rule']['subscriptionIds']);
+        self::assertSame(1, $changed['rule']['matchCount']);
     }
 
     public function testChangedFeedsAreAnsweredLowestIdFirst(): void
@@ -299,89 +320,68 @@ final class MutedTermControllerTest extends ApiTestCase
         ];
         $rule = $this->persistRestrictedRule($user, RuleConditionKind::Words, 'election', $later);
 
-        $changed = $this->send($client, 'PATCH', self::LIST . '/' . $rule->requireId(), $this->jsonBearerFor($user), [
+        $changed = $this->changeRule($client, $user, $rule, self::buildBody('words', 'election', [
             'allFeeds' => false,
             'subscriptionIds' => $ids,
-        ]);
+        ]));
 
-        self::assertIsArray($changed['term']);
-        self::assertSame($ids, $changed['term']['subscriptionIds']);
+        self::assertIsArray($changed['rule']);
+        self::assertSame($ids, $changed['rule']['subscriptionIds']);
     }
 
-    /** @param array<string, bool> $allFeeds */
-    #[DataProvider('contradictoryNewChoices')]
-    public function testAContradictoryChoiceIsUnprocessableOnCreate(array $allFeeds, bool $namesAFeed): void
+    #[DataProvider('contradictoryChoices')]
+    public function testAContradictoryChoiceIsUnprocessableOnCreate(bool $allFeeds, bool $namesAFeed): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-contradiction@example.com');
         $subscription = $this->subscribe($user, $this->persistFeed('https://muted-either.example/feed.xml'));
         $headers = $this->jsonBearerFor($user);
 
-        $this->send($client, 'POST', self::LIST, $headers, [
-            'kind' => 'words',
-            'term' => 'Bayern',
+        $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'Bayern', [
+            'allFeeds' => $allFeeds,
             'subscriptionIds' => $namesAFeed ? [$subscription->requireId()] : [],
-        ] + $allFeeds);
+        ]));
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame(['terms' => []], $this->send($client, 'GET', self::LIST, $headers));
+        self::assertSame(['rules' => []], $this->send($client, 'GET', self::RULES, $headers));
     }
 
-    /** @param array<string, bool> $allFeeds */
     #[DataProvider('contradictoryChoices')]
-    public function testAContradictoryChoiceIsUnprocessableOnChange(array $allFeeds, bool $namesAFeed): void
+    public function testAContradictoryChoiceIsUnprocessableOnChange(bool $allFeeds, bool $namesAFeed): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-contradiction@example.com');
         [$rule, $subscriptionId] = $this->persistRuleOnOneFeed($user);
 
-        $this->send($client, 'PATCH', self::LIST . '/' . $rule->requireId(), $this->jsonBearerFor($user), [
+        $this->changeRule($client, $user, $rule, self::buildBody('words', 'election', [
+            'allFeeds' => $allFeeds,
             'subscriptionIds' => $namesAFeed ? [$subscriptionId] : [],
-        ] + $allFeeds);
+        ]));
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertStillOnFeed($rule, $subscriptionId);
     }
 
-    /** @return iterable<string, array{array<string, bool>, bool}> */
+    /** @return iterable<string, array{bool, bool}> */
     public static function contradictoryChoices(): iterable
     {
-        yield 'no feed chosen' => [['allFeeds' => false], false];
-        yield 'all feeds and one' => [['allFeeds' => true], true];
+        yield 'no feed chosen' => [false, false];
+        yield 'all feeds and one' => [true, true];
     }
 
-    /** @return iterable<string, array{array<string, bool>, bool}> */
-    public static function contradictoryNewChoices(): iterable
-    {
-        yield from self::contradictoryChoices();
-        yield 'one feed without allFeeds' => [[], true];
-    }
-
-    /** @param array<string, mixed> $allFeeds */
-    #[DataProvider('unreadableAllFeeds')]
-    public function testAMissingAllFeedsCannotWidenARule(array $allFeeds, bool $namesAFeed): void
+    public function testAMissingAllFeedsCannotWidenARule(): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-missing@example.com');
         [$rule, $subscriptionId] = $this->persistRuleOnOneFeed($user);
-        $payload = $namesAFeed ? $allFeeds + ['subscriptionIds' => [$subscriptionId]] : $allFeeds;
+        $body = self::buildBody('words', 'election');
+        unset($body['allFeeds'], $body['subscriptionIds']);
 
-        $uri = self::LIST . '/' . $rule->requireId();
-        $problem = $this->send($client, 'PATCH', $uri, $this->jsonBearerFor($user), (object) $payload);
+        $problem = $this->changeRule($client, $user, $rule, $body);
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('validation_error', $problem['type']);
         $this->assertStillOnFeed($rule, $subscriptionId);
-    }
-
-    /** @return iterable<string, array{array<string, mixed>, bool}> */
-    public static function unreadableAllFeeds(): iterable
-    {
-        yield 'missing, with a feed' => [[], true];
-        yield 'empty body' => [[], false];
-        yield 'null' => [['allFeeds' => null], true];
-        yield 'the string false' => [['allFeeds' => 'false'], true];
-        yield 'zero' => [['allFeeds' => 0], true];
     }
 
     /** @param 'foreign'|'unknown'|'repeated' $choice */
@@ -392,14 +392,13 @@ final class MutedTermControllerTest extends ApiTestCase
         $user = $this->factory()->create('muted-own@example.com');
         [$rule, $subscriptionId] = $this->persistRuleOnOneFeed($user);
 
-        $uri = self::LIST . '/' . $rule->requireId();
-        $problem = $this->send($client, 'PATCH', $uri, $this->jsonBearerFor($user), [
+        $problem = $this->changeRule($client, $user, $rule, self::buildBody('words', 'election', [
             'allFeeds' => false,
             'subscriptionIds' => $this->buildRefusedChoice($choice, $subscriptionId),
-        ]);
+        ]));
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame('muted_term_unknown_feed', $problem['type']);
+        self::assertSame('rule_unknown_feed', $problem['type']);
         $this->assertStillOnFeed($rule, $subscriptionId);
     }
 
@@ -412,16 +411,14 @@ final class MutedTermControllerTest extends ApiTestCase
         $subscription = $this->subscribe($user, $this->persistFeed('https://muted-mine.example/feed.xml'));
         $headers = $this->jsonBearerFor($user);
 
-        $problem = $this->send($client, 'POST', self::LIST, $headers, [
-            'kind' => 'words',
-            'term' => 'Bayern',
+        $problem = $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'Bayern', [
             'allFeeds' => false,
             'subscriptionIds' => $this->buildRefusedChoice($choice, $subscription->requireId()),
-        ]);
+        ]));
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame('muted_term_unknown_feed', $problem['type']);
-        self::assertSame(['terms' => []], $this->send($client, 'GET', self::LIST, $headers));
+        self::assertSame('rule_unknown_feed', $problem['type']);
+        self::assertSame(['rules' => []], $this->send($client, 'GET', self::RULES, $headers));
     }
 
     /** @return iterable<string, array{string}> */
@@ -436,15 +433,94 @@ final class MutedTermControllerTest extends ApiTestCase
     {
         $client = $this->bootClient();
         [$rule, $subscriptionId] = $this->persistRuleOnOneFeed($this->factory()->create('muted-mine@example.com'));
-        $headers = $this->jsonBearerFor($this->factory()->create('muted-intruder@example.com'));
+        $intruder = $this->factory()->create('muted-intruder@example.com');
 
-        $this->send($client, 'PATCH', self::LIST . '/' . $rule->requireId(), $headers, [
-            'allFeeds' => true,
-            'subscriptionIds' => [],
-        ]);
+        $this->changeRule($client, $intruder, $rule, self::buildBody('words', 'election'));
 
         $this->assertRejected($client, Response::HTTP_NOT_FOUND);
         $this->assertStillOnFeed($rule, $subscriptionId);
+    }
+
+    public function testAnUnknownRuleIsNotFound(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-gone@example.com');
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $headers = $this->jsonBearerFor($user);
+        $uri = self::buildRuleUri($rule->requireId());
+        $this->send($client, 'DELETE', $uri, $headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        foreach (['PUT' => self::buildBody('words', 'election'), 'DELETE' => null] as $method => $body) {
+            $this->send($client, $method, $uri, $headers, $body);
+
+            $this->assertRejected($client, Response::HTTP_NOT_FOUND);
+        }
+        self::assertSame(['rules' => []], $this->send($client, 'GET', self::RULES, $headers));
+    }
+
+    public function testAnotherTermTakesBackTheMutesAndMatchesFromTheStart(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-new-term@example.com');
+        $feed = $this->persistFeed('https://muted-new-term.example/feed.xml');
+        $subscriptionId = $this->subscribe($user, $feed)->requireId();
+        $rule = $this->persistRestrictedRule($user, RuleConditionKind::Words, 'election', $feed);
+        $this->muteEntry($user, $this->persistEntry($feed, 'Election night'), $rule);
+        $football = $this->persistEntry($feed, 'Football night');
+
+        $changed = $this->changeRule($client, $user, $rule, self::buildBody('title', ' football* ', [
+            'allFeeds' => false,
+            'subscriptionIds' => [$subscriptionId],
+        ]));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(['rule' => [
+            'id' => $rule->requireId(),
+            'kind' => 'title',
+            'term' => 'football*',
+            'allFeeds' => false,
+            'subscriptionIds' => [$subscriptionId],
+            'action' => ['type' => 'mute'],
+            'matchCount' => 1,
+            'matching' => false,
+        ]], $changed);
+        self::assertSame(
+            [[$user->requireId(), $football->requireId(), $rule->requireId()]],
+            $this->findMutedRows(),
+        );
+    }
+
+    public function testAChangeThatChangesNothingMatchesNothingAgain(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-same@example.com');
+        $feed = $this->persistFeed('https://muted-same.example/feed.xml');
+        $this->subscribe($user, $feed);
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $this->muteEntry($user, $this->persistEntry($feed, 'Election night'), $rule);
+        $rows = $this->findMutedRows();
+
+        $changed = $this->changeRule($client, $user, $rule, self::buildBody('words', 'election'));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertIsArray($changed['rule']);
+        self::assertFalse($changed['rule']['matching']);
+        self::assertSame(1, $changed['rule']['matchCount']);
+        self::assertSame($rows, $this->findMutedRows());
+    }
+
+    public function testAChangeToATakenRuleIsAConflict(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-taken@example.com');
+        $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'football');
+
+        $problem = $this->changeRule($client, $user, $rule, self::buildBody('words', 'Election'));
+
+        $this->assertRejected($client, Response::HTTP_CONFLICT);
+        self::assertSame('rule_taken', $problem['type']);
     }
 
     public function testMutedCountCountsHiddenEntries(): void
@@ -459,12 +535,12 @@ final class MutedTermControllerTest extends ApiTestCase
             $this->muteEntry($user, $this->persistEntry($feed, $title), $rule);
         }
 
-        $listed = $this->send($client, 'GET', self::LIST, $this->jsonBearerFor($user));
+        $listed = $this->send($client, 'GET', self::RULES, $this->jsonBearerFor($user));
 
-        self::assertIsArray($listed['terms']);
+        self::assertIsArray($listed['rules']);
         self::assertSame(
             [$rule->requireId() => 2, $idle->requireId() => 0],
-            array_column($listed['terms'], 'mutedCount', 'id'),
+            array_column($listed['rules'], 'matchCount', 'id'),
         );
     }
 
@@ -518,34 +594,5 @@ final class MutedTermControllerTest extends ApiTestCase
         $this->entityManager = $this->entityManager();
 
         return $client;
-    }
-
-    /**
-     * @param array<string, string> $headers
-     * @param array<string, mixed>|object|null $payload
-     *
-     * @return array<mixed>
-     */
-    private function send(
-        KernelBrowser $client,
-        string $method,
-        string $uri,
-        array $headers,
-        array|object|null $payload = null,
-    ): array {
-        $client->request(
-            $method,
-            $uri,
-            server: $headers,
-            content: null === $payload ? null : json_encode($payload, \JSON_THROW_ON_ERROR),
-        );
-        $content = (string) $client->getResponse()->getContent();
-        if ('' === $content) {
-            return [];
-        }
-        $body = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($body);
-
-        return $body;
     }
 }

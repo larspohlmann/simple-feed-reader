@@ -18,9 +18,9 @@ final class RulesInUseTest extends DbTestCase
     use MutesEntries;
     use SeedsUsers;
 
-    public function testNamesTheMutedTermsTask(): void
+    public function testNamesTheRulesTask(): void
     {
-        self::assertSame([PlannedTask::MutedTerms], $this->check()->plannedTasks());
+        self::assertSame([PlannedTask::Rules], $this->check()->plannedTasks());
     }
 
     public function testRulesAreNotInUseWithoutARule(): void

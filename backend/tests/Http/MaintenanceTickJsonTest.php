@@ -48,7 +48,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'profileImages' => new ProfileImageSweepReportModel(18, 19),
                 'hiddenProfiles' => new HiddenProfileSwitchReportModel(24, 25),
                 'savedSearchMemberships' => new SavedSearchMembershipSweepReportModel(11, 12, 13, true, false),
-                'mutedTerms' => new RuleBackfillReportModel(2, 3, 4, true),
+                'rules' => new RuleBackfillReportModel(2, 3, 4, true),
                 'yourStream' => new YourStreamSweepReportModel(5, 6, 7, true, false),
                 'privateFeedSync' => new PrivateFeedSyncReportModel(20, 21, 22, 23),
                 'notificationPoll' => new NotificationPollReportModel(40, 41, 42, 43),
@@ -134,7 +134,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                     'matchesInserted' => 13,
                     'caughtUp' => true,
                 ],
-                'mutedTerms' => ['termsSwept' => 2, 'candidatesScanned' => 3, 'entriesMuted' => 4, 'caughtUp' => true],
+                'rules' => ['rulesSwept' => 2, 'candidatesScanned' => 3, 'resultsStored' => 4, 'caughtUp' => true],
                 'yourStream' => [
                     'usersSwept' => 5,
                     'entriesScanned' => 6,

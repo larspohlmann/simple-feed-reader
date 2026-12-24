@@ -102,7 +102,7 @@ final class EntryPageTest extends TestCase
 
         self::assertSame(
             ['kind' => 'account', 'term' => 'alice@example.social'],
-            JsonMappers::entryPage()->withMutedRule($page, $rule)['mutedTerm'] ?? null,
+            JsonMappers::entryPage()->withMutedRule($page, $rule)['rule'] ?? null,
         );
         self::assertSame($page, JsonMappers::entryPage()->withMutedRule($page, null));
     }

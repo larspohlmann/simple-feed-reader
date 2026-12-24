@@ -49,7 +49,7 @@ final class PlannedTaskActivityWiringTest extends DbTestCase
             PlannedTask::HiddenProfiles,
             PlannedTask::SavedSearchMemberships,
             PlannedTask::YourStream,
-            PlannedTask::MutedTerms,
+            PlannedTask::Rules,
             PlannedTask::PrivateFeedSync,
             PlannedTask::NotificationPoll,
             PlannedTask::Trending,

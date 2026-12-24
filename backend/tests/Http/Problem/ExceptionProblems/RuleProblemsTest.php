@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Http\Problem\ExceptionProblems;
 
-use App\Http\Problem\ExceptionProblems\MutedTermProblems;
+use App\Http\Problem\ExceptionProblems\RuleProblems;
 use App\Service\Library\Rule\Exception\InvalidRuleException;
 use App\Service\Library\Rule\Exception\RuleLimitReachedException;
 use App\Service\Library\Rule\Exception\RuleNotAHandleException;
@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
-final class MutedTermProblemsTest extends TestCase
+final class RuleProblemsTest extends TestCase
 {
     #[DataProvider('mapped')]
     public function testEachRuleExceptionHasItsProblem(
@@ -26,7 +26,7 @@ final class MutedTermProblemsTest extends TestCase
         string $title,
         int $status,
     ): void {
-        $resolved = SingleMapperCatalog::resolve(new MutedTermProblems(), $exception);
+        $resolved = SingleMapperCatalog::resolve(new RuleProblems(), $exception);
 
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($title, $resolved->problem->title);
@@ -38,32 +38,32 @@ final class MutedTermProblemsTest extends TestCase
     public static function mapped(): iterable
     {
         yield 'taken' => [
-            new RuleTakenException('This term is muted already.'),
-            'muted_term_taken',
-            'Term already muted',
+            new RuleTakenException('This rule exists already.'),
+            'rule_taken',
+            'Rule already exists',
             Response::HTTP_CONFLICT,
         ];
         yield 'limit' => [
-            new RuleLimitReachedException('A user mutes at most 100 terms.'),
-            'muted_term_limit_reached',
-            'Too many muted terms',
+            new RuleLimitReachedException('A user has at most 100 rules.'),
+            'rule_limit_reached',
+            'Too many rules',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'not a handle' => [
             new RuleNotAHandleException('An account term is a handle.'),
-            'muted_term_not_a_handle',
+            'rule_not_a_handle',
             'Not an account handle',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'too vague' => [
             new RuleTooVagueException('A term with a wildcard needs at least two letters or digits.'),
-            'muted_term_too_vague',
-            'Muted term too vague',
+            'rule_too_vague',
+            'Rule too vague',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'unknown feed' => [
             new RuleUnknownFeedException('subscriptionIds must all be your feeds, without duplicates.'),
-            'muted_term_unknown_feed',
+            'rule_unknown_feed',
             'Unknown feed',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
@@ -74,9 +74,9 @@ final class MutedTermProblemsTest extends TestCase
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'invalid' => [
-            new InvalidRuleException('A muted term holds no control character.'),
-            'invalid_muted_term',
-            'Invalid muted term',
+            new InvalidRuleException('The term of a rule holds no control character.'),
+            'invalid_rule',
+            'Invalid rule',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
     }
@@ -85,7 +85,7 @@ final class MutedTermProblemsTest extends TestCase
     {
         self::assertSame(
             'internal_error',
-            SingleMapperCatalog::resolve(new MutedTermProblems(), new \LogicException())->problem->type,
+            SingleMapperCatalog::resolve(new RuleProblems(), new \LogicException())->problem->type,
         );
     }
 }

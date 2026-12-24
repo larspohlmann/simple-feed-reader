@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Dto\MutedTerm;
+namespace App\Dto\Rule;
 
 use App\Entity\Rule;
-use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Model\RuleConditionModel;
 use App\Service\Library\Rule\Model\RuleDefinitionModel;
@@ -13,33 +12,30 @@ use App\Service\Library\Rule\Model\RuleFeedsModel;
 use App\Service\Library\Subscription\SubscriptionService;
 use Symfony\Component\Validator\Constraints as Assert;
 
-final readonly class MutedTermRequest
+/** A whole rule. $allFeeds has no default: a change that leaves it out must not widen a rule on chosen feeds. */
+final readonly class RuleRequest
 {
     /** @param list<int> $subscriptionIds */
     public function __construct(
-        #[Assert\Choice(callback: 'kinds')]
-        public string $kind = '',
+        public RuleConditionKind $kind,
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: Rule::TERM_MAX_LENGTH, normalizer: 'trim')]
-        public string $term = '',
-        public bool $allFeeds = true,
+        public string $term,
+        public bool $allFeeds,
+        #[Assert\Valid]
+        public RuleActionRequest $action,
         #[Assert\Count(max: SubscriptionService::MAX_BULK_REQUEST_IDS)]
         #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
         public array $subscriptionIds = [],
     ) {
     }
 
-    /** @return list<string> */
-    public static function kinds(): array
-    {
-        return array_map(static fn (RuleConditionKind $kind): string => $kind->value, RuleConditionKind::cases());
-    }
-
     public function toDefinition(): RuleDefinitionModel
     {
         return new RuleDefinitionModel(
-            new RuleConditionModel(RuleConditionKind::from($this->kind), $this->term),
-            RuleAction::Mute,
+            new RuleConditionModel($this->kind, $this->term),
+            $this->action->type,
+            $this->action->labelId,
         );
     }
 

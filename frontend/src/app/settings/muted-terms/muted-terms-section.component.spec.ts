@@ -509,21 +509,21 @@ describe('MutedTermsSectionComponent', () => {
     http
       .expectOne(URL)
       .flush(
-        { type: 'muted_term_taken', title: 'Term already muted', status: 409 },
+        { type: 'rule_taken', title: 'Rule already exists', status: 409 },
         { status: 409, statusText: 'Conflict' },
       );
     fixture.detectChanges();
     expect(root().querySelector('[role="alert"]')?.textContent).toContain(
-      'That term is already muted.',
+      'You already have this rule.',
     );
     expect(input().value).toBe('crypto');
     expect(entries.reload).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['muted_term_limit_reached', 'You can mute up to 100 terms.'],
-    ['muted_term_not_a_handle', 'That is not an account handle, like name@mastodon.social.'],
-    ['muted_term_too_vague', 'A term with * or ? needs at least two letters or digits.'],
+    ['rule_limit_reached', 'You can have up to 100 rules.'],
+    ['rule_not_a_handle', 'That is not an account handle, like name@mastodon.social.'],
+    ['rule_too_vague', 'A term with * or ? needs at least two letters or digits.'],
   ])('shows the pinned copy for %s', async (type422, copy) => {
     await mount([]);
     type('x');
@@ -574,8 +574,8 @@ describe('MutedTermsSectionComponent', () => {
     submit();
     http.expectOne(URL).flush(
       {
-        type: 'invalid_muted_term',
-        title: 'Invalid muted term',
+        type: 'invalid_rule',
+        title: 'Invalid rule',
         status: 422,
         detail: 'Too long.',
       },
@@ -592,7 +592,7 @@ describe('MutedTermsSectionComponent', () => {
     http
       .expectOne(URL)
       .flush(
-        { type: 'muted_term_taken', title: 't', status: 409 },
+        { type: 'rule_taken', title: 't', status: 409 },
         { status: 409, statusText: 'Conflict' },
       );
     fixture.detectChanges();
@@ -959,9 +959,9 @@ describe('MutedTermsSectionComponent', () => {
     });
 
     it.each([
-      [422, 'muted_term_unknown_feed', 1],
+      [422, 'rule_unknown_feed', 1],
       [422, 'validation_error', 0],
-      [409, 'muted_term_taken', 0],
+      [409, 'rule_taken', 0],
     ])(
       'reloads the subscriptions after a %i %s on add: %i time(s)',
       async (status, kind, loads) => {
@@ -1062,7 +1062,7 @@ describe('MutedTermsSectionComponent', () => {
       http
         .expectOne(URL)
         .flush(
-          { type: 'muted_term_taken', title: 't', status: 409 },
+          { type: 'rule_taken', title: 't', status: 409 },
           { status: 409, statusText: 'Conflict' },
         );
       fixture.detectChanges();

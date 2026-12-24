@@ -36,7 +36,7 @@ final readonly class RuleFactory
         $condition = $definition->condition;
         if (mb_strlen($condition->term) > Rule::TERM_MAX_LENGTH) {
             throw new InvalidRuleException(
-                sprintf('A muted term is at most %d characters long.', Rule::TERM_MAX_LENGTH),
+                sprintf('The term of a rule is at most %d characters long.', Rule::TERM_MAX_LENGTH),
             );
         }
         $normalized = RuleText::requireNormalized($condition->kind, $condition->term);

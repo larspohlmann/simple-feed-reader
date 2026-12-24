@@ -19,7 +19,7 @@ enum PlannedTask: string
     case HiddenProfiles = 'hidden_profiles';
     case SavedSearchMemberships = 'saved_search_memberships';
     case YourStream = 'your_stream';
-    case MutedTerms = 'muted_terms';
+    case Rules = 'rules';
     case PrivateFeedSync = 'private_feed_sync';
     case NotificationPoll = 'notification_poll';
     case Trending = 'trending';
@@ -42,7 +42,7 @@ enum PlannedTask: string
             self::Transcripts,
             self::SavedSearchMemberships,
             self::YourStream,
-            self::MutedTerms,
+            self::Rules,
             self::ListPages,
             self::Refresh => 60,
             self::RecommendationRunsStart,

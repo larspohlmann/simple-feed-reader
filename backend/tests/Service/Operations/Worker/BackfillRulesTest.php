@@ -41,7 +41,7 @@ final class BackfillRulesTest extends DbTestCase
         self::assertSame('info', $logger->records[0]['level']);
         self::assertSame('Worker rule backfill finished.', $logger->records[0]['message']);
         self::assertSame(
-            ['termsSwept' => 0, 'candidatesScanned' => 0, 'entriesMuted' => 0, 'caughtUp' => true],
+            ['rulesSwept' => 0, 'candidatesScanned' => 0, 'resultsStored' => 0, 'caughtUp' => true],
             $logger->records[0]['context']['report'],
         );
     }

@@ -32,6 +32,8 @@ final readonly class RuleEditor
 
     private const int REMATCH_CHUNK_SIZE = 500;
 
+    private const string TAKEN = 'This rule exists already.';
+
     public function __construct(
         private RuleRepository $rules,
         private RuleCandidateRepository $candidates,
@@ -58,12 +60,12 @@ final readonly class RuleEditor
         $userId = $user->requireId();
         if ($this->rules->countForUser($userId) >= self::RULES_PER_USER) {
             throw new RuleLimitReachedException(
-                sprintf('A user mutes at most %d terms.', self::RULES_PER_USER),
+                sprintf('A user has at most %d rules.', self::RULES_PER_USER),
             );
         }
         $rule = $this->ruleFactory->create($user, $definition);
         if ($this->rules->existsForUser($userId, $definition, $rule->getNormalizedTerm())) {
-            throw new RuleTakenException('This term is muted already.');
+            throw new RuleTakenException(self::TAKEN);
         }
         self::applyFeeds($rule, $feeds, $this->requireSubscriptions($userId, $feeds));
         $this->entityManager->persist($rule);
@@ -202,7 +204,7 @@ final readonly class RuleEditor
         $draft = $this->ruleFactory->create($user, $definition);
         $normalizedTerm = $draft->getNormalizedTerm();
         if ($this->rules->existsForUser($user->requireId(), $definition, $normalizedTerm, $rule->requireId())) {
-            throw new RuleTakenException('This term is muted already.');
+            throw new RuleTakenException(self::TAKEN);
         }
         $broughtBackIds = $this->entityManager->wrapInTransaction(
             fn (): array => $this->storeDefinition($rule, $draft, $feeds, $subscriptions),
@@ -272,7 +274,7 @@ final readonly class RuleEditor
         try {
             $this->entityManager->flush();
         } catch (UniqueConstraintViolationException $exception) {
-            throw new RuleTakenException('This term is muted already.', previous: $exception);
+            throw new RuleTakenException(self::TAKEN, previous: $exception);
         }
     }
 

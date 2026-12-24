@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
-use App\Dto\MutedTerm\MutedTermFeedsRequest;
-use App\Dto\MutedTerm\MutedTermRequest;
+use App\Dto\Rule\RuleRequest;
 use App\Entity\User;
-use App\Http\MutedTermJson;
-use App\Repository\MutedEntryRepository;
+use App\Http\RuleJson;
 use App\Repository\RuleRepository;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
-use App\Service\Library\Rule\Model\RuleDefinitionModel;
+use App\Service\Library\Rule\RuleActions;
 use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\Rule\RuleEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -21,62 +19,58 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-#[Route('/api/me/muted-terms')]
-final readonly class MutedTermController
+#[Route('/api/me/rules')]
+final readonly class RuleController
 {
     public function __construct(
         private RuleRepository $rules,
-        private MutedEntryRepository $mutedEntries,
+        private RuleActions $actions,
         private RuleEditor $editor,
         private RuleBackfill $backfill,
     ) {
     }
 
-    #[Route('', name: 'api_muted_terms_list', methods: ['GET'])]
+    #[Route('', name: 'api_rules_list', methods: ['GET'])]
     public function list(#[CurrentUser] User $user): JsonResponse
     {
         $userId = $user->requireId();
 
-        return new JsonResponse(MutedTermJson::list(
+        return new JsonResponse(RuleJson::list(
             $this->rules->findForUser($userId),
-            $this->mutedEntries->countHiddenByRuleForUser($userId),
+            $this->actions->countByRule($userId),
         ));
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
-    #[Route('', name: 'api_muted_terms_create', methods: ['POST'])]
-    public function create(
-        #[CurrentUser] User $user,
-        #[MapRequestPayload] MutedTermRequest $request,
-    ): JsonResponse {
+    #[Route('', name: 'api_rules_create', methods: ['POST'])]
+    public function create(#[CurrentUser] User $user, #[MapRequestPayload] RuleRequest $request): JsonResponse
+    {
         $rule = $this->editor->add($user, $request->toDefinition(), $request->toFeeds());
         $this->backfill->matchChosenFeedsNow($rule);
-        $mutedCounts = $this->mutedEntries->countHiddenByRuleForUser($user->requireId());
 
         return new JsonResponse(
-            ['term' => MutedTermJson::one($rule, $mutedCounts[$rule->requireId()] ?? 0)],
+            ['rule' => RuleJson::one($rule, $this->actions->countByRule($user->requireId()))],
             Response::HTTP_CREATED,
         );
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
-    #[Route('/{id}', name: 'api_muted_terms_change_feeds', methods: ['PATCH'], requirements: ['id' => '\d+'])]
-    public function changeFeeds(
+    #[Route('/{id}', name: 'api_rules_change', methods: ['PUT'], requirements: ['id' => '\d+'])]
+    public function change(
         int $id,
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MutedTermFeedsRequest $request,
+        #[MapRequestPayload] RuleRequest $request,
     ): JsonResponse {
         $userId = $user->requireId();
         $rule = $this->rules->requireOneForUser($userId, $id);
-        $this->editor->change($rule, RuleDefinitionModel::fromRule($rule), $request->toFeeds());
+        $this->editor->change($rule, $request->toDefinition(), $request->toFeeds());
         $this->backfill->matchChosenFeedsNow($rule);
-        $mutedCounts = $this->mutedEntries->countHiddenByRuleForUser($userId);
 
-        return new JsonResponse(['term' => MutedTermJson::one($rule, $mutedCounts[$rule->requireId()] ?? 0)]);
+        return new JsonResponse(['rule' => RuleJson::one($rule, $this->actions->countByRule($userId))]);
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
-    #[Route('/{id}', name: 'api_muted_terms_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+    #[Route('/{id}', name: 'api_rules_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id, #[CurrentUser] User $user): JsonResponse
     {
         $this->editor->remove($this->rules->requireOneForUser($user->requireId(), $id));

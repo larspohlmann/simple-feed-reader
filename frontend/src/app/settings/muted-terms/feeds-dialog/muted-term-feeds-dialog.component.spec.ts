@@ -314,7 +314,7 @@ describe('MutedTermFeedsDialogComponent', () => {
     expect(saveButton().disabled).toBe(false);
   });
 
-  const refused = (status: number, type = 'muted_term_unknown_feed'): Observable<never> =>
+  const refused = (status: number, type = 'rule_unknown_feed'): Observable<never> =>
     throwError(
       () =>
         new HttpErrorResponse({

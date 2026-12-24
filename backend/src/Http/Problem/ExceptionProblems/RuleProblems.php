@@ -14,33 +14,33 @@ use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
 use App\Service\Library\Rule\Exception\RuleUnknownLabelException;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class MutedTermProblems implements ExceptionProblemsInterface
+final readonly class RuleProblems implements ExceptionProblemsInterface
 {
     public function problems(): array
     {
         return [
             RuleTakenException::class => new MessageProblem(
-                'muted_term_taken',
-                'Term already muted',
+                'rule_taken',
+                'Rule already exists',
                 Response::HTTP_CONFLICT,
             ),
             RuleLimitReachedException::class => new MessageProblem(
-                'muted_term_limit_reached',
-                'Too many muted terms',
+                'rule_limit_reached',
+                'Too many rules',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             RuleNotAHandleException::class => new MessageProblem(
-                'muted_term_not_a_handle',
+                'rule_not_a_handle',
                 'Not an account handle',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             RuleTooVagueException::class => new MessageProblem(
-                'muted_term_too_vague',
-                'Muted term too vague',
+                'rule_too_vague',
+                'Rule too vague',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             RuleUnknownFeedException::class => new MessageProblem(
-                'muted_term_unknown_feed',
+                'rule_unknown_feed',
                 'Unknown feed',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
@@ -50,8 +50,8 @@ final readonly class MutedTermProblems implements ExceptionProblemsInterface
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             InvalidRuleException::class => new MessageProblem(
-                'invalid_muted_term',
-                'Invalid muted term',
+                'invalid_rule',
+                'Invalid rule',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
         ];

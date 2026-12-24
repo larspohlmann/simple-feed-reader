@@ -86,6 +86,18 @@ final class PlannedTaskRunRepositoryTest extends DbTestCase
         self::assertNull($loaded->getFailureMessage());
     }
 
+    /** An older release writes the name it knows while a deploy is under way (#3219). */
+    public function testARowOfATaskThatIsGoneIsLeftOut(): void
+    {
+        $this->repository()->saveIdle($this->event(new \DateTimeImmutable('2026-12-14 10:00:00')));
+        $this->entityManager->getConnection()->insert(
+            'planned_task_run',
+            ['task' => 'muted_terms', 'driver' => PlannedTaskDriver::Tick->value],
+        );
+
+        self::assertSame(['link_cards'], array_keys($this->repository()->findAllByTask()));
+    }
+
     private function event(\DateTimeImmutable $at): PlannedTaskEventModel
     {
         return new PlannedTaskEventModel(PlannedTask::LinkCards, PlannedTaskDriver::Tick, $at);

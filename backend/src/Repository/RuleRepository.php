@@ -173,19 +173,24 @@ final class RuleRepository extends ServiceEntityRepository
         return null !== $query->getQuery()->getOneOrNullResult();
     }
 
-    /** As stored: a managed rule takes the stored values. */
-    public function requireOneForUser(int $userId, int $ruleId): Rule
+    /**
+     * As stored: a managed rule takes the stored values.
+     *
+     * @throws RecordNotFoundException also for a rule with another action than $action
+     */
+    public function requireOneForUser(int $userId, int $ruleId, ?RuleAction $action = null): Rule
     {
-        $rule = $this->createQueryBuilder('rule')
+        $query = $this->createQueryBuilder('rule')
             ->where('rule.id = :id')
             ->andWhere('IDENTITY(rule.user) = :user')
             ->setParameter('id', $ruleId)
-            ->setParameter('user', $userId)
-            ->getQuery()
-            ->setHint(Query::HINT_REFRESH, true)
-            ->getOneOrNullResult();
+            ->setParameter('user', $userId);
+        if (null !== $action) {
+            $query->andWhere('rule.action = :action')->setParameter('action', $action);
+        }
+        $rule = $query->getQuery()->setHint(Query::HINT_REFRESH, true)->getOneOrNullResult();
 
-        return $rule instanceof Rule ? $rule : throw new RecordNotFoundException('No such muted term.');
+        return $rule instanceof Rule ? $rule : throw new RecordNotFoundException('No such rule.');
     }
 
     /** Unlike find(), a managed rule takes the stored values and a deleted one gives null. */

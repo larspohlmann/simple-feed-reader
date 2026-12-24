@@ -143,6 +143,19 @@ final class RuleRepositoryTest extends DbTestCase
         $this->rules()->requireOneForUser($this->other->requireId(), $rule->requireId());
     }
 
+    public function testRequireOneForUserRefusesARuleWithAnotherAction(): void
+    {
+        $userId = $this->user->requireId();
+        $mute = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
+        $labelRule = $this->persistLabelingRule($this->labelNamed($this->user, 'Politics'));
+
+        self::assertSame($mute, $this->rules()->requireOneForUser($userId, $mute->requireId(), RuleAction::Mute));
+        self::assertSame($labelRule, $this->rules()->requireOneForUser($userId, $labelRule->requireId()));
+        $this->expectException(RecordNotFoundException::class);
+
+        $this->rules()->requireOneForUser($userId, $labelRule->requireId(), RuleAction::Mute);
+    }
+
     public function testFindBackfillingRuleIdsListsOnlyRulesBelowTheirCeiling(): void
     {
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
