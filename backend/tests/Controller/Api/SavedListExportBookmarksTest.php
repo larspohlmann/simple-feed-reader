@@ -208,7 +208,7 @@ final class SavedListExportBookmarksTest extends ApiTestCase
     private function label(User $user, Entry $entry, string $name): Label
     {
         $label = $this->labelNamed($user, $name);
-        $this->entityManager()->persist(new EntryLabel($label, $entry));
+        $this->entityManager()->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager()->flush();
 
         return $label;

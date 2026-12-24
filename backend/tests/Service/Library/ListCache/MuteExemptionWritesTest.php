@@ -81,7 +81,7 @@ final class MuteExemptionWritesTest extends DbTestCase
     {
         $label = new Label($user, 'later');
         $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $entry));
+        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager->flush();
 
         return $label;

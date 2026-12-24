@@ -8,6 +8,7 @@ use App\Entity\Category;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\EntryLabel;
+use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\FeedDirectoryScope;
@@ -1108,7 +1109,9 @@ final class AccountRestorerTest extends DbTestCase
         $sourceEntry = $this->fixtureRowsOf($source)['entry'];
         $readLater = new Label($source, 'read later');
         $this->entityManager->persist($readLater);
-        $this->entityManager->persist(new EntryLabel($readLater, $sourceEntry));
+        $this->entityManager->persist(
+            new EntryLabel($readLater, $sourceEntry, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
+        );
         $this->entityManager->flush();
         $foundation = $this->backupOf($source);
         $entryParts = $this->entryPartsOf($source);
@@ -1131,6 +1134,47 @@ final class AccountRestorerTest extends DbTestCase
                 $targetId,
                 'read later',
             ]),
+        );
+    }
+
+    public function testARestoredLabelTakesTheLaterMarkDate(): void
+    {
+        $source = $this->fullyPopulatedAccount()->create('label-mark-date-source@example.com');
+        $this->replaceMarksOf($source, new EntryMarks(
+            new \DateTimeImmutable('2026-10-01 08:00:00'),
+            new \DateTimeImmutable('2026-10-05 08:00:00'),
+            null,
+        ));
+
+        self::assertSame('2026-10-05 08:00:00', $this->restoreAndReadLabeledAt($source));
+    }
+
+    public function testARestoredLabelOnAnUnmarkedArticleTakesTheArticlesDate(): void
+    {
+        $source = $this->fullyPopulatedAccount()->create('label-article-date-source@example.com');
+        $this->replaceMarksOf($source, EntryMarks::none());
+
+        self::assertSame('2026-08-03 10:00:00', $this->restoreAndReadLabeledAt($source));
+    }
+
+    private function replaceMarksOf(User $account, EntryMarks $marks): void
+    {
+        $this->fixtureRowsOf($account)['entryState']->replaceMarks($marks);
+        $this->entityManager->flush();
+    }
+
+    private function restoreAndReadLabeledAt(User $source): mixed
+    {
+        $foundation = $this->backupOf($source);
+        $entryParts = $this->entryPartsOf($source);
+        $target = $this->userFactory->create('label-date-target@example.com');
+        $this->deleteEveryFeed();
+        $this->restoreFrom($target, $foundation, $entryParts);
+
+        return $this->entityManager->getConnection()->fetchOne(
+            'SELECT entry_label.labeled_at FROM entry_label JOIN label ON label.id = entry_label.label_id'
+            . ' WHERE label.user_id = ?',
+            [$target->requireId()],
         );
     }
 
@@ -1170,8 +1214,9 @@ final class AccountRestorerTest extends DbTestCase
         $foundation = $this->backupOf($this->reload($account));
         $entryParts = $this->entryPartsOf($this->reload($account));
         $this->entityManager->getConnection()->executeStatement(
-            'INSERT INTO entry_label (label_id, entry_id) SELECT id, ? FROM label WHERE user_id = ? AND name = ?',
-            [$entryId, $accountId, 'Work'],
+            'INSERT INTO entry_label (label_id, entry_id, labeled_at)'
+            . ' SELECT id, ?, ? FROM label WHERE user_id = ? AND name = ?',
+            [$entryId, '2026-12-24 10:00:00', $accountId, 'Work'],
         );
 
         $this->restoreFrom($account, $foundation, $entryParts);

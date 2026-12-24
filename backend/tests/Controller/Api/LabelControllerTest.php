@@ -275,9 +275,9 @@ final class LabelControllerTest extends ApiTestCase
         $this->state($user, $entryB, favorite: false, kept: true);
         $this->state($user, $entryC, favorite: true, kept: false);
         $this->state($user, $leftBoth, favorite: false, kept: false);
-        $entityManager->persist(new EntryLabel($work, $entryA));
-        $entityManager->persist(new EntryLabel($work, $entryC));
-        $entityManager->persist(new EntryLabel($work, $leftBoth));
+        $entityManager->persist(new EntryLabel($work, $entryA, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
+        $entityManager->persist(new EntryLabel($work, $entryC, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
+        $entityManager->persist(new EntryLabel($work, $leftBoth, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $entityManager->flush();
 
         $body = $this->send($client, 'GET', '/api/labels', $headers);
@@ -441,7 +441,7 @@ final class LabelControllerTest extends ApiTestCase
         $entityManager->persist($label);
         $entry = $this->entry($this->subscribe($user)->getFeed(), 'x');
         $this->state($user, $entry, favorite: true, kept: false);
-        $entityManager->persist(new EntryLabel($label, $entry));
+        $entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $entityManager->flush();
         $labelId = $label->requireId();
         $entryId = $entry->requireId();

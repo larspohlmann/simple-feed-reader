@@ -81,7 +81,8 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Moves this user's labels from each source entry onto its target; other users' labels on a source stay put.
+     * Moves this user's labels, each with its date, from each source entry onto its target; other users' labels on a
+     * source stay put. Two sources with one label leave the earlier date.
      *
      * @param array<int, int> $targetByEntryId
      */
@@ -92,11 +93,11 @@ final class EntryLabelRepository extends ServiceEntityRepository
         }
 
         $sourceIds = array_keys($targetByEntryId);
-        $labelIdsByTargetId = [];
-        foreach ($this->labelIdPairsOn($userId, $sourceIds) as ['entryId' => $entryId, 'labelId' => $labelId]) {
-            $labelIdsByTargetId[$targetByEntryId[$entryId]][] = $labelId;
+        $labeledAtByTargetId = [];
+        foreach ($this->findDatedLabelsOldestFirst($userId, $sourceIds) as $row) {
+            $labeledAtByTargetId[$targetByEntryId[$row['entryId']]][$row['labelId']] ??= $row['labeledAt'];
         }
-        $this->addMissing($labelIdsByTargetId);
+        $this->addMissing($labeledAtByTargetId);
 
         $this->getEntityManager()->createQuery(sprintf(
             'DELETE FROM %s entryLabel WHERE entryLabel.entry IN (:entryIds) '
@@ -122,68 +123,67 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Attaches each label to its entry, skipping a pair already stored or repeated.
+     * Attaches each label to its entry; a pair already stored keeps its date.
      *
-     * @param array<int, list<int>> $labelIdsByEntryId
+     * @param array<int, array<int, \DateTimeImmutable>> $labeledAtByEntryId the dates by entry id, then label id
      */
-    public function addMissing(array $labelIdsByEntryId): void
+    public function addMissing(array $labeledAtByEntryId): void
     {
         $connection = $this->getEntityManager()->getConnection();
         $insertIgnore = DatabasePlatform::insertIgnoreClause($connection);
-        $chunks = array_chunk(self::collectPairs($labelIdsByEntryId), self::INSERT_CHUNK_SIZE);
+        $chunks = array_chunk(self::buildInsertRows($labeledAtByEntryId), self::INSERT_CHUNK_SIZE);
         $connection->transactional(static function () use ($connection, $insertIgnore, $chunks): void {
-            foreach ($chunks as $pairs) {
+            foreach ($chunks as $rows) {
                 $connection->executeStatement(
                     sprintf(
-                        'INSERT %s INTO entry_label (label_id, entry_id) VALUES %s',
+                        'INSERT %s INTO entry_label (label_id, entry_id, labeled_at) VALUES %s',
                         $insertIgnore,
-                        implode(', ', array_fill(0, \count($pairs), '(?, ?)')),
+                        implode(', ', array_fill(0, \count($rows), '(?, ?, ?)')),
                     ),
-                    array_merge(...$pairs),
+                    array_merge(...$rows),
                 );
             }
         });
     }
 
     /**
-     * @param array<int, list<int>> $labelIdsByEntryId
+     * @param array<int, array<int, \DateTimeImmutable>> $labeledAtByEntryId
      *
-     * @return list<array{int, int}> each distinct (label id, entry id) pair
+     * @return list<array{int, int, string}> label id, entry id, stored date
      */
-    private static function collectPairs(array $labelIdsByEntryId): array
+    private static function buildInsertRows(array $labeledAtByEntryId): array
     {
-        $pairs = [];
-        foreach ($labelIdsByEntryId as $entryId => $labelIds) {
-            foreach (array_unique($labelIds) as $labelId) {
-                $pairs[] = [$labelId, $entryId];
+        $rows = [];
+        foreach ($labeledAtByEntryId as $entryId => $labeledAtByLabelId) {
+            foreach ($labeledAtByLabelId as $labelId => $labeledAt) {
+                $rows[] = [$labelId, $entryId, NaiveUtc::format($labeledAt)];
             }
         }
 
-        return $pairs;
+        return $rows;
     }
 
     /**
      * @param list<int> $entryIds
      *
-     * @return list<array{entryId: int, labelId: int}>
+     * @return list<array{entryId: int, labelId: int, labeledAt: \DateTimeImmutable}>
      */
-    private function labelIdPairsOn(int $userId, array $entryIds): array
+    private function findDatedLabelsOldestFirst(int $userId, array $entryIds): array
     {
-        /** @var list<array{entryId: int|string, labelId: int|string}> $rows */
+        /** @var list<array{entryId: int, labelId: int, labeledAt: \DateTimeImmutable}> $rows */
         $rows = $this->getEntityManager()->createQueryBuilder()
-            ->select('IDENTITY(entryLabel.entry) AS entryId', 'label.id AS labelId')
+            ->select('entry.id AS entryId', 'label.id AS labelId', 'entryLabel.labeledAt AS labeledAt')
             ->from(EntryLabel::class, 'entryLabel')
             ->join('entryLabel.label', 'label')
+            ->join('entryLabel.entry', 'entry')
             ->where('entryLabel.entry IN (:entryIds)')
             ->andWhere('label.user = :user')
             ->setParameter('entryIds', $entryIds)
             ->setParameter('user', $userId)
+            ->orderBy('entryLabel.labeledAt')
             ->getQuery()
-            ->getScalarResult();
+            ->getArrayResult();
 
-        return array_map(
-            static fn (array $row): array => ['entryId' => (int) $row['entryId'], 'labelId' => (int) $row['labelId']],
-            $rows,
-        );
+        return $rows;
     }
 }

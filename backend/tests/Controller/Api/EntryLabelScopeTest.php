@@ -81,7 +81,9 @@ final class EntryLabelScopeTest extends ApiTestCase
         [$headers, , $entryB] = $this->seedThreeEntries('label-scope-shared-feed@example.com');
         $stranger = $this->factory()->create('label-scope-shared-stranger@example.com');
         $strangerLabel = $this->labelNamed($stranger, 'Theirs');
-        $this->entityManager()->persist(new EntryLabel($strangerLabel, $entryB));
+        $this->entityManager()->persist(
+            new EntryLabel($strangerLabel, $entryB, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
+        );
         $this->entityManager()->flush();
 
         self::assertSame(['b'], $this->listTitles($headers, 'view=kept&label=unlabeled'));
@@ -95,7 +97,9 @@ final class EntryLabelScopeTest extends ApiTestCase
         foreach (['p1' => '03', 'p2' => '02', 'p3' => '01'] as $title => $day) {
             $entry = $this->entry($feed, $title, $day);
             $this->state($user, $entry, favorite: true, kept: false);
-            $this->entityManager()->persist(new EntryLabel($work, $entry));
+            $this->entityManager()->persist(
+                new EntryLabel($work, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
+            );
         }
         $this->entityManager()->flush();
 
@@ -125,8 +129,8 @@ final class EntryLabelScopeTest extends ApiTestCase
         $this->state($user, $entryA, favorite: true, kept: true);
         $this->state($user, $entryB, favorite: false, kept: true);
         $this->state($user, $entryC, favorite: true, kept: false);
-        $this->entityManager()->persist(new EntryLabel($work, $entryA));
-        $this->entityManager()->persist(new EntryLabel($work, $entryC));
+        $this->entityManager()->persist(new EntryLabel($work, $entryA, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
+        $this->entityManager()->persist(new EntryLabel($work, $entryC, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager()->flush();
 
         return [$headers, $work, $entryB];

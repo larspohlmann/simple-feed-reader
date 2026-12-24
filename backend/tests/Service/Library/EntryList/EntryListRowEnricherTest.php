@@ -181,7 +181,9 @@ final class EntryListRowEnricherTest extends DbTestCase
         $duplicate = $this->entry('duplicate-labelled');
         $label = new Label($this->user, 'Archive');
         $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $duplicate));
+        $this->entityManager->persist(
+            new EntryLabel($label, $duplicate, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
+        );
         $this->entityManager->flush();
 
         $rows = $this->enrich([$this->row($survivor, [$this->row($duplicate)])]);

@@ -12,6 +12,7 @@ use App\Repository\EntryBatchInserter;
 use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Ingestion\Ingest\EntryCategoryWriter;
 use App\Service\Library\Label\EntryLabeling;
+use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
@@ -297,32 +298,45 @@ final class RestoreEntryLoader
         $entryIds = array_map(static fn (array $pair): int => $pair[1], $held);
         $userId = $this->user->requireId();
         $alreadyStated = array_flip($this->entryStates->entryIdsWithStateForUser($userId, $entryIds));
-        $labelNamesByEntryId = [];
+        $labelsByEntryId = [];
         foreach ($held as [$line, $entryId]) {
             if (isset($alreadyStated[$entryId])) {
                 continue;
             }
 
-            $this->entityManager->persist($this->buildState($line, $entryId));
+            $state = $this->buildState($line, $entryId);
+            $this->entityManager->persist($state);
             ++$this->entryStatesCreated;
             if ([] !== $line->labels) {
-                $labelNamesByEntryId[$entryId] = $line->labels;
+                $labelsByEntryId[$entryId] = self::buildNamedLabels($line->labels, $state);
             }
         }
 
         $this->flushAndClear();
-        $this->attachLabels($labelNamesByEntryId);
+        $this->attachLabels($labelsByEntryId);
     }
 
-    /** @param array<int, list<string>> $labelNamesByEntryId */
-    private function attachLabels(array $labelNamesByEntryId): void
+    /**
+     * @param list<string> $names
+     *
+     * @return list<NamedLabelModel>
+     */
+    private static function buildNamedLabels(array $names, EntryState $state): array
     {
-        if ([] === $labelNamesByEntryId) {
+        $labeledAt = $state->marks()->findLastSavedAt() ?? $state->getEntry()->getEffectiveDate();
+
+        return array_map(static fn (string $name): NamedLabelModel => new NamedLabelModel($name, $labeledAt), $names);
+    }
+
+    /** @param array<int, list<NamedLabelModel>> $labelsByEntryId */
+    private function attachLabels(array $labelsByEntryId): void
+    {
+        if ([] === $labelsByEntryId) {
             return;
         }
 
         try {
-            $this->labeling->attachByName($this->user, $labelNamesByEntryId);
+            $this->labeling->attachByName($this->user, $labelsByEntryId);
         } catch (DbalException $exception) {
             throw BackupLoadFailedException::duringEntries($exception);
         }

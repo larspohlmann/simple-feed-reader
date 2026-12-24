@@ -84,7 +84,7 @@ final class LabelEditorTest extends DbTestCase
         $user = $this->user('label-delete-muted@example.com');
         $label = $this->editor()->create($user, 'Later');
         $entry = $this->persistEntry($this->persistFeed(), 'muted');
-        $this->entityManager->persist(new EntryLabel($label, $entry));
+        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager->flush();
         $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'muted'));
 
@@ -98,7 +98,7 @@ final class LabelEditorTest extends DbTestCase
         $user = $this->user('label-delete-order@example.com');
         $label = $this->editor()->create($user, 'Later');
         $entry = $this->persistEntry($this->persistFeed(), 'ordered');
-        $this->entityManager->persist(new EntryLabel($label, $entry));
+        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager->flush();
         $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'ordered'));
         $recorder = $this->recorder();
@@ -117,7 +117,8 @@ final class LabelEditorTest extends DbTestCase
     {
         $user = $this->user('label-delete-unmuted@example.com');
         $label = $this->editor()->create($user, 'Later');
-        $this->entityManager->persist(new EntryLabel($label, $this->persistEntry($this->persistFeed(), 'plain')));
+        $entry = $this->persistEntry($this->persistFeed(), 'plain');
+        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager->flush();
 
         $this->editor()->delete($label);

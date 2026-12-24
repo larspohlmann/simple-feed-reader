@@ -101,7 +101,9 @@ final class MutedEntryCurationReadsTest extends DbTestCase
         $this->muteEntry($this->user, $labelled, $this->term);
         $label = new Label($this->user, 'keep');
         $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $labelled));
+        $this->entityManager->persist(
+            new EntryLabel($label, $labelled, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
+        );
         $this->entityManager->flush();
 
         $pool = $this->candidates()->newestPool(

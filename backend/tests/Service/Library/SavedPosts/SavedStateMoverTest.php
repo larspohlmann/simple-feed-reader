@@ -10,6 +10,7 @@ use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\Label;
 use App\Entity\User;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
@@ -28,6 +29,8 @@ final class SavedStateMoverTest extends DbTestCase
 
     private const string READ_AT = '2026-10-16 08:00:00';
     private const string VIEWED_AT = '2026-10-16 08:05:00';
+    private const string EARLIER_LABELING = '2026-10-17 09:00:00';
+    private const string LATER_LABELING = '2026-10-18 09:00:00';
 
     private User $user;
 
@@ -285,9 +288,9 @@ final class SavedStateMoverTest extends DbTestCase
     {
         $work = $this->labelNamed($this->user, 'Work');
         $readLater = $this->labelNamed($this->user, 'Read later');
-        $this->entityManager->persist(new EntryLabel($work, $this->source));
-        $this->entityManager->persist(new EntryLabel($work, $this->target));
-        $this->entityManager->persist(new EntryLabel($readLater, $this->target));
+        $this->attachLabel($work, $this->source);
+        $this->attachLabel($work, $this->target);
+        $this->attachLabel($readLater, $this->target);
         $this->entityManager->flush();
 
         $this->moveSourceToTarget();
@@ -305,8 +308,8 @@ final class SavedStateMoverTest extends DbTestCase
             'other-source',
             'https://mover.example/3',
         );
-        $this->entityManager->persist(new EntryLabel($work, $this->source));
-        $this->entityManager->persist(new EntryLabel($work, $otherSource));
+        $this->attachLabel($work, $this->source, self::LATER_LABELING);
+        $this->attachLabel($work, $otherSource, self::EARLIER_LABELING);
         $this->entityManager->flush();
         $targetId = $this->target->requireId();
 
@@ -317,6 +320,33 @@ final class SavedStateMoverTest extends DbTestCase
         $this->entityManager->clear();
 
         self::assertSame(['Work'], $this->labelNamesOn($this->user, $targetId));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $targetId));
+    }
+
+    public function testAMovedLabelKeepsItsDate(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $readLater = $this->labelNamed($this->user, 'Read later');
+        $this->attachLabel($work, $this->source, self::EARLIER_LABELING);
+        $this->attachLabel($readLater, $this->source, self::LATER_LABELING);
+        $this->entityManager->flush();
+
+        $this->moveSourceToTarget();
+
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target->requireId()));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($readLater, $this->target->requireId()));
+    }
+
+    public function testATargetAlreadyLabelledKeepsItsOwnDate(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $this->source, self::EARLIER_LABELING);
+        $this->attachLabel($work, $this->target, self::LATER_LABELING);
+        $this->entityManager->flush();
+
+        $this->moveSourceToTarget();
+
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target->requireId()));
     }
 
     public function testAnotherUsersLabelOnTheSourceStaysWhereItIs(): void
@@ -324,8 +354,8 @@ final class SavedStateMoverTest extends DbTestCase
         /** @var UserPasswordHasherInterface $hasher */
         $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
         $stranger = (new UserFactory($this->entityManager, $hasher))->create('stranger@example.test');
-        $this->entityManager->persist(new EntryLabel($this->labelNamed($stranger, 'Theirs'), $this->source));
-        $this->entityManager->persist(new EntryLabel($this->labelNamed($this->user, 'Mine'), $this->source));
+        $this->attachLabel($this->labelNamed($stranger, 'Theirs'), $this->source);
+        $this->attachLabel($this->labelNamed($this->user, 'Mine'), $this->source);
         $this->entityManager->flush();
 
         $this->moveSourceToTarget();
@@ -358,6 +388,19 @@ final class SavedStateMoverTest extends DbTestCase
         $shares = $this->entityManager->getRepository(EntryShare::class);
 
         return $shares->findSharedAt($this->user->requireId(), $entryId);
+    }
+
+    private function attachLabel(Label $label, Entry $entry, string $labeledAt = self::EARLIER_LABELING): void
+    {
+        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable($labeledAt)));
+    }
+
+    private function readLabeledAt(Label $label, int $entryId): mixed
+    {
+        return $this->entityManager->getConnection()->fetchOne(
+            'SELECT labeled_at FROM entry_label WHERE label_id = ? AND entry_id = ?',
+            [$label->requireId(), $entryId],
+        );
     }
 
     /** @return list<string> */

@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Repository\CategoryRepository;
 use App\Repository\EntryBatchInserter;
 use App\Repository\EntryLabelRepository;
+use App\Repository\EntryStateRepository;
 use App\Repository\LabelRepository;
 use App\Repository\NextPosition;
 use App\Repository\SharedLinkRepository;
@@ -23,6 +24,7 @@ use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelNameLock;
+use App\Service\Library\Reading\EntryStateResolver;
 use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
@@ -145,7 +147,9 @@ final class RestoreEntryLoaderTest extends KernelTestCase
                     $this->createStub(EntityManagerInterface::class),
                     $this->exemptionWrites(),
                 ),
+                new EntryStateResolver(new EntryStateRepository($this->createStub(ManagerRegistry::class))),
                 $this->exemptionWrites(),
+                new NaiveUtcClock(new MockClock('2026-08-01 00:00:00', 'UTC')),
             ),
             new RestoredEntryStateFactory(new MockClock('2026-08-01 00:00:00', 'UTC')),
             new EntryCategoryWriter(

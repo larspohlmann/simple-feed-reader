@@ -257,8 +257,9 @@ final readonly class CurationSeeder implements AreaSeederInterface
         $entryRows = [];
         $savedEntryIds = $context->savedEntryIdsByUser[$context->mainUserId()] ?? [];
         foreach ($context->random->pickSome($savedEntryIds, self::LABELLED_ENTRIES) as $index => $entryId) {
-            $entryRows[] = [$index % \count(self::LABELS) + 1, $entryId];
+            $labelId = $index % \count(self::LABELS) + 1;
+            $entryRows[] = [$labelId, $entryId, $context->formatSecondsAgo($index * self::HOUR)];
         }
-        $context->inserter->insertRows('entry_label', ['label_id', 'entry_id'], $entryRows);
+        $context->inserter->insertRows('entry_label', ['label_id', 'entry_id', 'labeled_at'], $entryRows);
     }
 }

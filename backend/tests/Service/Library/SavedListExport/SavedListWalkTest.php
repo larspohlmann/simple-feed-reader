@@ -247,7 +247,7 @@ final class SavedListWalkTest extends KernelTestCase
 
     private function label(Label $label, Entry $entry): void
     {
-        $this->entityManager->persist(new EntryLabel($label, $entry));
+        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager->flush();
     }
 }

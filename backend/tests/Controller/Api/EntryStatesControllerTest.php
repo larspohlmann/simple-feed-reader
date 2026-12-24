@@ -41,6 +41,7 @@ final class EntryStatesControllerTest extends ApiTestCase
         $this->entityManager()->persist(new EntryLabel(
             $this->labelNamed($user, 'Read later'),
             $this->entryWithGuid($subscription, 'g3'),
+            new \DateTimeImmutable('2026-12-24T10:00:00Z'),
         ));
         $this->entityManager()->flush();
 
