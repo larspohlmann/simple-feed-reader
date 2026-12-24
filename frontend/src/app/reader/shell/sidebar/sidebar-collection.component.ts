@@ -245,7 +245,7 @@ export class SidebarCollectionComponent {
   }
 
   private visibleLabelIds(): number[] {
-    return this.labelFolders().map((folder) => folder.filter);
+    return this.labelList.visible().map((folder) => folder.filter);
   }
 
   private moveActions(index: number): ActionSheetAction[] {
@@ -260,7 +260,7 @@ export class SidebarCollectionComponent {
         id: 'moveDown',
         label: this.transloco.translate('reader.moveTagDown'),
         symbol: 'arrow_downward',
-        disabled: index >= this.labelFolders().length - 1,
+        disabled: index >= this.labelList.visible().length - 1,
       },
     ];
   }

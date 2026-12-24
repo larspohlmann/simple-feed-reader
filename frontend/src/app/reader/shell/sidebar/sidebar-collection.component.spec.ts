@@ -999,6 +999,34 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(reorder).toHaveBeenCalledWith([play.id, home.id, work.id, keptOnly.id]);
     });
 
+    describe('beyond the row limit', () => {
+      const eight = Array.from({ length: 8 }, (_, index) => tally(index + 1, `L${index + 1}`));
+
+      beforeEach(() => labels.set(eight));
+
+      it('moves the pinned label that is dragged, not the hidden one in its place', () => {
+        const fixture = mount('favorites', { kind: 'favorites', label: 8 });
+
+        drop(fixture, 6, 0);
+
+        expect(reorder).toHaveBeenCalledWith([8, 1, 2, 3, 4, 5, 6, 7]);
+      });
+
+      it('moves the last label up one place from the sheet while organising', () => {
+        openSheet.mockReturnValue(of('moveUp'));
+        const fixture = mount('favorites', { kind: 'favorites', label: 8 }, true);
+
+        root(fixture)
+          .querySelectorAll<HTMLButtonElement>('.label-drop .label-row .dots')[7]
+          .click();
+
+        expect(openSheet.mock.calls[0][0].actions).toContainEqual(
+          expect.objectContaining({ id: 'moveDown', disabled: true }),
+        );
+        expect(reorder).toHaveBeenCalledWith([1, 2, 3, 4, 5, 6, 8, 7]);
+      });
+    });
+
     it('stores nothing when a label is dropped back where it was', () => {
       const fixture = mount('favorites');
       toggle(fixture);
