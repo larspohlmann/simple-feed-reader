@@ -24,7 +24,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_entry_feed_root', columns: ['feed_id', 'parent_id', 'effective_date', 'canonical_item_id'])]
 #[ORM\Index(
     name: 'idx_entry_fold_keys',
-    columns: ['id', 'feed_id', 'parent_id', 'canonical_item_id', 'published_at', 'url_hash'],
+    columns: ['id', 'feed_id', 'parent_id', 'canonical_item_id', 'published_at', 'url_hash', 'effective_date'],
 )]
 final class Entry
 {
