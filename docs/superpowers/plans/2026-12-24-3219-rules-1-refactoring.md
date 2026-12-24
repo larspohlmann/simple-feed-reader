@@ -17,6 +17,7 @@
 - So the classes that speak that outside language keep their names: `MutedTermController`, `Dto/MutedTerm/*`, `Http/MutedTermJson`, `Http/SweepReportJson/MutedTermBackfillJson`, `Http/Problem/ExceptionProblems/MutedTermProblems`, `MutedTermLineModel`. Step 2 replaces them.
 - An existing test changes only in class, method, table and column names, or where a constructor changed. A changed expected value is a finding: stop and report it.
 - `Service/Library/Rule` imports nothing from `Service/Library/Mute` or `Service/Library/Label`.
+- The migration changes names only. It copies no table, rewrites no row of `muted_entry`, and holds no lock for longer than a moment on either engine. The steps and their measured times are in Task 2.
 - 100 rules per user (`RuleEditor::RULES_PER_USER`), as `MutedTermEditor::TERMS_PER_USER` today.
 - Comments follow CLAUDE.md: none by default, one line if needed. A comment that moves is reworded to "rule" and otherwise kept.
 - Per task: the tests named in it, plus `composer cs` and `composer stan` on what changed. The full gate set runs once, before the pull request.
@@ -101,10 +102,21 @@ public function testUpSkipsWhenAlreadyApplied(): void
 ```
 
 - [ ] **Step 2: Run it.** Expected: FAIL, the migration class is missing.
-- [ ] **Step 3: Write the migration.** On both engines: rename the two tables, rename `muted_term_id` to `rule_id` in `rule_subscription` and `muted_entry`, add `action`, replace the unique constraint and the indexes. Take the exact index names from `bin/console doctrine:schema:create --dump-sql`. MySQL commits each statement, so there `isTransactional()` is false and every step first checks through `createSchemaManager()` (not `$schema`, see `Version20261224150000`) whether it is already done.
+- [ ] **Step 3: Write the migration** with these statements, and no others on `muted_entry`. Times are for 500,000 hidden posts and 100 terms, measured on 2026-12-24 on MySQL 8.4.13 and SQLite 3.54.
+
+| Step | MySQL | SQLite |
+|---|---|---|
+| Both tables | one `RENAME TABLE … TO …, … TO …` (29 ms) | `ALTER TABLE … RENAME TO` (1 ms) |
+| `muted_term_id` → `rule_id`, twice | `ALTER TABLE … RENAME COLUMN` (21 ms) | the same (1 ms) |
+| `rule.action` | `ADD COLUMN … DEFAULT 'mute' NOT NULL` (10 ms) | the same (0.1 ms) |
+| `idx_muted_entry_term` → `idx_muted_entry_rule` | `RENAME INDEX` (5 ms). Never drop and add it: 1.2 s, and it reads the whole table | SQLite cannot rename an index: drop and create (152 ms) |
+| Index names on `rule` and `rule_subscription` | `RENAME INDEX` (6 ms) | drop and create, small tables |
+| Unique constraint on `rule` | add the new and drop the old in one `ALTER TABLE` (41 ms) | drop and create (0.3 ms) |
+
+  The foreign keys follow the renames on both engines, cascades included, so no key is dropped or added. Write no `ALGORITHM` or `LOCK` clause: MySQL picks the cheapest way by itself, and an older version would refuse the clause instead of falling back. Take the exact index names from `bin/console doctrine:schema:create --dump-sql`. MySQL commits each statement, so there `isTransactional()` is false and every step first checks through `createSchemaManager()` (not `$schema`, see `Version20261224150000`) whether it is already done.
 - [ ] **Step 4: Write the failing editor and repository tests.** `testAddStoresTheAction` (the stored rule's `getAction()` is `RuleAction::Mute`) and `testModelsCarryTheAction`. Then implement the interfaces above. `MutedTermRequest::toDefinition()` and `RestoreLoadPass` build the definition with `RuleAction::Mute`.
 - [ ] **Step 5: Run the tests** of this task's files plus `BackupSchemaCoverageTest`, `BackupLineGoldenTest`, `AccountRestorerTest`, `MutedEntry*`, `MutedTermControllerTest`, `EntryControllerMutedTest`, `EntryListCacheTest` and `ListContentWritesTest`. Expected: PASS, golden backup lines unchanged.
-- [ ] **Step 6: Migrate for real on both engines,** as the CI leg does (`.github/workflows/ci.yml:204`), once from empty and once from the previous version with rows in all three tables, then `doctrine:schema:validate`. Use a scratch MySQL database (`feedreader_test_*`), never the dev one. On MySQL, also run `up` against a schema where only the first rename has happened. Expected: "in sync" each time, and no row lost.
+- [ ] **Step 6: Migrate for real on both engines,** as the CI leg does (`.github/workflows/ci.yml:204`), once from empty and once from the previous version with rows in all three tables, then `doctrine:schema:validate`. Use a scratch MySQL database (`feedreader_test_*`), never the dev one. On MySQL, also run `up` against a schema where only the first rename has happened. Expected: "in sync" each time, and no row lost. Then time it once per engine with 500,000 `muted_entry` rows in the scratch database. Expected: under one second in all. Quote both times in the task report; a slower run means a step rebuilds a table.
 - [ ] **Step 7: Commit** `refactor(#3219): store rules with their action`
 
 ### Task 3: Put the action behind an interface
