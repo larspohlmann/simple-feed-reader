@@ -146,8 +146,9 @@ final class LabelRepository extends ServiceEntityRepository
             ->select('IDENTITY(labeled.label) AS labelId', 'IDENTITY(labeled.rule) AS ruleId')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'label')) . ' AS folderCount')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'rule')) . ' AS ruleCount')
+            // Not IN or EXISTS: in some plans MySQL then counts a post once for each rule of its label.
             ->andWhere(\sprintf(
-                'labeled.label IN (SELECT IDENTITY(ownRule.label) FROM %s ownRule WHERE ownRule.user = :user)',
+                '(SELECT COUNT(labelRule.id) FROM %s labelRule WHERE labelRule.label = labeled.label) > 0',
                 Rule::class,
             ))
             ->groupBy('labeled.label', 'labeled.rule');
