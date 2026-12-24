@@ -39,6 +39,7 @@ import { LabelsStore } from '../../labels/labels.store';
 import { isCollectionSelection } from '../../labels/label-folder';
 import { Selection } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
+import { ListContext } from '../../state/list-context';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
@@ -89,6 +90,7 @@ export class SidebarCollectionComponent {
   readonly dragDelay = input<DragStartDelay>(TOUCH_DRAG_START_DELAY);
 
   private readonly labels = inject(LabelsStore);
+  private readonly routeList = inject(ListContext);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
@@ -291,7 +293,7 @@ export class SidebarCollectionComponent {
   }
 
   private delete(label: LabelTally): void {
-    const selection = this.selection();
+    const selection = this.routeList.selection();
     this.labels.remove(label.id).subscribe({
       next: () => {
         if (isCollectionSelection(selection) && selection.label === label.id) {
@@ -307,7 +309,7 @@ export class SidebarCollectionComponent {
   }
 
   private openWholeCollection(collection: LabelCollection): void {
-    void this.router.navigate(['/'], {
+    void this.router.navigate([], {
       queryParams: selectionQueryParams({ view: collection }),
       queryParamsHandling: 'merge',
     });
