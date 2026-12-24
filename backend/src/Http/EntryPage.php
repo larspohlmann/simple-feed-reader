@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http;
 
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Rule\Model\RuleConditionModel;
 
 /** The `{entries, nextCursor}` shape of every keyset-paginated entry list; the one place the cursor is decided. */
 final readonly class EntryPage
@@ -32,10 +32,10 @@ final readonly class EntryPage
     }
 
     /**
-     * As from(), each entry naming the term that hides it; null when its mute went between the two reads.
+     * As from(), each entry naming the rule that hides it; null when its mute went between the two reads.
      *
      * @param list<EntryListRow>             $rows
-     * @param array<int, MutedTermDefinitionModel>   $reasons keyed by entry id
+     * @param array<int, RuleConditionModel> $reasons keyed by entry id
      *
      * @return array{entries: list<array<string, mixed>>, nextCursor: string|null}
      */
@@ -54,7 +54,7 @@ final readonly class EntryPage
     }
 
     /**
-     * A muted page narrowed to one term names it at the top, so a client heads the page before any row arrives
+     * A muted page narrowed to one rule names it at the top, so a client heads the page before any row arrives
      * and when none does.
      *
      * @param array{entries: list<array<string, mixed>>, nextCursor: string|null} $page
@@ -65,13 +65,13 @@ final readonly class EntryPage
      *     mutedTerm?: array{kind: string, term: string},
      * }
      */
-    public function withMutedTerm(array $page, ?MutedTerm $term): array
+    public function withMutedRule(array $page, ?Rule $rule): array
     {
-        if ($term === null) {
+        if ($rule === null) {
             return $page;
         }
 
-        return $page + ['mutedTerm' => ['kind' => $term->getKind()->value, 'term' => $term->getTerm()]];
+        return $page + ['mutedTerm' => ['kind' => $rule->getKind()->value, 'term' => $rule->getTerm()]];
     }
 
     /**
@@ -100,7 +100,7 @@ final readonly class EntryPage
     }
 
     /** @return array{kind: string, term: string}|null */
-    private static function toMutedBy(?MutedTermDefinitionModel $reason): ?array
+    private static function toMutedBy(?RuleConditionModel $reason): ?array
     {
         if ($reason === null) {
             return null;

@@ -9,7 +9,7 @@ use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Service\Library\Subscription\BulkSubscriber;
 use App\Service\Library\Subscription\Model\BulkSubscribeItemModel;
 use App\Service\Library\Subscription\Model\TagStyleModel;
@@ -722,7 +722,7 @@ final class BulkSubscriberTest extends DbTestCase
         $matching = $this->persistEntry($existing, '(g+) x');
         $this->persistEntry($existing, 'Plain');
         $alice = $this->user('alice@example.com');
-        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
 
         $this->subscriber()->subscribeAll($alice, [
             new BulkSubscribeItemModel('https://shared.example.com/rss.xml', 'Shared'),
@@ -738,7 +738,7 @@ final class BulkSubscriberTest extends DbTestCase
     {
         $this->persistFeed('https://shared.example.com/rss.xml');
         $alice = $this->user('alice@example.com');
-        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         self::assertInstanceOf(QueryRecorder::class, $recorder);
         $recorder->reset();
@@ -751,10 +751,10 @@ final class BulkSubscriberTest extends DbTestCase
         self::assertCount(1, $recorder->queriesMatching('WHERE e0_.feed_id = ? AND e0_.id > ?'));
     }
 
-    public function testBulkSubscribeReadsTheTermsOnceAndWalksEachFeedsOwnEntries(): void
+    public function testBulkSubscribeReadsTheRulesOnceAndWalksEachFeedsOwnEntries(): void
     {
         $alice = $this->user('alice@example.com');
-        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
         $items = [];
         for ($index = 0; $index < 5; ++$index) {
             $url = sprintf('https://shared%d.example.com/rss.xml', $index);

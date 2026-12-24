@@ -14,13 +14,13 @@ use App\Enum\FeedLanguage;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
-use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
 use App\Enum\Theme;
 use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Rule\Model\RuleConditionModel;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\BackedUpLabel;
 use App\Service\Operations\Backup\Dto\BackupLine\BackedUpMarks;
@@ -277,14 +277,14 @@ final class BackupLineGoldenTest extends KernelTestCase
                 ),
                 [
                     new MutedTermLineModel(
-                        new MutedTermDefinitionModel(MutedTermKind::Words, 'spoiler alert'),
+                        new RuleConditionModel(RuleConditionKind::Words, 'spoiler alert'),
                         ['https://example.com/feed.xml', 'https://example.org/feed.xml'],
                     ),
                     new MutedTermLineModel(
-                        new MutedTermDefinitionModel(MutedTermKind::Account, '@troll@example.social'),
+                        new RuleConditionModel(RuleConditionKind::Account, '@troll@example.social'),
                         null,
                     ),
-                    new MutedTermLineModel(new MutedTermDefinitionModel(MutedTermKind::Title, 'Weekly Roundup'), []),
+                    new MutedTermLineModel(new RuleConditionModel(RuleConditionKind::Title, 'Weekly Roundup'), []),
                 ],
             ),
             '{"kind":"account","locale":"fr","scrapeFallbackEnabled":false,"magazineStyle":"airy",'

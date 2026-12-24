@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 
 /**
  * @phpstan-type MutedTermRow array{
@@ -15,39 +15,39 @@ use App\Entity\MutedTerm;
 final class MutedTermJson
 {
     /** @return MutedTermRow */
-    public static function one(MutedTerm $term, int $mutedCount): array
+    public static function one(Rule $rule, int $mutedCount): array
     {
         return [
-            'id' => $term->requireId(),
-            'kind' => $term->getKind()->value,
-            'term' => $term->getTerm(),
+            'id' => $rule->requireId(),
+            'kind' => $rule->getKind()->value,
+            'term' => $rule->getTerm(),
             'mutedCount' => $mutedCount,
-            'backfilling' => $term->isBackfilling(),
-            'allFeeds' => $term->isForAllFeeds(),
-            'subscriptionIds' => self::collectSubscriptionIds($term),
+            'backfilling' => $rule->isBackfilling(),
+            'allFeeds' => $rule->isForAllFeeds(),
+            'subscriptionIds' => self::collectSubscriptionIds($rule),
         ];
     }
 
     /**
-     * @param list<MutedTerm> $terms
+     * @param list<Rule> $rules
      * @param array<int, int> $mutedCounts
      *
      * @return array{terms: list<MutedTermRow>}
      */
-    public static function list(array $terms, array $mutedCounts): array
+    public static function list(array $rules, array $mutedCounts): array
     {
         return [
             'terms' => array_map(
-                static fn (MutedTerm $term): array => self::one($term, $mutedCounts[$term->requireId()] ?? 0),
-                $terms,
+                static fn (Rule $rule): array => self::one($rule, $mutedCounts[$rule->requireId()] ?? 0),
+                $rules,
             ),
         ];
     }
 
     /** @return list<int> */
-    private static function collectSubscriptionIds(MutedTerm $term): array
+    private static function collectSubscriptionIds(Rule $rule): array
     {
-        $subscriptionIds = $term->getSubscriptionIds();
+        $subscriptionIds = $rule->getSubscriptionIds();
         sort($subscriptionIds);
 
         return $subscriptionIds;

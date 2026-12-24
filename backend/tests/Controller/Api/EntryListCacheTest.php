@@ -224,7 +224,7 @@ final class EntryListCacheTest extends ApiTestCase
         $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
-    public function testMuteTermRebuildsEveryListAfterTheResponse(): void
+    public function testMuteRuleRebuildsEveryListAfterTheResponse(): void
     {
         [$client, $user] = $this->warmMainLists('mute-cache@example.com');
 

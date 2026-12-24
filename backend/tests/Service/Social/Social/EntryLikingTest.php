@@ -9,7 +9,7 @@ use App\Entity\EntryState;
 use App\Entity\SocialAccount;
 use App\Entity\SocialLike;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
 use App\Enum\UserChangeKind;
 use App\Repository\EntryListRepository;
@@ -124,7 +124,7 @@ final class EntryLikingTest extends DbTestCase
     public function testLikingAMutedEntryLocallyRecordsReaderWide(): void
     {
         $row = $this->rowOf($this->persistMastodonPost());
-        $this->muteEntry($this->reader, $row->entry, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->reader, $row->entry, $this->persistRule($this->reader, RuleConditionKind::Words, 'x'));
 
         $this->liking()->like($this->reader, $row);
 
@@ -134,7 +134,7 @@ final class EntryLikingTest extends DbTestCase
     public function testUnlikingAMutedEntryRecordsReaderWide(): void
     {
         $row = $this->rowOf($this->persistMastodonPost());
-        $this->muteEntry($this->reader, $row->entry, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->reader, $row->entry, $this->persistRule($this->reader, RuleConditionKind::Words, 'x'));
 
         $this->liking()->unlike($this->reader, $row);
 
@@ -155,7 +155,7 @@ final class EntryLikingTest extends DbTestCase
         self::assertNotNull($item);
         $copy->linkTo($item);
         $this->entityManager->flush();
-        $this->muteEntry($this->reader, $copy, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->reader, $copy, $this->persistRule($this->reader, RuleConditionKind::Words, 'x'));
 
         $this->liking()->like($this->reader, $this->rowOf($entry));
 

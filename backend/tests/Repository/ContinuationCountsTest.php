@@ -11,7 +11,7 @@ use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\MutedEntryRepository;
@@ -102,18 +102,18 @@ final class ContinuationCountsTest extends DbTestCase
         self::assertSame(1, $shares->countForUser($this->user->requireId()));
     }
 
-    public function testTheHiddenByTermCountCountsTheRootOnly(): void
+    public function testTheHiddenByRuleCountCountsTheRootOnly(): void
     {
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'thread');
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'thread');
         foreach ($this->thread as $entry) {
-            $this->muteEntry($this->user, $entry, $term);
+            $this->muteEntry($this->user, $entry, $rule);
         }
         $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
         self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
 
         self::assertSame(
-            [$term->requireId() => 1],
-            $mutedEntries->countHiddenByTermForUser($this->user->requireId()),
+            [$rule->requireId() => 1],
+            $mutedEntries->countHiddenByRuleForUser($this->user->requireId()),
         );
     }
 

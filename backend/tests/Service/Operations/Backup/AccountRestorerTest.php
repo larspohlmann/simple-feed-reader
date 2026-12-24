@@ -13,9 +13,9 @@ use App\Entity\Feed;
 use App\Entity\FeedDirectoryScope;
 use App\Entity\Label;
 use App\Entity\LinkCardContent;
-use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\ReadingSettings;
+use App\Entity\Rule;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\SharingSettings;
@@ -25,7 +25,7 @@ use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialFeedKind;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
@@ -750,13 +750,13 @@ final class AccountRestorerTest extends DbTestCase
         );
     }
 
-    public function testMutedTermsRoundTripAndRematch(): void
+    public function testRulesRoundTripAndRematch(): void
     {
         $user = $this->userFactory->create('muted-round-trip@example.com');
         $feed = $this->persistFeed();
         $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
         $entry = $this->persistEntry($feed, 'Golem (g+) on the front page');
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, '(g+)'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, '(g+)'));
         $foundation = $this->backupOf($user);
         $entryParts = $this->entryPartsOf($user);
         $this->deleteEveryFeed();
@@ -765,10 +765,10 @@ final class AccountRestorerTest extends DbTestCase
         $this->restoreFrom($user, $foundation, $entryParts);
 
         $this->entityManager->clear();
-        $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
-        self::assertCount(1, $terms);
-        self::assertSame([MutedTermKind::Words, '(g+)'], [$terms[0]->getKind(), $terms[0]->getTerm()]);
-        self::assertTrue($terms[0]->isBackfilling());
+        $rules = $this->entityManager->getRepository(Rule::class)->findBy(['user' => $user->requireId()]);
+        self::assertCount(1, $rules);
+        self::assertSame([RuleConditionKind::Words, '(g+)'], [$rules[0]->getKind(), $rules[0]->getTerm()]);
+        self::assertTrue($rules[0]->isBackfilling());
         self::assertSame(1, $this->scalarInt(
             'SELECT COUNT(*) FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id '
             . 'WHERE muted.user_id = ? AND entry.title = ?',
@@ -776,7 +776,7 @@ final class AccountRestorerTest extends DbTestCase
         ));
     }
 
-    public function testARestrictedTermRoundTripsOntoItsFeed(): void
+    public function testARestrictedRuleRoundTripsOntoItsFeed(): void
     {
         $user = $this->userFactory->create('restricted-round-trip@example.com');
         $other = $this->persistFeed(self::ONE_URL);
@@ -785,16 +785,16 @@ final class AccountRestorerTest extends DbTestCase
         $this->entityManager->persist(new Subscription($user, $chosen, new \DateTimeImmutable('2026-11-02 08:00:00')));
         $this->persistEntry($other, 'Golem (g+) in the other feed');
         $this->persistEntry($chosen, 'Golem (g+) in the chosen feed');
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $chosen);
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $chosen);
         $foundation = $this->backupOf($user);
         $entryParts = $this->entryPartsOf($user);
         $this->deleteEveryFeed();
 
         $this->restoreFrom($user, $foundation, $entryParts);
 
-        $term = $this->theOnlyMutedTermOf($user);
-        self::assertFalse($term->isForAllFeeds());
-        self::assertSame([self::TWO_URL], self::chosenFeedUrls($term));
+        $rule = $this->theOnlyRuleOf($user);
+        self::assertFalse($rule->isForAllFeeds());
+        self::assertSame([self::TWO_URL], self::chosenFeedUrls($rule));
         self::assertSame(
             ['Golem (g+) in the chosen feed'],
             $this->entityManager->getConnection()->fetchFirstColumn(
@@ -805,7 +805,7 @@ final class AccountRestorerTest extends DbTestCase
         );
     }
 
-    public function testATermOnAnAuthorFeedRoundTripsOntoThatFeed(): void
+    public function testARuleOnAnAuthorFeedRoundTripsOntoThatFeed(): void
     {
         $user = $this->userFactory->create('author-round-trip@example.com');
         $author = new NetworkFeedSubscriptions($this->entityManager)
@@ -815,17 +815,17 @@ final class AccountRestorerTest extends DbTestCase
         $this->entityManager->persist(
             new SocialFeed($account, $author, SocialFeedKind::Author, BlueskyProfiles::RUSTY),
         );
-        $this->persistRestrictedTerm($user, MutedTermKind::Words, '(g+)', $author);
+        $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $author);
         $foundation = $this->backupOf($user);
         $this->deleteEveryFeed();
 
         $this->restoreFrom($user, $foundation, []);
 
-        $term = $this->theOnlyMutedTermOf($user);
-        self::assertFalse($term->isForAllFeeds());
+        $rule = $this->theOnlyRuleOf($user);
+        self::assertFalse($rule->isForAllFeeds());
         self::assertSame(
             ['https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss'],
-            self::chosenFeedUrls($term),
+            self::chosenFeedUrls($rule),
         );
     }
 
@@ -835,28 +835,28 @@ final class AccountRestorerTest extends DbTestCase
 
         $this->restoreFrom(
             $user,
-            $this->foundationWithTermOn(['https://gone.example/feed.xml', self::FOUNDATION_FEED_URL]),
+            $this->foundationWithRuleOn(['https://gone.example/feed.xml', self::FOUNDATION_FEED_URL]),
             [],
         );
 
-        $term = $this->theOnlyMutedTermOf($user);
-        self::assertFalse($term->isForAllFeeds());
-        self::assertSame([self::FOUNDATION_FEED_URL], self::chosenFeedUrls($term));
+        $rule = $this->theOnlyRuleOf($user);
+        self::assertFalse($rule->isForAllFeeds());
+        self::assertSame([self::FOUNDATION_FEED_URL], self::chosenFeedUrls($rule));
     }
 
-    public function testATermWhoseFeedsAreAllMissingRestoresWithNoFeedLeft(): void
+    public function testARuleWhoseFeedsAreAllMissingRestoresWithNoFeedLeft(): void
     {
         $user = $this->emptyAccount();
 
-        $this->restoreFrom($user, $this->foundationWithTermOn(['https://gone.example/feed.xml']), []);
+        $this->restoreFrom($user, $this->foundationWithRuleOn(['https://gone.example/feed.xml']), []);
 
-        $term = $this->theOnlyMutedTermOf($user);
-        self::assertFalse($term->isForAllFeeds());
-        self::assertSame([], $term->getSubscriptions());
+        $rule = $this->theOnlyRuleOf($user);
+        self::assertFalse($rule->isForAllFeeds());
+        self::assertSame([], $rule->getSubscriptions());
     }
 
     /** @param list<string> $feedUrls */
-    private function foundationWithTermOn(array $feedUrls): string
+    private function foundationWithRuleOn(array $feedUrls): string
     {
         return $this->withLinesEdited(
             $this->foundationGzip(),
@@ -866,32 +866,32 @@ final class AccountRestorerTest extends DbTestCase
         );
     }
 
-    private function theOnlyMutedTermOf(User $user): MutedTerm
+    private function theOnlyRuleOf(User $user): Rule
     {
         $this->entityManager->clear();
-        $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
-        self::assertCount(1, $terms);
+        $rules = $this->entityManager->getRepository(Rule::class)->findBy(['user' => $user->requireId()]);
+        self::assertCount(1, $rules);
 
-        return $terms[0];
+        return $rules[0];
     }
 
     /** @return list<string> */
-    private static function chosenFeedUrls(MutedTerm $term): array
+    private static function chosenFeedUrls(Rule $rule): array
     {
         return array_map(
             static fn (Subscription $subscription): string => $subscription->getFeed()->getUrl(),
-            $term->getSubscriptions(),
+            $rule->getSubscriptions(),
         );
     }
 
-    public function testATitleTermRoundTripsAndRematchesOnlyTheWholeTitle(): void
+    public function testATitleRuleRoundTripsAndRematchesOnlyTheWholeTitle(): void
     {
         $user = $this->userFactory->create('muted-title-round-trip@example.com');
         $feed = $this->persistFeed();
         $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
         $entry = $this->persistEntry($feed, 'Weekly Roundup');
         $this->persistEntry($feed, 'The Weekly Roundup is back');
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Title, 'Weekly Roundup'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Title, 'Weekly Roundup'));
         $foundation = $this->backupOf($user);
         $entryParts = $this->entryPartsOf($user);
         $this->deleteEveryFeed();
@@ -899,10 +899,10 @@ final class AccountRestorerTest extends DbTestCase
         $this->restoreFrom($user, $foundation, $entryParts);
 
         $this->entityManager->clear();
-        $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
+        $rules = $this->entityManager->getRepository(Rule::class)->findBy(['user' => $user->requireId()]);
         self::assertSame(
-            [[MutedTermKind::Title, 'Weekly Roundup']],
-            array_map(static fn (MutedTerm $term): array => [$term->getKind(), $term->getTerm()], $terms),
+            [[RuleConditionKind::Title, 'Weekly Roundup']],
+            array_map(static fn (Rule $rule): array => [$rule->getKind(), $rule->getTerm()], $rules),
         );
         self::assertSame(['Weekly Roundup'], $this->entityManager->getConnection()->fetchFirstColumn(
             'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id WHERE muted.user_id = ?',
@@ -910,7 +910,7 @@ final class AccountRestorerTest extends DbTestCase
         ));
     }
 
-    public function testACategoryTermRoundTripsAndRematchesARestoredEntry(): void
+    public function testACategoryRuleRoundTripsAndRematchesARestoredEntry(): void
     {
         $user = $this->userFactory->create('muted-category-round-trip@example.com');
         $feed = $this->persistFeed();
@@ -918,7 +918,7 @@ final class AccountRestorerTest extends DbTestCase
         $this->persistEntry($feed, 'Untagged, ahead of the tagged one');
         $entry = $this->persistEntry($feed, 'Tagged');
         $this->persistCategories($entry, 'Sponsored', 'News');
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Category, 'sponsored'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Category, 'sponsored'));
         $foundation = $this->backupOf($user);
         $entryParts = $this->entryPartsOf($user);
         $this->deleteEveryFeed();

@@ -9,9 +9,9 @@ use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\MutedEntry;
 use App\Entity\Subscription;
-use App\Enum\MutedTermKind;
-use App\Service\Library\Mute\Model\MutedEntryRowModel;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Enum\RuleConditionKind;
+use App\Service\Library\Rule\Model\MutedEntryRowModel;
+use App\Service\Library\Rule\Model\RuleConditionModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -30,7 +30,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Stores each (user, entry) pair once: a pair already stored keeps its first term.
+     * Stores each (user, entry) pair once: a pair already stored keeps its first rule.
      *
      * @param list<MutedEntryRowModel> $rows
      *
@@ -49,7 +49,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
         $stamp = $mutedAt->format('Y-m-d H:i:s');
 
         return $insert->rows($connection, array_map(
-            static fn (MutedEntryRowModel $row): array => [$row->userId, $row->entryId, $row->mutedTermId, $stamp],
+            static fn (MutedEntryRowModel $row): array => [$row->userId, $row->entryId, $row->ruleId, $stamp],
             $rows,
         ));
     }
@@ -87,38 +87,38 @@ final class MutedEntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param list<int> $feedIds the feeds the term keeps; with none, every row of the term goes
+     * @param list<int> $feedIds the feeds the rule keeps; with none, every row of the rule goes
      *
      * @return list<int> the entries it brought back
      */
-    public function deleteForTermOutsideFeeds(int $termId, array $feedIds): array
+    public function deleteForRuleOutsideFeeds(int $ruleId, array $feedIds): array
     {
         // NOT EXISTS, since an empty list expands to NULL and "feed NOT IN (NULL)" would keep every row.
         /** @var list<int|string> $rows */
         $rows = $this->getEntityManager()->createQuery(sprintf(
             'SELECT IDENTITY(mutedEntry.entry) AS entryId FROM %s mutedEntry'
-            . ' WHERE IDENTITY(mutedEntry.mutedTerm) = :term AND NOT EXISTS'
+            . ' WHERE IDENTITY(mutedEntry.rule) = :rule AND NOT EXISTS'
             . ' (SELECT 1 FROM %s entry WHERE entry = mutedEntry.entry AND entry.feed IN (:feedIds)) ORDER BY entryId',
             MutedEntry::class,
             Entry::class,
         ))
-            ->setParameter('term', $termId)
+            ->setParameter('rule', $ruleId)
             ->setParameter('feedIds', $feedIds)
             ->getSingleColumnResult();
         $entryIds = array_map(intval(...), $rows);
-        $this->deleteForTermAndEntries($termId, $entryIds);
+        $this->deleteForRuleAndEntries($ruleId, $entryIds);
 
         return $entryIds;
     }
 
     /** @return list<int> */
-    public function findEntryIdsForTerm(int $termId): array
+    public function findEntryIdsForRule(int $ruleId): array
     {
         /** @var list<array{entryId: int|string}> $rows */
         $rows = $this->createQueryBuilder('mutedEntry')
             ->select('IDENTITY(mutedEntry.entry) AS entryId')
-            ->where('IDENTITY(mutedEntry.mutedTerm) = :term')
-            ->setParameter('term', $termId)
+            ->where('IDENTITY(mutedEntry.rule) = :rule')
+            ->setParameter('rule', $ruleId)
             ->orderBy('entryId')
             ->getQuery()
             ->getScalarResult();
@@ -129,7 +129,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, MutedTermDefinitionModel> keyed by entry id
+     * @return array<int, RuleConditionModel> keyed by entry id
      */
     public function findReasonsForUser(int $userId, array $entryIds): array
     {
@@ -137,10 +137,10 @@ final class MutedEntryRepository extends ServiceEntityRepository
             return [];
         }
 
-        /** @var list<array{entryId: int|string, kind: MutedTermKind, reasonTerm: string}> $rows */
+        /** @var list<array{entryId: int|string, kind: RuleConditionKind, reasonTerm: string}> $rows */
         $rows = $this->createQueryBuilder('mutedEntry')
-            ->select('IDENTITY(mutedEntry.entry) AS entryId', 'mutedTerm.kind AS kind', 'mutedTerm.term AS reasonTerm')
-            ->join('mutedEntry.mutedTerm', 'mutedTerm')
+            ->select('IDENTITY(mutedEntry.entry) AS entryId', 'rule.kind AS kind', 'rule.term AS reasonTerm')
+            ->join('mutedEntry.rule', 'rule')
             ->where('IDENTITY(mutedEntry.user) = :user')
             ->andWhere('IDENTITY(mutedEntry.entry) IN (:entryIds)')
             ->setParameter('user', $userId)
@@ -150,7 +150,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
 
         $reasons = [];
         foreach ($rows as $row) {
-            $reasons[(int) $row['entryId']] = new MutedTermDefinitionModel($row['kind'], $row['reasonTerm']);
+            $reasons[(int) $row['entryId']] = new RuleConditionModel($row['kind'], $row['reasonTerm']);
         }
 
         return $reasons;
@@ -184,38 +184,38 @@ final class MutedEntryRepository extends ServiceEntityRepository
         );
     }
 
-    /** @return array<int, int> term id => the entries it hides in feeds the user follows, exempt ones left out */
-    public function countHiddenByTermForUser(int $userId): array
+    /** @return array<int, int> rule id => the entries it hides in feeds the user follows, exempt ones left out */
+    public function countHiddenByRuleForUser(int $userId): array
     {
-        /** @var list<array{termId: int|string, hiddenCount: int|string}> $rows */
+        /** @var list<array{ruleId: int|string, hiddenCount: int|string}> $rows */
         $rows = $this->createQueryBuilder('mutedEntry')
-            ->select('IDENTITY(mutedEntry.mutedTerm) AS termId', 'COUNT(DISTINCT e.id) AS hiddenCount')
+            ->select('IDENTITY(mutedEntry.rule) AS ruleId', 'COUNT(DISTINCT e.id) AS hiddenCount')
             ->join('mutedEntry.entry', 'e')
             ->join(Subscription::class, 's', 'WITH', 's.feed = e.feed AND s.user = mutedEntry.user')
             ->where('IDENTITY(mutedEntry.user) = :user')
             ->andWhere(MutedEntryDql::buildMutedOnly('e'))
             ->andWhere(ThreadRootDql::buildRootOnly('e'))
-            ->groupBy('mutedEntry.mutedTerm')
+            ->groupBy('mutedEntry.rule')
             ->setParameter('user', $userId)
             ->getQuery()
             ->getScalarResult();
 
         $counts = [];
         foreach ($rows as $row) {
-            $counts[(int) $row['termId']] = (int) $row['hiddenCount'];
+            $counts[(int) $row['ruleId']] = (int) $row['hiddenCount'];
         }
 
         return $counts;
     }
 
     /** @param list<int> $entryIds */
-    private function deleteForTermAndEntries(int $termId, array $entryIds): void
+    private function deleteForRuleAndEntries(int $ruleId, array $entryIds): void
     {
         $delete = $this->getEntityManager()->createQuery(sprintf(
-            'DELETE FROM %s mutedEntry WHERE IDENTITY(mutedEntry.mutedTerm) = :term'
+            'DELETE FROM %s mutedEntry WHERE IDENTITY(mutedEntry.rule) = :rule'
             . ' AND IDENTITY(mutedEntry.entry) IN (:entryIds)',
             MutedEntry::class,
-        ))->setParameter('term', $termId);
+        ))->setParameter('rule', $ruleId);
         foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
             $delete->setParameter('entryIds', $chunk)->execute();
         }

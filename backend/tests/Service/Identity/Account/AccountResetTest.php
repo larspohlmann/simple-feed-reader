@@ -10,7 +10,6 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\KnownSocialCollection;
 use App\Entity\MutedEntry;
-use App\Entity\MutedTerm;
 use App\Entity\PrivateFeedSyncChange;
 use App\Entity\ProfileRun;
 use App\Entity\RecommendationItem;
@@ -19,6 +18,7 @@ use App\Entity\RecommendationRun;
 use App\Entity\RecommendationRunLog;
 use App\Entity\RecommendationSettings;
 use App\Entity\RecommendationSettingsValues;
+use App\Entity\Rule;
 use App\Entity\SavedSearch;
 use App\Entity\SocialAccount;
 use App\Entity\StoryAiRun;
@@ -42,10 +42,10 @@ use App\Entity\YourStreamTuning;
 use App\Entity\YourStreamWord;
 use App\Enum\CallPhase;
 use App\Enum\FeedLanguage;
-use App\Enum\MutedTermKind;
 use App\Enum\PrivateFeedSyncReason;
 use App\Enum\ProfileRunTrigger;
 use App\Enum\RecommendationBatchSize;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialFeedKind;
 use App\Enum\StoryAiTask;
 use App\Enum\SummarySource;
@@ -527,22 +527,22 @@ final class AccountResetTest extends DbTestCase
         );
     }
 
-    public function testAResetForgetsTheMutedTermsAndTheEntriesTheyMutedButNotAnotherUsers(): void
+    public function testAResetForgetsTheRulesAndTheEntriesTheyMutedButNotAnotherUsers(): void
     {
         [$user, , $entry] = $this->seedAccount('reset-muted@example.com');
         [$bystander, , $bystanderEntry] = $this->seedAccount('reset-muted-bystander@example.com');
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'mine'));
-        $bystandersTerm = $this->persistMutedTerm($bystander, MutedTermKind::Words, 'mine');
-        $this->muteEntry($bystander, $bystanderEntry, $bystandersTerm);
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, 'mine'));
+        $bystandersRule = $this->persistRule($bystander, RuleConditionKind::Words, 'mine');
+        $this->muteEntry($bystander, $bystanderEntry, $bystandersRule);
         $userId = $user->requireId();
         $bystanderId = $bystander->requireId();
 
         $this->reset()->reset($user);
 
         $this->entityManager->clear();
-        self::assertSame([], $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $userId]));
+        self::assertSame([], $this->entityManager->getRepository(Rule::class)->findBy(['user' => $userId]));
         self::assertSame([], $this->entityManager->getRepository(MutedEntry::class)->findBy(['user' => $userId]));
-        self::assertCount(1, $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $bystanderId]));
+        self::assertCount(1, $this->entityManager->getRepository(Rule::class)->findBy(['user' => $bystanderId]));
         self::assertCount(1, $this->entityManager->getRepository(MutedEntry::class)->findBy(['user' => $bystanderId]));
     }
 

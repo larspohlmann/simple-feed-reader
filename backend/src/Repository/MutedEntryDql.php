@@ -9,7 +9,7 @@ use App\Entity\MutedEntry;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * The one DQL definition of "a muted term hides it": a muted_entry row of :user, unless the entry is starred, kept,
+ * The one DQL definition of "a rule hides it": a muted_entry row of :user, unless the entry is starred, kept,
  * liked, shared or labelled by :user. The caller binds :user; every alias carries the entry alias, so the fragment
  * sits beside EntryLikeDql, EntryShareDql and EntryLabelDql on the same entry and once per entry alias in one query.
  * Its native twin is MutedEntrySql: change the exemptions in both.
@@ -46,16 +46,16 @@ final class MutedEntryDql
         );
     }
 
-    /** Through the `:user` and `:mutedTermId` the caller binds: the term countHiddenByTermForUser() counts it under. */
-    public static function buildMutedByTerm(string $entryAlias): string
+    /** Through the `:user` and `:mutedRuleId` the caller binds: the rule countHiddenByRuleForUser() counts it under. */
+    public static function buildMutedByRule(string $entryAlias): string
     {
-        $termRow = 'mutedTermRow' . ucfirst($entryAlias);
+        $ruleRow = 'mutedRuleRow' . ucfirst($entryAlias);
 
         return \sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.user = :user AND %2$s.entry = %3$s'
-            . ' AND IDENTITY(%2$s.mutedTerm) = :mutedTermId)',
+            . ' AND IDENTITY(%2$s.rule) = :mutedRuleId)',
             MutedEntry::class,
-            $termRow,
+            $ruleRow,
             $entryAlias,
         );
     }

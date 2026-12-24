@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Label;
 
 use App\Entity\LabelStyle;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
@@ -86,7 +86,7 @@ final class LabelEditorTest extends DbTestCase
         $label = $this->editor()->create($user, 'Later');
         $entry = $this->persistEntry($this->persistFeed(), 'muted');
         $this->attachLabel($label, $entry);
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'muted'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, 'muted'));
 
         $this->editor()->delete($label);
 
@@ -99,7 +99,7 @@ final class LabelEditorTest extends DbTestCase
         $label = $this->editor()->create($user, 'Later');
         $entry = $this->persistEntry($this->persistFeed(), 'ordered');
         $this->attachLabel($label, $entry);
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'ordered'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, 'ordered'));
         $recorder = $this->recorder();
 
         $this->editor()->delete($label);

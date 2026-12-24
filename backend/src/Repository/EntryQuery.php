@@ -31,8 +31,8 @@ final readonly class EntryQuery
 
     public bool $mutedOnly;
 
-    /** The one term whose muted entries a muted list narrows to (#2649); null lists every term's. */
-    public ?int $mutedTermId;
+    /** The one rule whose muted entries a muted list narrows to (#2649); null lists every rule's. */
+    public ?int $mutedRuleId;
 
     public function __construct(
         public int $userId,
@@ -51,7 +51,7 @@ final readonly class EntryQuery
         $this->limit = self::clampLimit($limit);
         $this->labelScope = null;
         $this->mutedOnly = false;
-        $this->mutedTermId = null;
+        $this->mutedRuleId = null;
     }
 
     public function ordering(): EntryListOrdering
@@ -107,9 +107,9 @@ final readonly class EntryQuery
     }
 
     #[\NoDiscard]
-    public function withMutedTerm(?int $termId): self
+    public function withMutedRule(?int $ruleId): self
     {
-        return clone($this, ['mutedTermId' => $termId]);
+        return clone($this, ['mutedRuleId' => $ruleId]);
     }
 
     #[\NoDiscard]

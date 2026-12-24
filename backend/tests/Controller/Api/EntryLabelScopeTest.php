@@ -9,10 +9,10 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\MutedEntry;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
@@ -171,9 +171,9 @@ final class EntryLabelScopeTest extends ApiTestCase
         $entry = $this->entry($this->subscribe($user), 'muted', '01');
         $this->attachLabel($this->labelNamed($user, 'Work'), $entry);
         $mutedAt = new \DateTimeImmutable('2026-12-24T11:00:00Z');
-        $term = new MutedTerm($user, MutedTermKind::Words, 'muted', 'muted', $mutedAt);
-        $this->entityManager()->persist($term);
-        $this->entityManager()->persist(new MutedEntry($user, $entry, $term, $mutedAt));
+        $rule = new Rule($user, RuleConditionKind::Words, 'muted', 'muted', $mutedAt);
+        $this->entityManager()->persist($rule);
+        $this->entityManager()->persist(new MutedEntry($user, $entry, $rule, $mutedAt));
         $this->entityManager()->flush();
 
         self::assertSame(['muted'], $this->listTitles($headers, 'view=labeled'));

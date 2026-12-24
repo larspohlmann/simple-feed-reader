@@ -14,7 +14,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\EntryView;
 use App\Enum\FeedGroup;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Repository\DatabaseSavedSearchMatcher;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
@@ -107,9 +107,9 @@ final class ContinuationListReadsTest extends DbTestCase
 
     public function testTheMutedListListsTheRootOnly(): void
     {
-        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'thread');
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'thread');
         foreach ($this->collectThread() as $entry) {
-            $this->muteEntry($this->user, $entry, $term);
+            $this->muteEntry($this->user, $entry, $rule);
         }
 
         $rows = $this->repository()->listMutedForUser(new EntryQuery($this->user->requireId()));

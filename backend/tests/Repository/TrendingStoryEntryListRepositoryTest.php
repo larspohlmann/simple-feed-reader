@@ -12,7 +12,7 @@ use App\Entity\InclusionChange;
 use App\Entity\Subscription;
 use App\Entity\TrendingStory;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Repository\EntryListRow;
@@ -181,7 +181,7 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
             $fixtures->entry($feed, 'Only in the small story', '2031-05-14 08:00:00'),
         );
         $this->hideFor($reader, $read);
-        $this->muteEntry($reader, $muted, $this->persistMutedTerm($reader, MutedTermKind::Words, 'muted'));
+        $this->muteEntry($reader, $muted, $this->persistRule($reader, RuleConditionKind::Words, 'muted'));
 
         $counts = $this->entries->countMembersByStory(
             $reader->requireId(),

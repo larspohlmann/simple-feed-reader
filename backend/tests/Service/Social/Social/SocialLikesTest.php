@@ -13,7 +13,7 @@ use App\Entity\SocialFeed;
 use App\Entity\SocialLike;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\SocialAccountStatus;
 use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
@@ -430,7 +430,7 @@ final class SocialLikesTest extends DbTestCase
         $this->mastodonAccount();
         $entry = $this->entryOn(self::FEED_URL, self::STATUS_URL);
         $copy = $this->entryOn('https://mastodon.social/@Gargron/tagged.rss', self::STATUS_URL);
-        $this->muteEntry($this->owner, $copy, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->owner, $copy, $this->persistRule($this->owner, RuleConditionKind::Words, 'x'));
         $this->mastodon->knowsTheLike('2041');
 
         $this->likes()->syncFromNetwork($this->owner, $entry);
@@ -443,7 +443,7 @@ final class SocialLikesTest extends DbTestCase
         $account = $this->mastodonAccount();
         $entry = $this->entryOn(self::FEED_URL, self::STATUS_URL);
         $this->storeLike($account, '97');
-        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->muteEntry($this->owner, $entry, $this->persistRule($this->owner, RuleConditionKind::Words, 'x'));
         $this->mastodon->knowsTheLike('2041');
 
         $this->likes()->syncFromNetwork($this->owner, $entry);

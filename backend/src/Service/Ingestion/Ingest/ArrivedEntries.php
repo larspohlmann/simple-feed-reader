@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Ingestion\Ingest;
 
 use App\Entity\Entry;
-use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Service\Library\Reading\CopyReadStatePropagator;
+use App\Service\Library\Rule\RuleMatcher;
 use App\Service\Library\Search\EntryIndexer;
 
 /**
@@ -18,7 +18,7 @@ final readonly class ArrivedEntries
     public function __construct(
         private EntryIndexer $indexer,
         private CopyReadStatePropagator $copyReadStates,
-        private MutedEntryMatcher $mutedEntryMatcher,
+        private RuleMatcher $ruleMatcher,
     ) {
     }
 
@@ -31,7 +31,7 @@ final readonly class ArrivedEntries
      */
     public function settle(array $created): int
     {
-        $mutedIds = array_flip($this->mutedEntryMatcher->matchArrived($created));
+        $mutedIds = array_flip($this->ruleMatcher->matchArrived($created));
         $this->indexer->index($created);
         $muted = [];
         $unmuted = [];

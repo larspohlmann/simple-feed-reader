@@ -218,13 +218,13 @@ final class EntryQueryTest extends TestCase
         self::assertSame($query, $query->requireMutedListing());
     }
 
-    public function testAMutedTermIsUnsetUntilAWitherSetsIt(): void
+    public function testARuleIsUnsetUntilAWitherSetsIt(): void
     {
         $query = new EntryQuery(1, EntryView::All);
 
-        self::assertNull($query->mutedTermId);
-        self::assertSame(9, $query->withMutedTerm(9)->mutedTermId);
-        self::assertSame(9, $query->withMutedTerm(9)->withMutedOnly()->mutedTermId);
-        self::assertNull($query->withMutedTerm(9)->withMutedTerm(null)->mutedTermId);
+        self::assertNull($query->mutedRuleId);
+        self::assertSame(9, $query->withMutedRule(9)->mutedRuleId);
+        self::assertSame(9, $query->withMutedRule(9)->withMutedOnly()->mutedRuleId);
+        self::assertNull($query->withMutedRule(9)->withMutedRule(null)->mutedRuleId);
     }
 }

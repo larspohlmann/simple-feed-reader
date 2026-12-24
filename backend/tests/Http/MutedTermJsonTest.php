@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace App\Tests\Http;
 
 use App\Entity\Feed;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Http\MutedTermJson;
 use PHPUnit\Framework\TestCase;
 
 final class MutedTermJsonTest extends TestCase
 {
-    public function testOneShapesTheTermWithItsCountAndBackfillState(): void
+    public function testOneShapesTheRuleWithItsCountAndBackfillState(): void
     {
-        $term = $this->term(MutedTermKind::Words, 'Bayern');
-        $this->giveId($term, 11);
-        $term->startBackfillUpTo(5);
+        $rule = $this->term(RuleConditionKind::Words, 'Bayern');
+        $this->giveId($rule, 11);
+        $rule->startBackfillUpTo(5);
 
         self::assertSame(
             [
@@ -30,27 +30,27 @@ final class MutedTermJsonTest extends TestCase
                 'allFeeds' => true,
                 'subscriptionIds' => [],
             ],
-            MutedTermJson::one($term, 7),
+            MutedTermJson::one($rule, 7),
         );
     }
 
-    public function testAMatchedTermIsNoLongerBackfilling(): void
+    public function testAMatchedRuleIsNoLongerBackfilling(): void
     {
-        $term = $this->term(MutedTermKind::Account, 'jane@mastodon.social');
-        $this->giveId($term, 12);
-        $term->startBackfillUpTo(5);
-        $term->advanceMatchedUpTo(5);
+        $rule = $this->term(RuleConditionKind::Account, 'jane@mastodon.social');
+        $this->giveId($rule, 12);
+        $rule->startBackfillUpTo(5);
+        $rule->advanceMatchedUpTo(5);
 
-        $shaped = MutedTermJson::one($term, 0);
+        $shaped = MutedTermJson::one($rule, 0);
 
         self::assertSame('account', $shaped['kind']);
         self::assertFalse($shaped['backfilling']);
     }
 
-    public function testListKeepsTheOrderAndTakesEachCountByTermId(): void
+    public function testListKeepsTheOrderAndTakesEachCountByRuleId(): void
     {
-        $first = $this->term(MutedTermKind::Words, 'one');
-        $second = $this->term(MutedTermKind::Words, 'two');
+        $first = $this->term(RuleConditionKind::Words, 'one');
+        $second = $this->term(RuleConditionKind::Words, 'two');
         $this->giveId($first, 3);
         $this->giveId($second, 4);
 
@@ -81,14 +81,14 @@ final class MutedTermJsonTest extends TestCase
         );
     }
 
-    public function testARestrictedTermNamesItsSubscriptionsLowestIdFirst(): void
+    public function testARestrictedRuleNamesItsSubscriptionsLowestIdFirst(): void
     {
-        $term = $this->term(MutedTermKind::Words, 'Bayern');
-        $this->giveId($term, 13);
-        $term->restrictToSubscriptions([$this->subscription(8)]);
-        $term->restrictToSubscriptions([$this->subscription(2), ...$term->getSubscriptions()]);
+        $rule = $this->term(RuleConditionKind::Words, 'Bayern');
+        $this->giveId($rule, 13);
+        $rule->restrictToSubscriptions([$this->subscription(8)]);
+        $rule->restrictToSubscriptions([$this->subscription(2), ...$rule->getSubscriptions()]);
 
-        $shaped = MutedTermJson::one($term, 0);
+        $shaped = MutedTermJson::one($rule, 0);
 
         self::assertFalse($shaped['allFeeds']);
         self::assertSame([2, 8], $shaped['subscriptionIds']);
@@ -106,9 +106,9 @@ final class MutedTermJsonTest extends TestCase
         return $subscription;
     }
 
-    private function term(MutedTermKind $kind, string $text): MutedTerm
+    private function term(RuleConditionKind $kind, string $text): Rule
     {
-        return new MutedTerm(
+        return new Rule(
             new User('json@example.com', new \DateTimeImmutable('2026-11-29')),
             $kind,
             $text,
@@ -117,8 +117,8 @@ final class MutedTermJsonTest extends TestCase
         );
     }
 
-    private function giveId(MutedTerm $term, int $id): void
+    private function giveId(Rule $rule, int $id): void
     {
-        new \ReflectionProperty(MutedTerm::class, 'id')->setValue($term, $id);
+        new \ReflectionProperty(Rule::class, 'id')->setValue($rule, $id);
     }
 }

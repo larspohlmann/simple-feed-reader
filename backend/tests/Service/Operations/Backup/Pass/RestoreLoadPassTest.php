@@ -8,13 +8,13 @@ use App\Entity\Feed;
 use App\Entity\InclusionSwitches;
 use App\Entity\Label;
 use App\Entity\LabelStyle;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Library\Label\LabelOrdering;
-use App\Service\Library\Mute\Factory\MutedTermFactory;
+use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
@@ -59,7 +59,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -90,7 +90,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -116,7 +116,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -144,7 +144,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -172,7 +172,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -214,15 +214,15 @@ final class RestoreLoadPassTest extends DbTestCase
         );
     }
 
-    public function testAnAccountTermThatIsNotAHandleIsSkippedAndTheRestAreLoaded(): void
+    public function testAnAccountRuleThatIsNotAHandleIsSkippedAndTheRestAreLoaded(): void
     {
         $user = $this->user('not-a-handle@example.com');
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects($this->once())
             ->method('persist')
-            ->with($this->callback(static fn (object $term): bool => $term instanceof MutedTerm
-                && '(g+)' === $term->getTerm()
-                && 42 === $term->getBackfillCeilingEntryId()));
+            ->with($this->callback(static fn (object $rule): bool => $rule instanceof Rule
+                && '(g+)' === $rule->getTerm()
+                && 42 === $rule->getBackfillCeilingEntryId()));
         $pass = new RestoreLoadPass(
             $entityManager,
             $this->createStub(RestoreFeedsInterface::class),
@@ -230,7 +230,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             42,
         );
 
@@ -247,7 +247,7 @@ final class RestoreLoadPassTest extends DbTestCase
         })());
     }
 
-    public function testTheTermsAndTheirFeedsAreStoredInOneFlush(): void
+    public function testTheRulesAndTheirFeedsAreStoredInOneFlush(): void
     {
         $user = $this->user('one-flush@example.com');
         $entityManager = $this->createMock(EntityManagerInterface::class);
@@ -259,7 +259,7 @@ final class RestoreLoadPassTest extends DbTestCase
         $entityManager->expects($this->once())->method('flush')->willReturnCallback(
             static function () use (&$persisted, &$feedUrlsAtFlush): void {
                 foreach ($persisted as $entity) {
-                    if ($entity instanceof MutedTerm) {
+                    if ($entity instanceof Rule) {
                         $feedUrlsAtFlush[$entity->getTerm()] = $entity->isForAllFeeds() ? null : array_map(
                             static fn (Subscription $chosen): string => $chosen->getFeed()->getUrl(),
                             $entity->getSubscriptions(),
@@ -275,7 +275,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -313,7 +313,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -332,7 +332,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
             $this->labelOrdering(),
-            $this->mutedTermFactory(),
+            $this->ruleFactory(),
             0,
         );
 
@@ -357,10 +357,10 @@ final class RestoreLoadPassTest extends DbTestCase
         return $ordering;
     }
 
-    private function mutedTermFactory(): MutedTermFactory
+    private function ruleFactory(): RuleFactory
     {
-        $factory = self::getContainer()->get(MutedTermFactory::class);
-        self::assertInstanceOf(MutedTermFactory::class, $factory);
+        $factory = self::getContainer()->get(RuleFactory::class);
+        self::assertInstanceOf(RuleFactory::class, $factory);
 
         return $factory;
     }

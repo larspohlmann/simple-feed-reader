@@ -28,7 +28,7 @@ final class MutedTermFeedsRequestTest extends KernelTestCase
         $this->assertOneViolationOnTheIds($this->validator()->validate($overTheCeiling));
     }
 
-    public function testANewTermTakesNoMoreFeedsThanAChange(): void
+    public function testANewRuleTakesNoMoreFeedsThanAChange(): void
     {
         $overTheCeiling = range(1, SubscriptionService::MAX_BULK_REQUEST_IDS + 1);
         $request = new MutedTermRequest('words', 'Bayern', false, $overTheCeiling);

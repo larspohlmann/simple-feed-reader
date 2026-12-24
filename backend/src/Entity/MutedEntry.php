@@ -25,19 +25,19 @@ final class MutedEntry
     #[ORM\JoinColumn(onDelete: 'CASCADE')]
     private Entry $entry;
 
-    #[ORM\ManyToOne(targetEntity: MutedTerm::class)]
+    #[ORM\ManyToOne(targetEntity: Rule::class)]
     #[ORM\JoinColumn(name: 'muted_term_id', nullable: false, onDelete: 'CASCADE')]
-    private MutedTerm $mutedTerm;
+    private Rule $rule;
 
     #[ORM\Column(name: 'muted_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $mutedAt;
 
     /** @noinspection AutowireWrongClass Built with new, never autowired */
-    public function __construct(User $user, Entry $entry, MutedTerm $mutedTerm, \DateTimeImmutable $mutedAt)
+    public function __construct(User $user, Entry $entry, Rule $rule, \DateTimeImmutable $mutedAt)
     {
         $this->user = $user;
         $this->entry = $entry;
-        $this->mutedTerm = $mutedTerm;
+        $this->rule = $rule;
         $this->mutedAt = $mutedAt;
     }
 
@@ -51,9 +51,9 @@ final class MutedEntry
         return $this->entry;
     }
 
-    public function getMutedTerm(): MutedTerm
+    public function getRule(): Rule
     {
-        return $this->mutedTerm;
+        return $this->rule;
     }
 
     public function getMutedAt(): \DateTimeImmutable

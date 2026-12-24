@@ -13,9 +13,9 @@ use App\Entity\Feed;
 use App\Entity\FeedDirectoryScope;
 use App\Entity\Label;
 use App\Entity\LinkCard;
-use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\ReadingSettings;
+use App\Entity\Rule;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
@@ -167,7 +167,7 @@ final class BackupFieldDeclarations
             'label' => ['datedLabels', 'datedLabels.name'], 'entry' => ['feedUrl', 'guidHash'],
             'labeledAt' => 'datedLabels.labeledAt',
         ],
-        MutedTerm::class => [
+        Rule::class => [
             'kind' => ['mutedTerms', 'mutedTerms.kind'], 'term' => 'mutedTerms.term',
             'allFeeds' => 'mutedTerms.feeds', 'subscriptions' => 'mutedTerms.feeds',
         ],
@@ -194,7 +194,7 @@ final class BackupFieldDeclarations
         EntryShare::class => BackupSchema::KIND_ENTRY_SHARE,
         Label::class => BackupSchema::KIND_LABEL,
         EntryLabel::class => BackupSchema::KIND_ENTRY_STATE,
-        MutedTerm::class => BackupSchema::KIND_ACCOUNT,
+        Rule::class => BackupSchema::KIND_ACCOUNT,
     ];
 
     private function __construct()

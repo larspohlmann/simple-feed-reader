@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
-use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
 use App\Enum\Theme;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
-use App\Service\Library\Mute\MutedTermEditor;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\RuleEditor;
 use App\Service\Operations\Backup\AccountLineNormalizer;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
@@ -430,7 +430,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
         self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'magazineStyle' => 5]);
     }
 
-    public function testMutedTermsDropWhatCouldNotBeSaved(): void
+    public function testRulesDropWhatCouldNotBeSaved(): void
     {
         $line = self::parseAccount([
             'locale' => 'de',
@@ -439,7 +439,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
                 ['kind' => 'words', 'term' => '(g+)'],
                 ['kind' => 'phrase', 'term' => 'unknown kind'],
                 ['kind' => 'words', 'term' => '   '],
-                ['kind' => 'words', 'term' => str_repeat('x', MutedTerm::TERM_MAX_LENGTH + 1)],
+                ['kind' => 'words', 'term' => str_repeat('x', Rule::TERM_MAX_LENGTH + 1)],
                 ['kind' => 'words', 'term' => "tab\tinside"],
                 ['kind' => 'words', 'term' => '(G+)'],
                 ['kind' => 'words', 'term' => '*'],
@@ -448,20 +448,20 @@ final class AccountLineNormalizerTest extends KernelTestCase
                 ['kind' => 'words'],
                 ['kind' => 5, 'term' => 'not a kind'],
                 'not an object',
-                ['kind' => 'words', 'term' => ' ' . str_repeat('y', MutedTerm::TERM_MAX_LENGTH) . ' '],
+                ['kind' => 'words', 'term' => ' ' . str_repeat('y', Rule::TERM_MAX_LENGTH) . ' '],
             ],
         ]);
 
         self::assertEquals([
-            self::termForAllFeeds(MutedTermKind::Words, '(g+)'),
-            self::termForAllFeeds(MutedTermKind::Account, '(g+)'),
-            self::termForAllFeeds(MutedTermKind::Words, ' ' . str_repeat('y', MutedTerm::TERM_MAX_LENGTH) . ' '),
+            self::ruleForAllFeeds(RuleConditionKind::Words, '(g+)'),
+            self::ruleForAllFeeds(RuleConditionKind::Account, '(g+)'),
+            self::ruleForAllFeeds(RuleConditionKind::Words, ' ' . str_repeat('y', Rule::TERM_MAX_LENGTH) . ' '),
         ], $line->mutedTerms);
     }
 
     public function testAMutedTermOfExactlyTheMaximumLengthInMultibyteCharactersIsKept(): void
     {
-        $term = str_repeat('é', MutedTerm::TERM_MAX_LENGTH);
+        $term = str_repeat('é', Rule::TERM_MAX_LENGTH);
 
         $line = self::parseAccount([
             'locale' => 'de',
@@ -469,10 +469,10 @@ final class AccountLineNormalizerTest extends KernelTestCase
             'mutedTerms' => [['kind' => 'words', 'term' => $term]],
         ]);
 
-        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, $term)], $line->mutedTerms);
+        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, $term)], $line->mutedTerms);
     }
 
-    public function testAnAccountTermWithALeadingAtIsADuplicateOfTheBareOne(): void
+    public function testAnAccountRuleWithALeadingAtIsADuplicateOfTheBareOne(): void
     {
         $line = self::parseAccount([
             'locale' => 'de',
@@ -484,25 +484,25 @@ final class AccountLineNormalizerTest extends KernelTestCase
         ]);
 
         self::assertEquals(
-            [self::termForAllFeeds(MutedTermKind::Account, '@Alice@mastodon.social')],
+            [self::ruleForAllFeeds(RuleConditionKind::Account, '@Alice@mastodon.social')],
             $line->mutedTerms,
         );
     }
 
-    public function testOnlyTheFirstHundredMutedTermsAreKept(): void
+    public function testOnlyTheFirstHundredRulesAreKept(): void
     {
-        $terms = array_map(
+        $rules = array_map(
             static fn (int $index): array => ['kind' => 'words', 'term' => 'term ' . $index],
-            range(1, MutedTermEditor::TERMS_PER_USER + 1),
+            range(1, RuleEditor::RULES_PER_USER + 1),
         );
 
-        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $terms]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $rules]);
 
-        self::assertCount(MutedTermEditor::TERMS_PER_USER, $line->mutedTerms);
-        self::assertSame('term ' . MutedTermEditor::TERMS_PER_USER, array_last($line->mutedTerms)?->definition->term);
+        self::assertCount(RuleEditor::RULES_PER_USER, $line->mutedTerms);
+        self::assertSame('term ' . RuleEditor::RULES_PER_USER, array_last($line->mutedTerms)?->definition->term);
     }
 
-    public function testAFileWithoutMutedTermsRestoresNone(): void
+    public function testAFileWithoutRulesRestoresNone(): void
     {
         self::assertSame([], self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true])->mutedTerms);
         self::assertSame([], self::parseAccount([
@@ -512,7 +512,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
         ])->mutedTerms);
     }
 
-    public function testMutedTermsRoundTripAsKindAndTerm(): void
+    public function testRulesRoundTripAsKindAndTerm(): void
     {
         $encoded = self::lines()->formatLine(self::parseAccount([
             'locale' => 'de',
@@ -531,7 +531,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
         );
     }
 
-    public function testAFileWithoutFeedsRestoresTheTermForAllFeeds(): void
+    public function testAFileWithoutFeedsRestoresTheRuleForAllFeeds(): void
     {
         $line = self::parseAccount([
             'locale' => 'de',
@@ -539,10 +539,10 @@ final class AccountLineNormalizerTest extends KernelTestCase
             'mutedTerms' => [['kind' => 'words', 'term' => '(g+)']],
         ]);
 
-        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, '(g+)')], $line->mutedTerms);
+        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, '(g+)')], $line->mutedTerms);
     }
 
-    public function testTheFeedsOfATermAreRead(): void
+    public function testTheFeedsOfARuleAreRead(): void
     {
         $line = self::parseAccount([
             'locale' => 'de',
@@ -555,12 +555,12 @@ final class AccountLineNormalizerTest extends KernelTestCase
 
         self::assertSame(
             [['https://one.example/feed.xml'], []],
-            array_map(static fn (MutedTermLineModel $term): ?array => $term->feedUrls, $line->mutedTerms),
+            array_map(static fn (MutedTermLineModel $rule): ?array => $rule->feedUrls, $line->mutedTerms),
         );
     }
 
     #[DataProvider('feedsThatAreNoListOfAddresses')]
-    public function testATermWhoseFeedsAreNoListOfAddressesIsDropped(mixed $feeds): void
+    public function testARuleWhoseFeedsAreNoListOfAddressesIsDropped(mixed $feeds): void
     {
         $line = self::parseAccount([
             'locale' => 'de',
@@ -571,7 +571,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
             ],
         ]);
 
-        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, '(g+)')], $line->mutedTerms);
+        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, '(g+)')], $line->mutedTerms);
     }
 
     /** @return iterable<string, array{mixed}> */
@@ -608,12 +608,12 @@ final class AccountLineNormalizerTest extends KernelTestCase
             ],
         ]);
 
-        self::assertEquals([self::termForAllFeeds(MutedTermKind::Words, 'spoiler')], $line->mutedTerms);
+        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, 'spoiler')], $line->mutedTerms);
     }
 
-    private static function termForAllFeeds(MutedTermKind $kind, string $term): MutedTermLineModel
+    private static function ruleForAllFeeds(RuleConditionKind $kind, string $term): MutedTermLineModel
     {
-        return new MutedTermLineModel(new MutedTermDefinitionModel($kind, $term), null);
+        return new MutedTermLineModel(new RuleConditionModel($kind, $term), null);
     }
 
     /** @param array<string, mixed> $fields */

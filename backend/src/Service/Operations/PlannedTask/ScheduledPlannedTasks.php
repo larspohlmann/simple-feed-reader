@@ -6,7 +6,7 @@ namespace App\Service\Operations\PlannedTask;
 
 use App\Enum\PlannedTask;
 use App\Service\Operations\Worker\AdvanceRecommendationRuns;
-use App\Service\Operations\Worker\BackfillMutedTerms;
+use App\Service\Operations\Worker\BackfillRules;
 use App\Service\Operations\Worker\CleanUpEntries;
 use App\Service\Operations\Worker\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\CompleteQueuedTranscripts;
@@ -48,7 +48,7 @@ final readonly class ScheduledPlannedTasks
             SwitchHiddenProfileFeeds::class => PlannedTask::HiddenProfiles,
             SweepSavedSearchMemberships::class => PlannedTask::SavedSearchMemberships,
             SweepYourStream::class => PlannedTask::YourStream,
-            BackfillMutedTerms::class => PlannedTask::MutedTerms,
+            BackfillRules::class => PlannedTask::MutedTerms,
             SyncPrivateFeeds::class => PlannedTask::PrivateFeedSync,
             PollSocialNotifications::class => PlannedTask::NotificationPoll,
             RebuildDueTrendingStories::class => PlannedTask::Trending,

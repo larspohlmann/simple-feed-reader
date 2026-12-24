@@ -11,7 +11,7 @@ use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Repository\KnownSocialCollectionRepository;
-use App\Repository\MutedTermRepository;
+use App\Repository\RuleRepository;
 use App\Repository\SocialFeedRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
@@ -33,7 +33,7 @@ final readonly class PrivateFeeds
         private EntityManagerInterface $entityManager,
         private NaiveUtcClock $clock,
         private PrivateFeedRules $privateFeedRules,
-        private MutedTermRepository $mutedTerms,
+        private RuleRepository $rules,
     ) {
     }
 
@@ -70,7 +70,7 @@ final readonly class PrivateFeeds
     }
 
     /**
-     * subscribe(), with the new subscription taking over $previous's settings and muted terms before anything is
+     * subscribe(), with the new subscription taking over $previous's settings and rules before anything is
      * committed.
      *
      * @throws SubscriptionLimitReachedException with nothing written and the entity manager still open
@@ -84,8 +84,8 @@ final readonly class PrivateFeeds
         return $this->inOneTransaction(function () use ($account, $privateFeed, $previous): Subscription {
             $subscription = $this->subscribed($account, $privateFeed, []);
             $subscription->takeSettingsFrom($previous);
-            foreach ($this->mutedTerms->findAllForSubscription($previous) as $mutedTerm) {
-                $mutedTerm->addSubscription($subscription);
+            foreach ($this->rules->findAllForSubscription($previous) as $rule) {
+                $rule->addSubscription($subscription);
             }
 
             return $subscription;

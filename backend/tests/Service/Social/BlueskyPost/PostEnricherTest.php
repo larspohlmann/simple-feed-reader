@@ -11,7 +11,7 @@ use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\ShareEnrichment;
 use App\Entity\Subscription;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\ShareKind;
 use App\Enum\SocialNetwork;
@@ -282,14 +282,14 @@ final class PostEnricherTest extends DbTestCase
         $this->appView->knowsFixture('external');
         $alice = $this->user('alice@example.com');
         $this->entityManager->persist(new Subscription($alice, $this->feed, new \DateTimeImmutable('2026-10-01')));
-        $term = $this->persistMutedTerm($alice, MutedTermKind::Words, 'read this');
+        $rule = $this->persistRule($alice, RuleConditionKind::Words, 'read this');
         $post = $this->queuedEntry(self::TISCH, '<p>Read this.<br />' . Bluesky::CARD . '</p>');
         $this->entityManager->flush();
 
         $this->enricher()->enrich($this->feed);
 
         self::assertSame(
-            [[$alice->requireId(), $post->requireId(), $term->requireId()]],
+            [[$alice->requireId(), $post->requireId(), $rule->requireId()]],
             $this->entityManager->getConnection()->fetchAllNumeric(
                 'SELECT user_id, entry_id, muted_term_id FROM muted_entry',
             ),

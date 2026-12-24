@@ -15,8 +15,8 @@ use App\Enum\InclusionSurface;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Label\Model\LabelChangeModel;
-use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
-use App\Service\Library\Mute\Factory\MutedTermFactory;
+use App\Service\Library\Rule\Exception\RuleNotAHandleException;
+use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
@@ -53,7 +53,7 @@ final class RestoreLoadPass
     private array $subscriptionsByFeedUrl = [];
 
     /** @var list<MutedTermLineModel> held back until the subscriptions they name are loaded */
-    private array $heldMutedTerms = [];
+    private array $heldRules = [];
 
     /** @var list<LabelLine> applied after the final flush, as ensureNamed() flushes on its own */
     private array $labelLines = [];
@@ -73,8 +73,8 @@ final class RestoreLoadPass
         private readonly RestoredFoundationFactory $foundationFactory,
         private readonly AccountSettingsModel $accountSettings,
         private readonly LabelOrdering $labelOrdering,
-        private readonly MutedTermFactory $mutedTermFactory,
-        private readonly int $mutedTermCeilingEntryId,
+        private readonly RuleFactory $ruleFactory,
+        private readonly int $ruleCeilingEntryId,
     ) {
     }
 
@@ -88,7 +88,7 @@ final class RestoreLoadPass
             $this->accept($line);
         }
         $this->resolveHeldFeeds();
-        $this->loadHeldMutedTerms();
+        $this->loadHeldRules();
         $this->flush();
         $this->regenerateSavedSearchSlugs();
         $this->orderLabels();
@@ -135,26 +135,26 @@ final class RestoreLoadPass
             $line->feedDirectoryScope->languages,
         );
         $this->loadNetworkSwitches($line->networks);
-        $this->heldMutedTerms = $line->mutedTerms;
+        $this->heldRules = $line->mutedTerms;
     }
 
     /**
-     * In the flush that stores the subscriptions: a term stored before them would be backfilled without its feeds.
+     * In the flush that stores the subscriptions: a rule stored before them would be backfilled without its feeds.
      * The restored entries are matched as they settle; the ones already on the shared feeds by the backfill.
      */
-    private function loadHeldMutedTerms(): void
+    private function loadHeldRules(): void
     {
-        foreach ($this->heldMutedTerms as $line) {
+        foreach ($this->heldRules as $line) {
             try {
-                $term = $this->mutedTermFactory->create($this->user, $line->definition);
-            } catch (MutedTermNotAHandleException) {
+                $rule = $this->ruleFactory->create($this->user, $line->definition);
+            } catch (RuleNotAHandleException) {
                 continue;
             }
             if (null !== $line->feedUrls) {
-                $term->restrictToSubscriptions($this->findSubscriptions($line->feedUrls));
+                $rule->restrictToSubscriptions($this->findSubscriptions($line->feedUrls));
             }
-            $term->startBackfillUpTo($this->mutedTermCeilingEntryId);
-            $this->entityManager->persist($term);
+            $rule->startBackfillUpTo($this->ruleCeilingEntryId);
+            $this->entityManager->persist($rule);
         }
     }
 

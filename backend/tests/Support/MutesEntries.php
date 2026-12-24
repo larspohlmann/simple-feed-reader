@@ -10,11 +10,11 @@ use App\Entity\EntryAuthor;
 use App\Entity\EntryCategory;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
-use App\Service\Library\Mute\Support\MutedTermText;
+use App\Enum\RuleConditionKind;
+use App\Service\Library\Rule\Support\RuleText;
 
 trait MutesEntries
 {
@@ -61,23 +61,23 @@ trait MutesEntries
         $this->entityManager->flush();
     }
 
-    private function persistMutedTerm(User $user, MutedTermKind $kind, string $term): MutedTerm
+    private function persistRule(User $user, RuleConditionKind $kind, string $term): Rule
     {
-        $mutedTerm = new MutedTerm(
+        $rule = new Rule(
             $user,
             $kind,
             $term,
-            MutedTermText::requireNormalized($kind, $term),
+            RuleText::requireNormalized($kind, $term),
             new \DateTimeImmutable('2026-11-29 12:00:00'),
         );
-        $this->entityManager->persist($mutedTerm);
+        $this->entityManager->persist($rule);
         $this->entityManager->flush();
 
-        return $mutedTerm;
+        return $rule;
     }
 
-    /** Links the user's subscriptions to these feeds; no feed makes a term with no feed left. */
-    private function persistRestrictedTerm(User $user, MutedTermKind $kind, string $term, Feed ...$feeds): MutedTerm
+    /** Links the user's subscriptions to these feeds; no feed makes a rule with no feed left. */
+    private function persistRestrictedRule(User $user, RuleConditionKind $kind, string $rule, Feed ...$feeds): Rule
     {
         $subscriptions = [];
         foreach ($feeds as $feed) {
@@ -85,17 +85,17 @@ trait MutesEntries
                 ->findOneBy(['user' => $user, 'feed' => $feed])
                 ?? throw new \LogicException(\sprintf('The user does not follow %s.', $feed->getUrl()));
         }
-        $mutedTerm = $this->persistMutedTerm($user, $kind, $term);
-        $mutedTerm->restrictToSubscriptions($subscriptions);
+        $rule = $this->persistRule($user, $kind, $rule);
+        $rule->restrictToSubscriptions($subscriptions);
         $this->entityManager->flush();
 
-        return $mutedTerm;
+        return $rule;
     }
 
-    private function muteEntry(User $user, Entry $entry, MutedTerm $term): void
+    private function muteEntry(User $user, Entry $entry, Rule $rule): void
     {
         $mutedAt = new \DateTimeImmutable('2026-11-29 12:00:00');
-        $this->entityManager->persist(new MutedEntry($user, $entry, $term, $mutedAt));
+        $this->entityManager->persist(new MutedEntry($user, $entry, $rule, $mutedAt));
         $this->entityManager->flush();
     }
 }

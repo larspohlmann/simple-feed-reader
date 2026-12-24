@@ -6,7 +6,7 @@ namespace App\Tests\Service\Library\Reading;
 
 use App\Entity\Entry;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Service\Library\Reading\EntryShares;
 use App\Tests\DbTestCase;
@@ -64,7 +64,7 @@ final class EntrySharesTest extends DbTestCase
     {
         $user = $this->user($email);
         $entry = $this->persistEntry($this->persistFeed(), 'muted');
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'muted'));
+        $this->muteEntry($user, $entry, $this->persistRule($user, RuleConditionKind::Words, 'muted'));
 
         return [$user, $entry];
     }

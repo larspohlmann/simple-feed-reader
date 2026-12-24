@@ -7,9 +7,9 @@ namespace App\Tests\Http;
 use App\Entity\Entry;
 use App\Entity\Exception\UnpersistedEntityException;
 use App\Entity\Feed;
-use App\Entity\MutedTerm;
+use App\Entity\Rule;
 use App\Entity\User;
-use App\Enum\MutedTermKind;
+use App\Enum\RuleConditionKind;
 use App\Http\EntryPage;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
@@ -17,7 +17,7 @@ use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
-use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Rule\Model\RuleConditionModel;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\JsonMappers;
 use PHPUnit\Framework\TestCase;
@@ -91,26 +91,26 @@ final class EntryPageTest extends TestCase
         );
     }
 
-    public function testANarrowedMutedPageNamesItsTerm(): void
+    public function testANarrowedMutedPageNamesItsRule(): void
     {
         $created = new \DateTimeImmutable('2026-11-29');
         $user = new User('page-term@example.com', $created);
         $handle = 'alice@example.social';
-        $term = new MutedTerm($user, MutedTermKind::Account, $handle, $handle, $created);
+        $rule = new Rule($user, RuleConditionKind::Account, $handle, $handle, $created);
         $page = JsonMappers::entryPage()->fromMuted([], [], 1, EntryListSort::PublishedDate);
 
         self::assertSame(
             ['kind' => 'account', 'term' => 'alice@example.social'],
-            JsonMappers::entryPage()->withMutedTerm($page, $term)['mutedTerm'] ?? null,
+            JsonMappers::entryPage()->withMutedRule($page, $rule)['mutedTerm'] ?? null,
         );
-        self::assertSame($page, JsonMappers::entryPage()->withMutedTerm($page, null));
+        self::assertSame($page, JsonMappers::entryPage()->withMutedRule($page, null));
     }
 
     public function testAMutedPageNamesEachEntrysReason(): void
     {
         $muted = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));
         $unexplained = $this->rowForEntry(4, new \DateTimeImmutable('2026-07-10T00:00:00Z'));
-        $reasons = [9 => new MutedTermDefinitionModel(MutedTermKind::Words, '(g+)')];
+        $reasons = [9 => new RuleConditionModel(RuleConditionKind::Words, '(g+)')];
 
         $page = JsonMappers::entryPage()->fromMuted([$muted, $unexplained], $reasons, 2, EntryListSort::PublishedDate);
 
