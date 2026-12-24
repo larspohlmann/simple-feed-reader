@@ -35,7 +35,10 @@ final readonly class EntryLabeling
         $this->stateResolver->resolve($user, $row);
         $entryId = $row->entry->requireId();
         $this->entryLabels->attachByHand([$entryId => [$label->requireId() => $this->clock->now()]]);
-        $this->entryLabelRemovals->forget($label->requireId(), $this->findCopyIds($user, $entryId));
+        $this->entryLabelRemovals->forget(
+            $label->requireId(),
+            $this->entryCopies->findCopyIds($user->requireId(), $entryId),
+        );
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $row->entry);
     }
 
@@ -67,17 +70,11 @@ final readonly class EntryLabeling
         [$labelId, $entryId] = [$label->requireId(), $entry->requireId()];
         // Marked before its copies are listed: a copy stored later finds the mark, one stored earlier is listed.
         $this->entryLabelRemovals->addMissing($labelId, [$entryId]);
-        $copyIds = $this->findCopyIds($user, $entryId);
+        $copyIds = $this->entryCopies->findCopyIds($user->requireId(), $entryId);
         $this->entryLabelRemovals->addMissing($labelId, $copyIds);
         $takenOffIds = $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
 
         return $takenOffIds;
-    }
-
-    /** @return list<int> the entry's own id included */
-    private function findCopyIds(User $user, int $entryId): array
-    {
-        return $this->entryCopies->findCopyIds($user->requireId(), [$entryId])[$entryId];
     }
 }

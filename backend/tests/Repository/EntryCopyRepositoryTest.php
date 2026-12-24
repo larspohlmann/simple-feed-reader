@@ -45,10 +45,7 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $copy = $this->persistAt($this->otherFeed, null);
         $this->linkToOneItem($entry, $copy);
 
-        self::assertSame(
-            [$entry->requireId() => [$entry->requireId(), $copy->requireId()]],
-            $this->findCopyIds($entry),
-        );
+        self::assertSame([$entry->requireId(), $copy->requireId()], $this->findCopyIds($entry));
     }
 
     public function testEntriesAtOneAddressAreCopiesWithAnItemOrWithout(): void
@@ -57,10 +54,7 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $copy = $this->persistAt($this->otherFeed, 'https://article.example/1');
         $this->linkToOneItem($entry);
 
-        self::assertSame(
-            [$copy->requireId() => [$entry->requireId(), $copy->requireId()]],
-            $this->findCopyIds($copy),
-        );
+        self::assertSame([$entry->requireId(), $copy->requireId()], $this->findCopyIds($copy));
     }
 
     public function testACopyByItemAndByAddressIsListedOnce(): void
@@ -69,13 +63,8 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $copy = $this->persistAt($this->otherFeed, 'https://article.example/1');
         $this->linkToOneItem($entry, $copy);
 
-        self::assertSame(
-            [
-                $entry->requireId() => [$entry->requireId(), $copy->requireId()],
-                $copy->requireId() => [$entry->requireId(), $copy->requireId()],
-            ],
-            $this->findCopyIds($entry, $copy),
-        );
+        self::assertSame([$entry->requireId(), $copy->requireId()], $this->findCopyIds($entry));
+        self::assertSame([$entry->requireId(), $copy->requireId()], $this->findCopyIds($copy));
     }
 
     public function testACopyInAFeedTheUserDoesNotFollowIsLeftOut(): void
@@ -83,7 +72,7 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $entry = $this->persistAt($this->feed, 'https://article.example/1');
         $this->persistAt($this->foreignFeed, 'https://article.example/1');
 
-        self::assertSame([$entry->requireId() => [$entry->requireId()]], $this->findCopyIds($entry));
+        self::assertSame([$entry->requireId()], $this->findCopyIds($entry));
     }
 
     public function testEntriesWithoutItemAndAddressHaveOnlyThemselves(): void
@@ -91,10 +80,8 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $entry = $this->persistAt($this->feed, null);
         $other = $this->persistAt($this->otherFeed, null);
 
-        self::assertSame(
-            [$entry->requireId() => [$entry->requireId()], $other->requireId() => [$other->requireId()]],
-            $this->findCopyIds($entry, $other),
-        );
+        self::assertSame([$entry->requireId()], $this->findCopyIds($entry));
+        self::assertSame([$other->requireId()], $this->findCopyIds($other));
     }
 
     public function testACrossPostInAFollowedFeedIsACopy(): void
@@ -106,10 +93,7 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $this->linkToOwnItem($crossPost, 'shared');
         $this->linkToOwnItem($unrelated, 'another');
 
-        self::assertSame(
-            [$entry->requireId() => [$entry->requireId(), $crossPost->requireId()]],
-            $this->findCopyIds($entry),
-        );
+        self::assertSame([$entry->requireId(), $crossPost->requireId()], $this->findCopyIds($entry));
     }
 
     public function testACrossPostInAFeedTheUserDoesNotFollowIsLeftOut(): void
@@ -118,7 +102,7 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $this->linkToOwnItem($entry, 'shared');
         $this->linkToOwnItem($this->persistAt($this->foreignFeed, 'https://lemmy.example/post/2'), 'shared');
 
-        self::assertSame([$entry->requireId() => [$entry->requireId()]], $this->findCopyIds($entry));
+        self::assertSame([$entry->requireId()], $this->findCopyIds($entry));
     }
 
     public function testItemsWithoutACrossPostHashAreNoCopies(): void
@@ -128,24 +112,16 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $this->linkToOwnItem($entry, null);
         $this->linkToOwnItem($other, null);
 
-        self::assertSame([$entry->requireId() => [$entry->requireId()]], $this->findCopyIds($entry));
+        self::assertSame([$entry->requireId()], $this->findCopyIds($entry));
     }
 
-    public function testNoEntriesHaveNoCopies(): void
-    {
-        self::assertSame([], $this->findCopyIds());
-    }
-
-    /** @return array<int, list<int>> */
-    private function findCopyIds(Entry ...$entries): array
+    /** @return list<int> */
+    private function findCopyIds(Entry $entry): array
     {
         $copies = self::getContainer()->get(EntryCopyRepository::class);
         self::assertInstanceOf(EntryCopyRepository::class, $copies);
 
-        return $copies->findCopyIds(
-            $this->user->requireId(),
-            array_map(static fn (Entry $entry): int => $entry->requireId(), array_values($entries)),
-        );
+        return $copies->findCopyIds($this->user->requireId(), $entry->requireId());
     }
 
     private function persistAt(Feed $feed, ?string $url): Entry

@@ -21,28 +21,16 @@ final readonly class EntryCopyRepository
     {
     }
 
-    /**
-     * @param list<int> $entryIds
-     *
-     * @return array<int, list<int>> by entry id, itself and its copies in the user's feeds, lowest id first
-     */
-    public function findCopyIds(int $userId, array $entryIds): array
+    /** @return list<int> the entry's own id and those of its copies in the user's feeds, lowest id first */
+    public function findCopyIds(int $userId, int $entryId): array
     {
-        if ($entryIds === []) {
-            return [];
+        $copyIds = [$entryId];
+        foreach ($this->buildCopyQueries([$entryId]) as $copyQuery) {
+            array_push($copyIds, ...self::findFollowedCopyIds($copyQuery, $userId));
         }
+        sort($copyIds);
 
-        $copyIds = [];
-        foreach ($entryIds as $entryId) {
-            $copyIds[$entryId] = [$entryId => $entryId];
-        }
-        foreach ($this->buildCopyQueries($entryIds) as $copyQuery) {
-            foreach (self::findPairs($copyQuery, $userId) as $pair) {
-                $copyIds[$pair['entryId']][$pair['copyId']] = $pair['copyId'];
-            }
-        }
-
-        return array_map(self::sortIds(...), $copyIds);
+        return array_values(array_unique($copyIds));
     }
 
     /**
@@ -116,30 +104,18 @@ final readonly class EntryCopyRepository
             ->from(Entry::class, 'source');
     }
 
-    /** @return list<array{entryId: int, copyId: int}> */
-    private static function findPairs(QueryBuilder $copyQuery, int $userId): array
+    /** @return list<int> */
+    private static function findFollowedCopyIds(QueryBuilder $copyQuery, int $userId): array
     {
-        /** @var list<array{entryId: int, copyId: int}> $pairs */
-        $pairs = $copyQuery
-            ->select('source.id AS entryId', 'copy.id AS copyId')
+        /** @var list<int|string> $copyIds */
+        $copyIds = $copyQuery
+            ->select('copy.id')
             ->join(Subscription::class, 'subscription', 'ON', 'subscription.feed = copy.feed')
             ->andWhere('subscription.user = :user')
             ->setParameter('user', $userId)
             ->getQuery()
-            ->getArrayResult();
+            ->getSingleColumnResult();
 
-        return $pairs;
-    }
-
-    /**
-     * @param array<int, int> $ids
-     *
-     * @return list<int>
-     */
-    private static function sortIds(array $ids): array
-    {
-        sort($ids);
-
-        return $ids;
+        return array_map(intval(...), $copyIds);
     }
 }
