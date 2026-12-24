@@ -9,6 +9,7 @@ use App\Entity\Exception\UnpersistedEntityException;
 use App\Entity\Feed;
 use App\Entity\Rule;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Http\EntryPage;
 use App\Pagination\EntryCursor;
@@ -96,7 +97,7 @@ final class EntryPageTest extends TestCase
         $created = new \DateTimeImmutable('2026-11-29');
         $user = new User('page-term@example.com', $created);
         $handle = 'alice@example.social';
-        $rule = new Rule($user, RuleConditionKind::Account, $handle, $handle, $created);
+        $rule = new Rule($user, RuleAction::Mute, RuleConditionKind::Account, $handle, $handle, $created);
         $page = JsonMappers::entryPage()->fromMuted([], [], 1, EntryListSort::PublishedDate);
 
         self::assertSame(

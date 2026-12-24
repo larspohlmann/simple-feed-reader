@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Library\Rule\Model;
 
 use App\Entity\Rule;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Support\RuleText;
 use App\Service\Social\AuthorHandle\Model\AuthorHandleModel;
@@ -18,6 +19,7 @@ final readonly class RuleModel
     public function __construct(
         public int $id,
         public int $userId,
+        public RuleAction $action,
         public RuleConditionKind $kind,
         public string $needle,
         public ?array $feedIds,
@@ -36,6 +38,7 @@ final readonly class RuleModel
         return new self(
             $rule->requireId(),
             $rule->getUser()->requireId(),
+            $rule->getAction(),
             $rule->getKind(),
             $rule->getNormalizedTerm(),
             $feedIds,

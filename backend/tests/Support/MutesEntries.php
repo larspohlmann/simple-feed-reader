@@ -13,6 +13,7 @@ use App\Entity\MutedEntry;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Support\RuleText;
 
@@ -65,6 +66,7 @@ trait MutesEntries
     {
         $rule = new Rule(
             $user,
+            RuleAction::Mute,
             $kind,
             $term,
             RuleText::requireNormalized($kind, $term),

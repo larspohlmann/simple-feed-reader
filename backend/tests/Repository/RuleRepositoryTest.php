@@ -7,9 +7,12 @@ namespace App\Tests\Repository;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Repository\RuleRepository;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
@@ -59,8 +62,22 @@ final class RuleRepositoryTest extends DbTestCase
 
         self::assertEquals(
             [
-                new RuleModel($bayern->requireId(), $userId, RuleConditionKind::Words, 'bayern', null),
-                new RuleModel($hamburg->requireId(), $otherId, RuleConditionKind::Account, 'hamburg', null),
+                new RuleModel(
+                    $bayern->requireId(),
+                    $userId,
+                    RuleAction::Mute,
+                    RuleConditionKind::Words,
+                    'bayern',
+                    null,
+                ),
+                new RuleModel(
+                    $hamburg->requireId(),
+                    $otherId,
+                    RuleAction::Mute,
+                    RuleConditionKind::Account,
+                    'hamburg',
+                    null,
+                ),
             ],
             $this->rules()->findModelsForUsers([$userId, $otherId]),
         );
@@ -68,15 +85,27 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertSame(1, $this->rules()->countForUser($this->user->requireId()));
     }
 
+    public function testModelsCarryTheAction(): void
+    {
+        $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
+
+        [$model] = $this->rules()->findModelsForUsers([$this->user->requireId()]);
+
+        self::assertSame(RuleAction::Mute, $model->action);
+    }
+
     public function testExistsForUserComparesTheNormalizedTermExactly(): void
     {
         $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
         $userId = $this->user->requireId();
+        $otherId = $this->other->requireId();
+        $words = self::toMute(RuleConditionKind::Words);
+        $account = self::toMute(RuleConditionKind::Account);
 
-        self::assertTrue($this->rules()->existsForUser($userId, RuleConditionKind::Words, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($userId, RuleConditionKind::Words, 'bayérn'));
-        self::assertFalse($this->rules()->existsForUser($userId, RuleConditionKind::Account, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($this->other->requireId(), RuleConditionKind::Words, 'bayern'));
+        self::assertTrue($this->rules()->existsForUser($userId, $words, 'bayern'));
+        self::assertFalse($this->rules()->existsForUser($userId, $words, 'bayérn'));
+        self::assertFalse($this->rules()->existsForUser($userId, $account, 'bayern'));
+        self::assertFalse($this->rules()->existsForUser($otherId, $words, 'bayern'));
     }
 
     public function testRequireOneForUserRefusesAnotherUsersRule(): void
@@ -187,7 +216,7 @@ final class RuleRepositoryTest extends DbTestCase
         );
 
         self::assertSame([[$first->requireId()], [$second->requireId()]], $chosen);
-        self::assertCount(1, $this->recordedQueriesMatching('#muted_term_subscription#'));
+        self::assertCount(1, $this->recordedQueriesMatching('#rule_subscription#'));
     }
 
     public function testFindChosenFeedIdsIsKeyedByRule(): void
@@ -208,6 +237,11 @@ final class RuleRepositoryTest extends DbTestCase
             $this->rules()->findChosenFeedIds([$first->requireId(), $second->requireId(), $emptied->requireId()]),
         );
         self::assertSame([], $this->rules()->findChosenFeedIds([]));
+    }
+
+    private static function toMute(RuleConditionKind $kind): RuleDefinitionModel
+    {
+        return new RuleDefinitionModel(new RuleConditionModel($kind, 'Bayern'), RuleAction::Mute);
     }
 
     private function persistSubscription(string $url): Subscription

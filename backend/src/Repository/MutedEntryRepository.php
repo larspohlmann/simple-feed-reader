@@ -41,7 +41,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
         $connection = $this->getEntityManager()->getConnection();
         $insert = BulkInsert::into(
             \sprintf(
-                'INSERT %s INTO muted_entry (user_id, entry_id, muted_term_id, muted_at)',
+                'INSERT %s INTO muted_entry (user_id, entry_id, rule_id, muted_at)',
                 DatabasePlatform::insertIgnoreClause($connection),
             ),
             self::INSERT_CHUNK_SIZE,

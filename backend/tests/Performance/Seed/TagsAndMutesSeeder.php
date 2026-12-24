@@ -100,7 +100,7 @@ final readonly class TagsAndMutesSeeder implements AreaSeederInterface
                 $context->mainUserId(),
             ];
         }
-        $context->inserter->insertRows('muted_term', [
+        $context->inserter->insertRows('rule', [
             'id', 'kind', 'term', 'normalized_term', 'created_at', 'matched_up_to_entry_id',
             'backfill_ceiling_entry_id', 'user_id',
         ], $termRows);
@@ -115,6 +115,6 @@ final readonly class TagsAndMutesSeeder implements AreaSeederInterface
                 $random->pickInt(1, \count($termRows)),
             ];
         }
-        $context->inserter->insertRows('muted_entry', ['muted_at', 'user_id', 'entry_id', 'muted_term_id'], $entryRows);
+        $context->inserter->insertRows('muted_entry', ['muted_at', 'user_id', 'entry_id', 'rule_id'], $entryRows);
     }
 }

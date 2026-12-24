@@ -18,7 +18,7 @@ use App\Service\Library\Rule\Exception\RuleTakenException;
 use App\Service\Library\Rule\Exception\RuleTooVagueException;
 use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
 use App\Service\Library\Rule\Factory\RuleFactory;
-use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -49,7 +49,7 @@ final readonly class RuleEditor
      * @throws RuleTooVagueException
      * @throws RuleUnknownFeedException
      */
-    public function add(User $user, RuleConditionModel $definition, RuleFeedsModel $feeds): Rule
+    public function add(User $user, RuleDefinitionModel $definition, RuleFeedsModel $feeds): Rule
     {
         $userId = $user->requireId();
         if ($this->rules->countForUser($userId) >= self::RULES_PER_USER) {
@@ -58,7 +58,7 @@ final readonly class RuleEditor
             );
         }
         $rule = $this->ruleFactory->create($user, $definition);
-        if ($this->rules->existsForUser($userId, $rule->getKind(), $rule->getNormalizedTerm())) {
+        if ($this->rules->existsForUser($userId, $definition, $rule->getNormalizedTerm())) {
             throw new RuleTakenException('This term is muted already.');
         }
         self::applyFeeds($rule, $feeds, $this->requireSubscriptions($userId, $feeds));

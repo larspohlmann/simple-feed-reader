@@ -15,6 +15,7 @@ use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
 use App\Repository\EntryLabelRepository;
@@ -602,7 +603,14 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
     private function ruleOn(Subscription $subscription): Rule
     {
         $at = new \DateTimeImmutable(self::NOW);
-        $rule = new Rule($subscription->getUser(), RuleConditionKind::Words, 'post', 'post', $at);
+        $rule = new Rule(
+            $subscription->getUser(),
+            RuleAction::Mute,
+            RuleConditionKind::Words,
+            'post',
+            'post',
+            $at,
+        );
         $rule->restrictToSubscriptions([$subscription]);
         $this->entityManager->persist($rule);
         $this->entityManager->flush();

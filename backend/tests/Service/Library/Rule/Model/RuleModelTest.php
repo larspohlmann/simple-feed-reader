@@ -6,6 +6,7 @@ namespace App\Tests\Service\Library\Rule\Model;
 
 use App\Entity\Rule;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Model\EntryTextModel;
 use App\Service\Library\Rule\Model\RuleModel;
@@ -61,16 +62,16 @@ final class RuleModelTest extends TestCase
 
     public function testAWordsRuleIgnoresTheHandle(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Words, 'alice', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'alice', null);
 
         self::assertFalse($rule->isMatchedBy($this->entry(new AuthorHandleModel('alice@a.social', 'alice'))));
     }
 
     public function testAWordsRuleNeedsAWordEdgeAtEachEndThatIsALetter(): void
     {
-        $word = new RuleModel(1, 1, RuleConditionKind::Words, 'bayern', null);
-        $punctuated = new RuleModel(1, 1, RuleConditionKind::Words, '(g+)', null);
-        $wordStart = new RuleModel(1, 1, RuleConditionKind::Words, 'anzeige:', null);
+        $word = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'bayern', null);
+        $punctuated = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, '(g+)', null);
+        $wordStart = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'anzeige:', null);
 
         self::assertFalse($word->isMatchedBy(new EntryTextModel(1, 'wetter in oberbayern', '', null, [])));
         self::assertTrue($word->isMatchedBy(new EntryTextModel(1, 'oberbayern und bayern', '', null, [])));
@@ -83,7 +84,7 @@ final class RuleModelTest extends TestCase
     #[DataProvider('wordMatches')]
     public function testAWordsTermFollowsTheWholeWordRule(string $term, string $title, bool $expected): void
     {
-        $model = new RuleModel(1, 1, RuleConditionKind::Words, RuleText::normalizeWords($term), null);
+        $model = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, RuleText::normalizeWords($term), null);
 
         self::assertSame($expected, $model->isMatchedBy($this->entryText($title, null)));
     }
@@ -185,7 +186,7 @@ final class RuleModelTest extends TestCase
 
     public function testAWordsStarFailingInTheTitleStillMatchesTheSummary(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Words, 'elon*says', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'elon*says', null);
 
         self::assertTrue($rule->isMatchedBy($this->titled('elon', 'elon says')));
         self::assertFalse($rule->isMatchedBy($this->titled('elon', 'elon')));
@@ -193,9 +194,9 @@ final class RuleModelTest extends TestCase
 
     public function testAStoredVagueWordsRuleMatchesItsWildcardsLiterally(): void
     {
-        $star = new RuleModel(1, 1, RuleConditionKind::Words, '*', null);
-        $marks = new RuleModel(1, 1, RuleConditionKind::Words, '?!', null);
-        $letter = new RuleModel(1, 1, RuleConditionKind::Words, 'a*', null);
+        $star = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, '*', null);
+        $marks = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, '?!', null);
+        $letter = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'a*', null);
 
         self::assertTrue($star->isMatchedBy($this->titled('rated 5 *', 'x')));
         self::assertFalse($star->isMatchedBy($this->titled('anything at all', 'x')));
@@ -208,7 +209,7 @@ final class RuleModelTest extends TestCase
 
     public function testAStoredVagueTitleRuleMatchesOnlyItsLiteralTitle(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, '?', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, '?', null);
 
         self::assertTrue($rule->isMatchedBy($this->titled('?', 'x')));
         self::assertFalse($rule->isMatchedBy($this->titled('a', 'x')));
@@ -217,14 +218,14 @@ final class RuleModelTest extends TestCase
 
     public function testATitleRuleMatchesAnEntryWhoseWholeTitleIsTheTerm(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, 'weekly roundup', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'weekly roundup', null);
 
         self::assertTrue($rule->isMatchedBy($this->titled('weekly roundup', 'something else')));
     }
 
     public function testATitleRulePassesOverATitleThatOnlyContainsIt(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, 'weekly roundup', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'weekly roundup', null);
 
         self::assertFalse($rule->isMatchedBy($this->titled('the weekly roundup', 'x')));
         self::assertFalse($rule->isMatchedBy($this->titled('weekly roundup #12', 'x')));
@@ -232,7 +233,7 @@ final class RuleModelTest extends TestCase
 
     public function testATitleRuleWithAWildcardMatchesThePrefixedTitles(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, 'breaking: *', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'breaking: *', null);
 
         self::assertTrue($rule->isMatchedBy($this->titled('breaking: storm', 'x')));
         self::assertFalse($rule->isMatchedBy($this->titled('not breaking: storm', 'x')));
@@ -240,7 +241,7 @@ final class RuleModelTest extends TestCase
 
     public function testATitleRuleEndingInAQuestionMarkStillMatchesItsOwnTitle(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, 'is this the end?', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'is this the end?', null);
 
         self::assertTrue($rule->isMatchedBy($this->titled('is this the end?', 'x')));
         self::assertTrue($rule->isMatchedBy($this->titled('is this the end!', 'x')));
@@ -249,41 +250,41 @@ final class RuleModelTest extends TestCase
 
     public function testATitleWildcardNeverReadsTheSummary(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, 'a*z', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'a*z', null);
 
         self::assertFalse($rule->isMatchedBy($this->titled('a', 'z')));
     }
 
     public function testATitleRuleIgnoresASummaryThatEqualsIt(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, 'weekly roundup', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'weekly roundup', null);
 
         self::assertFalse($rule->isMatchedBy($this->titled('monday', 'weekly roundup')));
     }
 
     public function testATitleRuleIgnoresTheHandle(): void
     {
-        $rule = new RuleModel(1, 1, RuleConditionKind::Title, 'alice', null);
+        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'alice', null);
 
         self::assertFalse($rule->isMatchedBy($this->entry(new AuthorHandleModel('alice@a.social', 'alice'))));
     }
 
     public function testFindPrefilterFragment(): void
     {
-        $words = new RuleModel(1, 1, RuleConditionKind::Words, 'überwachung', null);
+        $words = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'überwachung', null);
 
         self::assertSame('berwachung', $words->findPrefilterFragment());
-        self::assertSame('coin', (new RuleModel(1, 1, RuleConditionKind::Words, '*coin', null))
+        self::assertSame('coin', (new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, '*coin', null))
             ->findPrefilterFragment());
         self::assertSame('alice', $this->account('alice@a.social')->findPrefilterFragment());
         self::assertSame('alice', $this->account('alice')->findPrefilterFragment());
-        self::assertSame('roundup', (new RuleModel(1, 1, RuleConditionKind::Title, 'weekly roundup', null))
-            ->findPrefilterFragment());
+        $title = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'weekly roundup', null);
+        self::assertSame('roundup', $title->findPrefilterFragment());
     }
 
     private function account(string $needle): RuleModel
     {
-        return new RuleModel(1, 1, RuleConditionKind::Account, $needle, null);
+        return new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Account, $needle, null);
     }
 
     public function testACategoryRuleMatchesAWholeLabel(): void
@@ -316,7 +317,7 @@ final class RuleModelTest extends TestCase
 
     public function testATitleRuleNeverReadsCategories(): void
     {
-        $title = new RuleModel(1, 1, RuleConditionKind::Title, 'sponsored', null);
+        $title = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Title, 'sponsored', null);
 
         self::assertFalse($title->isMatchedBy(new EntryTextModel(1, 'other', '', null, ['sponsored'])));
     }
@@ -335,7 +336,7 @@ final class RuleModelTest extends TestCase
 
     private function category(string $needle): RuleModel
     {
-        return new RuleModel(1, 1, RuleConditionKind::Category, $needle, null);
+        return new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Category, $needle, null);
     }
 
     /** @param list<string> $categories */
@@ -346,7 +347,7 @@ final class RuleModelTest extends TestCase
 
     private function words(string $needle): RuleModel
     {
-        return new RuleModel(1, 1, RuleConditionKind::Words, $needle, null);
+        return new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, $needle, null);
     }
 
     private function entry(?AuthorHandleModel $handle): EntryTextModel
@@ -374,20 +375,20 @@ final class RuleModelTest extends TestCase
     {
         $at = new \DateTimeImmutable('2026-11-29 10:00:00');
         $user = new User('model@example.com', $at);
-        $rule = new Rule($user, RuleConditionKind::Words, 'FC Bayern', 'fc bayern', $at);
+        $rule = new Rule($user, RuleAction::Mute, RuleConditionKind::Words, 'FC Bayern', 'fc bayern', $at);
         (new \ReflectionProperty($rule, 'id'))->setValue($rule, 7);
         (new \ReflectionProperty($user, 'id'))->setValue($user, 3);
 
         $model = RuleModel::fromRule($rule, [5]);
 
-        self::assertEquals(new RuleModel(7, 3, RuleConditionKind::Words, 'fc bayern', [5]), $model);
+        self::assertEquals(new RuleModel(7, 3, RuleAction::Mute, RuleConditionKind::Words, 'fc bayern', [5]), $model);
     }
 
     public function testARuleWithNoFeedLeftIsForNoFeed(): void
     {
-        $onAllFeeds = new RuleModel(1, 1, RuleConditionKind::Words, 'bayern', null);
-        $onOneFeed = new RuleModel(1, 1, RuleConditionKind::Words, 'bayern', [3]);
-        $onNoFeed = new RuleModel(1, 1, RuleConditionKind::Words, 'bayern', []);
+        $onAllFeeds = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'bayern', null);
+        $onOneFeed = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'bayern', [3]);
+        $onNoFeed = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'bayern', []);
 
         self::assertTrue($onAllFeeds->isForFeed(3));
         self::assertTrue($onOneFeed->isForFeed(3));

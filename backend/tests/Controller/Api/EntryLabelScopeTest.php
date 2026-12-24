@@ -12,6 +12,7 @@ use App\Entity\MutedEntry;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\NamesLabels;
@@ -171,7 +172,7 @@ final class EntryLabelScopeTest extends ApiTestCase
         $entry = $this->entry($this->subscribe($user), 'muted', '01');
         $this->attachLabel($this->labelNamed($user, 'Work'), $entry);
         $mutedAt = new \DateTimeImmutable('2026-12-24T11:00:00Z');
-        $rule = new Rule($user, RuleConditionKind::Words, 'muted', 'muted', $mutedAt);
+        $rule = new Rule($user, RuleAction::Mute, RuleConditionKind::Words, 'muted', 'muted', $mutedAt);
         $this->entityManager()->persist($rule);
         $this->entityManager()->persist(new MutedEntry($user, $entry, $rule, $mutedAt));
         $this->entityManager()->flush();

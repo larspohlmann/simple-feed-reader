@@ -6,8 +6,10 @@ namespace App\Repository;
 
 use App\Entity\Rule;
 use App\Entity\Subscription;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\Exception\RecordNotFoundException;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query;
@@ -66,13 +68,15 @@ final class RuleRepository extends ServiceEntityRepository
 
         /**
          * @var list<array{
-         *     id: int|string, userId: int|string, kind: RuleConditionKind, needle: string, allFeeds: bool,
+         *     id: int|string, userId: int|string, action: RuleAction, kind: RuleConditionKind, needle: string,
+         *     allFeeds: bool,
          * }> $rows
          */
         $rows = $this->createQueryBuilder('rule')
             ->select(
                 'rule.id AS id',
                 'IDENTITY(rule.user) AS userId',
+                'rule.action AS action',
                 'rule.kind AS kind',
                 'rule.normalizedTerm AS needle',
                 'rule.allFeeds AS allFeeds',
@@ -92,6 +96,7 @@ final class RuleRepository extends ServiceEntityRepository
             static fn (array $row): RuleModel => new RuleModel(
                 (int) $row['id'],
                 (int) $row['userId'],
+                $row['action'],
                 $row['kind'],
                 $row['needle'],
                 $row['allFeeds'] ? null : $feedIds[(int) $row['id']],
@@ -140,15 +145,17 @@ final class RuleRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
     }
 
-    public function existsForUser(int $userId, RuleConditionKind $kind, string $normalizedTerm): bool
+    public function existsForUser(int $userId, RuleDefinitionModel $definition, string $normalizedTerm): bool
     {
         return null !== $this->createQueryBuilder('rule')
             ->select('rule.id')
             ->where('IDENTITY(rule.user) = :user')
+            ->andWhere('rule.action = :action')
             ->andWhere('rule.kind = :kind')
             ->andWhere('rule.normalizedTerm = :normalizedTerm')
             ->setParameter('user', $userId)
-            ->setParameter('kind', $kind)
+            ->setParameter('action', $definition->action)
+            ->setParameter('kind', $definition->condition->kind)
             ->setParameter('normalizedTerm', $normalizedTerm)
             ->setMaxResults(1)
             ->getQuery()

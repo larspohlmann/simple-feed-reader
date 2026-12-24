@@ -291,7 +291,7 @@ final class PostEnricherTest extends DbTestCase
         self::assertSame(
             [[$alice->requireId(), $post->requireId(), $rule->requireId()]],
             $this->entityManager->getConnection()->fetchAllNumeric(
-                'SELECT user_id, entry_id, muted_term_id FROM muted_entry',
+                'SELECT user_id, entry_id, rule_id FROM muted_entry',
             ),
         );
     }

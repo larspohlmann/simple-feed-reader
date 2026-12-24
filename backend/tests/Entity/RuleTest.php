@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use PHPUnit\Framework\TestCase;
 
@@ -73,6 +74,7 @@ final class RuleTest extends TestCase
     {
         return new Rule(
             new User('mute-term@example.com', new \DateTimeImmutable('2026-11-29 10:00:00')),
+            RuleAction::Mute,
             RuleConditionKind::Words,
             'Bayern',
             'bayern',

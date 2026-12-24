@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: MutedEntryRepository::class)]
 #[ORM\Table(name: 'muted_entry')]
 #[ORM\Index(name: 'idx_muted_entry_entry', columns: ['entry_id'])]
-#[ORM\Index(name: 'idx_muted_entry_term', columns: ['muted_term_id'])]
+#[ORM\Index(name: 'idx_muted_entry_rule', columns: ['rule_id'])]
 final class MutedEntry
 {
     // No `nullable: false` on these identifier join columns: Doctrine forces them NOT NULL and deprecates saying so.
@@ -26,7 +26,7 @@ final class MutedEntry
     private Entry $entry;
 
     #[ORM\ManyToOne(targetEntity: Rule::class)]
-    #[ORM\JoinColumn(name: 'muted_term_id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private Rule $rule;
 
     #[ORM\Column(name: 'muted_at', type: Types::DATETIME_IMMUTABLE)]

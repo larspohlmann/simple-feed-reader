@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\RuleRepository;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -12,9 +13,12 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: RuleRepository::class)]
-#[ORM\Table(name: 'muted_term')]
-#[ORM\Index(name: 'idx_muted_term_user', columns: ['user_id'])]
-#[ORM\UniqueConstraint(name: 'uniq_muted_term_user_kind_term', columns: ['user_id', 'kind', 'normalized_term'])]
+#[ORM\Table(name: 'rule')]
+#[ORM\Index(name: 'idx_rule_user', columns: ['user_id'])]
+#[ORM\UniqueConstraint(
+    name: 'uniq_rule_user_action_kind_term',
+    columns: ['user_id', 'action', 'kind', 'normalized_term'],
+)]
 final class Rule
 {
     use PersistedId;
@@ -29,6 +33,9 @@ final class Rule
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private User $user;
+
+    #[ORM\Column(length: 16, enumType: RuleAction::class, options: ['default' => RuleAction::Mute->value])]
+    private RuleAction $action;
 
     #[ORM\Column(length: 16, enumType: RuleConditionKind::class)]
     private RuleConditionKind $kind;
@@ -54,20 +61,22 @@ final class Rule
 
     /** @var Collection<int, Subscription> */
     #[ORM\ManyToMany(targetEntity: Subscription::class)]
-    #[ORM\JoinTable(name: 'muted_term_subscription')]
-    #[ORM\JoinColumn(name: 'muted_term_id', onDelete: 'CASCADE')]
+    #[ORM\JoinTable(name: 'rule_subscription')]
+    #[ORM\JoinColumn(onDelete: 'CASCADE')]
     #[ORM\InverseJoinColumn(onDelete: 'CASCADE')]
     #[ORM\OrderBy(['id' => 'ASC'])]
     private Collection $subscriptions;
 
     public function __construct(
         User $user,
+        RuleAction $action,
         RuleConditionKind $kind,
         string $term,
         string $normalizedTerm,
         \DateTimeImmutable $createdAt,
     ) {
         $this->user = $user;
+        $this->action = $action;
         $this->kind = $kind;
         $this->term = $term;
         $this->normalizedTerm = $normalizedTerm;
@@ -83,6 +92,11 @@ final class Rule
     public function getUser(): User
     {
         return $this->user;
+    }
+
+    public function getAction(): RuleAction
+    {
+        return $this->action;
     }
 
     public function getKind(): RuleConditionKind

@@ -10,6 +10,7 @@ use App\Entity\MutedEntry;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
@@ -23,6 +24,7 @@ use App\Service\Library\Rule\Exception\RuleTakenException;
 use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
 use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
 use App\Service\Library\Rule\RuleEditor;
 use App\Service\Library\Rule\RuleLock;
@@ -100,6 +102,13 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame(0, $rule->getMatchedUpToEntryId());
     }
 
+    public function testAddStoresTheAction(): void
+    {
+        $rule = $this->reload($this->addOnAllFeeds(RuleConditionKind::Words, 'Bayern'));
+
+        self::assertSame(RuleAction::Mute, $rule->getAction());
+    }
+
     public function testAddReadsTheCeilingOnceTheRuleIsStored(): void
     {
         $this->persistEntry($this->feed, 'Newest');
@@ -110,7 +119,7 @@ final class RuleEditorTest extends DbTestCase
         $statements = $recorder->queries();
         $stored = array_key_first(array_filter($statements, static fn (string $sql): bool => str_starts_with(
             $sql,
-            'INSERT INTO muted_term',
+            'INSERT INTO rule',
         )));
         $ceiling = array_key_first(array_filter($statements, static fn (string $sql): bool => str_contains(
             $sql,
@@ -149,7 +158,7 @@ final class RuleEditorTest extends DbTestCase
                         return;
                     }
                     $this->connection->executeStatement(
-                        'INSERT INTO muted_term (user_id, kind, term, normalized_term, created_at,'
+                        'INSERT INTO rule (user_id, kind, term, normalized_term, created_at,'
                         . ' matched_up_to_entry_id, backfill_ceiling_entry_id)'
                         . " VALUES (:user, 'words', 'Racer', 'racer', '2026-11-29 12:00:00', 0, 0)",
                         ['user' => $this->userId],
@@ -260,7 +269,7 @@ final class RuleEditorTest extends DbTestCase
 
         $rule = $this->reload($this->editor->add(
             $this->user,
-            new RuleConditionModel(RuleConditionKind::Words, '(g+)'),
+            self::toMute(RuleConditionKind::Words, '(g+)'),
             $this->only($this->subscription),
         ));
 
@@ -278,7 +287,7 @@ final class RuleEditorTest extends DbTestCase
         try {
             $this->editor->add(
                 $this->user,
-                new RuleConditionModel(RuleConditionKind::Words, '(g+)'),
+                self::toMute(RuleConditionKind::Words, '(g+)'),
                 new RuleFeedsModel(false, $chosenIds),
             );
             self::fail('The choice was accepted.');
@@ -473,7 +482,7 @@ final class RuleEditorTest extends DbTestCase
         $this->persistMatchingPosts();
         $rule = $this->persistRestrictedRule($this->user, RuleConditionKind::Words, '(g+)', $this->feed);
         $this->entityManager->getConnection()->executeStatement(
-            'UPDATE muted_term SET matched_up_to_entry_id = 1, backfill_ceiling_entry_id = 1 WHERE id = :term',
+            'UPDATE rule SET matched_up_to_entry_id = 1, backfill_ceiling_entry_id = 1 WHERE id = :term',
             ['term' => $rule->requireId()],
         );
 
@@ -488,7 +497,7 @@ final class RuleEditorTest extends DbTestCase
         $rule = $this->persistFinishedRuleOn($this->feed);
         self::assertChosenFeeds($rule, $this->feed);
         $this->entityManager->getConnection()->executeStatement(
-            'UPDATE muted_term_subscription SET subscription_id = :other WHERE muted_term_id = :term',
+            'UPDATE rule_subscription SET subscription_id = :other WHERE rule_id = :term',
             ['other' => $this->otherSubscription->requireId(), 'term' => $rule->requireId()],
         );
 
@@ -586,9 +595,14 @@ final class RuleEditorTest extends DbTestCase
     {
         return $this->editor->add(
             $this->user,
-            new RuleConditionModel($kind, $text),
+            self::toMute($kind, $text),
             new RuleFeedsModel(true, []),
         );
+    }
+
+    private static function toMute(RuleConditionKind $kind, string $text): RuleDefinitionModel
+    {
+        return new RuleDefinitionModel(new RuleConditionModel($kind, $text), RuleAction::Mute);
     }
 
     private function only(Subscription ...$subscriptions): RuleFeedsModel

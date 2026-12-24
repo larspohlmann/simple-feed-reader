@@ -16,6 +16,7 @@ use App\Entity\YourStreamEntry;
 use App\Enum\DebugAudience;
 use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\UserChangeKind;
 use App\Http\EntryListPageJson;
@@ -392,7 +393,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
     private function muteForReader(User $reader, Entry $entry): void
     {
         $mutedAt = new \DateTimeImmutable('2026-11-29 12:00:00');
-        $rule = new Rule($reader, RuleConditionKind::Words, 'effect', 'effect', $mutedAt);
+        $rule = new Rule($reader, RuleAction::Mute, RuleConditionKind::Words, 'effect', 'effect', $mutedAt);
         $this->entityManager()->persist($rule);
         $this->entityManager()->persist(new MutedEntry($reader, $entry, $rule, $mutedAt));
         $this->entityManager()->flush();

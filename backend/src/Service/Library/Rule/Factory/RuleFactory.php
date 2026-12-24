@@ -11,7 +11,7 @@ use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Rule\Exception\InvalidRuleException;
 use App\Service\Library\Rule\Exception\RuleNotAHandleException;
 use App\Service\Library\Rule\Exception\RuleTooVagueException;
-use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Support\RuleText;
 
 final readonly class RuleFactory
@@ -26,18 +26,26 @@ final readonly class RuleFactory
      * @throws RuleTooVagueException a words or title wildcard with under two letters or digits
      * @throws RuleNotAHandleException
      */
-    public function create(User $user, RuleConditionModel $definition): Rule
+    public function create(User $user, RuleDefinitionModel $definition): Rule
     {
-        if (mb_strlen($definition->term) > Rule::TERM_MAX_LENGTH) {
+        $condition = $definition->condition;
+        if (mb_strlen($condition->term) > Rule::TERM_MAX_LENGTH) {
             throw new InvalidRuleException(
                 sprintf('A muted term is at most %d characters long.', Rule::TERM_MAX_LENGTH),
             );
         }
-        $normalized = RuleText::requireNormalized($definition->kind, $definition->term);
-        if (RuleConditionKind::Account === $definition->kind && !RuleText::isHandle($normalized)) {
+        $normalized = RuleText::requireNormalized($condition->kind, $condition->term);
+        if (RuleConditionKind::Account === $condition->kind && !RuleText::isHandle($normalized)) {
             throw new RuleNotAHandleException('An account term is a handle, such as name@instance.');
         }
 
-        return new Rule($user, $definition->kind, $definition->term, $normalized, $this->clock->now());
+        return new Rule(
+            $user,
+            $definition->action,
+            $condition->kind,
+            $condition->term,
+            $normalized,
+            $this->clock->now(),
+        );
     }
 }

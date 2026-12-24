@@ -168,7 +168,7 @@ final class BackupFieldDeclarations
             'labeledAt' => 'datedLabels.labeledAt',
         ],
         Rule::class => [
-            'kind' => ['mutedTerms', 'mutedTerms.kind'], 'term' => 'mutedTerms.term',
+            'action' => 'mutedTerms', 'kind' => 'mutedTerms.kind', 'term' => 'mutedTerms.term',
             'allFeeds' => 'mutedTerms.feeds', 'subscriptions' => 'mutedTerms.feeds',
         ],
     ];

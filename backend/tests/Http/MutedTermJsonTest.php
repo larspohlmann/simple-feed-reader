@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Http\MutedTermJson;
 use PHPUnit\Framework\TestCase;
@@ -110,6 +111,7 @@ final class MutedTermJsonTest extends TestCase
     {
         return new Rule(
             new User('json@example.com', new \DateTimeImmutable('2026-11-29')),
+            RuleAction::Mute,
             $kind,
             $text,
             strtolower($text),

@@ -14,6 +14,7 @@ use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
@@ -379,7 +380,14 @@ final class PrivateFeedsTest extends DbTestCase
 
     private function rule(string $word): Rule
     {
-        $rule = new Rule($this->user, RuleConditionKind::Words, $word, $word, $this->clock->now());
+        $rule = new Rule(
+            $this->user,
+            RuleAction::Mute,
+            RuleConditionKind::Words,
+            $word,
+            $word,
+            $this->clock->now(),
+        );
         $this->entityManager->persist($rule);
 
         return $rule;

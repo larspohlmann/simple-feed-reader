@@ -747,7 +747,7 @@ final class RuleBackfillTest extends DbTestCase
         $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE + 1, $feed);
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(
-            fn (Connection $connection) => $connection->delete('muted_term', ['id' => $rule->requireId()]),
+            fn (Connection $connection) => $connection->delete('rule', ['id' => $rule->requireId()]),
         );
 
         $this->backfill->matchChosenFeedsNow($rule);
@@ -762,7 +762,7 @@ final class RuleBackfillTest extends DbTestCase
         $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE + 1, $feed);
         $rule = $this->startRestrictedBackfill($alice, '(g+)', $feed);
         $this->runAfterTheNextFlush(fn (Connection $connection) => $connection->executeStatement(
-            'UPDATE muted_term SET matched_up_to_entry_id = backfill_ceiling_entry_id WHERE id = :id',
+            'UPDATE rule SET matched_up_to_entry_id = backfill_ceiling_entry_id WHERE id = :id',
             ['id' => $rule->requireId()],
         ));
 

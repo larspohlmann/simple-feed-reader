@@ -12,11 +12,13 @@ use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
+use App\Enum\RuleAction;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Service\Library\Rule\Exception\RuleNotAHandleException;
 use App\Service\Library\Rule\Factory\RuleFactory;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
@@ -146,7 +148,10 @@ final class RestoreLoadPass
     {
         foreach ($this->heldRules as $line) {
             try {
-                $rule = $this->ruleFactory->create($this->user, $line->definition);
+                $rule = $this->ruleFactory->create(
+                    $this->user,
+                    new RuleDefinitionModel($line->definition, RuleAction::Mute),
+                );
             } catch (RuleNotAHandleException) {
                 continue;
             }

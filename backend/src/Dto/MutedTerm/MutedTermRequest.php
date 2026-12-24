@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Dto\MutedTerm;
 
 use App\Entity\Rule;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
 use App\Service\Library\Subscription\SubscriptionService;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -33,9 +35,12 @@ final readonly class MutedTermRequest
         return array_map(static fn (RuleConditionKind $kind): string => $kind->value, RuleConditionKind::cases());
     }
 
-    public function toDefinition(): RuleConditionModel
+    public function toDefinition(): RuleDefinitionModel
     {
-        return new RuleConditionModel(RuleConditionKind::from($this->kind), $this->term);
+        return new RuleDefinitionModel(
+            new RuleConditionModel(RuleConditionKind::from($this->kind), $this->term),
+            RuleAction::Mute,
+        );
     }
 
     public function toFeeds(): RuleFeedsModel

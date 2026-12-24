@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Rule\Factory;
 
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Factory\EntryTextFactory;
 use App\Service\Library\Rule\Model\EntryTextModel;
@@ -57,7 +58,7 @@ final class EntryTextFactoryTest extends TestCase
     {
         return new EntryTextFactory(AuthorHandlesWiring::build())->buildForRules(
             new MatchableEntryModel(1, 1, 'Big Storm', '<p>Some body</p>', null, null),
-            [new RuleModel(1, 1, $kind, $needle, null)],
+            [new RuleModel(1, 1, RuleAction::Mute, $kind, $needle, null)],
             $categoryLabels,
         );
     }

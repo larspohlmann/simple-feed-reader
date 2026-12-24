@@ -39,6 +39,7 @@ use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
@@ -140,7 +141,14 @@ final readonly class FullyPopulatedAccount
     {
         $normalized = RuleText::requireNormalized($kind, $term);
 
-        return new Rule($user, $kind, $term, $normalized, new \DateTimeImmutable('2026-11-29 12:00:00'));
+        return new Rule(
+            $user,
+            RuleAction::Mute,
+            $kind,
+            $term,
+            $normalized,
+            new \DateTimeImmutable('2026-11-29 12:00:00'),
+        );
     }
 
     private function savedSearchFor(User $user): SavedSearch
