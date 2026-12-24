@@ -1,5 +1,5 @@
 import { EMPTY } from 'rxjs';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { OverlayContainer } from '@angular/cdk/overlay';
@@ -17,6 +17,11 @@ import { provideEntryActionsContext } from '../../../../testing/entry-actions-te
 import { provideStoryContext } from '../../../../testing/story-context-testing';
 import { provideSocialAccounts } from '../../../../testing/social-accounts-testing';
 import { CommentTotals } from '../../state/comment-totals';
+import { LabelMenu } from '../../labels/label-menu.service';
+import { LabelTally } from '../../labels/labels.models';
+import { LabelsStore } from '../../labels/labels.store';
+import { ReaderApi } from '../../reader-api';
+import { SocialPostApi } from '../../social-post-api';
 
 const entryActions = {
   favorite: jest.fn(),
@@ -27,6 +32,7 @@ const entryActions = {
   toggleRead: jest.fn(),
   open: jest.fn(),
   deletePost: jest.fn(),
+  attachLabel: jest.fn(),
 };
 
 beforeEach(() => {
@@ -241,6 +247,82 @@ it('re-emits favorite for the copy and shows the flag the store then holds', () 
 
   expect(favoriteButton().classList.contains('on')).toBe(true);
   expect(favoriteButton().getAttribute('aria-pressed')).toBe('true');
+});
+
+describe('the label menu over the popover (#3215)', () => {
+  const work: LabelTally = {
+    id: 3,
+    name: 'Work',
+    color: null,
+    icon: null,
+    favoriteCount: 0,
+    keptCount: 0,
+    articleCount: 0,
+  };
+  const overlay = () => TestBed.inject(OverlayContainer).getContainerElement();
+  const popover = () => overlay().querySelector('.dup-popover');
+  const menu = () => overlay().querySelector('app-label-menu-panel');
+  const press = (target: Element) => {
+    target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    (target as HTMLElement).click();
+  };
+  const pressEscape = () =>
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+  function openLabelMenu() {
+    const copy = entry({ id: 2, title: 'Copy' });
+    const fixture = mount(entry({ duplicates: [copy] }), () =>
+      TestBed.configureTestingModule({
+        providers: [
+          LabelMenu,
+          {
+            provide: LabelsStore,
+            useValue: { labels: signal([work]), order: signal(new Map([[work.id, 0]])) },
+          },
+          { provide: ReaderApi, useValue: {} },
+          { provide: SocialPostApi, useValue: {} },
+        ],
+      }),
+    );
+    fixture.autoDetectChanges();
+    press(fixture.nativeElement.querySelector('.also-entry'));
+    press(overlay().querySelector('.dup-popover [aria-label="Labels"]')!);
+    return copy;
+  }
+
+  it('sets a label with one click and keeps the menu and the popover open', () => {
+    const copy = openLabelMenu();
+
+    press(menu()!.querySelector('input[type="checkbox"]')!);
+
+    expect(entryActions.attachLabel).toHaveBeenCalledTimes(1);
+    expect(entryActions.attachLabel).toHaveBeenCalledWith(
+      copy,
+      expect.objectContaining({ id: work.id, name: 'Work' }),
+    );
+    expect(menu()).not.toBeNull();
+    expect(popover()).not.toBeNull();
+  });
+
+  it('closes the menu on the first Escape and the popover on the second', () => {
+    openLabelMenu();
+
+    pressEscape();
+    expect(menu()).toBeNull();
+    expect(popover()).not.toBeNull();
+
+    pressEscape();
+    expect(popover()).toBeNull();
+  });
+
+  it('closes the popover on a click on its backdrop', () => {
+    openLabelMenu();
+    pressEscape();
+
+    press(overlay().querySelector('.cdk-overlay-backdrop')!);
+
+    expect(popover()).toBeNull();
+  });
 });
 
 function openLikePopover() {
