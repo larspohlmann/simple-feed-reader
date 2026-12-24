@@ -107,7 +107,8 @@
             [createNameMax]="labelNameMax"
             [creating]="creatingLabel()"
             [(createError)]="labelNameError"
-            [(value)]="form.labelId"
+            [value]="form.labelId()"
+            (pick)="form.labelId.set($event)"
             (create)="createLabel($event)"
           />
         }

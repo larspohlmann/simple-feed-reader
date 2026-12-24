@@ -21,8 +21,8 @@ const FRUIT: MenuSelectOption<number>[] = [
     createNameLabel="Fruit name"
     [creating]="creating()"
     [(createError)]="createError"
-    [(value)]="value"
-    (pick)="picked.push($event)"
+    [value]="value()"
+    (pick)="value.set($event)"
     (create)="created.push($event)"
   />`,
 })
@@ -33,7 +33,6 @@ class HostComponent {
   readonly creating = signal(false);
   readonly createError = signal<string | null>(null);
   readonly created: string[] = [];
-  readonly picked: number[] = [];
 }
 
 describe('MenuSelectComponent', () => {
@@ -154,7 +153,6 @@ describe('MenuSelectComponent', () => {
       click(options()[1]);
 
       expect(host().value()).toBe(2);
-      expect(host().picked).toEqual([2]);
       expect(listbox()).toBeNull();
       expect(document.activeElement).toBe(trigger());
     });

@@ -1711,8 +1711,8 @@ the item that creates one stays in view below them.
 | Input | Type | Default |
 |---|---|---|
 | `options` | `readonly MenuSelectOption<T>[]` (required) | — `{ value, label, symbol?, labelGlyph? }`; `label` already translated, `symbol` an icon name, `labelGlyph` a label's `{ icon, color }` |
-| `value` | `T \| null` (two-way) | `null` — a value that is no option shows the placeholder |
-| `(pick)` | `T` | — what the reader picked, never null; for a field that always has a value |
+| `value` | `T \| null` | `null` — a value that is no option shows the placeholder |
+| `(pick)` | `T` | — what the reader picked; the owner sets `value` to it |
 | `ariaLabel` | `string` (required) | — already translated; the field's name |
 | `placeholder` | `string` | `''` |
 | `createLabel` | `string \| null` | `null` — the last item's text; without it there is no such item |
@@ -1728,7 +1728,8 @@ the item that creates one stays in view below them.
   createNameLabel="Label name"
   [creating]="creating()"
   [(createError)]="createError"
-  [(value)]="labelId"
+  [value]="labelId()"
+  (pick)="labelId.set($event)"
   (create)="createLabel($event)"
 />
 ```
