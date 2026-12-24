@@ -19,4 +19,13 @@ final class EntryAliasesTest extends TestCase
         self::assertSame('s2.id', $collapse->subscriptionKey());
         self::assertSame('nf2.network', $collapse->networkKey());
     }
+
+    public function testAPrefixKeepsEveryAliasApart(): void
+    {
+        self::assertEquals(
+            new EntryAliases('allE', 'allEs', 'allEsh', 'allS', 'allNf'),
+            EntryAliases::primary()->withPrefix('all'),
+        );
+        self::assertEquals(EntryAliases::primary(), EntryAliases::primary()->withPrefix(''));
+    }
 }

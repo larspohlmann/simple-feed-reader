@@ -14,7 +14,7 @@ trait PersistsEntryCopies
     /** @return array{Entry, Entry} two items with one cross-post hash, each in a feed of the user */
     private function persistCrossPosts(User $user): array
     {
-        $posts = $this->persistInTwoFeeds($user, null);
+        $posts = $this->persistInTwoFeeds($user, 'cross-post', null);
         foreach ($posts as $position => $post) {
             LikedPostFixtures::linkNewItem(
                 $this->entityManager,
@@ -31,7 +31,7 @@ trait PersistsEntryCopies
     /** @return array{Entry, Entry} one post in two feeds of the user, linked to one item */
     private function persistItemCopies(User $user): array
     {
-        $copies = $this->persistInTwoFeeds($user, null);
+        $copies = $this->persistInTwoFeeds($user, 'item', null);
         $item = LikedPostFixtures::linkNewItem(
             $this->entityManager,
             $copies[0],
@@ -47,15 +47,15 @@ trait PersistsEntryCopies
     /** @return array{Entry, Entry} one address in two feeds of the user, without an item */
     private function persistAddressCopies(User $user): array
     {
-        return $this->persistInTwoFeeds($user, 'https://article.example/1');
+        return $this->persistInTwoFeeds($user, 'address', 'https://article.example/1');
     }
 
     /** @return array{Entry, Entry} */
-    private function persistInTwoFeeds(User $user, ?string $url): array
+    private function persistInTwoFeeds(User $user, string $feedName, ?string $url): array
     {
         return [
-            $this->persistInNewFeed($user, 'https://copies.example/a.xml', $url),
-            $this->persistInNewFeed($user, 'https://copies.example/b.xml', $url),
+            $this->persistInNewFeed($user, \sprintf('https://copies.example/%s-a.xml', $feedName), $url),
+            $this->persistInNewFeed($user, \sprintf('https://copies.example/%s-b.xml', $feedName), $url),
         ];
     }
 
@@ -66,6 +66,7 @@ trait PersistsEntryCopies
         $published = new \DateTimeImmutable('2026-12-20 10:00:00');
         $urlHash = null === $url ? null : hash('sha256', $url);
         $entry = new Entry($feed, 'guid', $url, 'Copy', $published, $published, $urlHash);
+        $entry->setPublishedAt($published);
         $this->entityManager->persist($entry);
         $this->entityManager->flush();
 

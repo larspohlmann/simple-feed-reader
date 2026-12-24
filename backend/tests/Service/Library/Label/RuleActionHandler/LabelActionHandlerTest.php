@@ -9,6 +9,7 @@ use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\User;
+use App\Enum\CanonicalItemKind;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Label\EntryLabeling;
@@ -19,12 +20,14 @@ use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ChangesRulesMeanwhile;
+use App\Tests\Support\LikedPostFixtures;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class LabelActionHandlerTest extends DbTestCase
 {
@@ -95,6 +98,7 @@ final class LabelActionHandlerTest extends DbTestCase
 
     public function testTwoRulesWithDifferentLabelsBothCount(): void
     {
+        $this->subscribe($this->alice, $this->feed);
         $later = $this->labelNamed($this->alice, 'Later');
         $setsWork = $this->persistLabelingRule($this->work);
         $setsLater = $this->persistLabelingRule($later);
@@ -115,13 +119,90 @@ final class LabelActionHandlerTest extends DbTestCase
     public function testCountByRuleLeavesOutHandLabelsAndOtherUsers(): void
     {
         $bob = $this->user('bob@example.com');
+        $this->subscribe($this->alice, $this->feed);
+        $this->subscribe($bob, $this->feed);
+        $rule = $this->persistLabelingRule($this->work);
         $this->attachLabel($this->work, $this->persistEntry($this->feed, 'By hand'));
-        $this->handler->apply([
-            self::match($this->persistLabelingRule($this->work), $this->persistEntry($this->feed, 'By rule')),
-        ]);
+        $byRule = $this->persistEntry($this->feed, 'By rule');
+        $this->handler->apply([self::match($rule, $byRule)]);
+        $this->attachLabel($this->labelNamed($bob, 'Work'), $byRule);
 
-        self::assertCount(1, $this->handler->countByRule($this->alice->requireId()));
+        self::assertSame([$rule->requireId() => 1], $this->handler->countByRule($this->alice->requireId()));
         self::assertSame([], $this->handler->countByRule($bob->requireId()));
+    }
+
+    /** @param \Closure(self): array{Entry, Entry} $persistCopies */
+    #[DataProvider('waysToBeACopy')]
+    public function testCountByRuleCountsAnArticleInTwoFeedsOnce(\Closure $persistCopies): void
+    {
+        [$entry, $copy] = $persistCopies($this);
+        $rule = $this->persistLabelingRule($this->work);
+        $this->handler->apply(self::matchAll($rule, [$entry, $copy]));
+
+        self::assertSame([$rule->requireId() => 1], $this->handler->countByRule($this->alice->requireId()));
+    }
+
+    #[TestWith([0, 1])]
+    #[TestWith([1, 0])]
+    public function testCountByRuleCountsAnArticleWhoseOtherCopyIsLabelledByHand(int $byHand, int $byRule): void
+    {
+        $copies = $this->persistItemCopies($this->alice);
+        $rule = $this->persistLabelingRule($this->work);
+        $this->attachLabel($this->work, $copies[$byHand]);
+        $this->attachLabelByRule($this->work, $copies[$byRule], $rule);
+
+        self::assertSame([$rule->requireId() => 1], $this->handler->countByRule($this->alice->requireId()));
+    }
+
+    public function testCountByRuleCountsAnArticleForEachRuleThatLabelledACopy(): void
+    {
+        [$entry, $copy] = $this->persistItemCopies($this->alice);
+        $first = $this->persistLabelingRule($this->work, 'tablet');
+        $second = $this->persistLabelingRule($this->work, 'phone');
+        $this->attachLabelByRule($this->work, $entry, $first);
+        $this->attachLabelByRule($this->work, $copy, $second);
+
+        self::assertEquals(
+            [$first->requireId() => 1, $second->requireId() => 1],
+            $this->handler->countByRule($this->alice->requireId()),
+        );
+    }
+
+    public function testCountByRuleLeavesOutWhatTheFolderDoesNotList(): void
+    {
+        $this->subscribe($this->alice, $this->feed);
+        $rule = $this->persistLabelingRule($this->work);
+        $muted = $this->persistEntry($this->feed, 'Muted');
+        $followUp = $this->persistEntry($this->feed, 'Follow-up');
+        $followUp->setParent($this->persistEntry($this->feed, 'Root'));
+        $unfollowed = $this->persistEntry($this->persistFeed('https://example.com/unfollowed.xml'), 'Unfollowed');
+        $this->muteEntry($this->alice, $muted, $this->persistRule($this->alice, RuleConditionKind::Words, 'muted'));
+        foreach ([$muted, $followUp, $unfollowed] as $entry) {
+            $this->attachLabelByRule($this->work, $entry, $rule);
+        }
+
+        self::assertSame([], $this->handler->countByRule($this->alice->requireId()));
+    }
+
+    /** The lists fold the last copy under the middle one, though the rule labelled only the first and the last. */
+    public function testCountByRuleNeverExceedsTheFolder(): void
+    {
+        $url = 'https://article.example/chain';
+        $first = $this->persistInNewFeed($this->alice, 'https://copies.example/chain-a.xml', $url);
+        $middle = $this->persistInNewFeed($this->alice, 'https://copies.example/chain-b.xml', $url);
+        $last = $this->persistInNewFeed($this->alice, 'https://copies.example/chain-c.xml', null);
+        $last->linkTo(LikedPostFixtures::linkNewItem(
+            $this->entityManager,
+            $middle,
+            CanonicalItemKind::Mastodon,
+            'mastodon:labelled-chain',
+        ));
+        $rule = $this->persistLabelingRule($this->work);
+        $this->attachLabelByRule($this->work, $first, $rule);
+        $this->attachLabel($this->work, $middle);
+        $this->attachLabelByRule($this->work, $last, $rule);
+
+        self::assertSame([$rule->requireId() => 1], $this->handler->countByRule($this->alice->requireId()));
     }
 
     /** @param \Closure(self): array{Entry, Entry} $persistCopies */

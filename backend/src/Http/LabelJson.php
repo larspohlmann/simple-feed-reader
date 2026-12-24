@@ -27,7 +27,7 @@ final class LabelJson
      * @return array{
      *   labels: list<array{
      *     id: int, name: string, color: ?string, icon: ?string,
-     *     favoriteCount: int, keptCount: int, articleCount: int
+     *     favoriteCount: int, keptCount: int, articleCount: int, ruleCount: int
      *   }>,
      *   unlabeled: array{favoriteCount: int, keptCount: int},
      *   labeledCount: int
@@ -45,6 +45,7 @@ final class LabelJson
                     'favoriteCount' => $tally->favoriteCount,
                     'keptCount' => $tally->keptCount,
                     'articleCount' => $tally->articleCount,
+                    'ruleCount' => $tally->ruleCount,
                 ],
                 $tallies->labels,
             ),

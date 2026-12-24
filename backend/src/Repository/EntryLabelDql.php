@@ -76,6 +76,38 @@ final class EntryLabelDql
         );
     }
 
+    /**
+     * The entry carries the label of the EntryLabel row $rowAlias, and for 'rule' that row's rule set it. No EXISTS:
+     * MySQL would start each cross-post lookup from every entry with the label (700 ms instead of 50).
+     *
+     * @param 'label'|'rule' $sharedField
+     */
+    public static function buildSharedCondition(EntryAliases $aliases, string $sharedField, string $rowAlias): string
+    {
+        $sharing = 'sharing' . ucfirst($aliases->entry);
+
+        return \sprintf(
+            '(SELECT IDENTITY(%2$s.%4$s) FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.label = %5$s.label)'
+            . ' = IDENTITY(%5$s.%4$s)',
+            EntryLabel::class,
+            $sharing,
+            $aliases->entry,
+            $sharedField,
+            $rowAlias,
+        );
+    }
+
+    /** Of the EntryLabel rows a reader has on one entry, true for one: a sum over them counts the entry once. */
+    public static function buildFirstRowCondition(string $rowAlias): string
+    {
+        return \sprintf(
+            'NOT EXISTS (SELECT 1 FROM %1$s lowerRow JOIN lowerRow.label lowerLabel WHERE lowerRow.entry = %2$s.entry'
+            . ' AND lowerLabel.user = :user AND lowerLabel.id < IDENTITY(%2$s.label))',
+            EntryLabel::class,
+            $rowAlias,
+        );
+    }
+
     /** When the scoped label was added to the entry; $aliasPrefix as in buildLatestInstant(). */
     public static function buildScopedInstant(EntryAliases $aliases, string $aliasPrefix = ''): string
     {
