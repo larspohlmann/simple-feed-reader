@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
+use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -11,8 +12,6 @@ use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Repository\RuleRepository;
-use App\Service\Library\Rule\Model\RuleConditionModel;
-use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
@@ -87,35 +86,30 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertSame(1, $this->rules()->countForUser($this->user->requireId()));
     }
 
-    public function testExistsForUserComparesTheNormalizedTermExactly(): void
+    public function testExistsLikeComparesUserKindAndNormalizedTermExactly(): void
     {
         $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
-        $userId = $this->user->requireId();
-        $otherId = $this->other->requireId();
-        $words = self::toMute(RuleConditionKind::Words);
-        $account = self::toMute(RuleConditionKind::Account);
 
-        self::assertTrue($this->rules()->existsForUser($userId, $words, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($userId, $words, 'bayérn'));
-        self::assertFalse($this->rules()->existsForUser($userId, $account, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($otherId, $words, 'bayern'));
+        self::assertTrue($this->rules()->existsLike(self::draft($this->user, 'bayern')));
+        self::assertFalse($this->rules()->existsLike(self::draft($this->user, 'bayérn')));
+        self::assertFalse($this->rules()->existsLike(
+            self::draft($this->user, 'bayern', kind: RuleConditionKind::Account),
+        ));
+        self::assertFalse($this->rules()->existsLike(self::draft($this->other, 'bayern')));
     }
 
-    public function testExistsForUserTellsLabelsApartAndLeavesOutTheExcludedRule(): void
+    public function testExistsLikeTellsLabelsApartAndLeavesOutTheExcludedRule(): void
     {
         $label = $this->labelNamed($this->user, 'Work');
-        $other = $this->labelNamed($this->user, 'Other');
         $rule = $this->persistLabelingRule($label, 'bayern');
-        $userId = $this->user->requireId();
-        $condition = new RuleConditionModel(RuleConditionKind::Words, 'Bayern');
-        $setsLabel = new RuleDefinitionModel($condition, RuleAction::Label, $label->requireId());
-        $setsOther = new RuleDefinitionModel($condition, RuleAction::Label, $other->requireId());
+        $setsLabel = self::draft($this->user, 'bayern', $label);
+        $setsOther = self::draft($this->user, 'bayern', $this->labelNamed($this->user, 'Other'));
 
-        self::assertTrue($this->rules()->existsForUser($userId, $setsLabel, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($userId, $setsOther, 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($userId, self::toMute($condition->kind), 'bayern'));
-        self::assertFalse($this->rules()->existsForUser($userId, $setsLabel, 'bayern', $rule->requireId()));
-        self::assertTrue($this->rules()->existsForUser($userId, $setsLabel, 'bayern', $rule->requireId() + 1));
+        self::assertTrue($this->rules()->existsLike($setsLabel));
+        self::assertFalse($this->rules()->existsLike($setsOther));
+        self::assertFalse($this->rules()->existsLike(self::draft($this->user, 'bayern')));
+        self::assertFalse($this->rules()->existsLike($setsLabel, $rule->requireId()));
+        self::assertTrue($this->rules()->existsLike($setsLabel, $rule->requireId() + 1));
     }
 
     public function testAModelNamesTheLabelItsRuleSets(): void
@@ -274,9 +268,22 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertSame([], $this->rules()->findChosenFeedIds([]));
     }
 
-    private static function toMute(RuleConditionKind $kind): RuleDefinitionModel
-    {
-        return new RuleDefinitionModel(new RuleConditionModel($kind, 'Bayern'), RuleAction::Mute);
+    /** Mutes without a label. */
+    private static function draft(
+        User $user,
+        string $normalizedTerm,
+        ?Label $label = null,
+        RuleConditionKind $kind = RuleConditionKind::Words,
+    ): Rule {
+        return new Rule(
+            $user,
+            null === $label ? RuleAction::Mute : RuleAction::Label,
+            $kind,
+            'Bayern',
+            $normalizedTerm,
+            new \DateTimeImmutable('2026-11-29 10:00:00'),
+            $label,
+        );
     }
 
     private function persistSubscription(string $url): Subscription

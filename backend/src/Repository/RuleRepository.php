@@ -9,7 +9,6 @@ use App\Entity\Subscription;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\Exception\RecordNotFoundException;
-use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query;
@@ -147,12 +146,9 @@ final class RuleRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
     }
 
-    public function existsForUser(
-        int $userId,
-        RuleDefinitionModel $definition,
-        string $normalizedTerm,
-        ?int $excludedRuleId = null,
-    ): bool {
+    /** Whether the user has a rule with the draft's action, label, kind and term; its feeds do not count. */
+    public function existsLike(Rule $draft, ?int $excludedRuleId = null): bool
+    {
         $query = $this->createQueryBuilder('rule')
             ->select('rule.id')
             ->where('IDENTITY(rule.user) = :user')
@@ -160,11 +156,11 @@ final class RuleRepository extends ServiceEntityRepository
             ->andWhere('rule.actionTargetId = :target')
             ->andWhere('rule.kind = :kind')
             ->andWhere('rule.normalizedTerm = :normalizedTerm')
-            ->setParameter('user', $userId)
-            ->setParameter('action', $definition->action)
-            ->setParameter('target', $definition->labelId ?? 0)
-            ->setParameter('kind', $definition->condition->kind)
-            ->setParameter('normalizedTerm', $normalizedTerm)
+            ->setParameter('user', $draft->getUser()->requireId())
+            ->setParameter('action', $draft->getAction())
+            ->setParameter('target', $draft->getActionTargetId())
+            ->setParameter('kind', $draft->getKind())
+            ->setParameter('normalizedTerm', $draft->getNormalizedTerm())
             ->setMaxResults(1);
         if (null !== $excludedRuleId) {
             $query->andWhere('rule.id != :excluded')->setParameter('excluded', $excludedRuleId);

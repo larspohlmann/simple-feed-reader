@@ -65,7 +65,7 @@ final readonly class RuleEditor
             );
         }
         $rule = $this->ruleFactory->create($user, $definition);
-        if ($this->rules->existsForUser($userId, $definition, $rule->getNormalizedTerm())) {
+        if ($this->rules->existsLike($rule)) {
             throw new RuleTakenException(self::TAKEN);
         }
         self::applyFeeds($rule, $feeds, $this->requireSubscriptions($userId, $feeds));
@@ -196,10 +196,8 @@ final readonly class RuleEditor
         RuleFeedsModel $feeds,
         array $subscriptions,
     ): WithdrawnResultsModel {
-        $user = $rule->getUser();
-        $draft = $this->ruleFactory->create($user, $definition);
-        $normalizedTerm = $draft->getNormalizedTerm();
-        if ($this->rules->existsForUser($user->requireId(), $definition, $normalizedTerm, $rule->requireId())) {
+        $draft = $this->ruleFactory->create($rule->getUser(), $definition);
+        if ($this->rules->existsLike($draft, $rule->requireId())) {
             throw new RuleTakenException(self::TAKEN);
         }
         $withdrawn = $this->entityManager->wrapInTransaction(

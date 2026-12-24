@@ -116,6 +116,11 @@ final class Rule
         return $this->label;
     }
 
+    public function getActionTargetId(): int
+    {
+        return $this->actionTargetId;
+    }
+
     public function getKind(): RuleConditionKind
     {
         return $this->kind;
