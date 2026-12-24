@@ -59,14 +59,22 @@ final readonly class DuplicateCollapseDql
             )),
             self::hideWhenEarlierExists(
                 $item . '.crossPostHash',
-                $this->buildEarlierCrossPostDql($item, $scope->crossPosts, $aliasPrefix),
+                $this->buildEarlierCrossPostDql(
+                    $item,
+                    EntryAliases::crossPostCollapse()->withPrefix($aliasPrefix),
+                    $scope->crossPosts,
+                ),
             ),
         ];
         if ($scope->foldsArticles) {
             $feed = self::resolveJoinAlias($qb, 'e.feed', 'collapseFeed');
             $conditions[] = self::hideWhenEarlierExists(
                 'e.location.articleHash',
-                $this->buildOutletArticleDql($feed, $scope->copies, $aliasPrefix),
+                $this->buildOutletArticleDql(
+                    $feed,
+                    EntryAliases::articleCollapse()->withPrefix($aliasPrefix),
+                    $scope->copies,
+                ),
             );
         }
 
@@ -109,11 +117,10 @@ final readonly class DuplicateCollapseDql
     /**
      * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
      */
-    private function buildEarlierCrossPostDql(string $item, \Closure $applyScope, string $aliasPrefix): string
+    private function buildEarlierCrossPostDql(string $item, EntryAliases $aliases, \Closure $applyScope): string
     {
-        $aliases = EntryAliases::crossPostCollapse()->withPrefix($aliasPrefix);
         $earlier = $aliases->entry;
-        $crossPostItem = EntryAliases::buildPrefixed($aliasPrefix, 'crossPostItem');
+        $crossPostItem = 'crossPostItem' . ucfirst($earlier);
         $inner = $this->buildSubscribedEntryQuery($aliases)
             ->join(\sprintf('%s.canonicalItem', $earlier), $crossPostItem)
             ->andWhere(\sprintf('%s.crossPostHash = %s.crossPostHash', $crossPostItem, $item))
@@ -132,11 +139,10 @@ final readonly class DuplicateCollapseDql
     /**
      * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
      */
-    private function buildOutletArticleDql(string $outerFeed, \Closure $applyScope, string $aliasPrefix): string
+    private function buildOutletArticleDql(string $outerFeed, EntryAliases $aliases, \Closure $applyScope): string
     {
-        $aliases = EntryAliases::articleCollapse()->withPrefix($aliasPrefix);
         $outlet = $aliases->entry;
-        $articleFeed = EntryAliases::buildPrefixed($aliasPrefix, 'articleFeed');
+        $articleFeed = 'articleFeed' . ucfirst($outlet);
         $inner = $this->buildSubscribedEntryQuery($aliases)
             ->join(\sprintf('%s.feed', $outlet), $articleFeed)
             ->andWhere(\sprintf('%s.location.articleHash = e.location.articleHash', $outlet))
