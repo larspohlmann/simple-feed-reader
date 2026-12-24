@@ -83,6 +83,13 @@ describe('the unread count beside the glyph (#3104)', () => {
     expect(number?.getAttribute('title')).toBe('3 unread');
   });
 
+  it("leaves the story's total to the date line (#3214)", () => {
+    const element = mountStory(aStory({ memberCount: 24 }), 'trending', { unreadCount: 3 });
+
+    expect(element.querySelector('app-story-dates .total')?.textContent?.trim()).toBe('24 posts');
+    expect(unreadNumber(element)?.textContent?.trim()).toBe('3');
+  });
+
   it('shows no count once nothing is unread', () => {
     expect(unreadNumber(mountStory(aStory()))).toBeNull();
   });

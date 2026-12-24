@@ -7,15 +7,17 @@ const now = new Date('2026-11-21T12:00:00Z');
 const twoDaysAgo = '2026-11-19T12:00:00+00:00';
 const threeHoursAgo = '2026-11-21T09:00:00+00:00';
 
-function mount(createdAt: string, lastAddedAt: string): HTMLElement {
+function mount(createdAt: string, lastAddedAt: string, memberCount?: number): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StoryDatesComponent, provideTranslocoTesting()],
   });
   const fixture = TestBed.createComponent(StoryDatesComponent);
-  fixture.componentRef.setInput('story', { createdAt, lastAddedAt });
+  fixture.componentRef.setInput('story', { createdAt, lastAddedAt, memberCount });
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
+
+const textOf = (element: HTMLElement) => element.textContent!.replace(/\s+/g, ' ').trim();
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -41,5 +43,22 @@ it('shows only created when the story never grew', () => {
 
   expect(element.textContent).toContain('created');
   expect(element.textContent).not.toContain('last article');
+  expect(element.querySelector('.separator')).toBeNull();
+});
+
+it('starts with the number of posts in the story', () => {
+  expect(textOf(mount(twoDaysAgo, threeHoursAgo, 24))).toMatch(
+    /^24 posts · created .+ ago · last article .+ ago$/,
+  );
+});
+
+it('counts a single post in the singular', () => {
+  expect(textOf(mount(twoDaysAgo, twoDaysAgo, 1))).toMatch(/^1 post · created .+ ago$/);
+});
+
+it.each([undefined, 0])('names no total for %s', (memberCount) => {
+  const element = mount(twoDaysAgo, twoDaysAgo, memberCount);
+
+  expect(element.querySelector('.total')).toBeNull();
   expect(element.querySelector('.separator')).toBeNull();
 });
