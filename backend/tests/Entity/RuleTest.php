@@ -75,7 +75,8 @@ final class RuleTest extends TestCase
     {
         $rule = $this->buildRule();
         $rule->restrictToSubscriptions([$this->buildSubscription('https://a.example.com/feed')]);
-        $rule->startBackfillUpTo(9);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(9);
         $label = new Label($rule->getUser(), 'Later');
         new \ReflectionProperty($label, 'id')->setValue($label, 7);
 
@@ -97,6 +98,23 @@ final class RuleTest extends TestCase
         self::assertSame('2026-11-29 12:00:00', $rule->getCreatedAt()->format('Y-m-d H:i:s'));
         self::assertCount(1, $rule->getSubscriptions());
         self::assertSame(9, $rule->getBackfillCeilingEntryId());
+    }
+
+    public function testAPassStaysOpenUntilItsCeilingIsFixed(): void
+    {
+        $rule = $this->buildRule();
+        $rule->advanceMatchedUpTo(4);
+
+        $rule->startBackfill();
+
+        self::assertTrue($rule->hasOpenBackfillCeiling());
+        self::assertTrue($rule->isBackfilling());
+        self::assertSame(0, $rule->getMatchedUpToEntryId());
+
+        $rule->fixBackfillCeiling(0);
+
+        self::assertFalse($rule->hasOpenBackfillCeiling());
+        self::assertFalse($rule->isBackfilling());
     }
 
     private function buildRule(): Rule

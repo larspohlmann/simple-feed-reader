@@ -33,6 +33,7 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SimulatedFailure;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Events;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Lock\LockFactory;
 
@@ -228,7 +229,8 @@ final class RuleBackfillTest extends DbTestCase
         $alice = $this->subscribedUser('alice@example.com', $feed);
         $this->persistEntry($feed, '(g+) x');
         $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
-        $rule->startBackfillUpTo(5000);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(5000);
         $this->entityManager->flush();
 
         $stopped = $this->backfill->sweep($this->deadlineIn(-1));
@@ -387,7 +389,8 @@ final class RuleBackfillTest extends DbTestCase
         $alice = $this->subscribedUser('alice@example.com', $feed);
         $below = $this->persistEntry($feed, '(g+) old');
         $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
-        $rule->startBackfillUpTo($below->requireId());
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling($below->requireId());
         $this->entityManager->flush();
         $this->persistEntry($feed, '(g+) newer');
 
@@ -396,13 +399,152 @@ final class RuleBackfillTest extends DbTestCase
         self::assertSame([$below->requireId()], $this->findMutedEntryIds());
     }
 
+    /** @param \Closure(self, User, Subscription, Subscription): Rule $write mutes '(g+)' in the second feed from now */
+    #[DataProvider('writesThatStartAPass')]
+    public function testAPostStoredBetweenTheWriteAndTheFirstSliceIsMatchedOnce(\Closure $write): void
+    {
+        $feed = $this->persistFeed('https://example.com/second.xml');
+        $alice = $this->user('alice@example.com');
+        $first = $this->subscribe($alice, $this->persistFeed());
+        $rule = $write($this, $alice, $first, $this->subscribe($alice, $feed));
+        $unmatched = $this->persistEntry($feed, '(g+) its arrival read the rules before the write');
+        $matched = $this->persistEntry($feed, '(g+) its arrival read the new rule');
+        $this->matcher->matchArrived([$matched]);
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$unmatched->requireId(), $matched->requireId()], $this->findMutedEntryIds());
+        self::assertFalse($this->reloadRule($rule)->isBackfilling());
+    }
+
+    /** @return iterable<string, array{\Closure(self, User, Subscription, Subscription): Rule}> */
+    public static function writesThatStartAPass(): iterable
+    {
+        $toMute = static fn (string $term): RuleDefinitionModel
+            => new RuleDefinitionModel(new RuleConditionModel(RuleConditionKind::Words, $term), RuleAction::Mute);
+        yield 'a new rule' => [
+            static fn (self $test, User $user): Rule
+                => $test->editor()->add($user, $toMute('(g+)'), new RuleFeedsModel(true, [])),
+        ];
+        yield 'a changed definition' => [
+            static function (self $test, User $user) use ($toMute): Rule {
+                $rule = $test->persistRule($user, RuleConditionKind::Words, 'tablet');
+                $test->editor()->change($rule, $toMute('(g+)'), new RuleFeedsModel(true, []));
+
+                return $rule;
+            },
+        ];
+        yield 'an added feed' => [
+            static function (self $test, User $user, Subscription $first, Subscription $second) use ($toMute): Rule {
+                $rule = $test->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $first->getFeed());
+                $chosenIds = [$first->requireId(), $second->requireId()];
+                $test->editor()->change($rule, $toMute('(g+)'), new RuleFeedsModel(false, $chosenIds));
+
+                return $rule;
+            },
+        ];
+    }
+
+    public function testASliceThatBreaksOffGoesOnBelowTheSameCeiling(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $below = $this->persistEntry($feed, '(g+) old');
+        $rule = $this->startOpenBackfill(
+            $this->persistRestrictedRule($alice, RuleConditionKind::Words, '(g+)', $feed),
+        );
+        $this->breakOffTheSweepBefore('INTO muted_entry');
+        $stopped = $this->reloadRule($rule);
+        self::assertSame(0, $stopped->getMatchedUpToEntryId());
+        self::assertSame($below->requireId(), $stopped->getBackfillCeilingEntryId());
+        $this->persistEntry($this->findManaged($feed), '(g+) newer');
+        $recorder = $this->queryRecorder();
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([], $recorder->queriesMatching('MAX('));
+        self::assertSame([$below->requireId()], $this->findMutedEntryIds());
+    }
+
+    public function testAPassBrokenOffBeforeItsCeilingWasReadStartsOver(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $post = $this->persistEntry($feed, '(g+) x');
+        $rule = $this->startOpenBackfill($this->persistRule($alice, RuleConditionKind::Words, '(g+)'));
+
+        $this->breakOffTheSweepBefore('MAX(');
+        self::assertTrue($this->reloadRule($rule)->hasOpenBackfillCeiling());
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$post->requireId()], $this->findMutedEntryIds());
+    }
+
+    public function testAChangeDuringAPassStartsOverBelowANewCeiling(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE + 1, $feed);
+        $rule = $this->startOpenBackfill(
+            $this->persistRestrictedRule($alice, RuleConditionKind::Words, '(g+)', $feed),
+        );
+        $this->backfill->sweep($this->deadlineIn(-1));
+        $stopped = $this->reloadRule($rule);
+        self::assertTrue($stopped->isBackfilling());
+        self::assertFalse($stopped->hasOpenBackfillCeiling());
+        $newest = $this->persistEntry($this->findManaged($feed), 'phone');
+
+        $this->editor()->change(
+            $stopped,
+            new RuleDefinitionModel(new RuleConditionModel(RuleConditionKind::Words, 'phone'), RuleAction::Mute),
+            new RuleFeedsModel(true, []),
+        );
+        $restarted = $this->reloadRule($rule);
+        self::assertSame(0, $restarted->getMatchedUpToEntryId());
+        self::assertTrue($restarted->hasOpenBackfillCeiling());
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$newest->requireId()], $this->findMutedEntryIds());
+        self::assertSame($newest->requireId(), $this->reloadRule($rule)->getBackfillCeilingEntryId());
+    }
+
+    public function testAPassWithoutAnyPostEndsWithTheNextSweep(): void
+    {
+        $rule = $this->startOpenBackfill(
+            $this->persistRule($this->user('alice@example.com'), RuleConditionKind::Words, '(g+)'),
+        );
+        self::assertTrue($rule->isBackfilling());
+
+        $report = $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertTrue($report->caughtUp);
+        self::assertFalse($this->reloadRule($rule)->isBackfilling());
+    }
+
+    public function testMatchingNowReadsTheCeilingItself(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $rule = $this->startOpenBackfill(
+            $this->persistRestrictedRule($alice, RuleConditionKind::Words, '(g+)', $feed),
+        );
+        $post = $this->persistEntry($feed, '(g+) x');
+
+        $this->backfill->matchChosenFeedsNow($rule);
+
+        self::assertFalse($rule->isBackfilling());
+        self::assertSame($post->requireId(), $rule->getBackfillCeilingEntryId());
+        self::assertSame([$post->requireId()], $this->findMutedEntryIds());
+    }
+
     public function testARuleDeletedBetweenSweepsEndsItsBackfill(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
         $this->persistEntry($feed, '(g+) x');
         $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
-        $rule->startBackfillUpTo(5000);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(5000);
         $this->entityManager->flush();
         $this->backfill->sweep($this->deadlineIn(-1));
         $this->entityManager->remove($this->reloadRule($rule));
@@ -624,7 +766,8 @@ final class RuleBackfillTest extends DbTestCase
         $ofOtherRule = $this->persistEntry($feed, 'tablet');
         $changing = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
         $mark = $ofChangingRule->requireId() - 1;
-        $changing->startBackfillUpTo($mark + 3 * RuleBackfill::ID_SPAN);
+        $changing->startBackfill();
+        $changing->fixBackfillCeiling($mark + 3 * RuleBackfill::ID_SPAN);
         $changing->advanceMatchedUpTo($mark);
         $other = $this->startBackfill($alice, RuleConditionKind::Words, 'tablet');
         $announcement = $this->locks()->createLock(RuleLock::buildAnnouncementName($changing->requireId()));
@@ -786,7 +929,8 @@ final class RuleBackfillTest extends DbTestCase
         $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE, $feed);
         $late = $this->persistEntry($feed, 'Phone');
         $rule = $this->persistLabelingRule($label, '(g+)');
-        $rule->startBackfillUpTo($late->requireId());
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling($late->requireId());
         $rule->advanceMatchedUpTo($early->requireId() - 1);
         $this->entityManager->flush();
         $this->backfill->sweep($this->deadlineIn(-1));
@@ -820,7 +964,8 @@ final class RuleBackfillTest extends DbTestCase
         $label = $this->labelNamed($alice, 'Work');
         $newest = $this->persistEntry($feed, 'tablet');
         $rule = $this->persistLabelingRule($label, 'tablet');
-        $rule->startBackfillUpTo($newest->requireId());
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling($newest->requireId());
         $this->entityManager->flush();
         $this->queryRecorder()->interruptBefore(
             'INTO entry_label (',
@@ -857,6 +1002,20 @@ final class RuleBackfillTest extends DbTestCase
             }
         };
         $this->entityManager->getEventManager()->addEventListener(Events::postFlush, $listener);
+    }
+
+    private function breakOffTheSweepBefore(string $statement): void
+    {
+        $this->queryRecorder()->interruptBefore(
+            $statement,
+            static fn () => throw new SimulatedFailure('The sweep breaks off.'),
+        );
+
+        try {
+            $this->backfill->sweep($this->deadlineIn(60));
+            self::fail('The sweep did not break off.');
+        } catch (SimulatedFailure) {
+        }
     }
 
     private function sweepWithFailingInsert(): void
@@ -955,9 +1114,18 @@ final class RuleBackfillTest extends DbTestCase
         return $this->startBackfillOf($this->persistRule($user, $kind, $rule));
     }
 
+    private function startOpenBackfill(Rule $rule): Rule
+    {
+        $rule->startBackfill();
+        $this->entityManager->flush();
+
+        return $rule;
+    }
+
     private function startBackfillOf(Rule $rule): Rule
     {
-        $rule->startBackfillUpTo((new RuleCandidateRepository($this->entityManager))->findNewestEntryId());
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling((new RuleCandidateRepository($this->entityManager))->findNewestEntryId());
         $this->entityManager->flush();
 
         return $rule;
@@ -975,6 +1143,14 @@ final class RuleBackfillTest extends DbTestCase
         self::assertInstanceOf(Rule::class, $reloaded);
 
         return $reloaded;
+    }
+
+    private function findManaged(Feed $feed): Feed
+    {
+        $managed = $this->entityManager->find(Feed::class, $feed->requireId());
+        self::assertInstanceOf(Feed::class, $managed);
+
+        return $managed;
     }
 
     private function subscribedUser(string $email, Feed $feed): User

@@ -13,7 +13,6 @@ use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\LabelRepository;
-use App\Repository\RuleCandidateRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
@@ -212,37 +211,31 @@ final class RestoreLoadPassTest extends DbTestCase
         );
     }
 
-    public function testAPostStoredWithTheRulesIsStillLeftToTheBackfill(): void
+    public function testNoRestoredRuleIsStoredWithoutItsPass(): void
     {
-        $user = $this->user('late-post@example.com');
-        $feed = $this->persistFeed();
-        $earlierPost = $this->persistEntry($feed, 'Stored before the restore');
+        $user = $this->user('restored-rules@example.com');
         $rules = [];
-        $latePost = null;
-        $ceilingAtFirst = null;
+        $openAtFlushes = [];
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$rules): void {
             if ($entity instanceof Rule) {
                 $rules[] = $entity;
             }
         });
-        $entityManager->method('flush')->willReturnCallback(
-            function () use (&$rules, &$latePost, &$ceilingAtFirst, $feed): void {
-                if ([] !== $rules) {
-                    $ceilingAtFirst ??= $rules[0]->getBackfillCeilingEntryId();
-                    $latePost ??= $this->persistEntry($feed, 'Stored by a refresh');
-                }
-            },
-        );
+        $entityManager->method('flush')->willReturnCallback(static function () use (&$rules, &$openAtFlushes): void {
+            foreach ($rules as $rule) {
+                $openAtFlushes[] = $rule->hasOpenBackfillCeiling();
+            }
+        });
 
         $this->passOver($user, $entityManager)->run($user, (function () {
-            yield self::accountLine([['kind' => 'words', 'term' => '(g+)', 'action' => 'mute']]);
+            yield self::accountLine([
+                ['kind' => 'words', 'term' => '(g+)', 'action' => 'mute'],
+                ['kind' => 'words', 'term' => 'tablet', 'action' => 'mute'],
+            ]);
         })());
 
-        self::assertCount(1, $rules);
-        self::assertSame($earlierPost->requireId(), $ceilingAtFirst);
-        self::assertInstanceOf(Entry::class, $latePost);
-        self::assertSame($latePost->requireId(), $rules[0]->getBackfillCeilingEntryId());
+        self::assertSame([true, true], $openAtFlushes);
     }
 
     /** @param list<array<string, mixed>> $rules */
@@ -290,7 +283,6 @@ final class RestoreLoadPassTest extends DbTestCase
             $this->labelOrdering(),
             $this->labelEditor(),
             $this->ruleFactory(),
-            new RuleCandidateRepository($this->entityManager),
         );
     }
 

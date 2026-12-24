@@ -20,7 +20,8 @@ final class RuleJsonTest extends TestCase
     {
         $rule = $this->rule(RuleConditionKind::Words, 'Bayern');
         $this->giveId($rule, 11);
-        $rule->startBackfillUpTo(5);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(5);
 
         self::assertSame(
             [
@@ -41,7 +42,8 @@ final class RuleJsonTest extends TestCase
     {
         $rule = $this->rule(RuleConditionKind::Account, 'jane@mastodon.social');
         $this->giveId($rule, 12);
-        $rule->startBackfillUpTo(5);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(5);
         $rule->advanceMatchedUpTo(5);
 
         $shaped = RuleJson::one($rule, 0);

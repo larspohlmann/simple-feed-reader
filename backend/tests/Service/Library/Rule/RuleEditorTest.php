@@ -100,17 +100,12 @@ final class RuleEditorTest extends DbTestCase
 
     public function testAddStoresTheNormalizedTermAndAWaitingBackfill(): void
     {
-        $this->persistEntry($this->feed, 'Older');
-        $newest = $this->persistEntry($this->feed, 'Newest');
-
         $rule = $this->addOnAllFeeds(RuleConditionKind::Words, '  FC   Bayern ');
 
         self::assertNotNull($rule->getId());
         self::assertSame('FC   Bayern', $rule->getTerm());
         self::assertSame('fc bayern', $rule->getNormalizedTerm());
-        self::assertTrue($rule->isBackfilling());
-        self::assertSame($newest->requireId(), $rule->getBackfillCeilingEntryId());
-        self::assertSame(0, $rule->getMatchedUpToEntryId());
+        self::assertBackfillStartsOver($rule);
     }
 
     public function testAddStoresTheAction(): void
@@ -120,42 +115,21 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame(RuleAction::Mute, $rule->getAction());
     }
 
-    public function testAddReadsTheCeilingOnceTheRuleIsStored(): void
+    public function testANewRuleBrokenOffWhileItIsStoredIsNotThere(): void
     {
-        $this->persistEntry($this->feed, 'Newest');
-        $recorder = $this->queryRecorder();
-
-        $this->addOnAllFeeds(RuleConditionKind::Words, 'Bayern');
-
-        $statements = $recorder->queries();
-        $stored = array_key_first(array_filter($statements, static fn (string $sql): bool => str_starts_with(
-            $sql,
-            'INSERT INTO rule',
-        )));
-        $ceiling = array_key_last(array_filter($statements, static fn (string $sql): bool => str_contains(
-            $sql,
-            'MAX(e0_.id)',
-        )));
-        self::assertNotNull($stored);
-        self::assertNotNull($ceiling);
-        self::assertGreaterThan($stored, $ceiling);
-    }
-
-    public function testANewRuleBrokenOffBeforeItsLaterCeilingStillMatches(): void
-    {
-        $entry = $this->persistEntry($this->feed, 'A tablet');
-        $this->failTheCeilingReadAfter('INSERT INTO rule ');
+        $this->queryRecorder()->failQueriesMatching('INTO rule_subscription');
 
         try {
-            $this->addOnAllFeeds(RuleConditionKind::Words, 'tablet');
-            self::fail('The later ceiling was read.');
+            $this->editor->add(
+                $this->user,
+                self::toMute(RuleConditionKind::Words, 'tablet'),
+                $this->only($this->subscription),
+            );
+            self::fail('The write did not fail.');
         } catch (SimulatedFailure) {
         }
 
-        $this->entityManager->clear();
-        $stored = $this->entityManager->getRepository(Rule::class)->findOneBy(['normalizedTerm' => 'tablet']);
-        self::assertInstanceOf(Rule::class, $stored);
-        self::assertBackfillStartsOver($stored, $entry);
+        self::assertSame([], $this->findRuleIds());
     }
 
     public function testAddRefusesADuplicateWhateverItsCase(): void
@@ -632,7 +606,7 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([$kept->requireId() => '(g+)'], $this->findReasons($kept, $added));
         $stored = $this->reload($rule);
         self::assertChosenFeeds($stored, $this->feed, $this->otherFeed);
-        self::assertBackfillStartsOver($stored, $added);
+        self::assertBackfillStartsOver($stored);
     }
 
     public function testFromSomeFeedsToAllMatchesInTheBackground(): void
@@ -647,7 +621,7 @@ final class RuleEditorTest extends DbTestCase
         $stored = $this->reload($rule);
         self::assertTrue($stored->isForAllFeeds());
         self::assertSame([], $stored->getSubscriptions());
-        self::assertBackfillStartsOver($stored, $added);
+        self::assertBackfillStartsOver($stored);
     }
 
     public function testSwappingFeedsDropsOneAndMatchesTheOther(): void
@@ -661,7 +635,7 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([], $this->findReasons($dropped, $added));
         $stored = $this->reload($rule);
         self::assertChosenFeeds($stored, $this->otherFeed);
-        self::assertBackfillStartsOver($stored, $added);
+        self::assertBackfillStartsOver($stored);
     }
 
     public function testARuleWithNoFeedLeftCanBeGivenAFeed(): void
@@ -724,7 +698,6 @@ final class RuleEditorTest extends DbTestCase
 
     public function testAChangeIsJudgedAgainstTheStoredFeeds(): void
     {
-        [, $newest] = $this->persistMatchingPosts();
         $rule = $this->persistFinishedRuleOn($this->feed);
         self::assertChosenFeeds($rule, $this->feed);
         $this->entityManager->getConnection()->executeStatement(
@@ -736,7 +709,7 @@ final class RuleEditorTest extends DbTestCase
 
         $stored = $this->reload($rule);
         self::assertChosenFeeds($stored, $this->feed);
-        self::assertBackfillStartsOver($stored, $newest);
+        self::assertBackfillStartsOver($stored);
     }
 
     public function testAChangeHoldsTheRulesLockUntilTheRestartIsStored(): void
@@ -769,7 +742,7 @@ final class RuleEditorTest extends DbTestCase
 
         $stored = $this->reload($rule);
         self::assertChosenFeeds($stored, $this->otherFeed);
-        self::assertBackfillStartsOver($stored, $added);
+        self::assertBackfillStartsOver($stored);
     }
 
     public function testAReplacementJoinsTheFeedsARuleAlreadyHas(): void
@@ -818,7 +791,7 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame(RuleConditionKind::Title, $stored->getKind());
         self::assertSame('A  Phone', $stored->getTerm());
         self::assertSame('a phone', $stored->getNormalizedTerm());
-        self::assertBackfillStartsOver($stored, $new);
+        self::assertBackfillStartsOver($stored);
     }
 
     public function testChangingOnlyTheCaseOfTheTermIsNoDuplicateOfItself(): void
@@ -852,7 +825,7 @@ final class RuleEditorTest extends DbTestCase
         $this->editor->change($rule, self::toLabel($label, 'tablet'), $this->onAllFeeds());
 
         self::assertSame([], $this->findReasons($entry));
-        self::assertBackfillStartsOver($this->reload($rule), $entry);
+        self::assertBackfillStartsOver($this->reload($rule));
         self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findLabelRows($label));
     }
 
@@ -918,7 +891,7 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([], $this->findReasons($here, $elsewhere));
         $stored = $this->reload($rule);
         self::assertChosenFeeds($stored, $this->otherFeed);
-        self::assertBackfillStartsOver($stored, $elsewhere);
+        self::assertBackfillStartsOver($stored);
     }
 
     public function testChangingToAnExistingRuleIsRefused(): void
@@ -1066,45 +1039,39 @@ final class RuleEditorTest extends DbTestCase
         self::assertRuleIsLockedBeforeMutes($recorder);
     }
 
-    public function testARedefinitionBrokenOffBeforeItsLaterCeilingStillMatches(): void
+    public function testARedefinitionBrokenOffLeavesTheOldRuleAndWhatItHid(): void
     {
         $entry = $this->persistEntry($this->feed, 'A tablet');
         $rule = $this->persistFinishedRule(RuleConditionKind::Words, 'tablet');
         $this->matcher->matchArrived([$entry]);
-        $this->failTheCeilingReadAfter('UPDATE rule SET');
+        $this->queryRecorder()->failQueriesMatching('UPDATE rule SET');
 
         try {
             $this->editor->change($rule, self::toMute(RuleConditionKind::Words, 'phone'), $this->onAllFeeds());
-            self::fail('The restart did not fail.');
+            self::fail('The write did not fail.');
         } catch (SimulatedFailure) {
         }
 
         $stored = $this->reload($rule);
-        self::assertSame('phone', $stored->getTerm());
-        self::assertBackfillStartsOver($stored, $entry);
+        self::assertSame('tablet', $stored->getTerm());
+        self::assertFalse($stored->isBackfilling());
+        self::assertSame([$entry->requireId() => 'tablet'], $this->findReasons($entry));
     }
 
-    public function testAnAddedFeedBrokenOffBeforeItsLaterCeilingStillMatches(): void
+    public function testAnAddedFeedBrokenOffLeavesTheOldChoice(): void
     {
-        [, $newest] = $this->persistMatchingPosts();
         $rule = $this->persistFinishedRuleOn($this->feed);
-        $this->failTheCeilingReadAfter('INTO rule_subscription');
+        $this->queryRecorder()->failQueriesMatching('INTO rule_subscription');
 
         try {
             $this->changeFeeds($rule, $this->only($this->subscription, $this->otherSubscription));
-            self::fail('The restart did not fail.');
+            self::fail('The write did not fail.');
         } catch (SimulatedFailure) {
         }
 
         $stored = $this->reload($rule);
-        self::assertChosenFeeds($stored, $this->feed, $this->otherFeed);
-        self::assertBackfillStartsOver($stored, $newest);
-    }
-
-    private function failTheCeilingReadAfter(string $write): void
-    {
-        $recorder = $this->queryRecorder();
-        $recorder->interruptBefore($write, static fn () => $recorder->failQueriesMatching('MAX(e0_.id)'));
+        self::assertChosenFeeds($stored, $this->feed);
+        self::assertFalse($stored->isBackfilling());
     }
 
     /** @return list<int> */
@@ -1155,10 +1122,11 @@ final class RuleEditorTest extends DbTestCase
         );
     }
 
-    private static function assertBackfillStartsOver(Rule $rule, Entry $newest): void
+    private static function assertBackfillStartsOver(Rule $rule): void
     {
+        self::assertTrue($rule->isBackfilling());
         self::assertSame(0, $rule->getMatchedUpToEntryId());
-        self::assertSame($newest->requireId(), $rule->getBackfillCeilingEntryId());
+        self::assertTrue($rule->hasOpenBackfillCeiling());
     }
 
     private function addOnAllFeeds(RuleConditionKind $kind, string $text): Rule
@@ -1214,7 +1182,8 @@ final class RuleEditorTest extends DbTestCase
 
     private function finish(Rule $rule): Rule
     {
-        $rule->startBackfillUpTo(1);
+        $rule->startBackfill();
+        $rule->fixBackfillCeiling(1);
         $rule->advanceMatchedUpTo(1);
         $this->entityManager->flush();
 

@@ -69,10 +69,9 @@ final readonly class RuleEditor
             throw new RuleTakenException(self::TAKEN);
         }
         self::applyFeeds($rule, $feeds, $this->requireSubscriptions($userId, $feeds));
-        $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
+        $rule->startBackfill();
         $this->entityManager->persist($rule);
         $this->flushUnlessTaken();
-        $this->startBackfill($rule);
 
         return $rule;
     }
@@ -200,12 +199,10 @@ final readonly class RuleEditor
         if ($this->rules->existsLike($draft, $rule->requireId())) {
             throw new RuleTakenException(self::TAKEN);
         }
-        $withdrawn = $this->entityManager->wrapInTransaction(
+
+        return $this->entityManager->wrapInTransaction(
             fn (): WithdrawnResultsModel => $this->storeDefinition($rule, $draft, $feeds, $subscriptions),
         );
-        $this->startBackfill($rule);
-
-        return $withdrawn;
     }
 
     /** @param list<Subscription> $subscriptions */
@@ -219,7 +216,7 @@ final readonly class RuleEditor
         $withdrawn = $this->actions->withdraw($rule, []);
         $rule->redefine($draft);
         self::applyFeeds($rule, $feeds, $subscriptions);
-        $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
+        $rule->startBackfill();
         $this->flushUnlessTaken();
 
         return $withdrawn;
@@ -231,18 +228,13 @@ final readonly class RuleEditor
         RuleFeedsModel $feeds,
         array $subscriptions,
     ): ?WithdrawnResultsModel {
-        $hasAddedFeed = self::hasAddedFeed($rule, $feeds);
-        if (!$hasAddedFeed && !self::hasDroppedFeed($rule, $feeds)) {
+        if (!self::hasAddedFeed($rule, $feeds) && !self::hasDroppedFeed($rule, $feeds)) {
             return null;
         }
-        $withdrawn = $this->entityManager->wrapInTransaction(
+
+        return $this->entityManager->wrapInTransaction(
             fn (): ?WithdrawnResultsModel => $this->storeFeeds($rule, $feeds, $subscriptions),
         );
-        if ($hasAddedFeed) {
-            $this->startBackfill($rule);
-        }
-
-        return $withdrawn;
     }
 
     /** @param list<Subscription> $subscriptions */
@@ -250,7 +242,7 @@ final readonly class RuleEditor
     {
         $this->lockRow($rule);
         if (self::hasAddedFeed($rule, $feeds)) {
-            $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
+            $rule->startBackfill();
         }
         self::applyFeeds($rule, $feeds, $subscriptions);
         $this->entityManager->flush();
@@ -265,17 +257,6 @@ final readonly class RuleEditor
         } catch (UniqueConstraintViolationException $exception) {
             throw new RuleTakenException(self::TAKEN, previous: $exception);
         }
-    }
-
-    /**
-     * The ceiling is read once the rule and its feeds are committed: read before, an entry flushed in between would
-     * escape both its arrival match and the backfill. The write itself starts it too, in case the request breaks off
-     * before this.
-     */
-    private function startBackfill(Rule $rule): void
-    {
-        $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
-        $this->entityManager->flush();
     }
 
     private function matchAgain(int $userId, ?WithdrawnResultsModel $withdrawn): void

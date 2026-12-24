@@ -781,6 +781,28 @@ final class AccountRestorerTest extends DbTestCase
         ));
     }
 
+    public function testAPostStoredBetweenTheRestoreAndTheFirstSliceIsMuted(): void
+    {
+        $user = $this->userFactory->create('muted-late-post@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $this->persistRule($user, RuleConditionKind::Words, '(g+)');
+        $this->restoreFrom($user, $this->backupOf($user), []);
+        $this->persistEntry($this->reload($feed), '(g+) stored by a refresh');
+
+        $this->sweepRules();
+
+        self::assertSame(
+            ['(g+) stored by a refresh'],
+            $this->entityManager->getConnection()->fetchFirstColumn(
+                'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id'
+                . ' WHERE muted.user_id = ?',
+                [$user->requireId()],
+            ),
+        );
+        self::assertFalse($this->requireOnlyRule($user)->isBackfilling());
+    }
+
     public function testARestrictedRuleRoundTripsOntoItsFeed(): void
     {
         $user = $this->userFactory->create('restricted-round-trip@example.com');

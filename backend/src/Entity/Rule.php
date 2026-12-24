@@ -26,6 +26,9 @@ final class Rule
 
     public const int TERM_MAX_LENGTH = 100;
 
+    /** Above every entry id: the highest value the signed INT column takes. */
+    private const int OPEN_BACKFILL_CEILING = 2147483647;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -214,10 +217,21 @@ final class Rule
         return $this->matchedUpToEntryId < $this->backfillCeilingEntryId;
     }
 
-    public function startBackfillUpTo(int $ceilingEntryId): void
+    /** Leaves the ceiling open: only the first slice, which runs once this is committed, can tell it. */
+    public function startBackfill(): void
     {
-        $this->backfillCeilingEntryId = $ceilingEntryId;
+        $this->backfillCeilingEntryId = self::OPEN_BACKFILL_CEILING;
         $this->matchedUpToEntryId = 0;
+    }
+
+    public function hasOpenBackfillCeiling(): bool
+    {
+        return self::OPEN_BACKFILL_CEILING === $this->backfillCeilingEntryId;
+    }
+
+    public function fixBackfillCeiling(int $newestEntryId): void
+    {
+        $this->backfillCeilingEntryId = $newestEntryId;
     }
 
     public function advanceMatchedUpTo(int $entryId): void

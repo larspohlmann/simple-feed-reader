@@ -153,10 +153,12 @@ final class RuleRepositoryTest extends DbTestCase
     public function testFindBackfillingRuleIdsListsOnlyRulesBelowTheirCeiling(): void
     {
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
-        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->startBackfill();
+        $caughtUp->fixBackfillCeiling(10);
         $caughtUp->advanceMatchedUpTo(10);
         $running = $this->persistRule($this->user, RuleConditionKind::Words, 'running');
-        $running->startBackfillUpTo(10);
+        $running->startBackfill();
+        $running->fixBackfillCeiling(10);
         $running->advanceMatchedUpTo(4);
         $this->persistRule($this->user, RuleConditionKind::Words, 'fresh');
         $this->entityManager->flush();
@@ -169,7 +171,8 @@ final class RuleRepositoryTest extends DbTestCase
     public function testHasBackfillingIsFalseOnceEveryRuleCaughtUp(): void
     {
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
-        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->startBackfill();
+        $caughtUp->fixBackfillCeiling(10);
         $caughtUp->advanceMatchedUpTo(10);
         $this->persistRule($this->user, RuleConditionKind::Words, 'fresh');
         $this->entityManager->flush();
@@ -183,7 +186,8 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertFalse($this->rules()->hasRule());
 
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
-        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->startBackfill();
+        $caughtUp->fixBackfillCeiling(10);
         $caughtUp->advanceMatchedUpTo(10);
         $this->entityManager->flush();
 

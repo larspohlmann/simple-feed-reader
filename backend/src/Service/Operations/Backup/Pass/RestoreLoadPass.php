@@ -13,7 +13,6 @@ use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
-use App\Repository\RuleCandidateRepository;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
@@ -78,7 +77,6 @@ final class RestoreLoadPass
         private readonly LabelOrdering $labelOrdering,
         private readonly LabelEditor $labelEditor,
         private readonly RuleFactory $ruleFactory,
-        private readonly RuleCandidateRepository $ruleCandidates,
     ) {
     }
 
@@ -142,10 +140,7 @@ final class RestoreLoadPass
         $this->heldRules = $line->rules;
     }
 
-    /**
-     * Restored entries are matched as they settle, those already on the shared feeds by the backfill. It starts again
-     * once the rules are stored: an entry a refresh stores in between would otherwise be matched by neither.
-     */
+    /** Restored entries are matched as they settle, those already on the shared feeds by the backfill. */
     private function loadHeldRules(): void
     {
         $rules = $this->buildHeldRules();
@@ -154,18 +149,8 @@ final class RestoreLoadPass
         }
 
         foreach ($rules as $rule) {
+            $rule->startBackfill();
             $this->entityManager->persist($rule);
-        }
-        $this->storeWithBackfill($rules);
-        $this->storeWithBackfill($rules);
-    }
-
-    /** @param non-empty-array<string, Rule> $rules */
-    private function storeWithBackfill(array $rules): void
-    {
-        $ceilingEntryId = $this->ruleCandidates->findNewestEntryId();
-        foreach ($rules as $rule) {
-            $rule->startBackfillUpTo($ceilingEntryId);
         }
         $this->flush();
     }

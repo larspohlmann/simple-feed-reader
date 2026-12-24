@@ -6,7 +6,6 @@ namespace App\Service\Operations\Backup;
 
 use App\Entity\User;
 use App\Repository\FeedRepository;
-use App\Repository\RuleCandidateRepository;
 use App\Service\Identity\Account\AccountSettings;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
@@ -33,7 +32,6 @@ final readonly class RestoreLoader
         private LabelOrdering $labelOrdering,
         private LabelEditor $labelEditor,
         private RuleFactory $ruleFactory,
-        private RuleCandidateRepository $ruleCandidates,
     ) {
     }
 
@@ -48,7 +46,6 @@ final readonly class RestoreLoader
             $this->labelOrdering,
             $this->labelEditor,
             $this->ruleFactory,
-            $this->ruleCandidates,
         );
 
         return $pass->run($user, $this->reader->read($gzipBytes, $user->requireId()));
