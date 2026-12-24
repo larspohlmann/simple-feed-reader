@@ -15,9 +15,10 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: RuleRepository::class)]
 #[ORM\Table(name: 'rule')]
 #[ORM\Index(name: 'idx_rule_user', columns: ['user_id'])]
+#[ORM\Index(name: 'idx_rule_label', columns: ['label_id'])]
 #[ORM\UniqueConstraint(
-    name: 'uniq_rule_user_action_kind_term',
-    columns: ['user_id', 'action', 'kind', 'normalized_term'],
+    name: 'uniq_rule_user_action_target_kind_term',
+    columns: ['user_id', 'action', 'action_target_id', 'kind', 'normalized_term'],
 )]
 final class Rule
 {
@@ -36,6 +37,14 @@ final class Rule
 
     #[ORM\Column(length: 16, enumType: RuleAction::class, options: ['default' => RuleAction::Mute->value])]
     private RuleAction $action;
+
+    #[ORM\ManyToOne(targetEntity: Label::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?Label $label = null;
+
+    /** The label's id, or 0 for an action without one: a unique index lets NULLs repeat. */
+    #[ORM\Column(name: 'action_target_id', options: ['default' => 0])]
+    private int $actionTargetId = 0;
 
     #[ORM\Column(length: 16, enumType: RuleConditionKind::class)]
     private RuleConditionKind $kind;

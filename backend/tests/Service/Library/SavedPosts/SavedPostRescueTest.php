@@ -152,6 +152,23 @@ final class SavedPostRescueTest extends DbTestCase
         self::assertNull($this->feedAt('https://labelled.example/feed.xml'));
     }
 
+    public function testUnsubscribingLeavesAPostWithOnlyARuleLabelBehind(): void
+    {
+        $feed = $this->feed('https://labelled.example/feed.xml', 'Labelled');
+        $subscription = $this->subscribe($this->user, $feed);
+        $byHand = $this->entry($feed, 'by-hand', 'https://labelled.example/1');
+        $byRule = $this->entry($feed, 'by-rule', 'https://labelled.example/2');
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $byHand);
+        $this->attachLabelByRule($work, $byRule, $this->persistLabelingRule($this->user));
+
+        $this->service()->unsubscribe($subscription);
+        $this->entityManager->clear();
+
+        self::assertSame(['by-hand'], self::guidsOf($this->entriesOf($this->savedFeed(null))));
+        self::assertNull($this->feedAt('https://labelled.example/feed.xml'));
+    }
+
     public function testAProfileTitleLongerThanThePosterColumnIsCutTo255Characters(): void
     {
         $feed = $this->feed('https://bsky.app/profile/did:plc:long/rss', str_repeat('é', 300));

@@ -7,7 +7,10 @@ namespace App\Tests\Support;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Label;
+use App\Entity\Rule;
 use App\Entity\User;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
 use App\Repository\LabelRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -43,6 +46,27 @@ trait NamesLabels
         $entityManager->flush();
 
         return $entryLabel;
+    }
+
+    private function attachLabelByRule(Label $label, Entry $entry, Rule $rule): EntryLabel
+    {
+        $entityManager = $this->labelEntityManager();
+        $entryLabel = new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z'), $rule);
+        $entityManager->persist($entryLabel);
+        $entityManager->flush();
+
+        return $entryLabel;
+    }
+
+    private function persistLabelingRule(User $user, string $term = 'labelled'): Rule
+    {
+        $entityManager = $this->labelEntityManager();
+        $createdAt = new \DateTimeImmutable('2026-12-24T09:00:00Z');
+        $rule = new Rule($user, RuleAction::Mute, RuleConditionKind::Words, $term, $term, $createdAt);
+        $entityManager->persist($rule);
+        $entityManager->flush();
+
+        return $rule;
     }
 
     private function readLabeledAt(Label $label, Entry $entry): mixed

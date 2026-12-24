@@ -6,6 +6,7 @@ namespace App\Tests\Service\Identity\Account;
 
 use App\Entity\ArticleSummary;
 use App\Entity\Entry;
+use App\Entity\EntryLabelRemoval;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\KnownSocialCollection;
@@ -54,6 +55,7 @@ use App\Enum\YourStreamPrecision;
 use App\Service\Identity\Account\AccountReset;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\OpenedPages;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
@@ -63,6 +65,7 @@ use App\Tests\Support\TrendingFixtures;
 final class AccountResetTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use SeedsUsers;
 
     private const string LAST_CHECKED_AT = '2026-10-17 11:00:00';
@@ -544,6 +547,23 @@ final class AccountResetTest extends DbTestCase
         self::assertSame([], $this->entityManager->getRepository(MutedEntry::class)->findBy(['user' => $userId]));
         self::assertCount(1, $this->entityManager->getRepository(Rule::class)->findBy(['user' => $bystanderId]));
         self::assertCount(1, $this->entityManager->getRepository(MutedEntry::class)->findBy(['user' => $bystanderId]));
+    }
+
+    public function testAResetForgetsTheLabelsTakenOffButNotAnotherUsers(): void
+    {
+        [$user, , $entry] = $this->seedAccount('reset-removals@example.com');
+        [$bystander, , $bystanderEntry] = $this->seedAccount('reset-removals-bystander@example.com');
+        $bystandersLabel = $this->labelNamed($bystander, 'Work');
+        $this->entityManager->persist(new EntryLabelRemoval($this->labelNamed($user, 'Work'), $entry));
+        $this->entityManager->persist(new EntryLabelRemoval($bystandersLabel, $bystanderEntry));
+        $this->entityManager->flush();
+
+        $this->reset()->reset($user);
+
+        $this->entityManager->clear();
+        $removals = $this->entityManager->getRepository(EntryLabelRemoval::class)->findAll();
+        self::assertCount(1, $removals);
+        self::assertSame($bystandersLabel->requireId(), $removals[0]->getLabel()->requireId());
     }
 
     public function testASecondResetIsANoOp(): void

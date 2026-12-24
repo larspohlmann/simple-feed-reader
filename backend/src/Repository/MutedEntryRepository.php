@@ -180,7 +180,8 @@ final class MutedEntryRepository extends ServiceEntityRepository
         return $this->hasMutedEntryAmong(
             $userId,
             \sprintf(
-                'mutedEntry.entry IN (SELECT IDENTITY(labelled.entry) FROM %s labelled WHERE labelled.label = :target)',
+                'mutedEntry.entry IN (SELECT IDENTITY(labelled.entry) FROM %s labelled'
+                . ' WHERE labelled.label = :target AND labelled.rule IS NULL)',
                 EntryLabel::class,
             ),
             $labelId,

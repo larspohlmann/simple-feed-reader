@@ -46,6 +46,7 @@ final readonly class AccountWipeRepository
         private EntityManagerInterface $entityManager,
         private RecommendationRunLogRepository $logs,
         private EntryLabelRepository $entryLabels,
+        private EntryLabelRemovalRepository $entryLabelRemovals,
     ) {
     }
 
@@ -82,6 +83,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(Rule::class, $user);
         // The labels themselves stay, the default one included: a restore resolves the file's names onto them.
         $this->entryLabels->deleteForUser($user->requireId());
+        $this->entryLabelRemovals->deleteForUser($user->requireId());
         $this->deleteByUser(TrendingStoryFollow::class, $user);
         $this->deleteByUser(TrendingStoryHide::class, $user);
         // Members, placements, follows and hides of these stories die through story_id's CASCADE.

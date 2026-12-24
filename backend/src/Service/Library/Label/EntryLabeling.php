@@ -7,6 +7,8 @@ namespace App\Service\Library\Label;
 use App\Entity\Entry;
 use App\Entity\Label;
 use App\Entity\User;
+use App\Repository\EntryCopyRepository;
+use App\Repository\EntryLabelRemovalRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryListRow;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -18,6 +20,8 @@ final readonly class EntryLabeling
 {
     public function __construct(
         private EntryLabelRepository $entryLabels,
+        private EntryLabelRemovalRepository $entryLabelRemovals,
+        private EntryCopyRepository $entryCopies,
         private LabelEditor $labelEditor,
         private EntryStateResolver $stateResolver,
         private MuteExemptionWrites $exemptionWrites,
@@ -29,7 +33,9 @@ final readonly class EntryLabeling
     {
         $user = $label->getUser();
         $this->stateResolver->resolve($user, $row);
-        $this->entryLabels->addMissing([$row->entry->requireId() => [$label->requireId() => $this->clock->now()]]);
+        $entryId = $row->entry->requireId();
+        $this->entryLabels->attachByHand($label->requireId(), $entryId, $this->clock->now());
+        $this->entryLabelRemovals->forget($label->requireId(), $this->findCopyIds($user, $entryId));
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $row->entry);
     }
 
@@ -56,7 +62,17 @@ final readonly class EntryLabeling
 
     public function detach(Label $label, Entry $entry): void
     {
-        $this->entryLabels->removeFor($label, $entry);
-        $this->exemptionWrites->recordExemptionChange($label->getUser()->requireId(), $entry);
+        $user = $label->getUser();
+        $copyIds = $this->findCopyIds($user, $entry->requireId());
+        // Marked first, so that no rule puts the label back between the two writes.
+        $this->entryLabelRemovals->addMissing($label->requireId(), $copyIds);
+        $this->entryLabels->removeWithCopies($label->requireId(), $entry->requireId(), $copyIds);
+        $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
+    }
+
+    /** @return list<int> the entry's own id included */
+    private function findCopyIds(User $user, int $entryId): array
+    {
+        return $this->entryCopies->findCopyIds($user->requireId(), [$entryId])[$entryId];
     }
 }

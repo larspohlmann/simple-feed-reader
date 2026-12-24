@@ -73,6 +73,10 @@ final class MutedEntryPredicateParityTest extends DbTestCase
         );
         $this->entityManager->flush();
         $this->label($this->user, $this->persistMutedEntry('labelled'));
+        $this->labelByRule($this->persistMutedEntry('labelled by a rule'));
+        $labelledTwice = $this->persistMutedEntry('labelled by a rule and by hand');
+        $this->labelByRule($labelledTwice);
+        $this->label($this->user, $labelledTwice);
         $othersPick = $this->persistMutedEntry('starred and labelled by another user');
         $this->persistState($this->other, $othersPick, StateMarks::markFavorite(...));
         $this->label($this->other, $othersPick);
@@ -89,6 +93,7 @@ final class MutedEntryPredicateParityTest extends DbTestCase
             'Lemmy up-vote',
             'shared',
             'labelled',
+            'labelled by a rule and by hand',
         );
 
         self::assertSame($visible, $this->readDql(MutedEntryDql::buildNotMuted('e')));
@@ -97,9 +102,25 @@ final class MutedEntryPredicateParityTest extends DbTestCase
 
     public function testTheMutedOnlyDqlShowsExactlyWhatTheTwinsHide(): void
     {
-        $hidden = $this->collectIds('muted', 'Lemmy down-vote', 'starred and labelled by another user');
+        $hidden = $this->collectIds(
+            'muted',
+            'Lemmy down-vote',
+            'labelled by a rule',
+            'starred and labelled by another user',
+        );
 
         self::assertSame($hidden, $this->readDql(MutedEntryDql::buildMutedOnly('e')));
+    }
+
+    public function testARuleLabelDoesNotExemptFromAMute(): void
+    {
+        $byRule = $this->entryIds['labelled by a rule'];
+        $byRuleAndByHand = $this->entryIds['labelled by a rule and by hand'];
+
+        foreach ([$this->readDql(MutedEntryDql::buildNotMuted('e')), $this->readSql()] as $visible) {
+            self::assertNotContains($byRule, $visible);
+            self::assertContains($byRuleAndByHand, $visible);
+        }
     }
 
     /** @return list<int> */
@@ -166,6 +187,11 @@ final class MutedEntryPredicateParityTest extends DbTestCase
     private function label(User $owner, Entry $entry): void
     {
         $this->attachLabel($this->labelNamed($owner, 'label-' . $entry->requireId()), $entry);
+    }
+
+    private function labelByRule(Entry $entry): void
+    {
+        $this->attachLabelByRule($this->labelNamed($this->user, 'set by a rule'), $entry, $this->rule);
     }
 
     private function likeOnTheNetwork(Entry $entry): void

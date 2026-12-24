@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Doctrine\EntryLabelRuleIndex;
 use App\Doctrine\EntryParentIndex;
 use App\Doctrine\EntrySearchIndex;
 use App\Doctrine\EntryStateMarkIndexes;
@@ -97,6 +98,7 @@ if ($sqlitePath !== null) {
         ...EntrySearchIndex::install(),
         ...EntryParentIndex::installPartial(),
         ...EntryStateMarkIndexes::installPartial(),
+        ...EntryLabelRuleIndex::installPartial(),
     ];
     foreach ($sqliteOnlyDdl as $statement) {
         $sqlite->exec($statement);

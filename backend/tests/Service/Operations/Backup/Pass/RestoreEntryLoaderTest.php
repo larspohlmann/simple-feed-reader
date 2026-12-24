@@ -10,6 +10,8 @@ use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\CategoryRepository;
 use App\Repository\EntryBatchInserter;
+use App\Repository\EntryCopyRepository;
+use App\Repository\EntryLabelRemovalRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\LabelRepository;
@@ -211,6 +213,8 @@ final class RestoreEntryLoaderTest extends DbTestCase
             ),
             new EntryLabeling(
                 new EntryLabelRepository($this->createStub(ManagerRegistry::class)),
+                new EntryLabelRemovalRepository($this->createStub(ManagerRegistry::class)),
+                new EntryCopyRepository($this->createStub(EntityManagerInterface::class)),
                 new LabelEditor(
                     new LabelRepository($this->createStub(ManagerRegistry::class), new NextPosition()),
                     new LabelNameLock(

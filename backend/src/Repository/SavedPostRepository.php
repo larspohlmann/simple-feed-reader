@@ -28,7 +28,7 @@ final readonly class SavedPostRepository
     ) {
     }
 
-    /** @return array<int, ?string> url hashes by entry id: what the user favorited, kept, shared or labelled */
+    /** @return array<int, ?string> url hashes by entry id: what the user favorited, kept, shared or labelled by hand */
     public function findFlagged(int $userId, int $feedId): array
     {
         $marked = $this->buildFeedEntriesQuery($userId, $feedId)
@@ -39,7 +39,8 @@ final readonly class SavedPostRepository
         $labelled = $this->buildFeedEntriesQuery($userId, $feedId)
             ->join(EntryLabel::class, 'entryLabel', 'ON', 'entryLabel.entry = e')
             ->join('entryLabel.label', 'label')
-            ->andWhere('label.user = :user');
+            ->andWhere('label.user = :user')
+            ->andWhere('entryLabel.rule IS NULL');
         $flagged = $this->urlHashesById($marked) + $this->urlHashesById($shared) + $this->urlHashesById($labelled);
         ksort($flagged);
 

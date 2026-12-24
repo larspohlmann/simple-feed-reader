@@ -309,6 +309,17 @@ final class MutedEntryRepositoryTest extends DbTestCase
         self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->other->requireId(), $label->requireId()));
     }
 
+    public function testAMutedEntryThatOnlyARuleLabelledIsNotFound(): void
+    {
+        $label = $this->labelNamed($this->user, 'reading');
+        $muted = $this->entryNamed('muted');
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
+        $this->attachLabelByRule($label, $muted, $rule);
+        $this->muteEntry($this->user, $muted, $rule);
+
+        self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
+    }
+
     public function testALabelOnUnmutedEntriesFindsNothing(): void
     {
         $label = $this->labelNamed($this->user, 'reading');

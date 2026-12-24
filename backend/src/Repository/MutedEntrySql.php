@@ -8,7 +8,8 @@ use App\Enum\VoteScore;
 
 /**
  * The native-SQL twin of MutedEntryDql, for Trending's DBAL reads: a muted_entry row of the reader in `$userColumn`,
- * unless they starred, kept, liked, shared or labelled the entry. Keep the exemptions in step with MutedEntryDql.
+ * unless they starred, kept, liked, shared or labelled the entry by hand. Keep the exemptions in step with
+ * MutedEntryDql.
  */
 final class MutedEntrySql
 {
@@ -42,7 +43,7 @@ final class MutedEntrySql
             . ' AND %1$s_share.user_id = %2$s)'
             . ' OR EXISTS (SELECT 1 FROM entry_label %1$s_label JOIN label %1$s_label_owner'
             . ' ON %1$s_label_owner.id = %1$s_label.label_id AND %1$s_label_owner.user_id = %2$s'
-            . ' WHERE %1$s_label.entry_id = %1$s.id))',
+            . ' WHERE %1$s_label.entry_id = %1$s.id AND %1$s_label.rule_id IS NULL))',
             $entryAlias,
             $userColumn,
             VoteScore::Up->value,

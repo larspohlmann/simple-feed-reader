@@ -21,15 +21,16 @@ final class EntryLabelDql
     /** $aliasPrefix keeps the subquery aliases apart from another use of this condition on the same entry alias. */
     public static function buildLabeledCondition(string $entryAlias, string $aliasPrefix = ''): string
     {
-        $entryLabel = EntryAliases::buildPrefixed($aliasPrefix, 'readerEntryLabel') . ucfirst($entryAlias);
-        $label = EntryAliases::buildPrefixed($aliasPrefix, 'readerLabel') . ucfirst($entryAlias);
+        return \sprintf('EXISTS (%s)', self::buildLabelRowQuery($entryAlias, $aliasPrefix));
+    }
 
+    /** Leaves out the labels a rule set; $aliasPrefix as in buildLabeledCondition(). */
+    public static function buildHandLabeledCondition(string $entryAlias, string $aliasPrefix = ''): string
+    {
         return \sprintf(
-            'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WHERE %2$s.entry = %4$s AND %3$s.user = :user)',
-            EntryLabel::class,
-            $entryLabel,
-            $label,
-            $entryAlias,
+            'EXISTS (%s AND %s.rule IS NULL)',
+            self::buildLabelRowQuery($entryAlias, $aliasPrefix),
+            self::buildLabelRowAlias($entryAlias, $aliasPrefix),
         );
     }
 
@@ -86,5 +87,21 @@ final class EntryLabelDql
             EntryLabel::class,
             $aliases->entry,
         );
+    }
+
+    private static function buildLabelRowQuery(string $entryAlias, string $aliasPrefix): string
+    {
+        return \sprintf(
+            'SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WHERE %2$s.entry = %4$s AND %3$s.user = :user',
+            EntryLabel::class,
+            self::buildLabelRowAlias($entryAlias, $aliasPrefix),
+            EntryAliases::buildPrefixed($aliasPrefix, 'readerLabel') . ucfirst($entryAlias),
+            $entryAlias,
+        );
+    }
+
+    private static function buildLabelRowAlias(string $entryAlias, string $aliasPrefix): string
+    {
+        return EntryAliases::buildPrefixed($aliasPrefix, 'readerEntryLabel') . ucfirst($entryAlias);
     }
 }

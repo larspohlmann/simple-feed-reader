@@ -489,6 +489,22 @@ final class EntryPrunerTest extends DbTestCase
         self::assertNull($this->findByGuid($feed, 'old-plain'));
     }
 
+    public function testCleanUpDeletesAPostWithOnlyARuleLabel(): void
+    {
+        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
+        $byRule = $this->seedEntry($feed, 'old-labelled-by-rule', $this->daysAgo(120));
+        $byBoth = $this->seedEntry($feed, 'old-labelled-by-both', $this->daysAgo(120));
+        $user = $this->labelEntry($byBoth, 'Work')->getLabel()->getUser();
+        $rule = $this->persistLabelingRule($user);
+        $this->attachLabelByRule($this->labelNamed($user, 'Later'), $byRule, $rule);
+        $this->attachLabelByRule($this->labelNamed($user, 'Later'), $byBoth, $rule);
+
+        self::assertSame(1, $this->pruner->prune());
+
+        self::assertNull($this->findByGuid($feed, 'old-labelled-by-rule'));
+        self::assertNotNull($this->findByGuid($feed, 'old-labelled-by-both'));
+    }
+
     public function testItGoesOnceItsLastLabelIsRemoved(): void
     {
         $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));

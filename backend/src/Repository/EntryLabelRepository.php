@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Label;
 use App\Service\Library\Label\Model\NamedLabelModel;
@@ -24,15 +23,32 @@ final class EntryLabelRepository extends ServiceEntityRepository
         parent::__construct($registry, EntryLabel::class);
     }
 
-    public function removeFor(Label $label, Entry $entry): void
+    /** Attaches the label as the reader's own; a label a rule set becomes theirs and keeps its date. */
+    public function attachByHand(int $labelId, int $entryId, \DateTimeImmutable $labeledAt): void
     {
-        $this->getEntityManager()->createQueryBuilder()
-            ->delete(EntryLabel::class, 'entryLabel')
-            ->where('entryLabel.label = :label')
-            ->andWhere('entryLabel.entry = :entry')
-            ->setParameter('label', $label)
-            ->setParameter('entry', $entry)
-            ->getQuery()
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement(
+            'INSERT INTO entry_label (label_id, entry_id, labeled_at, rule_id) VALUES (?, ?, ?, NULL) '
+            . DatabasePlatform::buildUpsertClause($connection, ['label_id', 'entry_id'], ['rule_id']),
+            [$labelId, $entryId, NaiveUtc::format($labeledAt)],
+        );
+    }
+
+    /**
+     * Takes the label off the entry, and off those of its copies where a rule set it.
+     *
+     * @param list<int> $copyIds the entry's own id included
+     */
+    public function removeWithCopies(int $labelId, int $entryId, array $copyIds): void
+    {
+        $this->getEntityManager()->createQuery(\sprintf(
+            'DELETE FROM %s entryLabel WHERE entryLabel.label = :label AND entryLabel.entry IN (:copyIds)'
+            . ' AND (entryLabel.entry = :entry OR entryLabel.rule IS NOT NULL)',
+            EntryLabel::class,
+        ))
+            ->setParameter('label', $labelId)
+            ->setParameter('entry', $entryId)
+            ->setParameter('copyIds', $copyIds)
             ->execute();
     }
 
