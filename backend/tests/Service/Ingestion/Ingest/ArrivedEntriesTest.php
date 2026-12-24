@@ -123,6 +123,16 @@ final class ArrivedEntriesTest extends DbTestCase
         );
     }
 
+    public function testAPostHiddenByTwoRulesCountsOnceAsNotUnread(): void
+    {
+        $this->persistRule($this->reader, RuleConditionKind::Words, '(g+)');
+        $this->persistRule($this->reader, RuleConditionKind::Words, 'tablet');
+        $hidden = $this->persistEntry($this->copies->all->getFeed(), '(g+) tablet');
+
+        self::assertSame(1, $this->arrived->settle([$hidden]));
+        self::assertSame([$hidden->requireId()], $this->findMutedEntryIds());
+    }
+
     public function testAMutedCopyStillInheritsTheReadAndCountsOnce(): void
     {
         $this->persistRule($this->reader, RuleConditionKind::Words, 'post title');

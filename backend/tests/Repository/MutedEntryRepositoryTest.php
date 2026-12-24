@@ -197,28 +197,33 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $read = $this->entryNamed('read');
         $this->muteEntry($this->user, $read, $rule);
         $arriving = $this->entryNamed('arriving');
+        $kept = $this->persistFeed('https://mute-entries.example/kept.xml');
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         self::assertInstanceOf(QueryRecorder::class, $recorder);
         $recorder->interruptBefore('DELETE FROM muted_entry', function () use ($arriving, $rule): void {
             $this->mutedEntries()->insertMissing([self::row($arriving, $rule)], new \DateTimeImmutable(self::AT));
         });
 
-        $broughtBack = $this->mutedEntries()->deleteForRuleOutsideFeeds($rule->requireId(), []);
+        $broughtBack = $this->mutedEntries()->deleteForRuleOutsideFeeds($rule->requireId(), [$kept->requireId()]);
 
         self::assertSame([$read->requireId()], $broughtBack);
         self::assertSame([$arriving->requireId()], $this->findEntryIdsForRule($rule));
     }
 
-    public function testDeleteForRuleOutsideNoFeedAtAllDeletesEveryRowOfTheRule(): void
+    public function testDeleteForRuleDeletesEveryRowOfTheRuleAndNoOther(): void
     {
         $entry = $this->entryNamed('in the feed');
+        $entryOfOtherRule = $this->entryNamed('in the feed too');
         $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
+        $otherRule = $this->persistRule($this->user, RuleConditionKind::Words, 'y');
         $this->muteEntry($this->user, $entry, $rule);
+        $this->muteEntry($this->user, $entryOfOtherRule, $otherRule);
 
-        $broughtBack = $this->mutedEntries()->deleteForRuleOutsideFeeds($rule->requireId(), []);
+        $broughtBack = $this->mutedEntries()->deleteForRule($rule->requireId());
 
         self::assertSame([$entry->requireId()], $broughtBack);
         self::assertSame([], $this->findEntryIdsForRule($rule));
+        self::assertSame([$entryOfOtherRule->requireId()], $this->findEntryIdsForRule($otherRule));
     }
 
     public function testFindReasonsForUserIgnoresAnotherUsersRows(): void

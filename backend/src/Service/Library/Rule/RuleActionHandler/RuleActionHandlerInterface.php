@@ -12,9 +12,9 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 interface RuleActionHandlerInterface
 {
     /**
-     * @param list<RuleMatchModel> $matches
+     * @param list<RuleMatchModel> $matches every matching rule; for an entry, each user's lowest rule id first
      *
-     * @return int the results stored; one already there keeps its rule
+     * @return int the results stored, without a match that adds nothing to what is there
      */
     public function apply(array $matches): int;
 

@@ -17,6 +17,7 @@ use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Symfony\Component\Clock\MockClock;
 
@@ -56,7 +57,7 @@ final class MuteActionHandlerTest extends DbTestCase
         self::assertSame(2, $stored);
         self::assertSame(
             [self::row($alicesRule, $tablet), self::row($bobsRule, $phone)],
-            $this->findRows(),
+            $this->findMutedRows(),
         );
         $row = $this->entityManager->getRepository(MutedEntry::class)->findOneBy(['entry' => $tablet->requireId()]);
         self::assertSame('2026-11-29 12:00:00', $row?->getMutedAt()->format('Y-m-d H:i:s'));
@@ -71,7 +72,18 @@ final class MuteActionHandlerTest extends DbTestCase
 
         self::assertSame(0, $this->handler->apply([self::match($second, $entry)]));
 
-        self::assertSame([self::row($first, $entry)], $this->findRows());
+        self::assertSame([self::row($first, $entry)], $this->findMutedRows());
+    }
+
+    public function testApplyKeepsTheFirstOfTwoRulesThatMatchThePostTogether(): void
+    {
+        $first = $this->persistRule($this->alice, RuleConditionKind::Words, 'tablet');
+        $second = $this->persistRule($this->alice, RuleConditionKind::Words, '(g+)');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+
+        self::assertSame(1, $this->handler->apply([self::match($first, $entry), self::match($second, $entry)]));
+
+        self::assertSame([self::row($first, $entry)], $this->findMutedRows());
     }
 
     public function testWithdrawTakesBackEverythingWithoutKeptFeeds(): void
@@ -88,7 +100,27 @@ final class MuteActionHandlerTest extends DbTestCase
         $withdrawnIds = $this->handler->withdraw($rule->requireId(), []);
 
         self::assertSame([$older->requireId(), $newer->requireId()], $withdrawnIds);
-        self::assertSame([self::row($otherRule, $phone)], $this->findRows());
+        self::assertSame([self::row($otherRule, $phone)], $this->findMutedRows());
+    }
+
+    public function testWithdrawTakesBackManyPostsInOneDelete(): void
+    {
+        $rule = $this->persistRule($this->alice, RuleConditionKind::Words, 'tablet');
+        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
+        for ($index = 0; $index < 501; ++$index) {
+            $entry = new Entry($this->feed, 'bulk-' . $index, null, 'A tablet', $published, $published);
+            $this->entityManager->persist($entry);
+            $this->entityManager->persist(new MutedEntry($this->alice, $entry, $rule, $published));
+        }
+        $this->entityManager->flush();
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        self::assertCount(501, $this->handler->withdraw($rule->requireId(), []));
+
+        self::assertCount(1, $recorder->queriesMatching('DELETE FROM muted_entry'));
+        self::assertSame([], $this->findMutedRows());
     }
 
     public function testWithdrawKeepsPostsInTheKeptFeeds(): void
@@ -102,7 +134,7 @@ final class MuteActionHandlerTest extends DbTestCase
         $withdrawnIds = $this->handler->withdraw($rule->requireId(), [$this->feed->requireId()]);
 
         self::assertSame([$dropped->requireId()], $withdrawnIds);
-        self::assertSame([self::row($rule, $kept)], $this->findRows());
+        self::assertSame([self::row($rule, $kept)], $this->findMutedRows());
     }
 
     public function testForgetEntriesDropsRowsOfEveryUser(): void
@@ -117,7 +149,7 @@ final class MuteActionHandlerTest extends DbTestCase
 
         $this->handler->forgetEntries([$forgotten->requireId()]);
 
-        self::assertSame([self::row($alicesRule, $kept)], $this->findRows());
+        self::assertSame([self::row($alicesRule, $kept)], $this->findMutedRows());
     }
 
     public function testForgetFeedsDropsOnlyThatUsersRows(): void
@@ -134,7 +166,7 @@ final class MuteActionHandlerTest extends DbTestCase
 
         self::assertSame(
             [self::row($alicesRule, $elsewhere), self::row($bobsRule, $inFeed)],
-            $this->findRows(),
+            $this->findMutedRows(),
         );
     }
 
@@ -147,16 +179,5 @@ final class MuteActionHandlerTest extends DbTestCase
     private static function row(Rule $rule, Entry $entry): array
     {
         return [$rule->getUser()->requireId(), $entry->requireId(), $rule->requireId()];
-    }
-
-    /** @return list<array{int, int, int}> user, entry and rule of every muted_entry row */
-    private function findRows(): array
-    {
-        $this->entityManager->clear();
-
-        return array_map(
-            static fn (MutedEntry $row): array => self::row($row->getRule(), $row->getEntry()),
-            $this->entityManager->getRepository(MutedEntry::class)->findBy([], ['user' => 'ASC', 'entry' => 'ASC']),
-        );
     }
 }

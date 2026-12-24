@@ -60,16 +60,6 @@ final class RuleModelTest extends TestCase
         self::assertFalse($this->account('')->isMatchedBy($this->entry($handle)));
     }
 
-    public function testOnlyRulesOfOneUserShareAnOutcome(): void
-    {
-        $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'alice', null);
-        $sameUser = new RuleModel(2, 1, RuleAction::Mute, RuleConditionKind::Title, 'bob', [3]);
-        $otherUser = new RuleModel(3, 2, RuleAction::Mute, RuleConditionKind::Words, 'alice', null);
-
-        self::assertSame($rule->buildOutcomeKey(), $sameUser->buildOutcomeKey());
-        self::assertNotSame($rule->buildOutcomeKey(), $otherUser->buildOutcomeKey());
-    }
-
     public function testAWordsRuleIgnoresTheHandle(): void
     {
         $rule = new RuleModel(1, 1, RuleAction::Mute, RuleConditionKind::Words, 'alice', null);

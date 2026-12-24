@@ -7,7 +7,6 @@ namespace App\Tests\Support;
 use App\Entity\EntryCategory;
 use App\Entity\MutedEntry;
 use App\Entity\Rule;
-use App\Enum\RuleAction;
 use App\Repository\EntryCategoryRepository;
 use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
@@ -54,6 +53,13 @@ final class ArrivedEntriesWiring
 
     public static function buildMatcher(EntityManagerInterface $entityManager, ClockInterface $clock): RuleMatcher
     {
+        return self::buildMatcherWithActions($entityManager, self::buildRuleActions($entityManager, $clock));
+    }
+
+    public static function buildMatcherWithActions(
+        EntityManagerInterface $entityManager,
+        RuleActions $actions,
+    ): RuleMatcher {
         $rules = $entityManager->getRepository(Rule::class);
         Assert::assertInstanceOf(RuleRepository::class, $rules);
         $entryCategories = $entityManager->getRepository(EntryCategory::class);
@@ -64,7 +70,7 @@ final class ArrivedEntriesWiring
             $rules,
             $entryCategories,
             new EntryTextFactory(AuthorHandlesWiring::build()),
-            self::buildRuleActions($entityManager, $clock),
+            $actions,
         );
     }
 
@@ -74,7 +80,7 @@ final class ArrivedEntriesWiring
         Assert::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
 
         return new RuleActions(new ServiceLocator([
-            RuleAction::Mute->value => static fn (): MuteActionHandler => new MuteActionHandler(
+            TaggedItemOf::index(MuteActionHandler::class) => static fn (): MuteActionHandler => new MuteActionHandler(
                 $mutedEntries,
                 new NaiveUtcClock($clock),
             ),

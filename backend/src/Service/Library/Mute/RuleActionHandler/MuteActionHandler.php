@@ -10,7 +10,7 @@ use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Rule\RuleActionHandler\RuleActionHandlerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
-/** Hides a matched post: one muted_entry row for each user and entry. */
+/** Hides a matched post: one muted_entry row for each user and entry, naming the first rule that matched. */
 #[AsTaggedItem(index: RuleAction::Mute->value)]
 final readonly class MuteActionHandler implements RuleActionHandlerInterface
 {
@@ -27,7 +27,9 @@ final readonly class MuteActionHandler implements RuleActionHandlerInterface
 
     public function withdraw(int $ruleId, array $keptFeedIds): array
     {
-        return $this->mutedEntries->deleteForRuleOutsideFeeds($ruleId, $keptFeedIds);
+        return [] === $keptFeedIds
+            ? $this->mutedEntries->deleteForRule($ruleId)
+            : $this->mutedEntries->deleteForRuleOutsideFeeds($ruleId, $keptFeedIds);
     }
 
     public function forgetEntries(array $entryIds): void

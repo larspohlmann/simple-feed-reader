@@ -6,7 +6,6 @@ namespace App\Tests\Service\Library\Rule;
 
 use App\Entity\Feed;
 use App\Entity\Headline;
-use App\Entity\MutedEntry;
 use App\Entity\User;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
@@ -14,14 +13,17 @@ use App\Repository\RuleCandidateRepository;
 use App\Service\Library\Rule\Model\MatchableEntryModel;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
+use App\Service\Library\Rule\RuleActions;
 use App\Service\Library\Rule\RuleMatcher;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
+use App\Tests\Support\RecordingRuleActionHandler;
 use App\Tests\Support\SeedsUsers;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class RuleMatcherTest extends DbTestCase
 {
@@ -47,7 +49,7 @@ final class RuleMatcherTest extends DbTestCase
 
         $muted = $this->matcher->matchArrived([$entry]);
 
-        self::assertSame([$entry->requireId()], self::collectEntryIds($muted));
+        self::assertSame([$entry->requireId()], array_column($muted, 'entryId'));
         self::assertSame(
             [[$alice->requireId(), $entry->requireId(), $rule->requireId()]],
             $this->findMutedRows(),
@@ -64,7 +66,6 @@ final class RuleMatcherTest extends DbTestCase
         $matches = $this->matcher->matchArrived([$entry]);
 
         self::assertEquals([new RuleMatchModel(RuleModel::fromRule($rule, null), $entry->requireId())], $matches);
-        self::assertSame(RuleAction::Mute, $matches[0]->rule->action);
     }
 
     public function testArrivalPassesOverAFeedNobodyMutesAndMatchesTheNextEntry(): void
@@ -79,7 +80,7 @@ final class RuleMatcherTest extends DbTestCase
 
         self::assertSame(
             [$entry->requireId()],
-            self::collectEntryIds($this->matcher->matchArrived([$passedOver, $entry])),
+            array_column($this->matcher->matchArrived([$passedOver, $entry]), 'entryId'),
         );
     }
 
@@ -97,6 +98,28 @@ final class RuleMatcherTest extends DbTestCase
             [[$alice->requireId(), $entry->requireId(), $first->requireId()]],
             $this->findMutedRows(),
         );
+    }
+
+    public function testTwoMatchingRulesBothReachTheAction(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $first = RuleModel::fromRule($this->persistRule($alice, RuleConditionKind::Words, 'tablet'), null);
+        $second = RuleModel::fromRule($this->persistRule($alice, RuleConditionKind::Words, '(g+)'), null);
+        $entry = $this->persistEntry($feed, '(g+) tablet');
+        $handler = new RecordingRuleActionHandler();
+        $matcher = ArrivedEntriesWiring::buildMatcherWithActions($this->entityManager, new RuleActions(
+            new ServiceLocator([RuleAction::Mute->value => static fn (): RecordingRuleActionHandler => $handler]),
+        ));
+        $expected = [
+            new RuleMatchModel($first, $entry->requireId()),
+            new RuleMatchModel($second, $entry->requireId()),
+        ];
+
+        self::assertEquals($expected, $matcher->matchArrived([$entry]));
+        $matcher->matchRules([$first, $second], [MatchableEntryModel::fromEntry($entry)]);
+
+        self::assertEquals([['apply', $expected], ['apply', $expected]], $handler->calls);
     }
 
     public function testArrivalMutesAnEntryWhoseWholeTitleIsATitleTerm(): void
@@ -207,7 +230,7 @@ final class RuleMatcherTest extends DbTestCase
         $entry = $this->persistEntry($feed, 'Hello');
         $this->persistCategories($entry, 'News', 'Sponsored');
 
-        self::assertSame([$entry->requireId()], self::collectEntryIds($this->matcher->matchArrived([$entry])));
+        self::assertSame([$entry->requireId()], array_column($this->matcher->matchArrived([$entry]), 'entryId'));
         self::assertSame(
             [[$alice->requireId(), $entry->requireId(), $rule->requireId()]],
             $this->findMutedRows(),
@@ -252,7 +275,7 @@ final class RuleMatcherTest extends DbTestCase
 
         self::assertSame(
             [$tagged->requireId()],
-            self::collectEntryIds($this->matcher->matchArrived([$plain, $tagged, $bobs])),
+            array_column($this->matcher->matchArrived([$plain, $tagged, $bobs]), 'entryId'),
         );
         self::assertSame(
             [[$alice->requireId(), $tagged->requireId(), $aliceRule->requireId()]],
@@ -304,7 +327,7 @@ final class RuleMatcherTest extends DbTestCase
 
         self::assertSame(
             [$muted->requireId()],
-            self::collectEntryIds($this->matcher->matchArrived([$elsewhere, $muted])),
+            array_column($this->matcher->matchArrived([$elsewhere, $muted]), 'entryId'),
         );
     }
 
@@ -370,36 +393,11 @@ final class RuleMatcherTest extends DbTestCase
         );
     }
 
-    /**
-     * @param list<RuleMatchModel> $matches
-     *
-     * @return list<int>
-     */
-    private static function collectEntryIds(array $matches): array
-    {
-        return array_map(static fn (RuleMatchModel $match): int => $match->entryId, $matches);
-    }
-
     private function subscribedUser(string $email, Feed $feed): User
     {
         $user = $this->user($email);
         $this->subscribe($user, $feed);
 
         return $user;
-    }
-
-    /** @return list<array{int, int, int}> user, entry and rule of every muted_entry row */
-    private function findMutedRows(): array
-    {
-        $this->entityManager->clear();
-
-        return array_map(
-            static fn (MutedEntry $row): array => [
-                $row->getUser()->requireId(),
-                $row->getEntry()->requireId(),
-                $row->getRule()->requireId(),
-            ],
-            $this->entityManager->getRepository(MutedEntry::class)->findAll(),
-        );
     }
 }

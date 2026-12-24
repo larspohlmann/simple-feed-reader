@@ -85,15 +85,6 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertSame(1, $this->rules()->countForUser($this->user->requireId()));
     }
 
-    public function testModelsCarryTheAction(): void
-    {
-        $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
-
-        [$model] = $this->rules()->findModelsForUsers([$this->user->requireId()]);
-
-        self::assertSame(RuleAction::Mute, $model->action);
-    }
-
     public function testExistsForUserComparesTheNormalizedTermExactly(): void
     {
         $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');

@@ -13,6 +13,7 @@ use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\Model\RuleConditionModel;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -30,7 +31,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Stores each (user, entry) pair once: a pair already stored keeps its first rule.
+     * Stores each (user, entry) pair once, with the first rule that names it, here or in an earlier call.
      *
      * @param list<RuleMatchModel> $matches
      *
@@ -92,28 +93,37 @@ final class MutedEntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param list<int> $feedIds the feeds the rule keeps; with none, every row of the rule goes
+     * A row stored between the read and the delete goes unreported; a removal locks the rule against that.
+     *
+     * @return list<int> the entries it brought back
+     */
+    public function deleteForRule(int $ruleId): array
+    {
+        $entryIds = self::findEntryIds($this->createRuleRowsQuery($ruleId));
+        $this->getEntityManager()->createQuery(
+            sprintf('DELETE FROM %s mutedEntry WHERE IDENTITY(mutedEntry.rule) = :rule', MutedEntry::class),
+        )
+            ->setParameter('rule', $ruleId)
+            ->execute();
+
+        return $entryIds;
+    }
+
+    /**
+     * @param non-empty-list<int> $feedIds the feeds the rule keeps
      *
      * @return list<int> the entries it brought back
      */
     public function deleteForRuleOutsideFeeds(int $ruleId, array $feedIds): array
     {
-        $query = $this->createQueryBuilder('mutedEntry')
-            ->select('IDENTITY(mutedEntry.entry) AS entryId')
-            ->where('IDENTITY(mutedEntry.rule) = :rule')
-            ->setParameter('rule', $ruleId)
-            ->orderBy('entryId');
-        if ([] !== $feedIds) {
-            $query
+        $entryIds = self::findEntryIds(
+            $this->createRuleRowsQuery($ruleId)
                 ->andWhere(sprintf(
                     'NOT EXISTS (SELECT 1 FROM %s entry WHERE entry = mutedEntry.entry AND entry.feed IN (:feedIds))',
                     Entry::class,
                 ))
-                ->setParameter('feedIds', $feedIds);
-        }
-        /** @var list<int|string> $rows */
-        $rows = $query->getQuery()->getSingleColumnResult();
-        $entryIds = array_map(intval(...), $rows);
+                ->setParameter('feedIds', $feedIds),
+        );
         $this->deleteForRuleAndEntries($ruleId, $entryIds);
 
         return $entryIds;
@@ -199,6 +209,24 @@ final class MutedEntryRepository extends ServiceEntityRepository
         }
 
         return $counts;
+    }
+
+    private function createRuleRowsQuery(int $ruleId): QueryBuilder
+    {
+        return $this->createQueryBuilder('mutedEntry')
+            ->select('IDENTITY(mutedEntry.entry) AS entryId')
+            ->where('IDENTITY(mutedEntry.rule) = :rule')
+            ->setParameter('rule', $ruleId)
+            ->orderBy('entryId');
+    }
+
+    /** @return list<int> */
+    private static function findEntryIds(QueryBuilder $ruleRows): array
+    {
+        /** @var list<int|string> $rows */
+        $rows = $ruleRows->getQuery()->getSingleColumnResult();
+
+        return array_map(intval(...), $rows);
     }
 
     /** @param list<int> $entryIds */

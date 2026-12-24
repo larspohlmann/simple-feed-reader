@@ -14,7 +14,7 @@ use App\Service\Library\Rule\Model\MatchableEntryModel;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
 
-/** Matches flushed entries; of a user's rules with one action, the lowest-id one that matches counts for an entry. */
+/** Matches flushed entries: every matching rule reaches its action, which decides what a second match means. */
 final readonly class RuleMatcher
 {
     public function __construct(
@@ -29,7 +29,7 @@ final readonly class RuleMatcher
     /**
      * @param list<Entry> $entries
      *
-     * @return list<RuleMatchModel> for every subscriber of their feeds
+     * @return list<RuleMatchModel> of every subscriber of their feeds; for an entry, each user's lowest rule id first
      */
     public function matchArrived(array $entries): array
     {
@@ -124,7 +124,7 @@ final readonly class RuleMatcher
      * @param list<RuleModel> $rules each user's lowest id first
      * @param list<string> $categoryLabels
      *
-     * @return list<RuleMatchModel> one per user and action with a matching rule, naming the first of them
+     * @return list<RuleMatchModel> one per matching rule, in the order of the rules
      */
     private function findMatches(array $rules, MatchableEntryModel $entry, array $categoryLabels): array
     {
@@ -136,7 +136,7 @@ final readonly class RuleMatcher
             return [];
         }
 
-        return self::collectFirstMatches($rules, $this->textFactory->buildForRules($entry, $rules, $categoryLabels));
+        return self::collectMatches($rules, $this->textFactory->buildForRules($entry, $rules, $categoryLabels));
     }
 
     /**
@@ -144,17 +144,16 @@ final readonly class RuleMatcher
      *
      * @return list<RuleMatchModel>
      */
-    private static function collectFirstMatches(array $rules, EntryTextModel $text): array
+    private static function collectMatches(array $rules, EntryTextModel $text): array
     {
         $matches = [];
         foreach ($rules as $rule) {
-            $outcomeKey = $rule->buildOutcomeKey();
-            if (!isset($matches[$outcomeKey]) && $rule->isMatchedBy($text)) {
-                $matches[$outcomeKey] = new RuleMatchModel($rule, $text->entryId);
+            if ($rule->isMatchedBy($text)) {
+                $matches[] = new RuleMatchModel($rule, $text->entryId);
             }
         }
 
-        return array_values($matches);
+        return $matches;
     }
 
     /**

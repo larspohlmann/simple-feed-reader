@@ -164,8 +164,7 @@ final readonly class RuleActions   // the only class that knows the locator; key
     public function forgetFeeds(int $userId, array $feedIds): void;   // every handler
 }
 
-RuleModel::buildOutcomeKey(): string           // user id and action: of the rules with one key, the first match counts
-RuleMatcher::matchArrived(array $entries): array   // list<RuleMatchModel>, was list<int>
+RuleMatcher::matchArrived(array $entries): array   // list<RuleMatchModel>, was list<int>; every match reaches the action
 MutedEntryRepository::insertMissing(array $matches, \DateTimeImmutable $mutedAt): int  // list<RuleMatchModel>
 ```
 
@@ -182,7 +181,7 @@ testForgetFeedsDropsOnlyThatUsersRows
 
 - [ ] **Step 2: Write the failing `RuleActionsTest`** with a fake handler: matches go to the handler of their action, `forgetEntries` and `forgetFeeds` reach every handler, and a container test asserts that every `RuleAction` case has a handler.
 - [ ] **Step 3: Run both.** Expected: FAIL, classes missing.
-- [ ] **Step 4: Implement.** `MuteActionHandler` is indexed with `#[AsTaggedItem(index: RuleAction::Mute->value)]` and takes `MutedEntryRepository` and `NaiveUtcClock`. `RuleMatcher`, `RuleEditor` and `RuleBackfill` lose `MutedEntryRepository` and take `RuleActions`. `RuleMatcher::collectFirstMatches()` keys by `buildOutcomeKey()`.
+- [ ] **Step 4: Implement.** `MuteActionHandler` is indexed with `#[AsTaggedItem(index: RuleAction::Mute->value)]` and takes `MutedEntryRepository` and `NaiveUtcClock`. `RuleMatcher`, `RuleEditor` and `RuleBackfill` lose `MutedEntryRepository` and take `RuleActions`. `RuleMatcher::collectMatches()` returns every matching rule, each user's lowest id first; the mute handler keeps the first by `muted_entry`'s own key.
 - [ ] **Step 5: Route removal and feed changes through `withdraw()`.** `RuleEditor::remove()` calls `withdraw($rule, [])` and deletes the rule in one transaction, then matches the returned entries again. `storeFeeds()` calls it only when the rule does not cover all feeds. `MutedEntryRepository::findEntryIdsForTerm()` goes with its last caller.
 - [ ] **Step 6: Keep the unread count right.** `ArrivedEntries::settle()` takes the entry ids of the matches whose action is `Mute`. Add `testArrivalReturnsTheMatchWithItsRuleAndAction` to `RuleMatcherTest`; the rest of that file asserts ids through a small helper in the test.
 - [ ] **Step 7: Add the pins of the Review Focus** where no test holds them yet: `testARuleWithNoFeedLeftMatchesNothingAfterAnEdit` in `RuleEditorTest`, and `testRemovingARuleLeavesThePostHiddenUnderTheOtherMatchingRule`.
@@ -197,4 +196,3 @@ testForgetFeedsDropsOnlyThatUsersRows
 - The full gate set of CLAUDE.md for a backend-only branch, once: cs, stan, md, tramp, both test legs, `infection:diff`, `composer perf`, PhpStorm lint.
 - The unchanged frontend against the changed backend: `npm run e2e -- muted-terms`, and by hand on the dev stack add, limit to a feed, open the hidden posts, remove. Migrate the dev database first.
 - The pull request says `Part of #3219`, not `Closes`, because step 2 follows.
-- It also names the deploy window: Strato migrates seconds before the new code goes live, and until then the old code meets renamed tables. Article lists read only `muted_entry.user_id` and `entry_id` and keep working; the muted-terms page, a refresh and the pass over older posts can fail in those seconds and recover on the next run.

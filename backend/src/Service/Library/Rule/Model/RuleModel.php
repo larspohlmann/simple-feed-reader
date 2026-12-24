@@ -45,12 +45,6 @@ final readonly class RuleModel
         );
     }
 
-    /** Of the rules with one key, the first match counts. */
-    public function buildOutcomeKey(): string
-    {
-        return $this->userId . ' ' . $this->action->value;
-    }
-
     public function isForFeed(int $feedId): bool
     {
         return null === $this->feedIds || \in_array($feedId, $this->feedIds, true);

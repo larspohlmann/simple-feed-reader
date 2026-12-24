@@ -100,4 +100,19 @@ trait MutesEntries
         $this->entityManager->persist(new MutedEntry($user, $entry, $rule, $mutedAt));
         $this->entityManager->flush();
     }
+
+    /** @return list<array{int, int, int}> user, entry and rule of every muted_entry row */
+    private function findMutedRows(): array
+    {
+        $this->entityManager->clear();
+
+        return array_map(
+            static fn (MutedEntry $row): array => [
+                $row->getUser()->requireId(),
+                $row->getEntry()->requireId(),
+                $row->getRule()->requireId(),
+            ],
+            $this->entityManager->getRepository(MutedEntry::class)->findBy([], ['user' => 'ASC', 'entry' => 'ASC']),
+        );
+    }
 }
