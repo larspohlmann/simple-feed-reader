@@ -45,6 +45,14 @@ trait NamesLabels
         return $entryLabel;
     }
 
+    private function readLabeledAt(Label $label, Entry $entry): mixed
+    {
+        return $this->labelEntityManager()->getConnection()->fetchOne(
+            'SELECT labeled_at FROM entry_label WHERE label_id = ? AND entry_id = ?',
+            [$label->requireId(), $entry->requireId()],
+        );
+    }
+
     private function labelEntityManager(): EntityManagerInterface
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);

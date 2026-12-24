@@ -62,8 +62,8 @@ final class EntryListSortTest extends TestCase
 
     public function testTheFavoritesAndKeptViewsSortByTheirMarkInstants(): void
     {
-        self::assertSame(EntryListSort::FavoritedAt, EntryListSort::forView(EntryView::Favorites));
-        self::assertSame(EntryListSort::KeptAt, EntryListSort::forView(EntryView::Kept));
+        self::assertSame(EntryListSort::FavoritedAt, EntryListSort::forView(EntryView::Favorites, null));
+        self::assertSame(EntryListSort::KeptAt, EntryListSort::forView(EntryView::Kept, null));
         self::assertSame('es.favoritedAt', EntryListSort::FavoritedAt->orderColumn());
         self::assertSame('es.keptAt', EntryListSort::KeptAt->orderColumn());
     }
@@ -73,7 +73,7 @@ final class EntryListSortTest extends TestCase
         $computedSortInstant = new \DateTimeImmutable('2026-11-09T14:00:00Z');
         $row = $this->row(computedSortInstant: $computedSortInstant);
 
-        self::assertSame(EntryListSort::LikedAt, EntryListSort::forView(EntryView::Liked));
+        self::assertSame(EntryListSort::LikedAt, EntryListSort::forView(EntryView::Liked, null));
         self::assertSame($computedSortInstant, EntryListSort::LikedAt->requireInstant($row));
         self::assertStringStartsWith('LATEST_INSTANT(es.likedAt, (SELECT MAX(', EntryListSort::LikedAt->orderColumn());
     }
@@ -87,7 +87,7 @@ final class EntryListSortTest extends TestCase
 
     public function testTheLabeledViewSortsByItsLatestLabel(): void
     {
-        self::assertSame(EntryListSort::LabeledAt, EntryListSort::forView(EntryView::Labeled));
+        self::assertSame(EntryListSort::LabeledAt, EntryListSort::forView(EntryView::Labeled, null));
         self::assertStringStartsWith('(SELECT MAX(', EntryListSort::LabeledAt->orderColumn());
         self::assertStringContainsString(':labelScopeId', EntryListSort::ScopedLabelAt->orderColumn());
     }

@@ -10,7 +10,6 @@ use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\Label;
 use App\Entity\User;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
@@ -318,7 +317,7 @@ final class SavedStateMoverTest extends DbTestCase
         $this->entityManager->clear();
 
         self::assertSame(['Work'], $this->labelNamesOn($this->user, $targetId));
-        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $targetId));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
     public function testAMovedLabelKeepsItsDate(): void
@@ -330,8 +329,8 @@ final class SavedStateMoverTest extends DbTestCase
 
         $this->moveSourceToTarget();
 
-        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target->requireId()));
-        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($readLater, $this->target->requireId()));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($readLater, $this->target));
     }
 
     public function testATargetAlreadyLabelledKeepsItsOwnDate(): void
@@ -342,7 +341,7 @@ final class SavedStateMoverTest extends DbTestCase
 
         $this->moveSourceToTarget();
 
-        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target->requireId()));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
     public function testAnotherUsersLabelOnTheSourceStaysWhereItIs(): void
@@ -383,14 +382,6 @@ final class SavedStateMoverTest extends DbTestCase
         $shares = $this->entityManager->getRepository(EntryShare::class);
 
         return $shares->findSharedAt($this->user->requireId(), $entryId);
-    }
-
-    private function readLabeledAt(Label $label, int $entryId): mixed
-    {
-        return $this->entityManager->getConnection()->fetchOne(
-            'SELECT labeled_at FROM entry_label WHERE label_id = ? AND entry_id = ?',
-            [$label->requireId(), $entryId],
-        );
     }
 
     /** @return list<string> */

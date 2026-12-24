@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\ListCache;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\Label;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
@@ -15,11 +14,13 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SeedsUsers;
 
 final class MuteExemptionWritesTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use ReadsListCacheServices;
     use SeedsUsers;
 
@@ -79,10 +80,8 @@ final class MuteExemptionWritesTest extends DbTestCase
 
     private function persistLabel(User $user, Entry $entry): Label
     {
-        $label = new Label($user, 'later');
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager->flush();
+        $label = $this->labelNamed($user, 'later');
+        $this->attachLabel($label, $entry);
 
         return $label;
     }

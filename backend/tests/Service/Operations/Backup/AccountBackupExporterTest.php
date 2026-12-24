@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Backup;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -28,6 +27,7 @@ use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\FullyPopulatedAccount;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\SocialAccounts;
@@ -38,6 +38,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class AccountBackupExporterTest extends DbTestCase
 {
+    use NamesLabels;
     use PersistsLabels;
     use SerializesBackupLines;
 
@@ -500,9 +501,8 @@ final class AccountBackupExporterTest extends DbTestCase
         ];
         $labeledAt = new \DateTimeImmutable('2026-12-01T08:00:00Z');
         foreach ($labels as $label) {
-            $this->entityManager->persist(new EntryLabel($label, $entry, $labeledAt));
+            $this->attachLabel($label, $entry, $labeledAt);
         }
-        $this->entityManager->flush();
 
         $stateLines = array_values(array_filter(
             array_merge(...$this->decodedParts($user)),

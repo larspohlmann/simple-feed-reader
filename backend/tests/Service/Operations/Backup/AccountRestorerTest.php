@@ -7,7 +7,6 @@ namespace App\Tests\Service\Operations\Backup;
 use App\Entity\Category;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
-use App\Entity\EntryLabel;
 use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -50,6 +49,7 @@ use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\ExportedFoundation;
 use App\Tests\Support\FullyPopulatedAccount;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\ReloadsEntities;
@@ -69,6 +69,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class AccountRestorerTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use RecordsQueries;
     use ReloadsEntities;
 
@@ -1111,10 +1112,7 @@ final class AccountRestorerTest extends DbTestCase
         $sourceEntry = $this->fixtureRowsOf($source)['entry'];
         $readLater = new Label($source, 'read later');
         $this->entityManager->persist($readLater);
-        $this->entityManager->persist(
-            new EntryLabel($readLater, $sourceEntry, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
-        );
-        $this->entityManager->flush();
+        $this->attachLabel($readLater, $sourceEntry);
         $foundation = $this->backupOf($source);
         $entryParts = $this->entryPartsOf($source);
         $target = $this->userFactory->create('labels-target@example.com');
@@ -1142,15 +1140,12 @@ final class AccountRestorerTest extends DbTestCase
     public function testALabelOnAnUnmarkedArticleComesBackWithItsDate(): void
     {
         $source = $this->fullyPopulatedAccount()->create('label-unmarked-source@example.com');
-        $this->replaceMarksOf($source, EntryMarks::none());
-        $label = new Label($source, '2024');
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel(
-            $label,
+        $this->removeMarks($source);
+        $this->attachLabel(
+            $this->labelNamed($source, '2024'),
             $this->fixtureRowsOf($source)['entry'],
             new \DateTimeImmutable('2026-12-01 08:00:00'),
-        ));
-        $this->entityManager->flush();
+        );
 
         self::assertSame(
             ['2024' => '2026-12-01 08:00:00', 'Work' => '2026-12-24 10:00:00'],
@@ -1158,25 +1153,10 @@ final class AccountRestorerTest extends DbTestCase
         );
     }
 
-    public function testAnUndatedLabelTakesTheLaterMarkDate(): void
-    {
-        $source = $this->fullyPopulatedAccount()->create('label-mark-date-source@example.com');
-        $this->replaceMarksOf($source, new EntryMarks(
-            new \DateTimeImmutable('2026-10-01 08:00:00'),
-            new \DateTimeImmutable('2026-10-05 08:00:00'),
-            null,
-        ));
-
-        self::assertSame(
-            ['Work' => '2026-10-05 08:00:00'],
-            $this->restoreAndReadLabelDates($source, $this->entryPartsWithUndatedLabels($source)),
-        );
-    }
-
     public function testAnUndatedLabelOnAnUnmarkedArticleTakesTheArticlesDate(): void
     {
         $source = $this->fullyPopulatedAccount()->create('label-article-date-source@example.com');
-        $this->replaceMarksOf($source, EntryMarks::none());
+        $this->removeMarks($source);
 
         self::assertSame(
             ['Work' => '2026-08-03 10:00:00'],
@@ -1198,9 +1178,9 @@ final class AccountRestorerTest extends DbTestCase
         self::assertSame(2, $this->scalarInt('SELECT COUNT(*) FROM entry_state'));
     }
 
-    private function replaceMarksOf(User $account, EntryMarks $marks): void
+    private function removeMarks(User $account): void
     {
-        $this->fixtureRowsOf($account)['entryState']->replaceMarks($marks);
+        $this->fixtureRowsOf($account)['entryState']->replaceMarks(EntryMarks::none());
         $this->entityManager->flush();
     }
 

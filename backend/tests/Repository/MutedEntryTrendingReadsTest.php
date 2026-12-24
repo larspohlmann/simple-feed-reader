@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
-use App\Entity\Label;
 use App\Entity\LinkCardContent;
 use App\Entity\MutedTerm;
 use App\Entity\TrendingStory;
@@ -32,6 +30,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\LikedPostFixtures;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\TrendingFixtures;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,6 +38,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class MutedEntryTrendingReadsTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
 
     private const string AT = '2031-05-14 12:00:00';
 
@@ -353,10 +353,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     private function label(User $owner, Entry $entry): void
     {
-        $label = new Label($owner, 'label-' . $entry->requireId());
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager->flush();
+        $this->attachLabel($this->labelNamed($owner, 'label-' . $entry->requireId()), $entry);
     }
 
     private function share(Entry $entry): void
