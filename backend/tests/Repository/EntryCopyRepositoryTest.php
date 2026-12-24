@@ -97,6 +97,40 @@ final class EntryCopyRepositoryTest extends DbTestCase
         );
     }
 
+    public function testACrossPostInAFollowedFeedIsACopy(): void
+    {
+        $entry = $this->persistAt($this->feed, 'https://lemmy.example/post/1');
+        $crossPost = $this->persistAt($this->otherFeed, 'https://lemmy.example/post/2');
+        $unrelated = $this->persistAt($this->otherFeed, 'https://lemmy.example/post/3');
+        $this->linkToOwnItem($entry, 'shared');
+        $this->linkToOwnItem($crossPost, 'shared');
+        $this->linkToOwnItem($unrelated, 'another');
+
+        self::assertSame(
+            [$entry->requireId() => [$entry->requireId(), $crossPost->requireId()]],
+            $this->findCopyIds($entry),
+        );
+    }
+
+    public function testACrossPostInAFeedTheUserDoesNotFollowIsLeftOut(): void
+    {
+        $entry = $this->persistAt($this->feed, 'https://lemmy.example/post/1');
+        $this->linkToOwnItem($entry, 'shared');
+        $this->linkToOwnItem($this->persistAt($this->foreignFeed, 'https://lemmy.example/post/2'), 'shared');
+
+        self::assertSame([$entry->requireId() => [$entry->requireId()]], $this->findCopyIds($entry));
+    }
+
+    public function testItemsWithoutACrossPostHashAreNoCopies(): void
+    {
+        $entry = $this->persistAt($this->feed, 'https://lemmy.example/post/1');
+        $other = $this->persistAt($this->otherFeed, 'https://lemmy.example/post/2');
+        $this->linkToOwnItem($entry, null);
+        $this->linkToOwnItem($other, null);
+
+        self::assertSame([$entry->requireId() => [$entry->requireId()]], $this->findCopyIds($entry));
+    }
+
     public function testNoEntriesHaveNoCopies(): void
     {
         self::assertSame([], $this->findCopyIds());
@@ -123,6 +157,20 @@ final class EntryCopyRepositoryTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    private function linkToOwnItem(Entry $entry, ?string $crossPostKey): void
+    {
+        $item = LikedPostFixtures::linkNewItem(
+            $this->entityManager,
+            $entry,
+            CanonicalItemKind::Lemmy,
+            'lemmy:post-' . $entry->requireId(),
+        );
+        if (null !== $crossPostKey) {
+            $item->recordCrossPostHash(hash('sha256', $crossPostKey));
+        }
+        $this->entityManager->flush();
     }
 
     private function linkToOneItem(Entry $entry, Entry ...$copies): void

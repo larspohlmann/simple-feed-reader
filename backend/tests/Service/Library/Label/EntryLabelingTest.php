@@ -210,6 +210,49 @@ final class EntryLabelingTest extends DbTestCase
         self::assertSame([$entry->requireId(), $copy->requireId()], $this->findTakenOffEntryIds($label));
     }
 
+    public function testDetachTakesTheRuleLabelOffACrossPostAndMarksIt(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-cross-post@example.com');
+        [$entry, $crossPost] = $this->persistCrossPosts($user);
+        $rule = $this->persistLabelingRule($user);
+        $this->attachLabelByRule($label, $entry, $rule);
+        $this->attachLabelByRule($label, $crossPost, $rule);
+
+        $this->labeling()->detach($label, $entry);
+
+        self::assertSame([], $this->findLabelRows($label));
+        self::assertSame([$entry->requireId(), $crossPost->requireId()], $this->findTakenOffEntryIds($label));
+    }
+
+    public function testDetachLeavesAHandLabelOnACrossPost(): void
+    {
+        [$user, $label] = $this->seedLabelAndEntry('labeling-hand-cross-post@example.com');
+        [$entry, $crossPost] = $this->persistCrossPosts($user);
+        $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($user));
+        $this->attachLabel($label, $crossPost);
+
+        $this->labeling()->detach($label, $entry);
+
+        self::assertSame([[$crossPost->requireId(), null]], $this->findLabelRows($label));
+    }
+
+    /** @return array{Entry, Entry} two items with one cross-post hash, each in a feed of the user */
+    private function persistCrossPosts(User $user): array
+    {
+        $posts = $this->persistInTwoFeeds($user, null);
+        foreach ($posts as $position => $post) {
+            LikedPostFixtures::linkNewItem(
+                $this->entityManager,
+                $post,
+                CanonicalItemKind::Lemmy,
+                'lemmy:labelled-cross-post-' . $position,
+            )->recordCrossPostHash(hash('sha256', 'labelled-cross-post'));
+        }
+        $this->entityManager->flush();
+
+        return $posts;
+    }
+
     /** @return array{Entry, Entry} one post in two feeds of the user, linked to one item */
     private function persistItemCopies(User $user): array
     {

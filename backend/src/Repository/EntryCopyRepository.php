@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\CanonicalItem;
 use App\Entity\Entry;
 use App\Entity\Subscription;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 
 /**
- * Copies share a canonical item or an address, as DuplicateCollapseDql folds them. A cross-post, which the lists fold
- * too, is a post of its own.
+ * The copies every list folds (DuplicateCollapseDql), cross-posts included. Your Stream also folds posts under the
+ * article they link to; those are no copies of it.
  */
 final readonly class EntryCopyRepository
 {
@@ -34,8 +36,13 @@ final readonly class EntryCopyRepository
             $copyIds[$entryId] = [$entryId => $entryId];
         }
         // One query per key, as in DuplicateCollapseDql: an OR of the keys loses their indexes.
-        foreach (['canonicalItem', 'location.urlHash'] as $sharedField) {
-            foreach ($this->findPairs($userId, $entryIds, $sharedField) as $pair) {
+        $copyQueries = [
+            $this->buildSharedFieldQuery('canonicalItem'),
+            $this->buildSharedFieldQuery('location.urlHash'),
+            $this->buildCrossPostQuery(),
+        ];
+        foreach ($copyQueries as $copyQuery) {
+            foreach (self::findPairs($copyQuery, $userId, $entryIds) as $pair) {
                 $copyIds[$pair['entryId']][$pair['copyId']] = $pair['copyId'];
             }
         }
@@ -43,18 +50,36 @@ final readonly class EntryCopyRepository
         return array_map(self::sortIds(...), $copyIds);
     }
 
+    private function buildSharedFieldQuery(string $sharedField): QueryBuilder
+    {
+        return $this->createSourceQuery()
+            ->join(Entry::class, 'copy', 'ON', \sprintf('copy.%1$s = source.%1$s', $sharedField));
+    }
+
+    private function buildCrossPostQuery(): QueryBuilder
+    {
+        return $this->createSourceQuery()
+            ->join('source.canonicalItem', 'sourceItem')
+            ->join(CanonicalItem::class, 'copyItem', 'ON', 'copyItem.crossPostHash = sourceItem.crossPostHash')
+            ->join(Entry::class, 'copy', 'ON', 'copy.canonicalItem = copyItem');
+    }
+
+    private function createSourceQuery(): QueryBuilder
+    {
+        return $this->entityManager->createQueryBuilder()
+            ->select('source.id AS entryId', 'copy.id AS copyId')
+            ->from(Entry::class, 'source');
+    }
+
     /**
      * @param list<int> $entryIds
      *
      * @return list<array{entryId: int, copyId: int}>
      */
-    private function findPairs(int $userId, array $entryIds, string $sharedField): array
+    private static function findPairs(QueryBuilder $copyQuery, int $userId, array $entryIds): array
     {
         /** @var list<array{entryId: int, copyId: int}> $pairs */
-        $pairs = $this->entityManager->createQueryBuilder()
-            ->select('source.id AS entryId', 'copy.id AS copyId')
-            ->from(Entry::class, 'source')
-            ->join(Entry::class, 'copy', 'ON', \sprintf('copy.%1$s = source.%1$s', $sharedField))
+        $pairs = $copyQuery
             ->join(Subscription::class, 'subscription', 'ON', 'subscription.feed = copy.feed')
             ->where('source.id IN (:entryIds)')
             ->andWhere('subscription.user = :user')
