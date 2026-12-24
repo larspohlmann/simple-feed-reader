@@ -234,7 +234,7 @@ describe('ManageActions', () => {
     expect(JSON.stringify(open.mock.calls[0])).toContain('Home@bsky');
   });
 
-  it('unsubscribe: says where favourites and kept posts go', () => {
+  it('unsubscribe: says where the saved posts go', () => {
     closed = undefined;
     service.unsubscribe(
       makeSubscription({
@@ -245,7 +245,7 @@ describe('ManageActions', () => {
     );
 
     expect(JSON.stringify(open.mock.calls[0])).toContain(
-      'Favourites and kept posts move to Saved from Bluesky.',
+      'Favourites and kept, shared and labelled posts move to Saved from Bluesky.',
     );
   });
 
