@@ -1,0 +1,161 @@
+<app-settings-stack>
+  <app-settings-group
+    icon="rule"
+    [title]="'settings.rules.title' | transloco"
+    [caption]="'settings.rules.caption' | transloco"
+  >
+    <app-button groupActions variant="primary" data-testid="rule-new" (click)="openDialog(null)">
+      <app-icon name="add" size="sm" /> {{ 'settings.rules.new' | transloco }}
+    </app-button>
+
+    @if (showsBar()) {
+      <div class="bar" data-testid="rules-bar">
+        <div
+          class="chips"
+          role="group"
+          data-testid="rules-filter"
+          [attr.aria-label]="'settings.rules.filterRules' | transloco"
+        >
+          @for (option of filters; track option) {
+            <button
+              type="button"
+              class="chip"
+              [attr.data-testid]="'rules-filter-' + option"
+              [attr.aria-pressed]="filter() === option"
+              (click)="pickFilter(option)"
+            >
+              {{ 'settings.rules.filter.' + option | transloco }} {{ filterCounts()[option] }}
+            </button>
+          }
+        </div>
+        <div class="chips" role="group" data-testid="rules-sort" aria-labelledby="rules-sort-label">
+          <span class="sort-label" id="rules-sort-label">{{
+            'settings.rules.sort.label' | transloco
+          }}</span>
+          @for (key of sortKeys; track key) {
+            <button
+              type="button"
+              class="chip"
+              [attr.data-testid]="'rules-sort-' + key"
+              [attr.aria-pressed]="order().by === key"
+              (click)="pickSort(key)"
+            >
+              {{ 'settings.rules.sort.' + key | transloco }}
+              @if (order().by === key) {
+                @let direction = order().descending ? 'DescendingSpoken' : 'AscendingSpoken';
+                <span class="sr-only">{{
+                  'settings.rules.sort.' + key + direction | transloco
+                }}</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (loadError(); as message) {
+      <app-error-banner class="state" [message]="message" />
+    }
+
+    @if (loaded() && visibleRules().length === 0 && loadError() === null) {
+      <p class="empty" data-testid="rules-empty">{{ 'settings.rules.empty' | transloco }}</p>
+    }
+
+    @for (rule of visibleRules(); track rule.id) {
+      @let action = rule.action;
+      <app-settings-row data-testid="rule-row" [title]="rule.term">
+        <span rowDescription [id]="'rule-line-' + rule.id">
+          @let feedless = hasNoFeedLeft(rule);
+          @let named = feedLines.canName(rule);
+          {{ 'settings.rules.kind.' + rule.kind | transloco }}
+          @if (named) {
+            @let feedsText = feedLines.format(rule);
+            @let feedsShortText = feedLines.formatShort(rule);
+            &ngsp;<span aria-hidden="true">·</span>&ngsp;
+            @if (feedsShortText === feedsText) {
+              <span data-testid="rule-feeds" [class.gone]="feedless">{{ feedsText }}</span>
+            } @else {
+              <span data-testid="rule-feeds" [attr.title]="feedsText">
+                <span aria-hidden="true">{{ feedsShortText }}</span>
+                <span class="sr-only">{{ feedsText }}</span>
+              </span>
+            }
+          }
+          @if (!named || !feedless) {
+            &ngsp;<span aria-hidden="true">·</span>&ngsp;
+            @let countKey = action.type === 'mute' ? 'hiddenCount' : 'labelledCount';
+            @let countText = 'settings.rules.' + countKey | transloco: { count: rule.matchCount };
+            @if (rule.matching) {
+              {{ 'settings.rules.matching' | transloco }}
+              <app-pending-dots class="matching-dots" />
+            } @else if (rule.matchCount === 0) {
+              {{ countText }}
+            } @else if (action.type === 'mute') {
+              <a
+                class="quiet-link"
+                data-testid="rule-count"
+                [routerLink]="['/settings/rules/muted', rule.id]"
+                >{{ countText }}</a
+              >
+            } @else {
+              <a
+                class="quiet-link"
+                data-testid="rule-count"
+                routerLink="/"
+                [queryParams]="{ view: 'labeled', label: action.labelId }"
+                >{{ countText }}</a
+              >
+            }
+          }
+        </span>
+        @if (action.type === 'mute') {
+          <span rowPill appPill="chip" data-testid="rule-result" [id]="'rule-result-' + rule.id">
+            <app-icon name="visibility_off" size="sm" />
+            <span class="pill-label">{{ 'settings.rules.action.mute' | transloco }}</span>
+          </span>
+        } @else if (findLabel(action); as label) {
+          <span rowPill appPill="chip" data-testid="rule-result" [id]="'rule-result-' + rule.id">
+            <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+            <span class="pill-label">{{ label.name }}</span>
+          </span>
+        }
+        <app-button
+          variant="outline"
+          size="sm"
+          data-testid="rule-edit"
+          [ariaLabel]="'settings.rules.editRule' | transloco: { term: rule.term }"
+          [ariaDescribedBy]="'rule-line-' + rule.id + ' rule-result-' + rule.id"
+          (click)="openDialog(rule)"
+        >
+          {{ 'settings.rules.edit' | transloco }}
+        </app-button>
+      </app-settings-row>
+    }
+
+    @if (filterCounts().mute > 0) {
+      <a
+        class="show-all quiet-link"
+        data-testid="rules-show-all"
+        routerLink="/settings/rules/muted"
+        >{{ 'settings.rules.showAll' | transloco }}</a
+      >
+    }
+  </app-settings-group>
+
+  <app-settings-group headless>
+    <dl class="explanation">
+      <div>
+        <dt>{{ 'settings.rules.action.mute' | transloco }}</dt>
+        <dd>{{ 'settings.rules.explanation.mute' | transloco }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'settings.rules.action.label' | transloco }}</dt>
+        <dd>{{ 'settings.rules.explanation.label' | transloco }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'settings.rules.explanation.bothTitle' | transloco }}</dt>
+        <dd>{{ 'settings.rules.explanation.both' | transloco }}</dd>
+      </div>
+    </dl>
+  </app-settings-group>
+</app-settings-stack>

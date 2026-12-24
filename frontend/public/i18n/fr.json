@@ -304,49 +304,51 @@
       "quota": "Le navigateur autorise ce site à utiliser jusqu'à {{quota}}.",
       "syncNow": "Synchroniser"
     },
-    "mutedTerms": {
-      "title": "Termes masqués",
-      "caption": "Les publications qui contiennent l'un de ces mots, qui viennent de l'un de ces comptes ou qui portent exactement l'un de ces titres ou l'une de ces catégories sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un libellé restent toujours visibles. Un terme s'applique à tous les flux, ou seulement à ceux que vous choisissez.",
+    "rules": {
+      "title": "Règles",
+      "caption": "Masquer les publications correspondantes ou leur ajouter un libellé, automatiquement.",
+      "new": "Nouvelle règle",
+      "edit": "Modifier",
+      "editRule": "Modifier la règle « {{term}} »",
+      "editTitle": "Modifier la règle",
+      "empty": "Aucune règle pour l'instant.",
       "kind": {
         "words": "Mots",
         "account": "Compte",
         "title": "Titre",
         "category": "Catégorie"
       },
-      "placeholder": {
-        "words": "par ex. crypto",
-        "account": "par ex. nom@mastodon.social",
-        "title": "par ex. Revue de la semaine",
-        "category": "par ex. Sponsorisé"
+      "action": {
+        "mute": "Masquer",
+        "label": "Ajouter un libellé"
       },
-      "appliesTo": "S'applique à :",
-      "wildcardHint": "* remplace n'importe quel nombre de caractères, ? un seul : sport* masque aussi « sportif » et « sportive ».",
-      "add": "Masquer",
-      "remove": "Retirer",
-      "hiddenCount": "Masqués : {{count}}",
-      "matching": "Recherche en cours",
+      "filterRules": "Filtrer les règles",
+      "filter": {
+        "all": "Toutes",
+        "mute": "Masquer",
+        "label": "Libellé"
+      },
       "sort": {
         "label": "Trier",
         "name": "Nom",
-        "hidden": "Masqués",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
+        "matches": "Correspondances",
         "nameAscendingSpoken": ", de A à Z",
         "nameDescendingSpoken": ", de Z à A",
-        "hiddenDescendingSpoken": ", du plus grand nombre au plus petit",
-        "hiddenAscendingSpoken": ", du plus petit nombre au plus grand",
-        "hiddenAscending": "↑",
-        "hiddenDescending": "↓"
+        "matchesDescendingSpoken": ", du plus grand nombre au plus petit",
+        "matchesAscendingSpoken": ", du plus petit nombre au plus grand"
       },
-      "emptyKind": {
-        "words": "Aucun mot masqué pour l'instant.",
-        "account": "Aucun compte masqué pour l'instant.",
-        "title": "Aucun titre masqué pour l'instant.",
-        "category": "Aucune catégorie masquée pour l'instant."
+      "hiddenCount": "Masqués : {{count}}",
+      "labelledCount": "Avec libellé : {{count}}",
+      "matching": "Recherche en cours",
+      "explanation": {
+        "mute": "Masque la publication dans toutes les listes. Les favoris et les publications mises de côté, aimées ou partagées restent visibles, tout comme celles auxquelles vous avez ajouté un libellé vous-même.",
+        "label": "Ajoute le libellé à la publication. Elle est quand même nettoyée comme les autres. Pour la garder, mettez-la de côté ou en favori.",
+        "bothTitle": "Quand une publication correspond aux deux",
+        "both": "Elle est masquée."
       },
       "showAll": "Voir toutes les publications masquées",
-      "hiddenTitle": "Publications masquées",
-      "hiddenEmpty": "Plus rien n'est masqué.",
+      "mutedTitle": "Publications masquées",
+      "mutedEmpty": "Plus rien n'est masqué.",
       "reason": {
         "words": "Masqué pour « {{term}} »",
         "account": "Compte masqué {{term}}",
@@ -364,8 +366,7 @@
         "noMatch": "Aucun flux ne correspond.",
         "noSocial": "Vous ne suivez aucun flux de réseau social, et un compte ne peut apparaître que là.",
         "more": "{{names}} +{{count}}",
-        "gone": "Il ne reste aucun de ses flux",
-        "change": "Modifier les flux de « {{term}} » : {{feeds}}"
+        "gone": "Il ne reste aucun de ses flux"
       }
     },
     "appearance": {

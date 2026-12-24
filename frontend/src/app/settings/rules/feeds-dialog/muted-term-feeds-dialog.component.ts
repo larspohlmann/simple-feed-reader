@@ -16,23 +16,23 @@ import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
 import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.component';
 import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
-import { MutedTermKind } from '../muted-term';
+import { RuleKind } from '../rule';
 import {
   ALL_FEEDS,
   FeedOption,
-  MutedTermFeeds,
+  RuleFeeds,
   UNKNOWN_FEED_PROBLEM,
   buildNameCollator,
   feedOption,
   offeredFeeds,
-} from '../muted-term-feeds';
+} from '../rule-feeds';
 
 export interface MutedTermFeedsDialogData {
   /** Null for the term still being typed into the form. */
   readonly term: string | null;
-  readonly kind: MutedTermKind;
-  readonly feeds: MutedTermFeeds;
-  readonly save: (feeds: MutedTermFeeds) => Observable<unknown>;
+  readonly kind: RuleKind;
+  readonly feeds: RuleFeeds;
+  readonly save: (feeds: RuleFeeds) => Observable<unknown>;
 }
 
 type FeedsChoice = 'all' | 'only';

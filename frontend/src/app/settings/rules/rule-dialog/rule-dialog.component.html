@@ -1,0 +1,9 @@
+<app-overlay-panel
+  cdkTrapFocus
+  fillOnMobile
+  [heading]="(data.rule === null ? 'settings.rules.new' : 'settings.rules.editTitle') | transloco"
+>
+  <app-button footer data-testid="rule-dialog-cancel" (click)="cancel()">
+    {{ 'dialog.cancel' | transloco }}
+  </app-button>
+</app-overlay-panel>

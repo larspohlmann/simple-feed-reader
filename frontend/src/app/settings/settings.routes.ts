@@ -35,29 +35,26 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
-        path: 'muted-terms',
-        title: sectionLabelKey('muted-terms'),
+        path: 'rules',
+        title: sectionLabelKey('rules'),
         loadComponent: () =>
-          import('./muted-terms/muted-terms-section.component').then(
-            (module) => module.MutedTermsSectionComponent,
-          ),
+          import('./rules/rules-section.component').then((module) => module.RulesSectionComponent),
       },
       {
-        path: 'muted-terms/hidden',
-        title: 'settings.mutedTerms.hiddenTitle',
+        path: 'rules/muted',
+        title: 'settings.rules.mutedTitle',
         loadComponent: () =>
-          import('./muted-terms/muted-posts.component').then(
-            (module) => module.MutedPostsComponent,
-          ),
+          import('./rules/muted-posts.component').then((module) => module.MutedPostsComponent),
       },
       {
-        path: 'muted-terms/hidden/:termId',
-        title: 'settings.mutedTerms.hiddenTitle',
+        path: 'rules/muted/:ruleId',
+        title: 'settings.rules.mutedTitle',
         loadComponent: () =>
-          import('./muted-terms/muted-posts.component').then(
-            (module) => module.MutedPostsComponent,
-          ),
+          import('./rules/muted-posts.component').then((module) => module.MutedPostsComponent),
       },
+      { path: 'muted-terms', redirectTo: 'rules', pathMatch: 'full' },
+      { path: 'muted-terms/hidden', redirectTo: 'rules/muted', pathMatch: 'full' },
+      { path: 'muted-terms/hidden/:termId', redirectTo: 'rules/muted/:termId', pathMatch: 'full' },
       {
         path: 'feed-directory',
         title: sectionLabelKey('feed-directory'),

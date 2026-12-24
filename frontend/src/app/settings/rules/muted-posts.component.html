@@ -1,11 +1,6 @@
 <div class="back-band">
-  <a
-    class="back"
-    data-testid="muted-posts-back"
-    routerLink="/settings/muted-terms"
-    [queryParams]="backParams()"
-  >
-    <app-icon name="arrow_back" size="sm" /> {{ 'settings.mutedTerms.title' | transloco }}
+  <a class="back" data-testid="muted-posts-back" routerLink="/settings/rules">
+    <app-icon name="arrow_back" size="sm" /> {{ 'settings.rules.title' | transloco }}
   </a>
 </div>
 
@@ -31,9 +26,9 @@
             }
             <span class="byline-text">{{ row.byline }} · {{ row.when }}</span>
           </span>
-          @if (term() === null && row.post.mutedBy; as reason) {
+          @if (ruleId() === null && row.post.mutedBy; as reason) {
             <span class="reason" data-testid="muted-post-reason">{{
-              'settings.mutedTerms.reason.' + reason.kind | transloco: { term: reason.term }
+              'settings.rules.reason.' + reason.kind | transloco: { term: reason.term }
             }}</span>
           }
         </span>
@@ -63,7 +58,7 @@
     } @empty {
       @if (!loading() && loadError() === null) {
         <p class="empty" data-testid="muted-posts-empty">
-          {{ 'settings.mutedTerms.hiddenEmpty' | transloco }}
+          {{ 'settings.rules.mutedEmpty' | transloco }}
         </p>
       }
     }

@@ -58,6 +58,19 @@ class DescriptionSlotHostComponent {}
 @Component({
   imports: [SettingsRowComponent],
   template: `
+    <app-settings-row title="T">
+      @if (true) {
+        <span rowPill class="pill">Mute</span>
+      }
+      <button class="ctl">x</button>
+    </app-settings-row>
+  `,
+})
+class PillSlotHostComponent {}
+
+@Component({
+  imports: [SettingsRowComponent],
+  template: `
     <app-settings-row title="Scraping">
       <span rowTitleTip class="badge" data-badge>Experimental</span>
       <button data-control>on</button>
@@ -130,6 +143,20 @@ describe('SettingsRowComponent', () => {
   it('applies the stackable class when stackable is true', async () => {
     const { el } = await render();
     expect(el.querySelector('.row')?.classList.contains('stackable')).toBe(true);
+  });
+
+  it('sets a projected pill apart from the control', () => {
+    const fixture = TestBed.createComponent(PillSlotHostComponent);
+    fixture.detectChanges();
+    const row = fixture.nativeElement as HTMLElement;
+
+    expect(row.querySelector('.row-pill .pill')?.textContent).toBe('Mute');
+    expect(row.querySelector('.row-control')?.children).toHaveLength(1);
+  });
+
+  it('leaves the pill slot empty when there is none, for :empty to hide', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.row-pill')?.matches(':empty')).toBe(true);
   });
 
   it('leaves the description empty when there is none, for :empty to hide', async () => {

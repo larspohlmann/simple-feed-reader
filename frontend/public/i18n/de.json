@@ -304,49 +304,51 @@
       "quota": "Der Browser erlaubt dieser Seite bis zu {{quota}}.",
       "syncNow": "Jetzt synchronisieren"
     },
-    "mutedTerms": {
-      "title": "Stummgeschaltete Begriffe",
-      "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel oder eine dieser Kategorien tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar. Ein Begriff gilt für alle Feeds oder nur für die, die du auswählst.",
+    "rules": {
+      "title": "Regeln",
+      "caption": "Passende Beiträge automatisch stummschalten oder mit einem Label versehen.",
+      "new": "Neue Regel",
+      "edit": "Bearbeiten",
+      "editRule": "Regel „{{term}}“ bearbeiten",
+      "editTitle": "Regel bearbeiten",
+      "empty": "Noch keine Regeln.",
       "kind": {
         "words": "Wörter",
         "account": "Account",
         "title": "Titel",
         "category": "Kategorie"
       },
-      "placeholder": {
-        "words": "z. B. Krypto",
-        "account": "z. B. name@mastodon.social",
-        "title": "z. B. Wochenrückblick",
-        "category": "z. B. Anzeige"
+      "action": {
+        "mute": "Stummschalten",
+        "label": "Label hinzufügen"
       },
-      "appliesTo": "Gilt für:",
-      "wildcardHint": "* steht für beliebig viele Zeichen, ? für genau eines: Sport* blendet auch „Sportschau“ und „Sportwagen“ aus.",
-      "add": "Stummschalten",
-      "remove": "Entfernen",
-      "hiddenCount": "Ausgeblendet: {{count}}",
-      "matching": "Wird abgeglichen",
+      "filterRules": "Regeln filtern",
+      "filter": {
+        "all": "Alle",
+        "mute": "Stummschalten",
+        "label": "Label"
+      },
       "sort": {
         "label": "Sortieren",
         "name": "Name",
-        "hidden": "Ausgeblendet",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
+        "matches": "Treffer",
         "nameAscendingSpoken": ", A bis Z",
         "nameDescendingSpoken": ", Z bis A",
-        "hiddenDescendingSpoken": ", meiste zuerst",
-        "hiddenAscendingSpoken": ", wenigste zuerst",
-        "hiddenAscending": "↑",
-        "hiddenDescending": "↓"
+        "matchesDescendingSpoken": ", meiste zuerst",
+        "matchesAscendingSpoken": ", wenigste zuerst"
       },
-      "emptyKind": {
-        "words": "Noch keine stummgeschalteten Wörter.",
-        "account": "Noch keine stummgeschalteten Accounts.",
-        "title": "Noch keine stummgeschalteten Titel.",
-        "category": "Noch keine stummgeschalteten Kategorien."
+      "hiddenCount": "Ausgeblendet: {{count}}",
+      "labelledCount": "Mit Label: {{count}}",
+      "matching": "Wird abgeglichen",
+      "explanation": {
+        "mute": "Blendet den Beitrag in allen Listen aus. Favoriten sowie gemerkte, gelikte und geteilte Beiträge bleiben sichtbar, ebenso Beiträge, denen du selbst ein Label gegeben hast.",
+        "label": "Versieht den Beitrag mit dem Label. Er wird trotzdem wie jeder andere aufgeräumt. Wenn du ihn behalten willst, merke ihn oder mach ihn zum Favoriten.",
+        "bothTitle": "Wenn beides auf einen Beitrag zutrifft",
+        "both": "Er wird ausgeblendet."
       },
       "showAll": "Alle stummgeschalteten Beiträge anzeigen",
-      "hiddenTitle": "Stummgeschaltete Beiträge",
-      "hiddenEmpty": "Es ist nichts mehr stummgeschaltet.",
+      "mutedTitle": "Stummgeschaltete Beiträge",
+      "mutedEmpty": "Es ist nichts mehr stummgeschaltet.",
       "reason": {
         "words": "Stummgeschaltet wegen „{{term}}“",
         "account": "Stummgeschalteter Account {{term}}",
@@ -364,8 +366,7 @@
         "noMatch": "Kein Feed passt.",
         "noSocial": "Du folgst keinen Social-Media-Feeds, und nur dort kann ein Account vorkommen.",
         "more": "{{names}} +{{count}}",
-        "gone": "Keiner seiner Feeds ist noch abonniert",
-        "change": "Feeds von „{{term}}“ ändern: {{feeds}}"
+        "gone": "Keiner seiner Feeds ist noch abonniert"
       }
     },
     "appearance": {

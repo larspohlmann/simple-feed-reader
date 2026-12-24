@@ -1596,9 +1596,12 @@ immediately after the title text inside `.row-title` — an `<app-info-tip>`, or
 small badge such as the preferences page's "Experimental" pill. The slot is
 positional, not typed. A second slot, `<ng-content select="[rowDescription]">`, sits
 under the title in place of `description` when the description is more than
-text, such as the muted terms' hidden count, which links to what it hides. The
+text, such as a rule's count, which links to the posts it counts. The
 row sets it in its own `.row-desc` type, and hides the slot while it is empty;
-the projecting component styles only what it adds, such as its link. The inset
+the projecting component styles only what it adds, such as its link. A third slot,
+`<ng-content select="[rowPill]">`, takes an `[appPill]` that says what the row stands for (a
+rule's label, #3219). It sits before the control, at most 40% wide; on a phone it moves below the
+text and the control stays beside the title. The inset
 hairline divider between rows is
 automatic — `:host(:not(:last-child))` draws it, so the parent group supplies
 only the box. When `stackable`, on a narrow viewport (`bp.$bp-sm`) a select or

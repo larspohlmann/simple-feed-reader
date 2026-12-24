@@ -9,7 +9,7 @@ import { SubscriptionDto } from '../../../reader/models';
 import { SubscriptionRows } from '../../../reader/state/subscription-rows';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../../reader/testing/subscription.factory';
-import { ALL_FEEDS, MutedTermFeeds } from '../muted-term-feeds';
+import { ALL_FEEDS, RuleFeeds } from '../rule-feeds';
 import {
   MutedTermFeedsDialogComponent,
   MutedTermFeedsDialogData,
@@ -31,7 +31,7 @@ const mastodonHome = makeSubscription({
   social: { network: 'mastodon', accountId: 1, kind: 'home' },
 });
 
-const only = (...subscriptionIds: number[]): MutedTermFeeds => ({
+const only = (...subscriptionIds: number[]): RuleFeeds => ({
   allFeeds: false,
   subscriptionIds,
 });
@@ -40,7 +40,7 @@ describe('MutedTermFeedsDialogComponent', () => {
   let fixture: ComponentFixture<MutedTermFeedsDialogComponent>;
   const close = jest.fn();
   const ref = { close, disableClose: false };
-  const save = jest.fn<Observable<unknown>, [MutedTermFeeds]>();
+  const save = jest.fn<Observable<unknown>, [RuleFeeds]>();
   const store = {
     subscriptions: signal<SubscriptionDto[]>([]),
     resolved: signal(true),

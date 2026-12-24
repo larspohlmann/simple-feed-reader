@@ -40,12 +40,7 @@ export const SETTINGS_SECTIONS = [
     group: 'feeds',
     wide: true,
   },
-  {
-    path: 'muted-terms',
-    icon: 'visibility_off',
-    labelKey: 'settings.mutedTerms.title',
-    group: 'feeds',
-  },
+  { path: 'rules', icon: 'rule', labelKey: 'settings.rules.title', group: 'feeds' },
   {
     path: 'feed-directory',
     icon: 'travel_explore',

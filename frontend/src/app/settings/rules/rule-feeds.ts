@@ -4,9 +4,9 @@ import { isSavedFeed, isSocialFeed, networkOf } from '../../reader/state/social-
 import { ChecklistOption } from '../../shared/checklist/checklist';
 import { clippedAtWord } from '../../shared/clipped-at-word';
 import { hostLabelOf } from '../../shared/url-host';
-import { MutedTermKind } from './muted-term';
+import { RuleKind } from './rule';
 
-export interface MutedTermFeeds {
+export interface RuleFeeds {
   readonly allFeeds: boolean;
   readonly subscriptionIds: readonly number[];
 }
@@ -14,7 +14,7 @@ export interface MutedTermFeeds {
 /** The add or change named a feed the user no longer follows. */
 export const UNKNOWN_FEED_PROBLEM = 'rule_unknown_feed';
 
-export const ALL_FEEDS: MutedTermFeeds = { allFeeds: true, subscriptionIds: [] };
+export const ALL_FEEDS: RuleFeeds = { allFeeds: true, subscriptionIds: [] };
 
 export interface FeedOption extends ChecklistOption<number> {
   readonly detail: string;
@@ -41,10 +41,10 @@ export function feedOption(subscription: SubscriptionDto): FeedOption {
   };
 }
 
-/** The feeds a term of this kind can be given: nothing but a social feed can match an account. */
+/** The feeds a rule of this kind can be given: nothing but a social feed can match an account. */
 export function offeredFeeds(
   subscriptions: readonly SubscriptionDto[],
-  kind: MutedTermKind,
+  kind: RuleKind,
   collator: Intl.Collator,
 ): FeedOption[] {
   return subscriptions
@@ -63,7 +63,7 @@ export function shortFeedName(title: string): string {
 
 /** The first chosen feeds by name, and how many the names leave out. */
 export function namedFeeds(
-  feeds: MutedTermFeeds,
+  feeds: RuleFeeds,
   sortedByTitle: readonly SubscriptionDto[],
 ): { names: string[]; more: number } {
   const chosen = new Set(feeds.subscriptionIds);
@@ -75,10 +75,10 @@ export function namedFeeds(
 }
 
 /** Only an empty list says so: a chosen id may merely not be among the held rows yet. */
-export function hasNoFeedLeft(feeds: MutedTermFeeds): boolean {
+export function hasNoFeedLeft(feeds: RuleFeeds): boolean {
   return !feeds.allFeeds && feeds.subscriptionIds.length === 0;
 }
 
-export function hasKnownFeed(feeds: MutedTermFeeds, knownIds: ReadonlySet<number>): boolean {
+export function hasKnownFeed(feeds: RuleFeeds, knownIds: ReadonlySet<number>): boolean {
   return feeds.subscriptionIds.some((id) => knownIds.has(id));
 }

@@ -304,49 +304,51 @@
       "quota": "The browser allows this site up to {{quota}}.",
       "syncNow": "Sync now"
     },
-    "mutedTerms": {
-      "title": "Muted terms",
-      "caption": "Posts that mention one of these words, come from one of these accounts, or carry exactly one of these titles or categories are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay. A term applies to all feeds, or only to the ones you choose.",
+    "rules": {
+      "title": "Rules",
+      "caption": "Mute or label matching posts automatically.",
+      "new": "New rule",
+      "edit": "Edit",
+      "editRule": "Edit rule “{{term}}”",
+      "editTitle": "Edit rule",
+      "empty": "No rules yet.",
       "kind": {
         "words": "Words",
         "account": "Account",
         "title": "Title",
         "category": "Category"
       },
-      "placeholder": {
-        "words": "e.g. crypto",
-        "account": "e.g. name@mastodon.social",
-        "title": "e.g. Weekly roundup",
-        "category": "e.g. Sponsored"
+      "action": {
+        "mute": "Mute",
+        "label": "Add label"
       },
-      "appliesTo": "Applies to:",
-      "wildcardHint": "Use * for any number of characters and ? for exactly one: sport* also hides “sports” and “sportswear”.",
-      "add": "Mute",
-      "remove": "Remove",
-      "hiddenCount": "{{count}} hidden",
-      "matching": "Matching",
+      "filterRules": "Filter rules",
+      "filter": {
+        "all": "All",
+        "mute": "Mute",
+        "label": "Label"
+      },
       "sort": {
         "label": "Sort",
         "name": "Name",
-        "hidden": "Hidden",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
+        "matches": "Matches",
         "nameAscendingSpoken": ", A to Z",
         "nameDescendingSpoken": ", Z to A",
-        "hiddenDescendingSpoken": ", most first",
-        "hiddenAscendingSpoken": ", fewest first",
-        "hiddenAscending": "↑",
-        "hiddenDescending": "↓"
+        "matchesDescendingSpoken": ", most first",
+        "matchesAscendingSpoken": ", fewest first"
       },
-      "emptyKind": {
-        "words": "No muted words yet.",
-        "account": "No muted accounts yet.",
-        "title": "No muted titles yet.",
-        "category": "No muted categories yet."
+      "hiddenCount": "{{count}} hidden",
+      "labelledCount": "{{count}} labelled",
+      "matching": "Matching",
+      "explanation": {
+        "mute": "Hides the post from every list. Favorites, kept, liked and shared posts stay, and so does a post you labelled yourself.",
+        "label": "Puts the label on the post. It is still cleaned up like any other post. To hold on to one, keep it or make it a favorite.",
+        "bothTitle": "When a post matches both",
+        "both": "It is hidden."
       },
       "showAll": "Show all muted posts",
-      "hiddenTitle": "Muted posts",
-      "hiddenEmpty": "Nothing is muted any more.",
+      "mutedTitle": "Muted posts",
+      "mutedEmpty": "Nothing is muted any more.",
       "reason": {
         "words": "Muted for “{{term}}”",
         "account": "Muted account {{term}}",
@@ -364,8 +366,7 @@
         "noMatch": "No feed matches.",
         "noSocial": "You follow no social feeds, and an account can only appear in those.",
         "more": "{{names}} +{{count}}",
-        "gone": "None of its feeds are left",
-        "change": "Change the feeds of “{{term}}”: {{feeds}}"
+        "gone": "None of its feeds are left"
       }
     },
     "appearance": {

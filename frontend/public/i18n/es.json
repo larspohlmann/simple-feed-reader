@@ -304,49 +304,51 @@
       "quota": "El navegador permite a este sitio usar hasta {{quota}}.",
       "syncNow": "Sincronizar ahora"
     },
-    "mutedTerms": {
-      "title": "Términos silenciados",
-      "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos o una de estas categorías se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con rótulo siempre se mantienen. Un término se aplica a todos los feeds o solo a los que elijas.",
+    "rules": {
+      "title": "Reglas",
+      "caption": "Silencia o rotula automáticamente las publicaciones que coincidan.",
+      "new": "Nueva regla",
+      "edit": "Editar",
+      "editRule": "Editar la regla «{{term}}»",
+      "editTitle": "Editar regla",
+      "empty": "Aún no hay reglas.",
       "kind": {
         "words": "Palabras",
         "account": "Cuenta",
         "title": "Título",
         "category": "Categoría"
       },
-      "placeholder": {
-        "words": "p. ej. cripto",
-        "account": "p. ej. nombre@mastodon.social",
-        "title": "p. ej. Resumen semanal",
-        "category": "p. ej. Patrocinado"
+      "action": {
+        "mute": "Silenciar",
+        "label": "Añadir rótulo"
       },
-      "appliesTo": "Se aplica a:",
-      "wildcardHint": "* sustituye cualquier número de caracteres y ?, exactamente uno: deport* también oculta «deportes» y «deportivo».",
-      "add": "Silenciar",
-      "remove": "Quitar",
-      "hiddenCount": "Ocultos: {{count}}",
-      "matching": "Buscando",
+      "filterRules": "Filtrar reglas",
+      "filter": {
+        "all": "Todas",
+        "mute": "Silenciar",
+        "label": "Rótulo"
+      },
       "sort": {
         "label": "Ordenar",
         "name": "Nombre",
-        "hidden": "Ocultos",
-        "nameAscending": "A–Z",
-        "nameDescending": "Z–A",
+        "matches": "Coincidencias",
         "nameAscendingSpoken": ", de A a Z",
         "nameDescendingSpoken": ", de Z a A",
-        "hiddenDescendingSpoken": ", de más a menos",
-        "hiddenAscendingSpoken": ", de menos a más",
-        "hiddenAscending": "↑",
-        "hiddenDescending": "↓"
+        "matchesDescendingSpoken": ", de más a menos",
+        "matchesAscendingSpoken": ", de menos a más"
       },
-      "emptyKind": {
-        "words": "Aún no hay palabras silenciadas.",
-        "account": "Aún no hay cuentas silenciadas.",
-        "title": "Aún no hay títulos silenciados.",
-        "category": "Aún no hay categorías silenciadas."
+      "hiddenCount": "Ocultos: {{count}}",
+      "labelledCount": "Con rótulo: {{count}}",
+      "matching": "Buscando",
+      "explanation": {
+        "mute": "Oculta la publicación en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",
+        "label": "Pone el rótulo a la publicación. Aun así, se limpia como cualquier otra. Para no perderla, consérvala o márcala como favorita.",
+        "bothTitle": "Cuando una publicación coincide con ambas",
+        "both": "Se oculta."
       },
       "showAll": "Ver todas las publicaciones silenciadas",
-      "hiddenTitle": "Publicaciones silenciadas",
-      "hiddenEmpty": "Ya no hay nada silenciado.",
+      "mutedTitle": "Publicaciones silenciadas",
+      "mutedEmpty": "Ya no hay nada silenciado.",
       "reason": {
         "words": "Silenciado por «{{term}}»",
         "account": "Cuenta silenciada {{term}}",
@@ -364,8 +366,7 @@
         "noMatch": "Ningún feed coincide.",
         "noSocial": "No sigues ningún feed de redes sociales, y una cuenta solo puede aparecer ahí.",
         "more": "{{names}} +{{count}}",
-        "gone": "Ya no queda ninguno de sus feeds",
-        "change": "Cambiar los feeds de «{{term}}»: {{feeds}}"
+        "gone": "Ya no queda ninguno de sus feeds"
       }
     },
     "appearance": {

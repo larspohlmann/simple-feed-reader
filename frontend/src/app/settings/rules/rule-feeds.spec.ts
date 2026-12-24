@@ -1,6 +1,6 @@
 import { makeNetworkSavedFeed, makeSubscription } from '../../reader/testing/subscription.factory';
 import { SubscriptionDto } from '../../reader/models';
-import { ALL_FEEDS, feedOption, namedFeeds, offeredFeeds, shortFeedName } from './muted-term-feeds';
+import { ALL_FEEDS, feedOption, namedFeeds, offeredFeeds, shortFeedName } from './rule-feeds';
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 

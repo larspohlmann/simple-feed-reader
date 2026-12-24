@@ -59,6 +59,21 @@
   gap: var(--space-2);
 }
 
+// A long label name in the pill is cut before it takes the text's room.
+.row-pill {
+  display: flex;
+  max-width: 40%;
+  min-width: 0;
+}
+
+.row-pill:empty {
+  display: none;
+}
+
+.row:has(> .row-pill:not(:empty)) {
+  gap: var(--space-4);
+}
+
 .error {
   color: var(--danger);
   margin: var(--space-1) 0 0;
@@ -87,5 +102,17 @@
 
   .row.stackable .row-control {
     width: 100%;
+  }
+
+  .row:has(> .row-pill:not(:empty)) {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-3) var(--space-2);
+  }
+
+  .row-pill {
+    flex-basis: 100%;
+    order: 1;
+    max-width: 100%;
   }
 }

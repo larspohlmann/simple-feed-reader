@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { SocialNetworkName } from '../../core/social-network';
@@ -12,7 +12,7 @@ import { SubscriptionRows } from '../../reader/state/subscription-rows';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { ProxiedImageDirective } from '../../shared/proxied-image/proxied-image.directive';
-import { MutedPostDto } from './muted-terms-api';
+import { MutedPostDto } from './rules-api';
 import { MutedPostsComponent } from './muted-posts.component';
 
 const ENTRIES_URL = 'https://api.test/api/entries';
@@ -49,8 +49,8 @@ describe('MutedPostsComponent (#2649)', () => {
   let navigate: jest.SpyInstance;
   const loadSubscriptions = jest.fn();
 
-  function mount(termId: string | null = null, kind: string | null = null): void {
-    params = new BehaviorSubject(convertToParamMap(termId === null ? {} : { termId }));
+  function mount(ruleId: string | null = null): void {
+    params = new BehaviorSubject(convertToParamMap(ruleId === null ? {} : { ruleId }));
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -60,10 +60,7 @@ describe('MutedPostsComponent (#2649)', () => {
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         {
           provide: ActivatedRoute,
-          useValue: {
-            paramMap: params,
-            queryParamMap: of(convertToParamMap(kind === null ? {} : { kind })),
-          },
+          useValue: { paramMap: params },
         },
         { provide: SubscriptionsStore, useValue: { loadIfStale: loadSubscriptions } },
       ],
@@ -95,11 +92,11 @@ describe('MutedPostsComponent (#2649)', () => {
     expect(request.request.params.get('view')).toBe('all');
     expect(request.request.params.get('muted')).toBe('1');
     expect(request.request.params.has('unread')).toBe(false);
-    expect(request.request.params.has('mutedTerm')).toBe(false);
+    expect(request.request.params.has('rule')).toBe(false);
     request.flush({ entries: [], nextCursor: null });
   });
 
-  it('lists every term under "Muted posts", each row naming the term that hides it', () => {
+  it('lists the posts of every mute rule under "Muted posts", each row naming the rule that hides it', () => {
     mount();
     flush([
       aPost(),
@@ -210,7 +207,7 @@ describe('MutedPostsComponent (#2649)', () => {
     expect(loadSubscriptions).toHaveBeenCalled();
   });
 
-  it('heads a term\'s page "Muted posts" once its request failed', () => {
+  it('heads a rule\'s page "Muted posts" once its request failed', () => {
     mount('7');
     pending().flush(null, { status: 502, statusText: 'Bad Gateway' });
     fixture.detectChanges();
@@ -220,19 +217,19 @@ describe('MutedPostsComponent (#2649)', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('returns to the section when the term is gone', () => {
+  it('returns to the section when the rule is gone', () => {
     mount('7');
     pending().flush(null, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/settings/muted-terms'], { replaceUrl: true });
+    expect(navigate).toHaveBeenCalledWith(['/settings/rules'], { replaceUrl: true });
     expect(root().querySelector('app-error-banner')).toBeNull();
   });
 
-  it('returns to the section from a term id that names no term, without asking', () => {
+  it('returns to the section from a rule id that names no rule, without asking', () => {
     mount('abc');
 
-    expect(navigate).toHaveBeenCalledWith(['/settings/muted-terms'], { replaceUrl: true });
+    expect(navigate).toHaveBeenCalledWith(['/settings/rules'], { replaceUrl: true });
     http.expectNone((request) => request.url === ENTRIES_URL);
   });
 
@@ -253,14 +250,14 @@ describe('MutedPostsComponent (#2649)', () => {
     expect(root().querySelector('[data-testid="muted-post-image"]')).toBeNull();
   });
 
-  it("narrows to one term, headed by that term's reason line instead of every row repeating it", () => {
+  it("narrows to one rule, headed by that rule's reason line instead of every row repeating it", () => {
     mount('7');
     const request = pending();
-    expect(request.request.params.get('mutedTerm')).toBe('7');
+    expect(request.request.params.get('rule')).toBe('7');
     request.flush({
       entries: [aPost()],
       nextCursor: null,
-      mutedTerm: { kind: 'words', term: 'crypto' },
+      rule: { kind: 'words', term: 'crypto' },
     });
     fixture.detectChanges();
 
@@ -269,7 +266,7 @@ describe('MutedPostsComponent (#2649)', () => {
     expect(root().querySelector('[data-testid="muted-post-reason"]')).toBeNull();
   });
 
-  it('never heads a term\'s page "Muted posts" while it loads', () => {
+  it('never heads a rule\'s page "Muted posts" while it loads', () => {
     mount('7');
 
     expect(root().textContent).toContain('Loading…');
@@ -286,51 +283,13 @@ describe('MutedPostsComponent (#2649)', () => {
     );
   });
 
-  describe('the back link', () => {
-    const backHref = () =>
-      root().querySelector('[data-testid="muted-posts-back"]')?.getAttribute('href');
+  it('steps back to the Rules section', () => {
+    mount();
+    flush([]);
+    const back = root().querySelector('[data-testid="muted-posts-back"]');
 
-    it('steps back to the Muted terms section', () => {
-      mount();
-      flush([]);
-
-      expect(backHref()).toBe('/settings/muted-terms');
-    });
-
-    it("steps back to the term's own tab", () => {
-      mount('7');
-      flush([], { mutedTerm: { kind: 'account', term: 'alice' } });
-
-      expect(backHref()).toBe('/settings/muted-terms?kind=account');
-    });
-
-    it('steps back to the tab that opened every muted post', () => {
-      mount(null, 'category');
-      flush([]);
-
-      expect(backHref()).toBe('/settings/muted-terms?kind=category');
-    });
-
-    it('steps back to Words for a words term', () => {
-      mount('7');
-      flush([], { mutedTerm: { kind: 'words', term: 'crypto' } });
-
-      expect(backHref()).toBe('/settings/muted-terms');
-    });
-
-    it("prefers the term's own kind over a tab on the address", () => {
-      mount('7', 'title');
-      flush([], { mutedTerm: { kind: 'account', term: 'alice' } });
-
-      expect(backHref()).toBe('/settings/muted-terms?kind=account');
-    });
-
-    it('steps back to the section while the term loads', () => {
-      mount('7');
-
-      expect(backHref()).toBe('/settings/muted-terms');
-      flush([]);
-    });
+    expect(back?.getAttribute('href')).toBe('/settings/rules');
+    expect(back?.textContent).toContain('Rules');
   });
 
   it('loads the next page from the cursor and appends it', () => {
@@ -371,15 +330,15 @@ describe('MutedPostsComponent (#2649)', () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it('reloads when the route moves to another term', () => {
+  it('reloads when the route moves to another rule', () => {
     mount('7');
-    flush([aPost()], { mutedTerm: { kind: 'words', term: 'crypto' } });
+    flush([aPost()], { rule: { kind: 'words', term: 'crypto' } });
 
-    params.next(convertToParamMap({ termId: '8' }));
+    params.next(convertToParamMap({ ruleId: '8' }));
     fixture.detectChanges();
     const request = pending();
-    expect(request.request.params.get('mutedTerm')).toBe('8');
-    request.flush({ entries: [], nextCursor: null, mutedTerm: { kind: 'words', term: 'ai' } });
+    expect(request.request.params.get('rule')).toBe('8');
+    request.flush({ entries: [], nextCursor: null, rule: { kind: 'words', term: 'ai' } });
     fixture.detectChanges();
 
     expect(rows()).toHaveLength(0);

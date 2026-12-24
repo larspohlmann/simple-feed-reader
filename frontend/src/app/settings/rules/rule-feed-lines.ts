@@ -3,17 +3,17 @@ import { TranslocoService } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import {
-  MutedTermFeeds,
+  RuleFeeds,
   buildNameCollator,
   hasKnownFeed,
   hasNoFeedLeft,
   namedFeeds,
   shortFeedName,
-} from './muted-term-feeds';
+} from './rule-feeds';
 
-/** How the section names each term's feeds, from the subscriptions held. */
+/** How the section names each rule's feeds, from the subscriptions held. */
 @Injectable()
-export class MutedTermFeedLines {
+export class RuleFeedLines {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
@@ -41,44 +41,40 @@ export class MutedTermFeedLines {
     this.subscriptions.loadIfStale();
   }
 
-  reloadSubscriptions(): void {
-    this.subscriptions.load();
-  }
-
-  /** A feed that joined a term elsewhere has no row yet; each such id asks for one load only. */
-  loadMissingSubscriptions(terms: readonly MutedTermFeeds[]): void {
+  /** A feed that joined a rule elsewhere has no row yet; each such id asks for one load only. */
+  loadMissingSubscriptions(rules: readonly RuleFeeds[]): void {
     if (!this.subscriptions.resolved()) return;
-    const missing = terms
-      .flatMap((term) => term.subscriptionIds)
+    const missing = rules
+      .flatMap((rule) => rule.subscriptionIds)
       .filter((id) => !this.knownIds().has(id) && !this.soughtIds.has(id));
     if (missing.length === 0) return;
     missing.forEach((id) => this.soughtIds.add(id));
-    untracked(() => this.reloadSubscriptions());
+    untracked(() => this.subscriptions.load());
   }
 
-  canName(feeds: MutedTermFeeds): boolean {
+  canName(feeds: RuleFeeds): boolean {
     return (
       this.loaded() &&
       (feeds.allFeeds || hasNoFeedLeft(feeds) || hasKnownFeed(feeds, this.knownIds()))
     );
   }
 
-  format(feeds: MutedTermFeeds): string {
+  format(feeds: RuleFeeds): string {
     return this.formatNamed(feeds, (title) => title);
   }
 
-  formatShort(feeds: MutedTermFeeds): string {
+  formatShort(feeds: RuleFeeds): string {
     return this.formatNamed(feeds, shortFeedName);
   }
 
-  private formatNamed(feeds: MutedTermFeeds, nameFor: (title: string) => string): string {
-    if (feeds.allFeeds) return this.i18n.translate('settings.mutedTerms.feeds.all');
+  private formatNamed(feeds: RuleFeeds, nameFor: (title: string) => string): string {
+    if (feeds.allFeeds) return this.i18n.translate('settings.rules.feeds.all');
     if (!hasKnownFeed(feeds, this.knownIds())) {
-      return this.i18n.translate('settings.mutedTerms.feeds.gone');
+      return this.i18n.translate('settings.rules.feeds.gone');
     }
     const { names, more } = namedFeeds(feeds, this.sortedByTitle());
     const joined = names.map(nameFor).join(', ');
     if (more === 0) return joined;
-    return this.i18n.translate('settings.mutedTerms.feeds.more', { names: joined, count: more });
+    return this.i18n.translate('settings.rules.feeds.more', { names: joined, count: more });
   }
 }

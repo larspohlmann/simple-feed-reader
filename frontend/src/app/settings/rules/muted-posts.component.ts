@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription, map } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -21,8 +21,8 @@ import { ProxiedImageDirective } from '../../shared/proxied-image/proxied-image.
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { MutedTermLabel, kindFromParam, kindQueryParams } from './muted-term';
-import { MutedPostDto, MutedTermsApi } from './muted-terms-api';
+import { RuleCondition } from './rule';
+import { MutedPostDto, RulesApi } from './rules-api';
 
 /** A network post names its author and the feed it came through, so its copies in other feeds tell apart. */
 function bylineFor(post: MutedPostDto, network: SocialNetworkName | null, feed: string): string {
@@ -30,12 +30,12 @@ function bylineFor(post: MutedPostDto, network: SocialNetworkName | null, feed: 
   return author === null || author === feed ? feed : `${author} · ${feed}`;
 }
 
-function termIdFrom(value: string | null): number | null {
+function ruleIdFrom(value: string | null): number | null {
   const id = Number(value);
   return value !== null && Number.isInteger(id) && id > 0 ? id : null;
 }
 
-/** What the mutes hide (#2649), under Muted terms: every term's posts, or one term's at `hidden/:termId`. */
+/** What the mutes hide (#2649), under Rules: every mute rule's posts, or one rule's at `muted/:ruleId`. */
 @Component({
   selector: 'app-muted-posts',
   imports: [
@@ -56,41 +56,34 @@ function termIdFrom(value: string | null): number | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MutedPostsComponent {
-  private readonly api = inject(MutedTermsApi);
+  private readonly api = inject(RulesApi);
   private readonly language = inject(LanguageService);
   private readonly i18n = inject(TranslocoService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly subscriptions = inject(SubscriptionRows);
 
-  /** The one term the page narrows to; null lists every term's. */
-  protected readonly term = toSignal(
-    this.route.paramMap.pipe(map((params) => termIdFrom(params.get('termId')))),
+  /** The one rule the page narrows to; null lists every rule's. */
+  protected readonly ruleId = toSignal(
+    this.route.paramMap.pipe(map((params) => ruleIdFrom(params.get('ruleId')))),
     { requireSync: true },
   );
   private readonly posts = signal<MutedPostDto[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
-  private readonly openedFromKind = toSignal(
-    this.route.queryParamMap.pipe(map((params) => kindFromParam(params.get('kind')))),
-    { requireSync: true },
-  );
-  /** The narrowing term's name as the API gave it; null until it lands. */
-  protected readonly termLabel = signal<MutedTermLabel | null>(null);
+  /** The narrowing rule's condition as the API gave it; null until it lands. */
+  private readonly condition = signal<RuleCondition | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  /** A term's own reason line heads its page; never "Muted posts" while its name loads, but once it failed. */
+  /** A rule's own reason line heads its page; never "Muted posts" while its name loads, but once it failed. */
   protected readonly heading = computed(() => {
-    const label = this.termLabel();
-    if (this.term() === null || (label === null && this.loadError() !== null)) {
-      return { key: 'settings.mutedTerms.hiddenTitle', params: {} };
+    const condition = this.condition();
+    if (this.ruleId() === null || (condition === null && this.loadError() !== null)) {
+      return { key: 'settings.rules.mutedTitle', params: {} };
     }
-    if (label === null) return { key: 'common.loading', params: {} };
-    return { key: `settings.mutedTerms.reason.${label.kind}`, params: { term: label.term } };
+    if (condition === null) return { key: 'common.loading', params: {} };
+    return { key: `settings.rules.reason.${condition.kind}`, params: { term: condition.term } };
   });
-  protected readonly backParams = computed<Params>(() =>
-    kindQueryParams(this.termLabel()?.kind ?? this.openedFromKind()),
-  );
   /** Posts whose picture failed through the proxy too; their row drops the thumbnail. */
   private readonly brokenImages = signal<ReadonlySet<number>>(new Set());
   protected readonly rows = computed(() =>
@@ -113,7 +106,7 @@ export class MutedPostsComponent {
   constructor() {
     inject(SubscriptionsStore).loadIfStale();
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      if (params.has('termId') && this.term() === null) this.returnToSection();
+      if (params.has('ruleId') && this.ruleId() === null) this.returnToSection();
       else this.fetchFirstPage();
     });
   }
@@ -135,7 +128,7 @@ export class MutedPostsComponent {
   private fetchFirstPage(): void {
     this.posts.set([]);
     this.nextCursor.set(null);
-    this.termLabel.set(null);
+    this.condition.set(null);
     this.fetch(null);
   }
 
@@ -145,17 +138,17 @@ export class MutedPostsComponent {
     this.loading.set(cursor === null);
     this.loadingMore.set(cursor !== null);
     this.request?.unsubscribe();
-    this.request = this.api.hiddenPosts(this.term(), cursor).subscribe({
+    this.request = this.api.hiddenPosts(this.ruleId(), cursor).subscribe({
       next: (page) => {
         this.posts.update((posts) =>
           cursor === null ? page.entries : [...posts, ...page.entries],
         );
         this.nextCursor.set(page.nextCursor);
-        if (page.mutedTerm !== undefined) this.termLabel.set(page.mutedTerm);
+        if (page.rule !== undefined) this.condition.set(page.rule);
         this.finishLoading();
       },
       error: (error: HttpErrorResponse) => {
-        if (cursor === null && this.term() !== null && error.status === HttpStatusCode.NotFound) {
+        if (cursor === null && this.ruleId() !== null && error.status === HttpStatusCode.NotFound) {
           this.returnToSection();
           return;
         }
@@ -165,9 +158,9 @@ export class MutedPostsComponent {
     });
   }
 
-  /** A term that is gone, or never was, has no page: its section lists what is muted now. */
+  /** A rule that is gone, or never was, has no page: its section lists what is muted now. */
   private returnToSection(): void {
-    void this.router.navigate(['/settings/muted-terms'], { replaceUrl: true });
+    void this.router.navigate(['/settings/rules'], { replaceUrl: true });
   }
 
   private finishLoading(): void {
