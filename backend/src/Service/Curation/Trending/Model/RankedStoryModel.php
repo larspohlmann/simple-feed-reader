@@ -14,6 +14,7 @@ final readonly class RankedStoryModel
         public StoryLifespanModel $lifespan,
         public bool $rising = false,
         public ?StoryHeadingModel $heading = null,
+        public int $memberCount = 0,
     ) {
     }
 
@@ -21,6 +22,12 @@ final readonly class RankedStoryModel
     public function headed(?StoryHeadingModel $heading): self
     {
         return clone($this, ['heading' => $heading]);
+    }
+
+    #[\NoDiscard]
+    public function withMemberCount(int $memberCount): self
+    {
+        return clone($this, ['memberCount' => $memberCount]);
     }
 
     /**

@@ -1873,6 +1873,8 @@
     "trendingShares": "{{count}}-mal geteilt",
     "trendingSharesOne": "einmal geteilt",
     "trendingRising": "Im Aufwind",
+    "storyPostsOne": "{{count}} Beitrag",
+    "storyPostsOther": "{{count}} Beiträge",
     "storyCreated": "erstellt {{time}}",
     "storyLastAdded": "letzter Artikel {{time}}",
     "storySynopsisMore": "mehr...",

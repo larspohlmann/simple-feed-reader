@@ -5,7 +5,7 @@ import { measureToken } from './support/first-line';
 import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
-import type { StoryPageDto } from '../src/app/reader/trending/trending.models';
+import type { StoryPageDto, TrendingStoryDto } from '../src/app/reader/trending/trending.models';
 
 /** The Trending list is stubbed so the spec owns the stories it asserts on (#2329). */
 const TITLE = 'Hafenarbeiter in Hamburg streiken';
@@ -17,16 +17,33 @@ const STORY_IDS = [601, 602, 603];
 const leadOf = (id: number) =>
   entryWire({ id: id * 10, title: `Fixture lead article ${id}`, source: `Fixture lead ${id}` });
 
-interface Counts {
-  readonly outletCount: number;
-  readonly shareCount: number;
-  readonly rising: boolean;
-}
-const TYPICAL_COUNTS: Counts = { outletCount: 33, shareCount: 10, rising: false };
-/** The widest counts the foot can carry: three-digit counts, rising, in the longest wording (es). */
-const WIDEST_COUNTS: Counts = { outletCount: 123, shareCount: 123, rising: true };
+type Counts = Pick<TrendingStoryDto, 'outletCount' | 'shareCount' | 'memberCount' | 'rising'>;
+const TYPICAL_COUNTS: Counts = {
+  outletCount: 33,
+  shareCount: 10,
+  memberCount: 24,
+  rising: false,
+};
+/** The widest counts the story header can carry: three-digit counts, rising, in the longest wording (es). */
+const WIDEST_COUNTS: Counts = {
+  outletCount: 123,
+  shareCount: 123,
+  memberCount: 123,
+  rising: true,
+};
 
-function trending(counts: Counts): TrendingResponseDto {
+type Dates = Pick<TrendingStoryDto, 'createdAt' | 'lastAddedAt'>;
+const RECENT_DATES: Dates = {
+  createdAt: '2026-11-17T08:00:00Z',
+  lastAddedAt: '2026-11-18T07:00:00Z',
+};
+/** Ages of three digits of days, so the date line cannot fit on one line of a narrow phone. */
+const OLD_DATES: Dates = {
+  createdAt: '2026-01-01T08:00:00Z',
+  lastAddedAt: '2026-01-02T07:00:00Z',
+};
+
+function trending(counts: Counts, dates: Dates): TrendingResponseDto {
   return {
     window: 'day',
     builtAt: '2026-11-18T08:00:00Z',
@@ -37,8 +54,7 @@ function trending(counts: Counts): TrendingResponseDto {
       followed: false,
       viewed: false,
       ...counts,
-      createdAt: '2026-11-17T08:00:00Z',
-      lastAddedAt: '2026-11-18T07:00:00Z',
+      ...dates,
       leadEntryId: leadOf(id).id,
       articles: [{ ...leadOf(id), shares: [] }],
     })),
@@ -55,11 +71,12 @@ function storyPage(id: number): StoryPageDto {
       synopsis: SYNOPSIS,
       outletCount: TYPICAL_COUNTS.outletCount,
       shareCount: TYPICAL_COUNTS.shareCount,
+      memberCount: TYPICAL_COUNTS.memberCount,
       followed: false,
       createdAt: '2026-11-17T08:00:00Z',
       lastAddedAt: '2026-11-18T07:00:00Z',
     },
-    memberCount: 1,
+    memberCount: TYPICAL_COUNTS.memberCount,
     unreadCount: 1,
     unreadEntryIds: [leadOf(id).id],
     outletCount: TYPICAL_COUNTS.outletCount,
@@ -70,13 +87,21 @@ function storyPage(id: number): StoryPageDto {
 }
 
 interface Opening {
-  readonly magazineStyle: 'airy' | 'boxed';
+  readonly layout?: 'magazine' | 'list';
+  readonly magazineStyle?: 'airy' | 'boxed';
   readonly counts?: Counts;
+  readonly dates?: Dates;
   readonly lang?: string;
 }
 
 async function openTrending(page: Page, opening: Opening): Promise<void> {
-  const { magazineStyle, counts = TYPICAL_COUNTS, lang = 'en' } = opening;
+  const {
+    layout = 'magazine',
+    magazineStyle = 'airy',
+    counts = TYPICAL_COUNTS,
+    dates = RECENT_DATES,
+    lang = 'en',
+  } = opening;
   await stubEntryStates(page, STORY_IDS.map(leadOf));
   await page.route(
     (url) => url.pathname === '/api/subscriptions',
@@ -87,7 +112,7 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
   );
   await page.route(
     (url) => url.pathname === '/api/trending',
-    (route) => route.fulfill({ status: 200, json: trending(counts) }),
+    (route) => route.fulfill({ status: 200, json: trending(counts, dates) }),
   );
   await page.route(
     (url) => /^\/api\/trending\/stories\/\d+\/opened$/.test(url.pathname),
@@ -107,12 +132,19 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
   await stubMePreferences(page, () => ({ magazineStyle }));
   await presetLocalStorage(page, { 'sfr.theme': 'light' });
   test.skip(
-    !(await signInWithLayout(page, 'magazine')),
+    !(await signInWithLayout(page, layout)),
     'seeded admin login unavailable (run app:e2e:seed-admin against the stack)',
   );
   await page.evaluate((language) => localStorage.setItem('sfr.lang', language), lang);
   await page.goto('/?view=trending&window=day');
   await expect(page.locator('app-story-title .title').first()).toHaveText(TITLE);
+}
+
+type Box = Awaited<ReturnType<typeof boxOf>>;
+
+function expectInsideColumn(box: Box, column: Box): void {
+  expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5);
+  expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 0.5);
 }
 
 const airyTitles = (page: Page) => page.locator('.rows.magazine.airy app-story-title');
@@ -235,9 +267,39 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       const column = await boxOf(foot);
 
       for (const part of await foot.locator('app-story-source-count, button').all()) {
-        const box = await boxOf(part);
-        expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5);
-        expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 0.5);
+        expectInsideColumn(await boxOf(part), column);
+      }
+    });
+
+    test('the date line with the widest total wraps inside the column', async ({ page }) => {
+      await openTrending(page, {
+        magazineStyle: 'airy',
+        counts: WIDEST_COUNTS,
+        dates: OLD_DATES,
+        lang: 'es',
+      });
+      const title = airyTitles(page).first();
+      const dates = title.locator('app-story-dates');
+      await expect(dates.locator('.total')).toHaveText('123 entradas');
+      const column = await boxOf(title.locator('.story-foot'));
+      const box = await boxOf(dates);
+      const oneLine = await boxOf(dates.locator('.total'));
+
+      expect(box.height).toBeGreaterThan(oneLine.height * 1.5);
+      expectInsideColumn(box, column);
+      expect(
+        await dates.evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    });
+
+    test('the list layout cuts off none of the widest counts (#3214)', async ({ page }) => {
+      await openTrending(page, { layout: 'list', counts: WIDEST_COUNTS, lang: 'es' });
+      const counts = page.locator('app-story-title app-story-source-count').first();
+      await expect(counts.locator('.rising-label')).toHaveText('En auge');
+      const column = await boxOf(counts);
+
+      for (const part of await counts.locator('.window, .count').all()) {
+        expectInsideColumn(await boxOf(part), column);
       }
     });
   });

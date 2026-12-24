@@ -11,6 +11,7 @@ final readonly class StoryFaceModel
         public int $storyId,
         public StoryHeadingModel $heading,
         public StorySourcesModel $sources,
+        public int $memberCount,
         public bool $followed,
         public StoryLifespanModel $lifespan,
     ) {

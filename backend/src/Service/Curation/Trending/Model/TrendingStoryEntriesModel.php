@@ -37,6 +37,7 @@ final readonly class TrendingStoryEntriesModel
             $this->storyId,
             $this->heading,
             $this->sources,
+            $this->memberCount,
             $this->lastOpenedAt !== null,
             $this->lifespan,
         );

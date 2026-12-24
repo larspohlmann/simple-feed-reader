@@ -73,6 +73,7 @@ async function openTrending(
               outletCount: 1,
               viewed: false,
               shareCount: 0,
+              memberCount: 1,
               createdAt: '2026-11-17T08:00:00Z',
               lastAddedAt: '2026-11-18T07:00:00Z',
               leadEntryId: lead.id,

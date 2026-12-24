@@ -19,6 +19,7 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\ReadingSettingsRepository;
 use App\Repository\TrendingEntryRepository;
+use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
@@ -522,6 +523,24 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertSame([], $this->storyIdsFor(TrendingWindow::Week));
     }
 
+    public function testACardCountsEveryMemberOfItsStoryNotOnlyTheWindows(): void
+    {
+        $this->olderMemberOfAShownDayStory();
+
+        $card = $this->storiesFor(TrendingWindow::Day)[0];
+
+        self::assertCount(2, self::otherRowsOf($card));
+        self::assertSame(6, $card->story->memberCount);
+    }
+
+    public function testACardLeavesAMutedMemberOutOfItsCount(): void
+    {
+        $older = $this->olderMemberOfAShownDayStory();
+        $this->muteEntry($this->reader, $older, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'older'));
+
+        self::assertSame(5, $this->storiesFor(TrendingWindow::Day)[0]->story->memberCount);
+    }
+
     public function testAStoryWhoseEveryEntryTheReaderMutedIsNeitherShownNorCounted(): void
     {
         $feeds = $this->articleFeeds('alpha', 'beta', 'gamma');
@@ -966,6 +985,8 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertInstanceOf(EntryListRowEnricher::class, $enricher);
         $readingSettings = self::getContainer()->get(ReadingSettingsRepository::class);
         self::assertInstanceOf(ReadingSettingsRepository::class, $readingSettings);
+        $storyEntries = self::getContainer()->get(TrendingStoryEntryListRepository::class);
+        self::assertInstanceOf(TrendingStoryEntryListRepository::class, $storyEntries);
 
         return new TrendingStories(
             $this->storyRepository(),
@@ -975,6 +996,7 @@ final class TrendingStoriesTest extends DbTestCase
             $enricher,
             $readingSettings,
             TrendingWiring::follows($this->entityManager),
+            $storyEntries,
         );
     }
 

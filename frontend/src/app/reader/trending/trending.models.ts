@@ -22,6 +22,8 @@ export interface StoryCard {
   outletCount: number;
   /** Posts sharing the story's articles, each post once. */
   shareCount: number;
+  /** Every post of the story, read or not, whatever the window. */
+  memberCount: number;
   followed: boolean;
   createdAt: string;
   lastAddedAt: string;

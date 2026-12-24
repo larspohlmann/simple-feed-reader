@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../../core/i18n/language.service';
+import { pluralKey } from '../../../core/i18n/plural-key';
 import { formatLongDateTime, relativeTime } from '../../format';
 import { StoryCard } from '../trending.models';
 
@@ -13,7 +14,9 @@ import { StoryCard } from '../trending.models';
 })
 export class StoryDatesComponent {
   readonly story = input.required<Pick<StoryCard, 'createdAt' | 'lastAddedAt'>>();
+  readonly postCount = input<number>();
 
+  protected readonly pluralKey = pluralKey;
   private readonly language = inject(LanguageService);
   protected readonly created = computed(() => this.describe(this.story().createdAt));
   protected readonly lastAdded = computed(() => this.describe(this.story().lastAddedAt));

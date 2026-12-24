@@ -9,7 +9,7 @@ use App\Service\Curation\Trending\Model\ShownRowModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\TrendingStoryCardModel;
 
-/** The five lookups one reader's cards are cut from. */
+/** The lookups one reader's cards are cut from. */
 final readonly class StoryCardSource
 {
     /**
@@ -18,6 +18,7 @@ final readonly class StoryCardSource
      * @param array<int, int> $viewedStories
      * @param array<int, int> $followedStories
      * @param array<int, StoryHeadingModel> $headingsByStory
+     * @param array<int, int> $memberCountsByStory
      */
     public function __construct(
         private array $entryIdsByStory,
@@ -25,6 +26,7 @@ final readonly class StoryCardSource
         private array $viewedStories,
         private array $followedStories,
         private array $headingsByStory,
+        private array $memberCountsByStory,
     ) {
     }
 
@@ -46,7 +48,9 @@ final readonly class StoryCardSource
             }
             $cards[] = TrendingStoryCardModel::fromRows(
                 $rows,
-                $story->headed($this->headingsByStory[$story->storyId] ?? null),
+                $story
+                    ->headed($this->headingsByStory[$story->storyId] ?? null)
+                    ->withMemberCount($this->memberCountsByStory[$story->storyId] ?? 0),
                 isset($this->viewedStories[$story->storyId]),
                 isset($this->followedStories[$story->storyId]),
             );

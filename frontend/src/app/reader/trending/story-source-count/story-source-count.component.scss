@@ -3,6 +3,7 @@
 /* Its own container (#2291): too narrow for the words, it shows the glyphs. */
 :host {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;

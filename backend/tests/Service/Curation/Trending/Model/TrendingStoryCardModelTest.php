@@ -136,7 +136,8 @@ final class TrendingStoryCardModelTest extends DbTestCase
         $post = $this->linkShare('ann', '2031-05-14 10:00:00', null, self::ARTICLE);
         $lifespan = self::lifespan();
         $ranked = (new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), $lifespan))
-            ->headed(new StoryHeadingModel('Hafenstreik', 'Die Arbeit ruht.'));
+            ->headed(new StoryHeadingModel('Hafenstreik', 'Die Arbeit ruht.'))
+            ->withMemberCount(24);
 
         $face = TrendingStoryCardModel::fromRows([$post, $article], $ranked, false, true)->face();
 
@@ -145,6 +146,7 @@ final class TrendingStoryCardModelTest extends DbTestCase
         self::assertSame('Die Arbeit ruht.', $face->heading->synopsis);
         self::assertSame(3, $face->sources->outletCount);
         self::assertSame(1, $face->sources->shareCount);
+        self::assertSame(24, $face->memberCount);
         self::assertTrue($face->followed);
         self::assertSame($lifespan, $face->lifespan);
     }

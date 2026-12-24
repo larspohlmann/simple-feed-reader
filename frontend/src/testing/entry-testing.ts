@@ -103,6 +103,7 @@ export function aStoryCard(overrides: Partial<StoryCard> = {}): StoryCard {
     followed: false,
     outletCount: 2,
     shareCount: 0,
+    memberCount: 2,
     createdAt: '2026-11-20T08:00:00+00:00',
     lastAddedAt: '2026-11-21T08:00:00+00:00',
     ...overrides,
