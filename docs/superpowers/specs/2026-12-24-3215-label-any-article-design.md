@@ -1,6 +1,6 @@
 # Label any article, and a Labels entry in the sidebar — design (#3215)
 
-Status: waiting for Lars's approval.
+Status: approved by Lars in conversation 2026-12-24.
 
 ## Intent
 
@@ -49,8 +49,9 @@ articles into the saved feed with label and date. Taking off the last label ends
 **API.** `GET /api/labels` gains the total of labelled articles, and `articleCount` counts every article with the label.
 Existing fields keep their meaning. Export accepts `view=labeled`.
 
-**Backups.** They carry each label's date. An article with a label but no reading state is backed up with its label;
-today that label would be lost. Older files restore by the migration's rule.
+**Backups.** They carry each label's date. A backup hangs an article's labels on its reading state, so adding a label
+creates that state when the article has none, still read or unread as before. Older files restore by the migration's
+rule.
 
 ## What Lars will notice at first
 
@@ -67,8 +68,7 @@ the clean-up has already deleted them.
 
 ## Left to the builder
 
-The query for the sort date on both engines and its index, how the backup writes an entry without reading state, and
-the field names. Judge the list's query cost on MySQL and SQLite.
+The query for the sort date on both engines and the field names. Judge the list's query cost on MySQL and SQLite.
 
 ## Framework check
 
