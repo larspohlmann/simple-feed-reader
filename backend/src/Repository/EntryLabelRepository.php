@@ -205,13 +205,17 @@ final class EntryLabelRepository extends ServiceEntityRepository
      */
     public function moveToEntries(int $userId, array $targetByEntryId): void
     {
-        $labels = $this->findMovingLabels($userId, $targetByEntryId);
-        $this->storeByHand(self::buildMovedRows(
-            array_filter($labels, static fn (array $label): bool => (bool) $label['isByHand']),
-        ));
-        $this->storeMissing(self::buildMovedRows(
-            array_filter($labels, static fn (array $label): bool => !$label['isByHand']),
-        ));
+        [$byHand, $byRule] = [[], []];
+        foreach ($this->findMovingLabels($userId, $targetByEntryId) as $label) {
+            $row = [$label['labelId'], $label['targetId'], $label['labeledAt']];
+            if ($label['isByHand']) {
+                $byHand[] = $row;
+                continue;
+            }
+            $byRule[] = [...$row, $label['coveringRuleId']];
+        }
+        $this->storeByHand($byHand);
+        $this->storeMissing($byRule);
         $this->deleteTakenOffRuleLabels($userId, array_values(array_unique($targetByEntryId)));
         $this->deleteOfUser($userId, array_keys($targetByEntryId));
     }
@@ -269,7 +273,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * A pair already stored keeps its date and becomes the reader's own.
      *
-     * @param list<array{int, int, string, ?int}> $rows
+     * @param list<array{int, int, string}> $rows label id, entry id, stored date
      */
     private function storeByHand(array $rows): void
     {
@@ -280,7 +284,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
                 $connection->executeStatement(
                     sprintf(
                         'INSERT INTO entry_label (label_id, entry_id, labeled_at, rule_id) VALUES %s %s',
-                        implode(', ', array_fill(0, \count($chunk), '(?, ?, ?, ?)')),
+                        implode(', ', array_fill(0, \count($chunk), '(?, ?, ?, NULL)')),
                         $takeOver,
                     ),
                     array_merge(...$chunk),
@@ -289,7 +293,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
         });
     }
 
-    /** @param list<array{int, int, string, ?int}> $rows */
+    /** @param list<array{int, int, string, ?int}> $rows label id, entry id, stored date, rule id */
     private function storeMissing(array $rows): void
     {
         $connection = $this->getEntityManager()->getConnection();
@@ -336,20 +340,6 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param array<array{labelId: int, targetId: int, labeledAt: string, coveringRuleId: ?int, ...}> $labels
-     *
-     * @return list<array{int, int, string, ?int}> label id, entry id, stored date, rule id
-     */
-    private static function buildMovedRows(array $labels): array
-    {
-        return array_values(array_map(
-            static fn (array $label): array
-                => [$label['labelId'], $label['targetId'], $label['labeledAt'], $label['coveringRuleId']],
-            $labels,
-        ));
-    }
-
-    /**
      * @param list<int> $exceptFeedIds
      *
      * @return list<int> lowest first
@@ -375,14 +365,14 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * @param array<int, array<int, \DateTimeImmutable>> $labeledAtByEntryId
      *
-     * @return list<array{int, int, string, null}> label id, entry id, stored date, no rule
+     * @return list<array{int, int, string}> label id, entry id, stored date
      */
     private static function buildInsertRows(array $labeledAtByEntryId): array
     {
         $rows = [];
         foreach ($labeledAtByEntryId as $entryId => $labeledAtByLabelId) {
             foreach ($labeledAtByLabelId as $labelId => $labeledAt) {
-                $rows[] = [$labelId, $entryId, NaiveUtc::format($labeledAt), null];
+                $rows[] = [$labelId, $entryId, NaiveUtc::format($labeledAt)];
             }
         }
 

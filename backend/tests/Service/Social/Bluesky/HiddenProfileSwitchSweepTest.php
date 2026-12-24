@@ -18,6 +18,7 @@ use App\Enum\InclusionSurface;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SocialNetwork;
+use App\Repository\EntryListRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\EntryTwinRepository;
 use App\Repository\RefusedProfileSubscriptionRepository;
@@ -43,6 +44,7 @@ use App\Service\Social\Social\PrivateFeeds;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\ConnectsBlueskyAccounts;
+use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\RecordingLogger;
@@ -51,6 +53,7 @@ use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StubHiddenProfiles;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 
@@ -230,6 +233,31 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
 
         $twin = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $authorFeed]);
         self::assertSame([$twin?->requireId()], $this->findTakenOffEntryIds($work));
+    }
+
+    #[TestWith([true], 'a label was taken off')]
+    #[TestWith([false], 'it was shared')]
+    public function testAPostReadWithItsWholeFeedStaysReadInTheAuthorFeed(bool $isLabelTakenOff): void
+    {
+        $user = $this->user('switch-read-feed@example.test');
+        $account = $this->blueskyAccountOf($user);
+        $rss = $this->rssSubscription($user);
+        $rss->setMarkedReadUntil(new \DateTimeImmutable(self::NOW));
+        $post = $this->entry($rss->getFeed());
+        $isLabelTakenOff
+            ? $this->markTakenOff($this->labelNamed($user, 'Work'), $post)
+            : EntryShareFixtures::share($this->entityManager, $user, $post, new \DateTimeImmutable(self::NOW));
+        $this->entityManager->flush();
+        $this->sweep(1);
+        $authorFeed = $this->authorSubscriptionOf($account)?->getFeed();
+        $this->fetch($authorFeed);
+
+        self::assertEquals(new HiddenProfileSwitchReportModel(0, 1), $this->sweep(1));
+
+        $twin = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $authorFeed]);
+        self::assertNotNull($twin);
+        $row = self::service(EntryListRepository::class)->getRowForUser($user->requireId(), $twin->requireId());
+        self::assertTrue($row->marks->isHidden);
     }
 
     public function testAFavouriteWithoutATwinInTheAuthorFeedEndsUpInTheSavedFeed(): void

@@ -23,6 +23,7 @@ use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SavedPostFixtures;
+use App\Tests\Support\SimulatedFailure;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\UserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -236,18 +237,32 @@ final class SavedStateMoverTest extends DbTestCase
         self::assertNull($target->getHiddenAt());
     }
 
-    public function testASourceWithoutAnyStateStillGetsATargetRowAndNothingMoves(): void
+    /** A row would say "unread" and so beat the feed's mark-all-read date. */
+    public function testASourceWithoutAnyStateGivesTheTargetNone(): void
     {
-        $sourceId = $this->source->requireId();
-        $targetId = $this->target->requireId();
+        $this->moveSourceToTarget();
 
-        $this->mover()->move($this->user->requireId(), [$sourceId => $targetId]);
-        $this->entityManager->clear();
+        self::assertSame(0, $this->entityManager->getRepository(EntryState::class)->count([]));
+    }
 
-        $target = $this->stateOf($targetId);
-        self::assertFalse($target->isFavorite());
-        self::assertFalse($target->isKept());
-        self::assertFalse($target->isHidden());
+    public function testAMoveOfLabelsThatBreaksOffLeavesTheMarkOnTheSource(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $this->attachLabelByRule($work, $this->target, $rule);
+        $this->markTakenOff($work, $this->source);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->failQueriesMatching('DELETE FROM entry_label WHERE');
+
+        try {
+            $this->moveSourceToTarget();
+            self::fail('The move did not break off.');
+        } catch (SimulatedFailure) {
+        }
+
+        self::assertSame([$this->source->requireId()], $this->findTakenOffEntryIds($work));
+        self::assertSame([[$this->target->requireId(), $rule->requireId()]], $this->findLabelRows($work));
     }
 
     public function testTheReadMarkAndTheOpeningCarryOver(): void

@@ -32,17 +32,29 @@ final readonly class SavedStateMover
         if ([] === $targetByEntryId) {
             return;
         }
+        $this->entityManager->wrapInTransaction(function () use ($userId, $targetByEntryId): void {
+            $this->moveStates($userId, $targetByEntryId);
+            $this->moveShares($userId, $targetByEntryId);
+            $this->moveLabels($userId, $targetByEntryId);
+        });
+    }
+
+    /**
+     * A source without a state gives its target none: a row without a read mark would beat the feed's mark-all-read.
+     *
+     * @param non-empty-array<int, int> $targetByEntryId
+     */
+    private function moveStates(int $userId, array $targetByEntryId): void
+    {
         $sources = $this->entryStates->forUserByEntryIds($userId, array_keys($targetByEntryId));
-        foreach ($targetByEntryId as $entryId => $targetId) {
-            $this->entryStates->ensureRow($userId, $targetId, self::findHiddenSince($sources[$entryId] ?? null));
+        $targetBySourceId = array_intersect_key($targetByEntryId, $sources);
+        foreach ($targetBySourceId as $entryId => $targetId) {
+            $this->entryStates->ensureRow($userId, $targetId, self::findHiddenSince($sources[$entryId]));
         }
-        $targets = $this->entryStates->forUserByEntryIds($userId, array_values($targetByEntryId));
-        foreach ($targetByEntryId as $entryId => $targetId) {
-            self::merge($sources[$entryId] ?? null, $targets[$targetId] ?? null);
+        $targets = $this->entryStates->forUserByEntryIds($userId, array_values($targetBySourceId));
+        foreach ($targetBySourceId as $entryId => $targetId) {
+            self::merge($sources[$entryId], $targets[$targetId]);
         }
-        $this->moveShares($userId, $targetByEntryId);
-        $this->moveLabels($userId, $targetByEntryId);
-        $this->entityManager->flush();
     }
 
     /** @param non-empty-array<int, int> $targetByEntryId */
@@ -88,16 +100,13 @@ final readonly class SavedStateMover
         return $moved;
     }
 
-    private static function findHiddenSince(?EntryState $source): ?\DateTimeImmutable
+    private static function findHiddenSince(EntryState $source): ?\DateTimeImmutable
     {
-        return true === $source?->isHidden() ? $source->getHiddenAt() : null;
+        return $source->isHidden() ? $source->getHiddenAt() : null;
     }
 
-    private static function merge(?EntryState $source, ?EntryState $target): void
+    private static function merge(EntryState $source, EntryState $target): void
     {
-        if (null === $source || null === $target) {
-            return;
-        }
         self::moveMarks($source, $target);
         self::copyReading($source, $target);
     }
