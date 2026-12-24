@@ -132,13 +132,30 @@ final class RuleEditorTest extends DbTestCase
             $sql,
             'INSERT INTO rule',
         )));
-        $ceiling = array_key_first(array_filter($statements, static fn (string $sql): bool => str_contains(
+        $ceiling = array_key_last(array_filter($statements, static fn (string $sql): bool => str_contains(
             $sql,
             'MAX(e0_.id)',
         )));
         self::assertNotNull($stored);
         self::assertNotNull($ceiling);
         self::assertGreaterThan($stored, $ceiling);
+    }
+
+    public function testANewRuleBrokenOffBeforeItsLaterCeilingStillMatches(): void
+    {
+        $entry = $this->persistEntry($this->feed, 'A tablet');
+        $this->failTheCeilingReadAfter('INSERT INTO rule ');
+
+        try {
+            $this->addOnAllFeeds(RuleConditionKind::Words, 'tablet');
+            self::fail('The later ceiling was read.');
+        } catch (SimulatedFailure) {
+        }
+
+        $this->entityManager->clear();
+        $stored = $this->entityManager->getRepository(Rule::class)->findOneBy(['normalizedTerm' => 'tablet']);
+        self::assertInstanceOf(Rule::class, $stored);
+        self::assertBackfillStartsOver($stored, $entry);
     }
 
     public function testAddRefusesADuplicateWhateverItsCase(): void

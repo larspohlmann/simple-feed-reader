@@ -68,6 +68,7 @@ final readonly class RuleEditor
             throw new RuleTakenException(self::TAKEN);
         }
         self::applyFeeds($rule, $feeds, $this->requireSubscriptions($userId, $feeds));
+        $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
         $this->entityManager->persist($rule);
         $this->flushUnlessTaken();
         $this->startBackfill($rule);
@@ -280,8 +281,8 @@ final readonly class RuleEditor
 
     /**
      * The ceiling is read once the rule and its feeds are committed: read before, an entry flushed in between would
-     * escape both its arrival match and the backfill. A change also starts it in its own transaction, in case it breaks
-     * off before this.
+     * escape both its arrival match and the backfill. The write itself starts it too, in case the request breaks off
+     * before this.
      */
     private function startBackfill(Rule $rule): void
     {
