@@ -1,0 +1,72 @@
+import { Injectable, inject } from '@angular/core';
+import { LabelsStore, UnreadMove } from '../labels/labels.store';
+import { EntryDto } from '../models';
+import { TrendingUnreadStore } from '../trending/trending-unread.store';
+import { StateSaveOutcome } from './entries.store';
+import { EntryRowCache } from './entry-row-cache';
+import { FollowedStoriesStore } from './followed-stories.store';
+import { ReadingCounts } from './reading-counts.service';
+import { SavedSearchesStore } from './saved-searches.store';
+import { StoryUnreadStore } from './story-unread.store';
+import { SubscriptionsStore } from './subscriptions.store';
+
+/** Every unread count one post is part of, as the post is read. */
+@Injectable({ providedIn: 'root' })
+export class EntryReadCounts {
+  private readonly rows = inject(EntryRowCache);
+  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly readingCounts = inject(ReadingCounts);
+  private readonly savedSearches = inject(SavedSearchesStore);
+  private readonly followedStories = inject(FollowedStoriesStore);
+  private readonly trendingUnread = inject(TrendingUnreadStore);
+  private readonly storyUnread = inject(StoryUnreadStore);
+  private readonly labels = inject(LabelsStore);
+
+  /** Lowers the counts of an unread entry now, recounts once the read is saved, puts them back if it fails. */
+  lowerFor(entry: EntryDto): StateSaveOutcome {
+    this.subscriptions.markArticleRead(entry);
+    this.savedSearches.markEntryRead(entry.id);
+    this.storyUnread.markEntriesRead([entry.id]);
+    let labelMove: UnreadMove | null = null;
+    return {
+      onStarted: () => {
+        const shown = this.rows.entry(entry.id) ?? entry;
+        labelMove = this.labels.moveUnread(shown, { ...shown, isHidden: true });
+      },
+      onSaved: () => {
+        this.storyUnread.confirmEntriesRead([entry.id]);
+        labelMove?.onSaved();
+        if (mayReadOtherLabels(entry)) this.labels.reload();
+        this.recount();
+      },
+      onFailed: () => {
+        this.subscriptions.markArticleUnread(entry);
+        this.savedSearches.markEntryUnread(entry.id);
+        this.storyUnread.markEntryUnread(entry.id);
+        labelMove?.onFailed();
+      },
+    };
+  }
+
+  /** For the posts folded under a read row, which the server has just marked read. */
+  recountAfterFolded(ids: readonly number[]): void {
+    this.storyUnread.markEntriesReadConfirmed(ids);
+    this.labels.reload();
+    this.recount();
+  }
+
+  private recount(): void {
+    this.readingCounts.reload();
+    this.followedStories.recountUnread();
+    this.trendingUnread.recountUnread();
+  }
+}
+
+/** Whether reading the entry may lower a label its row does not show: a folded copy's, or one still loading. */
+function mayReadOtherLabels(entry: EntryDto): boolean {
+  if (!entry.stateLoaded) return true;
+  const shownIds = new Set(entry.labels.map((label) => label.id));
+  return (entry.duplicates ?? []).some(
+    (copy) => !copy.stateLoaded || copy.labels.some((label) => !shownIds.has(label.id)),
+  );
+}

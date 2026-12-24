@@ -394,7 +394,7 @@ describe('EntryPillsComponent', () => {
       ['a Favorites list', { kind: 'favorites' }, 'favorites'],
       ['a Favorites folder', { kind: 'favorites', label: 2 }, 'favorites'],
       ['a Kept list', { kind: 'kept' }, 'kept'],
-      ['the Labels list', { kind: 'labeled' }, 'labeled'],
+      ['the Labels list', { kind: 'labeled', unread: false }, 'labeled'],
       ['another list', { kind: 'all', unread: false }, 'labeled'],
       ['no list on screen', null, 'labeled'],
     ])('opens the label’s folder, for a favorite and kept entry in %s', (_, selection, view) => {

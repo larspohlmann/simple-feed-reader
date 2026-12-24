@@ -48,6 +48,7 @@ describe('hasUnreadFilter', () => {
     expect(hasUnreadFilter({ kind: 'network', unread: true, network: 'bluesky' })).toBe(true);
     expect(hasUnreadFilter({ kind: 'saved-search', id: 42, unread: false })).toBe(true);
     expect(hasUnreadFilter({ kind: 'search', unread: false, term: 'x' })).toBe(true);
+    expect(hasUnreadFilter({ kind: 'labeled', unread: false, label: 3 })).toBe(true);
   });
   it('leaves the saved views alone — each is already a filter', () => {
     expect(hasUnreadFilter({ kind: 'favorites' })).toBe(false);
@@ -66,6 +67,8 @@ describe('withUnreadPreference (#1126)', () => {
       { kind: 'saved-searches', unread: false },
       { kind: 'saved-search', id: 42, unread: false },
       { kind: 'search', unread: false, term: 'angular' },
+      { kind: 'labeled', unread: false },
+      { kind: 'labeled', unread: false, label: 3 },
     ];
     for (const list of lists) {
       expect(withUnreadPreference(list, true)).toEqual({ ...list, unread: true });
@@ -91,7 +94,7 @@ describe('isFeedList', () => {
   it('is disallowed for the cross-feed saved views', () => {
     expect(isFeedList({ kind: 'favorites' })).toBe(false);
     expect(isFeedList({ kind: 'kept' })).toBe(false);
-    expect(isFeedList({ kind: 'labeled' })).toBe(false);
+    expect(isFeedList({ kind: 'labeled', unread: false })).toBe(false);
     expect(isFeedList({ kind: 'for-you', unread: false })).toBe(false);
   });
 
@@ -597,8 +600,8 @@ describe('identityKey (#2107)', () => {
     expect(identityKey({ kind: 'favorites' })).toBe('');
     expect(identityKey({ kind: 'favorites', label: 3 })).toBe('3');
     expect(identityKey({ kind: 'kept', label: 'unlabeled' })).toBe('unlabeled');
-    expect(identityKey({ kind: 'labeled' })).toBe('');
-    expect(identityKey({ kind: 'labeled', label: 3 })).toBe('3');
+    expect(identityKey({ kind: 'labeled', unread: true })).toBe('');
+    expect(identityKey({ kind: 'labeled', unread: true, label: 3 })).toBe('3');
     expect(identityKey({ kind: 'tag', id: 3, unread: true })).toBe('3');
     expect(identityKey({ kind: 'saved-search', id: 7, unread: false })).toBe('7');
     expect(identityKey({ kind: 'network', unread: true, network: 'bluesky' })).toBe('bluesky');

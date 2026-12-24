@@ -33,6 +33,7 @@ const TOTALS_WITH_LIST_READ: TotalsWithListRead = {
   search: null,
   'saved-searches': null,
   'saved-search': null,
+  labeled: null,
   'trending-story': null,
 };
 

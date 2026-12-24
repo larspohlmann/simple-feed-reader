@@ -33,6 +33,17 @@ describe('ListPreferences', () => {
     expect(applied).toEqual({ kind: 'tag', id: 9, unread: true, order: 'oldest' });
   });
 
+  it('shares one unread switch between a label and the feed lists (#3228)', () => {
+    const preferences = TestBed.inject(ListPreferences);
+    const label = { kind: 'labeled', unread: false, label: 3 } as const;
+    TestBed.inject(UnreadFilterService).set(true);
+    expect(isUnreadOnly(preferences.appliedTo(label))).toBe(true);
+
+    preferences.setUnreadOnly(label, false);
+
+    expect(isUnreadOnly(preferences.appliedTo({ kind: 'all', unread: false }))).toBe(false);
+  });
+
   it('leaves the Trending window to the URL (#2017, D40)', () => {
     TestBed.inject(TrendingWindowService).set('week');
     const trending = { kind: 'trending', window: 'day' } as const;

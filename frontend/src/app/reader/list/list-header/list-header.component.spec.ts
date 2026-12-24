@@ -89,9 +89,29 @@ describe('ListHeaderComponent', () => {
     });
 
     it('leads the list of labelled articles with the label icon (#3215)', () => {
-      const icon = mount({ kind: 'labeled' }, 'Labels').querySelector('h2 app-icon');
+      const icon = mount({ kind: 'labeled', unread: false }, 'Labels').querySelector('h2 app-icon');
 
       expect(icon?.textContent?.trim()).toBe('label');
+    });
+  });
+
+  describe('the unread switch over the collections (#3228)', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it.each<Selection>([
+      { kind: 'labeled', unread: false },
+      { kind: 'labeled', unread: false, label: 3 },
+    ])('offers it over $kind $label', (selection) => {
+      expect(mount(selection, 'Labels').querySelector('.unread-switch')).not.toBeNull();
+    });
+
+    it.each<Selection>([
+      { kind: 'favorites' },
+      { kind: 'favorites', label: 3 },
+      { kind: 'kept' },
+      { kind: 'kept', label: 'unlabeled' },
+    ])('offers none over $kind $label', (selection) => {
+      expect(mount(selection, 'Kept').querySelector('.unread-switch')).toBeNull();
     });
   });
 

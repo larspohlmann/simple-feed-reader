@@ -811,6 +811,7 @@ async function stubLabelledKept(page: Page): Promise<void> {
           labels: [READ_LATER],
           unlabeled: { favoriteCount: 0, keptCount: 0 },
           labeledCount: 1,
+          unreadLabeledCount: 0,
         },
       }),
   );

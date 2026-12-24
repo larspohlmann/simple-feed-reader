@@ -4,12 +4,21 @@ import { Observable, Subject, map, tap } from 'rxjs';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { Problem, parseProblem } from '../../core/problem';
 import { reloadAfter } from '../feeds/manage/reload-after';
+import { EntryDto } from '../models';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { StaleGatedLoad } from '../state/stale-gated-load';
 import { LabelsApi } from './labels.api';
 import { LabelChange, LabelPill, LabelTally, UnlabeledTally } from './labels.models';
 
 const NO_UNLABELED: UnlabeledTally = { favoriteCount: 0, keptCount: 0 };
+
+/** An unread count moved ahead of the server; its request must report how it ended. */
+export interface UnreadMove {
+  onSaved(): void;
+  onFailed(): void;
+}
+
+const NOTHING_MOVED: UnreadMove = { onSaved: () => undefined, onFailed: () => undefined };
 
 /** The reader's labels, in the reader's order, with how many posts each sorts, how many favorites and kept
  *  posts carry none, and how many articles carry any.
@@ -23,6 +32,9 @@ export class LabelsStore {
   private readonly storedLabels = signal<LabelTally[]>([]);
   private readonly storedUnlabeled = signal<UnlabeledTally>(NO_UNLABELED);
   private readonly storedLabeledCount = signal(0);
+  private readonly storedUnreadLabeledCount = signal(0);
+  private readonly unsavedMoves = new Set<UnreadMove>();
+  private recountIsDue = false;
 
   private readonly hasLoaded = signal(false);
   private readonly removed = new Subject<number>();
@@ -36,6 +48,7 @@ export class LabelsStore {
   readonly error = this.loadError.asReadonly();
   readonly unlabeled = this.storedUnlabeled.asReadonly();
   readonly labeledCount = this.storedLabeledCount.asReadonly();
+  readonly unreadLabeledCount = this.storedUnreadLabeledCount.asReadonly();
   readonly order = computed<ReadonlyMap<number, number>>(
     () => new Map(this.storedLabels().map((label, index) => [label.id, index])),
   );
@@ -46,6 +59,9 @@ export class LabelsStore {
       this.storedLabels.set([]);
       this.storedUnlabeled.set(NO_UNLABELED);
       this.storedLabeledCount.set(0);
+      this.storedUnreadLabeledCount.set(0);
+      this.unsavedMoves.clear();
+      this.recountIsDue = false;
       this.hasLoaded.set(false);
       this.loadError.set(null);
     });
@@ -53,12 +69,15 @@ export class LabelsStore {
 
   reload(): void {
     this.loadError.set(null);
+    if (this.unsavedMoves.size > 0) this.recountIsDue = true;
     this.loads.run(
       this.api.tallies(),
       (response) => {
+        if (this.recountIsDue && this.hasLoaded()) return;
         this.storedLabels.set([...response.labels]);
         this.storedUnlabeled.set(response.unlabeled);
         this.storedLabeledCount.set(response.labeledCount);
+        this.storedUnreadLabeledCount.set(response.unreadLabeledCount);
         this.hasLoaded.set(true);
       },
       (error) => this.loadError.set(parseProblem(error as HttpErrorResponse)),
@@ -113,6 +132,56 @@ export class LabelsStore {
     return this.api.detach(entryId, labelId);
   }
 
+  /** Moves the unread counts at once from what `before` adds to them to what `after` does. Tallies read while the
+   *  request is out may or may not know of it, so their answer is dropped and asked for again. */
+  moveUnread(before: EntryDto, after: EntryDto): UnreadMove {
+    const left = unreadLabelIds(before);
+    const joined = unreadLabelIds(after);
+    if (left.size + joined.size === 0) return NOTHING_MOVED;
+    if (this.loads.isOut()) this.recountIsDue = true;
+    this.shiftUnread(left, joined);
+    const move: UnreadMove = {
+      onSaved: () => this.settle(move),
+      onFailed: () => {
+        if (!this.unsavedMoves.has(move)) return;
+        this.shiftUnread(joined, left);
+        this.recountIsDue = true;
+        this.settle(move);
+      },
+    };
+    this.unsavedMoves.add(move);
+    return move;
+  }
+
+  /** Drops the badge of one label, or of all of them, and the answer on the wire too: it was counted before. */
+  markListRead(labelId?: number): void {
+    this.loads.supersede();
+    this.storedLabels.update((labels) =>
+      labels.map((label) =>
+        labelId === undefined || label.id === labelId ? { ...label, unreadCount: 0 } : label,
+      ),
+    );
+    if (labelId === undefined) this.storedUnreadLabeledCount.set(0);
+  }
+
+  private settle(move: UnreadMove): void {
+    this.unsavedMoves.delete(move);
+    if (this.unsavedMoves.size > 0 || !this.recountIsDue) return;
+    this.recountIsDue = false;
+    this.reload();
+  }
+
+  private shiftUnread(left: ReadonlySet<number>, joined: ReadonlySet<number>): void {
+    this.storedLabels.update((labels) =>
+      labels.map((label) => {
+        const by = Number(joined.has(label.id)) - Number(left.has(label.id));
+        return by === 0 ? label : { ...label, unreadCount: Math.max(0, label.unreadCount + by) };
+      }),
+    );
+    const by = Number(joined.size > 0) - Number(left.size > 0);
+    this.storedUnreadLabeledCount.update((count) => Math.max(0, count + by));
+  }
+
   /** Tallies on their way may have been read before the label was there, so they are asked for again. */
   private adoptCreated(pill: LabelPill): void {
     if (!this.storedLabels().some((label) => label.id === pill.id)) this.listUncounted(pill);
@@ -125,6 +194,7 @@ export class LabelsStore {
       favoriteCount: 0,
       keptCount: 0,
       articleCount: 0,
+      unreadCount: 0,
       ruleCount: 0,
     };
     this.storedLabels.update((labels) => [...labels, label]);
@@ -136,4 +206,9 @@ export class LabelsStore {
       map(() => undefined),
     );
   }
+}
+
+/** The labels whose unread count the entry is part of. */
+function unreadLabelIds(entry: EntryDto): ReadonlySet<number> {
+  return new Set(entry.isHidden ? [] : entry.labels.map((label) => label.id));
 }

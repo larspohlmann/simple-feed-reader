@@ -47,6 +47,14 @@ describe('ListEmptyStateComponent', () => {
     expect(render({ kind: 'all', unread: false })).toContain('Nothing here yet.');
   });
 
+  it('says a label without unread posts is read to its end, as every unread list (#3228)', () => {
+    const everyList = render({ kind: 'all', unread: true });
+    TestBed.resetTestingModule();
+
+    expect(everyList).toContain("You're all caught up.");
+    expect(render({ kind: 'labeled', unread: true, label: 3 })).toBe(everyList);
+  });
+
   it('keeps the usual message for Kept, which is stored for offline', () => {
     offline.set(true);
     expect(render({ kind: 'kept' })).not.toContain(OFFLINE_COPY);

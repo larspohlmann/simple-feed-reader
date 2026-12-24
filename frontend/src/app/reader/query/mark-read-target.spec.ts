@@ -9,7 +9,7 @@ describe('markReadTarget', () => {
       id: 7,
     });
     expect(markReadTarget({ kind: 'notifications', network: 'bluesky' })).toBeNull();
-    for (const kind of ['favorites', 'kept', 'labeled', 'shared', 'viewed'] as const) {
+    for (const kind of ['favorites', 'kept', 'shared', 'liked', 'viewed'] as const) {
       expect(markReadTarget({ kind })).toBeNull();
     }
   });
@@ -25,6 +25,14 @@ describe('markReadTarget', () => {
   it('maps Your stream selection to its own scope', () => {
     expect(markReadTarget({ kind: 'your-stream', unread: false })).toEqual({
       scope: 'your-stream',
+    });
+  });
+
+  it('maps the labelled articles, whole or one label of them, to their own scope (#3228)', () => {
+    expect(markReadTarget({ kind: 'labeled', unread: false })).toEqual({ scope: 'labeled' });
+    expect(markReadTarget({ kind: 'labeled', unread: true, label: 3 })).toEqual({
+      scope: 'labeled',
+      label: 3,
     });
   });
 

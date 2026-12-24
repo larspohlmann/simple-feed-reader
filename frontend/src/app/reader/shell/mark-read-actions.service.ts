@@ -8,6 +8,8 @@ import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.componen
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ReaderApi } from '../reader-api';
+import { LabelsApi } from '../labels/labels.api';
+import { LabelsStore } from '../labels/labels.store';
 import { ReadingCounts } from '../state/reading-counts.service';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
@@ -23,12 +25,14 @@ import { injectListOnScreen } from './list-cover';
 @Injectable()
 export class MarkReadActions {
   private readonly api = inject(ReaderApi);
+  private readonly labelsApi = inject(LabelsApi);
   private readonly confirm = inject(ConfirmService);
   private readonly preferences = inject(PreferencesService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(TranslocoService);
   private readonly readingCounts = inject(ReadingCounts);
   private readonly savedSearches = inject(SavedSearchesStore);
+  private readonly labels = inject(LabelsStore);
   private readonly followedStories = inject(FollowedStoriesStore);
   private readonly trendingUnread = inject(TrendingUnreadStore);
   private readonly storyUnread = inject(StoryUnreadStore);
@@ -99,7 +103,12 @@ export class MarkReadActions {
     const until = list.entries.loadedAt() || wireTimestamp(new Date());
     this.readingCounts.markTargetRead(target);
     const request = this.markReadRequest(target, until).pipe(
-      tap({ error: () => this.readingCounts.reload() }),
+      tap({
+        error: () => {
+          this.readingCounts.reload();
+          this.labels.reload();
+        },
+      }),
     );
     list.entries.runThenReload(request, () => {
       this.rows.markHiddenLocally(list.entries.entries().map((entry) => entry.id));
@@ -111,6 +120,7 @@ export class MarkReadActions {
   private recount(): void {
     this.readingCounts.reload();
     this.savedSearches.load();
+    this.labels.reload();
     this.followedStories.recountUnread();
     this.trendingUnread.recountUnread();
   }
@@ -127,6 +137,8 @@ export class MarkReadActions {
         return this.api.markSavedSearchesRead(until);
       case 'saved-search':
         return this.api.markSingleSavedSearchRead(target.id, until);
+      case 'labeled':
+        return this.labelsApi.markArticlesRead(target.label, until);
       case 'trending-story':
         return this.api.markTrendingStoryRead(target.id, until);
       default:

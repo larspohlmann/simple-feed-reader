@@ -85,7 +85,9 @@ async function stubLabels(page: Page, account: Account): Promise<void> {
         return route.fulfill({ status: 201, json: { label } });
       }
       const unlabeled = { favoriteCount: 0, keptCount: 0 };
-      await route.fulfill({ json: { labels: account.labels, unlabeled, labeledCount: 0 } });
+      await route.fulfill({
+        json: { labels: account.labels, unlabeled, labeledCount: 0, unreadLabeledCount: 0 },
+      });
     },
   );
 }

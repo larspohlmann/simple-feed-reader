@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { LabelsStore } from '../labels/labels.store';
 import { MarkReadTarget } from '../query/mark-read-target';
 import { ForYouCountStore } from './for-you-count.store';
 import { SubscriptionsStore } from './subscriptions.store';
@@ -10,6 +11,7 @@ export class ReadingCounts {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly forYouCount = inject(ForYouCountStore);
   private readonly yourStreamCount = inject(YourStreamCountStore);
+  private readonly labels = inject(LabelsStore);
 
   reload(): void {
     this.subscriptions.reloadCountsQuietly();
@@ -21,6 +23,7 @@ export class ReadingCounts {
   markTargetRead(target: MarkReadTarget): void {
     if (target.scope === 'for-you') this.forYouCount.markListRead();
     else if (target.scope === 'your-stream') this.yourStreamCount.markListRead();
+    else if (target.scope === 'labeled') this.labels.markListRead(target.label);
     else this.subscriptions.markTargetRead(target);
   }
 }

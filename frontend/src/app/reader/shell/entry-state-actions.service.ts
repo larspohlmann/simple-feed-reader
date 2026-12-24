@@ -11,11 +11,8 @@ import { EntrySocialActs } from '../state/entry-social-acts';
 import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimistic-patches';
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { EntryReadCounts } from '../state/entry-read-counts.service';
 import { ReadingCounts } from '../state/reading-counts.service';
-import { FollowedStoriesStore } from '../state/followed-stories.store';
-import { StoryUnreadStore } from '../state/story-unread.store';
-import { TrendingUnreadStore } from '../trending/trending-unread.store';
-import { SavedSearchesStore } from '../state/saved-searches.store';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
 import { entryParam } from '../query/slug';
 import { entryChangeParams } from '../query/link-param';
@@ -49,10 +46,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly readingCounts = inject(ReadingCounts);
-  private readonly savedSearches = inject(SavedSearchesStore);
-  private readonly followedStories = inject(FollowedStoriesStore);
-  private readonly trendingUnread = inject(TrendingUnreadStore);
-  private readonly storyUnread = inject(StoryUnreadStore);
+  private readonly readCounts = inject(EntryReadCounts);
   private readonly labels = inject(LabelsStore);
   private readonly routeState = inject(ReaderRouteState);
   private readonly pageSwap = inject(PageArticleSwap);
@@ -253,25 +247,9 @@ export class EntryStateActions implements EntryActionHandler {
     this.saveState(entry, { isViewed: true }, this.viewOptimistically(entry));
   }
 
-  /** Viewing a visible entry reads it too: read it now, recount once saved, put it back if the save fails. */
+  /** Viewing a visible entry reads it too. */
   private viewOptimistically(entry: EntryDto): StateSaveOutcome {
-    if (entry.isHidden) return {};
-    this.subscriptions.markArticleRead(entry);
-    this.savedSearches.markEntryRead(entry.id);
-    this.storyUnread.markEntriesRead([entry.id]);
-    return {
-      onSaved: () => {
-        this.storyUnread.confirmEntriesRead([entry.id]);
-        this.readingCounts.reload();
-        this.followedStories.recountUnread();
-        this.trendingUnread.recountUnread();
-      },
-      onFailed: () => {
-        this.subscriptions.markArticleUnread(entry);
-        this.savedSearches.markEntryUnread(entry.id);
-        this.storyUnread.markEntryUnread(entry.id);
-      },
-    };
+    return entry.isHidden ? {} : this.readCounts.lowerFor(entry);
   }
 
   /** Judged on the row as shown, not the caller's copy, which a menu may have held since it opened: a change it
@@ -282,9 +260,14 @@ export class EntryStateActions implements EntryActionHandler {
     if (changed === shown) return;
     const list = this.list();
     moveWithLabels(list, shown, changed);
+    const unreadMove = this.labels.moveUnread(shown, changed);
     save().subscribe({
-      next: () => this.labels.reload(),
+      next: () => {
+        unreadMove.onSaved();
+        this.labels.reload();
+      },
       error: (error: HttpErrorResponse) => {
+        unreadMove.onFailed();
         const rolledBack = this.rows.entry(entry.id) ?? shown;
         moveWithLabels(list, withLabelChange(rolledBack, change), rolledBack);
         this.toast.showProblem(parseProblem(error));
@@ -328,11 +311,8 @@ export class EntryStateActions implements EntryActionHandler {
     if (ids.length === 0) return;
     this.api.markEntriesRead(ids).subscribe({
       next: () => {
-        this.storyUnread.markEntriesReadConfirmed(ids);
         this.rows.markHiddenLocally(ids);
-        this.readingCounts.reload();
-        this.followedStories.recountUnread();
-        this.trendingUnread.recountUnread();
+        this.readCounts.recountAfterFolded(ids);
       },
       error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
     });

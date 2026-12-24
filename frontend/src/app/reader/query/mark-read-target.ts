@@ -20,6 +20,7 @@ export type MarkReadTarget =
   | { scope: 'your-stream' }
   | { scope: 'saved-searches' }
   | { scope: 'saved-search'; id: number }
+  | { scope: 'labeled'; label?: number }
   | { scope: 'trending-story'; id: number };
 
 /** The targets the mark-read endpoint itself takes, sent as its body. */
@@ -46,9 +47,9 @@ const MARK_READ_TARGET: BySelectionKind<MarkReadTarget | null> = {
   'your-stream': () => ({ scope: 'your-stream' }),
   'saved-searches': () => ({ scope: 'saved-searches' }),
   'saved-search': (selection) => ({ scope: 'saved-search', id: selection.id }),
+  labeled: (selection) => ({ scope: 'labeled', label: selection.label }),
   favorites: () => null,
   kept: () => null,
-  labeled: () => null,
   shared: () => null,
   liked: () => null,
   viewed: () => null,

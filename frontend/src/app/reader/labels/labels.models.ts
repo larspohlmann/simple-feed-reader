@@ -15,11 +15,13 @@ export type LabelGlyph = Pick<LabelPill, 'icon' | 'color'>;
 /** What an edit sets on a label; it replaces all three. */
 export type LabelChange = Omit<LabelPill, 'id'>;
 
-/** A label with how many of the reader's favorites, kept posts and articles in all carry it, and how many rules set it. */
+/** A label with how many of the reader's favorites, kept posts, articles in all and unread articles carry it, and how
+ *  many rules set it. */
 export interface LabelTally extends LabelPill {
   favoriteCount: number;
   keptCount: number;
   articleCount: number;
+  unreadCount: number;
   ruleCount: number;
 }
 
@@ -58,6 +60,8 @@ export interface LabelTalliesResponse {
   unlabeled: UnlabeledTally;
   /** Every article that carries a label, once however many it has. */
   labeledCount: number;
+  /** The unread ones among them. */
+  unreadLabeledCount: number;
 }
 
 export function toLabelPill({ id, name, color, icon }: LabelPill): LabelPill {

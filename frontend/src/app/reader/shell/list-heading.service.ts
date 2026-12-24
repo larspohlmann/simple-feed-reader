@@ -21,7 +21,7 @@ import {
   visibleSearchTerm,
 } from '../query/query';
 import { TitleCount } from '../list/list-header/list-header.component';
-import { bySwitch, items } from './title-count';
+import { bySwitch, items, labelledArticles } from './title-count';
 import { isUnrenamedTimeline } from '../feeds/display-title';
 import { SubscriptionDto } from '../models';
 import { FeedGroupName } from '../../core/feed-group';
@@ -259,7 +259,7 @@ export class ListHeading {
     },
     favorites: () => items(this.labelFolder()?.count ?? this.subscriptions.favoritesCount()),
     kept: () => items(this.labelFolder()?.count ?? this.subscriptions.keptCount()),
-    labeled: () => items(this.labelFolder()?.count ?? this.labels.labeledCount()),
+    labeled: (selection) => labelledArticles(selection, this.labels),
     shared: () => items(this.subscriptions.sharedCount()),
     liked: () => items(this.subscriptions.likedCount()),
     viewed: () => items(this.subscriptions.viewedCount()),

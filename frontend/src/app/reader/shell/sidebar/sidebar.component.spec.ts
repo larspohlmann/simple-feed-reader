@@ -3488,6 +3488,7 @@ function overrideLabels(count: number, labels: LabelTally[] = []): WritableSigna
       labels: signal(labels),
       unlabeled: signal({ favoriteCount: 0, keptCount: 0 }),
       labeledCount,
+      unreadLabeledCount: signal(0),
       order: signal(new Map<number, number>()),
     },
   });

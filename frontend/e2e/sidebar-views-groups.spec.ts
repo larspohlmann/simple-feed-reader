@@ -27,9 +27,10 @@ const SUBSCRIPTIONS: SubscriptionDto[] = [
 ];
 
 const LABELS: LabelTalliesResponse = {
-  labels: [aLabelTally({ name: 'Read later', favoriteCount: 1, articleCount: 1 })],
+  labels: [aLabelTally({ name: 'Read later', favoriteCount: 1, articleCount: 1, unreadCount: 1 })],
   unlabeled: { favoriteCount: 52, keptCount: 33 },
   labeledCount: 1,
+  unreadLabeledCount: 1,
 };
 
 const NEW_ENTRY_IDS = Array.from({ length: 120 }, (_, index) => index + 1);

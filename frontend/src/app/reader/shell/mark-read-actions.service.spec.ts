@@ -17,6 +17,8 @@ import { EntryRowCache } from '../state/entry-row-cache';
 import { ListContext } from '../state/list-context';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
+import { LabelsApi } from '../labels/labels.api';
+import { LabelsStore } from '../labels/labels.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { SubscriptionsStore } from '../state/subscriptions.store';
@@ -87,6 +89,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
         ),
         { provide: SavedSearchesStore, useValue: { load: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: { recountUnread: jest.fn() } },
+        { provide: LabelsStore, useValue: { reload: jest.fn(), markListRead: jest.fn() } },
         { provide: TrendingUnreadStore, useValue: { recountUnread: jest.fn() } },
         { provide: EntryRowCache, useValue: { markHiddenLocally: jest.fn() } },
       ],
@@ -177,6 +180,57 @@ describe('MarkReadActions recounting after a mark-read', () => {
     expect(reloadReadingCounts).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(SavedSearchesStore).load).not.toHaveBeenCalled();
     expect(TestBed.inject(FollowedStoriesStore).recountUnread).not.toHaveBeenCalled();
+  });
+
+  describe('the labelled articles (#3228)', () => {
+    let markArticlesRead: jest.SpyInstance;
+    let labels: { reload: jest.Mock; markListRead: jest.Mock };
+
+    beforeEach(() => {
+      markArticlesRead = jest
+        .spyOn(TestBed.inject(LabelsApi), 'markArticlesRead')
+        .mockReturnValue(of(undefined));
+      labels = TestBed.inject(LabelsStore) as unknown as typeof labels;
+    });
+
+    it.each<[string, Selection, number | undefined]>([
+      ['all labels', { kind: 'labeled', unread: false }, undefined],
+      ['one label', { kind: 'labeled', unread: true, label: 3 }, 3],
+    ])('of %s are marked read up to when the list loaded', (_case, selection, label) => {
+      markSelectionRead(selection);
+
+      expect(actions.canMarkAllRead()).toBe(true);
+      expect(markArticlesRead).toHaveBeenCalledWith(label, '2026-10-16T10:00:00Z');
+      expect(labels.markListRead).toHaveBeenCalledWith(label);
+      expect(labels.reload).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(SavedSearchesStore).load).toHaveBeenCalledTimes(1);
+    });
+
+    it('get their counts back from the server when marking fails', () => {
+      markArticlesRead.mockReturnValue(throwError(() => new Error('offline')));
+
+      markSelectionRead({ kind: 'labeled', unread: false, label: 3 });
+
+      expect(labels.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('are recounted after any other list, and after the entries above, are marked read', () => {
+      markSelectionRead({ kind: 'all', unread: false });
+      expect(labels.reload).toHaveBeenCalledTimes(1);
+
+      actions.confirmMarkAboveRead([1, 2], jest.fn());
+
+      expect(labels.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it.each<Selection>([{ kind: 'favorites', label: 3 }, { kind: 'kept' }])(
+      'keep Mark all read to themselves: $kind has none',
+      (selection) => {
+        currentSelection.set(selection);
+
+        expect(actions.canMarkAllRead()).toBe(false);
+      },
+    );
   });
 
   it('marks a feed group read through the mark-read endpoint', () => {
@@ -307,6 +361,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
         ),
         { provide: SavedSearchesStore, useValue: { load: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: { recountUnread: jest.fn() } },
+        { provide: LabelsStore, useValue: { reload: jest.fn(), markListRead: jest.fn() } },
         { provide: TrendingUnreadStore, useValue: { recountUnread: jest.fn() } },
         { provide: EntryRowCache, useValue: { markHiddenLocally: jest.fn() } },
       ],
