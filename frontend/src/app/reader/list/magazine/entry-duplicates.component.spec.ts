@@ -11,6 +11,7 @@ import { EntryDuplicatesComponent } from './entry-duplicates.component';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { anEntry, aStory, aStoryArticle } from '../../../../testing/entry-testing';
+import { aLabelTally } from '../../../../testing/label-testing';
 import { authorlessHomePost, holdUnrenamedHome } from '../../../../testing/unrenamed-home-testing';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { provideEntryActionsContext } from '../../../../testing/entry-actions-testing';
@@ -18,7 +19,6 @@ import { provideStoryContext } from '../../../../testing/story-context-testing';
 import { provideSocialAccounts } from '../../../../testing/social-accounts-testing';
 import { CommentTotals } from '../../state/comment-totals';
 import { LabelMenu } from '../../labels/label-menu.service';
-import { LabelTally } from '../../labels/labels.models';
 import { LabelsStore } from '../../labels/labels.store';
 import { ReaderApi } from '../../reader-api';
 import { SocialPostApi } from '../../social-post-api';
@@ -250,15 +250,7 @@ it('re-emits favorite for the copy and shows the flag the store then holds', () 
 });
 
 describe('the label menu over the popover (#3215)', () => {
-  const work: LabelTally = {
-    id: 3,
-    name: 'Work',
-    color: null,
-    icon: null,
-    favoriteCount: 0,
-    keptCount: 0,
-    articleCount: 0,
-  };
+  const work = aLabelTally({ id: 3 });
   const overlay = () => TestBed.inject(OverlayContainer).getContainerElement();
   const popover = () => overlay().querySelector('.dup-popover');
   const menu = () => overlay().querySelector('app-label-menu-panel');

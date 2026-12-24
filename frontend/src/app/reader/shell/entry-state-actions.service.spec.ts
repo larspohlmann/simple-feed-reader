@@ -47,6 +47,8 @@ import {
 } from '../../../testing/trending-count-testing';
 
 const aProblem: Problem = { title: 'Nope', status: 500, type: 'about:blank' };
+const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
+const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
 
 interface Collaborators {
   entries: object;
@@ -1047,8 +1049,6 @@ describe("EntryStateActions with a story's list over the reader's (#2329)", () =
 });
 
 describe('EntryStateActions labelling a row (#2581)', () => {
-  const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
-  const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
   let saved = new Subject<unknown>();
   const shownRow = jest.fn((): EntryDto | null => null);
   const attachLabel = jest.fn(() => saved.asObservable());
@@ -1172,14 +1172,6 @@ describe('EntryStateActions labelling a row (#2581)', () => {
     expect(isLeaving(9)).toBe(false);
   });
 
-  it('leaves the labelled articles with its last label (#3215)', () => {
-    selection.set({ kind: 'labeled' });
-
-    actions.detachLabel(anEntry({ id: 9, labels: [work] }), work);
-
-    expect(isLeaving(9)).toBe(true);
-  });
-
   it("leaves one label's articles with that label, whatever else it carries (#3215)", () => {
     selection.set({ kind: 'labeled', label: 3 });
 
@@ -1188,7 +1180,7 @@ describe('EntryStateActions labelling a row (#2581)', () => {
     expect(isLeaving(9)).toBe(true);
   });
 
-  it('comes back to the labelled articles when taking off its last label fails (#3215)', () => {
+  it('leaves the labelled articles with its last label and comes back when that fails (#3215)', () => {
     selection.set({ kind: 'labeled' });
     actions.detachLabel(anEntry({ id: 9, labels: [work] }), work);
     expect(isLeaving(9)).toBe(true);
@@ -1240,8 +1232,6 @@ describe('EntryStateActions labelling a row (#2581)', () => {
 });
 
 describe('EntryStateActions toggling several labels on one row (#2581)', () => {
-  const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
-  const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
   const selection = signal<Selection>({ kind: 'all', unread: false });
   let requests: Subject<void>[];
   let cache: EntryRowCache;
@@ -1391,8 +1381,6 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
 });
 
 describe('EntryStateActions when a label is deleted (#3215)', () => {
-  const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
-  const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
   const onlyWork = anEntry({ id: 1, isFavorite: true, labels: [work] });
   const both = anEntry({ id: 2, isFavorite: true, labels: [work, home] });
   const stateNotLoaded = anEntry({ id: 3, labels: [] });

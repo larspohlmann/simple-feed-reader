@@ -14,7 +14,7 @@ import { ToastService } from '../../../shared/toast/toast.service';
 import { LayoutService } from '../../layout.service';
 import { LabelCollection, LabelTally, UnlabeledTally } from '../../labels/labels.models';
 import { LabelsStore } from '../../labels/labels.store';
-import { Selection, trendingStorySelection } from '../../query/query';
+import { Selection } from '../../query/query';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { ExportDialogService } from '../../export/export-dialog.service';
 import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
@@ -528,76 +528,40 @@ describe('SidebarCollectionComponent (#2581)', () => {
       );
     });
 
-    it('deletes on confirm and stays on the list it is on', async () => {
+    it.each([
+      ['leaves the folder', '/?view=kept&label=1', '/?view=kept'],
+      ['leaves the folder in the Labels list', '/?view=labeled&label=1', '/?view=labeled'],
+      [
+        'leaves the folder beneath an open story',
+        '/trending/stories/5?view=kept&label=1',
+        '/trending/stories/5?view=kept',
+      ],
+      [
+        'leaves the folder beneath an open article',
+        '/?view=kept&label=1&entry=9-tide',
+        '/?view=kept&entry=9-tide',
+      ],
+      [
+        'leaves the folder beneath an article on a story',
+        '/trending/stories/5?view=kept&label=1&entry=9-tide',
+        '/trending/stories/5?view=kept&entry=9-tide',
+      ],
+      ['leaves the folder beneath a search', '/?view=kept&label=1&q=tide', '/?view=kept&q=tide'],
+      ["stays in another label's folder", '/?view=favorites&label=2', '/?view=favorites&label=2'],
+    ])('deletes on confirm and %s', async (_, before, after) => {
       ask.mockReturnValue(of(true));
       remove.mockReturnValue(of(undefined));
       labels.set([tally(1, 'Home'), tally(2, 'Work')]);
-      const fixture = mount('favorites', { kind: 'favorites', label: 2 });
+      const fixture = mount('favorites');
       const router = TestBed.inject(Router);
-      await router.navigateByUrl('/?view=favorites&label=2');
+      await router.navigateByUrl(before);
+      toggle(fixture);
       openMenu(fixture, 1);
 
       menuItem(fixture, 'Delete').click();
       await fixture.whenStable();
 
       expect(remove).toHaveBeenCalledWith(1);
-      expect(router.url).toBe('/?view=favorites&label=2');
-    });
-
-    it('opens the whole collection when the active label is deleted', async () => {
-      ask.mockReturnValue(of(true));
-      remove.mockReturnValue(of(undefined));
-      labels.set([tally(1, 'Home')]);
-      const fixture = mount('favorites', { kind: 'kept', label: 1 });
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/?view=kept&label=1');
-      toggle(fixture);
-      openMenu(fixture, 1);
-
-      menuItem(fixture, 'Delete').click();
-      await fixture.whenStable();
-
-      expect(router.url).toBe('/?view=kept');
-    });
-
-    it('opens the whole collection beneath an open story, and leaves the story open', async () => {
-      ask.mockReturnValue(of(true));
-      remove.mockReturnValue(of(undefined));
-      labels.set([tally(1, 'Home')]);
-      const fixture = mount('kept', trendingStorySelection(5));
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/trending/stories/5?view=kept&label=1');
-      toggle(fixture);
-      menuFor.set('label-kept-1');
-      fixture.detectChanges();
-
-      menuItem(fixture, 'Delete').click();
-      await fixture.whenStable();
-
-      expect(router.url).toBe('/trending/stories/5?view=kept');
-    });
-
-    it.each([
-      ['an article on the folder', '/?view=kept&label=1&entry=9-tide', '/?view=kept&entry=9-tide'],
-      [
-        'an article on a story on the folder',
-        '/trending/stories/5?view=kept&label=1&entry=9-tide',
-        '/trending/stories/5?view=kept&entry=9-tide',
-      ],
-      ['a search started from the folder', '/?view=kept&label=1&q=tide', '/?view=kept&q=tide'],
-    ])('leaves the folder and keeps %s open', async (_, before, after) => {
-      ask.mockReturnValue(of(true));
-      remove.mockReturnValue(of(undefined));
-      labels.set([tally(1, 'Home')]);
-      const fixture = mount('kept', { kind: 'kept', label: 1 });
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl(before);
-      menuFor.set('label-kept-1');
-      fixture.detectChanges();
-
-      menuItem(fixture, 'Delete').click();
-      await fixture.whenStable();
-
       expect(router.url).toBe(after);
     });
 
@@ -868,21 +832,6 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({ message: "Delete “Unused”? It's on no article." }),
       );
-    });
-
-    it('opens the whole list when the label whose folder is open is deleted', async () => {
-      ask.mockReturnValue(of(true));
-      remove.mockReturnValue(of(undefined));
-      const fixture = mount('labeled', { kind: 'labeled', label: 1 });
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/?view=labeled&label=1');
-      openMenuKey(fixture, 'label-labeled-1');
-
-      menuItem(fixture, 'Delete').click();
-      await fixture.whenStable();
-
-      expect(remove).toHaveBeenCalledWith(1);
-      expect(router.url).toBe('/?view=labeled');
     });
 
     it('stores a drop among all labels', () => {

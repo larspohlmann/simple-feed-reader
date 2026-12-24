@@ -43,6 +43,7 @@ import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../mo
 import { YourStreamTallyDto } from '../../state/your-stream-tally';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { aFollowedStory } from '../../../../testing/entry-testing';
+import { aLabelTally } from '../../../../testing/label-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { makeNetworkSavedFeed } from '../../testing/subscription.factory';
 import { LayoutService } from '../../layout.service';
@@ -3550,17 +3551,7 @@ describe('sidebar offline (#2830)', () => {
   });
 
   it("keeps Kept's label folders usable", () => {
-    overrideLabels(2, [
-      {
-        id: 1,
-        name: 'Work',
-        color: null,
-        icon: null,
-        favoriteCount: 1,
-        keptCount: 1,
-        articleCount: 2,
-      },
-    ]);
+    overrideLabels(2, [aLabelTally({ favoriteCount: 1, keptCount: 1, articleCount: 2 })]);
     const fixture = mount({ offline: true });
     const kept = (fixture.nativeElement as HTMLElement).querySelector(
       'app-sidebar-collection[collection="kept"]',

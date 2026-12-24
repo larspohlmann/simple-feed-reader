@@ -139,12 +139,18 @@ const episode = (): EntryDto =>
 describe('EntryActionsComponent', () => {
   let player: StubAudioPlayer;
   const detailsOf = jest.fn((): Observable<TrackDetails> => EMPTY);
-  let labelMenu: { open: jest.Mock; isOpenAt: jest.Mock; closeAt: jest.Mock };
+  const openAnchor = signal<HTMLElement | null>(null);
+  let labelMenu: { open: jest.Mock; isOpenAt: LabelMenu['isOpenAt']; closeAt: jest.Mock };
 
   beforeEach(() => {
     player = new StubAudioPlayer();
     detailsOf.mockClear();
-    labelMenu = { open: jest.fn(), isOpenAt: jest.fn(() => false), closeAt: jest.fn() };
+    openAnchor.set(null);
+    labelMenu = {
+      open: jest.fn(),
+      isOpenAt: (anchor) => openAnchor() === anchor,
+      closeAt: jest.fn(),
+    };
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
       providers: [
@@ -243,8 +249,7 @@ describe('EntryActionsComponent', () => {
       expect(button.classList).toContain('flag-toggle');
       expect(button.classList).toContain('on');
 
-      labelMenu.isOpenAt.mockImplementation((anchor: HTMLElement) => anchor === button);
-      fixture.componentInstance.entry.set({ ...fixture.componentInstance.entry() });
+      openAnchor.set(button);
       fixture.detectChanges();
 
       expect(button.getAttribute('aria-expanded')).toBe('true');
