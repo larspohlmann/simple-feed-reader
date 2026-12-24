@@ -103,22 +103,19 @@ final readonly class EntryScopePredicates
     /** Only the caller's labels count, through the `:user` every list-row query binds. */
     private function inLabelScope(QueryBuilder $qb, EntryAliases $aliases, LabelScope $scope): void
     {
-        $entryLabel = 'entryLabel' . ucfirst($aliases->entry);
-        $label = 'label' . ucfirst($aliases->entry);
-        $labeled = \sprintf(
-            'SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WITH %3$s.user = :user WHERE %2$s.entry = %4$s',
-            EntryLabel::class,
-            $entryLabel,
-            $label,
-            $aliases->entry,
-        );
         if ($scope->labelId === null) {
-            $qb->andWhere(\sprintf('NOT EXISTS (%s)', $labeled));
+            $qb->andWhere('NOT ' . EntryLabelDql::exists($aliases));
 
             return;
         }
-        $qb->andWhere(\sprintf('EXISTS (%s AND %s.id = :labelScopeId)', $labeled, $label))
-            ->setParameter('labelScopeId', $scope->labelId);
+        $qb->andWhere(\sprintf(
+            'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WITH %3$s.user = :user'
+            . ' WHERE %2$s.entry = %4$s AND %3$s.id = :labelScopeId)',
+            EntryLabel::class,
+            'entryLabel' . ucfirst($aliases->entry),
+            'label' . ucfirst($aliases->entry),
+            $aliases->entry,
+        ))->setParameter('labelScopeId', $scope->labelId);
     }
 
     public function applySearch(QueryBuilder $qb, EntryAliases $aliases, EntrySearchQuery $query): void

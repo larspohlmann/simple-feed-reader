@@ -6,7 +6,7 @@ namespace App\Repository;
 
 use App\Entity\EntryLabel;
 
-/** What the labeled view asks of the reader's own labels; the caller binds :user, and :labelScopeId for one label. */
+/** What the lists ask of the reader's own labels; the caller binds :user, and :labelScopeId for one label. */
 final class EntryLabelDql
 {
     private function __construct()
