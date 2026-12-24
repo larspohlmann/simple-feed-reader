@@ -105,13 +105,23 @@ final class EntryLabelScopeTest extends ApiTestCase
         self::assertSame(['c', 'a'], $this->listTitles($headers, $folder . '&order=asc'));
     }
 
-    public function testAnotherUsersLabelListsNothingOnTheLabeledView(): void
+    public function testAnotherUsersLabelNeitherListsNorSortsTheLabeledView(): void
     {
-        [, $work] = $this->seedLabelledArticles('labeled-owner@example.com');
-        [$headers] = $this->bearerAndUser('labeled-reader@example.com');
+        [$headers, $reader] = $this->bearerAndUser('labeled-reader@example.com');
+        $stranger = $this->factory()->create('labeled-stranger@example.com');
+        $feed = $this->subscribe($reader);
+        $this->subscribeTo($feed, $stranger);
+        $older = $this->entry($feed, 'older', '01');
+        $newer = $this->entry($feed, 'newer', '02');
+        $mine = $this->labelNamed($reader, 'Mine');
+        $theirs = $this->labelNamed($stranger, 'Theirs');
+        $this->attachLabel($mine, $older, new \DateTimeImmutable('2026-12-24T08:00:00Z'));
+        $this->attachLabel($mine, $newer, new \DateTimeImmutable('2026-12-24T09:00:00Z'));
+        $this->attachLabel($theirs, $older, new \DateTimeImmutable('2026-12-24T12:00:00Z'));
+        $this->attachLabel($theirs, $this->entry($feed, 'only theirs', '03'));
 
-        self::assertSame([], $this->listTitles($headers, 'view=labeled'));
-        self::assertSame([], $this->listTitles($headers, 'view=labeled&label=' . $work->requireId()));
+        self::assertSame(['newer', 'older'], $this->listTitles($headers, 'view=labeled'));
+        self::assertSame([], $this->listTitles($headers, 'view=labeled&label=' . $theirs->requireId()));
     }
 
     public function testALabelOnFavoritesKeepsTheOrderByFavoriteDate(): void
@@ -309,10 +319,15 @@ final class EntryLabelScopeTest extends ApiTestCase
     {
         $feed = new Feed('https://label-scope.example/' . uniqid('', true) . '.xml');
         $this->entityManager()->persist($feed);
-        $this->entityManager()->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
-        $this->entityManager()->flush();
+        $this->subscribeTo($feed, $user);
 
         return $feed;
+    }
+
+    private function subscribeTo(Feed $feed, User $user): void
+    {
+        $this->entityManager()->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
+        $this->entityManager()->flush();
     }
 
     private function entry(Feed $feed, string $title, string $day): Entry
