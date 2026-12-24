@@ -9,6 +9,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { aLabelTally } from '../../../../testing/label-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { ConfirmData } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { ToastService } from '../../../shared/toast/toast.service';
@@ -32,7 +33,10 @@ describe('SidebarCollectionComponent (#2581)', () => {
   const edit = jest.fn();
   const remove = jest.fn();
   const reorder = jest.fn();
-  const ask = jest.fn();
+  const confirmThen = jest.fn();
+  const agree = (): void => {
+    confirmThen.mockImplementation((_question: ConfirmData, action: () => void) => action());
+  };
   const showProblem = jest.fn();
   const openSheet = jest.fn();
   const menuFor = signal<string | null>(null);
@@ -58,7 +62,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
           provide: SubscriptionsStore,
           useValue: { favoritesCount: signal(7), keptCount: signal(0) },
         },
-        { provide: ConfirmService, useValue: { ask } },
+        { provide: ConfirmService, useValue: { confirmThen } },
         { provide: ToastService, useValue: { showProblem } },
         { provide: ActionSheet, useValue: { open: openSheet } },
         { provide: ExportDialogService, useValue: { open: openExport } },
@@ -102,6 +106,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    confirmThen.mockReset();
     localStorage.clear();
     labels.set([]);
     unlabeled.set({ favoriteCount: 1, keptCount: 1 });
@@ -484,7 +489,6 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
   describe('delete', () => {
     it('confirms with the number of articles the label is on', () => {
-      ask.mockReturnValue(of(false));
       labels.set([tally(1, 'Home', { articleCount: 12 })]);
       const fixture = mount('favorites');
       toggle(fixture);
@@ -492,19 +496,19 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       menuItem(fixture, 'Delete').click();
 
-      expect(ask).toHaveBeenCalledWith(
+      expect(confirmThen).toHaveBeenCalledWith(
         expect.objectContaining({
           message:
             "Delete “Home”? It's on 12 articles. Old-entry cleanup may delete them, " +
             'unless they are favorites, kept or shared, or you gave them another label yourself.',
           danger: true,
         }),
+        expect.any(Function),
       );
       expect(remove).not.toHaveBeenCalled();
     });
 
     it('says one article in the singular', () => {
-      ask.mockReturnValue(of(false));
       labels.set([tally(1, 'Home', { articleCount: 1 })]);
       const fixture = mount('favorites');
       toggle(fixture);
@@ -512,12 +516,13 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       menuItem(fixture, 'Delete').click();
 
-      expect(ask).toHaveBeenCalledWith(
+      expect(confirmThen).toHaveBeenCalledWith(
         expect.objectContaining({
           message:
             "Delete “Home”? It's on 1 article. Old-entry cleanup may delete the article, " +
             'unless it is a favorite, kept or shared, or you gave it another label yourself.',
         }),
+        expect.any(Function),
       );
     });
 
@@ -541,7 +546,6 @@ describe('SidebarCollectionComponent (#2581)', () => {
     ])(
       'on %i articles, says that %i rules setting the label go with it (#3219)',
       (articleCount, ruleCount, message) => {
-        ask.mockReturnValue(of(false));
         labels.set([tally(1, 'Home', { articleCount, ruleCount })]);
         const fixture = mount('favorites');
         toggle(fixture);
@@ -549,8 +553,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
         menuItem(fixture, 'Delete').click();
 
-        expect(ask).toHaveBeenCalledWith(
+        expect(confirmThen).toHaveBeenCalledWith(
           expect.objectContaining({ message: expect.stringMatching(message) }),
+          expect.any(Function),
         );
       },
     );
@@ -576,7 +581,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       ['leaves the folder beneath a search', '/?view=kept&label=1&q=tide', '/?view=kept&q=tide'],
       ["stays in another label's folder", '/?view=favorites&label=2', '/?view=favorites&label=2'],
     ])('deletes on confirm and %s', async (_, before, after) => {
-      ask.mockReturnValue(of(true));
+      agree();
       remove.mockReturnValue(of(undefined));
       labels.set([tally(1, 'Home'), tally(2, 'Work')]);
       const fixture = mount('favorites');
@@ -593,7 +598,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     });
 
     it('shows a failed delete as a toast, keeps the row and stays on the list', async () => {
-      ask.mockReturnValue(of(true));
+      agree();
       remove.mockReturnValue(
         throwError(
           () =>
@@ -708,17 +713,18 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
     it('confirms a delete chosen from the sheet', () => {
       openSheet.mockReturnValue(of('delete'));
-      ask.mockReturnValue(of(true));
+      agree();
       remove.mockReturnValue(of(undefined));
       labels.set([tally(1, 'Home', { articleCount: 3 })]);
       const fixture = organise('favorites');
 
       root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
 
-      expect(ask).toHaveBeenCalledWith(
+      expect(confirmThen).toHaveBeenCalledWith(
         expect.objectContaining({
           message: expect.stringContaining("Delete “Home”? It's on 3 articles."),
         }),
+        expect.any(Function),
       );
       expect(remove).toHaveBeenCalledWith(1);
     });
@@ -849,15 +855,15 @@ describe('SidebarCollectionComponent (#2581)', () => {
     });
 
     it('confirms the delete of a label no article carries without a warning', () => {
-      ask.mockReturnValue(of(false));
       const fixture = mount('labeled');
       toggle(fixture);
       openMenuKey(fixture, 'label-labeled-2');
 
       menuItem(fixture, 'Delete').click();
 
-      expect(ask).toHaveBeenCalledWith(
+      expect(confirmThen).toHaveBeenCalledWith(
         expect.objectContaining({ message: "Delete “Unused”? It's on no article." }),
+        expect.any(Function),
       );
     });
 

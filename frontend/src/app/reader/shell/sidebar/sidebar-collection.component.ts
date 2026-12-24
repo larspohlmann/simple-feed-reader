@@ -195,16 +195,15 @@ export class SidebarCollectionComponent {
 
   protected confirmDelete(label: LabelTally): void {
     this.rows.closeMenu();
-    this.confirm
-      .ask({
+    this.confirm.confirmThen(
+      {
         title: this.transloco.translate('reader.labels.deleteTitle'),
         message: this.formatDeleteQuestion(label),
         confirmLabel: this.transloco.translate('reader.labels.delete'),
         danger: true,
-      })
-      .subscribe((confirmed) => {
-        if (confirmed) this.delete(label);
-      });
+      },
+      () => this.delete(label),
+    );
   }
 
   protected moveLabel(move: LabelMove): void {
