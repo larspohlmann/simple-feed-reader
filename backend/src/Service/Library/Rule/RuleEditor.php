@@ -98,8 +98,11 @@ final readonly class RuleEditor
     public function remove(Rule $rule): void
     {
         $userId = $rule->getUser()->requireId();
-        $entryIds = $this->entityManager->wrapInTransaction(fn (): array => $this->withdrawAndDelete($rule));
-        $this->matchAgain($userId, $entryIds);
+        $broughtBackIds = $this->ruleLock->runChange(
+            $rule->requireId(),
+            fn (): array => $this->entityManager->wrapInTransaction(fn (): array => $this->withdrawAndDelete($rule)),
+        );
+        $this->matchAgain($userId, $broughtBackIds);
     }
 
     /**

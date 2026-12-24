@@ -279,7 +279,34 @@ final class RuleEditorTest extends DbTestCase
         );
     }
 
-    public function testAPostHiddenWhileItsRuleIsRemovedLeavesNoRowBehind(): void
+    public function testRemovalHoldsTheRulesLockUntilTheDeletionIsStored(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, '(g+) tablet')]);
+        $probe = new RuleLockProbe($this->locks(), $rule->requireId());
+        $this->entityManager->getEventManager()->addEventListener(Events::onFlush, $probe);
+
+        $this->editor->remove($rule);
+
+        self::assertSame([false], array_unique($probe->freeAtFlushes()));
+        self::assertTrue($probe->isFree());
+    }
+
+    public function testASliceGivesWayToARemoval(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $ruleId = $rule->requireId();
+        $hasSliceRun = null;
+        $this->queryRecorder()->interruptBefore('DELETE FROM rule ', function () use ($ruleId, &$hasSliceRun): void {
+            $hasSliceRun = new RuleLock($this->locks())->runSlice($ruleId, static fn (): bool => true) ?? false;
+        });
+
+        $this->editor->remove($rule);
+
+        self::assertFalse($hasSliceRun);
+    }
+
+    public function testTheRowOfAPostHiddenJustBeforeItsRuleIsDeletedGoesByTheCascade(): void
     {
         $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
         $hidden = $this->persistEntry($this->feed, '(g+) tablet');
