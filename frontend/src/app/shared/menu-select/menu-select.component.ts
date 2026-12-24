@@ -14,6 +14,8 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { ButtonComponent } from '../button/button.component';
 import { IconComponent } from '../icon/icon.component';
 import { LabelGlyphComponent } from '../label-glyph/label-glyph.component';
 import { MENU_VIEWPORT_MARGIN, START_MENU_POSITIONS } from '../menu-keys';
@@ -38,6 +40,7 @@ export interface MenuSelectOption<T> {
   selector: 'app-menu-select',
   imports: [
     A11yModule,
+    ButtonComponent,
     CdkConnectedOverlay,
     CdkListbox,
     CdkOption,
@@ -45,6 +48,7 @@ export interface MenuSelectOption<T> {
     IconComponent,
     LabelGlyphComponent,
     NgTemplateOutlet,
+    TranslocoPipe,
   ],
   templateUrl: './menu-select.component.html',
   styleUrl: './menu-select.component.scss',
@@ -82,6 +86,7 @@ export class MenuSelectComponent<T> {
   /** A new value closes the menu, whoever sets it: a pick, or the owner once it has created the option. */
   protected readonly open = linkedSignal({ source: this.value, computation: () => false });
   protected readonly naming = linkedSignal({ source: this.open, computation: () => false });
+  protected readonly newName = linkedSignal({ source: this.naming, computation: () => '' });
 
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly overlay = viewChild.required(CdkConnectedOverlay);
@@ -121,10 +126,14 @@ export class MenuSelectComponent<T> {
     this.naming.set(true);
   }
 
-  protected submitName(name: string): void {
-    const trimmed = name.trim();
-    if (trimmed === '' || this.creating()) return;
-    this.create.emit(trimmed);
+  protected typeName(name: string): void {
+    this.newName.set(name.trim());
+    this.createError.set(null);
+  }
+
+  protected submitName(): void {
+    if (this.newName() === '' || this.creating()) return;
+    this.create.emit(this.newName());
   }
 
   protected stopNaming(event: Event): void {

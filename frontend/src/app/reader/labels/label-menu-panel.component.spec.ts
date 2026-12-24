@@ -75,12 +75,23 @@ describe('LabelMenuPanelComponent', () => {
   const nameField = (fixture: ComponentFixture<LabelMenuPanelComponent>): HTMLInputElement | null =>
     fixture.nativeElement.querySelector('input.new-label');
 
-  function typeNewLabel(fixture: ComponentFixture<LabelMenuPanelComponent>, name: string): void {
+  const addButton = (fixture: ComponentFixture<LabelMenuPanelComponent>): HTMLButtonElement =>
+    fixture.nativeElement.querySelector('.add-label button');
+
+  function nameNewLabel(fixture: ComponentFixture<LabelMenuPanelComponent>, name: string): void {
     newLabelItem(fixture).click();
     fixture.detectChanges();
     const field = nameField(fixture)!;
     field.value = name;
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function typeNewLabel(fixture: ComponentFixture<LabelMenuPanelComponent>, name: string): void {
+    nameNewLabel(fixture, name);
+    nameField(fixture)!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
     fixture.detectChanges();
   }
 
@@ -146,6 +157,23 @@ describe('LabelMenuPanelComponent', () => {
     expect(actions.createLabel).toHaveBeenCalledWith(entry, 'Work trips');
     expect(nameField(fixture)).toBeNull();
     expect(newLabelItem(fixture)).not.toBeNull();
+  });
+
+  it('has a button that creates and attaches the label, once it has a name', () => {
+    const entry = anEntry();
+    const fixture = mount(entry);
+    nameNewLabel(fixture, '  ');
+    expect(addButton(fixture).textContent!.trim()).toBe('Add');
+    expect(addButton(fixture).disabled).toBe(true);
+    nameField(fixture)!.value = ' Work trips ';
+    nameField(fixture)!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    addButton(fixture).click();
+    fixture.detectChanges();
+
+    expect(actions.createLabel).toHaveBeenCalledWith(entry, 'Work trips');
+    expect(nameField(fixture)).toBeNull();
   });
 
   it('hands focus to New label once the label is made, so the keys keep reaching the menu', () => {

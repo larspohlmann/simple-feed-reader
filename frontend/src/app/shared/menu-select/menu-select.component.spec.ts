@@ -3,6 +3,7 @@ import { DOWN_ARROW, END, ENTER, ESCAPE, HOME, UP_ARROW } from '@angular/cdk/key
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { MenuSelectComponent, MenuSelectOption } from './menu-select.component';
 
 const FRUIT: MenuSelectOption<number>[] = [
@@ -44,6 +45,7 @@ describe('MenuSelectComponent', () => {
   const listbox = (): HTMLElement | null => overlays().querySelector('[role="listbox"]');
   const options = (): HTMLElement[] => Array.from(overlays().querySelectorAll('[role="option"]'));
   const nameField = (): HTMLInputElement | null => overlays().querySelector('input');
+  const addButton = (): HTMLButtonElement => overlays().querySelector('.naming button')!;
   const nameOf = (element: Element): string => {
     const clone = element.cloneNode(true) as HTMLElement;
     clone.querySelectorAll('[aria-hidden="true"]').forEach((part) => part.remove());
@@ -52,6 +54,7 @@ describe('MenuSelectComponent', () => {
   const focusedName = (): string => nameOf(document.activeElement!);
 
   function mount(setUp: (host: HostComponent) => void = () => undefined): void {
+    TestBed.configureTestingModule({ imports: [provideTranslocoTesting()] });
     fixture = TestBed.createComponent(HostComponent);
     setUp(host());
     fixture.detectChanges();
@@ -325,6 +328,42 @@ describe('MenuSelectComponent', () => {
       type(' Date ');
       press('Enter', ENTER);
       expect(host().created).toEqual(['Date']);
+    });
+
+    it('has a button that adds the trimmed name, once there is one', () => {
+      mount((component) => component.createLabel.set('New fruit'));
+      startNaming();
+      expect(addButton().textContent!.trim()).toBe('Add');
+      expect(addButton().disabled).toBe(true);
+      type('   ');
+      expect(addButton().disabled).toBe(true);
+
+      type(' Date ');
+      click(addButton());
+
+      expect(host().created).toEqual(['Date']);
+    });
+
+    it('starts again without a name', () => {
+      mount((component) => component.createLabel.set('New fruit'));
+      startNaming();
+      type('Date');
+      press('Escape', ESCAPE);
+      click(options().at(-1)!);
+
+      expect(nameField()!.value).toBe('');
+      expect(addButton().disabled).toBe(true);
+    });
+
+    it('goes back to the list on Escape from the button, too', () => {
+      mount((component) => component.createLabel.set('New fruit'));
+      startNaming();
+      type('Date');
+      addButton().focus();
+      press('Escape', ESCAPE);
+
+      expect(nameField()).toBeNull();
+      expect(listbox()).not.toBeNull();
     });
 
     it('waits while the option is being created', () => {
