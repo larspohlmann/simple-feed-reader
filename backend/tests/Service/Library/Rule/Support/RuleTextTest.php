@@ -141,7 +141,7 @@ final class RuleTextTest extends TestCase
     }
 
     #[DataProvider('entryTitles')]
-    public function testBuildEntryTitleNormalisesTheTitleAsAWordsRuleIs(string $title, string $expected): void
+    public function testBuildEntryTitleNormalisesTheTitleAsAWordsTermIs(string $title, string $expected): void
     {
         self::assertSame($expected, RuleText::buildEntryTitle($title));
     }

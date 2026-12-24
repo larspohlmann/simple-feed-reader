@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Seed;
 
-/** The main user's three-level tag tree over ~1 100 subscription tags, ten muted terms and ~550 muted entries. */
+/** The main user's three-level tag tree over ~1 100 subscription tags, ten rules and ~550 muted entries. */
 final readonly class TagsAndMutesSeeder implements AreaSeederInterface
 {
     /** tag name => parent name; parents come first */

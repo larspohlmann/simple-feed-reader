@@ -133,7 +133,7 @@ final class RuleBackfillTest extends DbTestCase
         self::assertSame([$entry->requireId()], $this->findMutedEntryIds());
     }
 
-    public function testBackfillMutesOnlyTheEntriesWhoseWholeTitleIsATitleRule(): void
+    public function testBackfillMutesOnlyTheEntriesWhoseWholeTitleIsATitleTerm(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);

@@ -18,7 +18,7 @@ final class RuleLockTest extends TestCase
 {
     private const int RULE_ID = 7;
 
-    private const array FREE = ['term' => false, 'announcement' => false];
+    private const array FREE = ['rule' => false, 'announcement' => false];
 
     public function testAChangeIsAnnouncedWhileItWaitsForASliceAndWhileItWorks(): void
     {
@@ -35,8 +35,8 @@ final class RuleLockTest extends TestCase
             static fn (): array => self::findTaken($locks),
         );
 
-        self::assertSame(['term' => false, 'announcement' => true], $takenWhileWaiting);
-        self::assertSame(['term' => true, 'announcement' => true], $takenAtWork);
+        self::assertSame(['rule' => false, 'announcement' => true], $takenWhileWaiting);
+        self::assertSame(['rule' => true, 'announcement' => true], $takenAtWork);
     }
 
     public function testAChangeWaitsForTheChangeBeforeIt(): void
@@ -58,7 +58,7 @@ final class RuleLockTest extends TestCase
             },
         );
 
-        self::assertSame(['term' => true, 'announcement' => true], $takenAtWork);
+        self::assertSame(['rule' => true, 'announcement' => true], $takenAtWork);
     }
 
     public function testAChangeCanAnnounceItselfWhileASliceHoldsTheRule(): void
@@ -70,7 +70,7 @@ final class RuleLockTest extends TestCase
             static fn (): array => self::findTaken($locks),
         );
 
-        self::assertSame(['term' => true, 'announcement' => false], $takenAtWork);
+        self::assertSame(['rule' => true, 'announcement' => false], $takenAtWork);
     }
 
     /** @param \Closure(int): string $buildBusyName */
@@ -140,11 +140,11 @@ final class RuleLockTest extends TestCase
         throw new SimulatedFailure();
     }
 
-    /** @return array{term: bool, announcement: bool} */
+    /** @return array{rule: bool, announcement: bool} */
     private static function findTaken(LockFactory $locks): array
     {
         return [
-            'term' => self::isTaken($locks, RuleLock::buildName(self::RULE_ID)),
+            'rule' => self::isTaken($locks, RuleLock::buildName(self::RULE_ID)),
             'announcement' => self::isTaken($locks, RuleLock::buildAnnouncementName(self::RULE_ID)),
         ];
     }

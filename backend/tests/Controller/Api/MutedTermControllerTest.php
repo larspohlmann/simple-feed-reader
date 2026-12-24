@@ -85,7 +85,7 @@ final class MutedTermControllerTest extends ApiTestCase
         self::assertSame('muted_term_taken', $conflict['type']);
     }
 
-    public function testAnAccountRuleIsStoredAsTyped(): void
+    public function testAnAccountTermIsStoredAsTyped(): void
     {
         $client = $this->bootClient();
         $headers = $this->jsonBearerFor($this->factory()->create('muted-account@example.com'));
@@ -107,7 +107,7 @@ final class MutedTermControllerTest extends ApiTestCase
         self::assertSame('jane@mastodon.social', $stored->getNormalizedTerm());
     }
 
-    public function testATitleRuleIsStoredAsTypedAndNormalisedLikeWords(): void
+    public function testATitleTermIsStoredAsTypedAndNormalisedLikeWords(): void
     {
         $client = $this->bootClient();
         $headers = $this->jsonBearerFor($this->factory()->create('muted-title@example.com'));

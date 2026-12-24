@@ -46,7 +46,7 @@ final class RuleRepositoryTest extends DbTestCase
             [$first->requireId(), $second->requireId()],
             array_map(
                 static fn (Rule $rule): int => $rule->requireId(),
-                $this->terms()->findForUser($this->user->requireId()),
+                $this->rules()->findForUser($this->user->requireId()),
             ),
         );
     }
@@ -62,10 +62,10 @@ final class RuleRepositoryTest extends DbTestCase
                 new RuleModel($bayern->requireId(), $userId, RuleConditionKind::Words, 'bayern', null),
                 new RuleModel($hamburg->requireId(), $otherId, RuleConditionKind::Account, 'hamburg', null),
             ],
-            $this->terms()->findModelsForUsers([$userId, $otherId]),
+            $this->rules()->findModelsForUsers([$userId, $otherId]),
         );
-        self::assertSame([], $this->terms()->findModelsForUsers([]));
-        self::assertSame(1, $this->terms()->countForUser($this->user->requireId()));
+        self::assertSame([], $this->rules()->findModelsForUsers([]));
+        self::assertSame(1, $this->rules()->countForUser($this->user->requireId()));
     }
 
     public function testExistsForUserComparesTheNormalizedTermExactly(): void
@@ -73,10 +73,10 @@ final class RuleRepositoryTest extends DbTestCase
         $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
         $userId = $this->user->requireId();
 
-        self::assertTrue($this->terms()->existsForUser($userId, RuleConditionKind::Words, 'bayern'));
-        self::assertFalse($this->terms()->existsForUser($userId, RuleConditionKind::Words, 'bayérn'));
-        self::assertFalse($this->terms()->existsForUser($userId, RuleConditionKind::Account, 'bayern'));
-        self::assertFalse($this->terms()->existsForUser($this->other->requireId(), RuleConditionKind::Words, 'bayern'));
+        self::assertTrue($this->rules()->existsForUser($userId, RuleConditionKind::Words, 'bayern'));
+        self::assertFalse($this->rules()->existsForUser($userId, RuleConditionKind::Words, 'bayérn'));
+        self::assertFalse($this->rules()->existsForUser($userId, RuleConditionKind::Account, 'bayern'));
+        self::assertFalse($this->rules()->existsForUser($this->other->requireId(), RuleConditionKind::Words, 'bayern'));
     }
 
     public function testRequireOneForUserRefusesAnotherUsersRule(): void
@@ -85,11 +85,11 @@ final class RuleRepositoryTest extends DbTestCase
 
         self::assertSame(
             $rule->requireId(),
-            $this->terms()->requireOneForUser($this->user->requireId(), $rule->requireId())->requireId(),
+            $this->rules()->requireOneForUser($this->user->requireId(), $rule->requireId())->requireId(),
         );
         $this->expectException(RecordNotFoundException::class);
 
-        $this->terms()->requireOneForUser($this->other->requireId(), $rule->requireId());
+        $this->rules()->requireOneForUser($this->other->requireId(), $rule->requireId());
     }
 
     public function testFindBackfillingRuleIdsListsOnlyRulesBelowTheirCeiling(): void
@@ -104,8 +104,8 @@ final class RuleRepositoryTest extends DbTestCase
         $this->entityManager->flush();
         $this->entityManager->clear();
 
-        self::assertSame([$running->requireId()], $this->terms()->findBackfillingRuleIds());
-        self::assertTrue($this->terms()->hasBackfilling());
+        self::assertSame([$running->requireId()], $this->rules()->findBackfillingRuleIds());
+        self::assertTrue($this->rules()->hasBackfilling());
     }
 
     public function testHasBackfillingIsFalseOnceEveryRuleCaughtUp(): void
@@ -116,20 +116,20 @@ final class RuleRepositoryTest extends DbTestCase
         $this->persistRule($this->user, RuleConditionKind::Words, 'fresh');
         $this->entityManager->flush();
 
-        self::assertSame([], $this->terms()->findBackfillingRuleIds());
-        self::assertFalse($this->terms()->hasBackfilling());
+        self::assertSame([], $this->rules()->findBackfillingRuleIds());
+        self::assertFalse($this->rules()->hasBackfilling());
     }
 
     public function testHasRuleIgnoresWhetherTheBackfillIsDone(): void
     {
-        self::assertFalse($this->terms()->hasRule());
+        self::assertFalse($this->rules()->hasRule());
 
         $caughtUp = $this->persistRule($this->user, RuleConditionKind::Words, 'done');
         $caughtUp->startBackfillUpTo(10);
         $caughtUp->advanceMatchedUpTo(10);
         $this->entityManager->flush();
 
-        self::assertTrue($this->terms()->hasRule());
+        self::assertTrue($this->rules()->hasRule());
     }
 
     public function testTheSameNormalizedTermTwiceForOneUserAndKindIsRefusedByTheDatabase(): void
@@ -156,7 +156,7 @@ final class RuleRepositoryTest extends DbTestCase
 
         $this->deleteSubscription($left);
 
-        [$rule] = $this->terms()->findForUser($this->user->requireId());
+        [$rule] = $this->rules()->findForUser($this->user->requireId());
         self::assertSame([$stays->requireId()], $rule->getSubscriptionIds());
     }
 
@@ -167,7 +167,7 @@ final class RuleRepositoryTest extends DbTestCase
 
         $this->deleteSubscription($only);
 
-        [$rule] = $this->terms()->findForUser($this->user->requireId());
+        [$rule] = $this->rules()->findForUser($this->user->requireId());
         self::assertFalse($rule->isForAllFeeds());
         self::assertSame([], $rule->getSubscriptions());
     }
@@ -183,7 +183,7 @@ final class RuleRepositoryTest extends DbTestCase
 
         $chosen = array_map(
             static fn (Rule $rule): array => $rule->getSubscriptionIds(),
-            $this->terms()->findForUser($this->user->requireId()),
+            $this->rules()->findForUser($this->user->requireId()),
         );
 
         self::assertSame([[$first->requireId()], [$second->requireId()]], $chosen);
@@ -205,9 +205,9 @@ final class RuleRepositoryTest extends DbTestCase
                 $second->requireId() => [$feedB->requireId()],
                 $emptied->requireId() => [],
             ],
-            $this->terms()->findChosenFeedIds([$first->requireId(), $second->requireId(), $emptied->requireId()]),
+            $this->rules()->findChosenFeedIds([$first->requireId(), $second->requireId(), $emptied->requireId()]),
         );
-        self::assertSame([], $this->terms()->findChosenFeedIds([]));
+        self::assertSame([], $this->rules()->findChosenFeedIds([]));
     }
 
     private function persistSubscription(string $url): Subscription
@@ -227,7 +227,7 @@ final class RuleRepositoryTest extends DbTestCase
         $this->entityManager->clear();
     }
 
-    private function terms(): RuleRepository
+    private function rules(): RuleRepository
     {
         $repository = $this->entityManager->getRepository(Rule::class);
         self::assertInstanceOf(RuleRepository::class, $repository);

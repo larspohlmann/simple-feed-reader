@@ -378,7 +378,7 @@ final class RuleModelTest extends TestCase
         (new \ReflectionProperty($rule, 'id'))->setValue($rule, 7);
         (new \ReflectionProperty($user, 'id'))->setValue($user, 3);
 
-        $model = RuleModel::fromTerm($rule, [5]);
+        $model = RuleModel::fromRule($rule, [5]);
 
         self::assertEquals(new RuleModel(7, 3, RuleConditionKind::Words, 'fc bayern', [5]), $model);
     }

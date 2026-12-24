@@ -19,7 +19,7 @@ final readonly class RuleSliceModel
     ) {
     }
 
-    public static function forTerm(RuleModel $rule, int $afterEntryId, int $upToEntryId): self
+    public static function forRule(RuleModel $rule, int $afterEntryId, int $upToEntryId): self
     {
         return new self(
             $rule->userId,

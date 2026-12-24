@@ -42,7 +42,7 @@ final class SubscriptionCreatorTest extends DbTestCase
         self::assertSame($rule->requireId(), $rows[0]->getRule()->requireId());
     }
 
-    public function testSubscribingMutesTheEntriesWhoseWholeTitleIsATitleRule(): void
+    public function testSubscribingMutesTheEntriesWhoseWholeTitleIsATitleTerm(): void
     {
         $feed = $this->persistFeed();
         $matching = $this->persistEntry($feed, 'Weekly Roundup');

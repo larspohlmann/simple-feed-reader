@@ -130,7 +130,7 @@ final readonly class RuleBackfill
     {
         $upTo = self::resolveRangeEnd($rule, $model);
         $entries = $this->candidates->findCandidates(
-            RuleSliceModel::forTerm($model, $rule->getMatchedUpToEntryId(), $upTo),
+            RuleSliceModel::forRule($model, $rule->getMatchedUpToEntryId(), $upTo),
             self::BATCH_SIZE,
         );
         $muted = $this->matcher->matchRules([$model], $entries);
@@ -178,7 +178,7 @@ final readonly class RuleBackfill
         if (!$rule instanceof Rule || !$rule->isBackfilling()) {
             return null;
         }
-        $model = RuleModel::fromTerm($rule, $this->findFeedIds($rule));
+        $model = RuleModel::fromRule($rule, $this->findFeedIds($rule));
         $result = $this->walkNextBatch($rule, $model);
         $this->entityManager->flush();
 

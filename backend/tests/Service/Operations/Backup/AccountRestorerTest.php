@@ -792,7 +792,7 @@ final class AccountRestorerTest extends DbTestCase
 
         $this->restoreFrom($user, $foundation, $entryParts);
 
-        $rule = $this->theOnlyRuleOf($user);
+        $rule = $this->requireOnlyRule($user);
         self::assertFalse($rule->isForAllFeeds());
         self::assertSame([self::TWO_URL], self::chosenFeedUrls($rule));
         self::assertSame(
@@ -821,7 +821,7 @@ final class AccountRestorerTest extends DbTestCase
 
         $this->restoreFrom($user, $foundation, []);
 
-        $rule = $this->theOnlyRuleOf($user);
+        $rule = $this->requireOnlyRule($user);
         self::assertFalse($rule->isForAllFeeds());
         self::assertSame(
             ['https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss'],
@@ -839,7 +839,7 @@ final class AccountRestorerTest extends DbTestCase
             [],
         );
 
-        $rule = $this->theOnlyRuleOf($user);
+        $rule = $this->requireOnlyRule($user);
         self::assertFalse($rule->isForAllFeeds());
         self::assertSame([self::FOUNDATION_FEED_URL], self::chosenFeedUrls($rule));
     }
@@ -850,7 +850,7 @@ final class AccountRestorerTest extends DbTestCase
 
         $this->restoreFrom($user, $this->foundationWithRuleOn(['https://gone.example/feed.xml']), []);
 
-        $rule = $this->theOnlyRuleOf($user);
+        $rule = $this->requireOnlyRule($user);
         self::assertFalse($rule->isForAllFeeds());
         self::assertSame([], $rule->getSubscriptions());
     }
@@ -866,7 +866,7 @@ final class AccountRestorerTest extends DbTestCase
         );
     }
 
-    private function theOnlyRuleOf(User $user): Rule
+    private function requireOnlyRule(User $user): Rule
     {
         $this->entityManager->clear();
         $rules = $this->entityManager->getRepository(Rule::class)->findBy(['user' => $user->requireId()]);

@@ -16,7 +16,7 @@ final class MutedTermJsonTest extends TestCase
 {
     public function testOneShapesTheRuleWithItsCountAndBackfillState(): void
     {
-        $rule = $this->term(RuleConditionKind::Words, 'Bayern');
+        $rule = $this->rule(RuleConditionKind::Words, 'Bayern');
         $this->giveId($rule, 11);
         $rule->startBackfillUpTo(5);
 
@@ -36,7 +36,7 @@ final class MutedTermJsonTest extends TestCase
 
     public function testAMatchedRuleIsNoLongerBackfilling(): void
     {
-        $rule = $this->term(RuleConditionKind::Account, 'jane@mastodon.social');
+        $rule = $this->rule(RuleConditionKind::Account, 'jane@mastodon.social');
         $this->giveId($rule, 12);
         $rule->startBackfillUpTo(5);
         $rule->advanceMatchedUpTo(5);
@@ -49,8 +49,8 @@ final class MutedTermJsonTest extends TestCase
 
     public function testListKeepsTheOrderAndTakesEachCountByRuleId(): void
     {
-        $first = $this->term(RuleConditionKind::Words, 'one');
-        $second = $this->term(RuleConditionKind::Words, 'two');
+        $first = $this->rule(RuleConditionKind::Words, 'one');
+        $second = $this->rule(RuleConditionKind::Words, 'two');
         $this->giveId($first, 3);
         $this->giveId($second, 4);
 
@@ -83,7 +83,7 @@ final class MutedTermJsonTest extends TestCase
 
     public function testARestrictedRuleNamesItsSubscriptionsLowestIdFirst(): void
     {
-        $rule = $this->term(RuleConditionKind::Words, 'Bayern');
+        $rule = $this->rule(RuleConditionKind::Words, 'Bayern');
         $this->giveId($rule, 13);
         $rule->restrictToSubscriptions([$this->subscription(8)]);
         $rule->restrictToSubscriptions([$this->subscription(2), ...$rule->getSubscriptions()]);
@@ -106,7 +106,7 @@ final class MutedTermJsonTest extends TestCase
         return $subscription;
     }
 
-    private function term(RuleConditionKind $kind, string $text): Rule
+    private function rule(RuleConditionKind $kind, string $text): Rule
     {
         return new Rule(
             new User('json@example.com', new \DateTimeImmutable('2026-11-29')),

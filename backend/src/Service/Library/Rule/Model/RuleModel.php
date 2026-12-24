@@ -31,7 +31,7 @@ final readonly class RuleModel
     }
 
     /** @param list<int>|null $feedIds */
-    public static function fromTerm(Rule $rule, ?array $feedIds): self
+    public static function fromRule(Rule $rule, ?array $feedIds): self
     {
         return new self(
             $rule->requireId(),

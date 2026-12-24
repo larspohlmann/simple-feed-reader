@@ -81,7 +81,7 @@ final class RuleMatcherTest extends DbTestCase
         );
     }
 
-    public function testArrivalMutesAnEntryWhoseWholeTitleIsATitleRule(): void
+    public function testArrivalMutesAnEntryWhoseWholeTitleIsATitleTerm(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
@@ -97,7 +97,7 @@ final class RuleMatcherTest extends DbTestCase
         );
     }
 
-    public function testArrivalLeavesAnEntryWhoseTitleOnlyContainsATitleRule(): void
+    public function testArrivalLeavesAnEntryWhoseTitleOnlyContainsATitleTerm(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
@@ -158,7 +158,7 @@ final class RuleMatcherTest extends DbTestCase
         $entry = $this->persistEntry($feed, '(g+) Neues');
 
         self::assertSame(1, $this->matcher->matchRules(
-            [RuleModel::fromTerm($bobsRule, null)],
+            [RuleModel::fromRule($bobsRule, null)],
             [MatchableEntryModel::fromEntry($entry)],
         ));
 
@@ -174,14 +174,14 @@ final class RuleMatcherTest extends DbTestCase
         $other = $this->persistEntry($feed, 'A phone');
 
         self::assertSame(1, $this->matcher->matchRules(
-            [RuleModel::fromTerm($rule, null)],
+            [RuleModel::fromRule($rule, null)],
             [MatchableEntryModel::fromEntry($matching), MatchableEntryModel::fromEntry($other)],
         ));
 
         self::assertSame([[$alice->requireId(), $matching->requireId(), $rule->requireId()]], $this->findMutedRows());
     }
 
-    public function testArrivalMutesAnEntryWhoseCategoryIsACategoryRule(): void
+    public function testArrivalMutesAnEntryWhoseCategoryIsACategoryTerm(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
@@ -249,7 +249,7 @@ final class RuleMatcherTest extends DbTestCase
         $candidates = new RuleCandidateRepository($this->entityManager);
 
         self::assertSame(1, $this->matcher->matchRules(
-            [RuleModel::fromTerm($rule, null)],
+            [RuleModel::fromRule($rule, null)],
             $candidates->findMatchableEntries([$entry->requireId()]),
         ));
     }

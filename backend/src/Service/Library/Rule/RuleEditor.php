@@ -105,7 +105,7 @@ final readonly class RuleEditor
     }
 
     /**
-     * The refresh reads the mark and the feeds that a slice or another request stored since the term was loaded.
+     * The refresh reads the mark and the feeds that a slice or another request stored since the rule was loaded.
      *
      * @param list<Subscription> $subscriptions
      *
