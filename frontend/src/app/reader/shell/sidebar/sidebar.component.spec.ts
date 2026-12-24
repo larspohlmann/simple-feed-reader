@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Provider, signal } from '@angular/core';
+import { Provider, WritableSignal, signal } from '@angular/core';
 import { API_BASE_URL } from '../../../core/api';
 import { AuthService, CurrentUser } from '../../../core/auth/auth.service';
 import { AiAvailabilityService } from '../../../core/ai-availability.service';
@@ -61,6 +61,7 @@ import { SHARING_EVERYTHING } from '../../../core/preferences/sharing';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { ExclusionSurface, INCLUSION_FLAG } from '../../feed-exclusions';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { LabelTally } from '../../labels/labels.models';
 import { LabelsStore } from '../../labels/labels.store';
 
 const textPosts = { open: jest.fn() };
@@ -449,6 +450,7 @@ describe('SidebarComponent', () => {
     };
 
     it('orders the first group All items, Favorites, Kept, Labels and the second Saved searches, For you, Your stream, Trending, Followed stories', () => {
+      overrideLabels(1);
       const fixture = mount({
         yourStream: { available: true, unreadCount: 0, entryCount: 9 },
         savedSearches: [
@@ -2960,6 +2962,7 @@ describe('organise mode', () => {
   });
 
   it('draws Favorites, Kept and Labels in their own card before Tags while organising (#2585)', () => {
+    overrideLabels(1);
     const fixture = mount({ coarse: true, organising: true, tagTree: tree });
     const element = fixture.nativeElement as HTMLElement;
     const card = element.querySelector('app-sidebar-collection')!.closest('.card')!;
@@ -3476,10 +3479,49 @@ describe('organise mode', () => {
   });
 });
 
+/** The sidebar's label store with this many labelled articles; the returned signal changes the number. */
+function overrideLabels(count: number, labels: LabelTally[] = []): WritableSignal<number> {
+  const labeledCount = signal(count);
+  TestBed.overrideProvider(LabelsStore, {
+    useValue: {
+      labels: signal(labels),
+      unlabeled: signal({ favoriteCount: 0, keptCount: 0 }),
+      labeledCount,
+      order: signal(new Map<number, number>()),
+    },
+  });
+  return labeledCount;
+}
+
+describe('sidebar Labels entry (#3215)', () => {
+  const labelsEntry = (fixture: ComponentFixture<SidebarComponent>): Element | null =>
+    (fixture.nativeElement as HTMLElement).querySelector(
+      'app-sidebar-collection[collection="labeled"]',
+    );
+
+  it.each([false, true])(
+    'shows only while an article has a label (organising: %s)',
+    (organising) => {
+      const labeledCount = overrideLabels(0);
+      const fixture = mount({ organising });
+      expect(labelsEntry(fixture)).toBeNull();
+
+      labeledCount.set(1);
+      fixture.detectChanges();
+      expect(labelsEntry(fixture)).not.toBeNull();
+
+      labeledCount.set(0);
+      fixture.detectChanges();
+      expect(labelsEntry(fixture)).toBeNull();
+    },
+  );
+});
+
 describe('sidebar offline (#2830)', () => {
   const inert = (element: Element | null): boolean => element?.closest('[inert]') != null;
 
   it('greys out and makes inert every section but Kept', () => {
+    overrideLabels(1);
     const element = mount({ offline: true, tagTree: [tagNodeFixture], untagged: [sub(4)] })
       .nativeElement as HTMLElement;
     expect(element.querySelector('nav.sidebar')!.classList).toContain('offline');
@@ -3500,6 +3542,7 @@ describe('sidebar offline (#2830)', () => {
   });
 
   it('makes the Labels block inert while organising too (#3215)', () => {
+    overrideLabels(1);
     const element = mount({ offline: true, organising: true }).nativeElement as HTMLElement;
 
     expect(inert(element.querySelector('app-sidebar-collection[collection="labeled"]'))).toBe(true);
@@ -3507,24 +3550,17 @@ describe('sidebar offline (#2830)', () => {
   });
 
   it("keeps Kept's label folders usable", () => {
-    TestBed.overrideProvider(LabelsStore, {
-      useValue: {
-        labels: signal([
-          {
-            id: 1,
-            name: 'Work',
-            color: null,
-            icon: null,
-            favoriteCount: 1,
-            keptCount: 1,
-            articleCount: 2,
-          },
-        ]),
-        unlabeled: signal({ favoriteCount: 0, keptCount: 0 }),
-        labeledCount: signal(2),
-        order: signal(new Map<number, number>()),
+    overrideLabels(2, [
+      {
+        id: 1,
+        name: 'Work',
+        color: null,
+        icon: null,
+        favoriteCount: 1,
+        keptCount: 1,
+        articleCount: 2,
       },
-    });
+    ]);
     const fixture = mount({ offline: true });
     const kept = (fixture.nativeElement as HTMLElement).querySelector(
       'app-sidebar-collection[collection="kept"]',

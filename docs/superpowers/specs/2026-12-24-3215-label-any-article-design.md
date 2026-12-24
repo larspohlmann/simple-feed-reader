@@ -28,6 +28,7 @@ Kept list a pill still opens that collection's folder; everywhere else it opens 
 
 **Sidebar.** Labels is a third block of the existing sidebar collection component, below Kept, also while organising.
 
+- The block shows only while at least one article has a label, while organising too (Lars, 2026-12-24).
 - The head lists every labelled article and shows how many there are; an article with two labels counts once.
 - The folders keep today's drag order, edit, export, delete and "Show more". There is no "Unlabeled" folder here.
 - Labels without articles are listed too, without a number, so an unused label can be renamed or deleted. Favorites

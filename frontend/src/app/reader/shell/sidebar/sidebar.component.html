@@ -56,14 +56,16 @@
           [dragLocked]="dragLocked()"
           [dragDelay]="dragDelay()"
         />
-        <app-sidebar-collection
-          collection="labeled"
-          [attr.inert]="offlineInert()"
-          [selection]="selection()"
-          [organising]="true"
-          [dragLocked]="dragLocked()"
-          [dragDelay]="dragDelay()"
-        />
+        @if (labels.labeledCount() > 0) {
+          <app-sidebar-collection
+            collection="labeled"
+            [attr.inert]="offlineInert()"
+            [selection]="selection()"
+            [organising]="true"
+            [dragLocked]="dragLocked()"
+            [dragDelay]="dragDelay()"
+          />
+        }
       </div>
     } @else {
       @if (screen.isNarrow()) {
@@ -104,13 +106,15 @@
           [dragLocked]="dragLocked()"
           [dragDelay]="dragDelay()"
         />
-        <app-sidebar-collection
-          collection="labeled"
-          [attr.inert]="offlineInert()"
-          [selection]="selection()"
-          [dragLocked]="dragLocked()"
-          [dragDelay]="dragDelay()"
-        />
+        @if (labels.labeledCount() > 0) {
+          <app-sidebar-collection
+            collection="labeled"
+            [attr.inert]="offlineInert()"
+            [selection]="selection()"
+            [dragLocked]="dragLocked()"
+            [dragDelay]="dragDelay()"
+          />
+        }
       </div>
       <div class="card views-group" [attr.inert]="offlineInert()">
         <app-sidebar-saved-searches

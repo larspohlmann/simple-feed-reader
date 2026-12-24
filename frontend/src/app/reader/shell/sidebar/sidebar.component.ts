@@ -65,6 +65,7 @@ import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
 import { SidebarCountsService } from '../../../core/preferences/sidebar-counts.service';
 import { persistedToggle } from '../../../core/preferences/persisted-toggle';
 import { sameIds } from '../../../core/same-ids';
+import { LabelsStore } from '../../labels/labels.store';
 import { TagsStore } from '../../state/tags.store';
 import { injectOffline } from '../../../offline/connectivity.service';
 
@@ -108,6 +109,7 @@ export class SidebarComponent {
   protected readonly yourStreamCount = inject(YourStreamCountStore);
   protected readonly notificationCount = inject(NotificationCountStore);
   protected readonly trendingCount = inject(TrendingCountStore);
+  protected readonly labels = inject(LabelsStore);
 
   readonly tagTree = input.required<TagNode[]>();
   private readonly tagNodeById = computed(() => tagNodesById(this.tagTree()));
