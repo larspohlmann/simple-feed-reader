@@ -136,7 +136,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     /** @return array{kind: string, term: string, feeds?: list<string>} */
     private static function buildRuleFields(MutedTermLineModel $rule): array
     {
-        $fields = ['kind' => $rule->definition->kind->value, 'term' => $rule->definition->term];
+        $fields = ['kind' => $rule->condition->kind->value, 'term' => $rule->condition->term];
 
         return null === $rule->feedUrls ? $fields : [...$fields, 'feeds' => $rule->feedUrls];
     }
@@ -224,9 +224,9 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
             if (null === $rule) {
                 continue;
             }
-            $normalized = self::parseNormalizedTerm($rule->definition);
+            $normalized = self::parseNormalizedTerm($rule->condition);
             if (null !== $normalized) {
-                $rules[$rule->definition->kind->value . ' ' . $normalized] ??= $rule;
+                $rules[$rule->condition->kind->value . ' ' . $normalized] ??= $rule;
             }
         }
 
@@ -236,16 +236,16 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     /** @param array<mixed> $item */
     private static function parseRuleLine(array $item): ?MutedTermLineModel
     {
-        $definition = self::parseDefinition($item);
-        if (null === $definition) {
+        $condition = self::parseCondition($item);
+        if (null === $condition) {
             return null;
         }
         if (!\array_key_exists('feeds', $item)) {
-            return new MutedTermLineModel($definition, null);
+            return new MutedTermLineModel($condition, null);
         }
         $feedUrls = self::parseFeedUrls($item['feeds']);
 
-        return null === $feedUrls ? null : new MutedTermLineModel($definition, $feedUrls);
+        return null === $feedUrls ? null : new MutedTermLineModel($condition, $feedUrls);
     }
 
     /** @return list<string>|null */
@@ -260,7 +260,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     }
 
     /** @param array<mixed> $item */
-    private static function parseDefinition(array $item): ?RuleConditionModel
+    private static function parseCondition(array $item): ?RuleConditionModel
     {
         if (!\is_string($item['kind'] ?? null) || !\is_string($item['term'] ?? null)) {
             return null;
@@ -269,15 +269,15 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
         if (null === $kind) {
             return null;
         }
-        $definition = new RuleConditionModel($kind, $item['term']);
+        $condition = new RuleConditionModel($kind, $item['term']);
 
-        return mb_strlen($definition->term) > Rule::TERM_MAX_LENGTH ? null : $definition;
+        return mb_strlen($condition->term) > Rule::TERM_MAX_LENGTH ? null : $condition;
     }
 
-    private static function parseNormalizedTerm(RuleConditionModel $definition): ?string
+    private static function parseNormalizedTerm(RuleConditionModel $condition): ?string
     {
         try {
-            return RuleText::requireNormalized($definition->kind, $definition->term);
+            return RuleText::requireNormalized($condition->kind, $condition->term);
         } catch (InvalidRuleException | RuleTooVagueException) {
             return null;
         }

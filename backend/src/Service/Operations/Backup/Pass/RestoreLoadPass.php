@@ -150,7 +150,7 @@ final class RestoreLoadPass
             try {
                 $rule = $this->ruleFactory->create(
                     $this->user,
-                    new RuleDefinitionModel($line->definition, RuleAction::Mute),
+                    new RuleDefinitionModel($line->condition, RuleAction::Mute),
                 );
             } catch (RuleNotAHandleException) {
                 continue;

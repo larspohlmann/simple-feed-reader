@@ -499,7 +499,7 @@ final class AccountLineNormalizerTest extends KernelTestCase
         $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $rules]);
 
         self::assertCount(RuleEditor::RULES_PER_USER, $line->mutedTerms);
-        self::assertSame('term ' . RuleEditor::RULES_PER_USER, array_last($line->mutedTerms)?->definition->term);
+        self::assertSame('term ' . RuleEditor::RULES_PER_USER, array_last($line->mutedTerms)?->condition->term);
     }
 
     public function testAFileWithoutRulesRestoresNone(): void

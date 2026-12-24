@@ -35,18 +35,7 @@ final class Version20261224180000Test extends TestCase
     {
         $this->migrateUp($this->connection);
 
-        self::assertSame(
-            [
-                'IDX_25048CBD744E0351' => 'rule_subscription',
-                'IDX_25048CBD9A1887DC' => 'rule_subscription',
-                'IDX_BAC1A0B0A76ED395' => 'muted_entry',
-                'idx_muted_entry_entry' => 'muted_entry',
-                'idx_muted_entry_rule' => 'muted_entry',
-                'idx_rule_user' => 'rule',
-                'uniq_rule_user_action_kind_term' => 'rule',
-            ],
-            $this->readIndexes(),
-        );
+        $this->assertIndexesRenamed($this->connection);
     }
 
     public function testUpRefusesASecondRuleWithTheSameActionAndCondition(): void
@@ -58,6 +47,23 @@ final class Version20261224180000Test extends TestCase
         $this->connection->executeStatement(
             'INSERT INTO rule (user_id, action, kind, term, normalized_term, created_at)'
             . " VALUES (1, 'mute', 'words', 'BAYERN', 'bayern', '2026-12-02 10:00:00')",
+        );
+    }
+
+    public function testUpAcceptsTheSameConditionUnderAnotherAction(): void
+    {
+        $this->migrateUp($this->connection);
+
+        $this->connection->executeStatement(
+            'INSERT INTO rule (user_id, action, kind, term, normalized_term, created_at)'
+            . " VALUES (1, 'other', 'words', 'Bayern', 'bayern', '2026-12-02 10:00:00')",
+        );
+
+        self::assertSame(
+            ['mute', 'other'],
+            $this->connection->fetchFirstColumn(
+                "SELECT action FROM rule WHERE user_id = 1 AND kind = 'words' AND normalized_term = 'bayern' ORDER BY id",
+            ),
         );
     }
 
@@ -142,6 +148,23 @@ final class Version20261224180000Test extends TestCase
             [[1, 21, '2026-12-01 10:00:00', 3], [1, 22, '2026-12-01 11:00:00', 7]],
             $connection->fetchAllNumeric('SELECT user_id, entry_id, muted_at, rule_id FROM muted_entry ORDER BY 1, 2'),
         );
+        $this->assertIndexesRenamed($connection);
+    }
+
+    private function assertIndexesRenamed(Connection $connection): void
+    {
+        self::assertSame(
+            [
+                'IDX_25048CBD744E0351' => 'rule_subscription',
+                'IDX_25048CBD9A1887DC' => 'rule_subscription',
+                'IDX_BAC1A0B0A76ED395' => 'muted_entry',
+                'idx_muted_entry_entry' => 'muted_entry',
+                'idx_muted_entry_rule' => 'muted_entry',
+                'idx_rule_user' => 'rule',
+                'uniq_rule_user_action_kind_term' => 'rule',
+            ],
+            $this->readIndexes($connection),
+        );
     }
 
     private function openSeededDatabase(): Connection
@@ -203,9 +226,9 @@ final class Version20261224180000Test extends TestCase
     }
 
     /** @return array<mixed> table by index name */
-    private function readIndexes(): array
+    private function readIndexes(Connection $connection): array
     {
-        return $this->connection->fetchAllKeyValue(
+        return $connection->fetchAllKeyValue(
             "SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name",
         );
     }
