@@ -38,6 +38,9 @@ final readonly class EntryScopePredicates
         if ($query->labelScope !== null) {
             $this->inLabelScope($qb, $aliases, $query->labelScope);
         }
+        if ($query->unreadOnly) {
+            $this->unread($qb, $aliases);
+        }
         // The muted list counts what every list hides, as Settings does, not only what All items would show.
         if ($query->hidesExcludedFeeds() && !$query->mutedOnly) {
             InclusionScopeDql::restrict($qb, $aliases->subscription, InclusionSurface::AllItems);

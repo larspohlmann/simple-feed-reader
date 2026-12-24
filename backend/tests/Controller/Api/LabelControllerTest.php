@@ -39,10 +39,11 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame(
             [
                 'labels' => [
-                    $this->tally($this->firstLabelId($body), 'Read later', 0, 0, 0),
+                    $this->tally($this->firstLabelId($body), 'Read later', 0, 0, 0, 0),
                 ],
                 'unlabeled' => ['favoriteCount' => 0, 'keptCount' => 0],
                 'labeledCount' => 0,
+                'unreadLabeledCount' => 0,
             ],
             $body,
         );
@@ -143,7 +144,7 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame(['label' => ['id' => $labelId] + $style], $updated);
         $listed = $this->send($client, 'GET', '/api/labels', $headers);
         self::assertIsArray($listed['labels']);
-        self::assertSame($this->tally($labelId, 'Recipes', 0, 0, 0, '#ff8800', 'restaurant'), $listed['labels'][0]);
+        self::assertSame($this->tally($labelId, 'Recipes', 0, 0, 0, 0, '#ff8800', 'restaurant'), $listed['labels'][0]);
     }
 
     public function testUpdateWithoutStyleIsRejectedAndKeepsTheStyle(): void
@@ -159,7 +160,7 @@ final class LabelControllerTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $listed = $this->send($client, 'GET', '/api/labels', $headers);
         self::assertIsArray($listed['labels']);
-        self::assertSame($this->tally($labelId, 'Recipes', 0, 0, 0, '#ff8800', 'restaurant'), $listed['labels'][0]);
+        self::assertSame($this->tally($labelId, 'Recipes', 0, 0, 0, 0, '#ff8800', 'restaurant'), $listed['labels'][0]);
     }
 
     public function testUpdateWithNullStyleClearsIt(): void
@@ -227,7 +228,7 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame('label_name_taken', $conflict['type']);
         $listed = $this->send($client, 'GET', '/api/labels', $headers);
         self::assertIsArray($listed['labels']);
-        self::assertSame($this->tally($labelId, 'Read later', 0, 0, 0), $listed['labels'][0]);
+        self::assertSame($this->tally($labelId, 'Read later', 0, 0, 0, 0), $listed['labels'][0]);
     }
 
     public function testNewLabelHasNoStyle(): void
@@ -286,8 +287,8 @@ final class LabelControllerTest extends ApiTestCase
 
         self::assertSame(
             [
-                $this->tally($this->firstLabelId($body), 'Read later', 0, 0, 0),
-                $this->tally($work->requireId(), 'Work', 2, 1, 3),
+                $this->tally($this->firstLabelId($body), 'Read later', 0, 0, 0, 0),
+                $this->tally($work->requireId(), 'Work', 2, 1, 3, 3),
             ],
             $body['labels'],
         );
@@ -517,6 +518,7 @@ final class LabelControllerTest extends ApiTestCase
         int $favorites,
         int $kept,
         int $articles,
+        int $unread,
         ?string $color = null,
         ?string $icon = null,
     ): array {
@@ -528,6 +530,7 @@ final class LabelControllerTest extends ApiTestCase
             'favoriteCount' => $favorites,
             'keptCount' => $kept,
             'articleCount' => $articles,
+            'unreadCount' => $unread,
             'ruleCount' => 0,
         ];
     }

@@ -58,9 +58,11 @@ final class LabelRepositoryTest extends DbTestCase
         yield 'one cross-post' => [static fn (self $test): array => $test->persistCrossPosts($test->user)];
     }
 
-    public function testCopiesWithDifferentLabelsCountOnceForEachAndOnceInTheTotal(): void
+    /** @param \Closure(self): array{Entry, Entry} $persistCopies */
+    #[DataProvider('waysToBeACopy')]
+    public function testCopiesWithDifferentLabelsCountOnceForEachAndOnceInTheTotal(\Closure $persistCopies): void
     {
-        [$entry, $copy] = $this->persistItemCopies($this->user);
+        [$entry, $copy] = $persistCopies($this);
         $this->attachLabel($this->work, $entry);
         $this->attachLabel($this->labelNamed($this->user, 'Later'), $copy);
 

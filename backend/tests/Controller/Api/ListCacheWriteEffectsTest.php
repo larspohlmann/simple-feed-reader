@@ -154,6 +154,27 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         );
     }
 
+    public function testLabelMarkReadServesTheUnreadPagePatched(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'label-mark-read-patch@example.com');
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $subscription = $fixtures->subscribe($reader, 'https://example.com/label-mark-read-patch.xml');
+        $labelled = $fixtures->persistPost($subscription, 'with-label', '2026-11-27T08:00:00Z');
+        $other = $fixtures->persistPost($subscription, 'without-label', '2026-11-27T07:00:00Z');
+        $this->labelEntry($client, $labelled, $reader);
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+
+        $this->sendJson($client, 'POST', '/api/entries/labeled/mark-read', ['until' => '2026-11-27T09:00:00Z']);
+        self::assertResponseIsSuccessful();
+        $page = $this->fetchUnreadPage($client);
+
+        self::assertSame('cache-patched', $client->getResponse()->headers->get('X-List-Source'));
+        self::assertNull($this->findIsHidden($page, $labelled));
+        self::assertFalse($this->findIsHidden($page, $other));
+    }
+
     public function testALabelAttachLeavesTheContentTokenUnset(): void
     {
         $client = self::createClient();

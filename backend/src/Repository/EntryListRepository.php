@@ -57,7 +57,7 @@ final class EntryListRepository extends ServiceEntityRepository
 
         $ordering = $query->ordering();
         $applyScope = $listScope->buildFor($query);
-        $collapseScope = CollapseScope::fromScopes($applyScope, $listScope->buildFor($query->withoutReadFilter()));
+        $collapseScope = $listScope->buildCollapseScope($query);
 
         $pageQuery = function () use (
             $query,
@@ -293,6 +293,29 @@ final class EntryListRepository extends ServiceEntityRepository
                 ->andWhere('e.dates.effectiveDate <= :until')
                 ->setParameter('until', $until),
         );
+    }
+
+    /**
+     * The unread entries of a list, no newer than $until. Copies are not folded: marking only the shown one read would
+     * bring its unread twin at the same address into the list.
+     *
+     * @return list<int>
+     */
+    public function findUnreadIdsUpTo(EntryQuery $query, \DateTimeImmutable $until): array
+    {
+        $listScope = $this->resolveListScope($query);
+        $restrictToCandidates = $this->buildCandidateRestriction($query);
+        if ($listScope === null || $restrictToCandidates === null) {
+            return [];
+        }
+        $qb = $this->projection->unreadEntriesQueryBuilder($query->userId)
+            ->select('e.id')
+            ->andWhere('e.dates.effectiveDate <= :until')
+            ->setParameter('until', $until);
+        $restrictToCandidates($qb);
+        $listScope->buildFor($query)($qb, EntryAliases::primary());
+
+        return $this->projection->scalarIds($qb);
     }
 
     /**

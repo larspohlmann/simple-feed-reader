@@ -106,6 +106,9 @@ final readonly class EntryController
         if ($labelScope !== null) {
             $query = $query->withLabelScope($labelScope);
         }
+        if ($page->unread && $entryView->allowsUnreadFilter()) {
+            $query = $query->withUnreadOnly();
+        }
 
         if ($mutedList->muted) {
             $query = $query->requireMutedListing();

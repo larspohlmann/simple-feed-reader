@@ -29,6 +29,8 @@ final readonly class EntryQuery
 
     public ?LabelScope $labelScope;
 
+    public bool $unreadOnly;
+
     public bool $mutedOnly;
 
     /** The one rule whose muted entries a muted list narrows to (#2649); null lists every rule's. */
@@ -50,6 +52,7 @@ final readonly class EntryQuery
         }
         $this->limit = self::clampLimit($limit);
         $this->labelScope = null;
+        $this->unreadOnly = false;
         $this->mutedOnly = false;
         $this->mutedRuleId = null;
     }
@@ -101,6 +104,12 @@ final readonly class EntryQuery
     }
 
     #[\NoDiscard]
+    public function withUnreadOnly(): self
+    {
+        return clone($this, ['unreadOnly' => true]);
+    }
+
+    #[\NoDiscard]
     public function withMutedOnly(): self
     {
         return clone($this, ['mutedOnly' => true]);
@@ -115,7 +124,9 @@ final readonly class EntryQuery
     #[\NoDiscard]
     public function withoutReadFilter(): self
     {
-        return $this->view === EntryView::Unread ? $this->inAllView() : $this;
+        $readAndUnread = $this->view === EntryView::Unread ? $this->inAllView() : $this;
+
+        return clone($readAndUnread, ['unreadOnly' => false]);
     }
 
     public function allowsMutedListing(): bool

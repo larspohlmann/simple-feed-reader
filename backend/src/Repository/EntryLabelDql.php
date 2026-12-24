@@ -97,14 +97,19 @@ final class EntryLabelDql
         );
     }
 
-    /** Of the EntryLabel rows a reader has on one entry, true for one: a sum over them counts the entry once. */
-    public static function buildFirstRowCondition(string $rowAlias): string
+    /**
+     * Of the EntryLabel rows a reader has on one entry, true for one: a sum over them counts the entry once.
+     * $aliasPrefix as in buildLabeledCondition().
+     */
+    public static function buildFirstRowCondition(string $rowAlias, string $aliasPrefix = ''): string
     {
         return \sprintf(
-            'NOT EXISTS (SELECT 1 FROM %1$s lowerRow JOIN lowerRow.label lowerLabel WHERE lowerRow.entry = %2$s.entry'
-            . ' AND lowerLabel.user = :user AND lowerLabel.id < IDENTITY(%2$s.label))',
+            'NOT EXISTS (SELECT 1 FROM %1$s %3$s JOIN %3$s.label %4$s WHERE %3$s.entry = %2$s.entry'
+            . ' AND %4$s.user = :user AND %4$s.id < IDENTITY(%2$s.label))',
             EntryLabel::class,
             $rowAlias,
+            EntryAliases::buildPrefixed($aliasPrefix, 'lowerRow'),
+            EntryAliases::buildPrefixed($aliasPrefix, 'lowerLabel'),
         );
     }
 

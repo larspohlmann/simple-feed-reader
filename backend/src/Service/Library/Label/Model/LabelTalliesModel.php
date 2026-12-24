@@ -12,6 +12,7 @@ final readonly class LabelTalliesModel
         public int $unlabeledFavoriteCount,
         public int $unlabeledKeptCount,
         public int $labeledCount,
+        public int $unreadLabeledCount,
     ) {
     }
 }

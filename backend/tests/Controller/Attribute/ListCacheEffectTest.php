@@ -19,6 +19,8 @@ final class ListCacheEffectTest extends KernelTestCase
         'api_entries_search_mark_read' => ListCacheWriteEffect::RecordedByService,
         'api_entries_saved_searches_mark_read' => ListCacheWriteEffect::RecordedByService,
         'api_entries_saved_search_one_mark_read' => ListCacheWriteEffect::RecordedByService,
+        'api_entries_labeled_mark_read' => ListCacheWriteEffect::RecordedByService,
+        'api_entries_labeled_one_mark_read' => ListCacheWriteEffect::RecordedByService,
         'api_entries_trending_story_mark_read' => ListCacheWriteEffect::RecordedByService,
         'api_entries_your_stream_mark_read' => ListCacheWriteEffect::RecordedByService,
         'api_entries_state' => ListCacheWriteEffect::RecordedByService,
