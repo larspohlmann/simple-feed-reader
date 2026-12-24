@@ -184,6 +184,17 @@ final class LabelActionHandlerTest extends DbTestCase
         self::assertSame([], $this->handler->countByRule($this->alice->requireId()));
     }
 
+    public function testCountByRuleReadsTheLabelledPostsOnce(): void
+    {
+        [$entry, $copy] = $this->persistItemCopies($this->alice);
+        $this->handler->apply(self::matchAll($this->persistLabelingRule($this->work), [$entry, $copy]));
+        $recorder = $this->recorder();
+
+        $this->handler->countByRule($this->alice->requireId());
+
+        self::assertCount(1, $recorder->queries());
+    }
+
     /** The lists fold the last copy under the middle one, though the rule labelled only the first and the last. */
     public function testCountByRuleNeverExceedsTheFolder(): void
     {

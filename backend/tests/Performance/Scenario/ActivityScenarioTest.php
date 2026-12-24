@@ -33,7 +33,7 @@ final class ActivityScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             static fn () => $labels->countTalliesForUser($userId),
-            new PlanPin('LabelRepository::countFolderArticles', 'entry', 'PRIMARY'),
+            new PlanPin('LabelRepository::countFolders', 'entry', 'PRIMARY'),
         );
     }
 
