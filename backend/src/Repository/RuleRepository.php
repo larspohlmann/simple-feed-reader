@@ -160,20 +160,15 @@ final class RuleRepository extends ServiceEntityRepository
             ->setParameter('action', $draft->getAction())
             ->setParameter('target', $draft->getActionTargetId())
             ->setParameter('kind', $draft->getKind())
-            ->setParameter('normalizedTerm', $draft->getNormalizedTerm())
-            ->setMaxResults(1);
+            ->setParameter('normalizedTerm', $draft->getNormalizedTerm());
         if (null !== $excludedRuleId) {
             $query->andWhere('rule.id != :excluded')->setParameter('excluded', $excludedRuleId);
         }
 
-        return null !== $query->getQuery()->getOneOrNullResult();
+        return ExistenceQuery::hasAnyRow($query);
     }
 
-    /**
-     * As stored: a managed rule takes the stored values.
-     *
-     * @throws RecordNotFoundException also for a rule with another action than $action
-     */
+    /** @throws RecordNotFoundException also for a rule with another action than $action */
     public function requireOneForUser(int $userId, int $ruleId, ?RuleAction $action = null): Rule
     {
         $query = $this->createQueryBuilder('rule')
@@ -184,7 +179,7 @@ final class RuleRepository extends ServiceEntityRepository
         if (null !== $action) {
             $query->andWhere('rule.action = :action')->setParameter('action', $action);
         }
-        $rule = $query->getQuery()->setHint(Query::HINT_REFRESH, true)->getOneOrNullResult();
+        $rule = $query->getQuery()->getOneOrNullResult();
 
         return $rule instanceof Rule ? $rule : throw new RecordNotFoundException('No such rule.');
     }

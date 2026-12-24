@@ -159,7 +159,9 @@ final readonly class RuleEditor
         $ruleId = $rule->requireId();
         $withdrawn = $this->ruleLock->runChange(
             $ruleId,
-            fn (): ?WithdrawnResultsModel => $change($this->rules->requireOneForUser($userId, $ruleId)),
+            fn (): ?WithdrawnResultsModel => $change(
+                $this->rules->findStored($ruleId) ?? throw new RecordNotFoundException('No such rule.'),
+            ),
         );
         $this->matchAgain($userId, $withdrawn);
     }
