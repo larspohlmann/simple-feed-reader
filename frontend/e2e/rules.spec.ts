@@ -167,7 +167,7 @@ for (const layout of LAYOUTS) {
       const nameField = newRule.getByRole('textbox', { name: 'Label name' });
       await expect(nameField).toBeFocused();
       await nameField.fill('Google');
-      await nameField.press('Enter');
+      await newRule.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(labelMenu).toHaveText(/Google/);
       await save.click();
 

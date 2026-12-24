@@ -1734,7 +1734,8 @@ the item that creates one stays in view below them.
 />
 ```
 
-`(create)` emits the trimmed name. The owner then sets `value`, which closes the menu, or
+The name field has an "Add" button below it; the button and Enter do the same, and a press
+outside drops the name. `(create)` emits the trimmed name. The owner then sets `value`, which closes the menu, or
 `createError`, which keeps the name and shows the text under it. Arrow keys, Home, End and a
 first letter move through the options; Escape leaves the name field first, then closes the menu,
 never the dialog behind it. The trigger takes `--field-rim-base`, as the text fields beside it do.

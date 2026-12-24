@@ -81,19 +81,30 @@
           #nameField
           type="text"
           autocomplete="off"
+          enterkeyhint="done"
           [attr.maxlength]="createNameMax()"
           [readOnly]="creating()"
           [placeholder]="createNameLabel()"
           [attr.aria-label]="createNameLabel()"
           [attr.aria-invalid]="createError() !== null"
           [attr.aria-describedby]="createError() === null ? null : errorId"
-          (input)="createError.set(null)"
-          (keydown.enter)="submitName(nameField.value)"
+          (input)="typeName(nameField.value)"
+          (keydown.enter)="submitName()"
           (keydown.escape)="stopNaming($event)"
         />
         @if (createError(); as message) {
           <p class="error" role="alert" [id]="errorId">{{ message }}</p>
         }
+        <app-button
+          block
+          variant="primary"
+          [loading]="creating()"
+          [disabled]="newName() === ''"
+          (click)="submitName()"
+          (keydown.escape)="stopNaming($event)"
+        >
+          {{ 'common.add' | transloco }}
+        </app-button>
       </div>
     }
   </div>

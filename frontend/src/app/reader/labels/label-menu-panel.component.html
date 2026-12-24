@@ -56,8 +56,20 @@
       [readOnly]="saving()"
       [placeholder]="'reader.labels.nameField' | transloco"
       [attr.aria-label]="'reader.labels.nameField' | transloco"
-      (keydown.enter)="create(nameField.value)"
+      (input)="newName.set(nameField.value.trim())"
+      (keydown.enter)="create()"
     />
+    <div class="add-label">
+      <app-button
+        block
+        variant="primary"
+        [loading]="saving()"
+        [disabled]="newName() === ''"
+        (click)="create()"
+      >
+        {{ 'common.add' | transloco }}
+      </app-button>
+    </div>
   } @else {
     <button #newLabelItem role="menuitem" type="button" (click)="naming.set(true)">
       <app-icon name="add" size="sm" />

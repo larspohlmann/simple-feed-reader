@@ -8,12 +8,14 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Problem } from '../../core/problem';
+import { ButtonComponent } from '../../shared/button/button.component';
 import { LabelGlyphComponent } from '../../shared/label-glyph/label-glyph.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { MenuCheckboxComponent } from '../../shared/menu-checkbox/menu-checkbox.component';
@@ -30,7 +32,14 @@ const MOST_LABELS_UNFILTERED = 8;
  *  toggles in place, and a "New label…" item that turns into the field naming one. */
 @Component({
   selector: 'app-label-menu-panel',
-  imports: [A11yModule, IconComponent, LabelGlyphComponent, MenuCheckboxComponent, TranslocoPipe],
+  imports: [
+    A11yModule,
+    ButtonComponent,
+    IconComponent,
+    LabelGlyphComponent,
+    MenuCheckboxComponent,
+    TranslocoPipe,
+  ],
   templateUrl: './label-menu-panel.component.html',
   styleUrl: './label-menu-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +79,7 @@ export class LabelMenuPanelComponent {
     showAll: () => this.filter() !== '',
   });
   protected readonly naming = signal(false);
+  protected readonly newName = linkedSignal({ source: this.naming, computation: () => '' });
   protected readonly saving = signal(false);
 
   constructor() {
@@ -84,12 +94,11 @@ export class LabelMenuPanelComponent {
     this.row().toggle(toLabelPill(label));
   }
 
-  protected create(name: string): void {
-    const trimmed = name.trim();
-    if (trimmed === '' || this.saving()) return;
+  protected create(): void {
+    if (this.newName() === '' || this.saving()) return;
     this.saving.set(true);
     this.row()
-      .createLabel(trimmed)
+      .createLabel(this.newName())
       .subscribe({
         complete: () => {
           this.saving.set(false);
