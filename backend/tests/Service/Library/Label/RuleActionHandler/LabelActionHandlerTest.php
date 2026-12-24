@@ -9,11 +9,16 @@ use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\User;
+use App\Enum\RuleAction;
+use App\Enum\RuleConditionKind;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\RuleActionHandler\LabelActionHandler;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\ChangesRulesMeanwhile;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
@@ -23,6 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class LabelActionHandlerTest extends DbTestCase
 {
+    use ChangesRulesMeanwhile;
     use MutesEntries;
     use NamesLabels;
     use PersistsEntryCopies;
@@ -186,6 +192,42 @@ final class LabelActionHandlerTest extends DbTestCase
 
         self::assertSame([], $this->findLabelRows($this->work));
         self::assertSame([], $this->findLabelRows($later));
+    }
+
+    #[DataProvider('changesOfTheDefinition')]
+    public function testAMatchOfADefinitionThatChangedMeanwhileIsNotStored(
+        RuleConditionModel $condition,
+        RuleAction $action,
+    ): void {
+        $this->subscribe($this->alice, $this->feed);
+        $rule = $this->persistLabelingRule($this->work, 'tablet');
+        $entry = $this->persistEntry($this->feed, 'A tablet');
+        $labelId = RuleAction::Label === $action ? $this->work->requireId() : null;
+
+        $this->matchWhileTheRuleChanges(
+            $entry,
+            $rule,
+            new RuleDefinitionModel($condition, $action, $labelId),
+            'INTO entry_label (',
+        );
+        self::assertSame([], $this->findLabelRows($this->work));
+
+        $this->finishBackfills();
+        self::assertSame([], $this->findLabelRows($this->work));
+        self::assertSame(
+            RuleAction::Mute === $action
+                ? [[$this->alice->requireId(), $entry->requireId(), $rule->requireId()]]
+                : [],
+            $this->findMutedRows(),
+        );
+    }
+
+    /** @return iterable<string, array{RuleConditionModel, RuleAction}> */
+    public static function changesOfTheDefinition(): iterable
+    {
+        yield 'term' => [new RuleConditionModel(RuleConditionKind::Words, 'phone'), RuleAction::Label];
+        yield 'kind' => [new RuleConditionModel(RuleConditionKind::Title, 'tablet'), RuleAction::Label];
+        yield 'action' => [new RuleConditionModel(RuleConditionKind::Words, 'tablet'), RuleAction::Mute];
     }
 
     public function testAPostWhoseMatchesFallIntoTwoStatementsKeepsTheFirstRule(): void

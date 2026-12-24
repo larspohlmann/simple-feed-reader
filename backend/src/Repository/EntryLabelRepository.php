@@ -10,8 +10,6 @@ use App\Entity\Label;
 use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -55,8 +53,8 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Labels each matched entry in its rule's name, with the entry's own date. A pair already labelled keeps its row,
-     * and a rule that is gone or sets another label by now adds none.
+     * Labels each matched entry in its rule's name, with the entry's own date. The statement itself reads the removals:
+     * one stored after the matching still counts.
      *
      * @param list<RuleMatchModel> $matches for an entry, each user's lowest rule id first
      *
@@ -64,7 +62,12 @@ final class EntryLabelRepository extends ServiceEntityRepository
      */
     public function addForRules(array $matches): int
     {
-        return array_sum(array_map($this->addChunkForRules(...), array_chunk($matches, self::INSERT_CHUNK_SIZE)));
+        return RuleMatchInsert::into(
+            'entry_label (label_id, entry_id, labeled_at, rule_id)',
+            'rule.label_id, entry.id, entry.effective_date, rule.id',
+            'NOT EXISTS (SELECT 1 FROM entry_label_removal removal'
+            . ' WHERE removal.label_id = rule.label_id AND removal.entry_id = entry.id)',
+        )->store($this->getEntityManager()->getConnection(), $matches);
     }
 
     /** @param list<int> $entryIds */
@@ -233,41 +236,6 @@ final class EntryLabelRepository extends ServiceEntityRepository
             ->setParameter('entryIds', $sourceIds)
             ->setParameter('user', $userId)
             ->execute();
-    }
-
-    /**
-     * The statement itself reads the removals: one stored after the matching still counts. On MySQL it locks the rules
-     * it reads, and by any index but the primary key it would deadlock with RuleEditor, which locks the row first.
-     *
-     * @param non-empty-list<RuleMatchModel> $matches
-     */
-    private function addChunkForRules(array $matches): int
-    {
-        $matchesByRuleId = [];
-        foreach ($matches as $match) {
-            $matchesByRuleId[$match->rule->id][] = $match;
-        }
-        $conditions = [];
-        $parameters = [array_keys($matchesByRuleId), array_values(array_unique(array_column($matches, 'entryId')))];
-        $types = [ArrayParameterType::INTEGER, ArrayParameterType::INTEGER];
-        foreach ($matchesByRuleId as $ruleId => $matchesOfRule) {
-            $conditions[] = '(rule.id = ? AND rule.label_id = ? AND entry.id IN (?))';
-            array_push($parameters, $ruleId, $matchesOfRule[0]->rule->labelId, array_column($matchesOfRule, 'entryId'));
-            array_push($types, ParameterType::INTEGER, ParameterType::INTEGER, ArrayParameterType::INTEGER);
-        }
-        $connection = $this->getEntityManager()->getConnection();
-
-        return (int) $connection->executeStatement(\sprintf(
-            'INSERT %s INTO entry_label (label_id, entry_id, labeled_at, rule_id)'
-            . ' SELECT rule.label_id, entry.id, entry.effective_date, rule.id FROM rule %s'
-            . ' JOIN entry ON rule.id IN (?) AND entry.id IN (?)'
-            . ' WHERE (%s) AND NOT EXISTS (SELECT 1 FROM entry_label_removal removal'
-            . ' WHERE removal.label_id = rule.label_id AND removal.entry_id = entry.id)'
-            . ' ORDER BY entry.id, rule.id',
-            DatabasePlatform::insertIgnoreClause($connection),
-            DatabasePlatform::isMySql($connection) ? 'FORCE INDEX (PRIMARY)' : '',
-            implode(' OR ', $conditions),
-        ), $parameters, $types);
     }
 
     /**

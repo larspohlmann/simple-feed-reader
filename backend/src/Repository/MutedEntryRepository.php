@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Doctrine\BulkInsert;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\MutedEntry;
@@ -21,8 +20,6 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class MutedEntryRepository extends ServiceEntityRepository
 {
-    private const int INSERT_CHUNK_SIZE = 500;
-
     private const int ID_CHUNK_SIZE = 500;
 
     public function __construct(ManagerRegistry $registry)
@@ -40,24 +37,11 @@ final class MutedEntryRepository extends ServiceEntityRepository
     public function insertMissing(array $matches, \DateTimeImmutable $mutedAt): int
     {
         $connection = $this->getEntityManager()->getConnection();
-        $insert = BulkInsert::into(
-            \sprintf(
-                'INSERT %s INTO muted_entry (user_id, entry_id, rule_id, muted_at)',
-                DatabasePlatform::insertIgnoreClause($connection),
-            ),
-            self::INSERT_CHUNK_SIZE,
-        );
-        $stamp = $mutedAt->format('Y-m-d H:i:s');
 
-        return $insert->rows($connection, array_map(
-            static fn (RuleMatchModel $match): array => [
-                $match->rule->userId,
-                $match->entryId,
-                $match->rule->id,
-                $stamp,
-            ],
-            $matches,
-        ));
+        return RuleMatchInsert::into(
+            'muted_entry (user_id, entry_id, rule_id, muted_at)',
+            'rule.user_id, entry.id, rule.id, ' . $connection->quote($mutedAt->format('Y-m-d H:i:s')),
+        )->store($connection, $matches);
     }
 
     /** @param list<int> $entryIds */
@@ -93,7 +77,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * A row stored between the read and the delete goes unreported; a removal locks the rule against that.
+     * A row stored between the read and the delete goes unreported; RuleEditor locks the rule against that.
      *
      * @return list<int> the entries it brought back
      */
