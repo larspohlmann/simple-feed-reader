@@ -107,6 +107,21 @@ final class SavedListWalkTest extends KernelTestCase
         self::assertSame(['plain'], $this->titles($user, $scope));
     }
 
+    public function testTheLabeledViewYieldsEveryLabelledEntryNewestLabelFirst(): void
+    {
+        $user = $this->user('export-walk-labeled@example.com');
+        $feed = $this->subscribe($user);
+        $work = $this->labelNamed($user, 'Work');
+        $kept = $this->entry($user, $feed, 'kept', '03', kept: true);
+        $neverKept = $this->entry($user, $feed, 'never kept', '01', kept: false);
+        $this->entry($user, $feed, 'plain', '02', kept: true);
+        $this->attachLabel($work, $kept, new \DateTimeImmutable('2026-12-24T08:00:00Z'));
+        $this->attachLabel($work, $neverKept, new \DateTimeImmutable('2026-12-24T09:00:00Z'));
+        $scope = new SavedListScopeModel(EntryView::Labeled, null, null, null, ListOrder::NewestFirst);
+
+        self::assertSame(['never kept', 'kept'], $this->titles($user, $scope));
+    }
+
     public function testEveryEntryAppearsOnceAcrossABatchBoundary(): void
     {
         $user = $this->user('export-walk-boundary@example.com');

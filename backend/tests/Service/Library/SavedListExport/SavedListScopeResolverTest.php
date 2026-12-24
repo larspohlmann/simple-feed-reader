@@ -62,6 +62,19 @@ final class SavedListScopeResolverTest extends KernelTestCase
         self::assertSame('Favorites – Unlabeled', $scope->exportName());
     }
 
+    public function testTheLabeledViewIsNamedLabels(): void
+    {
+        $user = $this->user('export-scope-labeled@example.com');
+        $work = $this->labelNamed($user, 'Work');
+
+        $whole = $this->resolver->requireScope($user->requireId(), 'labeled', null, null);
+        $folder = $this->resolver->requireScope($user->requireId(), 'labeled', (string) $work->requireId(), null);
+
+        self::assertSame(EntryView::Labeled, $whole->view);
+        self::assertSame('Labels', $whole->exportName());
+        self::assertSame('Labels – Work', $folder->exportName());
+    }
+
     public function testTheAllViewIsRefused(): void
     {
         $user = $this->user('export-scope-all@example.com');
@@ -102,7 +115,10 @@ final class SavedListScopeResolverTest extends KernelTestCase
             $resolve();
             self::fail('The view should have been refused.');
         } catch (ValidationException $refusal) {
-            self::assertSame(['view' => ['An export needs view=favorites or view=kept.']], $refusal->errors);
+            self::assertSame(
+                ['view' => ['An export needs view=favorites, view=kept or view=labeled.']],
+                $refusal->errors,
+            );
         }
     }
 }
