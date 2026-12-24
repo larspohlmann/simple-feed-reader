@@ -95,6 +95,7 @@ function storyPage(id: number): StoryPageDto {
 }
 
 interface Opening {
+  readonly layout?: 'magazine' | 'list';
   readonly magazineStyle: 'airy' | 'boxed';
   readonly counts?: Counts;
   readonly dates?: Dates;
@@ -102,7 +103,13 @@ interface Opening {
 }
 
 async function openTrending(page: Page, opening: Opening): Promise<void> {
-  const { magazineStyle, counts = TYPICAL_COUNTS, dates = RECENT_DATES, lang = 'en' } = opening;
+  const {
+    layout = 'magazine',
+    magazineStyle,
+    counts = TYPICAL_COUNTS,
+    dates = RECENT_DATES,
+    lang = 'en',
+  } = opening;
   await stubEntryStates(page, STORY_IDS.map(leadOf));
   await page.route(
     (url) => url.pathname === '/api/subscriptions',
@@ -133,7 +140,7 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
   await stubMePreferences(page, () => ({ magazineStyle }));
   await presetLocalStorage(page, { 'sfr.theme': 'light' });
   test.skip(
-    !(await signInWithLayout(page, 'magazine')),
+    !(await signInWithLayout(page, layout)),
     'seeded admin login unavailable (run app:e2e:seed-admin against the stack)',
   );
   await page.evaluate((language) => localStorage.setItem('sfr.lang', language), lang);
@@ -291,6 +298,22 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       expect(
         await dates.evaluate((element) => element.scrollWidth - element.clientWidth),
       ).toBeLessThanOrEqual(0);
+    });
+
+    test('the list layout cuts off none of the widest counts (#3214)', async ({ page }) => {
+      await openTrending(page, {
+        layout: 'list',
+        magazineStyle: 'airy',
+        counts: WIDEST_COUNTS,
+        lang: 'es',
+      });
+      const counts = page.locator('app-story-title app-story-source-count').first();
+      await expect(counts.locator('.rising-label')).toHaveText('En auge');
+      const column = await boxOf(counts);
+
+      for (const part of await counts.locator('.window, .count').all()) {
+        expectInsideColumn(await boxOf(part), column);
+      }
     });
   });
 });
