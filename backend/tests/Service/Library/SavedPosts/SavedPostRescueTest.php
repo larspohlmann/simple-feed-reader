@@ -141,8 +141,7 @@ final class SavedPostRescueTest extends DbTestCase
         $labelled = $this->entry($feed, 'labelled', 'https://labelled.example/1');
         $this->entry($feed, 'plain', 'https://labelled.example/2');
         $labeledAt = new \DateTimeImmutable('2026-10-02T10:00:00Z');
-        $this->entityManager->persist(new EntryLabel($this->labelNamed($this->user, 'Work'), $labelled, $labeledAt));
-        $this->entityManager->flush();
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled, $labeledAt);
 
         $this->service()->unsubscribe($subscription);
         $this->entityManager->clear();

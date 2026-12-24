@@ -31,31 +31,29 @@ final readonly class SavedPostRepository
     /** @return array<int, ?string> url hashes by entry id: what the user favorited, kept, shared or labelled */
     public function findFlagged(int $userId, int $feedId): array
     {
-        $marked = $this->buildFeedEntriesQuery($feedId)
+        $marked = $this->buildFeedEntriesQuery($userId, $feedId)
             ->join(EntryState::class, 'state', 'ON', 'state.entry = e AND state.user = :user')
-            ->andWhere('state.favoritedAt IS NOT NULL OR state.keptAt IS NOT NULL')
-            ->setParameter('user', $userId);
-        $shared = $this->buildFeedEntriesQuery($feedId)
-            ->join(EntryShare::class, 'share', 'ON', 'share.entry = e AND share.user = :user')
-            ->setParameter('user', $userId);
-        $labelled = $this->buildFeedEntriesQuery($feedId)
+            ->andWhere('state.favoritedAt IS NOT NULL OR state.keptAt IS NOT NULL');
+        $shared = $this->buildFeedEntriesQuery($userId, $feedId)
+            ->join(EntryShare::class, 'share', 'ON', 'share.entry = e AND share.user = :user');
+        $labelled = $this->buildFeedEntriesQuery($userId, $feedId)
             ->join(EntryLabel::class, 'entryLabel', 'ON', 'entryLabel.entry = e')
             ->join('entryLabel.label', 'label')
-            ->andWhere('label.user = :user')
-            ->setParameter('user', $userId);
+            ->andWhere('label.user = :user');
         $flagged = $this->urlHashesById($marked) + $this->urlHashesById($shared) + $this->urlHashesById($labelled);
         ksort($flagged);
 
         return $flagged;
     }
 
-    private function buildFeedEntriesQuery(int $feedId): QueryBuilder
+    private function buildFeedEntriesQuery(int $userId, int $feedId): QueryBuilder
     {
         return $this->entityManager->createQueryBuilder()
             ->select('e.id AS id', 'e.location.urlHash AS urlHash')
             ->from(Entry::class, 'e')
             ->andWhere('e.feed = :feed')
-            ->setParameter('feed', $feedId);
+            ->setParameter('feed', $feedId)
+            ->setParameter('user', $userId);
     }
 
     /** @return array<int, ?string> */

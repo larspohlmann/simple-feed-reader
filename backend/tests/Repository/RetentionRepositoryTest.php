@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -66,13 +65,7 @@ final class RetentionRepositoryTest extends DbTestCase
     {
         $labelled = $this->entry('labelled', '2026-11-01 10:00:00');
         $this->entry('newest');
-        $entryLabel = new EntryLabel(
-            $this->labelNamed($this->user, 'Work'),
-            $labelled,
-            new \DateTimeImmutable(self::FETCHED_AT),
-        );
-        $this->entityManager->persist($entryLabel);
-        $this->entityManager->flush();
+        $entryLabel = $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
         $labelledId = $labelled->requireId();
 
         self::assertSame([[], [], []], $this->selectionsHolding($labelledId));

@@ -8,7 +8,6 @@ use App\Entity\CanonicalItem;
 use App\Entity\Discussion;
 use App\Entity\DiscussionCounts;
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\EntryText;
 use App\Entity\Feed;
@@ -1615,8 +1614,8 @@ final class EntryControllerTest extends ApiTestCase
         $readLater->setPosition(1);
         $work = $this->labelNamed($user, 'work');
         $work->setPosition(0);
-        $this->attachLabel($entry, $readLater);
-        $this->attachLabel($entry, $work);
+        $this->attachLabel($readLater, $entry);
+        $this->attachLabel($work, $entry);
 
         $client->request('GET', '/api/entries', server: $headers);
 
@@ -1638,7 +1637,7 @@ final class EntryControllerTest extends ApiTestCase
         $entry = $this->entryWithGuid($this->seedFeedWithEntries($user, 1), 'g1');
         $label = $this->labelNamed($user, 'Recipes');
         $label->restyle(new LabelStyle('#ff8800', 'restaurant'));
-        $this->attachLabel($entry, $label);
+        $this->attachLabel($label, $entry);
 
         $client->request('GET', '/api/entries', server: $headers);
 
@@ -1657,7 +1656,7 @@ final class EntryControllerTest extends ApiTestCase
         [$headers, $user] = $this->bearerAndUser('e-list-labels-mine@example.com');
         $other = $this->factory()->create('e-list-labels-theirs@example.com');
         $entry = $this->entryWithGuid($this->seedFeedWithEntries($user, 1), 'g1');
-        $this->attachLabel($entry, $this->labelNamed($other, 'Read later'));
+        $this->attachLabel($this->labelNamed($other, 'Read later'), $entry);
 
         $client->request('GET', '/api/entries', server: $headers);
 
@@ -1673,7 +1672,7 @@ final class EntryControllerTest extends ApiTestCase
         [$headers, $user] = $this->bearerAndUser('e-detail-labels@example.com');
         $entry = $this->entryWithGuid($this->seedFeedWithEntries($user, 1), 'g1');
         $label = $this->labelNamed($user, 'Read later');
-        $this->attachLabel($entry, $label);
+        $this->attachLabel($label, $entry);
 
         $client->request('GET', "/api/entries/{$entry->requireId()}", server: $headers);
 
@@ -1685,12 +1684,6 @@ final class EntryControllerTest extends ApiTestCase
             [['id' => $label->requireId(), 'name' => 'Read later', 'color' => null, 'icon' => null]],
             $decoded['entry']['labels'],
         );
-    }
-
-    private function attachLabel(Entry $entry, Label $label): void
-    {
-        $this->entityManager()->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager()->flush();
     }
 
     private function findState(User $user, Entry $entry): ?EntryState

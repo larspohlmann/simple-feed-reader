@@ -6,7 +6,6 @@ namespace App\Tests\Controller\Api;
 
 use App\Dto\Entry\EntryStatesRequest;
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\Subscription;
 use App\Enum\TrendingWindow;
 use App\Tests\Support\ApiTestCase;
@@ -38,12 +37,7 @@ final class EntryStatesControllerTest extends ApiTestCase
         $labelled = $this->entryWithGuid($subscription, 'g3');
         $this->patchState($headers, $favorite, ['isFavorite' => true]);
         $this->patchState($headers, $kept, ['isKept' => true]);
-        $this->entityManager()->persist(new EntryLabel(
-            $this->labelNamed($user, 'Read later'),
-            $this->entryWithGuid($subscription, 'g3'),
-            new \DateTimeImmutable('2026-12-24T10:00:00Z'),
-        ));
-        $this->entityManager()->flush();
+        $this->attachLabel($this->labelNamed($user, 'Read later'), $this->entryWithGuid($subscription, 'g3'));
 
         $this->postStates($headers, [$favorite->requireId(), $kept->requireId(), $labelled->requireId()]);
 

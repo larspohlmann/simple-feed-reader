@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
@@ -80,11 +79,7 @@ final class EntryLabelScopeTest extends ApiTestCase
     {
         [$headers, , $entryB] = $this->seedThreeEntries('label-scope-shared-feed@example.com');
         $stranger = $this->factory()->create('label-scope-shared-stranger@example.com');
-        $strangerLabel = $this->labelNamed($stranger, 'Theirs');
-        $this->entityManager()->persist(
-            new EntryLabel($strangerLabel, $entryB, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
-        );
-        $this->entityManager()->flush();
+        $this->attachLabel($this->labelNamed($stranger, 'Theirs'), $entryB);
 
         self::assertSame(['b'], $this->listTitles($headers, 'view=kept&label=unlabeled'));
     }
@@ -97,11 +92,8 @@ final class EntryLabelScopeTest extends ApiTestCase
         foreach (['p1' => '03', 'p2' => '02', 'p3' => '01'] as $title => $day) {
             $entry = $this->entry($feed, $title, $day);
             $this->state($user, $entry, favorite: true, kept: false);
-            $this->entityManager()->persist(
-                new EntryLabel($work, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')),
-            );
+            $this->attachLabel($work, $entry);
         }
-        $this->entityManager()->flush();
 
         $firstPageQuery = 'view=favorites&limit=2&label=' . $work->requireId();
         $this->client->request('GET', '/api/entries?' . $firstPageQuery, server: $headers);
@@ -129,9 +121,8 @@ final class EntryLabelScopeTest extends ApiTestCase
         $this->state($user, $entryA, favorite: true, kept: true);
         $this->state($user, $entryB, favorite: false, kept: true);
         $this->state($user, $entryC, favorite: true, kept: false);
-        $this->entityManager()->persist(new EntryLabel($work, $entryA, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager()->persist(new EntryLabel($work, $entryC, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager()->flush();
+        $this->attachLabel($work, $entryA);
+        $this->attachLabel($work, $entryC);
 
         return [$headers, $work, $entryB];
     }

@@ -177,7 +177,7 @@ final class EntryPrunerTest extends DbTestCase
         return $entry;
     }
 
-    private function attachLabel(Entry $entry, string $name): EntryLabel
+    private function labelEntry(Entry $entry, string $name): EntryLabel
     {
         $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'labeller@example.com']);
         if (null === $user) {
@@ -185,11 +185,8 @@ final class EntryPrunerTest extends DbTestCase
             $this->entityManager->persist($user);
             $this->entityManager->flush();
         }
-        $entryLabel = new EntryLabel($this->labelNamed($user, $name), $entry, $this->clock->now());
-        $this->entityManager->persist($entryLabel);
-        $this->entityManager->flush();
 
-        return $entryLabel;
+        return $this->attachLabel($this->labelNamed($user, $name), $entry);
     }
 
     private function findByGuid(Feed $feed, string $guid): ?Entry
@@ -484,7 +481,7 @@ final class EntryPrunerTest extends DbTestCase
     {
         $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
         $this->seedEntry($feed, 'old-plain', $this->daysAgo(120));
-        $this->attachLabel($this->seedEntry($feed, 'old-labelled', $this->daysAgo(120)), 'Work');
+        $this->labelEntry($this->seedEntry($feed, 'old-labelled', $this->daysAgo(120)), 'Work');
 
         self::assertSame(1, $this->pruner->prune());
 
@@ -496,8 +493,8 @@ final class EntryPrunerTest extends DbTestCase
     {
         $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
         $labelled = $this->seedEntry($feed, 'old-labelled', $this->daysAgo(120));
-        $work = $this->attachLabel($labelled, 'Work');
-        $later = $this->attachLabel($labelled, 'Later');
+        $work = $this->labelEntry($labelled, 'Work');
+        $later = $this->labelEntry($labelled, 'Later');
 
         $this->entityManager->remove($work);
         $this->entityManager->flush();
@@ -515,7 +512,7 @@ final class EntryPrunerTest extends DbTestCase
         $saved->setSourceFormat(SourceFormat::SAVED);
         $this->entityManager->persist($saved);
         $this->entityManager->flush();
-        $label = $this->attachLabel($this->seedEntry($saved, 'labelled', $this->clock->now()), 'Work');
+        $label = $this->labelEntry($this->seedEntry($saved, 'labelled', $this->clock->now()), 'Work');
         self::assertSame(0, $this->pruner->prune());
 
         $this->entityManager->remove($label);

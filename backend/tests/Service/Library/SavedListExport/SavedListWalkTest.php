@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\SavedListExport;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\EntryText;
 use App\Entity\Feed;
@@ -77,7 +76,7 @@ final class SavedListWalkTest extends KernelTestCase
         $work = $this->labelNamed($user, 'Work');
         $labelled = $this->entry($user, $feed, 'labelled', '02', kept: true);
         $this->entry($user, $feed, 'plain', '01', kept: true);
-        $this->label($work, $labelled);
+        $this->attachLabel($work, $labelled);
         $scope = new SavedListScopeModel(
             EntryView::Kept,
             LabelScope::forLabel($work->requireId()),
@@ -96,7 +95,7 @@ final class SavedListWalkTest extends KernelTestCase
         $work = $this->labelNamed($user, 'Work');
         $labelled = $this->entry($user, $feed, 'labelled', '02', kept: true);
         $this->entry($user, $feed, 'plain', '01', kept: true);
-        $this->label($work, $labelled);
+        $this->attachLabel($work, $labelled);
         $scope = new SavedListScopeModel(
             EntryView::Kept,
             LabelScope::unlabeled(),
@@ -171,8 +170,8 @@ final class SavedListWalkTest extends KernelTestCase
         $full->recordText(new EntryText('summary', '<p>body</p>'));
         $summaryOnly = $this->entry($user, $feed, 'summary-only', '01', kept: true);
         $summaryOnly->recordText(new EntryText('summary'));
-        $this->label($this->labelNamed($user, 'Beta'), $full);
-        $this->label($this->labelNamed($user, 'Alpha'), $full);
+        $this->attachLabel($this->labelNamed($user, 'Beta'), $full);
+        $this->attachLabel($this->labelNamed($user, 'Alpha'), $full);
         $this->entityManager->flush();
 
         $models = $this->entries($user, $this->keptScope());
@@ -243,11 +242,5 @@ final class SavedListWalkTest extends KernelTestCase
         $this->entityManager->persist($state);
 
         return $entry;
-    }
-
-    private function label(Label $label, Entry $entry): void
-    {
-        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager->flush();
     }
 }

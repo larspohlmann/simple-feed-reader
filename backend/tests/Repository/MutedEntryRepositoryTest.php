@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\Feed;
-use App\Entity\Label;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\User;
@@ -19,11 +17,13 @@ use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 
 final class MutedEntryRepositoryTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
 
     private const string AT = '2026-11-29 13:00:00';
 
@@ -307,7 +307,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
 
     public function testAMutedEntryCarryingTheLabelIsFound(): void
     {
-        $label = $this->labelNamed('reading');
+        $label = $this->labelNamed($this->user, 'reading');
         $muted = $this->entryNamed('muted');
         $this->attachLabel($label, $this->entryNamed('plain'));
         $this->attachLabel($label, $muted);
@@ -319,7 +319,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
 
     public function testALabelOnUnmutedEntriesFindsNothing(): void
     {
-        $label = $this->labelNamed('reading');
+        $label = $this->labelNamed($this->user, 'reading');
         $this->attachLabel($label, $this->entryNamed('plain'));
         $this->muteEntry(
             $this->user,
@@ -328,21 +328,6 @@ final class MutedEntryRepositoryTest extends DbTestCase
         );
 
         self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
-    }
-
-    private function labelNamed(string $name): Label
-    {
-        $label = new Label($this->user, $name);
-        $this->entityManager->persist($label);
-        $this->entityManager->flush();
-
-        return $label;
-    }
-
-    private function attachLabel(Label $label, Entry $entry): void
-    {
-        $this->entityManager->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager->flush();
     }
 
     private function row(Entry $entry, MutedTerm $term): MutedEntryRowModel

@@ -6,7 +6,6 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
-use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -331,8 +330,7 @@ final class SocialFeedRepositoryTest extends DbTestCase
         $markedAt = new \DateTimeImmutable(self::FETCHED_AT);
         $this->entityManager->persist(new EntryShare($this->user, $shared, $markedAt));
         $labelled = $this->post($search->getFeed(), 'labelled', null, null);
-        $this->entityManager->persist(new EntryLabel($this->labelNamed($this->user, 'Work'), $labelled, $markedAt));
-        $this->entityManager->flush();
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
 
         self::assertSame([], SocialFeeds::repository($this->entityManager)->unprotectedPostsAfter($search, 0));
     }

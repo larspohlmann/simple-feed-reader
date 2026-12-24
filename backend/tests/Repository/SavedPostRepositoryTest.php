@@ -9,7 +9,6 @@ use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\EntryCategory;
 use App\Entity\EntryGuid;
-use App\Entity\EntryLabel;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -434,10 +433,10 @@ final class SavedPostRepositoryTest extends DbTestCase
         /** @var UserPasswordHasherInterface $hasher */
         $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
         $other = (new UserFactory($this->entityManager, $hasher))->create('saved-posts-labeller@example.test');
-        $this->attachLabel($this->user, 'Work', $mine);
-        $this->attachLabel($this->user, 'Later', $mine);
-        $this->attachLabel($this->user, 'Work', $elsewhere);
-        $this->attachLabel($other, 'Work', $theirs);
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $mine);
+        $this->attachLabel($this->labelNamed($this->user, 'Later'), $mine);
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $elsewhere);
+        $this->attachLabel($this->labelNamed($other, 'Work'), $theirs);
 
         $flagged = $this->repository()->findFlagged($this->user->requireId(), $feed->requireId());
 
@@ -544,13 +543,6 @@ final class SavedPostRepositoryTest extends DbTestCase
             static fn (LinkCardContent $card): string => $card->url,
             $cards->contentsByEntryIds([$entryId])[$entryId] ?? [],
         );
-    }
-
-    private function attachLabel(User $user, string $name, Entry $entry): void
-    {
-        $labeledAt = new \DateTimeImmutable(self::AT);
-        $this->entityManager->persist(new EntryLabel($this->labelNamed($user, $name), $entry, $labeledAt));
-        $this->entityManager->flush();
     }
 
     private function state(Entry $entry): EntryState

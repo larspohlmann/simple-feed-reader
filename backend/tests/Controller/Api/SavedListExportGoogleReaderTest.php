@@ -6,7 +6,6 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\EntryText;
 use App\Entity\Feed;
@@ -300,8 +299,7 @@ final class SavedListExportGoogleReaderTest extends ApiTestCase
     private function label(User $user, Entry $entry, string $name): Label
     {
         $label = $this->labelNamed($user, $name);
-        $this->entityManager()->persist(new EntryLabel($label, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
-        $this->entityManager()->flush();
+        $this->attachLabel($label, $entry);
 
         return $label;
     }
