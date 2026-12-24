@@ -34,6 +34,6 @@ interface RuleActionHandlerInterface
     /** @param list<int> $feedIds */
     public function forgetFeeds(int $userId, array $feedIds): void;
 
-    /** @return array<int, int> by rule id, without a rule that has no result */
+    /** @return array<int, int> by rule id; a rule without a result may be missing */
     public function countByRule(int $userId): array;
 }

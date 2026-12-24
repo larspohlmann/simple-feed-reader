@@ -14,12 +14,8 @@ use App\Entity\Rule;
  */
 final class RuleJson
 {
-    /**
-     * @param array<int, int> $matchCounts by rule id, without a rule that has no result
-     *
-     * @return RuleRow
-     */
-    public static function one(Rule $rule, array $matchCounts): array
+    /** @return RuleRow */
+    public static function one(Rule $rule, int $matchCount): array
     {
         return [
             'id' => $rule->requireId(),
@@ -28,21 +24,24 @@ final class RuleJson
             'allFeeds' => $rule->isForAllFeeds(),
             'subscriptionIds' => self::collectSubscriptionIds($rule),
             'action' => self::buildAction($rule),
-            'matchCount' => $matchCounts[$rule->requireId()] ?? 0,
+            'matchCount' => $matchCount,
             'matching' => $rule->isBackfilling(),
         ];
     }
 
     /**
      * @param list<Rule> $rules
-     * @param array<int, int> $matchCounts by rule id, without a rule that has no result
+     * @param array<int, int> $matchCounts by rule id; a rule without a result may be missing
      *
      * @return array{rules: list<RuleRow>}
      */
     public static function list(array $rules, array $matchCounts): array
     {
         return [
-            'rules' => array_map(static fn (Rule $rule): array => self::one($rule, $matchCounts), $rules),
+            'rules' => array_map(
+                static fn (Rule $rule): array => self::one($rule, $matchCounts[$rule->requireId()] ?? 0),
+                $rules,
+            ),
         ];
     }
 

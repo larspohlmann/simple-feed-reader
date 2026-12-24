@@ -69,7 +69,14 @@ final readonly class RuleActions
         }
     }
 
-    /** @return array<int, int> by rule id, without a rule that has no result */
+    public function countForRule(Rule $rule): int
+    {
+        $counts = $this->handlers->get($rule->getAction()->value)->countByRule($rule->getUser()->requireId());
+
+        return $counts[$rule->requireId()] ?? 0;
+    }
+
+    /** @return array<int, int> by rule id; a rule without a result may be missing */
     public function countByRule(int $userId): array
     {
         $counts = [];

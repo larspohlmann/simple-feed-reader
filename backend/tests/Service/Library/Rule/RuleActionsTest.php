@@ -87,6 +87,14 @@ final class RuleActionsTest extends KernelTestCase
         self::assertSame([['countByRule', 8]], $this->labelling->calls);
     }
 
+    public function testTheCountOfOneRuleAsksOnlyItsOwnHandler(): void
+    {
+        self::assertSame(4, $this->actions->countForRule(self::buildMuteRule(1)));
+        self::assertSame(0, $this->actions->countForRule(self::buildMuteRule(2)));
+
+        self::assertSame([], $this->labelling->calls);
+    }
+
     public function testNoMatchReachesNoHandler(): void
     {
         self::assertSame(0, $this->actions->apply([]));
@@ -157,7 +165,7 @@ final class RuleActionsTest extends KernelTestCase
         $createdAt = new \DateTimeImmutable('2026-11-29 12:00:00');
 
         return self::withId(new Rule(
-            new User('muter@example.com', $createdAt),
+            self::withId(new User('muter@example.com', $createdAt), 1),
             RuleAction::Mute,
             RuleConditionKind::Words,
             'tablet',

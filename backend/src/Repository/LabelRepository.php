@@ -134,7 +134,7 @@ final class LabelRepository extends ServiceEntityRepository
      * The articles each rule labelled, in one copy at least. The folder's count is an upper bound, not a correction: a
      * chain of copies the rule labelled only at both ends counts twice in a larger folder. That case is accepted.
      *
-     * @return array<int, int> by rule id, without a rule that has no article
+     * @return array<int, int> by rule id; a rule without an article may be missing
      */
     public function countByRuleForUser(int $userId): array
     {
@@ -159,7 +159,7 @@ final class LabelRepository extends ServiceEntityRepository
             }
         }
 
-        return array_filter($counts);
+        return $counts;
     }
 
     /**

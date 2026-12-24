@@ -33,7 +33,7 @@ final class RuleJsonTest extends TestCase
                 'matchCount' => 7,
                 'matching' => true,
             ],
-            RuleJson::one($rule, [11 => 7]),
+            RuleJson::one($rule, 7),
         );
     }
 
@@ -44,7 +44,7 @@ final class RuleJsonTest extends TestCase
         $rule->startBackfillUpTo(5);
         $rule->advanceMatchedUpTo(5);
 
-        $shaped = RuleJson::one($rule, []);
+        $shaped = RuleJson::one($rule, 0);
 
         self::assertSame('account', $shaped['kind']);
         self::assertFalse($shaped['matching']);
@@ -102,7 +102,7 @@ final class RuleJsonTest extends TestCase
         );
         $this->giveId($rule, 14);
 
-        self::assertSame(['type' => 'label', 'labelId' => 2], RuleJson::one($rule, [])['action']);
+        self::assertSame(['type' => 'label', 'labelId' => 2], RuleJson::one($rule, 0)['action']);
     }
 
     public function testARestrictedRuleNamesItsSubscriptionsLowestIdFirst(): void
@@ -112,7 +112,7 @@ final class RuleJsonTest extends TestCase
         $rule->restrictToSubscriptions([$this->subscription(8)]);
         $rule->restrictToSubscriptions([$this->subscription(2), ...$rule->getSubscriptions()]);
 
-        $shaped = RuleJson::one($rule, []);
+        $shaped = RuleJson::one($rule, 0);
 
         self::assertFalse($shaped['allFeeds']);
         self::assertSame([2, 8], $shaped['subscriptionIds']);

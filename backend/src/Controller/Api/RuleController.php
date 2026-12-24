@@ -49,7 +49,7 @@ final readonly class RuleController
         $this->backfill->matchChosenFeedsNow($rule);
 
         return new JsonResponse(
-            ['rule' => RuleJson::one($rule, $this->actions->countByRule($user->requireId()))],
+            ['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))],
             Response::HTTP_CREATED,
         );
     }
@@ -61,12 +61,11 @@ final readonly class RuleController
         #[CurrentUser] User $user,
         #[MapRequestPayload] RuleRequest $request,
     ): JsonResponse {
-        $userId = $user->requireId();
-        $rule = $this->rules->requireOneForUser($userId, $id);
+        $rule = $this->rules->requireOneForUser($user->requireId(), $id);
         $this->editor->change($rule, $request->toDefinition(), $request->toFeeds());
         $this->backfill->matchChosenFeedsNow($rule);
 
-        return new JsonResponse(['rule' => RuleJson::one($rule, $this->actions->countByRule($userId))]);
+        return new JsonResponse(['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))]);
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
