@@ -47,13 +47,13 @@ final class Version20261225160000Test extends TestCase
         $this->migrate('up');
     }
 
-    public function testDownLeavesARunStillRecordedUnderTheOldName(): void
+    public function testDownDropsTheRunTheOldReleaseCannotRead(): void
     {
         $this->insertRun('rules', 'scheduler');
 
-        $this->expectException(SkipMigration::class);
-
         $this->migrate('down');
+
+        self::assertSame(['muted_terms' => 'tick', 'refresh' => 'scheduler'], $this->findDrivers());
     }
 
     /** @param 'up'|'down' $direction */

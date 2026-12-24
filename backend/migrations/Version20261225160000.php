@@ -7,7 +7,10 @@ namespace DoctrineMigrations;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-/** A run already recorded under the new name stays, and the old row is left: nothing reads it any more. */
+/**
+ * A run already recorded under the new name stays, and the old row is left: nothing reads it any more. On the way back
+ * the new row goes, as the old release fails on a task it does not know.
+ */
 final class Version20261225160000 extends AbstractMigration
 {
     private const string OLD_TASK = 'muted_terms';
@@ -26,6 +29,11 @@ final class Version20261225160000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
+        if ($this->hasRun(self::OLD_TASK)) {
+            $this->addSql('DELETE FROM planned_task_run WHERE task = ?', [self::NEW_TASK]);
+
+            return;
+        }
         $this->rename(self::NEW_TASK, self::OLD_TASK);
     }
 
