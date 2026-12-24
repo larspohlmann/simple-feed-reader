@@ -231,7 +231,13 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
             }
             $normalized = self::parseNormalizedTerm($rule->condition);
             if (null !== $normalized) {
-                $rules[$rule->condition->kind->value . ' ' . $normalized . "\n" . $rule->labelName] ??= $rule;
+                $key = implode("\n", [
+                    $rule->action->value,
+                    $rule->condition->kind->value,
+                    $normalized,
+                    $rule->labelName,
+                ]);
+                $rules[$key] ??= $rule;
             }
         }
 

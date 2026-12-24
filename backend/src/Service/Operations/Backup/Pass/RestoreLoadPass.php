@@ -177,7 +177,8 @@ final class RestoreLoadPass
         foreach ($this->heldRules as $line) {
             $rule = $this->buildRule($line);
             $key = implode(' ', [
-                $rule->getLabel()?->requireId() ?? 0,
+                $rule->getAction()->value,
+                $rule->getActionTargetId(),
                 $rule->getKind()->value,
                 $rule->getNormalizedTerm(),
             ]);
