@@ -35,8 +35,8 @@ final readonly class EntryScopePredicates
             $this->joinNetworkFeeds($qb, $aliases);
             NetworkScopeDql::restrict($qb, $aliases->networkFeed, $query->networkScope);
         }
-        if ($query->labelScope !== null) {
-            $this->inLabelScope($qb, $aliases, $query->labelScope);
+        if ($query->labelScope !== null || $query->view === EntryView::Labeled) {
+            $this->inLabels($qb, $aliases, $query->labelScope);
         }
         if ($query->unreadOnly) {
             $this->unread($qb, $aliases);
@@ -102,15 +102,18 @@ final readonly class EntryScopePredicates
         $this->applyNotMuted($qb, $aliases);
     }
 
-    /** Only the caller's labels count, through the `:user` every list-row query binds. */
-    private function inLabelScope(QueryBuilder $qb, EntryAliases $aliases, LabelScope $scope): void
+    /** Only the caller's labels count, through the `:user` every list-row query binds; no scope takes any of them. */
+    private function inLabels(QueryBuilder $qb, EntryAliases $aliases, ?LabelScope $scope): void
     {
-        if ($scope->labelId === null) {
+        if ($scope !== null && $scope->labelId === null) {
             $qb->andWhere('NOT ' . EntryLabelDql::exists($aliases));
 
             return;
         }
-        $qb->andWhere(EntryLabelDql::buildScopedCondition($aliases))->setParameter('labelScopeId', $scope->labelId);
+        $qb->andWhere(EntryLabelDql::buildLabeledCondition($aliases, $scope));
+        if ($scope !== null) {
+            $qb->setParameter('labelScopeId', $scope->labelId);
+        }
     }
 
     public function applySearch(QueryBuilder $qb, EntryAliases $aliases, EntrySearchQuery $query): void
@@ -147,9 +150,6 @@ final readonly class EntryScopePredicates
                 break;
             case EntryView::Kept:
                 $qb->andWhere($aliases->state . '.keptAt IS NOT NULL');
-                break;
-            case EntryView::Labeled:
-                $qb->andWhere(EntryLabelDql::exists($aliases));
                 break;
             case EntryView::Shared:
                 $qb->andWhere($aliases->share . '.sharedAt IS NOT NULL');

@@ -8,8 +8,12 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\User;
+use App\Enum\EntryView;
 use App\Enum\RuleConditionKind;
+use App\Repository\EntryListRepository;
+use App\Repository\EntryQuery;
 use App\Repository\LabelRepository;
+use App\Repository\LabelScope;
 use App\Service\Library\Label\Model\LabelTalliesModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
@@ -121,14 +125,68 @@ final class LabelRepositoryTest extends DbTestCase
     /** Unhinted, MySQL reads one page of the wide table for every labelled post. */
     public function testBothCountsPointMySqlToTheFoldKeysIndex(): void
     {
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $recorder = $this->startRecording();
 
         $this->countTallies();
         $this->labels()->countByRuleForUser($this->user->requireId());
 
         self::assertCount(2, $recorder->queriesMatching(' idx_entry_fold_keys) */ '));
+    }
+
+    /** With a rule table MySQL can join in, some plans count a post once for each rule of its label. */
+    public function testTheRuleCountLeavesMySqlNoRuleToJoinIn(): void
+    {
+        $recorder = $this->startRecording();
+
+        $this->labels()->countByRuleForUser($this->user->requireId());
+
+        self::assertCount(1, $recorder->queriesMatching(' FROM rule '));
+        self::assertDoesNotMatchRegularExpression(
+            '/(?:IN|EXISTS) \(SELECT [^()]+ FROM rule /',
+            $recorder->queriesMatching(' FROM rule ')[0],
+        );
+    }
+
+    /**
+     * With two label subqueries MySQL can join in, some plans list a post once for each of its labels. The hand-label
+     * exemption of a muted post stands behind an OR, where MySQL joins nothing in.
+     *
+     * @param \Closure(EntryListRepository, EntryQuery): mixed $read
+     */
+    #[DataProvider('provideReadsUnderLabels')]
+    public function testAListUnderLabelsLeavesMySqlOneLabelSubqueryToJoinIn(\Closure $read): void
+    {
+        $this->attachLabel($this->work, $this->persistEntry($this->feed, 'Labelled'));
+        $entries = self::getContainer()->get(EntryListRepository::class);
+        self::assertInstanceOf(EntryListRepository::class, $entries);
+        $everyLabel = new EntryQuery($this->user->requireId(), EntryView::Labeled);
+
+        foreach ([$everyLabel, $everyLabel->withLabelScope(LabelScope::forLabel($this->work->requireId()))] as $list) {
+            $recorder = $this->startRecording();
+            $read($entries, $list);
+
+            $joinable = '/(?:(?<!OR )EXISTS|IN) \(SELECT [^()]+ FROM entry_label /';
+            self::assertSame(1, preg_match_all($joinable, $recorder->queriesMatching(' FROM entry_label ')[0]));
+        }
+    }
+
+    /** @return iterable<string, array{\Closure(EntryListRepository, EntryQuery): mixed}> */
+    public static function provideReadsUnderLabels(): iterable
+    {
+        yield 'list' => [
+            static fn (EntryListRepository $entries, EntryQuery $list): array => $entries->listForUser($list),
+        ];
+        yield 'unread list' => [
+            static fn (EntryListRepository $entries, EntryQuery $list): array => $entries->listForUser(
+                $list->withUnreadOnly(),
+            ),
+        ];
+        yield 'marking' => [
+            static fn (EntryListRepository $entries, EntryQuery $list): array => $entries->findUnreadIdsUpTo(
+                $list,
+                new \DateTimeImmutable('2026-12-24 12:00:00'),
+            ),
+        ];
     }
 
     /** @param array<string, int> $articleCounts by label name, in the labels' order */
@@ -146,6 +204,15 @@ final class LabelRepositoryTest extends DbTestCase
     private function countTallies(): LabelTalliesModel
     {
         return $this->labels()->countTalliesForUser($this->user->requireId());
+    }
+
+    private function startRecording(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        return $recorder;
     }
 
     private function labels(): LabelRepository

@@ -18,6 +18,7 @@ use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -77,17 +78,20 @@ final class LabeledEntriesControllerTest extends ApiTestCase
         );
     }
 
-    public function testAPostReadBetweenTwoPagesNeitherSkipsNorRepeatsAnother(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAPostReadBetweenTwoPagesNeitherSkipsNorRepeatsAnother(bool $isOneLabel): void
     {
         $posts = [];
         foreach (range(1, 6) as $hour) {
             $post = $this->persistEntry($this->feed, 'post ' . $hour);
             $labeledAt = new \DateTimeImmutable(\sprintf('2026-12-24T%02d:00:00Z', 10 - $hour));
             $this->attachLabel($this->work, $post, $labeledAt);
+            $this->attachLabel($this->later, $post, $labeledAt->modify('-1 day'));
             $posts[] = $post->requireId();
         }
         $this->patchState(array_shift($posts), ['isHidden' => true]);
-        $list = 'view=labeled&unread=1&limit=2&label=' . $this->work->requireId();
+        $list = 'view=labeled&unread=1&limit=2' . ($isOneLabel ? '&label=' . $this->work->requireId() : '');
         $firstPage = $this->fetch($list);
         self::assertIsString($firstPage['nextCursor']);
         $this->patchState($posts[1], ['isHidden' => true]);

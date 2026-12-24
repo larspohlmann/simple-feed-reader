@@ -6,45 +6,46 @@ namespace App\Repository;
 
 use App\Entity\EntryLabel;
 
-/** What the lists ask of the reader's own labels; the caller binds :user, and :labelScopeId for one label. */
+/**
+ * What the lists ask of the reader's own labels; the caller binds :user, and :labelScopeId for one label.
+ * A query takes one label subquery MySQL can join in, buildCandidateCondition(); the rest are counts, not EXISTS: with
+ * two, some MySQL plans list a post once per label.
+ */
 final class EntryLabelDql
 {
     private function __construct()
     {
     }
 
+    /** Any label of the reader without a scope, else the one of the scope. */
+    public static function buildLabeledCondition(EntryAliases $aliases, ?LabelScope $scope): string
+    {
+        return $aliases->isPrimary()
+            ? self::buildCandidateCondition($aliases, $scope)
+            : self::buildCountedCondition($aliases, $scope);
+    }
+
     public static function exists(EntryAliases $aliases): string
     {
-        return self::buildLabeledCondition($aliases->entry);
-    }
-
-    /** $aliasPrefix keeps the subquery aliases apart from another use of this condition on the same entry alias. */
-    public static function buildLabeledCondition(string $entryAlias, string $aliasPrefix = ''): string
-    {
-        return \sprintf('EXISTS (%s)', self::buildLabelRowQuery($entryAlias, $aliasPrefix));
-    }
-
-    /** Leaves out the labels a rule set; $aliasPrefix as in buildLabeledCondition(). */
-    public static function buildHandLabeledCondition(string $entryAlias, string $aliasPrefix = ''): string
-    {
-        return \sprintf(
-            'EXISTS (%s AND %s.rule IS NULL)',
-            self::buildLabelRowQuery($entryAlias, $aliasPrefix),
-            self::buildLabelRowAlias($entryAlias, $aliasPrefix),
-        );
+        return self::buildCountedCondition($aliases, null);
     }
 
     /**
-     * The same rule for the page's own entries: uncorrelated, so the database can start from the reader's labels. The
-     * copy collapse needs exists(): with this one SQLite seeks every label for every row (1.5 s instead of 40 ms).
+     * Leaves out the labels a rule set. $aliasPrefix keeps the subquery aliases apart from another use of this
+     * condition on the same entry alias.
      */
-    public static function buildLabeledByReaderCondition(EntryAliases $aliases): string
+    public static function buildHandLabeledCondition(string $entryAlias, string $aliasPrefix = ''): string
     {
+        $entryLabel = EntryAliases::buildPrefixed($aliasPrefix, 'handEntryLabel') . ucfirst($entryAlias);
+        $label = EntryAliases::buildPrefixed($aliasPrefix, 'handLabel') . ucfirst($entryAlias);
+
         return \sprintf(
-            '%1$s.id IN (SELECT IDENTITY(labeled.entry) FROM %2$s labeled'
-            . ' JOIN labeled.label labeledWith WHERE labeledWith.user = :user)',
-            $aliases->entry,
+            'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s'
+            . ' WHERE %2$s.entry = %4$s AND %3$s.user = :user AND %2$s.rule IS NULL)',
             EntryLabel::class,
+            $entryLabel,
+            $label,
+            $entryAlias,
         );
     }
 
@@ -60,18 +61,6 @@ final class EntryLabelDql
             $entryLabel,
             EntryLabel::class,
             $label,
-            $aliases->entry,
-        );
-    }
-
-    public static function buildScopedCondition(EntryAliases $aliases): string
-    {
-        return \sprintf(
-            'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WITH %3$s.user = :user'
-            . ' WHERE %2$s.entry = %4$s AND %3$s.id = :labelScopeId)',
-            EntryLabel::class,
-            'entryLabel' . ucfirst($aliases->entry),
-            'label' . ucfirst($aliases->entry),
             $aliases->entry,
         );
     }
@@ -99,7 +88,7 @@ final class EntryLabelDql
 
     /**
      * Of the EntryLabel rows a reader has on one entry, true for one: a sum over them counts the entry once.
-     * $aliasPrefix as in buildLabeledCondition().
+     * $aliasPrefix as in buildHandLabeledCondition().
      */
     public static function buildFirstRowCondition(string $rowAlias, string $aliasPrefix = ''): string
     {
@@ -126,19 +115,34 @@ final class EntryLabelDql
         );
     }
 
-    private static function buildLabelRowQuery(string $entryAlias, string $aliasPrefix): string
+    /**
+     * Uncorrelated, so the database can start from the labels. Not for a copy: there SQLite seeks every label for
+     * every row (1.5 s instead of 40 ms).
+     */
+    private static function buildCandidateCondition(EntryAliases $aliases, ?LabelScope $scope): string
     {
         return \sprintf(
-            'SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WHERE %2$s.entry = %4$s AND %3$s.user = :user',
+            '%1$s.id IN (SELECT IDENTITY(candidateLabel.entry) FROM %2$s candidateLabel'
+            . ' JOIN candidateLabel.label ownLabel WHERE ownLabel.user = :user%3$s)',
+            $aliases->entry,
             EntryLabel::class,
-            self::buildLabelRowAlias($entryAlias, $aliasPrefix),
-            EntryAliases::buildPrefixed($aliasPrefix, 'readerLabel') . ucfirst($entryAlias),
-            $entryAlias,
+            $scope === null ? '' : ' AND ownLabel.id = :labelScopeId',
         );
     }
 
-    private static function buildLabelRowAlias(string $entryAlias, string $aliasPrefix): string
+    private static function buildCountedCondition(EntryAliases $aliases, ?LabelScope $scope): string
     {
-        return EntryAliases::buildPrefixed($aliasPrefix, 'readerEntryLabel') . ucfirst($entryAlias);
+        $entryLabel = 'entryLabel' . ucfirst($aliases->entry);
+        $label = 'label' . ucfirst($aliases->entry);
+
+        return \sprintf(
+            '((SELECT COUNT(%1$s.label) FROM %2$s %1$s JOIN %1$s.label %3$s'
+            . ' WHERE %1$s.entry = %4$s AND %3$s.user = :user%5$s) > 0)',
+            $entryLabel,
+            EntryLabel::class,
+            $label,
+            $aliases->entry,
+            $scope === null ? '' : \sprintf(' AND %s.id = :labelScopeId', $label),
+        );
     }
 }
