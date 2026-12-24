@@ -192,13 +192,15 @@ export class SidebarCollectionComponent {
 
   protected confirmDelete(label: LabelTally): void {
     this.rows.closeMenu();
+    const count = label.articleCount;
+    const questionKey =
+      count === 0
+        ? 'reader.labels.deleteConfirmUnused'
+        : pluralKey('reader.labels.deleteConfirm', count);
     this.confirm
       .ask({
         title: this.transloco.translate('reader.labels.deleteTitle'),
-        message: this.transloco.translate(
-          pluralKey('reader.labels.deleteConfirm', label.articleCount),
-          { name: label.name, count: label.articleCount },
-        ),
+        message: this.transloco.translate(questionKey, { name: label.name, count }),
         confirmLabel: this.transloco.translate('reader.labels.delete'),
         danger: true,
       })

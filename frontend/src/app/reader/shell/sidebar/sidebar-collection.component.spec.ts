@@ -501,7 +501,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: "Delete “Home”? It's on 12 articles.",
+          message:
+            "Delete “Home”? It's on 12 articles. Old-entry cleanup may then delete them, " +
+            'unless they are favorites, kept or shared, or have another label.',
           danger: true,
         }),
       );
@@ -518,7 +520,11 @@ describe('SidebarCollectionComponent (#2581)', () => {
       menuItem(fixture, 'Delete').click();
 
       expect(ask).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Delete “Home”? It's on 1 article." }),
+        expect.objectContaining({
+          message:
+            "Delete “Home”? It's on 1 article. Old-entry cleanup may then delete the article, " +
+            'unless it is a favorite, kept or shared, or has another label.',
+        }),
       );
     });
 
@@ -719,7 +725,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
       root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
 
       expect(ask).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Delete “Home”? It's on 3 articles." }),
+        expect.objectContaining({
+          message: expect.stringContaining("Delete “Home”? It's on 3 articles."),
+        }),
       );
       expect(remove).toHaveBeenCalledWith(1);
     });
@@ -846,6 +854,19 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(openDialog).toHaveBeenCalledWith(
         EditLabelDialogComponent,
         expect.objectContaining({ data: { label: unused } }),
+      );
+    });
+
+    it('confirms the delete of a label no article carries without a warning', () => {
+      ask.mockReturnValue(of(false));
+      const fixture = mount('labeled');
+      toggle(fixture);
+      openMenuKey(fixture, 'label-labeled-2');
+
+      menuItem(fixture, 'Delete').click();
+
+      expect(ask).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Delete “Unused”? It's on no article." }),
       );
     });
 
