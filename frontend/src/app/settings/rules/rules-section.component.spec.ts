@@ -364,12 +364,6 @@ describe('RulesSectionComponent', () => {
   describe('sorting', () => {
     const counts = (): string[] =>
       rows().map((row) => /\d+ hidden/.exec(row.textContent ?? '')?.[0] ?? '');
-    const partOf = (testId: string, selector: string): string =>
-      Array.from(chip(testId).querySelectorAll(selector))
-        .map((part) => part.textContent!.trim())
-        .join(' ');
-    const shownDirection = (testId: string): string => partOf(testId, '[aria-hidden]');
-    const spokenDirection = (testId: string): string => partOf(testId, '.sr-only');
 
     it('opens sorted by name, A to Z', () => {
       mount([
@@ -381,8 +375,8 @@ describe('RulesSectionComponent', () => {
       expect(terms()).toEqual(['Ai', 'bitcoin', 'crypto']);
       expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('true');
       expect(chip('rules-sort-matches').getAttribute('aria-pressed')).toBe('false');
-      expect(shownDirection('rules-sort-name')).toBe('A–Z');
-      expect(spokenDirection('rules-sort-name')).toBe(', A to Z');
+      expect(textOf(chip('rules-sort-name'))).toBe('Name A–Z');
+      expect(spokenText(chip('rules-sort-name'))).toBe('Name, A to Z');
       expect(chip('rules-sort-matches').textContent?.trim()).toBe('Matches');
     });
 
@@ -405,8 +399,8 @@ describe('RulesSectionComponent', () => {
 
       expect(terms()).toEqual(['b', 'a']);
       expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('true');
-      expect(shownDirection('rules-sort-name')).toBe('Z–A');
-      expect(spokenDirection('rules-sort-name')).toBe(', Z to A');
+      expect(textOf(chip('rules-sort-name'))).toBe('Name Z–A');
+      expect(spokenText(chip('rules-sort-name'))).toBe('Name, Z to A');
     });
 
     it('reverses the matches on a second tap, and says so', () => {
@@ -415,13 +409,13 @@ describe('RulesSectionComponent', () => {
         aRule({ id: 2, term: 'b', matchCount: 3 }),
       ]);
       pick('rules-sort-matches');
-      expect(shownDirection('rules-sort-matches')).toBe('↓');
-      expect(spokenDirection('rules-sort-matches')).toBe(', most first');
+      expect(textOf(chip('rules-sort-matches'))).toBe('Matches ↓');
+      expect(spokenText(chip('rules-sort-matches'))).toBe('Matches, most first');
       pick('rules-sort-matches');
 
       expect(terms()).toEqual(['b', 'a']);
-      expect(shownDirection('rules-sort-matches')).toBe('↑');
-      expect(spokenDirection('rules-sort-matches')).toBe(', fewest first');
+      expect(textOf(chip('rules-sort-matches'))).toBe('Matches ↑');
+      expect(spokenText(chip('rules-sort-matches'))).toBe('Matches, fewest first');
     });
 
     it('keeps the sort when the filter changes', () => {
