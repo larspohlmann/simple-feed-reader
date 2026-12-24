@@ -10,7 +10,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
  * that text's id as `describedBy`. An option with an entry in `counts` shows
  * that number after its label. With `links` the options are links that merge
  * their query params into the URL, which then owns the selection: no `pick`.
- * The `tabs` variant draws underline tabs across the host instead of segments.
  */
 @Component({
   selector: 'app-segmented-choice',
@@ -18,7 +17,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
   templateUrl: './segmented-choice.component.html',
   styleUrl: './segmented-choice.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.tabs]': "variant() === 'tabs'" },
 })
 export class SegmentedChoiceComponent<T extends string> {
   readonly options = input.required<readonly T[]>();
@@ -30,7 +28,6 @@ export class SegmentedChoiceComponent<T extends string> {
   readonly counts = input<Partial<Record<T, number>>>({});
   readonly links = input<Readonly<Record<T, Params>> | null>(null);
   readonly compact = input(false);
-  readonly variant = input<'segments' | 'tabs'>('segments');
   readonly pick = output<T>();
 
   protected countOf(option: T): number | undefined {

@@ -311,7 +311,11 @@
       "edit": "Modifier",
       "editRule": "Modifier la règle « {{term}} »",
       "editTitle": "Modifier la règle",
-      "empty": "Aucune règle pour l'instant.",
+      "empty": {
+        "all": "Aucune règle pour l'instant.",
+        "mute": "Aucune règle de masquage pour l'instant.",
+        "label": "Aucune règle avec libellé pour l'instant."
+      },
       "kind": {
         "words": "Mots",
         "account": "Compte",
@@ -331,11 +335,7 @@
       "sort": {
         "label": "Trier",
         "name": "Nom",
-        "matches": "Correspondances",
-        "nameAscendingSpoken": ", de A à Z",
-        "nameDescendingSpoken": ", de Z à A",
-        "matchesDescendingSpoken": ", du plus grand nombre au plus petit",
-        "matchesAscendingSpoken": ", du plus petit nombre au plus grand"
+        "matches": "Correspondances"
       },
       "hiddenCount": "Masqués : {{count}}",
       "labelledCount": "Avec libellé : {{count}}",

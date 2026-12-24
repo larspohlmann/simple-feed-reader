@@ -23,7 +23,7 @@ import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { RuleDialogComponent, RuleDialogResult } from './rule-dialog/rule-dialog.component';
 import { RuleFeeds } from './rule-feeds';
 import { RuleDto } from './rules-api';
-import { BACKFILL_POLL_MS, RulesSectionComponent } from './rules-section.component';
+import { MATCHING_POLL_MS, RulesSectionComponent } from './rules-section.component';
 
 const URL = '/api/me/rules';
 
@@ -203,6 +203,16 @@ describe('RulesSectionComponent', () => {
     expect(find('rules-show-all')).toBeNull();
   });
 
+  it.each<[string, RuleDto, string]>([
+    ['mute', aLabelRule(), 'No mute rules yet.'],
+    ['label', aRule(), 'No label rules yet.'],
+  ])('says which rules are missing under the %s filter', (filter, rule, text) => {
+    mount([rule, { ...rule, id: 9, term: 'other' }]);
+    pick(`rules-filter-${filter}`);
+
+    expect(textOf(find('rules-empty'))).toBe(text);
+  });
+
   it('shows the error and no empty line when the rules cannot be loaded', () => {
     create();
     http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
@@ -379,43 +389,43 @@ describe('RulesSectionComponent', () => {
       expect(terms()).toEqual(['Ai', 'bitcoin', 'crypto']);
       expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('true');
       expect(chip('rules-sort-matches').getAttribute('aria-pressed')).toBe('false');
-      expect(textOf(chip('rules-sort-name'))).toBe('Name');
-      expect(spokenText(chip('rules-sort-name'))).toBe('Name, A to Z');
-      expect(spokenText(chip('rules-sort-matches'))).toBe('Matches');
+      expect(chip('rules-sort-name').textContent?.trim()).toBe('Name');
+      expect(chip('rules-sort-matches').textContent?.trim()).toBe('Matches');
     });
 
-    it('reverses the names on a second tap and says so', () => {
-      mount([aRule({ id: 1, term: 'a' }), aRule({ id: 2, term: 'b' })]);
-      pick('rules-sort-name');
-
-      expect(terms()).toEqual(['b', 'a']);
-      expect(spokenText(chip('rules-sort-name'))).toBe('Name, Z to A');
-    });
-
-    it('sorts by matches, most first, and flips on a second tap', () => {
+    it('sorts by matches, most first', () => {
       mount([
         aRule({ id: 1, term: 'a', matchCount: 3 }),
         aRule({ id: 2, term: 'b', matchCount: 9 }),
         aRule({ id: 3, term: 'c', matchCount: 5 }),
       ]);
-
       pick('rules-sort-matches');
+
       expect(counts()).toEqual(['9 hidden', '5 hidden', '3 hidden']);
       expect(chip('rules-sort-matches').getAttribute('aria-pressed')).toBe('true');
-      expect(spokenText(chip('rules-sort-matches'))).toBe('Matches, most first');
+      expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('false');
+    });
 
-      pick('rules-sort-matches');
-      expect(counts()).toEqual(['3 hidden', '5 hidden', '9 hidden']);
-      expect(spokenText(chip('rules-sort-matches'))).toBe('Matches, fewest first');
+    it.each(['rules-sort-name', 'rules-sort-matches'])('ignores a second tap on %s', (testId) => {
+      mount([
+        aRule({ id: 1, term: 'a', matchCount: 9 }),
+        aRule({ id: 2, term: 'b', matchCount: 3 }),
+      ]);
+      pick(testId);
+      expect(terms()).toEqual(['a', 'b']);
+      pick(testId);
+
+      expect(terms()).toEqual(['a', 'b']);
+      expect(chip(testId).getAttribute('aria-pressed')).toBe('true');
     });
 
     it('keeps the sort when the filter changes', () => {
       mount([
-        aRule({ id: 1, term: 'a' }),
-        aRule({ id: 3, term: 'b' }),
+        aRule({ id: 1, term: 'a', matchCount: 3 }),
+        aRule({ id: 3, term: 'b', matchCount: 9 }),
         aLabelRule({ id: 2, term: 'c' }),
       ]);
-      pick('rules-sort-name');
+      pick('rules-sort-matches');
       pick('rules-filter-mute');
 
       expect(terms()).toEqual(['b', 'a']);
@@ -522,14 +532,14 @@ describe('RulesSectionComponent', () => {
 
     it('re-lists every 5 s while a rule matches and stops when none does', () => {
       mount([aRule({ matching: true })]);
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush({ rules: [aRule({ matching: true })] });
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush({ rules: [aRule({ matchCount: 9 })] });
       fixture.detectChanges();
 
       expect(lineOf(rows()[0])).toBe('Words · All feeds · 9 hidden');
-      jest.advanceTimersByTime(BACKFILL_POLL_MS * 3);
+      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
       http.expectNone(URL);
     });
 
@@ -542,7 +552,7 @@ describe('RulesSectionComponent', () => {
       pick('rules-filter-label');
       pick('rules-sort-matches');
       expect(terms()).toEqual(['b', 'a']);
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush({
         rules: [
           aLabelRule({ id: 1, term: 'a', matchCount: 8 }),
@@ -557,10 +567,10 @@ describe('RulesSectionComponent', () => {
 
     it('reloads the lists, counts and labels once matching has ended', () => {
       mount([aLabelRule({ matching: true })]);
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush({ rules: [aLabelRule({ matching: true })] });
       reloads().forEach((reload) => expect(reload).not.toHaveBeenCalled());
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush({ rules: [aLabelRule()] });
 
       reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
@@ -568,11 +578,11 @@ describe('RulesSectionComponent', () => {
 
     it('goes on after a failed poll', () => {
       mount([aRule({ matching: true })]);
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
       fixture.detectChanges();
       expect(root().querySelector('app-error-banner')).not.toBeNull();
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush({ rules: [aRule()] });
       fixture.detectChanges();
 
@@ -583,7 +593,7 @@ describe('RulesSectionComponent', () => {
       mount([]);
       openNewRule();
       closeDialog({ type: 'saved', rule: aRule({ matching: true }) });
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
 
       http.expectOne(URL).flush({ rules: [aRule()] });
     });
@@ -594,7 +604,7 @@ describe('RulesSectionComponent', () => {
     ])('lets a %s rule win over a poll still in flight', (_change, result, listed) => {
       mount([aRule({ term: 'a', matching: true }), aRule({ id: 7, term: 'b' })]);
       openNewRule();
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       const poll = http.expectOne(URL);
       closeDialog(result);
 
@@ -603,13 +613,89 @@ describe('RulesSectionComponent', () => {
       fixture.destroy();
     });
 
+    it('never starts for a page left before the first list arrived', () => {
+      create();
+      const firstLoad = http.expectOne(URL);
+      fixture.destroy();
+
+      expect(firstLoad.cancelled).toBe(true);
+      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
+      http.expectNone(URL);
+    });
+
     it('stops once the page is left', () => {
       mount([aRule({ matching: true })]);
       fixture.destroy();
-      jest.advanceTimersByTime(BACKFILL_POLL_MS * 3);
+      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
 
       http.expectNone(URL);
       expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('a change the held list cannot be trusted with', () => {
+    beforeEach(() => jest.useFakeTimers());
+
+    const saved: RuleDialogResult = { type: 'saved', rule: aRule({ id: 5, term: 'new' }) };
+    const everyRule = [aRule({ id: 1, term: 'old' }), aRule({ id: 5, term: 'new' })];
+    const banner = (): Element | null => root().querySelector('app-error-banner');
+
+    function fail(): void {
+      http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
+      fixture.detectChanges();
+    }
+
+    function changeThroughDialog(result: RuleDialogResult): void {
+      openNewRule();
+      closeDialog(result);
+    }
+
+    it('drops the first load under way and lists again', () => {
+      create();
+      const firstLoad = http.expectOne(URL);
+      changeThroughDialog(saved);
+
+      expect(firstLoad.cancelled).toBe(true);
+      expect(terms()).toEqual(['new']);
+      http.expectOne(URL).flush({ rules: everyRule });
+      fixture.detectChanges();
+
+      expect(terms()).toEqual(['new', 'old']);
+    });
+
+    it('still ends as loaded when the list that replaces the first load is empty', () => {
+      create();
+      http.expectOne(URL);
+      changeThroughDialog({ type: 'removed', ruleId: 5 });
+      expect(find('rules-empty')).toBeNull();
+      http.expectOne(URL).flush({ rules: [] });
+      fixture.detectChanges();
+
+      expect(textOf(find('rules-empty'))).toBe('No rules yet.');
+    });
+
+    it('lists again after the first load failed, and takes the error away', () => {
+      create();
+      fail();
+      changeThroughDialog(saved);
+      http.expectOne(URL).flush({ rules: everyRule });
+      fixture.detectChanges();
+
+      expect(banner()).toBeNull();
+      expect(terms()).toEqual(['new', 'old']);
+    });
+
+    it('lists again after a poll failed, and takes the error away', () => {
+      mount([aRule({ matching: true })]);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      fail();
+      changeThroughDialog({ type: 'removed', ruleId: 1 });
+      http.expectOne(URL).flush({ rules: [] });
+      fixture.detectChanges();
+
+      expect(banner()).toBeNull();
+      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
+      http.expectNone(URL);
     });
   });
 
@@ -712,7 +798,7 @@ describe('RulesSectionComponent', () => {
       subscriptions.resolved.set(true);
       subscriptions.subscriptions.set([...FEEDS]);
       fixture.detectChanges();
-      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      jest.advanceTimersByTime(MATCHING_POLL_MS);
       http.expectOne(URL).flush({ rules: [aRule(only(2, 99))] });
       fixture.detectChanges();
 

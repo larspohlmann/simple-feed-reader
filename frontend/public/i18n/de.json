@@ -311,7 +311,11 @@
       "edit": "Bearbeiten",
       "editRule": "Regel „{{term}}“ bearbeiten",
       "editTitle": "Regel bearbeiten",
-      "empty": "Noch keine Regeln.",
+      "empty": {
+        "all": "Noch keine Regeln.",
+        "mute": "Noch keine Regeln zum Stummschalten.",
+        "label": "Noch keine Regeln mit Label."
+      },
       "kind": {
         "words": "Wörter",
         "account": "Account",
@@ -331,11 +335,7 @@
       "sort": {
         "label": "Sortieren",
         "name": "Name",
-        "matches": "Treffer",
-        "nameAscendingSpoken": ", A bis Z",
-        "nameDescendingSpoken": ", Z bis A",
-        "matchesDescendingSpoken": ", meiste zuerst",
-        "matchesAscendingSpoken": ", wenigste zuerst"
+        "matches": "Treffer"
       },
       "hiddenCount": "Ausgeblendet: {{count}}",
       "labelledCount": "Mit Label: {{count}}",

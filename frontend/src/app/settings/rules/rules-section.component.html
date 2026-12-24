@@ -37,16 +37,10 @@
               type="button"
               class="chip"
               [attr.data-testid]="'rules-sort-' + key"
-              [attr.aria-pressed]="order().by === key"
+              [attr.aria-pressed]="sortKey() === key"
               (click)="pickSort(key)"
             >
               {{ 'settings.rules.sort.' + key | transloco }}
-              @if (order().by === key) {
-                @let direction = order().descending ? 'DescendingSpoken' : 'AscendingSpoken';
-                <span class="sr-only">{{
-                  'settings.rules.sort.' + key + direction | transloco
-                }}</span>
-              }
             </button>
           }
         </div>
@@ -58,7 +52,9 @@
     }
 
     @if (loaded() && visibleRules().length === 0 && loadError() === null) {
-      <p class="empty" data-testid="rules-empty">{{ 'settings.rules.empty' | transloco }}</p>
+      <p class="empty" data-testid="rules-empty">
+        {{ 'settings.rules.empty.' + filter() | transloco }}
+      </p>
     }
 
     @for (rule of visibleRules(); track rule.id) {

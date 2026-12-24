@@ -311,7 +311,11 @@
       "edit": "Editar",
       "editRule": "Editar la regla «{{term}}»",
       "editTitle": "Editar regla",
-      "empty": "Aún no hay reglas.",
+      "empty": {
+        "all": "Aún no hay reglas.",
+        "mute": "Aún no hay reglas para silenciar.",
+        "label": "Aún no hay reglas con rótulo."
+      },
       "kind": {
         "words": "Palabras",
         "account": "Cuenta",
@@ -331,11 +335,7 @@
       "sort": {
         "label": "Ordenar",
         "name": "Nombre",
-        "matches": "Coincidencias",
-        "nameAscendingSpoken": ", de A a Z",
-        "nameDescendingSpoken": ", de Z a A",
-        "matchesDescendingSpoken": ", de más a menos",
-        "matchesAscendingSpoken": ", de menos a más"
+        "matches": "Coincidencias"
       },
       "hiddenCount": "Ocultos: {{count}}",
       "labelledCount": "Con rótulo: {{count}}",
@@ -343,7 +343,7 @@
       "explanation": {
         "mute": "Oculta la publicación en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",
         "label": "Pone el rótulo a la publicación. Aun así, se limpia como cualquier otra. Para no perderla, consérvala o márcala como favorita.",
-        "bothTitle": "Cuando una publicación coincide con ambas",
+        "bothTitle": "Cuando una publicación coincide con ambas reglas",
         "both": "Se oculta."
       },
       "showAll": "Ver todas las publicaciones silenciadas",

@@ -311,7 +311,11 @@
       "edit": "Edit",
       "editRule": "Edit rule “{{term}}”",
       "editTitle": "Edit rule",
-      "empty": "No rules yet.",
+      "empty": {
+        "all": "No rules yet.",
+        "mute": "No mute rules yet.",
+        "label": "No label rules yet."
+      },
       "kind": {
         "words": "Words",
         "account": "Account",
@@ -331,11 +335,7 @@
       "sort": {
         "label": "Sort",
         "name": "Name",
-        "matches": "Matches",
-        "nameAscendingSpoken": ", A to Z",
-        "nameDescendingSpoken": ", Z to A",
-        "matchesDescendingSpoken": ", most first",
-        "matchesAscendingSpoken": ", fewest first"
+        "matches": "Matches"
       },
       "hiddenCount": "{{count}} hidden",
       "labelledCount": "{{count}} labelled",

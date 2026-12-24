@@ -37,9 +37,9 @@ import {
 import { RuleFeedLines } from './rule-feed-lines';
 import { hasNoFeedLeft } from './rule-feeds';
 import { RuleDto, RulesApi } from './rules-api';
-import { DEFAULT_ORDER, RulesOrder, RulesSortKey, nextOrder, sortRules } from './rules-order';
+import { RulesSortKey, sortRules } from './rules-order';
 
-export const BACKFILL_POLL_MS = 5000;
+export const MATCHING_POLL_MS = 5000;
 
 type RulesFilter = 'all' | RuleAction['type'];
 
@@ -81,7 +81,7 @@ export class RulesSectionComponent implements OnInit {
   protected readonly loaded = signal(false);
   protected readonly loadError = signal<string | null>(null);
   private readonly pickedFilter = signal<RulesFilter>('all');
-  protected readonly order = signal<RulesOrder>(DEFAULT_ORDER);
+  protected readonly sortKey = signal<RulesSortKey>('name');
 
   protected readonly showsBar = computed(() => this.rules().length > 1);
   /** Without the bar nothing could lift a filter, so none applies. */
@@ -95,33 +95,23 @@ export class RulesSectionComponent implements OnInit {
     const filter = this.filter();
     return sortRules(
       this.rules().filter((rule) => filter === 'all' || rule.action.type === filter),
-      this.order(),
+      this.sortKey(),
       this.feedLines.collator(),
     );
   });
 
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
-  private poll: Subscription | null = null;
+  private load: Subscription | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.cancelPoll());
+    inject(DestroyRef).onDestroy(() => this.cancelLoad());
     effect(() => this.feedLines.loadMissingSubscriptions(this.rules()));
   }
 
   ngOnInit(): void {
     this.feedLines.loadSubscriptionsIfStale();
     this.labels.reloadIfStale();
-    this.api.list().subscribe({
-      next: ({ rules }) => {
-        this.applyRules(rules);
-        this.loaded.set(true);
-        this.schedulePoll();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.loaded.set(true);
-        this.loadError.set(this.errorText(error));
-      },
-    });
+    this.loadRules();
   }
 
   protected pickFilter(filter: RulesFilter): void {
@@ -129,7 +119,7 @@ export class RulesSectionComponent implements OnInit {
   }
 
   protected pickSort(by: RulesSortKey): void {
-    this.order.update((current) => nextOrder(current, by));
+    this.sortKey.set(by);
   }
 
   /** The label a rule sets; null for a mute rule, until the labels have loaded, and for a label that is gone. */
@@ -150,48 +140,48 @@ export class RulesSectionComponent implements OnInit {
   }
 
   private adoptChange(change: RuleDialogResult): void {
+    const holdsEveryRule = this.loaded() && this.loadError() === null;
     const changedId = change.type === 'saved' ? change.rule.id : change.ruleId;
     this.rules.update((rules) => {
       const others = rules.filter((rule) => rule.id !== changedId);
       return change.type === 'saved' ? [...others, change.rule] : others;
     });
-    this.schedulePoll();
+    if (holdsEveryRule) this.schedulePoll();
+    else this.loadRules();
     this.reloadLists();
   }
 
-  private applyRules(rules: RuleDto[]): void {
-    this.rules.set(rules);
-    this.loadError.set(null);
-  }
-
-  /** Restarts the wait: a poll still in flight when a change lands may have read the list before it. */
+  /** Restarts the wait: a list still in flight when a change lands may have been read before it. */
   private schedulePoll(): void {
-    this.cancelPoll();
+    this.cancelLoad();
     if (!this.rules().some((rule) => rule.matching)) return;
-    this.pollTimer = setTimeout(() => this.pollRules(), BACKFILL_POLL_MS);
+    this.pollTimer = setTimeout(() => this.loadRules(), MATCHING_POLL_MS);
   }
 
-  private pollRules(): void {
-    this.pollTimer = null;
-    this.poll = this.api.list().subscribe({
+  private loadRules(): void {
+    this.cancelLoad();
+    this.load = this.api.list().subscribe({
       next: ({ rules }) => {
         const finished = this.hasFinishedMatching(rules);
-        this.applyRules(rules);
+        this.rules.set(rules);
+        this.finishLoad(null);
         if (finished) this.reloadLists();
-        this.schedulePoll();
       },
-      error: (error: HttpErrorResponse) => {
-        this.loadError.set(this.errorText(error));
-        this.schedulePoll();
-      },
+      error: (error: HttpErrorResponse) => this.finishLoad(this.errorText(error)),
     });
   }
 
-  private cancelPoll(): void {
+  private finishLoad(error: string | null): void {
+    this.loadError.set(error);
+    this.loaded.set(true);
+    this.schedulePoll();
+  }
+
+  private cancelLoad(): void {
     if (this.pollTimer !== null) clearTimeout(this.pollTimer);
     this.pollTimer = null;
-    this.poll?.unsubscribe();
-    this.poll = null;
+    this.load?.unsubscribe();
+    this.load = null;
   }
 
   private hasFinishedMatching(fresh: readonly RuleDto[]): boolean {
