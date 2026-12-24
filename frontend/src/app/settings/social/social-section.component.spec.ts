@@ -734,7 +734,7 @@ describe('SocialSectionComponent', () => {
     expect(data.danger).toBe(true);
     expect(data.title).toBe('Disconnect alice.bsky.social?');
     expect(data.message).toContain(
-      'Favourites and kept, shared and labelled posts move to Saved from Bluesky.',
+      'Favourites, kept and shared posts, and posts you labelled yourself, move to Saved from Bluesky.',
     );
     const del = http.expectOne(`${ENDPOINT}/1`);
     expect(del.request.method).toBe('DELETE');

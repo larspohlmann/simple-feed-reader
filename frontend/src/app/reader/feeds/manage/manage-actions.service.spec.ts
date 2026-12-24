@@ -245,7 +245,7 @@ describe('ManageActions', () => {
     );
 
     expect(JSON.stringify(open.mock.calls[0])).toContain(
-      'Favourites and kept, shared and labelled posts move to Saved from Bluesky.',
+      'Favourites, kept and shared posts, and posts you labelled yourself, move to Saved from Bluesky.',
     );
   });
 

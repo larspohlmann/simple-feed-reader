@@ -8,7 +8,7 @@ use App\Entity\Entry;
 use App\Service\Library\Rule\RuleMatcher;
 use App\Service\Library\Search\EntryIndexer;
 
-/** What every stored entry whose title or summary was rewritten needs once the flush wrote it: the index, its mutes. */
+/** What every stored entry whose title or summary was rewritten needs once the flush wrote it: the index, the rules. */
 final readonly class RewrittenEntries
 {
     public function __construct(

@@ -37,7 +37,7 @@ final class SourceFormat
     /** The formats of private feeds: read through an account, never fetched by URL, never exported. */
     public const array SOCIAL = [self::BLUESKY_API, self::MASTODON_API, self::LEMMY_API];
 
-    /** The favourite, kept, shared and labelled posts of feeds a user left, "Saved from …" (#1666); never fetched. */
+    /** What a user favorited, kept, shared or hand-labelled in feeds they left, "Saved from …" (#1666); never fetched. */
     public const string SAVED = 'saved';
 
     /** Formats whose networked feed is no person's profile. */

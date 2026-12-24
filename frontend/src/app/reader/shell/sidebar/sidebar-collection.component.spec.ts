@@ -503,8 +503,8 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({
           message:
-            "Delete “Home”? It's on 12 articles. Old-entry cleanup may then delete them, " +
-            'unless they are favorites, kept or shared, or have another label.',
+            "Delete “Home”? It's on 12 articles. Old-entry cleanup may delete them, " +
+            'unless they are favorites, kept or shared, or you gave them another label yourself.',
           danger: true,
         }),
       );
@@ -523,8 +523,8 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({
           message:
-            "Delete “Home”? It's on 1 article. Old-entry cleanup may then delete the article, " +
-            'unless it is a favorite, kept or shared, or has another label.',
+            "Delete “Home”? It's on 1 article. Old-entry cleanup may delete the article, " +
+            'unless it is a favorite, kept or shared, or you gave it another label yourself.',
         }),
       );
     });
@@ -535,9 +535,17 @@ describe('SidebarCollectionComponent (#2581)', () => {
         1,
         /^Delete “Home”\? It's on no article\. 1 rule sets this label and will be deleted too\.$/,
       ],
-      [1, 1, /^Delete .* has another label\. 1 rule sets this label and will be deleted too\.$/],
-      [12, 3, /^Delete .* have another label\. 3 rules set this label and will be deleted too\.$/],
-      [12, 0, /have another label\.$/],
+      [
+        1,
+        1,
+        /^Delete .* another label yourself\. 1 rule sets this label and will be deleted too\.$/,
+      ],
+      [
+        12,
+        3,
+        /^Delete .* another label yourself\. 3 rules set this label and will be deleted too\.$/,
+      ],
+      [12, 0, /another label yourself\.$/],
     ])(
       'on %i articles, says that %i rules setting the label go with it (#3219)',
       (articleCount, ruleCount, message) => {
