@@ -5,6 +5,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
+import { aLabelTally } from '../../../testing/label-testing';
+import { aRule, onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import {
   provideTrendingCountStub,
@@ -21,7 +23,6 @@ import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { RuleDialogComponent, RuleDialogResult } from './rule-dialog/rule-dialog.component';
-import { RuleFeeds } from './rule-feeds';
 import { RuleDto } from './rules-api';
 import { MATCHING_POLL_MS, RulesSectionComponent } from './rules-section.component';
 
@@ -31,35 +32,13 @@ const FEEDS = ['Heise', 'Golem', 'Verge', 'Wired', 'Zeit'].map((title, index) =>
   makeSubscription({ id: index + 1, title }),
 );
 
-const ENERGY: LabelTally = {
+const ENERGY = aLabelTally({
   id: 2,
   name: 'Energy',
   icon: 'flag',
   color: '#c08a3e',
-  favoriteCount: 0,
-  keptCount: 0,
   articleCount: 23,
-  ruleCount: 0,
-};
-
-const only = (...subscriptionIds: number[]): RuleFeeds => ({
-  allFeeds: false,
-  subscriptionIds,
 });
-
-function aRule(over: Partial<RuleDto> = {}): RuleDto {
-  return {
-    id: 1,
-    kind: 'words',
-    term: 'crypto',
-    action: { type: 'mute' },
-    matchCount: 3,
-    matching: false,
-    allFeeds: true,
-    subscriptionIds: [],
-    ...over,
-  };
-}
 
 function aLabelRule(over: Partial<RuleDto> = {}): RuleDto {
   return aRule({
@@ -182,8 +161,14 @@ describe('RulesSectionComponent', () => {
     mount([
       aRule(),
       aLabelRule(),
-      aRule({ id: 3, kind: 'account', term: 'name@mastodon.social', ...only(1), matchCount: 8 }),
-      aRule({ id: 4, kind: 'title', term: 'Weekly roundup', ...only(1, 2), matchCount: 54 }),
+      aRule({
+        id: 3,
+        kind: 'account',
+        term: 'name@mastodon.social',
+        ...onlyFeeds(1),
+        matchCount: 8,
+      }),
+      aRule({ id: 4, kind: 'title', term: 'Weekly roundup', ...onlyFeeds(1, 2), matchCount: 54 }),
       aRule({ id: 5, kind: 'category', term: 'Sponsored', matchCount: 0 }),
     ]);
 
@@ -731,8 +716,8 @@ describe('RulesSectionComponent', () => {
     it('names two of them and counts the rest, as plain text', () => {
       mount([
         aRule({ id: 1, term: 'a' }),
-        aRule({ id: 2, term: 'b', ...only(1, 2) }),
-        aRule({ id: 3, term: 'c', ...only(5, 4, 3, 2, 1) }),
+        aRule({ id: 2, term: 'b', ...onlyFeeds(1, 2) }),
+        aRule({ id: 3, term: 'c', ...onlyFeeds(5, 4, 3, 2, 1) }),
       ]);
 
       expect(rows().map((row) => textOf(feeds(row)))).toEqual([
@@ -745,8 +730,8 @@ describe('RulesSectionComponent', () => {
 
     it('says in the warning colour when none is left, in place of the count', () => {
       mount([
-        aRule({ id: 1, term: 'a', ...only() }),
-        aRule({ id: 2, term: 'b', matching: true, ...only() }),
+        aRule({ id: 1, term: 'a', ...onlyFeeds() }),
+        aRule({ id: 2, term: 'b', matching: true, ...onlyFeeds() }),
         aRule({ id: 3, term: 'c' }),
       ]);
 
@@ -766,7 +751,10 @@ describe('RulesSectionComponent', () => {
     it('shortens a long name on screen and keeps the full one for the tooltip and the reader', () => {
       const title = 'DER SPIEGEL – Schlagzeilen und ausführliche Nachrichten';
       subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title })]);
-      mount([aRule({ id: 1, term: 'a', ...only(99, 2) }), aRule({ id: 2, term: 'b', ...only(2) })]);
+      mount([
+        aRule({ id: 1, term: 'a', ...onlyFeeds(99, 2) }),
+        aRule({ id: 2, term: 'b', ...onlyFeeds(2) }),
+      ]);
 
       expect(lineOf(rows()[0])).toBe('Words · DER SPIEGEL…, Golem · 3 hidden');
       expect(feeds(rows()[0])!.title).toBe(`${title}, Golem`);
@@ -778,7 +766,7 @@ describe('RulesSectionComponent', () => {
     it('leaves them out until they have loaded', () => {
       subscriptions.subscriptions.set([]);
       subscriptions.resolved.set(false);
-      mount([aRule(only(1))]);
+      mount([aRule(onlyFeeds(1))]);
 
       expect(lineOf(rows()[0])).toBe('Words · 3 hidden');
     });
@@ -786,7 +774,7 @@ describe('RulesSectionComponent', () => {
     it('leaves them out when they could not be loaded', () => {
       subscriptions.subscriptions.set([]);
       subscriptions.error.set({ type: 'about:blank', title: 'x', status: 0 });
-      mount([aRule(only(1))]);
+      mount([aRule(onlyFeeds(1))]);
 
       expect(lineOf(rows()[0])).toBe('Words · 3 hidden');
     });
@@ -802,13 +790,13 @@ describe('RulesSectionComponent', () => {
 
     it('shows the held rows while they reload', () => {
       subscriptions.resolved.set(false);
-      mount([aRule(only(2))]);
+      mount([aRule(onlyFeeds(2))]);
 
       expect(lineOf(rows()[0])).toBe('Words · Golem · 3 hidden');
     });
 
     it('asks for the subscriptions', () => {
-      mount([aRule(only(1))]);
+      mount([aRule(onlyFeeds(1))]);
 
       expect(subscriptions.loadIfStale).toHaveBeenCalledTimes(1);
       expect(subscriptions.load).not.toHaveBeenCalled();
@@ -816,7 +804,7 @@ describe('RulesSectionComponent', () => {
 
     it('loads once for a chosen feed the rows lack, and counts it as more', () => {
       jest.useFakeTimers();
-      mount([aRule({ matching: true, ...only(2, 99) })]);
+      mount([aRule({ matching: true, ...onlyFeeds(2, 99) })]);
       expect(subscriptions.load).toHaveBeenCalledTimes(1);
 
       subscriptions.resolved.set(false);
@@ -825,7 +813,7 @@ describe('RulesSectionComponent', () => {
       subscriptions.subscriptions.set([...FEEDS]);
       fixture.detectChanges();
       jest.advanceTimersByTime(MATCHING_POLL_MS);
-      http.expectOne(URL).flush({ rules: [aRule(only(2, 99))] });
+      http.expectOne(URL).flush({ rules: [aRule(onlyFeeds(2, 99))] });
       fixture.detectChanges();
 
       expect(subscriptions.load).toHaveBeenCalledTimes(1);
@@ -834,7 +822,7 @@ describe('RulesSectionComponent', () => {
 
     it('waits for the subscriptions before it loads for a missing feed', () => {
       subscriptions.resolved.set(false);
-      mount([aRule(only(99))]);
+      mount([aRule(onlyFeeds(99))]);
       expect(subscriptions.load).not.toHaveBeenCalled();
 
       subscriptions.resolved.set(true);
@@ -844,7 +832,10 @@ describe('RulesSectionComponent', () => {
     });
 
     it('leaves out feeds it does not know yet, then names them', () => {
-      mount([aRule(only(98, 99)), aRule({ id: 2, term: 'x', matching: true, ...only(99) })]);
+      mount([
+        aRule(onlyFeeds(98, 99)),
+        aRule({ id: 2, term: 'x', matching: true, ...onlyFeeds(99) }),
+      ]);
       expect(rows().map(lineOf)).toEqual(['Words · 3 hidden', 'Words · Matching']);
 
       subscriptions.subscriptions.set([...FEEDS, makeSubscription({ id: 99, title: 'Ars' })]);

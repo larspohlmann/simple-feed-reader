@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NEVER, Observable, Subject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { anEntry } from '../../../testing/entry-testing';
+import { aLabelTally } from '../../../testing/label-testing';
 import { EntryDto } from '../models';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { EntryRowCache } from '../state/entry-row-cache';
@@ -16,16 +17,7 @@ import { LabelPill, LabelTally } from './labels.models';
 import { LabelMenuPanelComponent } from './label-menu-panel.component';
 import { LabelledRow } from './labelled-row';
 
-const tally = (id: number, name: string): LabelTally => ({
-  id,
-  name,
-  color: null,
-  icon: null,
-  favoriteCount: 0,
-  keptCount: 0,
-  articleCount: 0,
-  ruleCount: 0,
-});
+const tally = (id: number, name: string): LabelTally => aLabelTally({ id, name });
 
 const HOME = tally(1, 'Home');
 const WORK = tally(2, 'Work');

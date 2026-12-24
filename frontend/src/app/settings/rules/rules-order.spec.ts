@@ -1,17 +1,11 @@
+import { aRule } from '../../../testing/rule-testing';
+import { buildNameCollator } from './rule-feeds';
 import { sortRules } from './rules-order';
 import { RuleDto } from './rules-api';
 
-const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
-const rule = (term: string, matchCount = 0, matching = false): RuleDto => ({
-  id: matchCount * 100 + term.length,
-  kind: 'words',
-  term,
-  action: { type: 'mute' },
-  matchCount,
-  allFeeds: true,
-  subscriptionIds: [],
-  matching,
-});
+const collator = buildNameCollator('en');
+const rule = (term: string, matchCount = 0, matching = false): RuleDto =>
+  aRule({ id: matchCount * 100 + term.length, term, matchCount, matching });
 const names = (rules: RuleDto[]): string[] => rules.map((entry) => entry.term);
 
 describe('sortRules', () => {

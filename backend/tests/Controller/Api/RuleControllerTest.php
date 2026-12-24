@@ -189,6 +189,8 @@ final class RuleControllerTest extends ApiTestCase
         yield 'allFeeds null' => [self::buildBody('words', 'Bayern', ['allFeeds' => null]), 'validation_error'];
         yield 'allFeeds a string' => [self::buildBody('words', 'Bayern', ['allFeeds' => 'false']), 'validation_error'];
         yield 'allFeeds zero' => [self::buildBody('words', 'Bayern', ['allFeeds' => 0]), 'validation_error'];
+        yield 'action null' => [self::buildBody('words', 'Bayern', ['action' => null]), 'validation_error'];
+        yield 'action a string' => [self::buildBody('words', 'Bayern', ['action' => 'mute']), 'validation_error'];
     }
 
     public function testTheRuleBeyondTheLimitIsUnprocessable(): void
@@ -534,7 +536,7 @@ final class RuleControllerTest extends ApiTestCase
         self::assertSame('rule_taken', $problem['type']);
     }
 
-    public function testMutedCountCountsHiddenEntries(): void
+    public function testMatchCountCountsHiddenEntries(): void
     {
         $client = $this->bootClient();
         $user = $this->factory()->create('muted-count@example.com');

@@ -2,6 +2,7 @@ import { test, expect, Locator, Page } from '@playwright/test';
 import type { LabelTally } from '../src/app/reader/labels/labels.models';
 import type { RuleDraft, RuleDto } from '../src/app/settings/rules/rules-api';
 import { aLabelTally } from '../src/testing/label-testing';
+import { aRule } from '../src/testing/rule-testing';
 import { aSubscription } from '../src/testing/subscription-testing';
 import {
   countsJson,
@@ -34,19 +35,8 @@ const ENERGY = aLabelTally({ id: 1, name: 'Energy' });
 const CREATED_LABEL_ID = 8;
 const CREATED_RULE_ID = 7;
 
-function aMuteRule(overrides: Partial<RuleDto> = {}): RuleDto {
-  return {
-    id: 5,
-    kind: 'words',
-    term: '(g+)',
-    allFeeds: true,
-    subscriptionIds: [],
-    action: { type: 'mute' },
-    matchCount: 1,
-    matching: false,
-    ...overrides,
-  };
-}
+const aMuteRule = (over: Partial<RuleDto> = {}): RuleDto =>
+  aRule({ id: 5, term: '(g+)', matchCount: 1, ...over });
 
 interface Account {
   rules: RuleDto[];

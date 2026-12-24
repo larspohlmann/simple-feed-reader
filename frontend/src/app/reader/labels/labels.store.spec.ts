@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { aLabelTally } from '../../../testing/label-testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
 import { LabelsStore } from './labels.store';
@@ -8,16 +9,7 @@ import { LabelTally } from './labels.models';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 
-const work: LabelTally = {
-  id: 3,
-  name: 'Work',
-  favoriteCount: 2,
-  keptCount: 1,
-  articleCount: 3,
-  ruleCount: 0,
-  color: null,
-  icon: null,
-};
+const work = aLabelTally({ id: 3, favoriteCount: 2, keptCount: 1, articleCount: 3 });
 const LABELS_URL = 'https://api.test/api/labels';
 
 describe('LabelsStore (#2581)', () => {

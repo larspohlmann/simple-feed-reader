@@ -12,6 +12,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of } from 'rxjs';
 import { aLabelTally } from '../../../../testing/label-testing';
+import { aRule, onlyFeeds } from '../../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
 import { Problem } from '../../../core/problem';
@@ -41,19 +42,6 @@ const MUTE_CRYPTO: RuleDraft = {
   subscriptionIds: [],
   action: { type: 'mute' },
 };
-
-const aRule = (over: Partial<RuleDto> = {}): RuleDto => ({
-  ...MUTE_CRYPTO,
-  id: 5,
-  matchCount: 3,
-  matching: false,
-  ...over,
-});
-
-const chosen = (...subscriptionIds: number[]): Partial<RuleDto> => ({
-  allFeeds: false,
-  subscriptionIds,
-});
 
 describe('RuleDialogComponent', () => {
   let http: HttpTestingController;
@@ -166,7 +154,7 @@ describe('RuleDialogComponent', () => {
   }
 
   function expectSaved(method: 'POST' | 'PUT', draft: RuleDraft): TestRequest {
-    const request = http.expectOne({ method, url: method === 'POST' ? URL : `${URL}/5` });
+    const request = http.expectOne({ method, url: method === 'POST' ? URL : `${URL}/1` });
     expect(request.request.body).toEqual(draft);
     return request;
   }
@@ -242,7 +230,7 @@ describe('RuleDialogComponent', () => {
     const LABEL_RULE = aRule({
       kind: 'title',
       term: 'Weekly roundup',
-      ...chosen(1, 2),
+      ...onlyFeeds(1, 2),
       action: { type: 'label', labelId: 7 },
     });
 
@@ -287,9 +275,9 @@ describe('RuleDialogComponent', () => {
       open(aRule());
       typeInto(termField(), 'bitcoin');
       click(saveButton());
-      refuse(http.expectOne(`${URL}/5`), 404, 'not_found');
+      refuse(http.expectOne(`${URL}/1`), 404, 'not_found');
 
-      expect(results).toStrictEqual([{ type: 'removed', ruleId: 5 }]);
+      expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
     });
   });
 
@@ -298,23 +286,23 @@ describe('RuleDialogComponent', () => {
       open(aRule());
       removeButton()!.click();
       removeButton()!.click();
-      http.expectOne({ method: 'DELETE', url: `${URL}/5` }).flush(null);
+      http.expectOne({ method: 'DELETE', url: `${URL}/1` }).flush(null);
 
-      expect(results).toStrictEqual([{ type: 'removed', ruleId: 5 }]);
+      expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
     });
 
     it('counts a rule that is gone already as removed', () => {
       open(aRule());
       click(removeButton()!);
-      refuse(http.expectOne(`${URL}/5`), 404, 'not_found');
+      refuse(http.expectOne(`${URL}/1`), 404, 'not_found');
 
-      expect(results).toStrictEqual([{ type: 'removed', ruleId: 5 }]);
+      expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
     });
 
     it('shows a problem and stays open', () => {
       open(aRule());
       click(removeButton()!);
-      refuse(http.expectOne(`${URL}/5`), 500, 'about:blank');
+      refuse(http.expectOne(`${URL}/1`), 500, 'about:blank');
 
       expect(error()).toEqual(['No']);
       expect(results).toStrictEqual([]);
@@ -330,7 +318,7 @@ describe('RuleDialogComponent', () => {
     typeInto(termField(), 'bitcoin');
     const backdrop = overlays().querySelector<HTMLElement>('.cdk-overlay-backdrop')!;
     click(button());
-    const request = http.expectOne({ method, url: `${URL}/5` });
+    const request = http.expectOne({ method, url: `${URL}/1` });
 
     expect(button().querySelector('app-spinner')).not.toBeNull();
     expect([saveButton(), cancelButton(), removeButton()!].map((each) => each.disabled)).toEqual([
@@ -354,10 +342,10 @@ describe('RuleDialogComponent', () => {
 
   describe('a refused rule', () => {
     function saveRefused(type: string): void {
-      open(aRule({ ...chosen(1, 2), action: { type: 'label', labelId: 7 } }));
+      open(aRule({ ...onlyFeeds(1, 2), action: { type: 'label', labelId: 7 } }));
       typeInto(termField(), 'bitcoin');
       click(saveButton());
-      refuse(http.expectOne(`${URL}/5`), 422, type);
+      refuse(http.expectOne(`${URL}/1`), 422, type);
     }
 
     it('keeps the input and says why, until the next try', () => {
@@ -372,7 +360,7 @@ describe('RuleDialogComponent', () => {
 
       click(saveButton());
       expect(error()).toEqual([]);
-      http.expectOne(`${URL}/5`);
+      http.expectOne(`${URL}/1`);
     });
 
     it('drops a label that is gone', () => {
@@ -396,7 +384,7 @@ describe('RuleDialogComponent', () => {
 
       expect(chips()).toEqual(['Heise']);
       click(saveButton());
-      expect(http.expectOne(`${URL}/5`).request.body).toMatchObject(chosen(1));
+      expect(http.expectOne(`${URL}/1`).request.body).toMatchObject(onlyFeeds(1));
     });
   });
 
@@ -414,27 +402,27 @@ describe('RuleDialogComponent', () => {
     });
 
     it('open with none chosen when all of them are gone', () => {
-      open(aRule(chosen()));
+      open(aRule(onlyFeeds()));
 
       expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
       expect(saveButton().disabled).toBe(true);
     });
 
     it('are social ones only for Account, and the others leave the choice', () => {
-      open(aRule(chosen(1, 3)));
+      open(aRule(onlyFeeds(1, 3)));
       pick('rule-kind', 'Account');
 
       expect(texts('.opt .name')).toEqual(['Home']);
       expect(chips()).toEqual(['Home']);
       click(saveButton());
-      expect(http.expectOne(`${URL}/5`).request.body).toMatchObject({
+      expect(http.expectOne(`${URL}/1`).request.body).toMatchObject({
         kind: 'account',
-        ...chosen(3),
+        ...onlyFeeds(3),
       });
     });
 
     it('can be found by name, host and network', () => {
-      open(aRule(chosen(1)));
+      open(aRule(onlyFeeds(1)));
       const filter = overlays().querySelector<HTMLInputElement>('input[type="search"]')!;
       typeInto(filter, 'golem.de');
       expect(texts('.opt .name')).toEqual(['Golem']);
@@ -447,16 +435,16 @@ describe('RuleDialogComponent', () => {
     });
 
     it('leave out a chosen one that is gone', () => {
-      open(aRule(chosen(1, 99)));
+      open(aRule(onlyFeeds(1, 99)));
       typeInto(termField(), 'bitcoin');
 
       expect(chips()).toEqual(['Heise']);
       click(saveButton());
-      expect(http.expectOne(`${URL}/5`).request.body).toMatchObject(chosen(1));
+      expect(http.expectOne(`${URL}/1`).request.body).toMatchObject(onlyFeeds(1));
     });
 
     it('are asked for only when stale', () => {
-      open(aRule(chosen(1, 99)));
+      open(aRule(onlyFeeds(1, 99)));
 
       expect(subscriptions.loadIfStale).toHaveBeenCalledTimes(1);
       expect(subscriptions.load).not.toHaveBeenCalled();
@@ -464,7 +452,7 @@ describe('RuleDialogComponent', () => {
 
     it('say when they could not be loaded, and try again', () => {
       subscriptions.error.set({ type: 'about:blank', title: 'Could not reach it', status: 0 });
-      open(aRule({ ...chosen(1), term: 'bitcoin' }));
+      open(aRule({ ...onlyFeeds(1), term: 'bitcoin' }));
       expect(error()).toEqual(['Could not reach it']);
       expect(saveButton().disabled).toBe(true);
 
@@ -484,7 +472,7 @@ describe('RuleDialogComponent', () => {
       ['Words', 'words', 'No feeds yet — add one from the reader.'],
     ])('say why there are none to choose for %s', (_name, kind, text) => {
       subscriptions.subscriptions.set(kind === 'account' ? [HEISE] : []);
-      open(aRule({ kind: kind as RuleDto['kind'], ...chosen() }));
+      open(aRule({ kind: kind as RuleDto['kind'], ...onlyFeeds() }));
 
       expect(texts('[data-testid="rule-feeds-none"]')).toEqual([text]);
       expect(overlays().querySelector('app-checklist')).toBeNull();
@@ -565,7 +553,7 @@ describe('RuleDialogComponent', () => {
       expect(chosenIn('rule-label')).toBe('Solar');
       expect(overlays().querySelector('.naming')).toBeNull();
       click(saveButton());
-      expect(http.expectOne(`${URL}/5`).request.body).toMatchObject({
+      expect(http.expectOne(`${URL}/1`).request.body).toMatchObject({
         action: { type: 'label', labelId: 9 },
       });
     });

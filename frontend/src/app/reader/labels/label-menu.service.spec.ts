@@ -4,6 +4,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { NEVER, Subject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { anEntry } from '../../../testing/entry-testing';
+import { aLabelTally } from '../../../testing/label-testing';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { LayoutService } from '../layout.service';
 import { ReaderApi } from '../reader-api';
@@ -20,16 +21,7 @@ import { LabelMenu } from './label-menu.service';
 import { NewLabelDialogComponent } from './new-label-dialog.component';
 import { LabelledRow } from './labelled-row';
 
-const tally = (id: number, name: string): LabelTally => ({
-  id,
-  name,
-  color: null,
-  icon: null,
-  favoriteCount: 0,
-  keptCount: 0,
-  articleCount: 0,
-  ruleCount: 0,
-});
+const tally = (id: number, name: string): LabelTally => aLabelTally({ id, name });
 
 describe('LabelMenu', () => {
   let coarse: ReturnType<typeof signal<boolean>>;

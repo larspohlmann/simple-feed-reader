@@ -7,6 +7,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
+import { aLabelTally } from '../../../../testing/label-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
@@ -21,17 +22,8 @@ import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.compone
 import { SidebarCollectionComponent } from './sidebar-collection.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 
-const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelTally => ({
-  id,
-  name,
-  color: null,
-  icon: null,
-  favoriteCount: 1,
-  keptCount: 1,
-  articleCount: 2,
-  ruleCount: 0,
-  ...over,
-});
+const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelTally =>
+  aLabelTally({ id, name, favoriteCount: 1, keptCount: 1, articleCount: 2, ...over });
 
 describe('SidebarCollectionComponent (#2581)', () => {
   const labels = signal<LabelTally[]>([]);

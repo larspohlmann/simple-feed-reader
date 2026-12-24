@@ -1,8 +1,16 @@
+import { onlyFeeds } from '../../../testing/rule-testing';
 import { makeNetworkSavedFeed, makeSubscription } from '../../reader/testing/subscription.factory';
 import { SubscriptionDto } from '../../reader/models';
-import { ALL_FEEDS, feedOption, namedFeeds, offeredFeeds, shortFeedName } from './rule-feeds';
+import {
+  ALL_FEEDS,
+  buildNameCollator,
+  feedOption,
+  namedFeeds,
+  offeredFeeds,
+  shortFeedName,
+} from './rule-feeds';
 
-const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+const collator = buildNameCollator('en');
 
 const feed = (id: number, title: string, partial: Partial<SubscriptionDto> = {}): SubscriptionDto =>
   makeSubscription({ id, title, ...partial });
@@ -94,27 +102,26 @@ describe('namedFeeds', () => {
     feed(4, 'Golem'),
     feed(5, 'Spiegel'),
   ];
-  const only = (...subscriptionIds: number[]) => ({ allFeeds: false, subscriptionIds });
   const sorted = [...subscriptions].sort((left, right) =>
     collator.compare(left.title, right.title),
   );
 
   it('names the first two in the order given and counts the rest', () => {
-    expect(namedFeeds(only(1, 2, 3, 4, 5), sorted)).toEqual({
+    expect(namedFeeds(onlyFeeds(1, 2, 3, 4, 5), sorted)).toEqual({
       names: ['Golem', 'Heise'],
       more: 3,
     });
   });
 
   it('counts an id without a subscription among the rest', () => {
-    expect(namedFeeds(only(2, 99), sorted)).toEqual({
+    expect(namedFeeds(onlyFeeds(2, 99), sorted)).toEqual({
       names: ['Heise'],
       more: 1,
     });
   });
 
   it('gives no names for unknown ids', () => {
-    expect(namedFeeds(only(98, 99), sorted)).toEqual({ names: [], more: 2 });
+    expect(namedFeeds(onlyFeeds(98, 99), sorted)).toEqual({ names: [], more: 2 });
   });
 
   it('has nothing to name for all feeds', () => {
