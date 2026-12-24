@@ -145,7 +145,7 @@ final class SocialFeedRepository extends ServiceEntityRepository
         return $this->findOneBy(['feed' => $feed]);
     }
 
-    /** @return list<StoredPostModel> the next batch, in id order, of the feed's posts nobody favourites, keeps or shares */
+    /** @return list<StoredPostModel> the next batch, in id order, of the feed's unprotected posts */
     public function unprotectedPostsAfter(SocialFeed $socialFeed, int $lastEntryId): array
     {
         $qb = $this->getEntityManager()->createQueryBuilder()

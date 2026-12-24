@@ -8,6 +8,7 @@ use App\Entity\ArticleSummary;
 use App\Entity\CanonicalItem;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
+use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -36,6 +37,7 @@ use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\OpenedPages;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\SeedsUsers;
@@ -46,6 +48,7 @@ use Symfony\Component\Clock\MockClock;
 
 final class EntryPrunerTest extends DbTestCase
 {
+    use NamesLabels;
     use SeedsUsers;
 
     /** EntryPruner's private floor: a feed filled to it puts any older entry seeded afterwards past it. */
@@ -172,6 +175,21 @@ final class EntryPrunerTest extends DbTestCase
         $this->entityManager->persist($entry);
 
         return $entry;
+    }
+
+    private function attachLabel(Entry $entry, string $name): EntryLabel
+    {
+        $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'labeller@example.com']);
+        if (null === $user) {
+            $user = new User('labeller@example.com', $this->clock->now());
+            $this->entityManager->persist($user);
+            $this->entityManager->flush();
+        }
+        $entryLabel = new EntryLabel($this->labelNamed($user, $name), $entry, $this->clock->now());
+        $this->entityManager->persist($entryLabel);
+        $this->entityManager->flush();
+
+        return $entryLabel;
     }
 
     private function findByGuid(Feed $feed, string $guid): ?Entry
@@ -460,6 +478,50 @@ final class EntryPrunerTest extends DbTestCase
         $guids = array_map(static fn (Entry $entry): string => $entry->getGuid(), $this->findAllEntries($feed));
         self::assertContains('old-shared', $guids);
         self::assertNotContains('old-plain', $guids);
+    }
+
+    public function testALabelledArticleOutlivesTheAgeLimit(): void
+    {
+        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
+        $this->seedEntry($feed, 'old-plain', $this->daysAgo(120));
+        $this->attachLabel($this->seedEntry($feed, 'old-labelled', $this->daysAgo(120)), 'Work');
+
+        self::assertSame(1, $this->pruner->prune());
+
+        self::assertNotNull($this->findByGuid($feed, 'old-labelled'));
+        self::assertNull($this->findByGuid($feed, 'old-plain'));
+    }
+
+    public function testItGoesOnceItsLastLabelIsRemoved(): void
+    {
+        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
+        $labelled = $this->seedEntry($feed, 'old-labelled', $this->daysAgo(120));
+        $work = $this->attachLabel($labelled, 'Work');
+        $later = $this->attachLabel($labelled, 'Later');
+
+        $this->entityManager->remove($work);
+        $this->entityManager->flush();
+        self::assertSame(0, $this->pruner->prune());
+
+        $this->entityManager->remove($later);
+        $this->entityManager->flush();
+        self::assertSame(1, $this->pruner->prune());
+        self::assertNull($this->findByGuid($feed, 'old-labelled'));
+    }
+
+    public function testASavedPageStaysWhileItIsLabelledAndGoesAfterwards(): void
+    {
+        $saved = new Feed('saved:9003');
+        $saved->setSourceFormat(SourceFormat::SAVED);
+        $this->entityManager->persist($saved);
+        $this->entityManager->flush();
+        $label = $this->attachLabel($this->seedEntry($saved, 'labelled', $this->clock->now()), 'Work');
+        self::assertSame(0, $this->pruner->prune());
+
+        $this->entityManager->remove($label);
+        $this->entityManager->flush();
+
+        self::assertSame(1, $this->pruner->prune());
     }
 
     public function testProtectionAppliesAcrossUsers(): void

@@ -6,6 +6,7 @@ namespace App\Tests\Service\Library\SavedPosts;
 
 use App\Entity\BackedUpReadMark;
 use App\Entity\Entry;
+use App\Entity\EntryLabel;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
@@ -17,11 +18,13 @@ use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
+use App\Repository\EntryLabelRepository;
 use App\Repository\EntryRepository;
 use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\SavedEntryOriginRepository;
 use App\Repository\SavedPostRepository;
+use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Service\Library\SavedPosts\SavedPostRescue;
 use App\Service\Library\SavedPosts\SavedStateMover;
@@ -32,6 +35,7 @@ use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\EntryShareFixtures;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
@@ -41,6 +45,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SavedPostRescueTest extends DbTestCase
 {
+    use NamesLabels;
+
     private const string AT = SavedPostFixtures::AT;
 
     private User $user;
@@ -126,6 +132,25 @@ final class SavedPostRescueTest extends DbTestCase
 
         $copy = $this->entriesOf($this->savedFeed(SocialNetwork::Bluesky))[0];
         self::assertEquals($sharedAt, $this->sharedAtOf($copy->requireId()));
+    }
+
+    public function testALabelledPostMovesToTheSavedFeedWithItsLabelAndDate(): void
+    {
+        $feed = $this->feed('https://labelled.example/feed.xml', 'Labelled');
+        $subscription = $this->subscribe($this->user, $feed);
+        $labelled = $this->entry($feed, 'labelled', 'https://labelled.example/1');
+        $this->entry($feed, 'plain', 'https://labelled.example/2');
+        $labeledAt = new \DateTimeImmutable('2026-10-02T10:00:00Z');
+        $this->entityManager->persist(new EntryLabel($this->labelNamed($this->user, 'Work'), $labelled, $labeledAt));
+        $this->entityManager->flush();
+
+        $this->service()->unsubscribe($subscription);
+        $this->entityManager->clear();
+
+        $copies = $this->entriesOf($this->savedFeed(null));
+        self::assertSame(['labelled'], self::guidsOf($copies));
+        self::assertEquals([new NamedLabelModel('Work', $labeledAt)], $this->labelsOn($copies[0]));
+        self::assertNull($this->feedAt('https://labelled.example/feed.xml'));
     }
 
     public function testAProfileTitleLongerThanThePosterColumnIsCutTo255Characters(): void
@@ -506,6 +531,16 @@ final class SavedPostRescueTest extends DbTestCase
         $shares = $this->entityManager->getRepository(EntryShare::class);
 
         return $shares->findSharedAt($this->user->requireId(), $entryId);
+    }
+
+    /** @return list<NamedLabelModel> */
+    private function labelsOn(Entry $entry): array
+    {
+        /** @var EntryLabelRepository $entryLabels */
+        $entryLabels = $this->entityManager->getRepository(EntryLabel::class);
+        $entryId = $entry->requireId();
+
+        return $entryLabels->findDatedLabelsByEntryIds($this->user->requireId(), [$entryId])[$entryId] ?? [];
     }
 
     private function stateOf(Entry $entry): EntryState

@@ -9,6 +9,7 @@ use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\EntryCategory;
 use App\Entity\EntryGuid;
+use App\Entity\EntryLabel;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -29,6 +30,7 @@ use App\Service\Library\SavedPosts\Model\SavedCopyModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryShareFixtures;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\StateMarks;
@@ -38,6 +40,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class SavedPostRepositoryTest extends DbTestCase
 {
+    use NamesLabels;
+
     private const string AT = '2026-10-17 10:00:00';
 
     private User $user;
@@ -420,6 +424,26 @@ final class SavedPostRepositoryTest extends DbTestCase
         self::assertSame([$mine->requireId()], array_keys($flagged));
     }
 
+    public function testALabelledEntryIsFlaggedAndAnotherUsersLabelIsNot(): void
+    {
+        $feed = $this->subscribedFeed('https://labelled.example/feed.xml');
+        $mine = $this->entry($feed, 'mine', 'https://labelled.example/1');
+        $theirs = $this->entry($feed, 'theirs', 'https://labelled.example/2');
+        $this->entry($feed, 'plain', 'https://labelled.example/3');
+        $elsewhere = $this->entry($this->subscribedFeed('https://elsewhere.example/feed.xml'), 'elsewhere', null);
+        /** @var UserPasswordHasherInterface $hasher */
+        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
+        $other = (new UserFactory($this->entityManager, $hasher))->create('saved-posts-labeller@example.test');
+        $this->attachLabel($this->user, 'Work', $mine);
+        $this->attachLabel($this->user, 'Later', $mine);
+        $this->attachLabel($this->user, 'Work', $elsewhere);
+        $this->attachLabel($other, 'Work', $theirs);
+
+        $flagged = $this->repository()->findFlagged($this->user->requireId(), $feed->requireId());
+
+        self::assertSame([$mine->requireId() => $mine->getLocation()->getUrlHash()], $flagged);
+    }
+
     public function testARenamedCopyTakesThePosterAndFillsOnlyAMissingAvatar(): void
     {
         $profile = $this->subscribedFeed('https://bsky.app/profile/did:plc:eve/rss');
@@ -520,6 +544,13 @@ final class SavedPostRepositoryTest extends DbTestCase
             static fn (LinkCardContent $card): string => $card->url,
             $cards->contentsByEntryIds([$entryId])[$entryId] ?? [],
         );
+    }
+
+    private function attachLabel(User $user, string $name, Entry $entry): void
+    {
+        $labeledAt = new \DateTimeImmutable(self::AT);
+        $this->entityManager->persist(new EntryLabel($this->labelNamed($user, $name), $entry, $labeledAt));
+        $this->entityManager->flush();
     }
 
     private function state(Entry $entry): EntryState

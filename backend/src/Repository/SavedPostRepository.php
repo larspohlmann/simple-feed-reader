@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\EntryGuid;
+use App\Entity\EntryLabel;
 use App\Entity\EntryOrigin;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
@@ -27,31 +28,33 @@ final readonly class SavedPostRepository
     ) {
     }
 
-    /** @return array<int, ?string> */
+    /** @return array<int, ?string> url hashes by entry id: what the user favorited, kept, shared or labelled */
     public function findFlagged(int $userId, int $feedId): array
     {
-        $flaggedStates = $this->buildMarkedEntriesQuery($userId, $feedId, EntryState::class, 'mark')
-            ->andWhere('mark.favoritedAt IS NOT NULL OR mark.keptAt IS NOT NULL');
-        $flagged = $this->urlHashesById($flaggedStates) + $this->urlHashesById(
-            $this->buildMarkedEntriesQuery($userId, $feedId, EntryShare::class, 'mark'),
-        );
+        $marked = $this->buildFeedEntriesQuery($feedId)
+            ->join(EntryState::class, 'state', 'ON', 'state.entry = e AND state.user = :user')
+            ->andWhere('state.favoritedAt IS NOT NULL OR state.keptAt IS NOT NULL')
+            ->setParameter('user', $userId);
+        $shared = $this->buildFeedEntriesQuery($feedId)
+            ->join(EntryShare::class, 'share', 'ON', 'share.entry = e AND share.user = :user')
+            ->setParameter('user', $userId);
+        $labelled = $this->buildFeedEntriesQuery($feedId)
+            ->join(EntryLabel::class, 'entryLabel', 'ON', 'entryLabel.entry = e')
+            ->join('entryLabel.label', 'label')
+            ->andWhere('label.user = :user')
+            ->setParameter('user', $userId);
+        $flagged = $this->urlHashesById($marked) + $this->urlHashesById($shared) + $this->urlHashesById($labelled);
         ksort($flagged);
 
         return $flagged;
     }
 
-    private function buildMarkedEntriesQuery(
-        int $userId,
-        int $feedId,
-        string $markClass,
-        string $markAlias,
-    ): QueryBuilder {
+    private function buildFeedEntriesQuery(int $feedId): QueryBuilder
+    {
         return $this->entityManager->createQueryBuilder()
             ->select('e.id AS id', 'e.location.urlHash AS urlHash')
             ->from(Entry::class, 'e')
-            ->join($markClass, $markAlias, 'ON', \sprintf('%1$s.entry = e AND %1$s.user = :user', $markAlias))
             ->andWhere('e.feed = :feed')
-            ->setParameter('user', $userId)
             ->setParameter('feed', $feedId);
     }
 
