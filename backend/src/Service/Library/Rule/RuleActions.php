@@ -63,4 +63,15 @@ final readonly class RuleActions
             $handler->forgetFeeds($userId, $feedIds);
         }
     }
+
+    /** @return array<int, int> by rule id, without a rule that has no result */
+    public function countByRule(int $userId): array
+    {
+        $counts = [];
+        foreach ($this->handlers as $handler) {
+            $counts += $handler->countByRule($userId);
+        }
+
+        return $counts;
+    }
 }

@@ -16,12 +16,14 @@ use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\RecordsQueries;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 final class RuleRepositoryTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use RecordsQueries;
 
     private User $user;
@@ -97,6 +99,35 @@ final class RuleRepositoryTest extends DbTestCase
         self::assertFalse($this->rules()->existsForUser($userId, $words, 'bayérn'));
         self::assertFalse($this->rules()->existsForUser($userId, $account, 'bayern'));
         self::assertFalse($this->rules()->existsForUser($otherId, $words, 'bayern'));
+    }
+
+    public function testExistsForUserTellsLabelsApartAndLeavesOutTheExcludedRule(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $other = $this->labelNamed($this->user, 'Other');
+        $rule = $this->persistLabelingRule($label, 'bayern');
+        $userId = $this->user->requireId();
+        $condition = new RuleConditionModel(RuleConditionKind::Words, 'Bayern');
+        $setsLabel = new RuleDefinitionModel($condition, RuleAction::Label, $label->requireId());
+        $setsOther = new RuleDefinitionModel($condition, RuleAction::Label, $other->requireId());
+
+        self::assertTrue($this->rules()->existsForUser($userId, $setsLabel, 'bayern'));
+        self::assertFalse($this->rules()->existsForUser($userId, $setsOther, 'bayern'));
+        self::assertFalse($this->rules()->existsForUser($userId, self::toMute($condition->kind), 'bayern'));
+        self::assertFalse($this->rules()->existsForUser($userId, $setsLabel, 'bayern', $rule->requireId()));
+        self::assertTrue($this->rules()->existsForUser($userId, $setsLabel, 'bayern', $rule->requireId() + 1));
+    }
+
+    public function testAModelNamesTheLabelItsRuleSets(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $this->persistLabelingRule($label);
+        $this->persistRule($this->user, RuleConditionKind::Words, 'Bayern');
+
+        self::assertSame([$label->requireId(), null], array_map(
+            static fn (RuleModel $model): ?int => $model->labelId,
+            $this->rules()->findModelsForUsers([$this->user->requireId()]),
+        ));
     }
 
     public function testRequireOneForUserRefusesAnotherUsersRule(): void

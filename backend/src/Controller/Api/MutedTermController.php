@@ -12,6 +12,7 @@ use App\Http\MutedTermJson;
 use App\Repository\MutedEntryRepository;
 use App\Repository\RuleRepository;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\Rule\RuleEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -67,7 +68,7 @@ final readonly class MutedTermController
     ): JsonResponse {
         $userId = $user->requireId();
         $rule = $this->rules->requireOneForUser($userId, $id);
-        $this->editor->changeFeeds($rule, $request->toFeeds());
+        $this->editor->change($rule, RuleDefinitionModel::fromRule($rule), $request->toFeeds());
         $this->backfill->matchChosenFeedsNow($rule);
         $mutedCounts = $this->mutedEntries->countHiddenByRuleForUser($userId);
 

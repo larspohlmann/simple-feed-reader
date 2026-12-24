@@ -7,4 +7,5 @@ namespace App\Enum;
 enum RuleAction: string
 {
     case Mute = 'mute';
+    case Label = 'label';
 }

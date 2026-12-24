@@ -11,9 +11,12 @@ use App\Entity\MutedEntry;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
+use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
 use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\Rule\RuleEditor;
@@ -22,6 +25,7 @@ use App\Service\Library\Rule\RuleMatcher;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\RuleLockProbe;
@@ -35,6 +39,7 @@ use Symfony\Component\Lock\LockFactory;
 final class RuleBackfillTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use SeedsUsers;
 
     private RuleBackfill $backfill;
@@ -654,7 +659,11 @@ final class RuleBackfillTest extends DbTestCase
         $stopped = $this->reloadRule($rule);
         self::assertTrue($stopped->isBackfilling());
 
-        $this->editor()->changeFeeds($stopped, new RuleFeedsModel(false, [$addedSubscription->requireId()]));
+        $this->editor()->change(
+            $stopped,
+            RuleDefinitionModel::fromRule($stopped),
+            new RuleFeedsModel(false, [$addedSubscription->requireId()]),
+        );
         $this->backfill->sweep($this->deadlineIn(60));
 
         self::assertSame([$mutedLast->requireId()], $this->findMutedEntryIds());
@@ -766,6 +775,66 @@ final class RuleBackfillTest extends DbTestCase
         $this->backfill->matchChosenFeedsNow($rule);
 
         self::assertCount(RuleBackfill::BATCH_SIZE, $this->findMutedEntryIds());
+    }
+
+    public function testATermCorrectedDuringTheWalkLeavesOnlyTheNewTermsLabels(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $label = $this->labelNamed($alice, 'Work');
+        $early = $this->persistEntry($feed, 'Tablet and phone');
+        $this->persistCandidatesInTurn(RuleBackfill::BATCH_SIZE, $feed);
+        $late = $this->persistEntry($feed, 'Phone');
+        $rule = $this->persistLabelingRule($label, '(g+)');
+        $rule->startBackfillUpTo($late->requireId());
+        $rule->advanceMatchedUpTo($early->requireId() - 1);
+        $this->entityManager->flush();
+        $this->backfill->sweep($this->deadlineIn(-1));
+        self::assertNotSame([], $this->findLabelRows($label));
+        $stopped = $this->reloadRule($rule);
+        self::assertTrue($stopped->isBackfilling());
+
+        $this->editor()->change(
+            $stopped,
+            new RuleDefinitionModel(
+                new RuleConditionModel(RuleConditionKind::Words, 'phone'),
+                RuleAction::Label,
+                $label->requireId(),
+            ),
+            new RuleFeedsModel(true, []),
+        );
+        self::assertSame([], $this->findLabelRows($label));
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame(
+            [[$early->requireId(), $rule->requireId()], [$late->requireId(), $rule->requireId()]],
+            $this->findLabelRows($label),
+        );
+        self::assertFalse($this->reloadRule($rule)->isBackfilling());
+    }
+
+    public function testALabelDeletedWhileASliceSetsItEndsThePass(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $label = $this->labelNamed($alice, 'Work');
+        $newest = $this->persistEntry($feed, 'tablet');
+        $rule = $this->persistLabelingRule($label, 'tablet');
+        $rule->startBackfillUpTo($newest->requireId());
+        $this->entityManager->flush();
+        $this->queryRecorder()->interruptBefore(
+            'INTO entry_label (',
+            function () use ($label): void {
+                $this->entityManager->getConnection()->delete('label', ['id' => $label->requireId()]);
+            },
+        );
+
+        $report = $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame(0, $report->resultsStored);
+        self::assertTrue($report->caughtUp);
+        self::assertSame([], $this->entityManager->getRepository(Rule::class)->findAll());
+        self::assertSame([], $this->findLabelRows($label));
     }
 
     /** @param \Closure(Connection): mixed $work what another process stores between two slices */

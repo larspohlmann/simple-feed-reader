@@ -58,6 +58,7 @@ final readonly class ArrivedEntries
     {
         $mutes = array_filter($matches, static fn (RuleMatchModel $match): bool => match ($match->rule->action) {
             RuleAction::Mute => true,
+            RuleAction::Label => false,
         });
 
         return array_column($mutes, 'entryId', 'entryId');

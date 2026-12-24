@@ -11,6 +11,7 @@ use App\Service\Library\Rule\Exception\RuleNotAHandleException;
 use App\Service\Library\Rule\Exception\RuleTakenException;
 use App\Service\Library\Rule\Exception\RuleTooVagueException;
 use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
+use App\Service\Library\Rule\Exception\RuleUnknownLabelException;
 use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -64,6 +65,12 @@ final class MutedTermProblemsTest extends TestCase
             new RuleUnknownFeedException('subscriptionIds must all be your feeds, without duplicates.'),
             'muted_term_unknown_feed',
             'Unknown feed',
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+        ];
+        yield 'unknown label' => [
+            new RuleUnknownLabelException('labelId must be one of your labels.'),
+            'rule_unknown_label',
+            'Unknown label',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'invalid' => [

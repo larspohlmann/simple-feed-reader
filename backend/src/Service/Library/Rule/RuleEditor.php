@@ -7,6 +7,7 @@ namespace App\Service\Library\Rule;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Repository\Exception\RecordNotFoundException;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
 use App\Repository\SubscriptionRepository;
@@ -16,6 +17,7 @@ use App\Service\Library\Rule\Exception\RuleNotAHandleException;
 use App\Service\Library\Rule\Exception\RuleTakenException;
 use App\Service\Library\Rule\Exception\RuleTooVagueException;
 use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
+use App\Service\Library\Rule\Exception\RuleUnknownLabelException;
 use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
@@ -48,6 +50,7 @@ final readonly class RuleEditor
      * @throws RuleTakenException
      * @throws RuleTooVagueException
      * @throws RuleUnknownFeedException
+     * @throws RuleUnknownLabelException
      */
     public function add(User $user, RuleDefinitionModel $definition, RuleFeedsModel $feeds): Rule
     {
@@ -63,26 +66,31 @@ final readonly class RuleEditor
         }
         self::applyFeeds($rule, $feeds, $this->requireSubscriptions($userId, $feeds));
         $this->entityManager->persist($rule);
-        try {
-            $this->entityManager->flush();
-        } catch (UniqueConstraintViolationException $exception) {
-            throw new RuleTakenException('This term is muted already.', previous: $exception);
-        }
+        $this->flushUnlessTaken();
         $this->startBackfill($rule);
 
         return $rule;
     }
 
-    /** @throws RuleUnknownFeedException */
-    public function changeFeeds(Rule $rule, RuleFeedsModel $feeds): void
+    /**
+     * A new definition undoes what the rule did and matches from the start; new feeds alone keep the results in the
+     * feeds that stay.
+     *
+     * @throws InvalidRuleException
+     * @throws RecordNotFoundException when the rule is gone by now
+     * @throws RuleNotAHandleException
+     * @throws RuleTakenException
+     * @throws RuleTooVagueException
+     * @throws RuleUnknownFeedException
+     * @throws RuleUnknownLabelException
+     */
+    public function change(Rule $rule, RuleDefinitionModel $definition, RuleFeedsModel $feeds): void
     {
-        $userId = $rule->getUser()->requireId();
-        $subscriptions = $this->requireSubscriptions($userId, $feeds);
-        $broughtBackIds = $this->ruleLock->runChange(
-            $rule->requireId(),
-            fn (): array => $this->changeLockedRule($rule, $feeds, $subscriptions),
-        );
-        $this->matchAgain($userId, $broughtBackIds);
+        $subscriptions = $this->requireSubscriptions($rule->getUser()->requireId(), $feeds);
+        $this->changeUnderLock($rule, fn (Rule $stored): array =>
+            RuleDefinitionModel::fromRule($stored)->isSameAs($definition)
+                ? $this->changeLockedFeeds($stored, $feeds, $subscriptions)
+                : $this->redefineLocked($stored, $definition, $feeds, $subscriptions));
     }
 
     /** For a feed the app swaps by itself: every rule that chose $previous chooses $replacement as well. */
@@ -105,14 +113,35 @@ final readonly class RuleEditor
         $this->matchAgain($userId, $broughtBackIds);
     }
 
+    private function changeFeeds(Rule $rule, RuleFeedsModel $feeds): void
+    {
+        $subscriptions = $this->requireSubscriptions($rule->getUser()->requireId(), $feeds);
+        $this->changeUnderLock(
+            $rule,
+            fn (Rule $stored): array => $this->changeLockedFeeds($stored, $feeds, $subscriptions),
+        );
+    }
+
     /**
-     * Locks the rule first: storing an arriving post's result locks it too, and the other order would deadlock.
+     * The change gets the rule as it is stored by then: a slice or another request may have written to it.
      *
-     * @return list<int> the entries it brought back
+     * @param \Closure(Rule): list<int> $change returns the entries it brought back
      */
+    private function changeUnderLock(Rule $rule, \Closure $change): void
+    {
+        $userId = $rule->getUser()->requireId();
+        $ruleId = $rule->requireId();
+        $broughtBackIds = $this->ruleLock->runChange(
+            $ruleId,
+            fn (): array => $change($this->rules->requireOneForUser($userId, $ruleId)),
+        );
+        $this->matchAgain($userId, $broughtBackIds);
+    }
+
+    /** @return list<int> the entries it brought back */
     private function withdrawAndDelete(Rule $rule): array
     {
-        $this->entityManager->lock($rule, LockMode::PESSIMISTIC_WRITE);
+        $this->lockRow($rule);
         $broughtBackIds = $this->actions->withdraw($rule, []);
         $this->entityManager->remove($rule);
 
@@ -120,15 +149,62 @@ final readonly class RuleEditor
     }
 
     /**
-     * The refresh reads the mark and the feeds that a slice or another request stored since the rule was loaded.
-     *
+     * Comes before any write to what the rule did: storing an arriving post's result locks the row too, and the other
+     * order would deadlock.
+     */
+    private function lockRow(Rule $rule): void
+    {
+        $this->entityManager->lock($rule, LockMode::PESSIMISTIC_WRITE);
+    }
+
+    /**
      * @param list<Subscription> $subscriptions
      *
      * @return list<int> the entries it brought back
      */
-    private function changeLockedRule(Rule $rule, RuleFeedsModel $feeds, array $subscriptions): array
+    private function redefineLocked(
+        Rule $rule,
+        RuleDefinitionModel $definition,
+        RuleFeedsModel $feeds,
+        array $subscriptions,
+    ): array {
+        $user = $rule->getUser();
+        $draft = $this->ruleFactory->create($user, $definition);
+        $normalizedTerm = $draft->getNormalizedTerm();
+        if ($this->rules->existsForUser($user->requireId(), $definition, $normalizedTerm, $rule->requireId())) {
+            throw new RuleTakenException('This term is muted already.');
+        }
+        $broughtBackIds = $this->entityManager->wrapInTransaction(
+            fn (): array => $this->storeDefinition($rule, $draft, $feeds, $subscriptions),
+        );
+        $this->startBackfill($rule);
+
+        return $broughtBackIds;
+    }
+
+    /**
+     * @param list<Subscription> $subscriptions
+     *
+     * @return list<int> the entries it brought back
+     */
+    private function storeDefinition(Rule $rule, Rule $draft, RuleFeedsModel $feeds, array $subscriptions): array
     {
-        $this->entityManager->refresh($rule);
+        $this->lockRow($rule);
+        $broughtBackIds = $this->actions->withdraw($rule, []);
+        $rule->redefine($draft);
+        self::applyFeeds($rule, $feeds, $subscriptions);
+        $this->flushUnlessTaken();
+
+        return $broughtBackIds;
+    }
+
+    /**
+     * @param list<Subscription> $subscriptions
+     *
+     * @return list<int> the entries it brought back
+     */
+    private function changeLockedFeeds(Rule $rule, RuleFeedsModel $feeds, array $subscriptions): array
+    {
         $hasAddedFeed = self::hasAddedFeed($rule, $feeds);
         if (!$hasAddedFeed && !self::hasDroppedFeed($rule, $feeds)) {
             return [];
@@ -150,10 +226,20 @@ final readonly class RuleEditor
      */
     private function storeFeeds(Rule $rule, RuleFeedsModel $feeds, array $subscriptions): array
     {
+        $this->lockRow($rule);
         self::applyFeeds($rule, $feeds, $subscriptions);
         $this->entityManager->flush();
 
         return $feeds->allFeeds ? [] : $this->actions->withdraw($rule, self::collectFeedIds($subscriptions));
+    }
+
+    private function flushUnlessTaken(): void
+    {
+        try {
+            $this->entityManager->flush();
+        } catch (UniqueConstraintViolationException $exception) {
+            throw new RuleTakenException('This term is muted already.', previous: $exception);
+        }
     }
 
     /**

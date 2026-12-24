@@ -69,7 +69,7 @@ final class RuleRepository extends ServiceEntityRepository
         /**
          * @var list<array{
          *     id: int|string, userId: int|string, action: RuleAction, kind: RuleConditionKind, needle: string,
-         *     allFeeds: bool,
+         *     allFeeds: bool, labelId: int|string|null,
          * }> $rows
          */
         $rows = $this->createQueryBuilder('rule')
@@ -80,6 +80,7 @@ final class RuleRepository extends ServiceEntityRepository
                 'rule.kind AS kind',
                 'rule.normalizedTerm AS needle',
                 'rule.allFeeds AS allFeeds',
+                'IDENTITY(rule.label) AS labelId',
             )
             ->where('IDENTITY(rule.user) IN (:userIds)')
             ->setParameter('userIds', $userIds)
@@ -100,6 +101,7 @@ final class RuleRepository extends ServiceEntityRepository
                 $row['kind'],
                 $row['needle'],
                 $row['allFeeds'] ? null : $feedIds[(int) $row['id']],
+                null === $row['labelId'] ? null : (int) $row['labelId'],
             ),
             $rows,
         );
@@ -145,23 +147,33 @@ final class RuleRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
     }
 
-    public function existsForUser(int $userId, RuleDefinitionModel $definition, string $normalizedTerm): bool
-    {
-        return null !== $this->createQueryBuilder('rule')
+    public function existsForUser(
+        int $userId,
+        RuleDefinitionModel $definition,
+        string $normalizedTerm,
+        ?int $excludedRuleId = null,
+    ): bool {
+        $query = $this->createQueryBuilder('rule')
             ->select('rule.id')
             ->where('IDENTITY(rule.user) = :user')
             ->andWhere('rule.action = :action')
+            ->andWhere('rule.actionTargetId = :target')
             ->andWhere('rule.kind = :kind')
             ->andWhere('rule.normalizedTerm = :normalizedTerm')
             ->setParameter('user', $userId)
             ->setParameter('action', $definition->action)
+            ->setParameter('target', $definition->labelId ?? 0)
             ->setParameter('kind', $definition->condition->kind)
             ->setParameter('normalizedTerm', $normalizedTerm)
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
+            ->setMaxResults(1);
+        if (null !== $excludedRuleId) {
+            $query->andWhere('rule.id != :excluded')->setParameter('excluded', $excludedRuleId);
+        }
+
+        return null !== $query->getQuery()->getOneOrNullResult();
     }
 
+    /** As stored: a managed rule takes the stored values. */
     public function requireOneForUser(int $userId, int $ruleId): Rule
     {
         $rule = $this->createQueryBuilder('rule')
@@ -170,6 +182,7 @@ final class RuleRepository extends ServiceEntityRepository
             ->setParameter('id', $ruleId)
             ->setParameter('user', $userId)
             ->getQuery()
+            ->setHint(Query::HINT_REFRESH, true)
             ->getOneOrNullResult();
 
         return $rule instanceof Rule ? $rule : throw new RecordNotFoundException('No such muted term.');

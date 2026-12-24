@@ -495,9 +495,10 @@ final class EntryPrunerTest extends DbTestCase
         $byRule = $this->seedEntry($feed, 'old-labelled-by-rule', $this->daysAgo(120));
         $byBoth = $this->seedEntry($feed, 'old-labelled-by-both', $this->daysAgo(120));
         $user = $this->labelEntry($byBoth, 'Work')->getLabel()->getUser();
-        $rule = $this->persistLabelingRule($user);
-        $this->attachLabelByRule($this->labelNamed($user, 'Later'), $byRule, $rule);
-        $this->attachLabelByRule($this->labelNamed($user, 'Later'), $byBoth, $rule);
+        $later = $this->labelNamed($user, 'Later');
+        $rule = $this->persistLabelingRule($later);
+        $this->attachLabelByRule($later, $byRule, $rule);
+        $this->attachLabelByRule($later, $byBoth, $rule);
 
         self::assertSame(1, $this->pruner->prune());
 

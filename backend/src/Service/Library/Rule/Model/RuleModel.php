@@ -23,6 +23,7 @@ final readonly class RuleModel
         public RuleConditionKind $kind,
         public string $needle,
         public ?array $feedIds,
+        public ?int $labelId = null,
     ) {
         $this->pattern = match ($kind) {
             RuleConditionKind::Words => RuleText::buildWordsPattern($needle),
@@ -42,6 +43,7 @@ final readonly class RuleModel
             $rule->getKind(),
             $rule->getNormalizedTerm(),
             $feedIds,
+            $rule->getLabel()?->requireId(),
         );
     }
 

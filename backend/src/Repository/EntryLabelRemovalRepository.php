@@ -6,7 +6,6 @@ namespace App\Repository;
 
 use App\Doctrine\BulkInsert;
 use App\Entity\EntryLabelRemoval;
-use App\Entity\Label;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -48,17 +47,6 @@ final class EntryLabelRemovalRepository extends ServiceEntityRepository
         ))
             ->setParameter('label', $labelId)
             ->setParameter('entryIds', $entryIds)
-            ->execute();
-    }
-
-    public function deleteForUser(int $userId): void
-    {
-        $this->getEntityManager()->createQuery(\sprintf(
-            'DELETE FROM %s removal WHERE removal.label IN (SELECT label.id FROM %s label WHERE label.user = :user)',
-            EntryLabelRemoval::class,
-            Label::class,
-        ))
-            ->setParameter('user', $userId)
             ->execute();
     }
 }

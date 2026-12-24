@@ -118,6 +118,28 @@ final class LabelRepository extends ServiceEntityRepository
         );
     }
 
+    /** @return array<int, int> the entries each rule labelled, by rule id */
+    public function countByRuleForUser(int $userId): array
+    {
+        /** @var list<array{ruleId: int|string, entryCount: int|string}> $rows */
+        $rows = $this->getEntityManager()->createQueryBuilder()
+            ->select('rule.id AS ruleId', 'COUNT(entryLabel.entry) AS entryCount')
+            ->from(EntryLabel::class, 'entryLabel')
+            ->join('entryLabel.rule', 'rule')
+            ->where('rule.user = :user')
+            ->groupBy('rule.id')
+            ->setParameter('user', $userId)
+            ->getQuery()
+            ->getScalarResult();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row['ruleId']] = (int) $row['entryCount'];
+        }
+
+        return $counts;
+    }
+
     /** @return list<LabelTallyModel> */
     private function tallyLabels(int $userId): array
     {

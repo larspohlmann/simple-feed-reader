@@ -83,6 +83,7 @@ final class Rule
         string $term,
         string $normalizedTerm,
         \DateTimeImmutable $createdAt,
+        ?Label $label = null,
     ) {
         $this->user = $user;
         $this->action = $action;
@@ -90,6 +91,8 @@ final class Rule
         $this->term = $term;
         $this->normalizedTerm = $normalizedTerm;
         $this->createdAt = $createdAt;
+        $this->label = $label;
+        $this->actionTargetId = $label?->requireId() ?? 0;
         $this->subscriptions = new ArrayCollection();
     }
 
@@ -106,6 +109,11 @@ final class Rule
     public function getAction(): RuleAction
     {
         return $this->action;
+    }
+
+    public function getLabel(): ?Label
+    {
+        return $this->label;
     }
 
     public function getKind(): RuleConditionKind
@@ -126,6 +134,17 @@ final class Rule
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    /** Takes the action, label, kind and term of $draft, a rule that is never stored itself. */
+    public function redefine(self $draft): void
+    {
+        $this->action = $draft->action;
+        $this->label = $draft->label;
+        $this->actionTargetId = $draft->actionTargetId;
+        $this->kind = $draft->kind;
+        $this->term = $draft->term;
+        $this->normalizedTerm = $draft->normalizedTerm;
     }
 
     public function getMatchedUpToEntryId(): int

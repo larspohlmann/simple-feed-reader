@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\CanonicalItem;
 use App\Entity\Entry;
+use App\Entity\EntryLabelRemoval;
 use App\Entity\Subscription;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -35,19 +36,64 @@ final readonly class EntryCopyRepository
         foreach ($entryIds as $entryId) {
             $copyIds[$entryId] = [$entryId => $entryId];
         }
-        // One query per key, as in DuplicateCollapseDql: an OR of the keys loses their indexes.
+        foreach ($this->buildCopyQueries($entryIds) as $copyQuery) {
+            foreach (self::findPairs($copyQuery, $userId) as $pair) {
+                $copyIds[$pair['entryId']][$pair['copyId']] = $pair['copyId'];
+            }
+        }
+
+        return array_map(self::sortIds(...), $copyIds);
+    }
+
+    /**
+     * A copy counts whether or not the reader still follows its feed. Asking for some labels only would let SQLite walk
+     * every removal of those labels instead of the entries.
+     *
+     * @param list<int> $entryIds
+     *
+     * @return array<int, list<int>> by entry id, the labels, of any user, taken off a copy of it
+     */
+    public function findLabelIdsTakenOffCopies(array $entryIds): array
+    {
+        if ($entryIds === []) {
+            return [];
+        }
+
+        $labelIdsByEntryId = [];
+        foreach ($this->buildCopyQueries($entryIds) as $copyQuery) {
+            /** @var list<array{entryId: int, labelId: int|string}> $rows */
+            $rows = $copyQuery
+                ->select('source.id AS entryId', 'IDENTITY(removal.label) AS labelId')
+                ->join(EntryLabelRemoval::class, 'removal', 'ON', 'removal.entry = copy')
+                ->getQuery()
+                ->getArrayResult();
+            foreach ($rows as $row) {
+                $labelIdsByEntryId[$row['entryId']][] = (int) $row['labelId'];
+            }
+        }
+
+        return $labelIdsByEntryId;
+    }
+
+    /**
+     * One query per key, as in DuplicateCollapseDql: an OR of the keys loses their indexes.
+     *
+     * @param list<int> $entryIds
+     *
+     * @return list<QueryBuilder> each from the entries as `source` to their copies as `copy`
+     */
+    private function buildCopyQueries(array $entryIds): array
+    {
         $copyQueries = [
             $this->buildSharedFieldQuery('canonicalItem'),
             $this->buildSharedFieldQuery('location.urlHash'),
             $this->buildCrossPostQuery(),
         ];
         foreach ($copyQueries as $copyQuery) {
-            foreach (self::findPairs($copyQuery, $userId, $entryIds) as $pair) {
-                $copyIds[$pair['entryId']][$pair['copyId']] = $pair['copyId'];
-            }
+            $copyQuery->where('source.id IN (:entryIds)')->setParameter('entryIds', $entryIds);
         }
 
-        return array_map(self::sortIds(...), $copyIds);
+        return $copyQueries;
     }
 
     private function buildSharedFieldQuery(string $sharedField): QueryBuilder
@@ -67,23 +113,17 @@ final readonly class EntryCopyRepository
     private function createSourceQuery(): QueryBuilder
     {
         return $this->entityManager->createQueryBuilder()
-            ->select('source.id AS entryId', 'copy.id AS copyId')
             ->from(Entry::class, 'source');
     }
 
-    /**
-     * @param list<int> $entryIds
-     *
-     * @return list<array{entryId: int, copyId: int}>
-     */
-    private static function findPairs(QueryBuilder $copyQuery, int $userId, array $entryIds): array
+    /** @return list<array{entryId: int, copyId: int}> */
+    private static function findPairs(QueryBuilder $copyQuery, int $userId): array
     {
         /** @var list<array{entryId: int, copyId: int}> $pairs */
         $pairs = $copyQuery
+            ->select('source.id AS entryId', 'copy.id AS copyId')
             ->join(Subscription::class, 'subscription', 'ON', 'subscription.feed = copy.feed')
-            ->where('source.id IN (:entryIds)')
             ->andWhere('subscription.user = :user')
-            ->setParameter('entryIds', $entryIds)
             ->setParameter('user', $userId)
             ->getQuery()
             ->getArrayResult();

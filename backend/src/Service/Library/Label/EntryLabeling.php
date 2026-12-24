@@ -34,7 +34,7 @@ final readonly class EntryLabeling
         $user = $label->getUser();
         $this->stateResolver->resolve($user, $row);
         $entryId = $row->entry->requireId();
-        $this->entryLabels->attachByHand($label->requireId(), $entryId, $this->clock->now());
+        $this->entryLabels->attachByHand([$entryId => [$label->requireId() => $this->clock->now()]]);
         $this->entryLabelRemovals->forget($label->requireId(), $this->findCopyIds($user, $entryId));
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $row->entry);
     }
@@ -57,7 +57,7 @@ final readonly class EntryLabeling
             }
         }
 
-        $this->entryLabels->addMissing($labeledAtByEntryId);
+        $this->entryLabels->attachByHand($labeledAtByEntryId);
     }
 
     public function detach(Label $label, Entry $entry): void

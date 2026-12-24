@@ -11,6 +11,7 @@ use App\Service\Library\Rule\Exception\RuleNotAHandleException;
 use App\Service\Library\Rule\Exception\RuleTakenException;
 use App\Service\Library\Rule\Exception\RuleTooVagueException;
 use App\Service\Library\Rule\Exception\RuleUnknownFeedException;
+use App\Service\Library\Rule\Exception\RuleUnknownLabelException;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MutedTermProblems implements ExceptionProblemsInterface
@@ -41,6 +42,11 @@ final readonly class MutedTermProblems implements ExceptionProblemsInterface
             RuleUnknownFeedException::class => new MessageProblem(
                 'muted_term_unknown_feed',
                 'Unknown feed',
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            ),
+            RuleUnknownLabelException::class => new MessageProblem(
+                'rule_unknown_label',
+                'Unknown label',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             InvalidRuleException::class => new MessageProblem(

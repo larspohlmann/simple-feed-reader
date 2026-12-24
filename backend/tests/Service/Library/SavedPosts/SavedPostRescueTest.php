@@ -160,7 +160,7 @@ final class SavedPostRescueTest extends DbTestCase
         $byRule = $this->entry($feed, 'by-rule', 'https://labelled.example/2');
         $work = $this->labelNamed($this->user, 'Work');
         $this->attachLabel($work, $byHand);
-        $this->attachLabelByRule($work, $byRule, $this->persistLabelingRule($this->user));
+        $this->attachLabelByRule($work, $byRule, $this->persistLabelingRule($work));
 
         $this->service()->unsubscribe($subscription);
         $this->entityManager->clear();

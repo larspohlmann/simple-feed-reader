@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Entity;
 
 use App\Entity\Feed;
+use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -68,6 +69,34 @@ final class RuleTest extends TestCase
         $rule->addSubscription($second);
 
         self::assertSame([$first, $second], $rule->getSubscriptions());
+    }
+
+    public function testRedefiningTakesEveryPartOfTheDefinitionAndNothingElse(): void
+    {
+        $rule = $this->buildRule();
+        $rule->restrictToSubscriptions([$this->buildSubscription('https://a.example.com/feed')]);
+        $rule->startBackfillUpTo(9);
+        $label = new Label($rule->getUser(), 'Later');
+        new \ReflectionProperty($label, 'id')->setValue($label, 7);
+
+        $rule->redefine(new Rule(
+            $rule->getUser(),
+            RuleAction::Label,
+            RuleConditionKind::Title,
+            'Hamburg',
+            'hamburg',
+            new \DateTimeImmutable('2026-12-24 12:00:00'),
+            $label,
+        ));
+
+        self::assertSame(RuleAction::Label, $rule->getAction());
+        self::assertSame($label, $rule->getLabel());
+        self::assertSame(RuleConditionKind::Title, $rule->getKind());
+        self::assertSame('Hamburg', $rule->getTerm());
+        self::assertSame('hamburg', $rule->getNormalizedTerm());
+        self::assertSame('2026-11-29 12:00:00', $rule->getCreatedAt()->format('Y-m-d H:i:s'));
+        self::assertCount(1, $rule->getSubscriptions());
+        self::assertSame(9, $rule->getBackfillCeilingEntryId());
     }
 
     private function buildRule(): Rule

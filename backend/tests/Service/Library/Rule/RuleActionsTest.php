@@ -22,18 +22,26 @@ final class RuleActionsTest extends KernelTestCase
     use AssignsEntityIds;
 
     private RecordingRuleActionHandler $muting;
-    private RecordingRuleActionHandler $other;
+    private RecordingRuleActionHandler $labelling;
     private RuleActions $actions;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->muting = new RecordingRuleActionHandler(storedCount: 2, withdrawnIds: [21, 22]);
-        $this->other = new RecordingRuleActionHandler(storedCount: 5, withdrawnIds: [99]);
+        $this->muting = new RecordingRuleActionHandler(
+            storedCount: 2,
+            withdrawnIds: [21, 22],
+            countsByRule: [1 => 4, 3 => 1],
+        );
+        $this->labelling = new RecordingRuleActionHandler(
+            storedCount: 5,
+            withdrawnIds: [99],
+            countsByRule: [2 => 6],
+        );
         $this->actions = new RuleActions(new ServiceLocator([
             RuleAction::Mute->value => fn (): RecordingRuleActionHandler => $this->muting,
-            'other' => fn (): RecordingRuleActionHandler => $this->other,
+            RuleAction::Label->value => fn (): RecordingRuleActionHandler => $this->labelling,
         ]));
     }
 
@@ -44,7 +52,38 @@ final class RuleActionsTest extends KernelTestCase
         self::assertSame(2, $this->actions->apply($matches));
 
         self::assertSame([['apply', $matches]], $this->muting->calls);
-        self::assertSame([], $this->other->calls);
+        self::assertSame([], $this->labelling->calls);
+    }
+
+    public function testAMixedListIsSplitByActionInItsOrder(): void
+    {
+        $mutes = [
+            self::buildMuteMatch(ruleId: 1, entryId: 21),
+            self::buildMuteMatch(ruleId: 4, entryId: 21),
+            self::buildMuteMatch(ruleId: 1, entryId: 22),
+        ];
+        $labels = [
+            self::buildLabelMatch(ruleId: 2, entryId: 21),
+            self::buildLabelMatch(ruleId: 3, entryId: 21),
+            self::buildLabelMatch(ruleId: 2, entryId: 22),
+        ];
+
+        self::assertSame(7, $this->actions->apply(
+            [$mutes[0], $labels[0], $labels[1], $mutes[1], $mutes[2], $labels[2]],
+        ));
+
+        self::assertSame([['apply', $mutes]], $this->muting->calls);
+        self::assertSame([['apply', $labels]], $this->labelling->calls);
+    }
+
+    public function testCountsOfAllHandlersAreMergedByRule(): void
+    {
+        $counts = $this->actions->countByRule(8);
+
+        ksort($counts);
+        self::assertSame([1 => 4, 2 => 6, 3 => 1], $counts);
+        self::assertSame([['countByRule', 8]], $this->muting->calls);
+        self::assertSame([['countByRule', 8]], $this->labelling->calls);
     }
 
     public function testNoMatchReachesNoHandler(): void
@@ -52,7 +91,7 @@ final class RuleActionsTest extends KernelTestCase
         self::assertSame(0, $this->actions->apply([]));
 
         self::assertSame([], $this->muting->calls);
-        self::assertSame([], $this->other->calls);
+        self::assertSame([], $this->labelling->calls);
     }
 
     public function testWithdrawAsksOnlyTheRulesOwnHandler(): void
@@ -60,7 +99,7 @@ final class RuleActionsTest extends KernelTestCase
         self::assertSame([21, 22], $this->actions->withdraw(self::buildMuteRule(7), [3]));
 
         self::assertSame([['withdraw', 7, [3]]], $this->muting->calls);
-        self::assertSame([], $this->other->calls);
+        self::assertSame([], $this->labelling->calls);
     }
 
     public function testForgetEntriesReachesEveryHandler(): void
@@ -68,7 +107,7 @@ final class RuleActionsTest extends KernelTestCase
         $this->actions->forgetEntries([21, 22]);
 
         self::assertSame([['forgetEntries', [21, 22]]], $this->muting->calls);
-        self::assertSame([['forgetEntries', [21, 22]]], $this->other->calls);
+        self::assertSame([['forgetEntries', [21, 22]]], $this->labelling->calls);
     }
 
     public function testForgetFeedsReachesEveryHandler(): void
@@ -76,7 +115,7 @@ final class RuleActionsTest extends KernelTestCase
         $this->actions->forgetFeeds(1, [3, 4]);
 
         self::assertSame([['forgetFeeds', 1, [3, 4]]], $this->muting->calls);
-        self::assertSame([['forgetFeeds', 1, [3, 4]]], $this->other->calls);
+        self::assertSame([['forgetFeeds', 1, [3, 4]]], $this->labelling->calls);
     }
 
     /** A locator fails only at runtime where a `match` would fail PHPStan. */
@@ -97,6 +136,14 @@ final class RuleActionsTest extends KernelTestCase
     {
         return new RuleMatchModel(
             new RuleModel($ruleId, 1, RuleAction::Mute, RuleConditionKind::Words, 'tablet', null),
+            $entryId,
+        );
+    }
+
+    private static function buildLabelMatch(int $ruleId, int $entryId): RuleMatchModel
+    {
+        return new RuleMatchModel(
+            new RuleModel($ruleId, 1, RuleAction::Label, RuleConditionKind::Words, 'tablet', null, 9),
             $entryId,
         );
     }
