@@ -29,6 +29,7 @@ import { ReaderOnboarding } from './reader-onboarding.service';
 import { PasskeyFirstBootOffer } from './passkey-first-boot-offer.service';
 import { SavedSearchToggle } from './saved-search-toggle.service';
 import { StoryOverlay } from './story-overlay.service';
+import { injectSwipeReturnsToArticle } from './search-back-swipe';
 import { injectListOnScreen } from './list-cover';
 import { provideRouteList } from './route-list-context';
 import { ListContext } from '../state/list-context';
@@ -266,6 +267,8 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Mirror of the sidebar's Organise model. Owned here so closing the drawer
    *  can reset it, and so the close-swipe pauses while a drag is possible. */
   readonly sidebarOrganising = signal(false);
+
+  protected readonly swipeReturnsToArticle = injectSwipeReturnsToArticle();
 
   /** The open drawer covers the list; nothing may scroll it beneath. A full-screen article
    *  pins the list itself (PageScrollOwner, #2038). */

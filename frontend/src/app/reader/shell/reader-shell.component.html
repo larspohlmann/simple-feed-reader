@@ -66,9 +66,14 @@
   appDrawerSwipe
   [appDrawerSwipeOpen]="sidebarOpen()"
   [appDrawerSwipeDisabled]="
-    !screen.isNarrow() || articleFullscreen() || storyOverlay.returnsToList() || sidebarOrganising()
+    !(screen.isNarrow() || swipeReturnsToArticle()) ||
+    articleFullscreen() ||
+    storyOverlay.returnsToList() ||
+    sidebarOrganising()
   "
-  (appDrawerSwipeOpenDrawer)="setSidebarOpen(true)"
+  (appDrawerSwipeOpenDrawer)="
+    swipeReturnsToArticle() ? searchNavigation.close() : setSidebarOpen(true)
+  "
   (appDrawerSwipeCloseDrawer)="setSidebarOpen(false)"
 >
   @if (sidebarOpen()) {
