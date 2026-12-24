@@ -36,12 +36,12 @@ final readonly class SavedListScopeResolver
     private function requireExportableView(?string $view): EntryView
     {
         $entryView = $view === null ? null : EntryView::fromRequestValue($view);
-
-        return match ($entryView) {
-            EntryView::Favorites, EntryView::Kept, EntryView::Labeled => $entryView,
-            default => throw new ValidationException([
+        if ($entryView === null || !$entryView->allowsLabelScope()) {
+            throw new ValidationException([
                 'view' => ['An export needs view=favorites, view=kept or view=labeled.'],
-            ]),
-        };
+            ]);
+        }
+
+        return $entryView;
     }
 }

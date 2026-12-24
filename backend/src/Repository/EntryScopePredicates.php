@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\EntryLabel;
 use App\Entity\Feed;
 use App\Enum\EntryView;
 use App\Enum\InclusionSurface;
@@ -108,14 +107,7 @@ final readonly class EntryScopePredicates
 
             return;
         }
-        $qb->andWhere(\sprintf(
-            'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WITH %3$s.user = :user'
-            . ' WHERE %2$s.entry = %4$s AND %3$s.id = :labelScopeId)',
-            EntryLabel::class,
-            'entryLabel' . ucfirst($aliases->entry),
-            'label' . ucfirst($aliases->entry),
-            $aliases->entry,
-        ))->setParameter('labelScopeId', $scope->labelId);
+        $qb->andWhere(EntryLabelDql::buildScopedCondition($aliases))->setParameter('labelScopeId', $scope->labelId);
     }
 
     public function applySearch(QueryBuilder $qb, EntryAliases $aliases, EntrySearchQuery $query): void

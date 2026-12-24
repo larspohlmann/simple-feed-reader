@@ -50,6 +50,11 @@ enum EntryView: string
         return $this === self::All;
     }
 
+    public function allowsLabelScope(): bool
+    {
+        return $this === self::Favorites || $this === self::Kept || $this === self::Labeled;
+    }
+
     /**
      * Checked before an EntryQuery exists, so for-you, which never builds one, is refused too.
      *

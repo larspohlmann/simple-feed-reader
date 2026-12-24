@@ -76,6 +76,16 @@ final class EntryViewTest extends TestCase
         self::assertSame([EntryView::All], $allowing);
     }
 
+    public function testOnlyFavoritesKeptAndLabeledAllowALabelScope(): void
+    {
+        $allowing = array_values(array_filter(
+            EntryView::cases(),
+            static fn (EntryView $view): bool => $view->allowsLabelScope(),
+        ));
+
+        self::assertSame([EntryView::Favorites, EntryView::Kept, EntryView::Labeled], $allowing);
+    }
+
     public function testRequireMutedListingRefusesEveryOtherView(): void
     {
         foreach ([EntryView::Unread, EntryView::Viewed, EntryView::Favorites, EntryView::ForYou] as $view) {

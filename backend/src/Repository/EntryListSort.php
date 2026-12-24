@@ -28,7 +28,7 @@ enum EntryListSort
      * The sort every date-ordered list shares, and the fallback for a view
      * that names no history instant. Only the labeled view sorts by its label scope.
      */
-    public static function forView(EntryView $view, ?LabelScope $labelScope = null): self
+    public static function forView(EntryView $view, ?LabelScope $labelScope): self
     {
         return match ($view) {
             EntryView::Viewed => self::ViewedAt,

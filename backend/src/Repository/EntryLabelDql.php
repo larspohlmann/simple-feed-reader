@@ -15,15 +15,21 @@ final class EntryLabelDql
 
     public static function exists(EntryAliases $aliases): string
     {
-        $entryLabel = 'readerEntryLabel' . ucfirst($aliases->entry);
-        $label = 'readerLabel' . ucfirst($aliases->entry);
+        return self::buildLabeledCondition($aliases->entry);
+    }
+
+    /** $aliasPrefix keeps the subquery aliases apart from another use of this condition on the same entry alias. */
+    public static function buildLabeledCondition(string $entryAlias, string $aliasPrefix = ''): string
+    {
+        $entryLabel = EntryAliases::buildPrefixed($aliasPrefix, 'readerEntryLabel') . ucfirst($entryAlias);
+        $label = EntryAliases::buildPrefixed($aliasPrefix, 'readerLabel') . ucfirst($entryAlias);
 
         return \sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WHERE %2$s.entry = %4$s AND %3$s.user = :user)',
             EntryLabel::class,
             $entryLabel,
             $label,
-            $aliases->entry,
+            $entryAlias,
         );
     }
 
@@ -53,6 +59,18 @@ final class EntryLabelDql
             $entryLabel,
             EntryLabel::class,
             $label,
+            $aliases->entry,
+        );
+    }
+
+    public static function buildScopedCondition(EntryAliases $aliases): string
+    {
+        return \sprintf(
+            'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WITH %3$s.user = :user'
+            . ' WHERE %2$s.entry = %4$s AND %3$s.id = :labelScopeId)',
+            EntryLabel::class,
+            'entryLabel' . ucfirst($aliases->entry),
+            'label' . ucfirst($aliases->entry),
             $aliases->entry,
         );
     }

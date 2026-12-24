@@ -33,7 +33,7 @@ final readonly class LabelScope
         if ($label === null) {
             return null;
         }
-        if (!\in_array($view, [EntryView::Favorites, EntryView::Kept, EntryView::Labeled], true)) {
+        if (!$view->allowsLabelScope()) {
             throw new ValidationException([
                 'label' => ['A label needs view=favorites, view=kept or view=labeled.'],
             ]);

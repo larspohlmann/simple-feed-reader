@@ -162,7 +162,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->join(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(es.user) = :user')
             ->andWhere('es.' . $markField . ' IS NOT NULL')
-            ->andWhere($this->buildNoUserLabelPredicate('es'))
+            ->andWhere('NOT ' . EntryLabelDql::exists(EntryAliases::primary()))
             ->setParameter('user', $userId);
 
         return (int) $query->getQuery()->getSingleScalarResult();
@@ -179,17 +179,5 @@ final class LabelRepository extends ServiceEntityRepository
         ThreadRootDql::restrict($query, EntryAliases::primary());
 
         return (int) $query->getQuery()->getSingleScalarResult();
-    }
-
-    private function buildNoUserLabelPredicate(string $stateAlias): string
-    {
-        $labelled = $this->getEntityManager()->createQueryBuilder()
-            ->select('1')
-            ->from(EntryLabel::class, 'lel')
-            ->join('lel.label', 'll')
-            ->where('lel.entry = ' . $stateAlias . '.entry')
-            ->andWhere('IDENTITY(ll.user) = :user');
-
-        return 'NOT EXISTS (' . $labelled->getDQL() . ')';
     }
 }
