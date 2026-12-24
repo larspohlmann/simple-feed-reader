@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Entity\EntryLabel;
+
+/** What the labeled view asks of the reader's own labels; the caller binds :user, and :labelScopeId for one label. */
+final class EntryLabelDql
+{
+    private function __construct()
+    {
+    }
+
+    public static function exists(EntryAliases $aliases): string
+    {
+        $entryLabel = 'readerEntryLabel' . ucfirst($aliases->entry);
+        $label = 'readerLabel' . ucfirst($aliases->entry);
+
+        return \sprintf(
+            'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s WHERE %2$s.entry = %4$s AND %3$s.user = :user)',
+            EntryLabel::class,
+            $entryLabel,
+            $label,
+            $aliases->entry,
+        );
+    }
+
+    /**
+     * The same rule for the page's own entries: uncorrelated, so the database can start from the reader's labels. The
+     * copy collapse needs exists(): with this one SQLite seeks every label for every row (1.5 s instead of 40 ms).
+     */
+    public static function buildLabeledByReaderCondition(EntryAliases $aliases): string
+    {
+        return \sprintf(
+            '%1$s.id IN (SELECT IDENTITY(labeled.entry) FROM %2$s labeled'
+            . ' JOIN labeled.label labeledWith WHERE labeledWith.user = :user)',
+            $aliases->entry,
+            EntryLabel::class,
+        );
+    }
+
+    /** When the reader last labelled the entry; $aliasPrefix keeps a second copy's subquery aliases apart. */
+    public static function buildLatestInstant(EntryAliases $aliases, string $aliasPrefix = ''): string
+    {
+        $entryLabel = EntryAliases::buildPrefixed($aliasPrefix, 'latestEntryLabel');
+        $label = EntryAliases::buildPrefixed($aliasPrefix, 'latestLabel');
+
+        return \sprintf(
+            '(SELECT MAX(%1$s.labeledAt) FROM %2$s %1$s JOIN %1$s.label %3$s'
+            . ' WHERE %1$s.entry = %4$s AND %3$s.user = :user)',
+            $entryLabel,
+            EntryLabel::class,
+            $label,
+            $aliases->entry,
+        );
+    }
+
+    /** When the scoped label was added to the entry; $aliasPrefix as in buildLatestInstant(). */
+    public static function buildScopedInstant(EntryAliases $aliases, string $aliasPrefix = ''): string
+    {
+        $entryLabel = EntryAliases::buildPrefixed($aliasPrefix, 'scopedEntryLabel');
+
+        return \sprintf(
+            '(SELECT %1$s.labeledAt FROM %2$s %1$s WHERE %1$s.entry = %3$s AND %1$s.label = :labelScopeId)',
+            $entryLabel,
+            EntryLabel::class,
+            $aliases->entry,
+        );
+    }
+}

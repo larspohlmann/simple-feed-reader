@@ -18,7 +18,7 @@ final class EntryListRowMarksTest extends TestCase
             isLiked: false,
             viewedAt: null,
             sharedAt: null,
-            latestLikeAt: null,
+            computedSortInstant: null,
         );
 
         self::assertTrue($marks->isFavorite());
@@ -34,7 +34,7 @@ final class EntryListRowMarksTest extends TestCase
             isLiked: false,
             viewedAt: null,
             sharedAt: null,
-            latestLikeAt: null,
+            computedSortInstant: null,
         );
 
         self::assertFalse($marks->isFavorite());
@@ -50,7 +50,7 @@ final class EntryListRowMarksTest extends TestCase
             isLiked: false,
             viewedAt: new \DateTimeImmutable('2026-11-09T10:00:00Z'),
             sharedAt: null,
-            latestLikeAt: null,
+            computedSortInstant: null,
         );
 
         self::assertTrue($marks->isViewed());
@@ -65,7 +65,7 @@ final class EntryListRowMarksTest extends TestCase
             isLiked: false,
             viewedAt: null,
             sharedAt: null,
-            latestLikeAt: null,
+            computedSortInstant: null,
         );
 
         self::assertFalse($marks->isViewed());
@@ -80,7 +80,7 @@ final class EntryListRowMarksTest extends TestCase
             isLiked: false,
             viewedAt: null,
             sharedAt: new \DateTimeImmutable('2026-11-09T10:00:00Z'),
-            latestLikeAt: null,
+            computedSortInstant: null,
         );
 
         self::assertTrue($marks->isShared());
@@ -95,7 +95,7 @@ final class EntryListRowMarksTest extends TestCase
             isLiked: false,
             viewedAt: null,
             sharedAt: null,
-            latestLikeAt: null,
+            computedSortInstant: null,
         );
 
         self::assertFalse($marks->isShared());

@@ -14,6 +14,7 @@ enum EntryView: string
     case Unread = 'unread';
     case Favorites = 'favorites';
     case Kept = 'kept';
+    case Labeled = 'labeled';
     case Shared = 'shared';
     case Liked = 'liked';
     case Viewed = 'viewed';

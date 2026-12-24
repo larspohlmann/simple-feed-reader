@@ -594,7 +594,9 @@ final class EntryControllerTest extends ApiTestCase
         self::assertSame('validation_error', $body['type']); // uniform with every other invalid field
         self::assertIsArray($body['errors']);
         self::assertSame(
-            ['view' => ['Unknown view. Use one of: all, unread, favorites, kept, shared, liked, viewed, for-you.']],
+            ['view' => [
+                'Unknown view. Use one of: all, unread, favorites, kept, labeled, shared, liked, viewed, for-you.',
+            ]],
             $body['errors'],
         );
     }

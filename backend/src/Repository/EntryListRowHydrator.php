@@ -46,14 +46,14 @@ final readonly class EntryListRowHydrator
                 isLiked: (bool) ($row['esLiked'] ?? false),
                 viewedAt: self::findInstant($row, 'esViewedAt'),
                 sharedAt: self::findInstant($row, 'eshSharedAt'),
-                latestLikeAt: $this->parseSortInstant($row),
+                computedSortInstant: $this->parseSortInstant($row),
             ),
             markedReadUntil: $markedReadUntil,
         );
     }
 
     /**
-     * A computed sort's instant: a custom DQL function's result reaches PHP as the engine's datetime string.
+     * A computed sort's instant: a DQL function's or subselect's result reaches PHP as the engine's datetime string.
      *
      * @param array<array-key, mixed> $row
      */

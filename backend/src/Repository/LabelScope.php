@@ -26,18 +26,20 @@ final readonly class LabelScope
     }
 
     /**
-     * @throws ValidationException for a label outside favorites and kept, or a value neither an id nor "unlabeled"
+     * @throws ValidationException for a label on a view that takes none, or a value neither an id nor "unlabeled"
      */
     public static function fromRequestValue(?string $label, EntryView $view): ?self
     {
         if ($label === null) {
             return null;
         }
-        if ($view !== EntryView::Favorites && $view !== EntryView::Kept) {
-            throw new ValidationException(['label' => ['A label needs view=favorites or view=kept.']]);
+        if (!\in_array($view, [EntryView::Favorites, EntryView::Kept, EntryView::Labeled], true)) {
+            throw new ValidationException([
+                'label' => ['A label needs view=favorites, view=kept or view=labeled.'],
+            ]);
         }
         if ($label === self::UNLABELED) {
-            return self::unlabeled();
+            return self::requireUnlabeled($view);
         }
         $labelId = filter_var($label, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($labelId === false) {
@@ -45,5 +47,14 @@ final readonly class LabelScope
         }
 
         return self::forLabel($labelId);
+    }
+
+    private static function requireUnlabeled(EntryView $view): self
+    {
+        if ($view === EntryView::Labeled) {
+            throw new ValidationException(['label' => ['"unlabeled" needs view=favorites or view=kept.']]);
+        }
+
+        return self::unlabeled();
     }
 }

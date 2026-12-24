@@ -6,7 +6,8 @@ namespace App\Tests\Performance\Seed;
 
 /**
  * ~51k categories on ~70k articles, 32 saved searches with ~11 700 matches, the main user's 80 recommendation runs
- * and the labels on their favourites, after the dev database on 2026-12-06.
+ * and the labels on their favourites, after the dev database on 2026-12-06. Two thousand more articles carry a label,
+ * so that a label list has pages to walk.
  */
 final readonly class CurationSeeder implements AreaSeederInterface
 {
@@ -54,7 +55,9 @@ final readonly class CurationSeeder implements AreaSeederInterface
         'Read later', 'Reference', 'Recipes', 'Long reads', 'Work', 'Travel', 'Gifts', 'Music',
     ];
 
-    private const int LABELLED_ENTRIES = 13;
+    private const int LABELLED_SAVED_ENTRIES = 13;
+
+    private const int LABELLED_ARTICLES = 2_000;
 
     public function seed(SeedContext $context): void
     {
@@ -255,11 +258,28 @@ final readonly class CurationSeeder implements AreaSeederInterface
         $context->inserter->insertRows('label', ['id', 'name', 'user_id', 'position'], $labelRows);
 
         $entryRows = [];
-        $savedEntryIds = $context->savedEntryIdsByUser[$context->mainUserId()] ?? [];
-        foreach ($context->random->pickSome($savedEntryIds, self::LABELLED_ENTRIES) as $index => $entryId) {
+        foreach ($this->pickLabelledEntryIds($context) as $index => $entryId) {
             $labelId = $index % \count(self::LABELS) + 1;
             $entryRows[] = [$labelId, $entryId, $context->formatSecondsAgo($index * self::HOUR)];
         }
         $context->inserter->insertRows('entry_label', ['label_id', 'entry_id', 'labeled_at'], $entryRows);
+    }
+
+    /** @return list<int> a few saved entries, then articles taken evenly from every subscribed one */
+    private function pickLabelledEntryIds(SeedContext $context): array
+    {
+        $userId = $context->mainUserId();
+        $saved = $context->random->pickSome(
+            $context->savedEntryIdsByUser[$userId] ?? [],
+            self::LABELLED_SAVED_ENTRIES,
+        );
+        $articles = array_values(array_diff($context->collectSubscribedRootEntryIds($userId), $saved));
+        $step = max(1, intdiv(\count($articles), self::LABELLED_ARTICLES));
+        $labelled = $saved;
+        for ($index = 0; $index < \count($articles); $index += $step) {
+            $labelled[] = $articles[$index];
+        }
+
+        return $labelled;
     }
 }

@@ -11,6 +11,7 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
+use App\Repository\LabelScope;
 use App\Repository\NetworkScope;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
@@ -104,6 +105,37 @@ final class EntryListScenarioTest extends PerfTestCase
         );
 
         $this->assertList(new EntryQuery($this->mainUserId(), EntryView::Liked, cursor: $cursor));
+    }
+
+    public function testListLabeled(): void
+    {
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), EntryView::Labeled),
+            new PlanPin('DateOrderedPage::plainResult', 'entry', 'PRIMARY'),
+        );
+    }
+
+    public function testListLabeledSecondPage(): void
+    {
+        $firstPage = new EntryQuery($this->mainUserId(), EntryView::Labeled);
+        $lastRow = array_last($this->entries()->listForUser($firstPage));
+        self::assertInstanceOf(EntryListRow::class, $lastRow);
+        $cursor = new EntryCursor(
+            EntryListSort::forView(EntryView::Labeled)->requireInstant($lastRow),
+            $lastRow->entry->requireId(),
+        );
+
+        $this->assertList(new EntryQuery($this->mainUserId(), EntryView::Labeled, cursor: $cursor));
+    }
+
+    public function testListOneLabel(): void
+    {
+        $labelId = $this->seededIds()->findBusiestLabelId($this->mainUserId());
+
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), EntryView::Labeled)->withLabelScope(LabelScope::forLabel($labelId)),
+            new PlanPin('DateOrderedPage::plainResult', 'entry', 'PRIMARY'),
+        );
     }
 
     public function testListMuted(): void

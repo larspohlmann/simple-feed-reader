@@ -116,7 +116,7 @@ final class RecommendationFeedJsonTest extends TestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
-                latestLikeAt: null,
+                computedSortInstant: null,
             ),
             markedReadUntil: null,
         );

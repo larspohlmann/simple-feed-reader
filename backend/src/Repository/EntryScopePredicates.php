@@ -156,6 +156,9 @@ final readonly class EntryScopePredicates
             case EntryView::Kept:
                 $qb->andWhere($aliases->state . '.keptAt IS NOT NULL');
                 break;
+            case EntryView::Labeled:
+                $qb->andWhere(EntryLabelDql::exists($aliases));
+                break;
             case EntryView::Shared:
                 $qb->andWhere($aliases->share . '.sharedAt IS NOT NULL');
                 break;

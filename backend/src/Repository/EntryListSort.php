@@ -19,14 +19,16 @@ enum EntryListSort
     case FavoritedAt;
     case KeptAt;
     case LikedAt;
+    case LabeledAt;
+    case ScopedLabelAt;
 
     public const string SORT_INSTANT = 'sortInstant';
 
     /**
      * The sort every date-ordered list shares, and the fallback for a view
-     * that names no history instant.
+     * that names no history instant. Only the labeled view sorts by its label scope.
      */
-    public static function forView(EntryView $view): self
+    public static function forView(EntryView $view, ?LabelScope $labelScope = null): self
     {
         return match ($view) {
             EntryView::Viewed => self::ViewedAt,
@@ -34,6 +36,7 @@ enum EntryListSort
             EntryView::Favorites => self::FavoritedAt,
             EntryView::Kept => self::KeptAt,
             EntryView::Liked => self::LikedAt,
+            EntryView::Labeled => $labelScope?->labelId === null ? self::LabeledAt : self::ScopedLabelAt,
             default => self::PublishedDate,
         };
     }
@@ -53,13 +56,18 @@ enum EntryListSort
             self::FavoritedAt => 'es.favoritedAt',
             self::KeptAt => 'es.keptAt',
             self::LikedAt => EntryLikeDql::buildLatestLikeInstant(EntryAliases::primary(), $aliasPrefix),
+            self::LabeledAt => EntryLabelDql::buildLatestInstant(EntryAliases::primary(), $aliasPrefix),
+            self::ScopedLabelAt => EntryLabelDql::buildScopedInstant(EntryAliases::primary(), $aliasPrefix),
         };
     }
 
     /** No column holds the instant: the list query computes it, and selects it as SORT_INSTANT to order and page by. */
     public function isComputed(): bool
     {
-        return $this === self::LikedAt;
+        return match ($this) {
+            self::LikedAt, self::LabeledAt, self::ScopedLabelAt => true,
+            default => false,
+        };
     }
 
     /** What ORDER BY names: the order column, or the selected SORT_INSTANT of a computed sort. */
@@ -88,9 +96,8 @@ enum EntryListSort
             self::KeptAt => $row->marks->keptAt ?? throw new \LogicException(
                 'A kept entry list row must carry a keptAt instant.',
             ),
-            self::LikedAt => $row->marks->latestLikeAt ?? throw new \LogicException(
-                'A liked entry list row must carry a latestLikeAt instant.',
-            ),
+            self::LikedAt, self::LabeledAt, self::ScopedLabelAt => $row->marks->computedSortInstant
+                ?? throw new \LogicException('A row of a computed sort must carry its computedSortInstant.'),
         };
     }
 }

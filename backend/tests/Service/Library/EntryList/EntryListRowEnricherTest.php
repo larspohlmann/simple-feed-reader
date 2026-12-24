@@ -910,7 +910,7 @@ final class EntryListRowEnricherTest extends DbTestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
-                latestLikeAt: null,
+                computedSortInstant: null,
             ),
             null,
             $duplicates,

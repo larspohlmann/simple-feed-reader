@@ -8,11 +8,15 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
+use App\Entity\MutedEntry;
+use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\MutedTermKind;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -64,7 +68,105 @@ final class EntryLabelScopeTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $body = $this->payload($this->client);
         self::assertSame('validation_error', $body['type']);
-        self::assertSame(['label' => ['A label needs view=favorites or view=kept.']], $body['errors']);
+        self::assertSame(
+            ['label' => ['A label needs view=favorites, view=kept or view=labeled.']],
+            $body['errors'],
+        );
+    }
+
+    public function testUnlabeledOnTheLabeledViewIsAValidationError(): void
+    {
+        [$headers] = $this->bearerAndUser('labeled-unlabeled@example.com');
+
+        $this->client->request('GET', '/api/entries?view=labeled&label=unlabeled', server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
+        self::assertSame(
+            ['label' => ['"unlabeled" needs view=favorites or view=kept.']],
+            $this->payload($this->client)['errors'],
+        );
+    }
+
+    public function testTheLabeledViewListsEachLabelledArticleOnceByItsLatestLabel(): void
+    {
+        [$headers] = $this->seedLabelledArticles('labeled-latest@example.com');
+
+        self::assertSame(['c', 'b', 'a'], $this->listTitles($headers, 'view=labeled'));
+        self::assertSame(['a', 'b', 'c'], $this->listTitles($headers, 'view=labeled&order=asc'));
+    }
+
+    public function testTheLabeledViewOfOneLabelSortsByWhenThatLabelWasAdded(): void
+    {
+        [$headers, $work] = $this->seedLabelledArticles('labeled-folder@example.com');
+        $folder = 'view=labeled&label=' . $work->requireId();
+
+        self::assertSame(['a', 'c'], $this->listTitles($headers, $folder));
+        self::assertSame(['c', 'a'], $this->listTitles($headers, $folder . '&order=asc'));
+    }
+
+    public function testAnotherUsersLabelListsNothingOnTheLabeledView(): void
+    {
+        [, $work] = $this->seedLabelledArticles('labeled-owner@example.com');
+        [$headers] = $this->bearerAndUser('labeled-reader@example.com');
+
+        self::assertSame([], $this->listTitles($headers, 'view=labeled'));
+        self::assertSame([], $this->listTitles($headers, 'view=labeled&label=' . $work->requireId()));
+    }
+
+    public function testALabelOnFavoritesKeepsTheOrderByFavoriteDate(): void
+    {
+        [$headers, $user] = $this->bearerAndUser('label-scope-favorite-order@example.com');
+        $work = $this->labelNamed($user, 'Work');
+        $feed = $this->subscribe($user);
+        $favoritedLast = $this->entry($feed, 'favorited last', '03');
+        $labelledLast = $this->entry($feed, 'labelled last', '01');
+        $this->state($user, $favoritedLast, favorite: true, kept: false);
+        $this->state($user, $labelledLast, favorite: true, kept: false);
+        $this->attachLabel($work, $favoritedLast, new \DateTimeImmutable('2026-12-24T09:00:00Z'));
+        $this->attachLabel($work, $labelledLast, new \DateTimeImmutable('2026-12-24T10:00:00Z'));
+
+        self::assertSame(
+            ['favorited last', 'labelled last'],
+            $this->listTitles($headers, 'view=favorites&label=' . $work->requireId()),
+        );
+    }
+
+    /** @param list<list<string>> $expectedPages */
+    #[DataProvider('provideOrders')]
+    public function testPagingWalksEveryArticleLabelledInTheSameSecondOnce(string $order, array $expectedPages): void
+    {
+        [$headers, $user] = $this->bearerAndUser('labeled-paging@example.com');
+        $work = $this->labelNamed($user, 'Work');
+        $feed = $this->subscribe($user);
+        foreach (['p1', 'p2', 'p3', 'p4', 'p5'] as $title) {
+            $this->attachLabel($work, $this->entry($feed, $title, '01'));
+        }
+        $pagedList = 'view=labeled&limit=2&order=' . $order;
+
+        self::assertSame($expectedPages, $this->walkPages($headers, $pagedList));
+        self::assertSame($expectedPages, $this->walkPages($headers, $pagedList . '&label=' . $work->requireId()));
+    }
+
+    /** @return iterable<string, array{string, list<list<string>>}> */
+    public static function provideOrders(): iterable
+    {
+        yield 'newest first' => ['desc', [['p5', 'p4'], ['p3', 'p2'], ['p1']]];
+        yield 'oldest first' => ['asc', [['p1', 'p2'], ['p3', 'p4'], ['p5']]];
+    }
+
+    public function testAMutedWordHidesNoLabelledArticle(): void
+    {
+        [$headers, $user] = $this->bearerAndUser('labeled-muted@example.com');
+        $entry = $this->entry($this->subscribe($user), 'muted', '01');
+        $this->attachLabel($this->labelNamed($user, 'Work'), $entry);
+        $mutedAt = new \DateTimeImmutable('2026-12-24T11:00:00Z');
+        $term = new MutedTerm($user, MutedTermKind::Words, 'muted', 'muted', $mutedAt);
+        $this->entityManager()->persist($term);
+        $this->entityManager()->persist(new MutedEntry($user, $entry, $term, $mutedAt));
+        $this->entityManager()->flush();
+
+        self::assertSame(['muted'], $this->listTitles($headers, 'view=labeled'));
     }
 
     public function testAnotherUsersLabelListsNothing(): void
@@ -125,6 +227,51 @@ final class EntryLabelScopeTest extends ApiTestCase
         $this->attachLabel($work, $entryC);
 
         return [$headers, $work, $entryB];
+    }
+
+    /**
+     * A with Work, B with Later and C with both: Later as the newest label of all, Work as the oldest.
+     *
+     * @return array{array<string, string>, Label}
+     */
+    private function seedLabelledArticles(string $email): array
+    {
+        [$headers, $user] = $this->bearerAndUser($email);
+        $work = $this->labelNamed($user, 'Work');
+        $later = $this->labelNamed($user, 'Later');
+        $feed = $this->subscribe($user);
+        $entryC = $this->entry($feed, 'c', '01');
+        $this->attachLabel($work, $this->entry($feed, 'a', '03'), new \DateTimeImmutable('2026-12-24T10:00:00Z'));
+        $this->attachLabel($later, $this->entry($feed, 'b', '02'), new \DateTimeImmutable('2026-12-24T11:00:00Z'));
+        $this->attachLabel($work, $entryC, new \DateTimeImmutable('2026-12-24T09:00:00Z'));
+        $this->attachLabel($later, $entryC, new \DateTimeImmutable('2026-12-24T12:00:00Z'));
+        $labelledByAStranger = $this->entry($feed, 'stranger', '04');
+        $stranger = $this->factory()->create('stranger-' . $email);
+        $this->attachLabel($this->labelNamed($stranger, 'Theirs'), $labelledByAStranger);
+        $this->entry($feed, 'plain', '05');
+
+        return [$headers, $work];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return list<list<string>> the titles of each page until no cursor is left
+     */
+    private function walkPages(array $headers, string $queryString): array
+    {
+        $pages = [];
+        $cursorParameter = '';
+        do {
+            $this->client->request('GET', '/api/entries?' . $queryString . $cursorParameter, server: $headers);
+            self::assertResponseIsSuccessful();
+            $body = $this->payload($this->client);
+            $pages[] = $this->collectTitles($body);
+            $nextCursor = $body['nextCursor'];
+            $cursorParameter = \is_string($nextCursor) ? '&cursor=' . urlencode($nextCursor) : '';
+        } while ($cursorParameter !== '' && \count($pages) < 5);
+
+        return $pages;
     }
 
     /**
