@@ -282,10 +282,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
 
     private static function allowsLabel(RuleAction $action, mixed $label): bool
     {
-        return match ($action) {
-            RuleAction::Mute => null === $label,
-            RuleAction::Label => null !== self::parseLabelName($label),
-        };
+        return $action->needsLabel() ? null !== self::parseLabelName($label) : null === $label;
     }
 
     private static function parseLabelName(mixed $label): ?string

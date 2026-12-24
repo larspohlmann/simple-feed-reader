@@ -10,17 +10,14 @@ use App\Exception\InvalidSelectionException;
 
 final readonly class RuleDefinitionModel
 {
-    /** @throws InvalidSelectionException when Label has no label, or another action has one */
+    /** @throws InvalidSelectionException when an action that needs a label has none, or another has one */
     public function __construct(
         public RuleConditionModel $condition,
         public RuleAction $action,
         public ?int $labelId = null,
     ) {
-        if (RuleAction::Label === $action && null === $labelId) {
-            throw new InvalidSelectionException('labelId must name a label when the action is label.');
-        }
-        if (RuleAction::Label !== $action && null !== $labelId) {
-            throw new InvalidSelectionException('labelId must be empty unless the action is label.');
+        if ($action->needsLabel() !== (null !== $labelId)) {
+            throw new InvalidSelectionException('labelId must name a label when the action is label, else none.');
         }
     }
 

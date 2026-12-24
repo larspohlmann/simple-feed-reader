@@ -20,7 +20,7 @@ final readonly class RuleActionRequest
     #[Assert\Callback]
     public function validateLabelId(ExecutionContextInterface $context): void
     {
-        if ((RuleAction::Label === $this->type) === (null !== $this->labelId)) {
+        if ($this->type->needsLabel() === (null !== $this->labelId)) {
             return;
         }
         $context->buildViolation('Name a label when the type is label, and none otherwise.')
