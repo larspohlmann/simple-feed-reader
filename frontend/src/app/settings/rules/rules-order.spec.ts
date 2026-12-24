@@ -31,6 +31,14 @@ describe('sortRules', () => {
     expect(names(sorted)).toEqual(['z', 'a', 'b', 'm']);
   });
 
+  it.each(['name', 'matches'] as const)('orders rules alike in %s by age', (by) => {
+    const older = { ...rule('crypto'), id: 1 };
+    const newer = { ...rule('crypto'), id: 2 };
+
+    expect(sortRules([newer, older], by, collator)).toEqual([older, newer]);
+    expect(sortRules([older, newer], by, collator)).toEqual([older, newer]);
+  });
+
   it('leaves its input untouched', () => {
     const input = [rule('b'), rule('a')];
 

@@ -523,6 +523,16 @@ describe('RulesSectionComponent', () => {
       expect(document.activeElement).toBe(editButton(rows()[2]));
     });
 
+    it('moves the focus to New rule once the row of its button is gone', () => {
+      mount([aRule(), aLabelRule()]);
+      const edit = editButton(rows()[0]);
+      edit.focus();
+      edit.click();
+      closeDialog({ type: 'removed', ruleId: 2 });
+
+      expect(document.activeElement).toBe(find('rule-new')!.querySelector('button'));
+    });
+
     it('drops a rule it removed and reloads what the rule changed', () => {
       mount([aRule(), aLabelRule()]);
       editButton(rows()[0]).click();

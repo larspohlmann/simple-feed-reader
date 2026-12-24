@@ -4,7 +4,13 @@
     [title]="'settings.rules.title' | transloco"
     [caption]="'settings.rules.caption' | transloco"
   >
-    <app-button groupActions variant="primary" data-testid="rule-new" (click)="openDialog(null)">
+    <app-button
+      #newRule
+      groupActions
+      variant="primary"
+      data-testid="rule-new"
+      (click)="openDialog(null)"
+    >
       <app-icon name="add" size="sm" /> {{ 'settings.rules.new' | transloco }}
     </app-button>
 

@@ -62,7 +62,7 @@ export type RuleDialogResult =
 export class RuleDialogComponent {
   private readonly ref = inject<DialogRef<RuleDialogResult>>(DialogRef);
   private readonly api = inject(RulesApi);
-  private readonly labels = inject(LabelsStore);
+  protected readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
   protected readonly subscriptions = inject(SubscriptionsStore);
@@ -96,10 +96,11 @@ export class RuleDialogComponent {
     })),
   );
 
-  protected readonly feedsError = computed(() => {
-    const problem = this.subscriptions.error();
-    return problem === null ? null : problemText(problem, this.i18n);
-  });
+  protected readonly feedsError = computed(() => this.formatProblem(this.subscriptions.error()));
+  /** Labels held from before still serve, so a failed load matters only while none is chosen. */
+  protected readonly labelsError = computed(() =>
+    this.form.action() === null ? this.formatProblem(this.labels.error()) : null,
+  );
   private readonly feedsSettled = computed(
     () =>
       this.form.scope() === 'all' ||
@@ -109,7 +110,7 @@ export class RuleDialogComponent {
   protected readonly running = signal<'save' | 'remove' | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly creatingLabel = signal(false);
-  protected readonly labelError = signal<string | null>(null);
+  protected readonly labelNameError = signal<string | null>(null);
   protected readonly canSave = computed(
     () =>
       this.form.draft() !== null &&
@@ -154,7 +155,7 @@ export class RuleDialogComponent {
       },
       error: (error: HttpErrorResponse) => {
         this.creatingLabel.set(false);
-        this.labelError.set(problemText(parseProblem(error), this.i18n));
+        this.labelNameError.set(problemText(parseProblem(error), this.i18n));
       },
     });
   }
@@ -178,6 +179,10 @@ export class RuleDialogComponent {
     this.error.set(problemText(problem, this.i18n));
     if (problem.type === UNKNOWN_LABEL_PROBLEM) this.labels.reload();
     if (problem.type === UNKNOWN_FEED_PROBLEM) this.subscriptions.load();
+  }
+
+  private formatProblem(problem: Problem | null): string | null {
+    return problem === null ? null : problemText(problem, this.i18n);
   }
 
   /** The counts tick marks the rows fresh without adding any, so a feed that joined elsewhere needs a load. */

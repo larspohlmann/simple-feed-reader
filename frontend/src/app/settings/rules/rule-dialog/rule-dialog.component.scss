@@ -58,7 +58,7 @@ app-segmented-choice {
 }
 
 .feeds,
-.feeds-state {
+.load-state {
   margin-top: var(--space-2);
 }
 
@@ -68,7 +68,7 @@ app-segmented-choice {
   border-radius: var(--radius);
 }
 
-.feeds-state {
+.load-state {
   display: flex;
   justify-content: center;
 }

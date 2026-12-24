@@ -1703,12 +1703,16 @@ checkbox outside a menu.
 ### `<app-menu-select>` (`shared/menu-select/`, #3219)
 
 A select whose options carry a glyph, for a short list; the last item can create an option.
-Built on the CDK's listbox in a connected overlay.
+Built on the CDK's listbox in a connected overlay. The overlay is an inline popover: it stands
+beside the trigger in the DOM, because a screen reader may ignore what lies outside an open
+`aria-modal` dialog, and the browser still draws it on top of everything. The options scroll;
+the item that creates one stays in view below them.
 
 | Input | Type | Default |
 |---|---|---|
 | `options` | `readonly MenuSelectOption<T>[]` (required) | — `{ value, label, symbol?, labelGlyph? }`; `label` already translated, `symbol` an icon name, `labelGlyph` a label's `{ icon, color }` |
 | `value` | `T \| null` (two-way) | `null` — a value that is no option shows the placeholder |
+| `(pick)` | `T` | — what the reader picked, never null; for a field that always has a value |
 | `ariaLabel` | `string` (required) | — already translated; the field's name |
 | `placeholder` | `string` | `''` |
 | `createLabel` | `string \| null` | `null` — the last item's text; without it there is no such item |

@@ -39,7 +39,8 @@ export class RuleForm {
     (id) => this.findFeed(id),
   );
 
-  private readonly action = computed<RuleAction | null>(() => {
+  /** Null while Add label has no label the reader is known to have. */
+  readonly action = computed<RuleAction | null>(() => {
     if (this.actionType() === 'mute') return { type: 'mute' };
     const label = this.sources.labels().find((candidate) => candidate.id === this.labelId());
     return label === undefined ? null : { type: 'label', labelId: label.id };

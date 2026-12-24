@@ -207,6 +207,52 @@ describe('LabelsStore (#2581)', () => {
     ]);
   });
 
+  describe('a label created while tallies are on their way', () => {
+    const home: LabelTally = { ...work, id: 1, name: 'Home' };
+    const answerCreation = (): void =>
+      ctrl
+        .expectOne({ method: 'POST', url: LABELS_URL })
+        .flush({ label: { id: 3, name: 'Work', color: null, icon: null } });
+    const names = (): string[] => store.labels().map((label) => label.name);
+
+    it('is not lost to an answer read before it: the tallies are asked for again', () => {
+      store.create('Work').subscribe();
+      store.reload();
+      const early = ctrl.expectOne({ method: 'GET', url: LABELS_URL });
+      answerCreation();
+
+      expect(early.cancelled).toBe(true);
+      expect(names()).toEqual(['Work']);
+      answerTallies([home, work]);
+      expect(names()).toEqual(['Home', 'Work']);
+    });
+
+    it('is listed once when the tallies name it before its own answer', () => {
+      store.create('Work').subscribe();
+      store.reload();
+      ctrl
+        .expectOne({ method: 'GET', url: LABELS_URL })
+        .flush({ labels: [home, work], unlabeled: {}, labeledCount: 0 });
+      answerCreation();
+
+      expect(store.labels()).toEqual([home, work]);
+    });
+  });
+
+  it('holds why the tallies could not be loaded, until the next try', () => {
+    expect(store.error()).toBeNull();
+    store.reload();
+    ctrl
+      .expectOne(LABELS_URL)
+      .flush({ type: 'about:blank', title: 'No' }, { status: 502, statusText: 'Bad Gateway' });
+    expect(store.error()?.title).toBe('No');
+
+    store.reload();
+    expect(store.error()).toBeNull();
+    answerTallies([work]);
+    expect(store.error()).toBeNull();
+  });
+
   it('edits a label and reloads the tallies', () => {
     const change = { name: 'Job', color: '#ff8800', icon: 'restaurant' };
     store.edit(3, change).subscribe();

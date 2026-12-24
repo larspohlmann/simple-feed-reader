@@ -18,7 +18,7 @@
           [ariaLabel]="'settings.rules.dialog.kind' | transloco"
           [options]="kindOptions"
           [value]="form.kind()"
-          (valueChange)="form.kind.set($event!)"
+          (pick)="form.kind.set($event)"
         />
         <input
           class="term"
@@ -51,13 +51,13 @@
       @if (form.scope() === 'only') {
         @if (feedsError(); as message) {
           <app-error-banner
-            class="feeds-state"
+            class="load-state"
             [message]="message"
             [actionLabel]="'settings.feedDirectory.retry' | transloco"
             (action)="subscriptions.load()"
           />
         } @else if (!subscriptions.resolved()) {
-          <app-pending-dots class="feeds-state" size="md" />
+          <app-pending-dots class="load-state" size="md" />
         } @else if (form.offeredFeeds().length === 0) {
           <p class="note" data-testid="rule-feeds-none">
             {{
@@ -94,7 +94,7 @@
           [ariaLabel]="'settings.rules.dialog.action' | transloco"
           [options]="actionOptions"
           [value]="form.actionType()"
-          (valueChange)="form.actionType.set($event!)"
+          (pick)="form.actionType.set($event)"
         />
         @if (form.actionType() === 'label') {
           <app-menu-select
@@ -106,12 +106,20 @@
             [createNameLabel]="'reader.labels.nameField' | transloco"
             [createNameMax]="labelNameMax"
             [creating]="creatingLabel()"
-            [(createError)]="labelError"
+            [(createError)]="labelNameError"
             [(value)]="form.labelId"
             (create)="createLabel($event)"
           />
         }
       </div>
+      @if (labelsError(); as message) {
+        <app-error-banner
+          class="load-state"
+          [message]="message"
+          [actionLabel]="'settings.feedDirectory.retry' | transloco"
+          (action)="labels.reload()"
+        />
+      }
       <p class="note">{{ 'settings.rules.dialog.hint.' + form.actionType() | transloco }}</p>
     </div>
   </div>

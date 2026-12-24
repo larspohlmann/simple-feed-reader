@@ -53,6 +53,8 @@ export interface MenuSelectOption<T> {
 export class MenuSelectComponent<T> {
   readonly options = input.required<readonly MenuSelectOption<T>[]>();
   readonly value = model<T | null>(null);
+  /** What the reader picked; unlike `value` never null. */
+  readonly pick = output<T>();
   readonly ariaLabel = input.required<string>();
   readonly placeholder = input('');
 
@@ -113,6 +115,7 @@ export class MenuSelectComponent<T> {
     const [choice] = value;
     if (choice !== CREATE_ITEM) {
       this.value.set(choice as T);
+      this.pick.emit(choice as T);
       return;
     }
     listbox.value = this.chosenValues();

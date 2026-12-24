@@ -12,6 +12,7 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -105,6 +106,7 @@ export class RulesSectionComponent implements OnInit {
     );
   });
 
+  private readonly newRuleButton = viewChild.required<ButtonComponent>('newRule');
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private load: Subscription | null = null;
 
@@ -157,10 +159,12 @@ export class RulesSectionComponent implements OnInit {
     this.reloadLists();
   }
 
-  /** The closed dialog gave the focus back to its button, which loses it when its row moves to another place. */
+  /** The closed dialog gave the focus back to its button, which loses it when its row moves or goes. */
   private keepFocus(): void {
-    const button = this.document.activeElement as HTMLElement | null;
-    afterNextRender(() => button?.focus(), { injector: this.injector });
+    const focused = this.document.activeElement as HTMLElement | null;
+    afterNextRender(() => (focused?.isConnected ? focused.focus() : this.newRuleButton().focus()), {
+      injector: this.injector,
+    });
   }
 
   /** Restarts the wait: a list still in flight when a change lands may have been read before it. */

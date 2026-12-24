@@ -61,6 +61,7 @@ describe('RuleDialogComponent', () => {
   let opener: HTMLButtonElement;
   const labels = {
     labels: signal<LabelTally[]>([]),
+    error: signal<Problem | null>(null),
     create: jest.fn<Observable<LabelPill>, [string]>(),
     reload: jest.fn(),
     reloadIfStale: jest.fn(),
@@ -79,6 +80,7 @@ describe('RuleDialogComponent', () => {
     subscriptions.resolved.set(true);
     subscriptions.error.set(null);
     labels.labels.set([ENERGY]);
+    labels.error.set(null);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
@@ -523,6 +525,30 @@ describe('RuleDialogComponent', () => {
 
       expect(chosenIn('rule-label')).toBe('Energy');
       expect(saveButton().disabled).toBe(false);
+    });
+
+    describe('when the labels could not be loaded', () => {
+      beforeEach(() =>
+        labels.error.set({ type: 'about:blank', title: 'Could not reach it', status: 0 }),
+      );
+
+      it('says why none is chosen, and tries again', () => {
+        labels.labels.set([]);
+        open(aRule({ action: { type: 'label', labelId: 7 } }));
+        expect(error()).toEqual(['Could not reach it']);
+
+        click(overlays().querySelector<HTMLElement>('app-error-banner .action')!);
+        expect(labels.reload).toHaveBeenCalledTimes(1);
+      });
+
+      it.each<[string, RuleDto]>([
+        ['the chosen one is known', aRule({ action: { type: 'label', labelId: 7 } })],
+        ['the rule mutes', aRule()],
+      ])('says nothing while %s', (_case, rule) => {
+        open(rule);
+
+        expect(error()).toEqual([]);
+      });
     });
 
     function nameNewLabel(name: string): void {

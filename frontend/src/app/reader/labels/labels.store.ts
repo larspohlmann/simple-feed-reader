@@ -1,6 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, Subject, map, tap } from 'rxjs';
 import { onIdentityChange } from '../../core/auth/session-identity';
+import { Problem, parseProblem } from '../../core/problem';
 import { reloadAfter } from '../feeds/manage/reload-after';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { StaleGatedLoad } from '../state/stale-gated-load';
@@ -24,11 +26,14 @@ export class LabelsStore {
 
   private readonly hasLoaded = signal(false);
   private readonly removed = new Subject<number>();
+  private readonly loadError = signal<Problem | null>(null);
 
   /** The id of a label just deleted on the server, while the rows on screen still carry it. */
   readonly removed$ = this.removed.asObservable();
   readonly loaded = this.hasLoaded.asReadonly();
   readonly labels = this.storedLabels.asReadonly();
+  /** Why the last load failed; null while one is out and once one has succeeded. */
+  readonly error = this.loadError.asReadonly();
   readonly unlabeled = this.storedUnlabeled.asReadonly();
   readonly labeledCount = this.storedLabeledCount.asReadonly();
   readonly order = computed<ReadonlyMap<number, number>>(
@@ -42,16 +47,22 @@ export class LabelsStore {
       this.storedUnlabeled.set(NO_UNLABELED);
       this.storedLabeledCount.set(0);
       this.hasLoaded.set(false);
+      this.loadError.set(null);
     });
   }
 
   reload(): void {
-    this.loads.run(this.api.tallies(), (response) => {
-      this.storedLabels.set([...response.labels]);
-      this.storedUnlabeled.set(response.unlabeled);
-      this.storedLabeledCount.set(response.labeledCount);
-      this.hasLoaded.set(true);
-    });
+    this.loadError.set(null);
+    this.loads.run(
+      this.api.tallies(),
+      (response) => {
+        this.storedLabels.set([...response.labels]);
+        this.storedUnlabeled.set(response.unlabeled);
+        this.storedLabeledCount.set(response.labeledCount);
+        this.hasLoaded.set(true);
+      },
+      (error) => this.loadError.set(parseProblem(error as HttpErrorResponse)),
+    );
   }
 
   /** The counts poll's reload (#708), inside the freshness window and with nothing out a no-op. */
@@ -59,9 +70,9 @@ export class LabelsStore {
     if (this.loads.isStale()) this.reload();
   }
 
-  /** Lists the new label at once with no posts counted; the attach that follows reloads the tallies. */
+  /** Lists the new label at once with no posts counted; an attach that follows reloads the tallies. */
   create(name: string): Observable<LabelPill> {
-    return this.api.create(name).pipe(tap((label) => this.listUncounted(label)));
+    return this.api.create(name).pipe(tap((label) => this.adoptCreated(label)));
   }
 
   /** Shows the new order at once; the reload after the PATCH, failed or not, restores what the server kept. */
@@ -100,6 +111,12 @@ export class LabelsStore {
 
   detach(entryId: number, labelId: number): Observable<void> {
     return this.api.detach(entryId, labelId);
+  }
+
+  /** Tallies on their way may have been read before the label was there, so they are asked for again. */
+  private adoptCreated(pill: LabelPill): void {
+    if (!this.storedLabels().some((label) => label.id === pill.id)) this.listUncounted(pill);
+    if (this.loads.isOut()) this.reload();
   }
 
   private listUncounted(pill: LabelPill): void {

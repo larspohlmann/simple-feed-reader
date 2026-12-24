@@ -30,13 +30,14 @@
   [cdkConnectedOverlayViewportMargin]="viewportMargin"
   [cdkConnectedOverlayHasBackdrop]="true"
   [cdkConnectedOverlayDisposeOnNavigation]="true"
+  cdkConnectedOverlayUsePopover="inline"
   cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
   (backdropClick)="open.set(false)"
   (attach)="focusList()"
   (detach)="finishClosing()"
 >
   <div class="menu" cdkTrapFocus>
-    <ul
+    <div
       class="list"
       [id]="listId"
       [cdkListboxValue]="chosenValues()"
@@ -45,30 +46,35 @@
       (cdkListboxValueChange)="choose($event)"
       cdkListbox
     >
-      @for (option of options(); track option.value) {
-        <!-- The listbox reports only a changed value; these close the menu when the chosen option is taken again. -->
-        <li
-          class="option"
-          tabindex="0"
-          [cdkOption]="option.value"
-          [cdkOptionTypeaheadLabel]="option.label"
-          (click)="open.set(false)"
-          (keydown.enter)="open.set(false)"
-          (keydown.space)="open.set(false)"
-        >
-          <ng-container
-            [ngTemplateOutlet]="content"
-            [ngTemplateOutletContext]="{ $implicit: option }"
-          />
-        </li>
+      <div class="scroller">
+        @for (option of options(); track option.value) {
+          <!-- The listbox reports only a changed value; these close the menu when the chosen option is taken again. -->
+          <div
+            class="option"
+            tabindex="0"
+            [cdkOption]="option.value"
+            [cdkOptionTypeaheadLabel]="option.label"
+            (click)="open.set(false)"
+            (keydown.enter)="open.set(false)"
+            (keydown.space)="open.set(false)"
+          >
+            <ng-container
+              [ngTemplateOutlet]="content"
+              [ngTemplateOutletContext]="{ $implicit: option }"
+            />
+          </div>
+        }
+      </div>
+      @if (createLabel() !== null && options().length > 0) {
+        <hr aria-hidden="true" />
       }
       @if (createLabel() !== null && !naming()) {
-        <li class="option" [cdkOption]="createItem" [cdkOptionTypeaheadLabel]="createLabel()">
+        <div class="option" [cdkOption]="createItem" [cdkOptionTypeaheadLabel]="createLabel()">
           <app-icon name="add" size="sm" />
           <span class="text">{{ createLabel() }}</span>
-        </li>
+        </div>
       }
-    </ul>
+    </div>
     @if (naming()) {
       <div class="naming">
         <input

@@ -364,7 +364,7 @@
         "noMatch": "Kein Feed passt.",
         "noSocial": "Du folgst keinen Social-Media-Feeds, und nur dort kann ein Account vorkommen.",
         "more": "{{names}} +{{count}}",
-        "gone": "Keiner seiner Feeds ist noch abonniert"
+        "gone": "Keiner ihrer Feeds ist noch abonniert"
       },
       "dialog": {
         "condition": "Wenn ein Beitrag passt",

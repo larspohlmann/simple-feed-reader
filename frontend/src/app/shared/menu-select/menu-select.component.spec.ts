@@ -22,6 +22,7 @@ const FRUIT: MenuSelectOption<number>[] = [
     [creating]="creating()"
     [(createError)]="createError"
     [(value)]="value"
+    (pick)="picked.push($event)"
     (create)="created.push($event)"
   />`,
 })
@@ -32,6 +33,7 @@ class HostComponent {
   readonly creating = signal(false);
   readonly createError = signal<string | null>(null);
   readonly created: string[] = [];
+  readonly picked: number[] = [];
 }
 
 describe('MenuSelectComponent', () => {
@@ -152,6 +154,7 @@ describe('MenuSelectComponent', () => {
       click(options()[1]);
 
       expect(host().value()).toBe(2);
+      expect(host().picked).toEqual([2]);
       expect(listbox()).toBeNull();
       expect(document.activeElement).toBe(trigger());
     });
@@ -229,6 +232,26 @@ describe('MenuSelectComponent', () => {
     });
   });
 
+  describe('where the browser has popovers', () => {
+    beforeEach(() => {
+      Object.assign(HTMLElement.prototype, { showPopover: jest.fn(), hidePopover: jest.fn() });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+      Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover');
+    });
+
+    it('opens inside the element that holds the trigger, so a modal dialog holds the list too', () => {
+      mount((component) => component.createLabel.set('New fruit'));
+      open();
+      const select = fixture.nativeElement.querySelector('app-menu-select') as HTMLElement;
+
+      expect(select.querySelectorAll('[role="listbox"] [role="option"]')).toHaveLength(4);
+      expect(overlays().querySelector('[role="listbox"]')).toBeNull();
+    });
+  });
+
   describe('creating an option', () => {
     function startNaming(): HTMLInputElement {
       open();
@@ -261,6 +284,37 @@ describe('MenuSelectComponent', () => {
       expect(options().map(nameOf)).toEqual(['Apple', 'Banana', 'Cherry']);
       expect(host().value()).toBeNull();
       expect(host().created).toEqual([]);
+    });
+
+    it('stands below the options that scroll, set apart from them', () => {
+      mount((component) => component.createLabel.set('New fruit'));
+      open();
+      const scrolled = listbox()!.querySelector('.scroller')!;
+
+      expect(Array.from(scrolled.querySelectorAll('[role="option"]')).map(nameOf)).toEqual([
+        'Apple',
+        'Banana',
+        'Cherry',
+      ]);
+      expect(scrolled.nextElementSibling!.tagName).toBe('HR');
+
+      host().options.set([]);
+      fixture.detectChanges();
+      expect(options().map(nameOf)).toEqual(['New fruit']);
+      expect(listbox()!.querySelector('hr')).toBeNull();
+    });
+
+    it('is reached by typing and by stepping back from the first option', () => {
+      jest.useFakeTimers();
+      mount((component) => component.createLabel.set('New fruit'));
+      open();
+      press('n', 78);
+      jest.advanceTimersByTime(500);
+      expect(focusedName()).toBe('New fruit');
+
+      press('Home', HOME);
+      press('ArrowUp', UP_ARROW);
+      expect(focusedName()).toBe('New fruit');
     });
 
     it('sends the trimmed name on Enter, and nothing for an empty one', () => {

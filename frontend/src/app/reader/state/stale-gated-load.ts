@@ -30,8 +30,12 @@ export class StaleGatedLoad {
     if (!subscription.closed) this.inFlight = subscription;
   }
 
+  isOut(): boolean {
+    return this.inFlight !== null;
+  }
+
   isStale(): boolean {
-    return this.inFlight === null && countsAreStale(this.lastLoadedAt);
+    return !this.isOut() && countsAreStale(this.lastLoadedAt);
   }
 
   /** `stamp()`, and drops the load out too. */

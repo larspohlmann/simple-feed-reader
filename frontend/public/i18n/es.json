@@ -387,7 +387,7 @@
           "account": "Publicaciones que escribió esta cuenta: Mastodon, Bluesky o Lemmy.",
           "title": "El título completo. * sustituye cualquier número de caracteres y ?, exactamente uno.",
           "category": "Una categoría que el feed le dio a la publicación. * sustituye cualquier número de caracteres y ?, exactamente uno.",
-          "mute": "Oculta las publicaciones que coinciden en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",
+          "mute": "Oculta de todas las listas las publicaciones que coincidan. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",
           "label": "Pone el rótulo a las publicaciones que coinciden y que ya tienes, y a cada nueva en cuanto llega."
         }
       }
