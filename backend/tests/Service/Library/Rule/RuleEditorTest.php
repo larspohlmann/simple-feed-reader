@@ -290,6 +290,70 @@ final class RuleEditorTest extends DbTestCase
         );
     }
 
+    public function testARemovalUndoesWhatTheRuleDoesAsItIsStored(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
+        $other = $this->persistLabelingRule($label, '(g+)');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+        $this->entityManager->getConnection()->update(
+            'rule',
+            ['action' => 'label', 'label_id' => $label->requireId(), 'action_target_id' => $label->requireId()],
+            ['id' => $rule->requireId()],
+        );
+        $this->matcher->matchArrived([$entry]);
+        self::assertSame(RuleAction::Mute, $rule->getAction());
+
+        $this->editor->remove($rule);
+
+        self::assertSame([[$entry->requireId(), $other->requireId()]], $this->findLabelRows($label));
+    }
+
+    public function testARuleThatWentMeanwhileCountsAsRemoved(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
+        $this->entityManager->getConnection()->delete('rule', ['id' => $rule->requireId()]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->remove($rule);
+
+        self::assertSame([], $recorder->queriesMatching('DELETE FROM rule '));
+    }
+
+    public function testRemovingTheRulesOfALabelReadsNoPostToMatchAgain(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $kept = $this->persistLabelingRule($this->labelNamed($this->user, 'Later'), 'tablet');
+        $this->persistLabelingRule($label, 'tablet');
+        $this->persistLabelingRule($label, '(g+)');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, '(g+) tablet')]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->removeAllForLabel($label);
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
+        self::assertSame([], $this->findLabelRows($label));
+        self::assertSame([$kept->requireId()], $this->findRuleIds());
+    }
+
+    public function testRemovingTheRulesOfALabelSkipsOneThatWentOrSetsAnotherByNow(): void
+    {
+        [$label, $later] = [$this->labelNamed($this->user, 'Work'), $this->labelNamed($this->user, 'Later')];
+        $this->persistLabelingRule($label, 'first');
+        $gone = $this->persistLabelingRule($label, 'gone')->requireId();
+        $moved = $this->persistLabelingRule($label, 'moved')->requireId();
+        $laterId = $later->requireId();
+        $this->queryRecorder()->interruptBefore('DELETE FROM rule ', function () use ($gone, $moved, $laterId): void {
+            $connection = $this->entityManager->getConnection();
+            $connection->delete('rule', ['id' => $gone]);
+            $connection->update('rule', ['label_id' => $laterId, 'action_target_id' => $laterId], ['id' => $moved]);
+        });
+
+        $this->editor->removeAllForLabel($label);
+
+        self::assertSame([$moved], $this->findRuleIds());
+    }
+
     public function testRemovalHoldsTheRulesLockUntilTheDeletionIsStored(): void
     {
         $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
@@ -943,6 +1007,56 @@ final class RuleEditorTest extends DbTestCase
         $this->editor->change($rule, self::toMute(RuleConditionKind::Words, 'phone'), $this->onAllFeeds());
 
         self::assertRuleIsLockedBeforeMutes($recorder);
+    }
+
+    public function testARedefinitionBrokenOffBeforeItsLaterCeilingStillMatches(): void
+    {
+        $entry = $this->persistEntry($this->feed, 'A tablet');
+        $rule = $this->persistFinishedRule(RuleConditionKind::Words, 'tablet');
+        $this->matcher->matchArrived([$entry]);
+        $this->failTheCeilingReadAfter('UPDATE rule SET');
+
+        try {
+            $this->editor->change($rule, self::toMute(RuleConditionKind::Words, 'phone'), $this->onAllFeeds());
+            self::fail('The restart did not fail.');
+        } catch (SimulatedFailure) {
+        }
+
+        $stored = $this->reload($rule);
+        self::assertSame('phone', $stored->getTerm());
+        self::assertBackfillStartsOver($stored, $entry);
+    }
+
+    public function testAnAddedFeedBrokenOffBeforeItsLaterCeilingStillMatches(): void
+    {
+        [, $newest] = $this->persistMatchingPosts();
+        $rule = $this->persistFinishedRuleOn($this->feed);
+        $this->failTheCeilingReadAfter('INTO rule_subscription');
+
+        try {
+            $this->changeFeeds($rule, $this->only($this->subscription, $this->otherSubscription));
+            self::fail('The restart did not fail.');
+        } catch (SimulatedFailure) {
+        }
+
+        $stored = $this->reload($rule);
+        self::assertChosenFeeds($stored, $this->feed, $this->otherFeed);
+        self::assertBackfillStartsOver($stored, $newest);
+    }
+
+    private function failTheCeilingReadAfter(string $write): void
+    {
+        $recorder = $this->queryRecorder();
+        $recorder->interruptBefore($write, static fn () => $recorder->failQueriesMatching('MAX(e0_.id)'));
+    }
+
+    /** @return list<int> */
+    private function findRuleIds(): array
+    {
+        return array_map(
+            static fn (Rule $rule): int => $rule->requireId(),
+            $this->entityManager->getRepository(Rule::class)->findBy([], ['id' => 'ASC']),
+        );
     }
 
     private static function assertRuleIsLockedBeforeMutes(QueryRecorder $recorder): void

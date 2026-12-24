@@ -7,7 +7,6 @@ namespace App\Service\Library\Label;
 use App\Entity\Label;
 use App\Entity\User;
 use App\Repository\LabelRepository;
-use App\Repository\RuleRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
 use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Service\Library\ListCache\MuteExemptionWrites;
@@ -20,7 +19,6 @@ final readonly class LabelEditor
     public function __construct(
         private LabelRepository $labels,
         private LabelNameLock $nameLock,
-        private RuleRepository $rules,
         private RuleEditor $ruleEditor,
         private EntityManagerInterface $entityManager,
         private MuteExemptionWrites $exemptionWrites,
@@ -59,17 +57,11 @@ final readonly class LabelEditor
         });
     }
 
-    /** The rules that set it go first and one by one, so that a slice gives way and other rules match their posts. */
     public function delete(Label $label): void
     {
         $userId = $label->getUser()->requireId();
-        $labelId = $label->requireId();
-        $isExempting = $this->exemptionWrites->hasExemptingLabel($userId, $labelId);
-        foreach ($this->rules->findForUser($userId) as $rule) {
-            if ($rule->getLabel()?->requireId() === $labelId) {
-                $this->ruleEditor->remove($rule);
-            }
-        }
+        $isExempting = $this->exemptionWrites->hasExemptingLabel($userId, $label->requireId());
+        $this->ruleEditor->removeAllForLabel($label);
         $this->entityManager->remove($label);
         $this->entityManager->flush();
         if ($isExempting) {

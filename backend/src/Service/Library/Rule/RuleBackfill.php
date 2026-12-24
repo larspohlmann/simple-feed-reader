@@ -14,7 +14,7 @@ use App\Service\Library\Rule\Model\RuleSliceResultModel;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Matches a rule that is new or gained a feed against the entries stored by then, in slices the worker resumes. */
+/** Matches a new or changed rule against the entries stored by then, in slices the worker resumes. */
 final readonly class RuleBackfill
 {
     public const int ID_SPAN = 2000;

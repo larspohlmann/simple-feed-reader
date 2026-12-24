@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Rule;
 
+use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -106,11 +107,34 @@ final readonly class RuleEditor
     public function remove(Rule $rule): void
     {
         $userId = $rule->getUser()->requireId();
-        $broughtBackIds = $this->ruleLock->runChange(
-            $rule->requireId(),
-            fn (): array => $this->entityManager->wrapInTransaction(fn (): array => $this->withdrawAndDelete($rule)),
-        );
+        $ruleId = $rule->requireId();
+        $broughtBackIds = $this->ruleLock->runChange($ruleId, function () use ($ruleId): array {
+            $stored = $this->rules->findStored($ruleId);
+
+            return null === $stored ? [] : $this->removeLocked($stored);
+        });
         $this->matchAgain($userId, $broughtBackIds);
+    }
+
+    /** Matches nothing again: a label taken back could only pass to another rule that sets it, and those go too. */
+    public function removeAllForLabel(Label $label): void
+    {
+        $labelId = $label->requireId();
+        foreach ($this->rules->findForUser($label->getUser()->requireId()) as $rule) {
+            if ($rule->getLabel()?->requireId() === $labelId) {
+                $this->removeIfSetting($labelId, $rule->requireId());
+            }
+        }
+    }
+
+    private function removeIfSetting(int $labelId, int $ruleId): void
+    {
+        $this->ruleLock->runChange($ruleId, function () use ($labelId, $ruleId): void {
+            $stored = $this->rules->findStored($ruleId);
+            if (null !== $stored && $stored->getLabel()?->requireId() === $labelId) {
+                $this->removeLocked($stored);
+            }
+        });
     }
 
     private function changeFeeds(Rule $rule, RuleFeedsModel $feeds): void
@@ -136,6 +160,12 @@ final readonly class RuleEditor
             fn (): array => $change($this->rules->requireOneForUser($userId, $ruleId)),
         );
         $this->matchAgain($userId, $broughtBackIds);
+    }
+
+    /** @return list<int> the entries it brought back */
+    private function removeLocked(Rule $rule): array
+    {
+        return $this->entityManager->wrapInTransaction(fn (): array => $this->withdrawAndDelete($rule));
     }
 
     /** @return list<int> the entries it brought back */
@@ -193,6 +223,7 @@ final readonly class RuleEditor
         $broughtBackIds = $this->actions->withdraw($rule, []);
         $rule->redefine($draft);
         self::applyFeeds($rule, $feeds, $subscriptions);
+        $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
         $this->flushUnlessTaken();
 
         return $broughtBackIds;
@@ -227,6 +258,9 @@ final readonly class RuleEditor
     private function storeFeeds(Rule $rule, RuleFeedsModel $feeds, array $subscriptions): array
     {
         $this->lockRow($rule);
+        if (self::hasAddedFeed($rule, $feeds)) {
+            $rule->startBackfillUpTo($this->candidates->findNewestEntryId());
+        }
         self::applyFeeds($rule, $feeds, $subscriptions);
         $this->entityManager->flush();
 
@@ -244,7 +278,8 @@ final readonly class RuleEditor
 
     /**
      * The ceiling is read once the rule and its feeds are committed: read before, an entry flushed in between would
-     * escape both its arrival match and the backfill.
+     * escape both its arrival match and the backfill. A change also starts it in its own transaction, in case it breaks
+     * off before this.
      */
     private function startBackfill(Rule $rule): void
     {
