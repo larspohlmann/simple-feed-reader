@@ -289,9 +289,10 @@ final readonly class CurationSeeder implements AreaSeederInterface
             self::LABELLED_SAVED_ENTRIES,
         );
         $articles = array_values(array_diff($context->collectSubscribedRootEntryIds($userId), $saved));
-        $step = max(1, intdiv(\count($articles), self::LABELLED_ARTICLES));
+        $articleCount = \count($articles);
+        $step = max(1, intdiv($articleCount, self::LABELLED_ARTICLES));
         $labelled = $saved;
-        for ($index = 0; $index < \count($articles); $index += $step) {
+        for ($index = 0; $index < $articleCount; $index += $step) {
             $labelled[] = $articles[$index];
         }
 

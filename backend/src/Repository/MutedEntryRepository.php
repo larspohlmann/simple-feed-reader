@@ -179,7 +179,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
         $rows = $this->createQueryBuilder('mutedEntry')
             ->select('IDENTITY(mutedEntry.rule) AS ruleId', 'COUNT(DISTINCT e.id) AS hiddenCount')
             ->join('mutedEntry.entry', 'e')
-            ->join(Subscription::class, 's', 'WITH', 's.feed = e.feed AND s.user = mutedEntry.user')
+            ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = mutedEntry.user')
             ->where('IDENTITY(mutedEntry.user) = :user')
             ->andWhere(MutedEntryDql::buildMutedOnly('e'))
             ->andWhere(ThreadRootDql::buildRootOnly('e'))
