@@ -32,7 +32,7 @@ import { PillDirective } from '../../shared/pill/pill.directive';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { RuleAction } from './rule';
+import { RULE_ACTION_TYPES, RuleAction, RuleActionType } from './rule';
 import {
   RuleDialogComponent,
   RuleDialogData,
@@ -45,7 +45,7 @@ import { RulesSortKey, sortRules } from './rules-order';
 
 export const MATCHING_POLL_MS = 5000;
 
-type RulesFilter = 'all' | RuleAction['type'];
+type RulesFilter = 'all' | RuleActionType;
 
 @Component({
   selector: 'app-rules-section',
@@ -80,7 +80,7 @@ export class RulesSectionComponent implements OnInit {
   protected readonly feedLines = inject(RuleFeedLines);
 
   protected readonly hasNoFeedLeft = hasNoFeedLeft;
-  protected readonly filters: readonly RulesFilter[] = ['all', 'mute', 'label'];
+  protected readonly filters: readonly RulesFilter[] = ['all', ...RULE_ACTION_TYPES];
   protected readonly sortKeys: readonly RulesSortKey[] = ['name', 'matches'];
 
   private readonly rules = signal<RuleDto[]>([]);
