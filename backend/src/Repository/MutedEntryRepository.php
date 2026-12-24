@@ -40,7 +40,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
 
         return RuleMatchInsert::into(
             'muted_entry (user_id, entry_id, rule_id, muted_at)',
-            'rule.user_id, entry.id, rule.id, ' . $connection->quote($mutedAt->format('Y-m-d H:i:s')),
+            'rule.user_id, entry.id, rule.id, ' . $connection->quote(NaiveUtc::format($mutedAt)),
         )->store($connection, $matches);
     }
 
