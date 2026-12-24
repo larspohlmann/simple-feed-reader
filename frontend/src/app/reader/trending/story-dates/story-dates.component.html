@@ -1,3 +1,7 @@
+@if (postCount(); as count) {
+  <span class="total">{{ pluralKey('reader.storyPosts', count) | transloco: { count } }}</span>
+  &ngsp;<span class="separator" aria-hidden="true">·</span>&ngsp;
+}
 <span class="created" [title]="created().title">{{
   'reader.storyCreated' | transloco: { time: created().time }
 }}</span>

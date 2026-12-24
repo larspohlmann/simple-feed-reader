@@ -189,6 +189,7 @@ const TRENDING: TrendingResponseDto = {
       id: 601,
       title: STORY_TITLE,
       outletCount: 3,
+      memberCount: 3,
       articles: [601, 602, 603].map((id) =>
         aStoryArticle({
           id,

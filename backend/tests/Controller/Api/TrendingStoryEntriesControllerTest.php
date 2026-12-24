@@ -421,6 +421,7 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
                 'synopsis' => 'The dockers have stopped work.',
                 'outletCount' => $this->page($story)['outletCount'],
                 'shareCount' => $this->page($story)['shareCount'],
+                'memberCount' => $this->page($story)['memberCount'],
                 'followed' => true,
                 'createdAt' => '2031-05-13T08:00:00+00:00',
                 'lastAddedAt' => '2031-05-14T09:30:00+00:00',

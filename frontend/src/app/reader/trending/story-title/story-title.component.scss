@@ -127,7 +127,6 @@ a.story-link::after {
   /* Content-sized, no inline-size container: the words always show and the counts wrap instead of turning to glyphs. */
   .story-foot app-story-source-count {
     flex: none;
-    flex-wrap: wrap;
     justify-content: center;
     max-width: 100%;
     container-type: normal;

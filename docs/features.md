@@ -178,9 +178,9 @@ screenshots; the [gallery](screenshots.md) has more.
 - Stories are grouped without AI, in English, German, French and Spanish. An
   article counts once however many feeds and posts carry it, and the links
   that social posts share count too.
-- Each story is one card with its sources and shares, when it started and when
-  its last article joined. Open it to read everything that covered it as a
-  list of its own.
+- Each story is one card with its number of posts, sources and shares, when it
+  started and when its last article joined. Open it to read everything that
+  covered it as a list of its own.
 - In your other lists, an article that is part of a story shows a pill with the
   number of articles in it. Click it to open the story.
 - With an LLM, each story gets its own headline and a short

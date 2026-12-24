@@ -83,6 +83,32 @@ describe('the unread count beside the glyph (#3104)', () => {
     expect(number?.getAttribute('title')).toBe('3 unread');
   });
 
+  it("leaves the story's total to the date line (#3214)", () => {
+    const element = mountStory(aStory({ memberCount: 24 }), 'trending', { unreadCount: 3 });
+
+    expect(element.querySelector('app-story-dates .total')?.textContent?.trim()).toBe('24 posts');
+    expect(unreadNumber(element)?.textContent?.trim()).toBe('3');
+  });
+
+  it('raises a total that lags behind the unread count to it (#3214)', () => {
+    const element = mountStory(aStory({ memberCount: 5 }), 'trending', { unreadCount: 8 });
+
+    expect(element.querySelector('app-story-dates .total')?.textContent?.trim()).toBe('8 posts');
+  });
+
+  it('keeps a total above the unread count (#3214)', () => {
+    const element = mountStory(aStory({ memberCount: 24 }), 'trending', { unreadCount: 15 });
+
+    expect(element.querySelector('app-story-dates .total')?.textContent?.trim()).toBe('24 posts');
+  });
+
+  it('makes up no total for a card without one (#3214)', () => {
+    const story = { ...aStory(), memberCount: undefined } as unknown as TrendingStoryDto;
+    const element = mountStory(story, 'trending', { unreadCount: 8 });
+
+    expect(element.querySelector('app-story-dates .total')).toBeNull();
+  });
+
   it('shows no count once nothing is unread', () => {
     expect(unreadNumber(mountStory(aStory()))).toBeNull();
   });

@@ -28,6 +28,7 @@ final readonly class TrendingStoryCardModel
             $this->story->storyId,
             $this->story->heading ?? new StoryHeadingModel($this->articles->lead->row->entry->getTitle(), null),
             new StorySourcesModel($this->story->outletCount, $this->articles->shareCount()),
+            $this->story->memberCount,
             $this->followed,
             $this->story->lifespan,
         );
