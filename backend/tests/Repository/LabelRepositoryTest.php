@@ -15,6 +15,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -115,6 +116,19 @@ final class LabelRepositoryTest extends DbTestCase
         );
     }
 
+    /** Unhinted, MySQL reads one page of the wide table for every labelled post. */
+    public function testBothCountsPointMySqlToTheFoldKeysIndex(): void
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->countTallies();
+        $this->labels()->countByRuleForUser($this->user->requireId());
+
+        self::assertCount(2, $recorder->queriesMatching(' idx_entry_fold_keys) */ '));
+    }
+
     /** @param array<string, int> $articleCounts by label name, in the labels' order */
     private function assertCounts(array $articleCounts, int $labeledCount): void
     {
@@ -129,9 +143,14 @@ final class LabelRepositoryTest extends DbTestCase
 
     private function countTallies(): LabelTalliesModel
     {
+        return $this->labels()->countTalliesForUser($this->user->requireId());
+    }
+
+    private function labels(): LabelRepository
+    {
         $labels = self::getContainer()->get(LabelRepository::class);
         self::assertInstanceOf(LabelRepository::class, $labels);
 
-        return $labels->countTalliesForUser($this->user->requireId());
+        return $labels;
     }
 }

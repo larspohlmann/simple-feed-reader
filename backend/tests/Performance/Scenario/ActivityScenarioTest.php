@@ -33,7 +33,7 @@ final class ActivityScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             static fn () => $labels->countTalliesForUser($userId),
-            new PlanPin('LabelRepository::countFolders', 'entry', 'PRIMARY'),
+            new PlanPin('LabelRepository::countFolders', 'entry', 'idx_entry_fold_keys'),
         );
     }
 
@@ -45,7 +45,7 @@ final class ActivityScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             static fn () => $labels->countByRuleForUser($userId),
-            new PlanPin('LabelRepository::countByRuleForUser', 'entry', 'PRIMARY'),
+            new PlanPin('LabelRepository::countByRuleForUser', 'entry', 'idx_entry_fold_keys'),
         );
     }
 

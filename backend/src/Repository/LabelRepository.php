@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\EntryPlanHint;
+use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryState;
@@ -18,6 +20,7 @@ use App\Service\Library\Label\Model\LabelTalliesModel;
 use App\Service\Library\Label\Model\LabelTallyModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -128,22 +131,21 @@ final class LabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * The articles each rule labelled, in one copy at least. The folder's own count is only an upper bound: where the
-     * rule labelled both ends of a chain of copies but not the middle, a larger folder leaves its number one too high.
+     * The articles each rule labelled, in one copy at least. The folder's count is an upper bound, not a correction: a
+     * chain of copies the rule labelled only at both ends counts twice in a larger folder. That case is accepted.
      *
      * @return array<int, int> by rule id, without a rule that has no article
      */
     public function countByRuleForUser(int $userId): array
     {
         $query = $this->createLabeledQuery($userId);
-        /** @var list<array{labelId: int|string, ruleId: int|string|null, folderCount: int|string, ruleCount: int|string}> $rows */
-        $rows = $query
+        $query
             ->select('IDENTITY(labeled.label) AS labelId', 'IDENTITY(labeled.rule) AS ruleId')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'label')) . ' AS folderCount')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'rule')) . ' AS ruleCount')
-            ->groupBy('labeled.label', 'labeled.rule')
-            ->getQuery()
-            ->getScalarResult();
+            ->groupBy('labeled.label', 'labeled.rule');
+        /** @var list<array{labelId: int|string, ruleId: int|string|null, folderCount: int|string, ruleCount: int|string}> $rows */
+        $rows = self::buildFoldKeyQuery($query)->getScalarResult();
 
         $folderCounts = [];
         foreach ($rows as $row) {
@@ -161,8 +163,6 @@ final class LabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Both numbers come from one walk: MySQL reads a page of `entry` for nearly every labelled post.
-     *
      * @return list<array{labelId: int, folderCount: int, addedToTotal: int}> an article with several labels adds to
      *     the total of the labeled view at its first label only
      */
@@ -174,18 +174,26 @@ final class LabelRepository extends ServiceEntityRepository
             CollapseScope::fromScope($this->buildFolderScope($userId)),
             'total',
         );
-        /** @var list<array{labelId: int|string, folderCount: int|string, addedToTotal: int|string}> $rows */
-        $rows = $query
+        $query
             ->select('IDENTITY(labeled.label) AS labelId')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'label')) . ' AS folderCount')
             ->addSelect(self::buildCount(
                 EntryLabelDql::buildFirstRowCondition('labeled') . ' AND ' . $foldAcrossLabels,
             ) . ' AS addedToTotal')
-            ->groupBy('labeled.label')
-            ->getQuery()
-            ->getScalarResult();
+            ->groupBy('labeled.label');
+        /** @var list<array{labelId: int|string, folderCount: int|string, addedToTotal: int|string}> $rows */
+        $rows = self::buildFoldKeyQuery($query)->getScalarResult();
 
         return array_map(static fn (array $row): array => array_map(intval(...), $row), $rows);
+    }
+
+    /** @return Query<mixed, mixed> */
+    private static function buildFoldKeyQuery(QueryBuilder $counts): Query
+    {
+        $query = $counts->getQuery();
+        EntryPlanHintWalker::apply($query, EntryPlanHint::FoldKeyLookup);
+
+        return $query;
     }
 
     private static function buildCount(string $condition): string
