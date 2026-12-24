@@ -121,7 +121,7 @@ export class RuleDialogComponent {
 
   constructor() {
     this.labels.reloadIfStale();
-    this.loadSubscriptions();
+    this.subscriptions.loadIfStale();
   }
 
   protected save(): void {
@@ -183,12 +183,5 @@ export class RuleDialogComponent {
 
   private formatProblem(problem: Problem | null): string | null {
     return problem === null ? null : problemText(problem, this.i18n);
-  }
-
-  /** The counts tick marks the rows fresh without adding any, so a feed that joined elsewhere needs a load. */
-  private loadSubscriptions(): void {
-    const knownIds = new Set(this.subscriptions.subscriptions().map(({ id }) => id));
-    if (this.rule?.subscriptionIds.some((id) => !knownIds.has(id))) this.subscriptions.load();
-    else this.subscriptions.loadIfStale();
   }
 }

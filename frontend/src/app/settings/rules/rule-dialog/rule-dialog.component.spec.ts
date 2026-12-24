@@ -446,25 +446,17 @@ describe('RuleDialogComponent', () => {
       expect(texts('.none')).toEqual(['No feed matches.']);
     });
 
-    it('load afresh when a chosen one is missing, which is dropped once the load lacks it too', () => {
-      subscriptions.load.mockImplementation(() => subscriptions.resolved.set(false));
+    it('leave out a chosen one that is gone', () => {
       open(aRule(chosen(1, 99)));
       typeInto(termField(), 'bitcoin');
-
-      expect(subscriptions.load).toHaveBeenCalledTimes(1);
-      expect(overlays().querySelector('app-pending-dots')).not.toBeNull();
-      expect(saveButton().disabled).toBe(true);
-
-      subscriptions.resolved.set(true);
-      TestBed.tick();
 
       expect(chips()).toEqual(['Heise']);
       click(saveButton());
       expect(http.expectOne(`${URL}/5`).request.body).toMatchObject(chosen(1));
     });
 
-    it('are asked for only when stale while every chosen one is known', () => {
-      open(aRule(chosen(1)));
+    it('are asked for only when stale', () => {
+      open(aRule(chosen(1, 99)));
 
       expect(subscriptions.loadIfStale).toHaveBeenCalledTimes(1);
       expect(subscriptions.load).not.toHaveBeenCalled();
