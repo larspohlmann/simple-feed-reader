@@ -306,7 +306,7 @@
     },
     "mutedTerms": {
       "title": "Términos silenciados",
-      "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos o una de estas categorías se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen. Un término se aplica a todos los feeds o solo a los que elijas.",
+      "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos o una de estas categorías se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con rótulo siempre se mantienen. Un término se aplica a todos los feeds o solo a los que elijas.",
       "kind": {
         "words": "Palabras",
         "account": "Cuenta",
