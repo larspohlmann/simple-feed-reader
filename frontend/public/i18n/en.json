@@ -356,9 +356,7 @@
         "category": "Muted category “{{term}}”"
       },
       "feeds": {
-        "headingNew": "Feeds for the new term",
-        "heading": "Feeds for “{{term}}”",
-        "choice": "Where the term applies",
+        "choice": "Where the rule applies",
         "all": "All feeds",
         "only": "Only these feeds",
         "filter": "Filter feeds",
@@ -367,6 +365,31 @@
         "noSocial": "You follow no social feeds, and an account can only appear in those.",
         "more": "{{names}} +{{count}}",
         "gone": "None of its feeds are left"
+      },
+      "dialog": {
+        "condition": "If a post matches",
+        "kind": "Kind",
+        "feeds": "In",
+        "result": "Then",
+        "action": "Action",
+        "label": "Label",
+        "chooseLabel": "Choose a label",
+        "remove": "Remove",
+        "add": "Add rule",
+        "placeholder": {
+          "words": "e.g. crypto",
+          "account": "e.g. name@mastodon.social",
+          "title": "e.g. Weekly roundup",
+          "category": "e.g. Sponsored"
+        },
+        "hint": {
+          "words": "In the title or the text. Use * for any number of characters and ? for exactly one.",
+          "account": "Posts this account wrote: Mastodon, Bluesky or Lemmy.",
+          "title": "The whole title. Use * for any number of characters and ? for exactly one.",
+          "category": "A category the feed gave the post. Use * for any number of characters and ? for exactly one.",
+          "mute": "Hides matching posts from every list. Favorites, kept, liked and shared posts stay, and so does a post you labelled yourself.",
+          "label": "Labels the matching posts you already have, and every new one as it arrives."
+        }
       }
     },
     "appearance": {

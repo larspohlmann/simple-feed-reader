@@ -1,10 +1,13 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -71,6 +74,8 @@ export class RulesSectionComponent implements OnInit {
   private readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
   private readonly dialog = inject(Dialog);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   protected readonly feedLines = inject(RuleFeedLines);
 
   protected readonly hasNoFeedLeft = hasNoFeedLeft;
@@ -140,6 +145,7 @@ export class RulesSectionComponent implements OnInit {
   }
 
   private adoptChange(change: RuleDialogResult): void {
+    this.keepFocus();
     const holdsEveryRule = this.loaded() && this.loadError() === null;
     const changedId = change.type === 'saved' ? change.rule.id : change.ruleId;
     this.rules.update((rules) => {
@@ -149,6 +155,12 @@ export class RulesSectionComponent implements OnInit {
     if (holdsEveryRule) this.schedulePoll();
     else this.loadRules();
     this.reloadLists();
+  }
+
+  /** The closed dialog gave the focus back to its button, which loses it when its row moves to another place. */
+  private keepFocus(): void {
+    const button = this.document.activeElement as HTMLElement | null;
+    afterNextRender(() => button?.focus(), { injector: this.injector });
   }
 
   /** Restarts the wait: a list still in flight when a change lands may have been read before it. */

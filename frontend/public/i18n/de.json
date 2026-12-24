@@ -356,9 +356,7 @@
         "category": "Stummgeschaltete Kategorie „{{term}}“"
       },
       "feeds": {
-        "headingNew": "Feeds für den neuen Begriff",
-        "heading": "Feeds für „{{term}}“",
-        "choice": "Wo der Begriff gilt",
+        "choice": "Wo die Regel gilt",
         "all": "Alle Feeds",
         "only": "Nur diese Feeds",
         "filter": "Feeds filtern",
@@ -367,6 +365,31 @@
         "noSocial": "Du folgst keinen Social-Media-Feeds, und nur dort kann ein Account vorkommen.",
         "more": "{{names}} +{{count}}",
         "gone": "Keiner seiner Feeds ist noch abonniert"
+      },
+      "dialog": {
+        "condition": "Wenn ein Beitrag passt",
+        "kind": "Art",
+        "feeds": "In",
+        "result": "Dann",
+        "action": "Aktion",
+        "label": "Label",
+        "chooseLabel": "Wähle ein Label",
+        "remove": "Entfernen",
+        "add": "Regel hinzufügen",
+        "placeholder": {
+          "words": "z. B. Krypto",
+          "account": "z. B. name@mastodon.social",
+          "title": "z. B. Wochenrückblick",
+          "category": "z. B. Anzeige"
+        },
+        "hint": {
+          "words": "Im Titel oder im Text. * steht für beliebig viele Zeichen, ? für genau eines.",
+          "account": "Beiträge, die dieser Account geschrieben hat: Mastodon, Bluesky oder Lemmy.",
+          "title": "Der ganze Titel. * steht für beliebig viele Zeichen, ? für genau eines.",
+          "category": "Eine Kategorie, die der Feed dem Beitrag gegeben hat. * steht für beliebig viele Zeichen, ? für genau eines.",
+          "mute": "Blendet passende Beiträge in allen Listen aus. Favoriten sowie gemerkte, gelikte und geteilte Beiträge bleiben sichtbar, ebenso Beiträge, denen du selbst ein Label gegeben hast.",
+          "label": "Versieht die passenden Beiträge, die du schon hast, mit dem Label, und jeden neuen, sobald er eintrifft."
+        }
       }
     },
     "appearance": {

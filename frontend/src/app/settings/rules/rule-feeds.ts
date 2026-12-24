@@ -41,17 +41,19 @@ export function feedOption(subscription: SubscriptionDto): FeedOption {
   };
 }
 
-/** The feeds a rule of this kind can be given: nothing but a social feed can match an account. */
+/** Nothing but a social feed can match an account. */
+export function fitsKind(subscription: SubscriptionDto, kind: RuleKind): boolean {
+  return kind !== 'account' || isSocialFeed(subscription);
+}
+
+/** The feeds a rule of this kind can be given. */
 export function offeredFeeds(
   subscriptions: readonly SubscriptionDto[],
   kind: RuleKind,
   collator: Intl.Collator,
 ): FeedOption[] {
   return subscriptions
-    .filter(
-      (subscription) =>
-        !isSavedFeed(subscription) && (kind !== 'account' || isSocialFeed(subscription)),
-    )
+    .filter((subscription) => !isSavedFeed(subscription) && fitsKind(subscription, kind))
     .map(feedOption)
     .sort((left, right) => collator.compare(left.name, right.name));
 }

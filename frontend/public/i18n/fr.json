@@ -356,9 +356,7 @@
         "category": "Catégorie masquée « {{term}} »"
       },
       "feeds": {
-        "headingNew": "Flux pour le nouveau terme",
-        "heading": "Flux pour « {{term}} »",
-        "choice": "Où le terme s'applique",
+        "choice": "Où la règle s'applique",
         "all": "Tous les flux",
         "only": "Seulement ces flux",
         "filter": "Filtrer les flux",
@@ -367,6 +365,31 @@
         "noSocial": "Vous ne suivez aucun flux de réseau social, et un compte ne peut apparaître que là.",
         "more": "{{names}} +{{count}}",
         "gone": "Il ne reste aucun de ses flux"
+      },
+      "dialog": {
+        "condition": "Si une publication correspond",
+        "kind": "Type",
+        "feeds": "Dans",
+        "result": "Alors",
+        "action": "Action",
+        "label": "Libellé",
+        "chooseLabel": "Choisissez un libellé",
+        "remove": "Retirer",
+        "add": "Ajouter la règle",
+        "placeholder": {
+          "words": "par ex. crypto",
+          "account": "par ex. nom@mastodon.social",
+          "title": "par ex. Revue de la semaine",
+          "category": "par ex. Sponsorisé"
+        },
+        "hint": {
+          "words": "Dans le titre ou le texte. * remplace n'importe quel nombre de caractères, ? un seul.",
+          "account": "Les publications écrites par ce compte : Mastodon, Bluesky ou Lemmy.",
+          "title": "Le titre entier. * remplace n'importe quel nombre de caractères, ? un seul.",
+          "category": "Une catégorie que le flux a donnée à la publication. * remplace n'importe quel nombre de caractères, ? un seul.",
+          "mute": "Masque les publications correspondantes dans toutes les listes. Les favoris et les publications mises de côté, aimées ou partagées restent visibles, tout comme celles auxquelles vous avez ajouté un libellé vous-même.",
+          "label": "Ajoute le libellé aux publications correspondantes que vous avez déjà, et à chaque nouvelle dès son arrivée."
+        }
       }
     },
     "appearance": {

@@ -1,10 +1,35 @@
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { Observable, map } from 'rxjs';
+import { LanguageService } from '../../../core/i18n/language.service';
+import { Problem, parseProblem, problemText } from '../../../core/problem';
+import { LABEL_NAME_MAX } from '../../../reader/labels/labels.models';
+import { LabelsStore } from '../../../reader/labels/labels.store';
+import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../../shared/button/button.component';
+import { ChecklistComponent } from '../../../shared/checklist/checklist.component';
+import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
+import { FaviconComponent } from '../../../shared/favicon/favicon.component';
+import { inputValue } from '../../../shared/input-value';
+import {
+  MenuSelectComponent,
+  MenuSelectOption,
+} from '../../../shared/menu-select/menu-select.component';
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
-import { RuleDto } from '../rules-api';
+import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.component';
+import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
+import { RULE_ACTION_TYPES, RULE_KINDS, RuleActionType, RuleKind } from '../rule';
+import { UNKNOWN_FEED_PROBLEM, buildNameCollator } from '../rule-feeds';
+import { RuleDto, RulesApi } from '../rules-api';
+import { FeedsScope, RuleForm } from './rule-form';
+
+const UNKNOWN_LABEL_PROBLEM = 'rule_unknown_label';
+const RULE_GONE_PROBLEM = 'not_found';
+
+const ACTION_SYMBOLS: Record<RuleActionType, string> = { mute: 'visibility_off', label: 'label' };
 
 export interface RuleDialogData {
   /** Null for a new rule. */
@@ -18,15 +43,147 @@ export type RuleDialogResult =
 
 @Component({
   selector: 'app-rule-dialog',
-  imports: [A11yModule, ButtonComponent, OverlayPanelComponent, TranslocoPipe],
+  imports: [
+    A11yModule,
+    ButtonComponent,
+    ChecklistComponent,
+    ErrorBannerComponent,
+    FaviconComponent,
+    MenuSelectComponent,
+    OverlayPanelComponent,
+    PendingDotsComponent,
+    SegmentedChoiceComponent,
+    TranslocoPipe,
+  ],
   templateUrl: './rule-dialog.component.html',
+  styleUrl: './rule-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RuleDialogComponent {
   private readonly ref = inject<DialogRef<RuleDialogResult>>(DialogRef);
-  protected readonly data = inject<RuleDialogData>(DIALOG_DATA);
+  private readonly api = inject(RulesApi);
+  private readonly labels = inject(LabelsStore);
+  private readonly i18n = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
+  protected readonly subscriptions = inject(SubscriptionsStore);
+  protected readonly rule = inject<RuleDialogData>(DIALOG_DATA).rule;
+
+  protected readonly form = new RuleForm(this.rule, {
+    subscriptions: this.subscriptions.subscriptions,
+    labels: this.labels.labels,
+    collator: computed(() => buildNameCollator(this.language.lang())),
+  });
+
+  protected readonly inputValue = inputValue;
+  protected readonly labelNameMax = LABEL_NAME_MAX;
+  protected readonly scopes: readonly FeedsScope[] = ['all', 'only'];
+  protected readonly kindOptions = RULE_KINDS.map((kind): MenuSelectOption<RuleKind> => ({
+    value: kind,
+    label: this.i18n.translate(`settings.rules.kind.${kind}`),
+  }));
+  protected readonly actionOptions = RULE_ACTION_TYPES.map(
+    (type): MenuSelectOption<RuleActionType> => ({
+      value: type,
+      label: this.i18n.translate(`settings.rules.action.${type}`),
+      symbol: ACTION_SYMBOLS[type],
+    }),
+  );
+  protected readonly labelOptions = computed(() =>
+    this.labels.labels().map((label): MenuSelectOption<number> => ({
+      value: label.id,
+      label: label.name,
+      labelGlyph: label,
+    })),
+  );
+
+  protected readonly feedsError = computed(() => {
+    const problem = this.subscriptions.error();
+    return problem === null ? null : problemText(problem, this.i18n);
+  });
+  private readonly feedsSettled = computed(
+    () =>
+      this.form.scope() === 'all' ||
+      (this.subscriptions.resolved() && this.subscriptions.error() === null),
+  );
+
+  protected readonly running = signal<'save' | 'remove' | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly creatingLabel = signal(false);
+  protected readonly labelError = signal<string | null>(null);
+  protected readonly canSave = computed(
+    () =>
+      this.form.draft() !== null &&
+      this.feedsSettled() &&
+      !this.creatingLabel() &&
+      this.running() !== 'remove',
+  );
+
+  constructor() {
+    this.labels.reloadIfStale();
+    this.loadSubscriptions();
+  }
+
+  protected save(): void {
+    const draft = this.form.draft();
+    if (draft === null || this.running() !== null) return;
+    if (!this.form.hasChanged()) {
+      this.cancel();
+      return;
+    }
+    const answer = this.rule === null ? this.api.add(draft) : this.api.change(this.rule.id, draft);
+    this.running.set('save');
+    this.closeAfter(answer.pipe(map(({ rule }) => ({ type: 'saved', rule }))));
+  }
+
+  protected remove({ id }: RuleDto): void {
+    if (this.running() !== null) return;
+    this.running.set('remove');
+    this.closeAfter(this.api.remove(id).pipe(map(() => ({ type: 'removed', ruleId: id }))));
+  }
 
   protected cancel(): void {
     this.ref.close();
+  }
+
+  protected createLabel(name: string): void {
+    this.creatingLabel.set(true);
+    this.labels.create(name).subscribe({
+      next: (label) => {
+        this.creatingLabel.set(false);
+        this.form.labelId.set(label.id);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.creatingLabel.set(false);
+        this.labelError.set(problemText(parseProblem(error), this.i18n));
+      },
+    });
+  }
+
+  private closeAfter(change: Observable<RuleDialogResult>): void {
+    this.ref.disableClose = true;
+    this.error.set(null);
+    change.subscribe({
+      next: (result) => this.ref.close(result),
+      error: (error: HttpErrorResponse) => this.recover(parseProblem(error)),
+    });
+  }
+
+  private recover(problem: Problem): void {
+    if (this.rule !== null && problem.type === RULE_GONE_PROBLEM) {
+      this.ref.close({ type: 'removed', ruleId: this.rule.id });
+      return;
+    }
+    this.ref.disableClose = false;
+    this.running.set(null);
+    this.error.set(problemText(problem, this.i18n));
+    if (problem.type === UNKNOWN_LABEL_PROBLEM) this.labels.reload();
+    if (problem.type === UNKNOWN_FEED_PROBLEM) this.subscriptions.load();
+  }
+
+  /** The counts tick marks the rows fresh without adding any, so a feed that joined elsewhere needs a load. */
+  private loadSubscriptions(): void {
+    const knownIds = new Set(this.subscriptions.subscriptions().map(({ id }) => id));
+    if (this.rule?.subscriptionIds.some((id) => !knownIds.has(id))) this.subscriptions.load();
+    else this.subscriptions.loadIfStale();
   }
 }

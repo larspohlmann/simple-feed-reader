@@ -1,9 +1,144 @@
 <app-overlay-panel
   cdkTrapFocus
   fillOnMobile
-  [heading]="(data.rule === null ? 'settings.rules.new' : 'settings.rules.editTitle') | transloco"
+  [heading]="(rule === null ? 'settings.rules.new' : 'settings.rules.editTitle') | transloco"
 >
-  <app-button footer data-testid="rule-dialog-cancel" (click)="cancel()">
+  @if (error(); as message) {
+    <app-error-banner subheader class="problem" [message]="message" />
+  }
+
+  <div class="parts">
+    <div role="group" aria-labelledby="rule-condition">
+      <p class="caption" id="rule-condition">
+        {{ 'settings.rules.dialog.condition' | transloco }}
+      </p>
+      <div class="condition">
+        <app-menu-select
+          data-testid="rule-kind"
+          [ariaLabel]="'settings.rules.dialog.kind' | transloco"
+          [options]="kindOptions"
+          [value]="form.kind()"
+          (valueChange)="form.kind.set($event!)"
+        />
+        <input
+          class="term"
+          data-testid="rule-term"
+          type="text"
+          autocomplete="off"
+          autocapitalize="off"
+          cdkFocusInitial
+          aria-describedby="rule-kind-hint"
+          [attr.aria-label]="'settings.rules.kind.' + form.kind() | transloco"
+          [placeholder]="'settings.rules.dialog.placeholder.' + form.kind() | transloco"
+          [value]="form.term()"
+          (input)="form.term.set(inputValue($event))"
+        />
+      </div>
+      <p class="note" id="rule-kind-hint">
+        {{ 'settings.rules.dialog.hint.' + form.kind() | transloco }}
+      </p>
+    </div>
+
+    <div role="group" aria-labelledby="rule-feeds">
+      <p class="caption" id="rule-feeds">{{ 'settings.rules.dialog.feeds' | transloco }}</p>
+      <app-segmented-choice
+        [options]="scopes"
+        [selected]="form.scope()"
+        ariaLabelKey="settings.rules.feeds.choice"
+        labelPrefix="settings.rules.feeds."
+        (pick)="form.scope.set($event)"
+      />
+      @if (form.scope() === 'only') {
+        @if (feedsError(); as message) {
+          <app-error-banner
+            class="feeds-state"
+            [message]="message"
+            [actionLabel]="'settings.feedDirectory.retry' | transloco"
+            (action)="subscriptions.load()"
+          />
+        } @else if (!subscriptions.resolved()) {
+          <app-pending-dots class="feeds-state" size="md" />
+        } @else if (form.offeredFeeds().length === 0) {
+          <p class="note" data-testid="rule-feeds-none">
+            {{
+              (form.kind() === 'account' ? 'settings.rules.feeds.noSocial' : 'settings.feeds.none')
+                | transloco
+            }}
+          </p>
+        } @else {
+          <div class="feeds">
+            <app-checklist
+              [list]="form.feeds"
+              [filterLabel]="'settings.rules.feeds.filter' | transloco"
+              removeLabelKey="settings.rules.feeds.remove"
+              [noMatchText]="'settings.rules.feeds.noMatch' | transloco"
+            >
+              <ng-template let-option>
+                <app-favicon [url]="option.faviconUrl" />
+                <span class="who">
+                  <span class="name">{{ option.name }}</span>
+                  <span class="detail">{{ option.detail }}</span>
+                </span>
+              </ng-template>
+            </app-checklist>
+          </div>
+        }
+      }
+    </div>
+
+    <div role="group" aria-labelledby="rule-result">
+      <p class="caption" id="rule-result">{{ 'settings.rules.dialog.result' | transloco }}</p>
+      <div class="result">
+        <app-menu-select
+          data-testid="rule-action"
+          [ariaLabel]="'settings.rules.dialog.action' | transloco"
+          [options]="actionOptions"
+          [value]="form.actionType()"
+          (valueChange)="form.actionType.set($event!)"
+        />
+        @if (form.actionType() === 'label') {
+          <app-menu-select
+            data-testid="rule-label"
+            [ariaLabel]="'settings.rules.dialog.label' | transloco"
+            [placeholder]="'settings.rules.dialog.chooseLabel' | transloco"
+            [options]="labelOptions()"
+            [createLabel]="'reader.labels.newLabelTitle' | transloco"
+            [createNameLabel]="'reader.labels.nameField' | transloco"
+            [createNameMax]="labelNameMax"
+            [creating]="creatingLabel()"
+            [(createError)]="labelError"
+            [(value)]="form.labelId"
+            (create)="createLabel($event)"
+          />
+        }
+      </div>
+      <p class="note">{{ 'settings.rules.dialog.hint.' + form.actionType() | transloco }}</p>
+    </div>
+  </div>
+
+  @if (rule !== null) {
+    <app-button
+      footerStart
+      variant="danger-outline"
+      data-testid="rule-remove"
+      [loading]="running() === 'remove'"
+      [disabled]="running() === 'save'"
+      (click)="remove(rule)"
+    >
+      {{ 'settings.rules.dialog.remove' | transloco }}
+    </app-button>
+  }
+  <app-button footer data-testid="rule-cancel" [disabled]="running() !== null" (click)="cancel()">
     {{ 'dialog.cancel' | transloco }}
+  </app-button>
+  <app-button
+    footer
+    variant="primary"
+    data-testid="rule-save"
+    [loading]="running() === 'save'"
+    [disabled]="!canSave()"
+    (click)="save()"
+  >
+    {{ (rule === null ? 'settings.rules.dialog.add' : 'common.save') | transloco }}
   </app-button>
 </app-overlay-panel>

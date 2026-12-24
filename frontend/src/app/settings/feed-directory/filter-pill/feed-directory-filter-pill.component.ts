@@ -1,5 +1,5 @@
 import { A11yModule } from '@angular/cdk/a11y';
-import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
+import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
-import { MENU_VIEWPORT_MARGIN } from '../../../shared/menu-keys';
+import { MENU_VIEWPORT_MARGIN, START_MENU_POSITIONS } from '../../../shared/menu-keys';
 import { PillDirective } from '../../../shared/pill/pill.directive';
 
 export interface FeedDirectoryFilterPillOption<T extends string = string> {
@@ -24,11 +24,6 @@ export interface FeedDirectoryFilterPillOption<T extends string = string> {
 }
 
 export type FeedDirectoryFilterPillChoice = 'one' | 'many';
-
-const UNDER_THE_PILL: ConnectedPosition[] = [
-  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
-  { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 },
-];
 
 @Component({
   selector: 'app-feed-directory-filter-pill',
@@ -58,7 +53,7 @@ export class FeedDirectoryFilterPillComponent<T extends string> {
   protected readonly caption = computed(() =>
     this.count() > 0 ? `${this.label()} · ${this.count()}` : this.label(),
   );
-  protected readonly positions = UNDER_THE_PILL;
+  protected readonly positions = START_MENU_POSITIONS;
   protected readonly viewportMargin = MENU_VIEWPORT_MARGIN;
   private readonly pill = viewChild.required(CdkOverlayOrigin);
   private readonly overlay = viewChild.required(CdkConnectedOverlay);

@@ -508,6 +508,21 @@ describe('RulesSectionComponent', () => {
       reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
     });
 
+    it('leaves the focus on the Edit button of a rule its new name moved', () => {
+      mount([
+        aRule({ id: 1, term: 'a' }),
+        aRule({ id: 2, term: 'b' }),
+        aRule({ id: 3, term: 'c' }),
+      ]);
+      const edit = editButton(rows()[0]);
+      edit.focus();
+      edit.click();
+      closeDialog({ type: 'saved', rule: aRule({ id: 1, term: 'z' }) });
+
+      expect(terms()).toEqual(['b', 'c', 'z']);
+      expect(document.activeElement).toBe(editButton(rows()[2]));
+    });
+
     it('drops a rule it removed and reloads what the rule changed', () => {
       mount([aRule(), aLabelRule()]);
       editButton(rows()[0]).click();

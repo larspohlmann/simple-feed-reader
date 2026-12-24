@@ -356,9 +356,7 @@
         "category": "Categoría silenciada «{{term}}»"
       },
       "feeds": {
-        "headingNew": "Feeds para el nuevo término",
-        "heading": "Feeds para «{{term}}»",
-        "choice": "Dónde se aplica el término",
+        "choice": "Dónde se aplica la regla",
         "all": "Todos los feeds",
         "only": "Solo estos feeds",
         "filter": "Filtrar feeds",
@@ -367,6 +365,31 @@
         "noSocial": "No sigues ningún feed de redes sociales, y una cuenta solo puede aparecer ahí.",
         "more": "{{names}} +{{count}}",
         "gone": "Ya no queda ninguno de sus feeds"
+      },
+      "dialog": {
+        "condition": "Si una publicación coincide",
+        "kind": "Tipo",
+        "feeds": "En",
+        "result": "Entonces",
+        "action": "Acción",
+        "label": "Rótulo",
+        "chooseLabel": "Elige un rótulo",
+        "remove": "Quitar",
+        "add": "Añadir regla",
+        "placeholder": {
+          "words": "p. ej. cripto",
+          "account": "p. ej. nombre@mastodon.social",
+          "title": "p. ej. Resumen semanal",
+          "category": "p. ej. Patrocinado"
+        },
+        "hint": {
+          "words": "En el título o en el texto. * sustituye cualquier número de caracteres y ?, exactamente uno.",
+          "account": "Publicaciones que escribió esta cuenta: Mastodon, Bluesky o Lemmy.",
+          "title": "El título completo. * sustituye cualquier número de caracteres y ?, exactamente uno.",
+          "category": "Una categoría que el feed le dio a la publicación. * sustituye cualquier número de caracteres y ?, exactamente uno.",
+          "mute": "Oculta las publicaciones que coinciden en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta o compartidas se mantienen, y también las que tú hayas rotulado.",
+          "label": "Pone el rótulo a las publicaciones que coinciden y que ya tienes, y a cada nueva en cuanto llega."
+        }
       }
     },
     "appearance": {
