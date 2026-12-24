@@ -119,18 +119,16 @@
   </button>
 </ng-template>
 <ng-template #labelButton>
-  @if (labelsShown()) {
-    <button
-      type="button"
-      [appLabelButton]="entry()"
-      [appLabelButtonBusy]="!entry().stateLoaded"
-      [attr.aria-label]="'reader.labels.menu' | transloco"
-      [attr.title]="'reader.labels.menu' | transloco"
-      (click)="$event.stopPropagation()"
-      (keydown.enter)="$event.stopPropagation()"
-      (keydown.space)="$event.stopPropagation()"
-    >
-      <app-icon name="label" [size]="size()" [fill]="entry().labels.length > 0" />
-    </button>
-  }
+  <button
+    type="button"
+    [appLabelButton]="entry()"
+    [appLabelButtonBusy]="!entry().stateLoaded"
+    [attr.aria-label]="'reader.labels.menu' | transloco"
+    [attr.title]="'reader.labels.menu' | transloco"
+    (click)="$event.stopPropagation()"
+    (keydown.enter)="$event.stopPropagation()"
+    (keydown.space)="$event.stopPropagation()"
+  >
+    <app-icon name="label" [size]="size()" [fill]="entry().labels.length > 0" />
+  </button>
 </ng-template>

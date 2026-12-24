@@ -328,7 +328,7 @@ describe('EntryPillsComponent', () => {
     const labelPills = (element: HTMLElement) => [...element.querySelectorAll('a.pill.label')];
 
     it('shows the first three labels by name and a +1 button for a fourth', () => {
-      const { element } = mountLabelled(anEntry({ isFavorite: true, labels: labels(4) }));
+      const { element } = mountLabelled(anEntry({ labels: labels(4) }));
 
       expect(labelPills(element).map((pill) => pill.querySelector('.name')?.textContent)).toEqual([
         'Alpha',
@@ -340,9 +340,7 @@ describe('EntryPillsComponent', () => {
 
     it('draws each pill with its label glyph and colour, the plain label icon when unstyled', () => {
       const styled = { id: 7, name: 'Dinner', color: '#ff8800', icon: 'restaurant' };
-      const { element } = mountLabelled(
-        anEntry({ isFavorite: true, labels: [styled, ...labels(1)] }),
-      );
+      const { element } = mountLabelled(anEntry({ labels: [styled, ...labels(1)] }));
 
       const glyphs = labelPills(element).map((pill) => pill.querySelector<HTMLElement>('app-icon'));
       expect(glyphs.map((glyph) => glyph?.textContent?.trim())).toEqual(['label', 'restaurant']);
@@ -353,13 +351,13 @@ describe('EntryPillsComponent', () => {
     });
 
     it('shows no +N button for three labels', () => {
-      const { element } = mountLabelled(anEntry({ isFavorite: true, labels: labels(3) }));
+      const { element } = mountLabelled(anEntry({ labels: labels(3) }));
 
       expect(element.querySelector('button.more')).toBeNull();
     });
 
     it('orders the labels as the reader does in the sidebar, whatever order the entry delivers', () => {
-      const entry = anEntry({ isFavorite: true, labels: labels(2) });
+      const entry = anEntry({ labels: labels(2) });
 
       const { element } = mountLabelled(entry, null, ['Beta', 'Alpha']);
 
@@ -376,11 +374,7 @@ describe('EntryPillsComponent', () => {
           [2, 1],
         ]),
       );
-      const { element, fixture } = mountLabelled(
-        anEntry({ isFavorite: true, labels: labels(2) }),
-        null,
-        order,
-      );
+      const { element, fixture } = mountLabelled(anEntry({ labels: labels(2) }), null, order);
 
       order.set(
         new Map([
@@ -396,43 +390,24 @@ describe('EntryPillsComponent', () => {
       ]);
     });
 
-    it('links to the kept list of the label inside Kept', () => {
+    it.each<[string, Selection | null, string]>([
+      ['a Favorites list', { kind: 'favorites' }, 'favorites'],
+      ['a Favorites folder', { kind: 'favorites', label: 2 }, 'favorites'],
+      ['a Kept list', { kind: 'kept' }, 'kept'],
+      ['the Labels list', { kind: 'labeled' }, 'labeled'],
+      ['another list', { kind: 'all', unread: false }, 'labeled'],
+      ['no list on screen', null, 'labeled'],
+    ])('opens the label’s folder, for a favorite and kept entry in %s', (_, selection, view) => {
       const { element } = mountLabelled(
         anEntry({ isFavorite: true, isKept: true, labels: labels(1) }),
-        {
-          kind: 'kept',
-        },
+        selection,
       );
 
-      const href = labelPills(element)[0].getAttribute('href')!;
-      expect(href).toContain('view=kept');
-      expect(href).toContain('label=1');
-    });
-
-    it('links to Favorites outside both lists when the entry is a favorite', () => {
-      const { element } = mountLabelled(
-        anEntry({ isFavorite: true, isKept: true, labels: labels(1) }),
-        { kind: 'all', unread: false },
-      );
-
-      expect(labelPills(element)[0].getAttribute('href')).toContain('view=favorites');
-    });
-
-    it('links to Kept without a list context when the entry is only kept', () => {
-      const { element } = mountLabelled(anEntry({ isKept: true, labels: labels(1) }));
-
-      expect(labelPills(element)[0].getAttribute('href')).toContain('view=kept');
-    });
-
-    it('shows no label pill on an entry that is neither favorite nor kept', () => {
-      const { element } = mountLabelled(anEntry({ labels: labels(2) }));
-
-      expect(labelPills(element)).toEqual([]);
-      expect(element.querySelector('button.more')).toBeNull();
+      expect(labelPills(element)[0].getAttribute('href')).toBe(`/?view=${view}&label=1`);
     });
 
     it('opens the label menu from the +N button with the entry, the button and its handler', () => {
-      const entry = anEntry({ isFavorite: true, labels: labels(4) });
+      const entry = anEntry({ labels: labels(4) });
       const { element, open, actions } = mountLabelled(entry);
       const button = element.querySelector<HTMLButtonElement>('button.more')!;
       const parentClick = jest.fn();

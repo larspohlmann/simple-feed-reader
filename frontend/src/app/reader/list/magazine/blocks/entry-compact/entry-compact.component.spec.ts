@@ -212,13 +212,13 @@ describe('EntryCompactComponent', () => {
     expect(actions!.closest('app-entry-meta')).toBeNull();
   });
 
-  it('renders the four actions with showSource false and no tag pills to sit beside', () => {
+  it('renders its actions with showSource false and no tag pills to sit beside', () => {
     const fixture = mount();
     fixture.componentRef.setInput('showSource', false);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-entry-pills .pill')).toBeNull();
-    expect(element.querySelectorAll('app-entry-actions button').length).toBe(4);
+    expect(element.querySelectorAll('app-entry-actions button').length).toBe(5);
   });
 
   it('leads the kicker-line actions with the like', () => {
@@ -240,7 +240,7 @@ describe('EntryCompactComponent', () => {
     entryActions.open.mockImplementation(open);
 
     const buttons = fixture.nativeElement.querySelectorAll('app-entry-actions button');
-    (buttons[1] as HTMLElement).click();
+    (buttons[2] as HTMLElement).click();
 
     expect(keep).toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();

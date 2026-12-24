@@ -1446,12 +1446,8 @@ describe('ReaderViewComponent', () => {
       const labelDisc = (element: HTMLElement) =>
         element.querySelector<HTMLButtonElement>('.corner-actions .corner-label');
 
-      it('shows no label disc while the entry is neither kept nor a favourite', () => {
-        expect(labelDisc(mount(entry()).nativeElement as HTMLElement)).toBeNull();
-      });
-
-      it('follows the keep disc once the entry is kept, off while it carries no label', () => {
-        const element = mount(entry({ isKept: true })).nativeElement as HTMLElement;
+      it('follows the keep disc, off while the entry carries no label', () => {
+        const element = mount(entry()).nativeElement as HTMLElement;
 
         const buttons = [...element.querySelectorAll<HTMLButtonElement>('.corner-actions button')];
         const disc = labelDisc(element)!;
@@ -1462,9 +1458,8 @@ describe('ReaderViewComponent', () => {
       });
 
       it('fills once the entry carries a label', () => {
-        const element = mount(
-          entry({ isFavorite: true, labels: [{ id: 1, name: 'Home', color: null, icon: null }] }),
-        ).nativeElement as HTMLElement;
+        const element = mount(entry({ labels: [{ id: 1, name: 'Home', color: null, icon: null }] }))
+          .nativeElement as HTMLElement;
 
         expect(labelDisc(element)!.classList).toContain('on');
         expect(labelDisc(element)!.querySelector('app-icon')!.classList).toContain('filled');
@@ -1473,12 +1468,12 @@ describe('ReaderViewComponent', () => {
       it('opens the label menu beside itself', () => {
         const labelMenu = TestBed.inject(LabelMenu);
         const openBeside = jest.spyOn(labelMenu, 'openBeside').mockImplementation(() => undefined);
-        const kept = entry({ isKept: true });
-        const disc = labelDisc(mount(kept).nativeElement as HTMLElement)!;
+        const unmarked = entry();
+        const disc = labelDisc(mount(unmarked).nativeElement as HTMLElement)!;
 
         disc.click();
 
-        expect(openBeside).toHaveBeenCalledWith(kept, disc, expect.anything());
+        expect(openBeside).toHaveBeenCalledWith(unmarked, disc, expect.anything());
       });
     });
   });
@@ -1845,22 +1840,8 @@ describe('ReaderViewComponent', () => {
           button.getAttribute('aria-label'),
         );
 
-      it('is absent while the entry is neither kept nor a favourite', () => {
+      it('leads Keep on an article that is neither kept nor a favourite', () => {
         expect(barLabels(mount(entry()).nativeElement as HTMLElement)).toEqual([
-          'Keep',
-          'Favorite',
-        ]);
-      });
-
-      it.each([
-        ['kept', { isKept: true }],
-        ['a favourite', { isFavorite: true }],
-      ])('leads Keep once the entry turns %s', (_, flag) => {
-        const fixture = mount(entry());
-        fixture.componentRef.setInput('entry', entry(flag));
-        fixture.detectChanges();
-
-        expect(barLabels(fixture.nativeElement as HTMLElement)).toEqual([
           'Labels',
           'Keep',
           'Favorite',
@@ -1871,14 +1852,14 @@ describe('ReaderViewComponent', () => {
         const open = jest
           .spyOn(TestBed.inject(LabelMenu), 'open')
           .mockImplementation(() => undefined);
-        const kept = entry({ isKept: true });
-        const button = (mount(kept).nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-          '.bar [aria-label="Labels"]',
-        )!;
+        const unmarked = entry();
+        const button = (
+          mount(unmarked).nativeElement as HTMLElement
+        ).querySelector<HTMLButtonElement>('.bar [aria-label="Labels"]')!;
 
         button.click();
 
-        expect(open).toHaveBeenCalledWith(kept, button, expect.anything());
+        expect(open).toHaveBeenCalledWith(unmarked, button, expect.anything());
       });
     });
 

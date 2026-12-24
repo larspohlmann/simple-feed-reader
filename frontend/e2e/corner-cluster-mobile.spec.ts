@@ -130,7 +130,7 @@ test.describe('The corner cluster on a phone (#2203)', () => {
     await page.screenshot({ path: test.info().outputPath('list-left-handed.png') });
   });
 
-  test('stacks save, favourite and share over the back disc', async ({ page }) => {
+  test('stacks label, save, favourite and share over the back disc', async ({ page }) => {
     await signInAs(page, 'right');
     await openScrolledArticle(page);
 
@@ -145,6 +145,10 @@ test.describe('The corner cluster on a phone (#2203)', () => {
     expect(await discAt(page, save)).toMatchObject({
       right: EDGE,
       bottom: ABOVE_PAIR + 2 * STEP,
+    });
+    expect(await discAt(page, '.corner-label')).toMatchObject({
+      right: EDGE,
+      bottom: ABOVE_PAIR + 3 * STEP,
     });
     await page.screenshot({ path: test.info().outputPath('article-right-handed.png') });
 
@@ -165,6 +169,7 @@ test.describe('The corner cluster on a phone (#2203)', () => {
       '.corner-share',
       favourite,
       '.corner-flag >> nth=1',
+      '.corner-label',
     ]) {
       expect(await tone(disc)).toBe(grey);
     }

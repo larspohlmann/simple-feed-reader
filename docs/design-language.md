@@ -2163,7 +2163,7 @@ its kicker line instead of using this row — see the exception in
 
 ### `<app-entry-actions>`
 
-The three per-entry actions — keep, favorite, mark read — as one control
+The per-entry actions — label, keep, favorite, mark read — as one control
 cluster. `app-entry-meta` renders it inline; `entry-compact` uses it directly,
 projected into the kicker line (see the exception in
 [§6](#6-deliberate-exceptions)); the reader view renders it at `size="md"` as
@@ -2196,9 +2196,9 @@ form. The reader view's article row is this component at `size="md"`, and its
 toolbar Keep/Favorite reuse the same directive, so every keep and favourite toggle in the app looks the same.
 
 The label button (glyph `label`, accent and filled while the entry carries a
-label) shows on every favorite or kept entry, in any list, from the moment the
-star or bookmark is set, and goes when neither is. It opens the label menu
-through the `LabelMenu` service. It is a `button[appLabelButton]`, a menu button
+label) shows on every entry, in any list and in the article view (#3215). A web
+page that is not saved is no entry, so the link reader has none. It opens the
+label menu through the `LabelMenu` service. It is a `button[appLabelButton]`, a menu button
 and not a toggle: the directive carries the `flag-toggle` look, with
 `aria-haspopup="menu"` and `aria-expanded`, never `aria-pressed`. It always sits
 next to keep (#3152): label, keep, favorite in lists and in the reader view's
@@ -2207,7 +2207,9 @@ toolbar; favorite, keep, label in its action row and corner discs.
 On a coarse pointer the buttons grow to `--tap-target` height on negative
 margins alone, so a card never gets taller on a phone, and the gap between
 them widens to exactly twice a button's touch padding, so the enlarged hit
-boxes tile edge to edge — a tap on the star must never land on keep.
+boxes tile edge to edge — a tap on the star must never land on keep. A cluster
+wider than its row (an episode at 150 % text on a phone) wraps onto a second,
+right-aligned line, set a hit box lower.
 
 ---
 
@@ -2645,7 +2647,7 @@ the list's sidebar, the article's back).
 - **Stacked, on every pointer** (#3155): everything stacks in one bottom corner, within
   thumb reach: the actions in a column over the pair's outer disc, `--space-2` inside a
   group, `--space-5` between the column and the pair. The list's column reads mark all
-  read, mark above as read; the article's favourite, save, share.
+  read, mark above as read; the article's label, save, favourite, share.
 - **Always there:** the list shows back to top and mark above as read whenever it has
   entries, not only once scrolled (at the top both are harmless no-ops). Every list
   with mark all read has mark above as read under it, so mark all read sits at one height.

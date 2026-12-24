@@ -11,8 +11,8 @@ import { EntryActionHandler } from '../entry-actions/entry-action-handler';
 import { LabelsStore } from '../../labels/labels.store';
 import { byLabelOrder } from '../../labels/label-order';
 import { LabelMenu } from '../../labels/label-menu.service';
-import { isLabellable } from '../../labels/labellable';
-import { LabelPill } from '../../labels/labels.models';
+import { isCollectionSelection } from '../../labels/label-folder';
+import { LabelCollection, LabelPill } from '../../labels/labels.models';
 import {
   EntryDto,
   EntryStoryDto,
@@ -55,7 +55,7 @@ export class EntryPillsComponent {
   readonly story = input<EntryStoryDto | null>(null);
   readonly short = input(false);
   readonly subscriptionId = input<number | null>(null);
-  /** The entry whose labels end the list; they show only while it is a favorite or kept. */
+  /** The entry whose labels end the list. */
   readonly labelled = input<EntryDto | null>(null);
 
   protected readonly labelMenu = inject(LabelMenu);
@@ -79,21 +79,16 @@ export class EntryPillsComponent {
   });
   protected readonly feedTitle = computed(() => this.feed()?.title ?? '');
 
-  private readonly labelledEntry = computed(() => {
-    const entry = this.labelled();
-    return entry !== null && isLabellable(entry) ? entry : null;
-  });
   protected readonly labelPills = computed<LabelPill[]>(() =>
-    [...(this.labelledEntry()?.labels ?? [])]
+    [...(this.labelled()?.labels ?? [])]
       .sort(byLabelOrder(this.labels.order()))
       .slice(0, LABELS_SHOWN),
   );
   protected readonly hiddenLabelCount = computed(() =>
-    Math.max(0, (this.labelledEntry()?.labels.length ?? 0) - LABELS_SHOWN),
+    Math.max(0, (this.labelled()?.labels.length ?? 0) - LABELS_SHOWN),
   );
-  protected readonly labelView = computed<'favorites' | 'kept'>(() => {
-    const kind = this.selection()?.kind;
-    if (kind === 'favorites' || kind === 'kept') return kind;
-    return this.labelled()?.isFavorite ? 'favorites' : 'kept';
+  protected readonly labelView = computed((): LabelCollection => {
+    const selection = this.selection();
+    return selection !== null && isCollectionSelection(selection) ? selection.kind : 'labeled';
   });
 }
