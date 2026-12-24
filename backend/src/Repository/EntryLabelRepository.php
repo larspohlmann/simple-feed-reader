@@ -291,18 +291,12 @@ final class EntryLabelRepository extends ServiceEntityRepository
             DatabasePlatform::buildConflictClause($connection, ['label_id', 'entry_id']),
             DatabasePlatform::buildIncomingValue($connection, 'labeled_at'),
         );
-        $connection->transactional(static function () use ($connection, $takeOver, $rows): void {
-            foreach (array_chunk($rows, self::INSERT_CHUNK_SIZE) as $chunk) {
-                $connection->executeStatement(
-                    sprintf(
-                        'INSERT INTO entry_label (label_id, entry_id, labeled_at, rule_id) VALUES %s %s',
-                        implode(', ', array_fill(0, \count($chunk), '(?, ?, ?, NULL)')),
-                        $takeOver,
-                    ),
-                    array_merge(...$chunk),
-                );
-            }
-        });
+        $insert = BulkInsert::into(
+            'INSERT INTO entry_label (label_id, entry_id, labeled_at)',
+            self::INSERT_CHUNK_SIZE,
+            $takeOver,
+        );
+        $connection->transactional(static fn (): int => $insert->rows($connection, $rows));
     }
 
     /** @param list<array{int, int, string, ?int}> $rows label id, entry id, stored date, rule id */
