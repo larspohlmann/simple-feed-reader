@@ -27,6 +27,7 @@ use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\FullyPopulatedAccount;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\SerializesBackupLines;
@@ -34,10 +35,12 @@ use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class AccountBackupExporterTest extends DbTestCase
 {
+    use MutesEntries;
     use NamesLabels;
     use PersistsLabels;
     use SerializesBackupLines;
@@ -504,10 +507,7 @@ final class AccountBackupExporterTest extends DbTestCase
             $this->attachLabel($label, $entry, $labeledAt);
         }
 
-        $stateLines = array_values(array_filter(
-            array_merge(...$this->decodedParts($user)),
-            static fn (array $line): bool => 'entryState' === $line['kind'],
-        ));
+        $stateLines = $this->stateLinesOf($user);
 
         self::assertCount(1, $stateLines);
         self::assertSame(
@@ -518,6 +518,74 @@ final class AccountBackupExporterTest extends DbTestCase
             ],
             $stateLines[0]['datedLabels'],
         );
+    }
+
+    public function testARuleLabelIsNotWrittenOnTheArticle(): void
+    {
+        $source = new FullyPopulatedAccount($this->entityManager, $this->hasher());
+        $user = $source->create('export-rule-label@example.com');
+        $entry = $this->entityManager->getRepository(EntryState::class)->findOneBy(['user' => $user])?->getEntry();
+        self::assertNotNull($entry);
+        $byRule = $this->labelNamed($user, 'By rule');
+        $this->attachLabelByRule($byRule, $entry, $this->persistLabelingRule($byRule));
+
+        $stateLines = $this->stateLinesOf($user);
+
+        self::assertCount(1, $stateLines);
+        self::assertSame(
+            [['name' => 'Work', 'labeledAt' => '2026-12-24T10:00:00+00:00']],
+            $stateLines[0]['datedLabels'],
+        );
+    }
+
+    #[DataProvider('markAllReadDates')]
+    public function testAHandLabelOnAnArticleWithoutAMarkIsWrittenAsTheArticleReads(
+        ?string $markedReadUntil,
+        ?string $expectedHiddenAt,
+    ): void {
+        $user = $this->makeUser('export-label-only@example.com');
+        $feed = $this->persistFeed();
+        $this->subscribe($user, $feed)->setMarkedReadUntil(
+            null === $markedReadUntil ? null : new \DateTimeImmutable($markedReadUntil),
+        );
+        $labelled = $this->persistEntry($feed, 'Labelled, never opened');
+        $byRule = $this->persistEntry($feed, 'Labelled by a rule');
+        $this->persistEntry($feed, 'Untouched');
+        $work = $this->labelNamed($user, 'Work');
+        $this->attachLabel($work, $labelled);
+        $this->attachLabelByRule($work, $byRule, $this->persistLabelingRule($work));
+
+        self::assertSame(
+            [[
+                'kind' => 'entryState',
+                'feedUrl' => $feed->getUrl(),
+                'guidHash' => $labelled->getGuidHash(),
+                'isHidden' => null !== $expectedHiddenAt,
+                'hiddenAt' => $expectedHiddenAt,
+                'isViewed' => false,
+                'viewedAt' => null,
+                'marks' => ['favoritedAt' => null, 'keptAt' => null, 'likedAt' => null],
+                'datedLabels' => [['name' => 'Work', 'labeledAt' => '2026-12-24T10:00:00+00:00']],
+            ]],
+            $this->stateLinesOf($user),
+        );
+    }
+
+    /** @return iterable<string, array{?string, ?string}> the articles are of 2026-11-29 10:00 */
+    public static function markAllReadDates(): iterable
+    {
+        yield 'a feed never marked read' => [null, null];
+        yield 'a feed marked read before the article' => ['2026-11-29 09:59:59', null];
+        yield 'a feed marked read at the article' => ['2026-11-29 10:00:00', '2026-11-29T10:00:00+00:00'];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function stateLinesOf(User $user): array
+    {
+        return array_values(array_filter(
+            array_merge(...$this->decodedParts($user)),
+            static fn (array $line): bool => 'entryState' === $line['kind'],
+        ));
     }
 
     public function testAnAccountWithNoEntriesYieldsOnlyTheFoundation(): void

@@ -22,6 +22,7 @@ use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Factory\BackupPartWalkFactory;
+use App\Service\Operations\Backup\Model\BackedUpFeedModel;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Model\FoundationSnapshotModel;
@@ -59,7 +60,7 @@ final readonly class AccountBackupExporter
         $foundation = $this->foundationSnapshot($user);
         $walk = $this->walkFactory->create($provenance, $userId);
 
-        yield from $walk->entryParts($foundation->feedUrlsByFeedId);
+        yield from $walk->entryParts($foundation->feedsById);
         yield $this->foundation($foundation, $provenance, $walk);
     }
 
@@ -109,7 +110,13 @@ final readonly class AccountBackupExporter
                 ),
                 $subscriptions,
             ),
-            array_map(static fn (ExportedSubscriptionModel $exported): string => $exported->feedUrl, $feedsById),
+            array_map(
+                static fn (ExportedSubscriptionModel $exported): BackedUpFeedModel => new BackedUpFeedModel(
+                    $exported->feedUrl,
+                    $exported->subscription->getMarkedReadUntil(),
+                ),
+                $feedsById,
+            ),
         );
     }
 

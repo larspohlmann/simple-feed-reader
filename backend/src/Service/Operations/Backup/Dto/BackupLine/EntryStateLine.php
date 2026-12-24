@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup\Dto\BackupLine;
 
+use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Label;
+use App\Repository\EffectiveReadState;
 use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
+use App\Service\Operations\Backup\Model\BackedUpFeedModel;
 
 /**
  * The account's per-entry state: read/viewed flags, their dates, the marks and the account's labels
@@ -42,10 +45,42 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
             isViewed: $state->isViewed(),
             viewedAt: $state->getViewedAt(),
             marks: BackedUpMarks::fromMarks($state->marks()),
-            datedLabels: array_map(
-                static fn (NamedLabelModel $label): BackedUpLabel => new BackedUpLabel($label->name, $label->labeledAt),
-                $datedLabels,
-            ),
+            datedLabels: self::buildBackedUpLabels($datedLabels),
+        );
+    }
+
+    /**
+     * For a labelled entry without a state: the line, and the state a restore makes of it, reads as the feed's
+     * mark-all-read has the entry.
+     *
+     * @param list<NamedLabelModel> $datedLabels the account's labels on the entry
+     */
+    public static function fromLabels(array $datedLabels, Entry $entry, BackedUpFeedModel $feed): self
+    {
+        $isHidden = EffectiveReadState::isHidden(null, $feed->markedReadUntil, $entry->getEffectiveDate());
+
+        return new self(
+            feedUrl: $feed->url,
+            guidHash: $entry->getGuidHash(),
+            isHidden: $isHidden,
+            hiddenAt: $isHidden ? $feed->markedReadUntil : null,
+            isViewed: false,
+            viewedAt: null,
+            marks: new BackedUpMarks(),
+            datedLabels: self::buildBackedUpLabels($datedLabels),
+        );
+    }
+
+    /**
+     * @param list<NamedLabelModel> $datedLabels
+     *
+     * @return list<BackedUpLabel>
+     */
+    private static function buildBackedUpLabels(array $datedLabels): array
+    {
+        return array_map(
+            static fn (NamedLabelModel $label): BackedUpLabel => new BackedUpLabel($label->name, $label->labeledAt),
+            $datedLabels,
         );
     }
 

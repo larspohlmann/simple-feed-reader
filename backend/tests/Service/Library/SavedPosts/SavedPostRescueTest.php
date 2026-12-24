@@ -648,7 +648,7 @@ final class SavedPostRescueTest extends DbTestCase
         $entryLabels = $this->entityManager->getRepository(EntryLabel::class);
         $entryId = $entry->requireId();
 
-        return $entryLabels->findDatedLabelsByEntryIds($this->user->requireId(), [$entryId])[$entryId] ?? [];
+        return $entryLabels->findHandLabelsByEntryIds($this->user->requireId(), [$entryId])[$entryId] ?? [];
     }
 
     private function stateOf(Entry $entry): EntryState

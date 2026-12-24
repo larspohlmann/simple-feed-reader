@@ -172,9 +172,9 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, list<NamedLabelModel>> the user's own labels per entry, in the user's label order
+     * @return array<int, list<NamedLabelModel>> the labels the user set by hand per entry, in the user's label order
      */
-    public function findDatedLabelsByEntryIds(int $userId, array $entryIds): array
+    public function findHandLabelsByEntryIds(int $userId, array $entryIds): array
     {
         if ($entryIds === []) {
             return [];
@@ -183,6 +183,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
         /** @var list<array{entryId: int, name: string, labeledAt: \DateTimeImmutable}> $rows */
         $rows = $this->buildOwnLabelsQuery($userId, $entryIds)
             ->select('entry.id AS entryId', 'label.name AS name', 'entryLabel.labeledAt AS labeledAt')
+            ->andWhere('entryLabel.rule IS NULL')
             ->orderBy('label.position')
             ->addOrderBy('label.id')
             ->getQuery()

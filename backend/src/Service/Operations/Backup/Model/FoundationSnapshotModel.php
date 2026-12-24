@@ -8,17 +8,17 @@ use App\Service\Operations\Backup\Support\BackupSchema;
 
 /**
  * The foundation's record lines, encoded before the entry-part walk so they name the feeds the parts were built from,
- * even if the account changes mid-export. Plain strings: the walk clear()s the entity manager.
+ * even if the account changes mid-export. Plain values: the walk clear()s the entity manager.
  */
 final readonly class FoundationSnapshotModel
 {
     /**
-     * @param list<string>          $tagLines
-     * @param list<string>          $labelLines
-     * @param list<string>          $savedSearchLines
-     * @param list<string>          $feedLines
-     * @param list<string>          $subscriptionLines
-     * @param array<int, string>    $feedUrlsByFeedId
+     * @param list<string> $tagLines
+     * @param list<string> $labelLines
+     * @param list<string> $savedSearchLines
+     * @param list<string> $feedLines
+     * @param list<string> $subscriptionLines
+     * @param array<int, BackedUpFeedModel> $feedsById
      */
     public function __construct(
         private string $accountLine,
@@ -27,7 +27,7 @@ final readonly class FoundationSnapshotModel
         private array $savedSearchLines,
         private array $feedLines,
         private array $subscriptionLines,
-        public array $feedUrlsByFeedId,
+        public array $feedsById,
     ) {
     }
 

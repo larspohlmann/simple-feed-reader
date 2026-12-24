@@ -6,17 +6,18 @@ namespace App\Service\Operations\Backup\Pass;
 
 use App\Entity\Feed;
 use App\Entity\NetworkExclusion;
+use App\Entity\Rule;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
-use App\Enum\RuleAction;
+use App\Repository\RuleCandidateRepository;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
+use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Label\Model\LabelChangeModel;
-use App\Service\Library\Rule\Exception\RuleNotAHandleException;
 use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
@@ -30,8 +31,8 @@ use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Exception\BackupLoadFailedException;
 use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
-use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\RestoreResultModel;
+use App\Service\Operations\Backup\Model\RuleLineModel;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
 use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -54,7 +55,7 @@ final class RestoreLoadPass
     /** @var array<string, Subscription> */
     private array $subscriptionsByFeedUrl = [];
 
-    /** @var list<MutedTermLineModel> held back until the subscriptions they name are loaded */
+    /** @var list<RuleLineModel> held back until the subscriptions and labels they name are stored */
     private array $heldRules = [];
 
     /** @var list<LabelLine> applied after the final flush, as ensureNamed() flushes on its own */
@@ -75,8 +76,9 @@ final class RestoreLoadPass
         private readonly RestoredFoundationFactory $foundationFactory,
         private readonly AccountSettingsModel $accountSettings,
         private readonly LabelOrdering $labelOrdering,
+        private readonly LabelEditor $labelEditor,
         private readonly RuleFactory $ruleFactory,
-        private readonly int $ruleCeilingEntryId,
+        private readonly RuleCandidateRepository $ruleCandidates,
     ) {
     }
 
@@ -90,10 +92,10 @@ final class RestoreLoadPass
             $this->accept($line);
         }
         $this->resolveHeldFeeds();
-        $this->loadHeldRules();
         $this->flush();
         $this->regenerateSavedSearchSlugs();
         $this->orderLabels();
+        $this->loadHeldRules();
 
         return RestoreResultModel::fromFoundationCounts(
             tags: $this->counts['tags'],
@@ -137,30 +139,63 @@ final class RestoreLoadPass
             $line->feedDirectoryScope->languages,
         );
         $this->loadNetworkSwitches($line->networks);
-        $this->heldRules = $line->mutedTerms;
+        $this->heldRules = $line->rules;
     }
 
     /**
-     * In the flush that stores the subscriptions: a rule stored before them would be backfilled without its feeds.
-     * The restored entries are matched as they settle; the ones already on the shared feeds by the backfill.
+     * Restored entries are matched as they settle, those already on the shared feeds by the backfill. Its ceiling is
+     * read once the rules are stored: read before, an entry a refresh stores in between would be matched by neither.
      */
     private function loadHeldRules(): void
     {
-        foreach ($this->heldRules as $line) {
-            try {
-                $rule = $this->ruleFactory->create(
-                    $this->user,
-                    new RuleDefinitionModel($line->condition, RuleAction::Mute),
-                );
-            } catch (RuleNotAHandleException) {
-                continue;
-            }
-            if (null !== $line->feedUrls) {
-                $rule->restrictToSubscriptions($this->findSubscriptions($line->feedUrls));
-            }
-            $rule->startBackfillUpTo($this->ruleCeilingEntryId);
+        $rules = $this->buildHeldRules();
+        if ([] === $rules) {
+            return;
+        }
+
+        foreach ($rules as $rule) {
             $this->entityManager->persist($rule);
         }
+        $this->flush();
+
+        $ceilingEntryId = $this->ruleCandidates->findNewestEntryId();
+        foreach ($rules as $rule) {
+            $rule->startBackfillUpTo($ceilingEntryId);
+        }
+        $this->flush();
+    }
+
+    /** @return array<string, Rule> two names in the file can mean one label, which leaves one rule of the two */
+    private function buildHeldRules(): array
+    {
+        $rules = [];
+        foreach ($this->heldRules as $line) {
+            $rule = $this->buildRule($line);
+            $key = implode(' ', [
+                $rule->getLabel()?->requireId() ?? 0,
+                $rule->getKind()->value,
+                $rule->getNormalizedTerm(),
+            ]);
+            $rules[$key] ??= $rule;
+        }
+
+        return $rules;
+    }
+
+    private function buildRule(RuleLineModel $line): Rule
+    {
+        $labelId = null === $line->labelName
+            ? null
+            : $this->labelEditor->ensureNamed($this->user, $line->labelName)->requireId();
+        $rule = $this->ruleFactory->create(
+            $this->user,
+            new RuleDefinitionModel($line->condition, $line->action, $labelId),
+        );
+        if (null !== $line->feedUrls) {
+            $rule->restrictToSubscriptions($this->findSubscriptions($line->feedUrls));
+        }
+
+        return $rule;
     }
 
     /**

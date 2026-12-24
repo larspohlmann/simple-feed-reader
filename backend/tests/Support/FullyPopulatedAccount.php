@@ -133,21 +133,24 @@ final readonly class FullyPopulatedAccount
         );
 
         $this->entityManager->flush();
+        $this->entityManager->persist($this->ruleFor($user, RuleConditionKind::Words, 'populated label', $work));
+        $this->entityManager->flush();
 
         return $user;
     }
 
-    private function ruleFor(User $user, RuleConditionKind $kind, string $term): Rule
+    private function ruleFor(User $user, RuleConditionKind $kind, string $term, ?Label $label = null): Rule
     {
         $normalized = RuleText::requireNormalized($kind, $term);
 
         return new Rule(
             $user,
-            RuleAction::Mute,
+            null === $label ? RuleAction::Mute : RuleAction::Label,
             $kind,
             $term,
             $normalized,
             new \DateTimeImmutable('2026-11-29 12:00:00'),
+            $label,
         );
     }
 

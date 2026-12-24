@@ -21,6 +21,7 @@ use App\Service\Operations\Backup\AccountLineSource;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\StoredUserSettings;
@@ -28,6 +29,7 @@ use App\Tests\Support\StoredUserSettings;
 final class AccountLineSourceTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use SeedsUsers;
 
     private const string AUTHOR_FEED = 'social:bluesky:4:author:' . BlueskyProfiles::RUSTY;
@@ -58,6 +60,7 @@ final class AccountLineSourceTest extends DbTestCase
         $this->entityManager->flush();
         $this->persistRule($user, RuleConditionKind::Words, '(g+)');
         $this->persistRule($user, RuleConditionKind::Account, '@Name@Host');
+        $this->persistLabelingRule($this->labelNamed($user, 'Work'), 'review');
 
         self::assertSame(
             '{"kind":"account","locale":"de","scrapeFallbackEnabled":true,"magazineStyle":"airy",'
@@ -71,16 +74,18 @@ final class AccountLineSourceTest extends DbTestCase
             . '"allItemsExcludedNetworks":["bluesky"],'
             . '"trendingExcludedNetworks":["mastodon"],'
             . '"yourStreamExcludedNetworks":[],'
-            . '"mutedTerms":[{"kind":"words","term":"(g+)"},{"kind":"account","term":"@Name@Host"}]}',
+            . '"rules":[{"kind":"words","term":"(g+)","action":"mute"},'
+            . '{"kind":"account","term":"@Name@Host","action":"mute"},'
+            . '{"kind":"words","term":"review","action":"label","label":"Work"}]}',
             $this->source()->buildAccountLine($user),
         );
     }
 
     public function testAnAccountWithoutRulesWritesAnEmptyList(): void
     {
-        $user = $this->user('no-muted-terms@example.com');
+        $user = $this->user('no-rules@example.com');
 
-        self::assertStringEndsWith(',"mutedTerms":[]}', $this->source()->buildAccountLine($user));
+        self::assertStringEndsWith(',"rules":[]}', $this->source()->buildAccountLine($user));
     }
 
     public function testARestrictedRuleNamesItsFeeds(): void
@@ -93,9 +98,9 @@ final class AccountLineSourceTest extends DbTestCase
         $this->persistRule($user, RuleConditionKind::Words, 'everywhere');
 
         self::assertStringEndsWith(
-            ',"mutedTerms":[{"kind":"words","term":"(g+)",'
-            . '"feeds":["https://one.example/feed.xml","https://two.example/feed.xml"]},'
-            . '{"kind":"words","term":"everywhere"}]}',
+            ',"rules":[{"kind":"words","term":"(g+)",'
+            . '"feeds":["https://one.example/feed.xml","https://two.example/feed.xml"],"action":"mute"},'
+            . '{"kind":"words","term":"everywhere","action":"mute"}]}',
             $this->source()->buildAccountLine($user),
         );
     }
@@ -106,7 +111,7 @@ final class AccountLineSourceTest extends DbTestCase
         $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)');
 
         self::assertStringEndsWith(
-            ',"mutedTerms":[{"kind":"words","term":"(g+)","feeds":[]}]}',
+            ',"rules":[{"kind":"words","term":"(g+)","feeds":[],"action":"mute"}]}',
             $this->source()->buildAccountLine($user),
         );
     }
@@ -118,7 +123,7 @@ final class AccountLineSourceTest extends DbTestCase
         $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $author);
 
         self::assertStringEndsWith(
-            ',"mutedTerms":[{"kind":"words","term":"(g+)","feeds":["' . self::AUTHOR_FEED_EXPORTED . '"]}]}',
+            ',"rules":[{"kind":"words","term":"(g+)","feeds":["' . self::AUTHOR_FEED_EXPORTED . '"],"action":"mute"}]}',
             $this->source()->buildAccountLine($user),
         );
     }
@@ -132,7 +137,7 @@ final class AccountLineSourceTest extends DbTestCase
         $this->persistRestrictedRule($user, RuleConditionKind::Words, '(g+)', $rss, $author, $plain);
 
         self::assertStringEndsWith(
-            ',"feeds":["' . self::AUTHOR_FEED_EXPORTED . '","https://one.example/feed.xml"]}]}',
+            ',"feeds":["' . self::AUTHOR_FEED_EXPORTED . '","https://one.example/feed.xml"],"action":"mute"}]}',
             $this->source()->buildAccountLine($user),
         );
     }
@@ -146,8 +151,9 @@ final class AccountLineSourceTest extends DbTestCase
         $this->persistRestrictedRule($user, RuleConditionKind::Words, 'private and public', $home, $plain);
 
         self::assertStringEndsWith(
-            ',"mutedTerms":[{"kind":"words","term":"private only","feeds":[]},'
-            . '{"kind":"words","term":"private and public","feeds":["https://one.example/feed.xml"]}]}',
+            ',"rules":[{"kind":"words","term":"private only","feeds":[],"action":"mute"},'
+            . '{"kind":"words","term":"private and public","feeds":["https://one.example/feed.xml"],'
+            . '"action":"mute"}]}',
             $this->source()->buildAccountLine($user),
         );
     }

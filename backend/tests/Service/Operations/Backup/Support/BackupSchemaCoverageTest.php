@@ -401,8 +401,7 @@ final class BackupSchemaCoverageTest extends DbTestCase
         ],
         Rule::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
-            'label' => 'Only a rule that adds a label names one; the file carries mute rules.',
-            'actionTargetId' => 'The id of that label.',
+            'actionTargetId' => 'The id of the label, which the file names instead.',
             'normalizedTerm' => 'Derived from term on restore.',
             'createdAt' => 'The restore\'s own time.',
             'matchedUpToEntryId' => 'Backfill bookkeeping; a restored rule is matched again.',

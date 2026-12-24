@@ -14,8 +14,8 @@ use App\Service\Identity\Account\AccountSettings;
 use App\Service\Library\Rule\Model\RuleConditionModel;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
-use App\Service\Operations\Backup\Model\MutedTermLineModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
+use App\Service\Operations\Backup\Model\RuleLineModel;
 use App\Service\Social\Social\ExportedFeeds;
 use App\Service\Social\Social\Model\ExportedSubscriptionModel;
 use App\Service\Social\Social\Support\SocialFeedUrl;
@@ -52,15 +52,17 @@ final readonly class AccountLineSource
                 $this->includedNetworks->findIncludedNetworks($userId),
                 $this->excludedNetworks->excludedNetworksBySurface($userId),
             ),
-            mutedTerms: array_map($this->buildRuleLine(...), $this->rules->findForUser($userId)),
+            rules: array_map($this->buildRuleLine(...), $this->rules->findForUser($userId)),
         ));
     }
 
-    private function buildRuleLine(Rule $rule): MutedTermLineModel
+    private function buildRuleLine(Rule $rule): RuleLineModel
     {
-        return new MutedTermLineModel(
+        return new RuleLineModel(
             new RuleConditionModel($rule->getKind(), $rule->getTerm()),
             $rule->isForAllFeeds() ? null : $this->collectFeedUrls($rule->getSubscriptions()),
+            $rule->getAction(),
+            $rule->getLabel()?->getName(),
         );
     }
 

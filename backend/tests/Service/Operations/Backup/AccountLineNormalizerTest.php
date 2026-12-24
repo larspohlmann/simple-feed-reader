@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Label;
 use App\Entity\Rule;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
 use App\Enum\ReadingWidth;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
@@ -18,7 +20,7 @@ use App\Service\Library\Rule\RuleEditor;
 use App\Service\Operations\Backup\AccountLineNormalizer;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
-use App\Service\Operations\Backup\Model\MutedTermLineModel;
+use App\Service\Operations\Backup\Model\RuleLineModel;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
 use App\Tests\Support\SerializesBackupLines;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -432,146 +434,224 @@ final class AccountLineNormalizerTest extends KernelTestCase
 
     public function testRulesDropWhatCouldNotBeSaved(): void
     {
-        $line = self::parseAccount([
-            'locale' => 'de',
-            'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [
-                ['kind' => 'words', 'term' => '(g+)'],
-                ['kind' => 'phrase', 'term' => 'unknown kind'],
-                ['kind' => 'words', 'term' => '   '],
-                ['kind' => 'words', 'term' => str_repeat('x', Rule::TERM_MAX_LENGTH + 1)],
-                ['kind' => 'words', 'term' => "tab\tinside"],
-                ['kind' => 'words', 'term' => '(G+)'],
-                ['kind' => 'words', 'term' => '*'],
-                ['kind' => 'title', 'term' => 'a?'],
-                ['kind' => 'account', 'term' => '(g+)'],
-                ['kind' => 'words'],
-                ['kind' => 5, 'term' => 'not a kind'],
-                'not an object',
-                ['kind' => 'words', 'term' => ' ' . str_repeat('y', Rule::TERM_MAX_LENGTH) . ' '],
-            ],
+        $line = self::parseRules([
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'mute'],
+            ['kind' => 'phrase', 'term' => 'unknown kind', 'action' => 'mute'],
+            ['kind' => 'words', 'term' => '   ', 'action' => 'mute'],
+            ['kind' => 'words', 'term' => str_repeat('x', Rule::TERM_MAX_LENGTH + 1), 'action' => 'mute'],
+            ['kind' => 'words', 'term' => "tab\tinside", 'action' => 'mute'],
+            ['kind' => 'words', 'term' => '(G+)', 'action' => 'mute'],
+            ['kind' => 'words', 'term' => '*', 'action' => 'mute'],
+            ['kind' => 'title', 'term' => 'a?', 'action' => 'mute'],
+            ['kind' => 'account', 'term' => '(g+)', 'action' => 'mute'],
+            ['kind' => 'words', 'action' => 'mute'],
+            ['kind' => 5, 'term' => 'not a kind', 'action' => 'mute'],
+            'not an object',
+            ['kind' => 'words', 'term' => ' ' . str_repeat('y', Rule::TERM_MAX_LENGTH) . ' ', 'action' => 'mute'],
         ]);
 
         self::assertEquals([
-            self::ruleForAllFeeds(RuleConditionKind::Words, '(g+)'),
-            self::ruleForAllFeeds(RuleConditionKind::Account, '(g+)'),
-            self::ruleForAllFeeds(RuleConditionKind::Words, ' ' . str_repeat('y', Rule::TERM_MAX_LENGTH) . ' '),
-        ], $line->mutedTerms);
+            self::muteForAllFeeds(RuleConditionKind::Words, '(g+)'),
+            self::muteForAllFeeds(RuleConditionKind::Words, str_repeat('y', Rule::TERM_MAX_LENGTH)),
+        ], $line->rules);
     }
 
-    public function testAMutedTermOfExactlyTheMaximumLengthInMultibyteCharactersIsKept(): void
+    /** @param array<string, mixed> $result */
+    #[DataProvider('unusableResults')]
+    public function testARuleWithAnUnusableResultIsDropped(array $result): void
+    {
+        $line = self::parseRules([
+            ['kind' => 'words', 'term' => 'unusable', ...$result],
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'mute'],
+        ]);
+
+        self::assertEquals([self::muteForAllFeeds(RuleConditionKind::Words, '(g+)')], $line->rules);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function unusableResults(): iterable
+    {
+        yield 'no action' => [[]];
+        yield 'an unknown action' => [['action' => 'archive']];
+        yield 'an action that is no string' => [['action' => 5]];
+        yield 'a mute with a label' => [['action' => 'mute', 'label' => 'Work']];
+        yield 'a label rule without a label' => [['action' => 'label']];
+        yield 'a label rule with a blank label' => [['action' => 'label', 'label' => '  ']];
+        yield 'a label that is no string' => [['action' => 'label', 'label' => 5]];
+        yield 'a label that is too long' => [
+            ['action' => 'label', 'label' => str_repeat('é', Label::NAME_MAX_LENGTH + 1)],
+        ];
+    }
+
+    public function testALabelRuleNamesItsLabelTrimmed(): void
+    {
+        $longest = str_repeat('é', Label::NAME_MAX_LENGTH);
+
+        $line = self::parseRules([
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'label', 'label' => ' Work '],
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'label', 'label' => $longest],
+        ]);
+
+        $condition = new RuleConditionModel(RuleConditionKind::Words, '(g+)');
+        self::assertEquals([
+            new RuleLineModel($condition, null, RuleAction::Label, 'Work'),
+            new RuleLineModel($condition, null, RuleAction::Label, $longest),
+        ], $line->rules);
+    }
+
+    public function testOneConditionIsKeptOncePerResult(): void
+    {
+        $line = self::parseRules([
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'mute'],
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'label', 'label' => 'Work'],
+            ['kind' => 'words', 'term' => '(G+)', 'action' => 'label', 'label' => 'Work'],
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'label', 'label' => 'Private'],
+            ['kind' => 'words', 'term' => '(G+)', 'action' => 'mute'],
+        ]);
+
+        self::assertSame(
+            [null, 'Work', 'Private'],
+            array_map(static fn (RuleLineModel $rule): ?string => $rule->labelName, $line->rules),
+        );
+    }
+
+    public function testATermOfExactlyTheMaximumLengthInMultibyteCharactersIsKept(): void
     {
         $term = str_repeat('é', Rule::TERM_MAX_LENGTH);
 
-        $line = self::parseAccount([
-            'locale' => 'de',
-            'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [['kind' => 'words', 'term' => $term]],
-        ]);
+        $line = self::parseRules([['kind' => 'words', 'term' => $term, 'action' => 'mute']]);
 
-        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, $term)], $line->mutedTerms);
+        self::assertEquals([self::muteForAllFeeds(RuleConditionKind::Words, $term)], $line->rules);
     }
 
     public function testAnAccountRuleWithALeadingAtIsADuplicateOfTheBareOne(): void
     {
-        $line = self::parseAccount([
-            'locale' => 'de',
-            'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [
-                ['kind' => 'account', 'term' => '@Alice@mastodon.social'],
-                ['kind' => 'account', 'term' => 'alice@mastodon.social'],
-            ],
+        $line = self::parseRules([
+            ['kind' => 'account', 'term' => '@Alice@mastodon.social', 'action' => 'mute'],
+            ['kind' => 'account', 'term' => 'alice@mastodon.social', 'action' => 'mute'],
         ]);
 
         self::assertEquals(
-            [self::ruleForAllFeeds(RuleConditionKind::Account, '@Alice@mastodon.social')],
-            $line->mutedTerms,
+            [self::muteForAllFeeds(RuleConditionKind::Account, '@Alice@mastodon.social')],
+            $line->rules,
         );
     }
 
-    public function testOnlyTheFirstHundredRulesAreKept(): void
+    public function testOnlyTheFirstHundredUsableRulesAreKept(): void
     {
         $rules = array_map(
-            static fn (int $index): array => ['kind' => 'words', 'term' => 'term ' . $index],
+            static fn (int $index): array => 0 === $index % 2
+                ? ['kind' => 'words', 'term' => 'term ' . $index, 'action' => 'mute']
+                : ['kind' => 'words', 'term' => 'term ' . $index, 'action' => 'label', 'label' => 'Work'],
             range(1, RuleEditor::RULES_PER_USER + 1),
         );
 
-        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $rules]);
+        $line = self::parseRules([['kind' => 'account', 'term' => 'no handle!', 'action' => 'mute'], ...$rules]);
 
-        self::assertCount(RuleEditor::RULES_PER_USER, $line->mutedTerms);
-        self::assertSame('term ' . RuleEditor::RULES_PER_USER, array_last($line->mutedTerms)?->condition->term);
+        self::assertCount(RuleEditor::RULES_PER_USER, $line->rules);
+        self::assertSame('term ' . RuleEditor::RULES_PER_USER, array_last($line->rules)?->condition->term);
     }
 
     public function testAFileWithoutRulesRestoresNone(): void
     {
-        self::assertSame([], self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true])->mutedTerms);
+        self::assertSame([], self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true])->rules);
+        self::assertSame([], self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'rules' => 'not a list',
+        ])->rules);
         self::assertSame([], self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'mutedTerms' => 'not a list',
-        ])->mutedTerms);
+        ])->rules);
     }
 
-    public function testRulesRoundTripAsKindAndTerm(): void
+    public function testAnOlderFilesMutedTermsRestoreAsMuteRules(): void
     {
-        $encoded = self::lines()->formatLine(self::parseAccount([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'mutedTerms' => [
                 ['kind' => 'words', 'term' => '(g+)'],
-                ['kind' => 'account', 'term' => '@name@host'],
-                ['kind' => 'title', 'term' => '(g+)'],
+                ['kind' => 'words', 'term' => 'one feed', 'feeds' => ['https://one.example/feed.xml']],
+                'not an object',
             ],
+        ]);
+
+        self::assertEquals([
+            self::muteForAllFeeds(RuleConditionKind::Words, '(g+)'),
+            new RuleLineModel(
+                new RuleConditionModel(RuleConditionKind::Words, 'one feed'),
+                ['https://one.example/feed.xml'],
+                RuleAction::Mute,
+            ),
+        ], $line->rules);
+    }
+
+    /** @param list<array<string, string>> $rules */
+    #[DataProvider('rulesBesideMutedTerms')]
+    public function testAFileWithBothUsesItsRules(array $rules): void
+    {
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [['kind' => 'words', 'term' => 'older']],
+            'rules' => $rules,
+        ]);
+
+        self::assertSame(
+            array_column($rules, 'term'),
+            array_map(static fn (RuleLineModel $rule): string => $rule->condition->term, $line->rules),
+        );
+    }
+
+    /** @return iterable<string, array{list<array<string, string>>}> */
+    public static function rulesBesideMutedTerms(): iterable
+    {
+        yield 'one rule' => [[['kind' => 'words', 'term' => 'newer', 'action' => 'mute']]];
+        yield 'no rule' => [[]];
+    }
+
+    public function testRulesRoundTrip(): void
+    {
+        $encoded = self::lines()->formatLine(self::parseRules([
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'mute'],
+            ['kind' => 'account', 'term' => '@name@host', 'action' => 'label', 'label' => 'Work'],
+            ['kind' => 'title', 'term' => '(g+)', 'feeds' => [], 'action' => 'label', 'label' => 'Work'],
         ]));
 
         self::assertStringEndsWith(
-            ',"mutedTerms":[{"kind":"words","term":"(g+)"},{"kind":"account","term":"@name@host"},'
-            . '{"kind":"title","term":"(g+)"}]}',
+            ',"rules":[{"kind":"words","term":"(g+)","action":"mute"},'
+            . '{"kind":"account","term":"@name@host","action":"label","label":"Work"},'
+            . '{"kind":"title","term":"(g+)","feeds":[],"action":"label","label":"Work"}]}',
             $encoded,
         );
     }
 
-    public function testAFileWithoutFeedsRestoresTheRuleForAllFeeds(): void
-    {
-        $line = self::parseAccount([
-            'locale' => 'de',
-            'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [['kind' => 'words', 'term' => '(g+)']],
-        ]);
-
-        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, '(g+)')], $line->mutedTerms);
-    }
-
     public function testTheFeedsOfARuleAreRead(): void
     {
-        $line = self::parseAccount([
-            'locale' => 'de',
-            'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [
-                ['kind' => 'words', 'term' => 'one feed', 'feeds' => ['https://one.example/feed.xml']],
-                ['kind' => 'words', 'term' => 'none left', 'feeds' => []],
-            ],
+        $line = self::parseRules([
+            ['kind' => 'words', 'term' => 'one feed', 'feeds' => ['https://one.example/feed.xml'], 'action' => 'mute'],
+            ['kind' => 'words', 'term' => 'none left', 'feeds' => [], 'action' => 'mute'],
+            ['kind' => 'words', 'term' => 'all feeds', 'action' => 'mute'],
         ]);
 
         self::assertSame(
-            [['https://one.example/feed.xml'], []],
-            array_map(static fn (MutedTermLineModel $rule): ?array => $rule->feedUrls, $line->mutedTerms),
+            [['https://one.example/feed.xml'], [], null],
+            array_map(static fn (RuleLineModel $rule): ?array => $rule->feedUrls, $line->rules),
         );
     }
 
     #[DataProvider('feedsThatAreNoListOfAddresses')]
     public function testARuleWhoseFeedsAreNoListOfAddressesIsDropped(mixed $feeds): void
     {
-        $line = self::parseAccount([
-            'locale' => 'de',
-            'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [
-                ['kind' => 'words', 'term' => 'unreadable feeds', 'feeds' => $feeds],
-                ['kind' => 'words', 'term' => '(g+)'],
-            ],
+        $line = self::parseRules([
+            ['kind' => 'words', 'term' => 'unreadable feeds', 'feeds' => $feeds, 'action' => 'mute'],
+            ['kind' => 'words', 'term' => '(g+)', 'action' => 'mute'],
         ]);
 
-        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, '(g+)')], $line->mutedTerms);
+        self::assertEquals([self::muteForAllFeeds(RuleConditionKind::Words, '(g+)')], $line->rules);
     }
 
     /** @return iterable<string, array{mixed}> */
@@ -599,21 +679,23 @@ final class AccountLineNormalizerTest extends KernelTestCase
 
     public function testAnAccountLineReachesItsNormalizer(): void
     {
-        $line = self::parseAccount([
-            'locale' => 'de',
-            'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [
-                ['kind' => 'words', 'term' => 'spoiler'],
-                ['kind' => 'words', 'term' => 'spoiler'],
-            ],
+        $line = self::parseRules([
+            ['kind' => 'words', 'term' => 'spoiler', 'action' => 'mute'],
+            ['kind' => 'words', 'term' => 'spoiler', 'action' => 'mute'],
         ]);
 
-        self::assertEquals([self::ruleForAllFeeds(RuleConditionKind::Words, 'spoiler')], $line->mutedTerms);
+        self::assertEquals([self::muteForAllFeeds(RuleConditionKind::Words, 'spoiler')], $line->rules);
     }
 
-    private static function ruleForAllFeeds(RuleConditionKind $kind, string $term): MutedTermLineModel
+    private static function muteForAllFeeds(RuleConditionKind $kind, string $term): RuleLineModel
     {
-        return new MutedTermLineModel(new RuleConditionModel($kind, $term), null);
+        return new RuleLineModel(new RuleConditionModel($kind, $term), null, RuleAction::Mute);
+    }
+
+    /** @param list<mixed> $rules */
+    private static function parseRules(array $rules): AccountLine
+    {
+        return self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'rules' => $rules]);
     }
 
     /** @param array<string, mixed> $fields */
