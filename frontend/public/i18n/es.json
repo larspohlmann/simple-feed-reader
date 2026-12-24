@@ -335,7 +335,15 @@
       "sort": {
         "label": "Ordenar",
         "name": "Nombre",
-        "matches": "Coincidencias"
+        "matches": "Coincidencias",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "matchesAscending": "↑",
+        "matchesDescending": "↓",
+        "nameAscendingSpoken": ", de A a Z",
+        "nameDescendingSpoken": ", de Z a A",
+        "matchesAscendingSpoken": ", de menos a más",
+        "matchesDescendingSpoken": ", de más a menos"
       },
       "hiddenCount": "Ocultos: {{count}}",
       "labelledCount": "Con rótulo: {{count}}",
@@ -375,6 +383,11 @@
         "label": "Rótulo",
         "chooseLabel": "Elige un rótulo",
         "remove": "Quitar",
+        "removeTitle": "Quitar la regla",
+        "removeQuestion": {
+          "mute": "¿Quitar “{{term}}”? Las publicaciones que solo oculta esta regla vuelven a aparecer.",
+          "label": "¿Quitar “{{term}}”? Las publicaciones que tienen el rótulo solo por esta regla lo pierden."
+        },
         "add": "Añadir regla",
         "placeholder": {
           "words": "p. ej. cripto",

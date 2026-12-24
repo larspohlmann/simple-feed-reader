@@ -364,6 +364,12 @@ describe('RulesSectionComponent', () => {
   describe('sorting', () => {
     const counts = (): string[] =>
       rows().map((row) => /\d+ hidden/.exec(row.textContent ?? '')?.[0] ?? '');
+    const partOf = (testId: string, selector: string): string =>
+      Array.from(chip(testId).querySelectorAll(selector))
+        .map((part) => part.textContent!.trim())
+        .join(' ');
+    const shownDirection = (testId: string): string => partOf(testId, '[aria-hidden]');
+    const spokenDirection = (testId: string): string => partOf(testId, '.sr-only');
 
     it('opens sorted by name, A to Z', () => {
       mount([
@@ -375,7 +381,8 @@ describe('RulesSectionComponent', () => {
       expect(terms()).toEqual(['Ai', 'bitcoin', 'crypto']);
       expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('true');
       expect(chip('rules-sort-matches').getAttribute('aria-pressed')).toBe('false');
-      expect(chip('rules-sort-name').textContent?.trim()).toBe('Name');
+      expect(shownDirection('rules-sort-name')).toBe('A–Z');
+      expect(spokenDirection('rules-sort-name')).toBe(', A to Z');
       expect(chip('rules-sort-matches').textContent?.trim()).toBe('Matches');
     });
 
@@ -392,17 +399,29 @@ describe('RulesSectionComponent', () => {
       expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('false');
     });
 
-    it.each(['rules-sort-name', 'rules-sort-matches'])('ignores a second tap on %s', (testId) => {
+    it('reverses the names on a second tap, and says so', () => {
+      mount([aRule({ id: 1, term: 'a' }), aRule({ id: 2, term: 'b' })]);
+      pick('rules-sort-name');
+
+      expect(terms()).toEqual(['b', 'a']);
+      expect(chip('rules-sort-name').getAttribute('aria-pressed')).toBe('true');
+      expect(shownDirection('rules-sort-name')).toBe('Z–A');
+      expect(spokenDirection('rules-sort-name')).toBe(', Z to A');
+    });
+
+    it('reverses the matches on a second tap, and says so', () => {
       mount([
         aRule({ id: 1, term: 'a', matchCount: 9 }),
         aRule({ id: 2, term: 'b', matchCount: 3 }),
       ]);
-      pick(testId);
-      expect(terms()).toEqual(['a', 'b']);
-      pick(testId);
+      pick('rules-sort-matches');
+      expect(shownDirection('rules-sort-matches')).toBe('↓');
+      expect(spokenDirection('rules-sort-matches')).toBe(', most first');
+      pick('rules-sort-matches');
 
-      expect(terms()).toEqual(['a', 'b']);
-      expect(chip(testId).getAttribute('aria-pressed')).toBe('true');
+      expect(terms()).toEqual(['b', 'a']);
+      expect(shownDirection('rules-sort-matches')).toBe('↑');
+      expect(spokenDirection('rules-sort-matches')).toBe(', fewest first');
     });
 
     it('keeps the sort when the filter changes', () => {

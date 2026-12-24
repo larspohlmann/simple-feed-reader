@@ -335,7 +335,15 @@
       "sort": {
         "label": "Trier",
         "name": "Nom",
-        "matches": "Correspondances"
+        "matches": "Correspondances",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "matchesAscending": "↑",
+        "matchesDescending": "↓",
+        "nameAscendingSpoken": ", de A à Z",
+        "nameDescendingSpoken": ", de Z à A",
+        "matchesAscendingSpoken": ", du plus petit nombre au plus grand",
+        "matchesDescendingSpoken": ", du plus grand nombre au plus petit"
       },
       "hiddenCount": "Masqués : {{count}}",
       "labelledCount": "Avec libellé : {{count}}",
@@ -375,6 +383,11 @@
         "label": "Libellé",
         "chooseLabel": "Choisissez un libellé",
         "remove": "Retirer",
+        "removeTitle": "Retirer la règle",
+        "removeQuestion": {
+          "mute": "Retirer « {{term}} » ? Les publications que seule cette règle masque réapparaissent.",
+          "label": "Retirer « {{term}} » ? Les publications qui n'ont leur libellé que par cette règle le perdent."
+        },
         "add": "Ajouter la règle",
         "placeholder": {
           "words": "par ex. crypto",

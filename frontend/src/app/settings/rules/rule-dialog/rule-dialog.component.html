@@ -132,7 +132,7 @@
       data-testid="rule-remove"
       [loading]="running() === 'remove'"
       [disabled]="running() === 'save'"
-      (click)="remove(rule)"
+      (click)="askToRemove(rule)"
     >
       {{ 'settings.rules.dialog.remove' | transloco }}
     </app-button>

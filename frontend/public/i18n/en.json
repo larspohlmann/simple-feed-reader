@@ -335,7 +335,15 @@
       "sort": {
         "label": "Sort",
         "name": "Name",
-        "matches": "Matches"
+        "matches": "Matches",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "matchesAscending": "↑",
+        "matchesDescending": "↓",
+        "nameAscendingSpoken": ", A to Z",
+        "nameDescendingSpoken": ", Z to A",
+        "matchesAscendingSpoken": ", fewest first",
+        "matchesDescendingSpoken": ", most first"
       },
       "hiddenCount": "{{count}} hidden",
       "labelledCount": "{{count}} labelled",
@@ -375,6 +383,11 @@
         "label": "Label",
         "chooseLabel": "Choose a label",
         "remove": "Remove",
+        "removeTitle": "Remove rule",
+        "removeQuestion": {
+          "mute": "Remove “{{term}}”? Posts that only this rule hides show again.",
+          "label": "Remove “{{term}}”? Posts that only this rule labelled lose their label."
+        },
         "add": "Add rule",
         "placeholder": {
           "words": "e.g. crypto",

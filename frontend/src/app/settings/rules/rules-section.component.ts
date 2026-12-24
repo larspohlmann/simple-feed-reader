@@ -41,7 +41,7 @@ import {
 import { RuleFeedLines } from './rule-feed-lines';
 import { hasNoFeedLeft } from './rule-feeds';
 import { RuleDto, RulesApi } from './rules-api';
-import { RulesSortKey, sortRules } from './rules-order';
+import { DEFAULT_ORDER, RulesOrder, RulesSortKey, nextOrder, sortRules } from './rules-order';
 
 export const MATCHING_POLL_MS = 5000;
 
@@ -87,7 +87,7 @@ export class RulesSectionComponent implements OnInit {
   protected readonly loaded = signal(false);
   protected readonly loadError = signal<string | null>(null);
   private readonly pickedFilter = signal<RulesFilter>('all');
-  protected readonly sortKey = signal<RulesSortKey>('name');
+  protected readonly order = signal<RulesOrder>(DEFAULT_ORDER);
 
   protected readonly showsBar = computed(() => this.rules().length > 1);
   /** Without the bar nothing could lift a filter, so none applies. */
@@ -101,7 +101,7 @@ export class RulesSectionComponent implements OnInit {
     const filter = this.filter();
     return sortRules(
       this.rules().filter((rule) => filter === 'all' || rule.action.type === filter),
-      this.sortKey(),
+      this.order(),
       this.feedLines.collator(),
     );
   });
@@ -126,7 +126,7 @@ export class RulesSectionComponent implements OnInit {
   }
 
   protected pickSort(by: RulesSortKey): void {
-    this.sortKey.set(by);
+    this.order.update((current) => nextOrder(current, by));
   }
 
   /** The label a rule sets; null for a mute rule, until the labels have loaded, and for a label that is gone. */

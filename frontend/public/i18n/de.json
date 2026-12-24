@@ -335,7 +335,15 @@
       "sort": {
         "label": "Sortieren",
         "name": "Name",
-        "matches": "Treffer"
+        "matches": "Treffer",
+        "nameAscending": "A–Z",
+        "nameDescending": "Z–A",
+        "matchesAscending": "↑",
+        "matchesDescending": "↓",
+        "nameAscendingSpoken": ", A bis Z",
+        "nameDescendingSpoken": ", Z bis A",
+        "matchesAscendingSpoken": ", wenigste zuerst",
+        "matchesDescendingSpoken": ", meiste zuerst"
       },
       "hiddenCount": "Ausgeblendet: {{count}}",
       "labelledCount": "Mit Label: {{count}}",
@@ -375,6 +383,11 @@
         "label": "Label",
         "chooseLabel": "Wähle ein Label",
         "remove": "Entfernen",
+        "removeTitle": "Regel entfernen",
+        "removeQuestion": {
+          "mute": "„{{term}}“ entfernen? Beiträge, die nur diese Regel ausblendet, erscheinen wieder.",
+          "label": "„{{term}}“ entfernen? Beiträge, die ihr Label nur durch diese Regel haben, verlieren es."
+        },
         "add": "Regel hinzufügen",
         "placeholder": {
           "words": "z. B. Krypto",

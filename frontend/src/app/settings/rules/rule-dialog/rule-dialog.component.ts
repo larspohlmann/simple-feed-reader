@@ -11,6 +11,7 @@ import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { ChecklistComponent } from '../../../shared/checklist/checklist.component';
+import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { inputValue } from '../../../shared/input-value';
@@ -62,6 +63,7 @@ export type RuleDialogResult =
 export class RuleDialogComponent {
   private readonly ref = inject<DialogRef<RuleDialogResult>>(DialogRef);
   private readonly api = inject(RulesApi);
+  private readonly confirm = inject(ConfirmService);
   protected readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
@@ -136,8 +138,21 @@ export class RuleDialogComponent {
     this.closeAfter(answer.pipe(map(({ rule }) => ({ type: 'saved', rule }))));
   }
 
-  protected remove({ id }: RuleDto): void {
-    if (this.running() !== null) return;
+  protected askToRemove(rule: RuleDto): void {
+    this.confirm.confirmThen(
+      {
+        title: this.i18n.translate('settings.rules.dialog.removeTitle'),
+        message: this.i18n.translate(`settings.rules.dialog.removeQuestion.${rule.action.type}`, {
+          term: rule.term,
+        }),
+        confirmLabel: this.i18n.translate('settings.rules.dialog.remove'),
+        danger: true,
+      },
+      () => this.remove(rule),
+    );
+  }
+
+  private remove({ id }: RuleDto): void {
     this.running.set('remove');
     this.closeAfter(this.api.remove(id).pipe(map(() => ({ type: 'removed', ruleId: id }))));
   }

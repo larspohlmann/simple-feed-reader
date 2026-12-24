@@ -196,6 +196,8 @@ for (const layout of LAYOUTS) {
 
       const removing = await openEditRule(page);
       await removing.getByRole('button', { name: 'Remove', exact: true }).click();
+      const question = page.getByRole('dialog', { name: 'Remove rule' });
+      await question.getByRole('button', { name: 'Remove', exact: true }).click();
       await expect(removing).toHaveCount(0);
       await expect(page.getByTestId('rules-empty')).toBeVisible();
 

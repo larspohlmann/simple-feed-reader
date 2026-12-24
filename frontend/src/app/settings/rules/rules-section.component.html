@@ -43,10 +43,16 @@
               type="button"
               class="chip"
               [attr.data-testid]="'rules-sort-' + key"
-              [attr.aria-pressed]="sortKey() === key"
+              [attr.aria-pressed]="order().by === key"
               (click)="pickSort(key)"
             >
               {{ 'settings.rules.sort.' + key | transloco }}
+              @if (order().by === key) {
+                @let direction =
+                  'settings.rules.sort.' + key + (order().descending ? 'Descending' : 'Ascending');
+                <span aria-hidden="true">{{ direction | transloco }}</span>
+                <span class="sr-only">{{ direction + 'Spoken' | transloco }}</span>
+              }
             </button>
           }
         </div>

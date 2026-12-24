@@ -114,6 +114,11 @@ describe('RuleDialogComponent', () => {
   const saveButton = (): HTMLButtonElement => buttonIn('rule-save')!;
   const cancelButton = (): HTMLButtonElement => buttonIn('rule-cancel')!;
   const removeButton = (): HTMLButtonElement | null => buttonIn('rule-remove');
+  const question = (): HTMLElement | null => overlays().querySelector('app-confirm-dialog');
+  const answerIn = (label: string): HTMLButtonElement =>
+    Array.from(question()!.querySelectorAll('button')).find(
+      (button) => button.textContent!.trim() === label,
+    )!;
   const termField = (): HTMLInputElement => find<HTMLInputElement>('rule-term')!;
   const boxes = (): HTMLInputElement[] => all<HTMLInputElement>('.opt input');
   const chips = (): string[] => texts('.chip-name');
@@ -124,6 +129,11 @@ describe('RuleDialogComponent', () => {
   function click(element: HTMLElement): void {
     element.click();
     TestBed.tick();
+  }
+
+  function confirmRemoval(): void {
+    click(removeButton()!);
+    click(answerIn('Remove'));
   }
 
   function typeInto(field: HTMLInputElement, text: string): void {
@@ -282,18 +292,54 @@ describe('RuleDialogComponent', () => {
   });
 
   describe('removing', () => {
-    it('asks nothing and closes', () => {
+    it('asks first, then removes and closes', () => {
       open(aRule());
-      removeButton()!.click();
-      removeButton()!.click();
+      click(removeButton()!);
+
+      expect(question()!.textContent).toContain(
+        'Remove “crypto”? Posts that only this rule hides show again.',
+      );
+      http.expectNone(`${URL}/1`);
+      click(answerIn('Remove'));
       http.expectOne({ method: 'DELETE', url: `${URL}/1` }).flush(null);
 
       expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
     });
 
-    it('counts a rule that is gone already as removed', () => {
+    it('says what goes with a label rule, as it is stored', () => {
+      open(aRule({ term: 'climate*', action: { type: 'label', labelId: 7 } }));
+      typeInto(termField(), 'something else');
+      click(removeButton()!);
+
+      expect(question()!.textContent).toContain(
+        'Remove “climate*”? Posts that only this rule labelled lose their label.',
+      );
+    });
+
+    it('keeps the rule and the input when the answer is no', () => {
+      open(aRule());
+      typeInto(termField(), 'bitcoin');
+      click(removeButton()!);
+      click(answerIn('Cancel'));
+
+      expect(question()).toBeNull();
+      expect(termField().value).toBe('bitcoin');
+      expect(removeButton()!.disabled).toBe(false);
+      expect(results).toStrictEqual([]);
+    });
+
+    it('closes only the question on Escape', () => {
       open(aRule());
       click(removeButton()!);
+      pressEscape();
+
+      expect(question()).toBeNull();
+      expect(results).toStrictEqual([]);
+    });
+
+    it('counts a rule that is gone already as removed', () => {
+      open(aRule());
+      confirmRemoval();
       refuse(http.expectOne(`${URL}/1`), 404, 'not_found');
 
       expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
@@ -301,7 +347,7 @@ describe('RuleDialogComponent', () => {
 
     it('shows a problem and stays open', () => {
       open(aRule());
-      click(removeButton()!);
+      confirmRemoval();
       refuse(http.expectOne(`${URL}/1`), 500, 'about:blank');
 
       expect(error()).toEqual(['No']);
@@ -310,14 +356,15 @@ describe('RuleDialogComponent', () => {
     });
   });
 
-  it.each<[string, string, () => HTMLButtonElement]>([
-    ['saves', 'PUT', saveButton],
-    ['removes', 'DELETE', () => removeButton()!],
-  ])('cannot be closed while it %s, and can again after a failure', (_does, method, button) => {
+  it.each<[string, string, () => void]>([
+    ['saves', 'PUT', () => click(saveButton())],
+    ['removes', 'DELETE', confirmRemoval],
+  ])('cannot be closed while it %s, and can again after a failure', (_does, method, run) => {
+    const button = (): HTMLButtonElement => (method === 'PUT' ? saveButton() : removeButton()!);
     open(aRule());
     typeInto(termField(), 'bitcoin');
     const backdrop = overlays().querySelector<HTMLElement>('.cdk-overlay-backdrop')!;
-    click(button());
+    run();
     const request = http.expectOne({ method, url: `${URL}/1` });
 
     expect(button().querySelector('app-spinner')).not.toBeNull();
