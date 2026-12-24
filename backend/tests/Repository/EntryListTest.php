@@ -873,6 +873,23 @@ final class EntryListTest extends DbTestCase
         self::assertSame(['first-copy'], $this->guids($this->repository()->listForUser($folder)));
     }
 
+    public function testAStrangersLabelNeverPicksTheShownCopy(): void
+    {
+        [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
+        $strangersPick = $this->sharedUrlCopy($this->feed, 'strangers-pick');
+        $readersPick = $this->sharedUrlCopy($otherFeed, 'readers-pick');
+        $this->entityManager->persist($strangersPick);
+        $this->entityManager->persist($readersPick);
+        $this->attachLabel($this->labelNamed($this->newcomer(), 'Theirs'), $strangersPick);
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $readersPick);
+
+        $rows = $this->repository()->listForUser(
+            new EntryQuery($this->user->requireId(), view: EntryView::Labeled),
+        );
+
+        self::assertSame(['readers-pick'], $this->guids($rows));
+    }
+
     public function testAReaderWithNoLikesListsNoLikedEntry(): void
     {
         $this->entry('plain', '2026-07-05T00:00:00Z');
