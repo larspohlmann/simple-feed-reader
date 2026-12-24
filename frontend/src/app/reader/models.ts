@@ -371,6 +371,7 @@ export type EntryView =
   | 'unread'
   | 'favorites'
   | 'kept'
+  | 'labeled'
   | 'shared'
   | 'liked'
   | 'viewed'

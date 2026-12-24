@@ -29,6 +29,13 @@ describe('queryFromSelection', () => {
     });
     expect(queryFromSelection({ kind: 'kept' })).toEqual({ view: 'kept' });
   });
+  it('asks for the labelled articles, whole or one label of them (#3215)', () => {
+    expect(queryFromSelection({ kind: 'labeled' })).toEqual({ view: 'labeled' });
+    expect(queryFromSelection({ kind: 'labeled', label: 3 })).toEqual({
+      view: 'labeled',
+      label: 3,
+    });
+  });
   it('narrows a favorites or kept list to its label (#2581)', () => {
     expect(queryFromSelection({ kind: 'favorites', label: 3 })).toEqual({
       view: 'favorites',

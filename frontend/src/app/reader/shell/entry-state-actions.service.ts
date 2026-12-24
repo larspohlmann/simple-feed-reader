@@ -32,6 +32,7 @@ import { VoteValue } from '../vote-pill/vote';
 import { injectListOnScreen } from './list-cover';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
+import { isCollectionSelection } from '../labels/label-folder';
 import { LabelChange, withLabelChange } from '../state/in-flight-label-changes';
 import { Problem, parseProblem } from '../../core/problem';
 import { ReaderApi } from '../reader-api';
@@ -261,7 +262,7 @@ export class EntryStateActions implements EntryActionHandler {
   }
 
   /** Judged on the row as shown, not the caller's copy, which a menu may have held since it opened: a change it
-   *  already shows is dropped, and the row leaves a list narrowed to a label it no longer fits. */
+   *  already shows is dropped, and the row leaves a list whose labels it no longer fits. */
   private changeLabel(entry: EntryDto, change: LabelChange, save: () => Observable<unknown>): void {
     const shown = this.rows.entry(entry.id) ?? entry;
     const changed = withLabelChange(shown, change);
@@ -318,10 +319,10 @@ export class EntryStateActions implements EntryActionHandler {
   }
 }
 
-/** Whether a row with `labels` falls out of the label or unlabeled selection on screen. */
+/** Whether a row with `labels` falls out of the label, unlabeled or all-labelled selection on screen. */
 function leavesLabelledView(selection: Selection, labels: LabelPill[]): boolean {
-  if (selection.kind !== 'favorites' && selection.kind !== 'kept') return false;
-  if (selection.label === undefined) return false;
+  if (!isCollectionSelection(selection)) return false;
+  if (selection.label === undefined) return selection.kind === 'labeled' && labels.length === 0;
   if (selection.label === 'unlabeled') return labels.length > 0;
   return !labels.some((label) => label.id === selection.label);
 }

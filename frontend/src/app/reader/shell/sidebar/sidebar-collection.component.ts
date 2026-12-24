@@ -126,7 +126,9 @@ export class SidebarCollectionComponent {
 
   /** Unlabeled, last and outside the drag order, shown only beside a label folder. */
   protected readonly unlabeledFolder = computed((): CollectionFolder | null => {
-    const unlabeled = this.labels.unlabeled()[this.countIn()];
+    const collection = this.collection();
+    if (collection === 'labeled') return null;
+    const unlabeled = this.labels.unlabeled()[COLLECTIONS[collection].countField];
     if (this.labelFolders().length === 0 || unlabeled === 0) return null;
     return { ...this.folderFor('unlabeled', unlabeled), label: null };
   });

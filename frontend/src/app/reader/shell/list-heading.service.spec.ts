@@ -555,6 +555,53 @@ describe('ListHeading for a Favorites or Kept label (#2581)', () => {
   });
 });
 
+describe('ListHeading for the labelled articles (#3215)', () => {
+  const work: LabelTally = {
+    id: 3,
+    name: 'Work',
+    favoriteCount: 3,
+    keptCount: 1,
+    articleCount: 6,
+    color: '#ff0000',
+    icon: 'rocket',
+  };
+
+  function labeledHeading(selection: SelectionOf<'labeled'>): ListHeading {
+    TestBed.overrideProvider(LabelsStore, {
+      useValue: {
+        loaded: signal(true),
+        labels: signal([work]),
+        unlabeled: signal({ favoriteCount: 5, keptCount: 2 }),
+        labeledCount: signal(11),
+      },
+    });
+    return headingWith(selection, {});
+  }
+
+  it('is titled Labels and counts every labelled article', () => {
+    const heading = labeledHeading({ kind: 'labeled' });
+
+    expect(heading.title()).toBe('Labels');
+    expect(heading.titleCount()).toEqual({ value: 11, counts: 'items' });
+    expect(heading.titleLabel()).toBeNull();
+  });
+
+  it('takes the name, glyph and article count of the label it is narrowed to', () => {
+    const heading = labeledHeading({ kind: 'labeled', label: 3 });
+
+    expect(heading.title()).toBe('Work');
+    expect(heading.titleCount()).toEqual({ value: 6, counts: 'items' });
+    expect(heading.titleLabel()).toEqual({ icon: 'rocket', color: '#ff0000' });
+  });
+
+  it('heads the whole list for a label that no longer exists', () => {
+    const heading = labeledHeading({ kind: 'labeled', label: 99 });
+
+    expect(heading.title()).toBe('Labels');
+    expect(heading.titleCount()).toEqual({ value: 11, counts: 'items' });
+  });
+});
+
 describe('ListHeading for the Trending list (#2017)', () => {
   const storyOfThree = (id: number) =>
     aStory({

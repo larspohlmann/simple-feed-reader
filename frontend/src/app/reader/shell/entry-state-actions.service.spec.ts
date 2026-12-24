@@ -1160,6 +1160,40 @@ describe('EntryStateActions labelling a row (#2581)', () => {
     expect(isLeaving(9)).toBe(false);
   });
 
+  it('stays among the labelled articles while it keeps another label (#3215)', () => {
+    selection.set({ kind: 'labeled' });
+
+    actions.detachLabel(anEntry({ id: 9, labels: [home, work] }), work);
+
+    expect(isLeaving(9)).toBe(false);
+  });
+
+  it('leaves the labelled articles with its last label (#3215)', () => {
+    selection.set({ kind: 'labeled' });
+
+    actions.detachLabel(anEntry({ id: 9, labels: [work] }), work);
+
+    expect(isLeaving(9)).toBe(true);
+  });
+
+  it("leaves one label's articles with that label, whatever else it carries (#3215)", () => {
+    selection.set({ kind: 'labeled', label: 3 });
+
+    actions.detachLabel(anEntry({ id: 9, labels: [home, work] }), work);
+
+    expect(isLeaving(9)).toBe(true);
+  });
+
+  it('comes back to the labelled articles when taking off its last label fails (#3215)', () => {
+    selection.set({ kind: 'labeled' });
+    actions.detachLabel(anEntry({ id: 9, labels: [work] }), work);
+    expect(isLeaving(9)).toBe(true);
+
+    failTheSave();
+
+    expect(isLeaving(9)).toBe(false);
+  });
+
   it('comes back and says why when the change fails', () => {
     selection.set({ kind: 'favorites', label: 3 });
     actions.detachLabel(anEntry({ id: 9, isFavorite: true, labels: [work] }), work);

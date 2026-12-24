@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../core/api';
+import { TokenStore } from '../../core/auth/token.store';
 import { LabelsStore } from './labels.store';
 import { LabelTally } from './labels.models';
 import { EntryRowCache } from '../state/entry-row-cache';
@@ -36,10 +37,16 @@ describe('LabelsStore (#2581)', () => {
     store = TestBed.inject(LabelsStore);
     ctrl = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => ctrl.verify());
+  afterEach(() => {
+    ctrl.verify();
+    localStorage.clear();
+  });
 
-  const answerTallies = (labels: LabelTally[], unlabeled = { favoriteCount: 0, keptCount: 0 }) =>
-    ctrl.expectOne(LABELS_URL).flush({ labels, unlabeled });
+  const answerTallies = (
+    labels: LabelTally[],
+    unlabeled = { favoriteCount: 0, keptCount: 0 },
+    labeledCount = 0,
+  ) => ctrl.expectOne(LABELS_URL).flush({ labels, unlabeled, labeledCount });
 
   it('holds the tallies the reload answers', () => {
     store.reload();
@@ -47,6 +54,17 @@ describe('LabelsStore (#2581)', () => {
 
     expect(store.labels()).toEqual([work]);
     expect(store.unlabeled()).toEqual({ favoriteCount: 4, keptCount: 5 });
+  });
+
+  it('holds how many articles carry a label, until another account signs in (#3215)', () => {
+    store.reload();
+    answerTallies([work], undefined, 7);
+    expect(store.labeledCount()).toBe(7);
+
+    TestBed.inject(TokenStore).set('another-account');
+    TestBed.tick();
+
+    expect(store.labeledCount()).toBe(0);
   });
 
   it('reports loaded only once the first tallies have been adopted', () => {

@@ -343,7 +343,7 @@ describe('ReaderShellComponent', () => {
     answerFollowedStories(TestBed.inject(PreferencesService).trendingEnabled() ? 1 : 0);
     ctrl
       .expectOne('https://api.test/api/labels')
-      .flush({ labels: [], unlabeled: { favoriteCount: 0, keptCount: 0 } });
+      .flush({ labels: [], unlabeled: { favoriteCount: 0, keptCount: 0 }, labeledCount: 0 });
     ctrl
       .expectOne('https://api.test/api/for-you/excluded-networks')
       .flush({ excludedNetworks: [] });
@@ -2469,6 +2469,7 @@ describe('ReaderShellComponent', () => {
             tags: [],
             labels: [],
             unlabeled: { favoriteCount: 0, keptCount: 0 },
+            labeledCount: 0,
           }),
         );
       ctrl.verify();
@@ -3154,6 +3155,7 @@ describe('ReaderShellComponent', () => {
             states: [],
             labels: [],
             unlabeled: { favoriteCount: 0, keptCount: 0 },
+            labeledCount: 0,
           }),
         );
     });
@@ -4328,6 +4330,7 @@ describe('ReaderShellComponent', () => {
             stories: [],
             labels: [],
             unlabeled: { favoriteCount: 0, keptCount: 0 },
+            labeledCount: 0,
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -4384,6 +4387,7 @@ describe('ReaderShellComponent', () => {
             stories: [],
             labels: [],
             unlabeled: { favoriteCount: 0, keptCount: 0 },
+            labeledCount: 0,
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -4512,6 +4516,7 @@ describe('ReaderShellComponent', () => {
             stories: [],
             labels: [],
             unlabeled: { favoriteCount: 0, keptCount: 0 },
+            labeledCount: 0,
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],

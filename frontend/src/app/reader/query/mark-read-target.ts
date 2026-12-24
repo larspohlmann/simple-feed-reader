@@ -48,6 +48,7 @@ const MARK_READ_TARGET: BySelectionKind<MarkReadTarget | null> = {
   'saved-search': (selection) => ({ scope: 'saved-search', id: selection.id }),
   favorites: () => null,
   kept: () => null,
+  labeled: () => null,
   shared: () => null,
   liked: () => null,
   viewed: () => null,

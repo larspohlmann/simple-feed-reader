@@ -38,6 +38,7 @@ const LABELS: LabelTalliesResponse = {
     },
   ],
   unlabeled: { favoriteCount: 52, keptCount: 33 },
+  labeledCount: 1,
 };
 
 const NEW_ENTRY_IDS = Array.from({ length: 120 }, (_, index) => index + 1);

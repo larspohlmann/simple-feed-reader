@@ -87,6 +87,12 @@ describe('ListHeaderComponent', () => {
       expect(heading?.querySelector('app-label-glyph')).toBeNull();
       expect(heading?.textContent).toContain('bookmark');
     });
+
+    it('leads the list of labelled articles with the label icon (#3215)', () => {
+      const icon = mount({ kind: 'labeled' }, 'Labels').querySelector('h2 app-icon');
+
+      expect(icon?.textContent?.trim()).toBe('label');
+    });
   });
 
   describe("a story's whole title in the collapsed phone bar (#2353)", () => {

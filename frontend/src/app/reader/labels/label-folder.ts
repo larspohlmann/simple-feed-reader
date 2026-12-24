@@ -1,9 +1,9 @@
 import { TranslocoService } from '@jsverse/transloco';
-import { SelectionOf } from '../query/query';
+import { Selection, SelectionOf } from '../query/query';
 import { LabelsStore } from './labels.store';
 import { COLLECTIONS, LabelCollection, LabelGlyph } from './labels.models';
 
-/** The label subfolder a Favorites or Kept list is narrowed to, as its heading names, counts and draws it. */
+/** The label subfolder a Favorites, Kept or Labels list is narrowed to, as its heading names, counts and draws it. */
 export interface LabelFolder {
   name: string;
   count: number;
@@ -12,6 +12,12 @@ export interface LabelFolder {
 
 const UNLABELED_GLYPH: LabelGlyph = { icon: 'label_off', color: null };
 
+export function isCollectionSelection(
+  selection: Selection,
+): selection is SelectionOf<LabelCollection> {
+  return Object.hasOwn(COLLECTIONS, selection.kind);
+}
+
 /** Null for the whole collection, before the tallies first load, and for a label that no longer exists. */
 export function findLabelFolder(
   selection: SelectionOf<LabelCollection>,
@@ -19,11 +25,10 @@ export function findLabelFolder(
   i18n: TranslocoService,
 ): LabelFolder | null {
   if (!labels.loaded()) return null;
-  const countIn = COLLECTIONS[selection.kind].countField;
-  if (selection.label === 'unlabeled') {
+  if (selection.kind !== 'labeled' && selection.label === 'unlabeled') {
     return {
       name: i18n.translate('reader.labels.unlabeled'),
-      count: labels.unlabeled()[countIn],
+      count: labels.unlabeled()[COLLECTIONS[selection.kind].countField],
       glyph: UNLABELED_GLYPH,
     };
   }
@@ -31,7 +36,7 @@ export function findLabelFolder(
   if (label === undefined) return null;
   return {
     name: label.name,
-    count: label[countIn],
+    count: label[COLLECTIONS[selection.kind].countField],
     glyph: { icon: label.icon, color: label.color },
   };
 }
