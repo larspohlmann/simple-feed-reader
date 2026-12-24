@@ -15,11 +15,12 @@ export type LabelGlyph = Pick<LabelPill, 'icon' | 'color'>;
 /** What an edit sets on a label; it replaces all three. */
 export type LabelChange = Omit<LabelPill, 'id'>;
 
-/** A label with how many of the reader's favorites, kept posts and articles in all carry it. */
+/** A label with how many of the reader's favorites, kept posts and articles in all carry it, and how many rules set it. */
 export interface LabelTally extends LabelPill {
   favoriteCount: number;
   keptCount: number;
   articleCount: number;
+  ruleCount: number;
 }
 
 /** The favorites and kept posts that carry no label. */

@@ -120,7 +120,13 @@ export class LabelsStore {
   }
 
   private listUncounted(pill: LabelPill): void {
-    const label: LabelTally = { ...pill, favoriteCount: 0, keptCount: 0, articleCount: 0 };
+    const label: LabelTally = {
+      ...pill,
+      favoriteCount: 0,
+      keptCount: 0,
+      articleCount: 0,
+      ruleCount: 0,
+    };
     this.storedLabels.update((labels) => [...labels, label]);
   }
 

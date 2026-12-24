@@ -14,6 +14,7 @@ const work: LabelTally = {
   favoriteCount: 2,
   keptCount: 1,
   articleCount: 3,
+  ruleCount: 0,
   color: null,
   icon: null,
 };
@@ -203,6 +204,7 @@ describe('LabelsStore (#2581)', () => {
         favoriteCount: 0,
         keptCount: 0,
         articleCount: 0,
+        ruleCount: 0,
       },
     ]);
   });

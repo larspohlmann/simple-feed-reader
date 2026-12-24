@@ -2487,6 +2487,8 @@
       "deleteConfirmUnused": "Supprimer « {{name}} » ? Il ne figure sur aucun article.",
       "deleteConfirmOne": "Supprimer « {{name}} » ? Il figure sur 1 article. Le nettoyage des anciens articles pourra alors supprimer cet article, sauf s'il est en favori, mis de côté ou partagé, ou s'il porte un autre libellé.",
       "deleteConfirmOther": "Supprimer « {{name}} » ? Il figure sur {{count}} articles. Le nettoyage des anciens articles pourra alors les supprimer, sauf s'ils sont en favori, mis de côté ou partagés, ou s'ils portent un autre libellé.",
+      "deleteRulesOne": "1 règle ajoute ce libellé et sera aussi supprimée.",
+      "deleteRulesOther": "{{count}} règles ajoutent ce libellé et seront aussi supprimées.",
       "toggleFavorites": "Afficher ou masquer les libellés de « Favoris »",
       "toggleKept": "Afficher ou masquer les libellés de « Mis de côté »",
       "toggleLabeled": "Afficher ou masquer les libellés",

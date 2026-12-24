@@ -195,15 +195,10 @@ export class SidebarCollectionComponent {
 
   protected confirmDelete(label: LabelTally): void {
     this.rows.closeMenu();
-    const count = label.articleCount;
-    const questionKey =
-      count === 0
-        ? 'reader.labels.deleteConfirmUnused'
-        : pluralKey('reader.labels.deleteConfirm', count);
     this.confirm
       .ask({
         title: this.transloco.translate('reader.labels.deleteTitle'),
-        message: this.transloco.translate(questionKey, { name: label.name, count }),
+        message: this.formatDeleteQuestion(label),
         confirmLabel: this.transloco.translate('reader.labels.delete'),
         danger: true,
       })
@@ -293,6 +288,18 @@ export class SidebarCollectionComponent {
       symbol: 'delete',
       danger: true,
     };
+  }
+
+  /** The rules that set a label are deleted with it, so the question names them. */
+  private formatDeleteQuestion({ name, articleCount, ruleCount }: LabelTally): string {
+    const questionKey =
+      articleCount === 0
+        ? 'reader.labels.deleteConfirmUnused'
+        : pluralKey('reader.labels.deleteConfirm', articleCount);
+    const question = this.transloco.translate(questionKey, { name, count: articleCount });
+    if (ruleCount === 0) return question;
+    const rulesKey = pluralKey('reader.labels.deleteRules', ruleCount);
+    return `${question} ${this.transloco.translate(rulesKey, { count: ruleCount })}`;
   }
 
   private delete(label: LabelTally): void {

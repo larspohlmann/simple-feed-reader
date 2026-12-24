@@ -29,6 +29,7 @@ const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelT
   favoriteCount: 1,
   keptCount: 1,
   articleCount: 2,
+  ruleCount: 0,
   ...over,
 });
 
@@ -527,6 +528,32 @@ describe('SidebarCollectionComponent (#2581)', () => {
         }),
       );
     });
+
+    it.each([
+      [
+        0,
+        1,
+        /^Delete “Home”\? It's on no article\. 1 rule sets this label and will be deleted too\.$/,
+      ],
+      [1, 1, /^Delete .* has another label\. 1 rule sets this label and will be deleted too\.$/],
+      [12, 3, /^Delete .* have another label\. 3 rules set this label and will be deleted too\.$/],
+      [12, 0, /have another label\.$/],
+    ])(
+      'on %i articles, says that %i rules setting the label go with it (#3219)',
+      (articleCount, ruleCount, message) => {
+        ask.mockReturnValue(of(false));
+        labels.set([tally(1, 'Home', { articleCount, ruleCount })]);
+        const fixture = mount('favorites');
+        toggle(fixture);
+        openMenu(fixture, 1);
+
+        menuItem(fixture, 'Delete').click();
+
+        expect(ask).toHaveBeenCalledWith(
+          expect.objectContaining({ message: expect.stringMatching(message) }),
+        );
+      },
+    );
 
     it.each([
       ['leaves the folder', '/?view=kept&label=1', '/?view=kept'],

@@ -2487,6 +2487,8 @@
       "deleteConfirmUnused": "Delete “{{name}}”? It's on no article.",
       "deleteConfirmOne": "Delete “{{name}}”? It's on 1 article. Old-entry cleanup may then delete the article, unless it is a favorite, kept or shared, or has another label.",
       "deleteConfirmOther": "Delete “{{name}}”? It's on {{count}} articles. Old-entry cleanup may then delete them, unless they are favorites, kept or shared, or have another label.",
+      "deleteRulesOne": "1 rule sets this label and will be deleted too.",
+      "deleteRulesOther": "{{count}} rules set this label and will be deleted too.",
       "toggleFavorites": "Show or hide the labels in Favorites",
       "toggleKept": "Show or hide the labels in Kept",
       "toggleLabeled": "Show or hide your labels",

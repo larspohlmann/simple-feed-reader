@@ -33,6 +33,7 @@ const LABELS: LabelTalliesResponse = {
       favoriteCount: 1,
       keptCount: 0,
       articleCount: 1,
+      ruleCount: 0,
       color: null,
       icon: null,
     },

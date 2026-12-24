@@ -799,6 +799,7 @@ const READ_LATER: LabelTally = {
   favoriteCount: 0,
   keptCount: 1,
   articleCount: 1,
+  ruleCount: 0,
   color: null,
   icon: 'menu_book',
 };

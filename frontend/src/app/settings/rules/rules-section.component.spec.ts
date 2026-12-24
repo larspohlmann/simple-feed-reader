@@ -39,6 +39,7 @@ const ENERGY: LabelTally = {
   favoriteCount: 0,
   keptCount: 0,
   articleCount: 23,
+  ruleCount: 0,
 };
 
 const only = (...subscriptionIds: number[]): RuleFeeds => ({

@@ -24,6 +24,7 @@ const tally = (id: number, name: string): LabelTally => ({
   favoriteCount: 0,
   keptCount: 0,
   articleCount: 0,
+  ruleCount: 0,
 });
 
 const HOME = tally(1, 'Home');

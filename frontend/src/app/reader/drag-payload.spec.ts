@@ -9,6 +9,7 @@ const label: LabelTally = {
   favoriteCount: 2,
   keptCount: 0,
   articleCount: 2,
+  ruleCount: 0,
   color: null,
   icon: null,
 };

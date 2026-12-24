@@ -2487,6 +2487,8 @@
       "deleteConfirmUnused": "„{{name}}“ löschen? Es ist keinem Artikel zugeordnet.",
       "deleteConfirmOne": "„{{name}}“ löschen? Es ist 1 Artikel zugeordnet. Das Aufräumen alter Einträge darf ihn dann löschen, es sei denn, er ist Favorit, gemerkt oder geteilt oder hat noch ein anderes Label.",
       "deleteConfirmOther": "„{{name}}“ löschen? Es ist {{count}} Artikeln zugeordnet. Das Aufräumen alter Einträge darf sie dann löschen, es sei denn, sie sind Favoriten, gemerkt oder geteilt oder haben noch ein anderes Label.",
+      "deleteRulesOne": "1 Regel setzt dieses Label und wird ebenfalls gelöscht.",
+      "deleteRulesOther": "{{count}} Regeln setzen dieses Label und werden ebenfalls gelöscht.",
       "toggleFavorites": "Labels in „Favoriten“ ein- oder ausklappen",
       "toggleKept": "Labels in „Gemerkt“ ein- oder ausklappen",
       "toggleLabeled": "Labels ein- oder ausklappen",

@@ -2487,6 +2487,8 @@
       "deleteConfirmUnused": "¿Eliminar “{{name}}”? No está en ningún artículo.",
       "deleteConfirmOne": "¿Eliminar “{{name}}”? Está en 1 artículo. Después, la limpieza de entradas antiguas podrá eliminar ese artículo, salvo que sea favorito, esté conservado o compartido, o tenga otro rótulo.",
       "deleteConfirmOther": "¿Eliminar “{{name}}”? Está en {{count}} artículos. Después, la limpieza de entradas antiguas podrá eliminarlos, salvo que sean favoritos, estén conservados o compartidos, o tengan otro rótulo.",
+      "deleteRulesOne": "1 regla pone este rótulo y también se eliminará.",
+      "deleteRulesOther": "{{count}} reglas ponen este rótulo y también se eliminarán.",
       "toggleFavorites": "Mostrar u ocultar los rótulos de Favoritos",
       "toggleKept": "Mostrar u ocultar los rótulos de Conservados",
       "toggleLabeled": "Mostrar u ocultar los rótulos",

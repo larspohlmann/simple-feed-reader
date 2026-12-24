@@ -345,7 +345,7 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
   `Social → Subscription → Rule`.
 - **A rule's action is its own module** (#3219). `Library/Rule` finds the posts a rule matches and owns
   `RuleActionHandlerInterface`; each action implements it in its own module and keeps its own data there, so
-  `Library/Rule` names none of them. `Library/Mute` is the first.
+  `Library/Rule` names none of them. `Library/Mute` is the first, `Library/Label` the second.
 - **Linking a self-thread's continuations is its own module** (#2658): `Social/Thread` (`ThreadParents`) would close
   `BlueskyPost → Social → Subscription → Completion → BlueskyPost` in `Social/Social`.
 
