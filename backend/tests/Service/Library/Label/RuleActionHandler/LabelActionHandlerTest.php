@@ -322,6 +322,39 @@ final class LabelActionHandlerTest extends DbTestCase
         yield 'action' => [new RuleConditionModel(RuleConditionKind::Words, 'tablet'), RuleAction::Mute];
     }
 
+    public function testAMatchInAFeedTheRuleDroppedMeanwhileIsNotStored(): void
+    {
+        $this->subscribe($this->alice, $this->feed);
+        $kept = $this->subscribe($this->alice, $this->persistFeed('https://example.com/other.xml'));
+        $rule = $this->persistLabelingRule($this->work, 'tablet');
+
+        $this->matchWhileTheRuleIsRestricted(
+            $this->persistEntry($this->feed, 'A tablet'),
+            $rule,
+            $kept,
+            'INTO entry_label (',
+        );
+
+        self::assertSame([], $this->findLabelRows($this->work));
+    }
+
+    public function testARuleOnChosenFeedsLabelsThePostsInThem(): void
+    {
+        $other = $this->persistFeed('https://example.com/other.xml');
+        $this->subscribe($this->alice, $other);
+        $rule = $this->persistLabelingRule($this->work, 'tablet');
+        $rule->restrictToSubscriptions([$this->subscribe($this->alice, $this->feed)]);
+        $this->entityManager->flush();
+        $chosen = $this->persistEntry($this->feed, 'A tablet');
+
+        self::assertSame(1, $this->handler->apply([
+            self::match($rule, $chosen),
+            self::match($rule, $this->persistEntry($other, 'Another tablet')),
+        ]));
+
+        self::assertSame([[$chosen->requireId(), $rule->requireId()]], $this->findLabelRows($this->work));
+    }
+
     public function testAPostWhoseMatchesFallIntoTwoStatementsKeepsTheFirstRule(): void
     {
         $first = $this->persistLabelingRule($this->work, 'tablet');

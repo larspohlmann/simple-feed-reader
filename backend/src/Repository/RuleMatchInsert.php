@@ -11,7 +11,8 @@ use Doctrine\DBAL\ParameterType;
 
 /**
  * Stores matches in a rule action's own table, each only while the stored rule still has the definition it matched
- * with. A pair already stored keeps its row, and of two rules in one call the lowest id wins.
+ * with and covers the entry's feed. A pair already stored keeps its row, and of two rules in one call the lowest id
+ * wins.
  */
 final readonly class RuleMatchInsert
 {
@@ -41,6 +42,21 @@ final readonly class RuleMatchInsert
     public static function into(string $table, string $select, string $condition = '1 = 1'): self
     {
         return new self($table, $select, $condition);
+    }
+
+    /**
+     * Whether `rule` covers the feed now: a rule on all feeds, or one that chose it.
+     *
+     * @param string $feedId an SQL expression, e.g. "entry.feed_id"
+     */
+    public static function buildFeedCondition(string $feedId): string
+    {
+        return \sprintf(
+            '(rule.all_feeds = 1 OR EXISTS (SELECT 1 FROM rule_subscription chosen'
+            . ' JOIN subscription ON subscription.id = chosen.subscription_id'
+            . ' WHERE chosen.rule_id = rule.id AND subscription.feed_id = %s))',
+            $feedId,
+        );
     }
 
     /**
@@ -87,12 +103,13 @@ final readonly class RuleMatchInsert
     {
         return \sprintf(
             'INSERT %s INTO %s SELECT %s FROM rule %s JOIN entry ON rule.id IN (?) AND entry.id IN (?)'
-            . ' WHERE (%s) AND %s ORDER BY entry.id, rule.id',
+            . ' WHERE (%s) AND %s AND %s ORDER BY entry.id, rule.id',
             DatabasePlatform::insertIgnoreClause($connection),
             $this->table,
             $this->select,
             DatabasePlatform::isMySql($connection) ? 'FORCE INDEX (PRIMARY)' : '',
             implode(' OR ', array_fill(0, $ruleCount, self::MATCH_CONDITION)),
+            self::buildFeedCondition('entry.feed_id'),
             $this->condition,
         );
     }

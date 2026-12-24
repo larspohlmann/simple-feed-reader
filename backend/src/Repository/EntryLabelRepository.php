@@ -258,9 +258,8 @@ final class EntryLabelRepository extends ServiceEntityRepository
             . ' FROM entry_label source'
             . ' JOIN label ON label.id = source.label_id AND label.user_id = :user'
             . ' JOIN entry target ON target.id = ' . $target->expression
-            . ' LEFT JOIN rule ON rule.id = source.rule_id AND (rule.all_feeds = 1 OR EXISTS ('
-            . 'SELECT 1 FROM rule_subscription chosen JOIN subscription ON subscription.id = chosen.subscription_id'
-            . ' WHERE chosen.rule_id = rule.id AND subscription.feed_id = target.feed_id))'
+            . ' LEFT JOIN rule ON rule.id = source.rule_id'
+            . ' AND ' . RuleMatchInsert::buildFeedCondition('target.feed_id')
             . ' WHERE source.entry_id IN (:sources) AND (source.rule_id IS NULL OR NOT EXISTS ('
             . 'SELECT 1 FROM entry_label_removal removal'
             . ' WHERE removal.label_id = source.label_id AND removal.entry_id = target.id))',

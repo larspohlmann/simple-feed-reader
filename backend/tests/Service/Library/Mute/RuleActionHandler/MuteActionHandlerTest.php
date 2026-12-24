@@ -129,6 +129,22 @@ final class MuteActionHandlerTest extends DbTestCase
         yield 'action' => [new RuleConditionModel(RuleConditionKind::Words, 'tablet'), RuleAction::Label];
     }
 
+    public function testAMatchInAFeedTheRuleDroppedMeanwhileIsNotStored(): void
+    {
+        $this->subscribe($this->alice, $this->feed);
+        $kept = $this->subscribe($this->alice, $this->otherFeed);
+        $rule = $this->persistRule($this->alice, RuleConditionKind::Words, 'tablet');
+
+        $this->matchWhileTheRuleIsRestricted(
+            $this->persistEntry($this->feed, 'A tablet'),
+            $rule,
+            $kept,
+            'INTO muted_entry',
+        );
+
+        self::assertSame([], $this->findMutedRows());
+    }
+
     public function testWithdrawTakesBackEverythingWithoutKeptFeeds(): void
     {
         $rule = $this->persistRule($this->alice, RuleConditionKind::Words, 'tablet');

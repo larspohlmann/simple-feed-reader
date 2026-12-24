@@ -12,7 +12,8 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 interface RuleActionHandlerInterface
 {
     /**
-     * The rule may have changed since it matched: a match counts only while the stored rule has the same definition.
+     * The rule may have changed since it matched: a match counts only while the stored rule has the same definition and
+     * covers the entry's feed.
      *
      * @param list<RuleMatchModel> $matches every matching rule; for an entry, each user's lowest rule id first
      *
