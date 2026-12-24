@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, Subject, map, tap } from 'rxjs';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { reloadAfter } from '../feeds/manage/reload-after';
 import { EntryRowCache } from '../state/entry-row-cache';
@@ -23,7 +23,10 @@ export class LabelsStore {
   private readonly storedLabeledCount = signal(0);
 
   private readonly hasLoaded = signal(false);
+  private readonly removed = new Subject<number>();
 
+  /** The id of a label just deleted on the server, while the rows on screen still carry it. */
+  readonly removed$ = this.removed.asObservable();
   readonly loaded = this.hasLoaded.asReadonly();
   readonly labels = this.storedLabels.asReadonly();
   readonly unlabeled = this.storedUnlabeled.asReadonly();
@@ -81,7 +84,14 @@ export class LabelsStore {
   }
 
   remove(id: number): Observable<void> {
-    return this.thenReload(this.api.remove(id).pipe(tap(() => this.rows.dropLabelLocally(id))));
+    return this.thenReload(
+      this.api.remove(id).pipe(
+        tap(() => {
+          this.removed.next(id);
+          this.rows.dropLabelLocally(id);
+        }),
+      ),
+    );
   }
 
   attach(entryId: number, labelId: number): Observable<void> {

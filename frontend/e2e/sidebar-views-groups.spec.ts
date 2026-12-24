@@ -142,11 +142,12 @@ async function openSidebar(page: Page, style: SidebarStyle, views: Views): Promi
   return sidebar;
 }
 
-/** Opens All items, Favorites, Saved searches and Followed stories through their chevrons. */
+/** Opens All items, Favorites, Labels, Saved searches and Followed stories through their chevrons. */
 async function expandEveryHead(sidebar: Locator): Promise<void> {
   for (const name of [
     'Toggle All items',
     'Show or hide the labels in Favorites',
+    'Show or hide your labels',
     'Toggle saved searches',
     'Show or hide followed stories',
   ]) {
@@ -163,6 +164,7 @@ async function expandEveryHead(sidebar: Locator): Promise<void> {
 const HOSTS = {
   'All items': 'app-sidebar-views[section="all-items"]',
   Favorites: 'app-sidebar-collection[collection="favorites"]',
+  Labels: 'app-sidebar-collection[collection="labeled"]',
   'Saved searches': 'app-sidebar-saved-searches',
   'Followed stories': 'app-sidebar-followed-stories',
 };
@@ -215,8 +217,8 @@ const centresOf = (elements: (SVGElement | HTMLElement)[]) =>
   });
 
 const VIEWPORTS = {
-  desktop: { viewport: { width: 1280, height: 1100 } },
-  phone: { viewport: { width: 390, height: 1100 }, isMobile: true, hasTouch: true },
+  desktop: { viewport: { width: 1280, height: 1200 } },
+  phone: { viewport: { width: 390, height: 1200 }, isMobile: true, hasTouch: true },
 };
 
 for (const [device, use] of Object.entries(VIEWPORTS)) {
@@ -354,7 +356,7 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
         expect(allItems?.current, 'All items is the current view').toBe(true);
       });
 
-      test('the groups are two cards with nothing between Kept and All items', async ({ page }) => {
+      test('the groups are two cards with nothing between their views', async ({ page }) => {
         const sidebar = await openSidebar(page, style, { everyView: true });
         await expandEveryHead(sidebar);
         const groups = sidebar.locator('.views-group');
@@ -383,7 +385,7 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
           .nth(1)
           .evaluate((group) => getComputedStyle(group).borderTopColor);
 
-        expect(first.heads).toHaveLength(2);
+        expect(first.heads, 'Favorites, Kept and Labels').toHaveLength(3);
         for (const head of first.heads) {
           expect(head.top).toBeGreaterThanOrEqual(first.box.top);
           expect(head.bottom).toBeLessThanOrEqual(first.box.bottom);

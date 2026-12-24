@@ -36,7 +36,8 @@ import { COLLECTIONS, LabelCollection, LabelFilter, LabelTally } from '../../lab
 import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
 import { LabelMove, placeLabel } from '../../labels/label-order';
 import { LabelsStore } from '../../labels/labels.store';
-import { Selection, SelectionOf } from '../../query/query';
+import { isCollectionSelection } from '../../labels/label-folder';
+import { Selection } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
@@ -56,17 +57,13 @@ interface LabelFolder extends CollectionFolder {
   label: LabelTally;
 }
 
-type CollectionSelection = SelectionOf<LabelCollection>;
-
 const MOVE_STEPS: Partial<Record<string, number>> = { moveUp: -1, moveDown: 1 };
 
-const isCollectionSelection = (selection: Selection): selection is CollectionSelection =>
-  selection.kind === 'favorites' || selection.kind === 'kept';
-
-/** The sidebar's Favorites or Kept block (#2581): the collection's head, with a subfolder per label it holds. */
+/** The sidebar's Favorites, Kept or Labels block (#2581, #3215): the collection's head, with a subfolder per label
+ *  it holds; Labels holds them all. */
 @Component({
   selector: 'app-sidebar-collection',
-  // Its own drop group: the sidebar's would connect Favorites to Kept and to the feed lists.
+  // Its own drop group: the sidebar's would connect the collections to each other and to the feed lists.
   hostDirectives: [CdkDropListGroup],
   imports: [
     CdkDrag,
@@ -108,19 +105,25 @@ export class SidebarCollectionComponent {
   protected readonly icon = computed(() => COLLECTIONS[this.collection()].icon);
   protected readonly toggleLabel = computed(() => COLLECTIONS[this.collection()].toggleKey);
 
-  protected readonly total = computed(() =>
-    this.collection() === 'favorites'
-      ? this.subscriptions.favoritesCount()
-      : this.subscriptions.keptCount(),
-  );
+  protected readonly total = computed(() => {
+    switch (this.collection()) {
+      case 'favorites':
+        return this.subscriptions.favoritesCount();
+      case 'kept':
+        return this.subscriptions.keptCount();
+      case 'labeled':
+        return this.labels.labeledCount();
+    }
+  });
 
   private readonly countIn = computed(() => COLLECTIONS[this.collection()].countField);
 
   protected readonly labelFolders = computed((): LabelFolder[] => {
     const countIn = this.countIn();
+    const listsEveryLabel = this.collection() === 'labeled';
     return this.labels
       .labels()
-      .filter((label) => label[countIn] > 0)
+      .filter((label) => listsEveryLabel || label[countIn] > 0)
       .map((label) => ({ ...this.folderFor(label.id, label[countIn]), filter: label.id, label }));
   });
 
@@ -173,7 +176,7 @@ export class SidebarCollectionComponent {
     return folder.label?.name ?? this.transloco.translate('reader.labels.unlabeled');
   }
 
-  protected exportTitle(folder: CollectionFolder | null): string {
+  protected titleWithList(folder: CollectionFolder | null): string {
     return folder === null ? this.listName() : `${this.listName()} – ${this.folderName(folder)}`;
   }
 
@@ -223,7 +226,7 @@ export class SidebarCollectionComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((choice) => {
         if (choice === 'export')
-          this.openExportDialog(folder?.filter ?? null, this.exportTitle(folder));
+          this.openExportDialog(folder?.filter ?? null, this.titleWithList(folder));
         if (label === null) return;
         if (choice === 'edit') this.openEditDialog(label);
         if (choice === 'delete') this.confirmDelete(label);

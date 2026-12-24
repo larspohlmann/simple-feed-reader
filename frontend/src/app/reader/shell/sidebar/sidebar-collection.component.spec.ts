@@ -35,6 +35,7 @@ const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelT
 describe('SidebarCollectionComponent (#2581)', () => {
   const labels = signal<LabelTally[]>([]);
   const unlabeled = signal<UnlabeledTally>({ favoriteCount: 1, keptCount: 1 });
+  const labeledCount = signal(0);
   const edit = jest.fn();
   const remove = jest.fn();
   const reorder = jest.fn();
@@ -56,7 +57,10 @@ describe('SidebarCollectionComponent (#2581)', () => {
       imports: [SidebarCollectionComponent, provideTranslocoTesting()],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
-        { provide: LabelsStore, useValue: { labels, unlabeled, edit, remove, reorder } },
+        {
+          provide: LabelsStore,
+          useValue: { labels, unlabeled, labeledCount, edit, remove, reorder },
+        },
         {
           provide: SubscriptionsStore,
           useValue: { favoritesCount: signal(7), keptCount: signal(0) },
@@ -108,6 +112,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     localStorage.clear();
     labels.set([]);
     unlabeled.set({ favoriteCount: 1, keptCount: 1 });
+    labeledCount.set(0);
     menuFor.set(null);
     coarse.set(false);
   });
@@ -712,6 +717,141 @@ describe('SidebarCollectionComponent (#2581)', () => {
       ]);
     });
   });
+
+  describe('Labels (#3215)', () => {
+    const unused = tally(2, 'Unused', { favoriteCount: 0, keptCount: 0, articleCount: 0 });
+    const openMenuKey = (fixture: ComponentFixture<unknown>, key: string): void => {
+      menuFor.set(key);
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => labels.set([tally(1, 'Work', { articleCount: 5 }), unused]));
+
+    it('heads the block with its icon, every labelled article counted once, and its link', () => {
+      labeledCount.set(4);
+      const link = root(mount('labeled')).querySelector('.section-link')!;
+
+      expect(link.querySelector('.label')?.textContent?.trim()).toBe('Labels');
+      expect(link.querySelector('app-icon')?.textContent?.trim()).toBe('label');
+      expect(link.querySelector('.section-count')?.textContent?.trim()).toBe('4');
+      expect(link.getAttribute('href')).toBe('/?view=labeled');
+    });
+
+    it('still shows the head, without a number or a chevron, when there is no label', () => {
+      labels.set([]);
+      const fixture = mount('labeled');
+
+      expect(root(fixture).querySelector('.section-link .label')?.textContent).toContain('Labels');
+      expect(root(fixture).querySelector('.section-count')).toBeNull();
+      expect(root(fixture).querySelector('.chevzone')).toBeNull();
+    });
+
+    it('lists every label, one without articles without a number, and no Unlabeled', () => {
+      const fixture = mount('labeled');
+      toggle(fixture);
+
+      expect(rowNames(fixture)).toEqual(['Work', 'Unused']);
+      const links = Array.from(root(fixture).querySelectorAll('.label-row .nav'));
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/?view=labeled&label=1',
+        '/?view=labeled&label=2',
+      ]);
+      expect(links.map((link) => link.querySelector('.count')?.textContent?.trim())).toEqual([
+        '5',
+        undefined,
+      ]);
+    });
+
+    it('marks the head on the whole list and the folder on its label', () => {
+      const whole = root(mount('labeled', { kind: 'labeled' }));
+      expect(whole.querySelector('.folder-head')?.classList).toContain('current');
+
+      const narrowed = root(mount('labeled', { kind: 'labeled', label: 2 }));
+      expect(narrowed.querySelector('.folder-head')?.classList).not.toContain('current');
+      expect(narrowed.querySelector('.label-row.active .name')?.textContent).toContain('Unused');
+    });
+
+    it('stays closed when another collection opens on the same label', () => {
+      toggle(mount('favorites'));
+
+      expect(root(mount('labeled')).querySelector('.label-row')).toBeNull();
+      expect(
+        root(mount('labeled', { kind: 'favorites', label: 1 })).querySelector('.label-row'),
+      ).toBeNull();
+    });
+
+    it('exports the whole list and one label', () => {
+      const fixture = mount('labeled');
+      toggle(fixture);
+
+      openMenuKey(fixture, 'collection-labeled');
+      menuItem(fixture, 'Export').click();
+      openMenuKey(fixture, 'label-labeled-1');
+      menuItem(fixture, 'Export').click();
+
+      expect(openExport.mock.calls.map(([target]) => target)).toEqual([
+        { collection: 'labeled', label: null, title: 'Labels' },
+        { collection: 'labeled', label: 1, title: 'Labels – Work' },
+      ]);
+    });
+
+    it('edits a label no article carries', () => {
+      const fixture = mount('labeled');
+      toggle(fixture);
+      openMenuKey(fixture, 'label-labeled-2');
+
+      menuItem(fixture, 'Edit label…').click();
+
+      expect(openDialog).toHaveBeenCalledWith(
+        EditLabelDialogComponent,
+        expect.objectContaining({ data: { label: unused } }),
+      );
+    });
+
+    it('opens the whole list when the label whose folder is open is deleted', async () => {
+      ask.mockReturnValue(of(true));
+      remove.mockReturnValue(of(undefined));
+      const fixture = mount('labeled', { kind: 'labeled', label: 1 });
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/?view=labeled&label=1');
+      openMenuKey(fixture, 'label-labeled-1');
+
+      menuItem(fixture, 'Delete').click();
+      await fixture.whenStable();
+
+      expect(remove).toHaveBeenCalledWith(1);
+      expect(router.url).toBe('/?view=labeled');
+    });
+
+    it('stores a drop among all labels', () => {
+      labels.set([...labels(), tally(3, 'Home')]);
+      const fixture = mount('labeled');
+      toggle(fixture);
+      const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+
+      list.dropped.emit({ previousIndex: 2, currentIndex: 1 } as CdkDragDrop<unknown>);
+
+      expect(reorder).toHaveBeenCalledWith([1, 3, 2]);
+    });
+  });
+
+  it('names the list in each ⋯, as the same label stands in several blocks', () => {
+    labels.set([tally(1, 'Work')]);
+    const named = (['favorites', 'kept', 'labeled'] as const).map((collection) => {
+      const fixture = mount(collection);
+      toggle(fixture);
+      return Array.from(root(fixture).querySelectorAll('.dots')).map((dots) =>
+        dots.getAttribute('aria-label'),
+      );
+    });
+
+    expect(named).toEqual([
+      ['Manage Favorites', 'Manage Favorites – Work', 'Manage Favorites – Unlabeled'],
+      ['Manage Kept', 'Manage Kept – Work', 'Manage Kept – Unlabeled'],
+      ['Manage Labels', 'Manage Labels – Work'],
+    ]);
+  });
+
   describe('row limit (#2663)', () => {
     const eight = Array.from({ length: 8 }, (_, index) => tally(index + 1, `L${index + 1}`));
     const showMore = (fixture: ComponentFixture<unknown>): HTMLButtonElement | null =>

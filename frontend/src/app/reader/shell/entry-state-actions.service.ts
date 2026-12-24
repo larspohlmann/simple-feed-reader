@@ -16,7 +16,6 @@ import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
-import { Selection } from '../query/query';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
 import { entryParam } from '../query/slug';
 import { entryChangeParams } from '../query/link-param';
@@ -30,10 +29,10 @@ import { SOCIAL_NETWORK_NAMES } from '../../core/social-network';
 import { RemovedPost, RemovedPosts } from '../removed-posts.service';
 import { VoteValue } from '../vote-pill/vote';
 import { injectListOnScreen } from './list-cover';
+import { leaveWithDeletedLabel, moveWithLabels } from './collection-membership';
 import { ListContext } from '../state/list-context';
 import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
-import { isCollectionSelection } from '../labels/label-folder';
 import { LabelChange, withLabelChange } from '../state/in-flight-label-changes';
 import { Problem, parseProblem } from '../../core/problem';
 import { ReaderApi } from '../reader-api';
@@ -44,6 +43,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly list = injectListOnScreen();
+  private readonly routeList = inject(ListContext);
   private readonly rows = inject(EntryRowCache);
   private readonly socialActs = inject(EntrySocialActs);
   private readonly api = inject(ReaderApi);
@@ -90,6 +90,9 @@ export class EntryStateActions implements EntryActionHandler {
     inject(RemovedPosts)
       .removed$.pipe(takeUntilDestroyed())
       .subscribe((removed) => this.dropRemovedPost(removed));
+    this.labels.removed$
+      .pipe(takeUntilDestroyed())
+      .subscribe((labelId) => leaveWithDeletedLabel(this.routeList, labelId));
   }
 
   favorite(entry: EntryDto): void {
@@ -318,21 +321,4 @@ export class EntryStateActions implements EntryActionHandler {
       error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
     });
   }
-}
-
-/** Takes the row out of `list`, or brings it back, when its new labels change whether it belongs there. */
-function moveWithLabels(list: ListContext, before: EntryDto, after: EntryDto): void {
-  const belonged = belongsInCollection(list.selection(), before);
-  const belongs = belongsInCollection(list.selection(), after);
-  if (belonged && !belongs) list.markLeaving(after.id);
-  if (!belonged && belongs) list.stayInList(after.id);
-}
-
-/** Whether a Favorites, Kept or Labels list holds the entry, by its mark and its labels; true for any other list. */
-function belongsInCollection(selection: Selection, entry: EntryDto): boolean {
-  if (!isCollectionSelection(selection)) return true;
-  if (isMark(selection.kind) && !MARKS[selection.kind](entry)) return false;
-  if (selection.label === undefined) return selection.kind !== 'labeled' || entry.labels.length > 0;
-  if (selection.label === 'unlabeled') return entry.labels.length === 0;
-  return entry.labels.some((label) => label.id === selection.label);
 }

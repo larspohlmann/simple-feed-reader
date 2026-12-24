@@ -15,9 +15,11 @@ screenshots; the [gallery](screenshots.md) has more.
 - Three article widths in Settings → Appearance: standard, wide, and full width,
   which fills the reader pane while keeping a margin of page on both sides.
 - Read/unread tracking with "mark all read", favorites, and a separate
-  "keep" list. Sort either list with your own labels, shown as pills on each
-  row and in the article header and as folders under the list in the sidebar.
-- Export Favorites, Kept or a single label as a bookmarks file (`bookmarks.html`,
+  "keep" list. Put your own labels on any article: they show as pills on each
+  row and in the article header, and a labelled article is never cleaned up.
+  Labels in the sidebar lists everything you labelled, with a folder per label;
+  Favorites and Kept have a folder for each label in use there.
+- Export Favorites, Kept, Labels or a single label as a bookmarks file (`bookmarks.html`,
   for browsers and tools such as Raindrop, Linkding, Wallabag or Pinboard) or as
   Google Reader JSON with the article text and labels, for feed readers such as
   FreshRSS.

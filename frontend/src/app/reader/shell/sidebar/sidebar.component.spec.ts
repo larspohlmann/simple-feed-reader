@@ -448,7 +448,7 @@ describe('SidebarComponent', () => {
       return element;
     };
 
-    it('orders the first group All items, Favorites, Kept and the second Saved searches, For you, Your stream, Trending, Followed stories', () => {
+    it('orders the first group All items, Favorites, Kept, Labels and the second Saved searches, For you, Your stream, Trending, Followed stories', () => {
       const fixture = mount({
         yourStream: { available: true, unreadCount: 0, entryCount: 9 },
         savedSearches: [
@@ -474,7 +474,7 @@ describe('SidebarComponent', () => {
       fixture.detectChanges();
       const [first, second] = groups(fixture.nativeElement as HTMLElement);
 
-      expect(rowLabels(first)).toEqual(['All items', 'Favorites', 'Kept']);
+      expect(rowLabels(first)).toEqual(['All items', 'Favorites', 'Kept', 'Labels']);
       expect(rowLabels(second)).toEqual([
         'Saved searches',
         'For you',
@@ -2959,13 +2959,17 @@ describe('organise mode', () => {
     expect(TestBed.inject(Router).url).toBe('/'); // expand must not select the tag
   });
 
-  it('draws Favorites and Kept in their own card before Tags while organising (#2585)', () => {
+  it('draws Favorites, Kept and Labels in their own card before Tags while organising (#2585)', () => {
     const fixture = mount({ coarse: true, organising: true, tagTree: tree });
     const element = fixture.nativeElement as HTMLElement;
     const card = element.querySelector('app-sidebar-collection')!.closest('.card')!;
 
-    expect(card.querySelectorAll('app-sidebar-collection')).toHaveLength(2);
-    expect(card.querySelectorAll('.collection-head .dots')).toHaveLength(2);
+    expect(
+      [...card.querySelectorAll('.collection-head .label')].map((label) =>
+        label.textContent?.trim(),
+      ),
+    ).toEqual(['Favorites', 'Kept', 'Labels']);
+    expect(card.querySelectorAll('.collection-head .dots')).toHaveLength(3);
     expect(card.nextElementSibling?.querySelector('.tags-head')).not.toBeNull();
   });
 
@@ -3483,6 +3487,7 @@ describe('sidebar offline (#2830)', () => {
     expect(inert(element.querySelector('app-sidebar-collection[collection="favorites"]'))).toBe(
       true,
     );
+    expect(inert(element.querySelector('app-sidebar-collection[collection="labeled"]'))).toBe(true);
     expect(inert(element.querySelector('app-sidebar-views'))).toBe(true);
     expect(inert(element.querySelector('app-sidebar-saved-searches'))).toBe(true);
     expect(inert(element.querySelector('.tags-head'))).toBe(true);
@@ -3492,6 +3497,13 @@ describe('sidebar offline (#2830)', () => {
     expect(inert(element.querySelector('.search-card [aria-label="Add feed"]'))).toBe(true);
     expect(inert(element.querySelector('.search-card [aria-label="Open a web page"]'))).toBe(true);
     expect(inert(element.querySelector('.search-card .collapse'))).toBe(false);
+  });
+
+  it('makes the Labels block inert while organising too (#3215)', () => {
+    const element = mount({ offline: true, organising: true }).nativeElement as HTMLElement;
+
+    expect(inert(element.querySelector('app-sidebar-collection[collection="labeled"]'))).toBe(true);
+    expect(inert(element.querySelector('app-sidebar-collection[collection="kept"]'))).toBe(false);
   });
 
   it("keeps Kept's label folders usable", () => {
@@ -3509,6 +3521,7 @@ describe('sidebar offline (#2830)', () => {
           },
         ]),
         unlabeled: signal({ favoriteCount: 0, keptCount: 0 }),
+        labeledCount: signal(2),
         order: signal(new Map<number, number>()),
       },
     });

@@ -83,7 +83,10 @@ function createActions(collaborators: Collaborators): EntryStateActions {
       { provide: EntryRowCache, useValue: collaborators.rows ?? {} },
       { provide: EntrySocialActs, useValue: collaborators.socialActs ?? {} },
       { provide: ReaderApi, useValue: collaborators.api ?? {} },
-      { provide: LabelsStore, useValue: collaborators.labels ?? { reload: jest.fn() } },
+      {
+        provide: LabelsStore,
+        useValue: { reload: jest.fn(), removed$: EMPTY, ...collaborators.labels },
+      },
       provideRouter([]),
       ...provideRouteListForTest(collaborators.entries, selectionOf(collaborators.routeState)),
       { provide: SubscriptionsStore, useValue: collaborators.subscriptions },
@@ -151,7 +154,7 @@ describe('EntryStateActions liking (#1600)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: {} },
+        { provide: LabelsStore, useValue: { removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -267,7 +270,7 @@ describe('EntryStateActions opening', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: {} },
+        { provide: LabelsStore, useValue: { removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -743,7 +746,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: {} },
+        { provide: LabelsStore, useValue: { removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -810,7 +813,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: {} },
+        { provide: LabelsStore, useValue: { removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -880,7 +883,7 @@ describe('EntryStateActions voting (#2218)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: {} },
+        { provide: LabelsStore, useValue: { removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -1276,7 +1279,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         { provide: SocialPostApi, useValue: {} },
         {
           provide: LabelsStore,
-          useValue: { reload: jest.fn(), attach: send, detach: send },
+          useValue: { reload: jest.fn(), attach: send, detach: send, removed$: EMPTY },
         },
         provideRouter([]),
         ...provideRouteListForTest({}, selection),
@@ -1384,6 +1387,71 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
     actions.attachLabel(row, work);
 
     expect(isLeaving(9)).toBe(true);
+  });
+});
+
+describe('EntryStateActions when a label is deleted (#3215)', () => {
+  const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
+  const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
+  const onlyWork = anEntry({ id: 1, isFavorite: true, labels: [work] });
+  const both = anEntry({ id: 2, isFavorite: true, labels: [work, home] });
+  const stateNotLoaded = anEntry({ id: 3, labels: [] });
+  const removed = new Subject<number>();
+  const selection = signal<Selection>({ kind: 'labeled' });
+  let navigate: jest.SpyInstance;
+
+  const leaving = () => [...TestBed.inject(ListContext).leavingIds()];
+
+  beforeEach(() => {
+    selection.set({ kind: 'labeled' });
+    createActions({
+      entries: { entries: signal([onlyWork, both, stateNotLoaded]) },
+      subscriptions: {},
+      routeState: { openEntryId: signal(1), openEntry: signal(null), selection },
+      labels: { removed$: removed },
+    });
+    navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  });
+
+  it('takes the rows it alone labelled off the labelled articles, their open article staying', () => {
+    removed.next(work.id);
+
+    expect(leaving()).toEqual([1]);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('takes nothing off for a label the rows do not depend on', () => {
+    removed.next(home.id);
+
+    expect(leaving()).toEqual([]);
+  });
+
+  it.each<Selection>([
+    { kind: 'favorites' },
+    { kind: 'all', unread: false },
+    { kind: 'labeled', label: 3 },
+  ])('leaves the rows of $kind $label alone', (other) => {
+    selection.set(other);
+
+    removed.next(work.id);
+
+    expect(leaving()).toEqual([]);
+  });
+
+  it("takes them off beneath a story's list too", () => {
+    const story = new TestListContext(
+      { entries: signal([onlyWork]) } as unknown as EntriesStore,
+      signal<Selection>({ kind: 'trending-story', id: 42, unread: false }),
+    );
+    TestBed.inject(ListCover).coverWith(
+      { context: story, heading: {} as ListHeading, open: signal(true) },
+      TestBed.inject(DestroyRef),
+    );
+
+    removed.next(work.id);
+
+    expect(leaving()).toEqual([1]);
+    expect(story.leavingIds().size).toBe(0);
   });
 });
 
@@ -1594,7 +1662,7 @@ describe('EntryStateActions retrying a failed favorite from the banner (#2587)',
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: { reload: jest.fn() } },
+        { provide: LabelsStore, useValue: { reload: jest.fn(), removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
