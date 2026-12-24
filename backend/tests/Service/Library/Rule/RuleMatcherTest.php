@@ -8,9 +8,11 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\MutedEntry;
 use App\Entity\User;
+use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
 use App\Repository\RuleCandidateRepository;
 use App\Service\Library\Rule\Model\MatchableEntryModel;
+use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
 use App\Service\Library\Rule\RuleMatcher;
 use App\Tests\DbTestCase;
@@ -45,11 +47,24 @@ final class RuleMatcherTest extends DbTestCase
 
         $muted = $this->matcher->matchArrived([$entry]);
 
-        self::assertSame([$entry->requireId()], $muted);
+        self::assertSame([$entry->requireId()], self::collectEntryIds($muted));
         self::assertSame(
             [[$alice->requireId(), $entry->requireId(), $rule->requireId()]],
             $this->findMutedRows(),
         );
+    }
+
+    public function testArrivalReturnsTheMatchWithItsRuleAndAction(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $rule = $this->persistRule($alice, RuleConditionKind::Words, '(g+)');
+        $entry = $this->persistEntry($feed, '(g+) Neues');
+
+        $matches = $this->matcher->matchArrived([$entry]);
+
+        self::assertEquals([new RuleMatchModel(RuleModel::fromRule($rule, null), $entry->requireId())], $matches);
+        self::assertSame(RuleAction::Mute, $matches[0]->rule->action);
     }
 
     public function testArrivalPassesOverAFeedNobodyMutesAndMatchesTheNextEntry(): void
@@ -62,7 +77,10 @@ final class RuleMatcherTest extends DbTestCase
         $passedOver = $this->persistEntry($quiet, '(g+) unmuted');
         $entry = $this->persistEntry($feed, '(g+) Neues');
 
-        self::assertSame([$entry->requireId()], $this->matcher->matchArrived([$passedOver, $entry]));
+        self::assertSame(
+            [$entry->requireId()],
+            self::collectEntryIds($this->matcher->matchArrived([$passedOver, $entry])),
+        );
     }
 
     public function testArrivalTakesTheLowestIdMatchingRuleAsTheReason(): void
@@ -189,7 +207,7 @@ final class RuleMatcherTest extends DbTestCase
         $entry = $this->persistEntry($feed, 'Hello');
         $this->persistCategories($entry, 'News', 'Sponsored');
 
-        self::assertSame([$entry->requireId()], $this->matcher->matchArrived([$entry]));
+        self::assertSame([$entry->requireId()], self::collectEntryIds($this->matcher->matchArrived([$entry])));
         self::assertSame(
             [[$alice->requireId(), $entry->requireId(), $rule->requireId()]],
             $this->findMutedRows(),
@@ -232,7 +250,10 @@ final class RuleMatcherTest extends DbTestCase
         $this->persistCategories($plain, 'News');
         $this->persistCategories($bobs, 'Sponsored');
 
-        self::assertSame([$tagged->requireId()], $this->matcher->matchArrived([$plain, $tagged, $bobs]));
+        self::assertSame(
+            [$tagged->requireId()],
+            self::collectEntryIds($this->matcher->matchArrived([$plain, $tagged, $bobs])),
+        );
         self::assertSame(
             [[$alice->requireId(), $tagged->requireId(), $aliceRule->requireId()]],
             $this->findMutedRows(),
@@ -281,7 +302,10 @@ final class RuleMatcherTest extends DbTestCase
         $elsewhere = $this->persistEntry($other, '(g+) Neues');
         $muted = $this->persistEntry($chosen, '(g+) Neues');
 
-        self::assertSame([$muted->requireId()], $this->matcher->matchArrived([$elsewhere, $muted]));
+        self::assertSame(
+            [$muted->requireId()],
+            self::collectEntryIds($this->matcher->matchArrived([$elsewhere, $muted])),
+        );
     }
 
     public function testArrivalNamesTheLowestIdRuleThatAppliesToTheFeed(): void
@@ -344,6 +368,16 @@ final class RuleMatcherTest extends DbTestCase
             [[$alice->requireId(), $muted->requireId(), $rule->requireId()]],
             $this->findMutedRows(),
         );
+    }
+
+    /**
+     * @param list<RuleMatchModel> $matches
+     *
+     * @return list<int>
+     */
+    private static function collectEntryIds(array $matches): array
+    {
+        return array_map(static fn (RuleMatchModel $match): int => $match->entryId, $matches);
     }
 
     private function subscribedUser(string $email, Feed $feed): User

@@ -12,7 +12,7 @@ final readonly class RuleBackfillReportModel implements VerdictReportInterface
     public function __construct(
         public int $rulesSwept,
         public int $candidatesScanned,
-        public int $entriesMuted,
+        public int $resultsStored,
         public bool $caughtUp,
     ) {
     }
@@ -30,7 +30,7 @@ final readonly class RuleBackfillReportModel implements VerdictReportInterface
         return [
             'termsSwept' => $this->rulesSwept,
             'candidatesScanned' => $this->candidatesScanned,
-            'entriesMuted' => $this->entriesMuted,
+            'entriesMuted' => $this->resultsStored,
             'caughtUp' => $this->caughtUp,
         ];
     }

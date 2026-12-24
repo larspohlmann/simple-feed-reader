@@ -10,8 +10,8 @@ use App\Entity\EntryLabel;
 use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Enum\RuleConditionKind;
-use App\Service\Library\Rule\Model\MutedEntryRowModel;
 use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleMatchModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -32,11 +32,11 @@ final class MutedEntryRepository extends ServiceEntityRepository
     /**
      * Stores each (user, entry) pair once: a pair already stored keeps its first rule.
      *
-     * @param list<MutedEntryRowModel> $rows
+     * @param list<RuleMatchModel> $matches
      *
      * @return int the rows written
      */
-    public function insertMissing(array $rows, \DateTimeImmutable $mutedAt): int
+    public function insertMissing(array $matches, \DateTimeImmutable $mutedAt): int
     {
         $connection = $this->getEntityManager()->getConnection();
         $insert = BulkInsert::into(
@@ -49,8 +49,13 @@ final class MutedEntryRepository extends ServiceEntityRepository
         $stamp = $mutedAt->format('Y-m-d H:i:s');
 
         return $insert->rows($connection, array_map(
-            static fn (MutedEntryRowModel $row): array => [$row->userId, $row->entryId, $row->ruleId, $stamp],
-            $rows,
+            static fn (RuleMatchModel $match): array => [
+                $match->rule->userId,
+                $match->entryId,
+                $match->rule->id,
+                $stamp,
+            ],
+            $matches,
         ));
     }
 
@@ -93,37 +98,25 @@ final class MutedEntryRepository extends ServiceEntityRepository
      */
     public function deleteForRuleOutsideFeeds(int $ruleId, array $feedIds): array
     {
-        // NOT EXISTS, since an empty list expands to NULL and "feed NOT IN (NULL)" would keep every row.
-        /** @var list<int|string> $rows */
-        $rows = $this->getEntityManager()->createQuery(sprintf(
-            'SELECT IDENTITY(mutedEntry.entry) AS entryId FROM %s mutedEntry'
-            . ' WHERE IDENTITY(mutedEntry.rule) = :rule AND NOT EXISTS'
-            . ' (SELECT 1 FROM %s entry WHERE entry = mutedEntry.entry AND entry.feed IN (:feedIds)) ORDER BY entryId',
-            MutedEntry::class,
-            Entry::class,
-        ))
+        $query = $this->createQueryBuilder('mutedEntry')
+            ->select('IDENTITY(mutedEntry.entry) AS entryId')
+            ->where('IDENTITY(mutedEntry.rule) = :rule')
             ->setParameter('rule', $ruleId)
-            ->setParameter('feedIds', $feedIds)
-            ->getSingleColumnResult();
+            ->orderBy('entryId');
+        if ([] !== $feedIds) {
+            $query
+                ->andWhere(sprintf(
+                    'NOT EXISTS (SELECT 1 FROM %s entry WHERE entry = mutedEntry.entry AND entry.feed IN (:feedIds))',
+                    Entry::class,
+                ))
+                ->setParameter('feedIds', $feedIds);
+        }
+        /** @var list<int|string> $rows */
+        $rows = $query->getQuery()->getSingleColumnResult();
         $entryIds = array_map(intval(...), $rows);
         $this->deleteForRuleAndEntries($ruleId, $entryIds);
 
         return $entryIds;
-    }
-
-    /** @return list<int> */
-    public function findEntryIdsForRule(int $ruleId): array
-    {
-        /** @var list<array{entryId: int|string}> $rows */
-        $rows = $this->createQueryBuilder('mutedEntry')
-            ->select('IDENTITY(mutedEntry.entry) AS entryId')
-            ->where('IDENTITY(mutedEntry.rule) = :rule')
-            ->setParameter('rule', $ruleId)
-            ->orderBy('entryId')
-            ->getQuery()
-            ->getScalarResult();
-
-        return array_map(static fn (array $row): int => (int) $row['entryId'], $rows);
     }
 
     /**

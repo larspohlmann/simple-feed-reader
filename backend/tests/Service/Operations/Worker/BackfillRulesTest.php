@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Worker;
 
-use App\Entity\MutedEntry;
 use App\Entity\Rule;
-use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
 use App\Service\Library\Rule\RuleBackfill;
@@ -27,13 +25,11 @@ final class BackfillRulesTest extends DbTestCase
         $logger = new RecordingLogger();
         $rules = $this->entityManager->getRepository(Rule::class);
         self::assertInstanceOf(RuleRepository::class, $rules);
-        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
-        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
         $backfill = new RuleBackfill(
             $rules,
-            $mutedEntries,
             new RuleCandidateRepository($this->entityManager),
             ArrivedEntriesWiring::buildMatcher($this->entityManager, $clock),
+            ArrivedEntriesWiring::buildRuleActions($this->entityManager, $clock),
             new RuleLock(new LockFactory(new InMemoryStore())),
             $this->entityManager,
             $clock,

@@ -7,7 +7,6 @@ namespace App\Service\Library\Rule;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
 use App\Repository\SubscriptionRepository;
@@ -21,6 +20,7 @@ use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class RuleEditor
@@ -31,11 +31,11 @@ final readonly class RuleEditor
 
     public function __construct(
         private RuleRepository $rules,
-        private MutedEntryRepository $mutedEntries,
         private RuleCandidateRepository $candidates,
         private SubscriptionRepository $subscriptions,
         private RuleFactory $ruleFactory,
         private RuleMatcher $matcher,
+        private RuleActions $actions,
         private RuleLock $ruleLock,
         private EntityManagerInterface $entityManager,
     ) {
@@ -94,14 +94,26 @@ final readonly class RuleEditor
         }
     }
 
-    /** Its rows go with it; the entries they held are matched again against the user's other rules. */
+    /** What the rule did is undone, and the entries that brings back are matched again against the user's other rules. */
     public function remove(Rule $rule): void
     {
-        $entryIds = $this->mutedEntries->findEntryIdsForRule($rule->requireId());
         $userId = $rule->getUser()->requireId();
-        $this->entityManager->remove($rule);
-        $this->entityManager->flush();
+        $entryIds = $this->entityManager->wrapInTransaction(fn (): array => $this->withdrawAndDelete($rule));
         $this->matchAgain($userId, $entryIds);
+    }
+
+    /**
+     * Locks the rule first: storing an arriving post's result locks it too, and the other order would deadlock.
+     *
+     * @return list<int> the entries it brought back
+     */
+    private function withdrawAndDelete(Rule $rule): array
+    {
+        $this->entityManager->lock($rule, LockMode::PESSIMISTIC_WRITE);
+        $broughtBackIds = $this->actions->withdraw($rule, []);
+        $this->entityManager->remove($rule);
+
+        return $broughtBackIds;
     }
 
     /**
@@ -138,10 +150,7 @@ final readonly class RuleEditor
         self::applyFeeds($rule, $feeds, $subscriptions);
         $this->entityManager->flush();
 
-        return $feeds->allFeeds ? [] : $this->mutedEntries->deleteForRuleOutsideFeeds(
-            $rule->requireId(),
-            self::collectFeedIds($subscriptions),
-        );
+        return $feeds->allFeeds ? [] : $this->actions->withdraw($rule, self::collectFeedIds($subscriptions));
     }
 
     /**
@@ -154,7 +163,7 @@ final readonly class RuleEditor
         $this->entityManager->flush();
     }
 
-    /** @param list<int> $entryIds entries that lost the rule that muted them */
+    /** @param list<int> $entryIds entries a rule's result was taken from */
     private function matchAgain(int $userId, array $entryIds): void
     {
         if ([] === $entryIds) {

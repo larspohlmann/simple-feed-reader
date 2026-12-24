@@ -12,8 +12,9 @@ use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\RuleConditionKind;
 use App\Repository\MutedEntryRepository;
-use App\Service\Library\Rule\Model\MutedEntryRowModel;
 use App\Service\Library\Rule\Model\RuleConditionModel;
+use App\Service\Library\Rule\Model\RuleMatchModel;
+use App\Service\Library\Rule\Model\RuleModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\MutesEntries;
@@ -53,8 +54,8 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $second = $this->persistRule($this->user, RuleConditionKind::Words, 'second');
         $at = new \DateTimeImmutable(self::AT);
 
-        $written = $this->mutedEntries()->insertMissing([$this->row($entry, $first)], $at);
-        $writtenAgain = $this->mutedEntries()->insertMissing([$this->row($entry, $second)], $at);
+        $written = $this->mutedEntries()->insertMissing([self::row($entry, $first)], $at);
+        $writtenAgain = $this->mutedEntries()->insertMissing([self::row($entry, $second)], $at);
 
         self::assertSame(1, $written);
         self::assertSame(0, $writtenAgain);
@@ -127,7 +128,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->mutedEntries()->deleteForEntries([]);
 
         self::assertSame(1, $this->countRows());
-        self::assertSame([$kept->requireId()], $this->mutedEntries()->findEntryIdsForRule($rule->requireId()));
+        self::assertSame([$kept->requireId()], $this->findEntryIdsForRule($rule));
     }
 
     public function testDeleteForUserInFeedsKeepsOtherReadersAndOtherFeeds(): void
@@ -158,8 +159,8 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $this->mutedEntries()->deleteForUserInFeeds($this->user->requireId(), []);
         self::assertSame([], $recorder->queries());
 
-        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForRule($rule->requireId()));
-        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForRule($otherRule->requireId()));
+        self::assertSame([$outside->requireId()], $this->findEntryIdsForRule($rule));
+        self::assertSame([$inFeed->requireId()], $this->findEntryIdsForRule($otherRule));
     }
 
     public function testDeleteForRuleOutsideFeedsKeepsTheFeedsAndTheOtherRules(): void
@@ -182,12 +183,12 @@ final class MutedEntryRepositoryTest extends DbTestCase
         );
 
         self::assertSame([$outside->requireId()], $broughtBack);
-        self::assertSame([$inFeed->requireId()], $this->mutedEntries()->findEntryIdsForRule($rule->requireId()));
+        self::assertSame([$inFeed->requireId()], $this->findEntryIdsForRule($rule));
         self::assertSame(
             [$outsideOfOtherRule->requireId()],
-            $this->mutedEntries()->findEntryIdsForRule($otherRule->requireId()),
+            $this->findEntryIdsForRule($otherRule),
         );
-        self::assertSame([$outside->requireId()], $this->mutedEntries()->findEntryIdsForRule($othersRule->requireId()));
+        self::assertSame([$outside->requireId()], $this->findEntryIdsForRule($othersRule));
     }
 
     public function testDeleteForRuleOutsideFeedsLeavesARowThatArrivesAfterItsRead(): void
@@ -199,13 +200,13 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         self::assertInstanceOf(QueryRecorder::class, $recorder);
         $recorder->interruptBefore('DELETE FROM muted_entry', function () use ($arriving, $rule): void {
-            $this->mutedEntries()->insertMissing([$this->row($arriving, $rule)], new \DateTimeImmutable(self::AT));
+            $this->mutedEntries()->insertMissing([self::row($arriving, $rule)], new \DateTimeImmutable(self::AT));
         });
 
         $broughtBack = $this->mutedEntries()->deleteForRuleOutsideFeeds($rule->requireId(), []);
 
         self::assertSame([$read->requireId()], $broughtBack);
-        self::assertSame([$arriving->requireId()], $this->mutedEntries()->findEntryIdsForRule($rule->requireId()));
+        self::assertSame([$arriving->requireId()], $this->findEntryIdsForRule($rule));
     }
 
     public function testDeleteForRuleOutsideNoFeedAtAllDeletesEveryRowOfTheRule(): void
@@ -217,21 +218,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
         $broughtBack = $this->mutedEntries()->deleteForRuleOutsideFeeds($rule->requireId(), []);
 
         self::assertSame([$entry->requireId()], $broughtBack);
-        self::assertSame([], $this->mutedEntries()->findEntryIdsForRule($rule->requireId()));
-    }
-
-    public function testFindEntryIdsForRuleListsItsEntriesAscending(): void
-    {
-        $rule = $this->persistRule($this->user, RuleConditionKind::Words, 'x');
-        $older = $this->entryNamed('older');
-        $newer = $this->entryNamed('newer');
-        $this->muteEntry($this->user, $newer, $rule);
-        $this->muteEntry($this->user, $older, $rule);
-
-        self::assertSame(
-            [$older->requireId(), $newer->requireId()],
-            $this->mutedEntries()->findEntryIdsForRule($rule->requireId()),
-        );
+        self::assertSame([], $this->findEntryIdsForRule($rule));
     }
 
     public function testFindReasonsForUserIgnoresAnotherUsersRows(): void
@@ -330,9 +317,18 @@ final class MutedEntryRepositoryTest extends DbTestCase
         self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
     }
 
-    private function row(Entry $entry, Rule $rule): MutedEntryRowModel
+    private static function row(Entry $entry, Rule $rule): RuleMatchModel
     {
-        return new MutedEntryRowModel($this->user->requireId(), $entry->requireId(), $rule->requireId());
+        return new RuleMatchModel(RuleModel::fromRule($rule, null), $entry->requireId());
+    }
+
+    /** @return list<int> */
+    private function findEntryIdsForRule(Rule $rule): array
+    {
+        return array_map(
+            static fn (MutedEntry $row): int => $row->getEntry()->requireId(),
+            $this->mutedEntries()->findBy(['rule' => $rule], ['entry' => 'ASC']),
+        );
     }
 
     private function entryNamed(string $guid): Entry

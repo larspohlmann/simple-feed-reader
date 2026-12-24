@@ -18,7 +18,7 @@ final readonly class MutedTermBackfillJson implements SweepReportJsonInterface
         return [
             'termsSwept' => $report->rulesSwept,
             'candidatesScanned' => $report->candidatesScanned,
-            'entriesMuted' => $report->entriesMuted,
+            'entriesMuted' => $report->resultsStored,
             'caughtUp' => $report->caughtUp,
         ];
     }

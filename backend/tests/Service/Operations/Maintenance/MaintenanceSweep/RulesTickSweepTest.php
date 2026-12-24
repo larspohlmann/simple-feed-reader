@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 
-use App\Entity\MutedEntry;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Enum\RuleConditionKind;
-use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
 use App\Service\Library\Rule\Model\RuleBackfillReportModel;
@@ -46,7 +44,7 @@ final class RulesTickSweepTest extends DbTestCase
         $report = $this->sweep($this->clock)->run($this->clock->now()->modify('+1 minute'));
 
         self::assertTrue($report->caughtUp);
-        self::assertSame(1, $report->entriesMuted);
+        self::assertSame(1, $report->resultsStored);
     }
 
     public function testAPastDeadlineStillRunsOneSlice(): void
@@ -101,15 +99,13 @@ final class RulesTickSweepTest extends DbTestCase
     {
         $rules = $this->entityManager->getRepository(Rule::class);
         self::assertInstanceOf(RuleRepository::class, $rules);
-        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
-        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
 
         return new RulesTickSweep(
             new RuleBackfill(
                 $rules,
-                $mutedEntries,
                 new RuleCandidateRepository($this->entityManager),
                 ArrivedEntriesWiring::buildMatcher($this->entityManager, $this->clock),
+                ArrivedEntriesWiring::buildRuleActions($this->entityManager, $this->clock),
                 new RuleLock(new LockFactory(new InMemoryStore())),
                 $this->entityManager,
                 $clock,

@@ -12,7 +12,6 @@ use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\RuleConditionKind;
-use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
@@ -50,13 +49,11 @@ final class RuleBackfillTest extends DbTestCase
         $this->matcher = ArrivedEntriesWiring::buildMatcher($this->entityManager, $this->clock);
         $rules = $this->entityManager->getRepository(Rule::class);
         self::assertInstanceOf(RuleRepository::class, $rules);
-        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
-        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
         $this->backfill = new RuleBackfill(
             $rules,
-            $mutedEntries,
             new RuleCandidateRepository($this->entityManager),
             $this->matcher,
+            ArrivedEntriesWiring::buildRuleActions($this->entityManager, $this->clock),
             new RuleLock($this->locks()),
             $this->entityManager,
             $this->clock,
@@ -79,7 +76,7 @@ final class RuleBackfillTest extends DbTestCase
         self::assertTrue($report->caughtUp);
         self::assertSame(1, $report->rulesSwept);
         self::assertSame(1, $report->candidatesScanned);
-        self::assertSame(1, $report->entriesMuted);
+        self::assertSame(1, $report->resultsStored);
     }
 
     public function testABackfillMutesOlderEntriesByCategory(): void
@@ -202,7 +199,7 @@ final class RuleBackfillTest extends DbTestCase
         $this->backfill->sweep($this->deadlineIn(60));
 
         self::assertSame([], $this->findMutedEntryIds());
-        self::assertSame([$entry->requireId()], $this->matcher->matchArrived([$entry]));
+        self::assertSame([$entry->requireId()], array_column($this->matcher->matchArrived([$entry]), 'entryId'));
     }
 
     public function testBackfillMutesAnAccountOnANetworkFeedOnly(): void

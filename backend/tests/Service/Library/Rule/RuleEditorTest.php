@@ -72,11 +72,11 @@ final class RuleEditorTest extends DbTestCase
         $this->mutedEntries = $mutedEntries;
         $this->editor = new RuleEditor(
             $rules,
-            $mutedEntries,
             new RuleCandidateRepository($this->entityManager),
             $subscriptions,
             new RuleFactory(new NaiveUtcClock($clock)),
             $this->matcher,
+            ArrivedEntriesWiring::buildRuleActions($this->entityManager, $clock),
             new RuleLock($this->locks()),
             $this->entityManager,
         );
@@ -261,6 +261,72 @@ final class RuleEditorTest extends DbTestCase
 
         self::assertSame([], $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]));
         self::assertNull($this->entityManager->getRepository(Rule::class)->find($ruleId));
+    }
+
+    public function testRemovingARuleLeavesThePostHiddenUnderTheOtherMatchingRule(): void
+    {
+        $removed = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
+        $matchedByBoth = $this->persistEntry($this->feed, '(g+) tablet');
+        $matchedByTheRemoved = $this->persistEntry($this->feed, '(g+) phone');
+        $this->matcher->matchArrived([$matchedByBoth, $matchedByTheRemoved]);
+
+        $this->editor->remove($removed);
+
+        self::assertSame(
+            [$matchedByBoth->requireId() => 'tablet'],
+            $this->findReasons($matchedByBoth, $matchedByTheRemoved),
+        );
+    }
+
+    public function testAPostHiddenWhileItsRuleIsRemovedLeavesNoRowBehind(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $hidden = $this->persistEntry($this->feed, '(g+) tablet');
+        $arriving = $this->persistEntry($this->feed, '(g+) phone');
+        $this->matcher->matchArrived([$hidden]);
+        $this->queryRecorder()->interruptBefore('DELETE FROM rule ', function () use ($arriving): void {
+            self::assertCount(1, $this->matcher->matchArrived([$arriving]));
+        });
+
+        $this->editor->remove($rule);
+
+        self::assertSame(0, $this->entityManager->getRepository(MutedEntry::class)->count([]));
+    }
+
+    public function testRemovingLocksTheRuleBeforeItTouchesWhatTheRuleDid(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, '(g+) tablet')]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->remove($rule);
+
+        $statements = $recorder->queries();
+        $locked = array_find_key(
+            $statements,
+            static fn (string $sql): bool => str_starts_with($sql, 'SELECT 1 FROM rule '),
+        );
+        $withdrawn = array_find_key($statements, static fn (string $sql): bool => str_contains($sql, 'muted_entry'));
+        self::assertNotNull($locked);
+        self::assertNotNull($withdrawn);
+        self::assertLessThan($withdrawn, $locked);
+    }
+
+    public function testAFailedRemovalKeepsTheRuleAndWhatItHid(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+        $this->queryRecorder()->failQueriesMatching('DELETE FROM rule ');
+
+        try {
+            $this->editor->remove($rule);
+            self::fail('The removal did not fail.');
+        } catch (SimulatedFailure) {
+        }
+
+        self::assertSame(['(g+)'], array_values($this->findReasons($entry)));
     }
 
     public function testAddStoresTheChosenFeeds(): void
@@ -457,6 +523,20 @@ final class RuleEditorTest extends DbTestCase
         $stored = $this->reload($rule);
         self::assertChosenFeeds($stored, $this->feed);
         self::assertTrue($stored->isBackfilling());
+    }
+
+    public function testARuleWithNoFeedLeftMatchesNothingAfterAnEdit(): void
+    {
+        $rule = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->editor->changeFeeds($rule, $this->only($this->subscription));
+        $stillFollowed = $this->persistEntry($this->otherFeed, '(g+) elsewhere');
+        $this->entityManager->remove($this->subscription);
+        $this->entityManager->flush();
+
+        self::assertSame([], $this->matcher->matchArrived([$stillFollowed]));
+
+        self::assertSame([], $this->findReasons($stillFollowed));
+        self::assertChosenFeeds($this->reload($rule));
     }
 
     public function testAnUnchangedChoiceDoesNothing(): void

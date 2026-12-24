@@ -6,33 +6,30 @@ namespace App\Service\Library\Rule;
 
 use App\Entity\Entry;
 use App\Repository\EntryCategoryRepository;
-use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
-use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Rule\Factory\EntryTextFactory;
 use App\Service\Library\Rule\Model\EntryTextModel;
 use App\Service\Library\Rule\Model\MatchableEntryModel;
-use App\Service\Library\Rule\Model\MutedEntryRowModel;
+use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\Model\RuleModel;
 
-/** Writes the muted_entry rows of flushed entries; a row names the user's lowest-id rule that matches. */
+/** Matches flushed entries; of a user's rules with one action, the lowest-id one that matches counts for an entry. */
 final readonly class RuleMatcher
 {
     public function __construct(
         private RuleCandidateRepository $candidates,
         private RuleRepository $rules,
-        private MutedEntryRepository $mutedEntries,
         private EntryCategoryRepository $entryCategories,
         private EntryTextFactory $textFactory,
-        private NaiveUtcClock $clock,
+        private RuleActions $actions,
     ) {
     }
 
     /**
      * @param list<Entry> $entries
      *
-     * @return list<int> the ids of the entries muted for any subscriber of their feed
+     * @return list<RuleMatchModel> for every subscriber of their feeds
      */
     public function matchArrived(array $entries): array
     {
@@ -48,27 +45,27 @@ final readonly class RuleMatcher
             self::collectEntryIds($entries),
             array_merge(...$rulesByUser),
         );
-        $rows = [];
+        $matches = [];
         foreach ($entries as $entry) {
             $rules = array_merge(...array_map(
                 static fn (int $userId): array => $rulesByUser[$userId] ?? [],
                 $subscriberIds[$entry->getFeed()->requireId()] ?? [],
             ));
-            array_push($rows, ...$this->findRows(
+            array_push($matches, ...$this->findMatches(
                 $rules,
                 MatchableEntryModel::fromEntry($entry),
                 $labels[$entry->requireId()] ?? [],
             ));
         }
-        $this->insert($rows);
+        $this->actions->apply($matches);
 
-        return array_values(array_unique(array_map(static fn (MutedEntryRowModel $row): int => $row->entryId, $rows)));
+        return $matches;
     }
 
     /** @param list<Entry> $entries entries whose text changed */
     public function rematch(array $entries): void
     {
-        $this->mutedEntries->deleteForEntries(self::collectEntryIds($entries));
+        $this->actions->forgetEntries(self::collectEntryIds($entries));
         $this->matchArrived($entries);
     }
 
@@ -76,7 +73,7 @@ final readonly class RuleMatcher
      * @param list<RuleModel> $rules one user's, lowest id first
      * @param list<MatchableEntryModel> $entries
      *
-     * @return int the rows written
+     * @return int the results stored
      */
     public function matchRules(array $rules, array $entries): int
     {
@@ -87,12 +84,12 @@ final readonly class RuleMatcher
             array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
             $rules,
         );
-        $rows = [];
+        $matches = [];
         foreach ($entries as $entry) {
-            array_push($rows, ...$this->findRows($rules, $entry, $labels[$entry->entryId] ?? []));
+            array_push($matches, ...$this->findMatches($rules, $entry, $labels[$entry->entryId] ?? []));
         }
 
-        return $this->insert($rows);
+        return $this->actions->apply($matches);
     }
 
     /**
@@ -123,19 +120,13 @@ final readonly class RuleMatcher
             : [];
     }
 
-    /** @param list<MutedEntryRowModel> $rows */
-    private function insert(array $rows): int
-    {
-        return $this->mutedEntries->insertMissing($rows, $this->clock->now());
-    }
-
     /**
      * @param list<RuleModel> $rules each user's lowest id first
      * @param list<string> $categoryLabels
      *
-     * @return list<MutedEntryRowModel> one per user with a matching rule, naming the first of them
+     * @return list<RuleMatchModel> one per user and action with a matching rule, naming the first of them
      */
-    private function findRows(array $rules, MatchableEntryModel $entry, array $categoryLabels): array
+    private function findMatches(array $rules, MatchableEntryModel $entry, array $categoryLabels): array
     {
         $rules = array_values(array_filter(
             $rules,
@@ -151,18 +142,19 @@ final readonly class RuleMatcher
     /**
      * @param list<RuleModel> $rules
      *
-     * @return list<MutedEntryRowModel>
+     * @return list<RuleMatchModel>
      */
     private static function collectFirstMatches(array $rules, EntryTextModel $text): array
     {
-        $rows = [];
+        $matches = [];
         foreach ($rules as $rule) {
-            if (!isset($rows[$rule->userId]) && $rule->isMatchedBy($text)) {
-                $rows[$rule->userId] = new MutedEntryRowModel($rule->userId, $text->entryId, $rule->id);
+            $outcomeKey = $rule->buildOutcomeKey();
+            if (!isset($matches[$outcomeKey]) && $rule->isMatchedBy($text)) {
+                $matches[$outcomeKey] = new RuleMatchModel($rule, $text->entryId);
             }
         }
 
-        return array_values($rows);
+        return array_values($matches);
     }
 
     /**

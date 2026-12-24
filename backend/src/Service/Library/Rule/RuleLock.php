@@ -8,7 +8,7 @@ use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
 
 /**
- * A backfill slice and a change of the rule's feeds take turns. No row lock: an arriving post's muted_entry insert
+ * A backfill slice and a change of the rule's feeds take turns. No row lock: storing an arriving post's result
  * needs the rule's row, so the two would deadlock. A change announces itself first: a waiting lock only polls, so a
  * sweep that takes the rule again right after each slice would keep it waiting.
  */

@@ -109,7 +109,7 @@ final class RuleText
 
     private static function buildBody(string $needle, string $closing): string
     {
-        // A vague term stored before wildcards existed keeps matching literally rather than muting everything.
+        // A vague term stored before wildcards existed keeps matching literally rather than matching everything.
         return self::isTooVague($needle)
             ? preg_quote($needle, '/') . $closing
             : self::buildWildcardBody($needle, $closing);

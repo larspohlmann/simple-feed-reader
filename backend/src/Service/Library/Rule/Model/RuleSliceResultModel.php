@@ -9,7 +9,7 @@ final readonly class RuleSliceResultModel
     public function __construct(
         public int $slices,
         public int $candidatesScanned,
-        public int $entriesMuted,
+        public int $resultsStored,
     ) {
     }
 
@@ -24,7 +24,7 @@ final readonly class RuleSliceResultModel
         return new self(
             $this->slices + $other->slices,
             $this->candidatesScanned + $other->candidatesScanned,
-            $this->entriesMuted + $other->entriesMuted,
+            $this->resultsStored + $other->resultsStored,
         );
     }
 }

@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Library\Rule;
+
+use App\Entity\Rule;
+use App\Service\Library\Rule\Model\RuleMatchModel;
+use App\Service\Library\Rule\RuleActionHandler\RuleActionHandlerInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
+use Symfony\Contracts\Service\ServiceCollectionInterface;
+
+final readonly class RuleActions
+{
+    /** @param ServiceCollectionInterface<RuleActionHandlerInterface> $handlers keyed by RuleAction value */
+    public function __construct(
+        #[AutowireLocator('app.rule_action_handler')]
+        private ServiceCollectionInterface $handlers,
+    ) {
+    }
+
+    /**
+     * @param list<RuleMatchModel> $matches
+     *
+     * @return int the results stored
+     */
+    public function apply(array $matches): int
+    {
+        $matchesByAction = [];
+        foreach ($matches as $match) {
+            $matchesByAction[$match->rule->action->value][] = $match;
+        }
+        $stored = 0;
+        foreach ($matchesByAction as $action => $matchesOfAction) {
+            $stored += $this->handlers->get($action)->apply($matchesOfAction);
+        }
+
+        return $stored;
+    }
+
+    /**
+     * @param list<int> $keptFeedIds with none, everything the rule did goes
+     *
+     * @return list<int> the entries the rule's action took its result from
+     */
+    public function withdraw(Rule $rule, array $keptFeedIds): array
+    {
+        return $this->handlers->get($rule->getAction()->value)->withdraw($rule->requireId(), $keptFeedIds);
+    }
+
+    /** @param list<int> $entryIds */
+    public function forgetEntries(array $entryIds): void
+    {
+        foreach ($this->handlers as $handler) {
+            $handler->forgetEntries($entryIds);
+        }
+    }
+
+    /** @param list<int> $feedIds */
+    public function forgetFeeds(int $userId, array $feedIds): void
+    {
+        foreach ($this->handlers as $handler) {
+            $handler->forgetFeeds($userId, $feedIds);
+        }
+    }
+}

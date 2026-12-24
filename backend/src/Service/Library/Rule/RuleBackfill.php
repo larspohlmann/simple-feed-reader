@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Library\Rule;
 
 use App\Entity\Rule;
-use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
 use App\Repository\RuleRepository;
 use App\Service\Library\Rule\Model\RuleBackfillReportModel;
@@ -29,9 +28,9 @@ final readonly class RuleBackfill
 
     public function __construct(
         private RuleRepository $rules,
-        private MutedEntryRepository $mutedEntries,
         private RuleCandidateRepository $candidates,
         private RuleMatcher $matcher,
+        private RuleActions $actions,
         private RuleLock $ruleLock,
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
@@ -63,7 +62,7 @@ final readonly class RuleBackfill
         return new RuleBackfillReportModel(
             $rulesSwept,
             $total->candidatesScanned,
-            $total->entriesMuted,
+            $total->resultsStored,
             !$this->rules->hasBackfilling(),
         );
     }
@@ -84,11 +83,11 @@ final readonly class RuleBackfill
     /**
      * Matches every rule of the user against the entries of the given feeds, which the user has just subscribed to,
      * walking each feed's own entries in batches. It reads no entity, so the caller's unit of work stays as it was.
-     * Rows left from an earlier subscription go first: a rule may no longer cover these feeds.
+     * Results left from an earlier subscription go first: a rule may no longer cover these feeds.
      *
      * @param list<int> $feedIds
      *
-     * @return int the rows written
+     * @return int the results stored
      */
     public function matchFeedsForUser(int $userId, array $feedIds): int
     {
@@ -96,7 +95,7 @@ final readonly class RuleBackfill
         if ([] === $rules) {
             return 0;
         }
-        $this->mutedEntries->deleteForUserInFeeds($userId, $feedIds);
+        $this->actions->forgetFeeds($userId, $feedIds);
 
         return array_sum(array_map(fn (int $feedId): int => $this->matchFeed($rules, $feedId), $feedIds));
     }
@@ -111,18 +110,18 @@ final readonly class RuleBackfill
         if ([] === $covering) {
             return 0;
         }
-        $muted = 0;
+        $stored = 0;
         $afterEntryId = 0;
         do {
             $entries = $this->candidates->findFeedEntriesAfter($feedId, $afterEntryId, self::BATCH_SIZE);
             if ([] === $entries) {
                 break;
             }
-            $muted += $this->matcher->matchRules($covering, $entries);
+            $stored += $this->matcher->matchRules($covering, $entries);
             $afterEntryId = $entries[array_key_last($entries)]->entryId;
         } while (self::BATCH_SIZE === \count($entries));
 
-        return $muted;
+        return $stored;
     }
 
     /** Matches the lowest candidates of the next id range; fewer than a batch means none is left in it. */
@@ -133,12 +132,12 @@ final readonly class RuleBackfill
             RuleSliceModel::forRule($model, $rule->getMatchedUpToEntryId(), $upTo),
             self::BATCH_SIZE,
         );
-        $muted = $this->matcher->matchRules([$model], $entries);
+        $stored = $this->matcher->matchRules([$model], $entries);
         $rule->advanceMatchedUpTo(
             \count($entries) < self::BATCH_SIZE ? $upTo : $entries[array_key_last($entries)]->entryId,
         );
 
-        return new RuleSliceResultModel(1, \count($entries), $muted);
+        return new RuleSliceResultModel(1, \count($entries), $stored);
     }
 
     private static function resolveRangeEnd(Rule $rule, RuleModel $model): int
