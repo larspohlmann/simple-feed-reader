@@ -32,20 +32,28 @@ final readonly class DatabasePlatform
         array $conflictColumns,
         array $updateColumns,
     ): string {
-        if (self::isMySql($connection)) {
-            return 'ON DUPLICATE KEY UPDATE ' . self::buildAssignments($updateColumns, 'VALUES(%s)');
-        }
-
-        return 'ON CONFLICT (' . implode(', ', $conflictColumns) . ') DO UPDATE SET '
-            . self::buildAssignments($updateColumns, 'excluded.%s');
+        return self::buildConflictClause($connection, $conflictColumns) . ' ' . implode(', ', array_map(
+            static fn (string $column): string => $column . ' = ' . self::buildIncomingValue($connection, $column),
+            $updateColumns,
+        ));
     }
 
-    /** @param non-empty-list<string> $columns */
-    private static function buildAssignments(array $columns, string $incomingFormat): string
+    /**
+     * The start of an upsert clause, for assignments of the caller's own. MySQL runs those from left to right, each
+     * seeing the ones before it; SQLite runs them all on the stored row.
+     *
+     * @param non-empty-list<string> $conflictColumns the columns of the unique key
+     */
+    public static function buildConflictClause(Connection $connection, array $conflictColumns): string
     {
-        return implode(', ', array_map(
-            static fn (string $column): string => $column . ' = ' . sprintf($incomingFormat, $column),
-            $columns,
-        ));
+        return self::isMySql($connection)
+            ? 'ON DUPLICATE KEY UPDATE'
+            : 'ON CONFLICT (' . implode(', ', $conflictColumns) . ') DO UPDATE SET';
+    }
+
+    /** What the refused row holds in the column, inside an upsert clause. */
+    public static function buildIncomingValue(Connection $connection, string $column): string
+    {
+        return sprintf(self::isMySql($connection) ? 'VALUES(%s)' : 'excluded.%s', $column);
     }
 }

@@ -135,6 +135,7 @@ final class EntryLabelingTest extends DbTestCase
 
     public function testAttachingByHandTurnsARuleLabelIntoAHandLabel(): void
     {
+        $this->stopClockAt('2026-12-25T08:00:00Z');
         [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-take-over@example.com');
         $this->attachLabelByRule($label, $entry, $this->persistLabelingRule($label));
         $this->markTakenOff($label, $entry);
@@ -142,7 +143,7 @@ final class EntryLabelingTest extends DbTestCase
         $this->labeling()->attach($label, $this->findRow($user, $entry));
 
         self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($label));
-        self::assertSame('2026-12-24 10:00:00', $this->readLabeledAt($label, $entry));
+        self::assertSame('2026-12-25 08:00:00', $this->readLabeledAt($label, $entry));
         self::assertSame([], $this->findTakenOffEntryIds($label));
     }
 
@@ -156,6 +157,18 @@ final class EntryLabelingTest extends DbTestCase
         ]]);
 
         self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($label));
+        self::assertSame('2026-12-01 09:00:00', $this->readLabeledAt($label, $entry));
+    }
+
+    public function testAttachingByNameLeavesAHandLabelItsDate(): void
+    {
+        [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-name-again@example.com');
+        $this->attachLabel($label, $entry);
+
+        $this->labeling()->attachByName($user, [$entry->requireId() => [
+            new NamedLabelModel('Later', new \DateTimeImmutable('2026-12-01T09:00:00Z')),
+        ]]);
+
         self::assertSame('2026-12-24 10:00:00', $this->readLabeledAt($label, $entry));
     }
 

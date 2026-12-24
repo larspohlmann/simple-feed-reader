@@ -64,6 +64,7 @@ use App\Tests\Support\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Events;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
@@ -930,6 +931,37 @@ final class AccountRestorerTest extends DbTestCase
     {
         yield 'the restore brings the posts back' => [false];
         yield 'the posts are still there' => [true];
+    }
+
+    #[TestWith([1], 'sent once')]
+    #[TestWith([2], 'sent twice')]
+    public function testAHandLabelComesBackWithItsDateWhenARuleReachesThePostFirst(int $timesSent): void
+    {
+        $user = $this->userFactory->create('rule-first@example.com');
+        $this->seedLabelledPosts($user);
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $title = 'Review with the same label by hand';
+
+        $this->restoreFrom($user, $foundation, []);
+        $this->sweepRules();
+
+        self::assertContains([$title, 'Work', '2026-11-29 10:00:00', 'review'], $this->findEntryLabelRows($user));
+
+        for ($sent = 0; $sent < $timesSent; ++$sent) {
+            foreach ($entryParts as $entryPart) {
+                $this->entryPartRestorer()->load($this->reload($user), $entryPart);
+            }
+        }
+
+        self::assertSame([
+            ['Golem elsewhere', 'Unlisted', '2026-11-29 10:00:00', 'golem'],
+            ['Review by rule', 'Work', '2026-11-29 10:00:00', 'review'],
+            ['Review taken off', 'Work', '2026-11-29 10:00:00', 'review'],
+            ['Review with both', 'Private', '2026-12-02 08:00:00', null],
+            ['Review with both', 'Work', '2026-11-29 10:00:00', 'review'],
+            [$title, 'Work', '2026-12-01 08:00:00', null],
+        ], $this->findEntryLabelRows($user));
     }
 
     public function testARestoreReplacesTheRulesOfTheAccount(): void

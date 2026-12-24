@@ -38,8 +38,8 @@ use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * The foundation's load (settings, tags, labels, saved searches, feeds, subscriptions), built per restore for its
- * maps from names and URLs. It assumes a freshly reset account; entries and states belong to EntryPartRestorer.
+ * The foundation's load (settings, tags, labels, saved searches, feeds, subscriptions, rules), built per restore for
+ * its maps from names and URLs. It assumes a freshly reset account; entries and states belong to EntryPartRestorer.
  */
 final class RestoreLoadPass
 {
@@ -143,8 +143,8 @@ final class RestoreLoadPass
     }
 
     /**
-     * Restored entries are matched as they settle, those already on the shared feeds by the backfill. Its ceiling is
-     * read once the rules are stored: read before, an entry a refresh stores in between would be matched by neither.
+     * Restored entries are matched as they settle, those already on the shared feeds by the backfill. It starts again
+     * once the rules are stored: an entry a refresh stores in between would otherwise be matched by neither.
      */
     private function loadHeldRules(): void
     {
@@ -156,8 +156,13 @@ final class RestoreLoadPass
         foreach ($rules as $rule) {
             $this->entityManager->persist($rule);
         }
-        $this->flush();
+        $this->storeWithBackfill($rules);
+        $this->storeWithBackfill($rules);
+    }
 
+    /** @param non-empty-array<string, Rule> $rules */
+    private function storeWithBackfill(array $rules): void
+    {
         $ceilingEntryId = $this->ruleCandidates->findNewestEntryId();
         foreach ($rules as $rule) {
             $rule->startBackfillUpTo($ceilingEntryId);

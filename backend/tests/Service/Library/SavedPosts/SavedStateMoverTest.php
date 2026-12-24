@@ -408,7 +408,21 @@ final class SavedStateMoverTest extends DbTestCase
         $this->moveSourceToTarget();
 
         self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
-        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testOfTwoHandLabelsTheEarlierDateReplacesARuleLabelOnTheTarget(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::LATER_LABELING));
+        $this->attachLabel($work, $other, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->attachLabelByRule($work, $this->target, $this->persistLabelingRule($work));
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
     public function testARuleLabelLeavesAHandLabelOnTheTargetAsItIs(): void

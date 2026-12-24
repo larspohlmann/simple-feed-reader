@@ -30,8 +30,8 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Attaches each label as the reader's own. A pair already stored keeps its date, and a label a rule set becomes
-     * theirs.
+     * Attaches each label as the reader's own. One they set by hand before keeps its date; one a rule set becomes
+     * theirs and takes the date given here.
      *
      * @param array<int, array<int, \DateTimeImmutable>> $labeledAtByEntryId the dates by entry id, then label id
      */
@@ -272,14 +272,19 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * A pair already stored keeps its date and becomes the reader's own.
+     * A pair already stored by hand keeps its date; a rule's row becomes the reader's own, with the incoming date. The
+     * date comes first in the clause: MySQL would otherwise decide it on the cleared rule.
      *
      * @param list<array{int, int, string}> $rows label id, entry id, stored date
      */
     private function storeByHand(array $rows): void
     {
         $connection = $this->getEntityManager()->getConnection();
-        $takeOver = DatabasePlatform::buildUpsertClause($connection, ['label_id', 'entry_id'], ['rule_id']);
+        $takeOver = sprintf(
+            '%s labeled_at = CASE WHEN rule_id IS NULL THEN labeled_at ELSE %s END, rule_id = NULL',
+            DatabasePlatform::buildConflictClause($connection, ['label_id', 'entry_id']),
+            DatabasePlatform::buildIncomingValue($connection, 'labeled_at'),
+        );
         $connection->transactional(static function () use ($connection, $takeOver, $rows): void {
             foreach (array_chunk($rows, self::INSERT_CHUNK_SIZE) as $chunk) {
                 $connection->executeStatement(
