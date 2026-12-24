@@ -3,7 +3,11 @@ import { signInWithLayout } from './support/auth';
 import { entryWire, stubEntryStates } from './support/reader';
 import { stubFixtureImages } from './support/images';
 
-type SavedSearchPill = { id: number; slug: string; term: string };
+interface SavedSearchPill {
+  id: number;
+  slug: string;
+  term: string;
+}
 
 const TWO_PILLS: SavedSearchPill[] = [
   { id: 1, slug: 'soundcloud', term: 'soundcloud' },
@@ -109,9 +113,7 @@ test.describe('List layout on a narrow phone', () => {
     await expectFullWidthMetaWithReadablePills(page, 3);
   });
 
-  test('a row without pills keeps its actions on one line, with no blank line above', async ({
-    page,
-  }) => {
+  test('a row without pills has no blank line above its actions', async ({ page }) => {
     await stubAudioEntries(page, []);
     const signedIn = await signInWithLayout(page, 'list');
     test.skip(

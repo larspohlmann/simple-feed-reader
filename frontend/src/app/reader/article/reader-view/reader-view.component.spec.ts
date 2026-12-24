@@ -359,6 +359,13 @@ describe('ReaderViewComponent', () => {
     });
   });
 
+  it('shows the labels of an entry that is neither favourite nor kept in the head line (#3215)', () => {
+    const labels = [{ id: 3, name: 'Work', color: null, icon: null }];
+    const element = mount(entry({ labels })).nativeElement as HTMLElement;
+
+    expect(element.querySelector('.head-line a.pill.label')?.textContent?.trim()).toContain('Work');
+  });
+
   describe('the vote pill in the head line (#2217)', () => {
     it('movesAVotablePillIntoTheActionRow', () => {
       const fixture = mount(entryWithBody('<p>x</p>', { score: 5, myVote: 1 }));
