@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Pass;
 
 use App\Entity\Entry;
-use App\Entity\EntryState;
 use App\Entity\LinkCardContent;
 use App\Entity\User;
 use App\Repository\EntryBatchInserter;
 use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Ingestion\Ingest\EntryCategoryWriter;
 use App\Service\Library\Label\EntryLabeling;
+use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
@@ -142,14 +142,6 @@ final class RestoreEntryLoader
     public function entryStatesCreated(): int
     {
         return $this->entryStatesCreated;
-    }
-
-    private function buildState(EntryStateLine $line, int $entryId): EntryState
-    {
-        $entry = $this->entityManager->getReference(Entry::class, $entryId)
-            ?? throw new \LogicException('An entry this restore just wrote has no reference.');
-
-        return $this->stateFactory->create($this->user, $entry, $line);
     }
 
     private function target(string $feedUrl): RestoreFeedTarget
@@ -294,35 +286,51 @@ final class RestoreEntryLoader
             return;
         }
 
-        $entryIds = array_map(static fn (array $pair): int => $pair[1], $held);
-        $userId = $this->user->requireId();
-        $alreadyStated = array_flip($this->entryStates->entryIdsWithStateForUser($userId, $entryIds));
-        $labelNamesByEntryId = [];
+        $entryIds = array_column($held, 1);
+        $alreadyStated = $this->entryStates->entryIdsWithStateForUser($this->user->requireId(), $entryIds);
+        $entriesById = $this->findEntriesById(array_values(array_diff($entryIds, $alreadyStated)));
+        $labelsByEntryId = [];
         foreach ($held as [$line, $entryId]) {
-            if (isset($alreadyStated[$entryId])) {
+            $entry = $entriesById[$entryId] ?? null;
+            if (null === $entry) {
                 continue;
             }
 
-            $this->entityManager->persist($this->buildState($line, $entryId));
+            $this->entityManager->persist($this->stateFactory->create($this->user, $entry, $line));
             ++$this->entryStatesCreated;
-            if ([] !== $line->labels) {
-                $labelNamesByEntryId[$entryId] = $line->labels;
+            if ([] !== $line->datedLabels) {
+                $labelsByEntryId[$entryId] = $line->toNamedLabels($entry->getEffectiveDate());
             }
         }
 
         $this->flushAndClear();
-        $this->attachLabels($labelNamesByEntryId);
+        $this->attachLabels($labelsByEntryId);
     }
 
-    /** @param array<int, list<string>> $labelNamesByEntryId */
-    private function attachLabels(array $labelNamesByEntryId): void
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return array<int, Entry>
+     */
+    private function findEntriesById(array $entryIds): array
     {
-        if ([] === $labelNamesByEntryId) {
+        $entriesById = [];
+        foreach ($this->entries->findAllByIds($entryIds) as $entry) {
+            $entriesById[$entry->requireId()] = $entry;
+        }
+
+        return $entriesById;
+    }
+
+    /** @param array<int, list<NamedLabelModel>> $labelsByEntryId */
+    private function attachLabels(array $labelsByEntryId): void
+    {
+        if ([] === $labelsByEntryId) {
             return;
         }
 
         try {
-            $this->labeling->attachByName($this->user, $labelNamesByEntryId);
+            $this->labeling->attachByName($this->user, $labelsByEntryId);
         } catch (DbalException $exception) {
             throw BackupLoadFailedException::duringEntries($exception);
         }

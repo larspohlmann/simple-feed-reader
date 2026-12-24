@@ -152,7 +152,7 @@ final class TrendingJsonTest extends TestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
-                latestLikeAt: null,
+                computedSortInstant: null,
             ),
             null,
         );

@@ -36,6 +36,11 @@ final readonly class SavedListScopeModel
 
     public function listName(): string
     {
-        return $this->view === EntryView::Favorites ? 'Favorites' : 'Kept';
+        return match ($this->view) {
+            EntryView::Favorites => 'Favorites',
+            EntryView::Kept => 'Kept',
+            EntryView::Labeled => 'Labels',
+            default => throw new \LogicException('No export covers the view "' . $this->view->value . '".'),
+        };
     }
 }

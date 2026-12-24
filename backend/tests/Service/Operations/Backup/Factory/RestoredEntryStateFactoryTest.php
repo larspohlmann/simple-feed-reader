@@ -142,7 +142,7 @@ final class RestoredEntryStateFactoryTest extends TestCase
             isViewed: $viewed,
             viewedAt: $viewedAt,
             marks: new BackedUpMarks($favoritedAt, $keptAt, $likedAt, $favorite, $kept),
-            labels: [],
+            datedLabels: [],
         );
     }
 }

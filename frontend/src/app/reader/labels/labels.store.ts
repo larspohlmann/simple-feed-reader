@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, Subject, map, tap } from 'rxjs';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { reloadAfter } from '../feeds/manage/reload-after';
 import { EntryRowCache } from '../state/entry-row-cache';
@@ -9,7 +9,8 @@ import { LabelChange, LabelPill, LabelTally, UnlabeledTally } from './labels.mod
 
 const NO_UNLABELED: UnlabeledTally = { favoriteCount: 0, keptCount: 0 };
 
-/** The reader's labels, in the reader's order, with how many favorites and kept posts each sorts, and how many carry none.
+/** The reader's labels, in the reader's order, with how many posts each sorts, how many favorites and kept
+ *  posts carry none, and how many articles carry any.
  *  Every change to a label reloads the tallies (a new one through the attach that follows it) and reaches the rows
  *  on screen; a row's own labels change through `EntryActionHandler`. */
 @Injectable({ providedIn: 'root' })
@@ -19,12 +20,17 @@ export class LabelsStore {
   private readonly loads = new StaleGatedLoad();
   private readonly storedLabels = signal<LabelTally[]>([]);
   private readonly storedUnlabeled = signal<UnlabeledTally>(NO_UNLABELED);
+  private readonly storedLabeledCount = signal(0);
 
   private readonly hasLoaded = signal(false);
+  private readonly removed = new Subject<number>();
 
+  /** The id of a label just deleted on the server, while the rows on screen still carry it. */
+  readonly removed$ = this.removed.asObservable();
   readonly loaded = this.hasLoaded.asReadonly();
   readonly labels = this.storedLabels.asReadonly();
   readonly unlabeled = this.storedUnlabeled.asReadonly();
+  readonly labeledCount = this.storedLabeledCount.asReadonly();
   readonly order = computed<ReadonlyMap<number, number>>(
     () => new Map(this.storedLabels().map((label, index) => [label.id, index])),
   );
@@ -34,6 +40,7 @@ export class LabelsStore {
       this.loads.forget();
       this.storedLabels.set([]);
       this.storedUnlabeled.set(NO_UNLABELED);
+      this.storedLabeledCount.set(0);
       this.hasLoaded.set(false);
     });
   }
@@ -42,6 +49,7 @@ export class LabelsStore {
     this.loads.run(this.api.tallies(), (response) => {
       this.storedLabels.set([...response.labels]);
       this.storedUnlabeled.set(response.unlabeled);
+      this.storedLabeledCount.set(response.labeledCount);
       this.hasLoaded.set(true);
     });
   }
@@ -76,7 +84,14 @@ export class LabelsStore {
   }
 
   remove(id: number): Observable<void> {
-    return this.thenReload(this.api.remove(id).pipe(tap(() => this.rows.dropLabelLocally(id))));
+    return this.thenReload(
+      this.api.remove(id).pipe(
+        tap(() => {
+          this.removed.next(id);
+          this.rows.dropLabelLocally(id);
+        }),
+      ),
+    );
   }
 
   attach(entryId: number, labelId: number): Observable<void> {

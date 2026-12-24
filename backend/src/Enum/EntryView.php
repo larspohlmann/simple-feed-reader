@@ -14,6 +14,7 @@ enum EntryView: string
     case Unread = 'unread';
     case Favorites = 'favorites';
     case Kept = 'kept';
+    case Labeled = 'labeled';
     case Shared = 'shared';
     case Liked = 'liked';
     case Viewed = 'viewed';
@@ -47,6 +48,11 @@ enum EntryView: string
     public function allowsMutedListing(): bool
     {
         return $this === self::All;
+    }
+
+    public function allowsLabelScope(): bool
+    {
+        return $this === self::Favorites || $this === self::Kept || $this === self::Labeled;
     }
 
     /**

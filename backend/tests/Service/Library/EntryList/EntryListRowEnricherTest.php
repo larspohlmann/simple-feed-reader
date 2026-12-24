@@ -9,10 +9,8 @@ use App\Entity\Category;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryCategory;
-use App\Entity\EntryLabel;
 use App\Entity\EntryOrigin;
 use App\Entity\Feed;
-use App\Entity\Label;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\PostCommunity;
@@ -43,6 +41,7 @@ use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
@@ -53,6 +52,7 @@ use App\Tests\Support\TrendingFixtures;
 
 final class EntryListRowEnricherTest extends DbTestCase
 {
+    use NamesLabels;
     use SeedsUsers;
 
     private const string POST = 'https://mastodon.social/@Gargron/';
@@ -179,10 +179,8 @@ final class EntryListRowEnricherTest extends DbTestCase
     {
         $survivor = $this->entry('survivor-labelled');
         $duplicate = $this->entry('duplicate-labelled');
-        $label = new Label($this->user, 'Archive');
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $duplicate));
-        $this->entityManager->flush();
+        $label = $this->labelNamed($this->user, 'Archive');
+        $this->attachLabel($label, $duplicate);
 
         $rows = $this->enrich([$this->row($survivor, [$this->row($duplicate)])]);
 
@@ -908,7 +906,7 @@ final class EntryListRowEnricherTest extends DbTestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
-                latestLikeAt: null,
+                computedSortInstant: null,
             ),
             null,
             $duplicates,

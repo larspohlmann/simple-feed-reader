@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Label;
@@ -106,28 +107,26 @@ final class LabelRepository extends ServiceEntityRepository
         return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
-    /** Counts cover still-subscribed feeds only, the scope of the Favorites and Kept lists. */
+    /** Counts cover still-subscribed feeds only, the scope of the Favorites, Kept and Labels lists. */
     public function countTalliesForUser(int $userId): LabelTalliesModel
     {
         return new LabelTalliesModel(
             $this->tallyLabels($userId),
             $this->countUnlabeled($userId, 'favoritedAt'),
             $this->countUnlabeled($userId, 'keptAt'),
+            $this->countLabeled($userId),
         );
     }
 
     /** @return list<LabelTallyModel> */
     private function tallyLabels(int $userId): array
     {
-        /** @var list<array{id: int|string, name: string, color: ?string, icon: ?string, favorites: int|string|null, kept: int|string|null, articles: int|string|null}> $rows */
+        /** @var list<array{id: int|string, name: string, color: ?string, icon: ?string, favorites: int|string|null, kept: int|string|null, articles: int|string}> $rows */
         $rows = $this->createQueryBuilder('l')
             ->select('l.id AS id', 'l.name AS name', 'l.color AS color', 'l.icon AS icon')
             ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.favoritedAt IS NOT NULL THEN 1 ELSE 0 END) AS favorites')
             ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.keptAt IS NOT NULL THEN 1 ELSE 0 END) AS kept')
-            ->addSelect(
-                'COUNT(DISTINCT NULLIF(CASE WHEN s.id IS NOT NULL'
-                . ' AND (es.favoritedAt IS NOT NULL OR es.keptAt IS NOT NULL) THEN e.id ELSE 0 END, 0)) AS articles',
-            )
+            ->addSelect('COUNT(s.id) AS articles')
             ->leftJoin(EntryLabel::class, 'el', Join::ON, 'el.label = l')
             ->leftJoin('el.entry', 'e')
             ->leftJoin(EntryState::class, 'es', Join::ON, 'es.entry = e AND IDENTITY(es.user) = :user')
@@ -163,21 +162,22 @@ final class LabelRepository extends ServiceEntityRepository
             ->join(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(es.user) = :user')
             ->andWhere('es.' . $markField . ' IS NOT NULL')
-            ->andWhere($this->buildNoUserLabelPredicate('es'))
+            ->andWhere('NOT ' . EntryLabelDql::exists(EntryAliases::primary()))
             ->setParameter('user', $userId);
 
         return (int) $query->getQuery()->getSingleScalarResult();
     }
 
-    private function buildNoUserLabelPredicate(string $stateAlias): string
+    private function countLabeled(int $userId): int
     {
-        $labelled = $this->getEntityManager()->createQueryBuilder()
-            ->select('1')
-            ->from(EntryLabel::class, 'lel')
-            ->join('lel.label', 'll')
-            ->where('lel.entry = ' . $stateAlias . '.entry')
-            ->andWhere('IDENTITY(ll.user) = :user');
+        $query = $this->getEntityManager()->createQueryBuilder()
+            ->select('COUNT(e.id)')
+            ->from(Entry::class, 'e')
+            ->join(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
+            ->andWhere(EntryLabelDql::buildLabeledByReaderCondition(EntryAliases::primary()))
+            ->setParameter('user', $userId);
+        ThreadRootDql::restrict($query, EntryAliases::primary());
 
-        return 'NOT EXISTS (' . $labelled->getDQL() . ')';
+        return (int) $query->getQuery()->getSingleScalarResult();
     }
 }

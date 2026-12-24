@@ -115,7 +115,7 @@ final readonly class FullyPopulatedAccount
         $work = new Label($user, 'Work');
         $work->restyle(new LabelStyle('#ff8800', 'work'));
         $this->entityManager->persist($work);
-        $this->entityManager->persist(new EntryLabel($work, $entry));
+        $this->entityManager->persist(new EntryLabel($work, $entry, new \DateTimeImmutable('2026-12-24T10:00:00Z')));
         $this->entityManager->persist(new EntryShare($user, $entry, new \DateTimeImmutable('2026-08-06T10:00:00Z')));
         $this->entityManager->persist(new LinkCard($entry, 0, SharedLinks::of($this->entityManager, new LinkCardContent(
             'https://shared.example/story',

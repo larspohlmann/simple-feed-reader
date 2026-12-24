@@ -809,7 +809,11 @@ async function stubLabelledKept(page: Page): Promise<void> {
     (url) => url.pathname === '/api/labels',
     (route) =>
       route.fulfill({
-        json: { labels: [READ_LATER], unlabeled: { favoriteCount: 0, keptCount: 0 } },
+        json: {
+          labels: [READ_LATER],
+          unlabeled: { favoriteCount: 0, keptCount: 0 },
+          labeledCount: 1,
+        },
       }),
   );
 }

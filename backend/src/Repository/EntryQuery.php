@@ -56,7 +56,7 @@ final readonly class EntryQuery
 
     public function ordering(): EntryListOrdering
     {
-        return new EntryListOrdering(EntryListSort::forView($this->view), $this->order);
+        return new EntryListOrdering(EntryListSort::forView($this->view, $this->labelScope), $this->order);
     }
 
     public function hidesExcludedFeeds(): bool

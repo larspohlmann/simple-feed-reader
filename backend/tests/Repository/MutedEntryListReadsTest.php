@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\Label;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\Tag;
@@ -27,12 +25,14 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\LikedPostFixtures;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class MutedEntryListReadsTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
 
     private const string AT = '2026-11-29 12:00:00';
 
@@ -273,10 +273,7 @@ final class MutedEntryListReadsTest extends DbTestCase
 
     private function label(User $owner, Entry $entry): void
     {
-        $label = new Label($owner, 'label-' . $entry->requireId());
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $entry));
-        $this->entityManager->flush();
+        $this->attachLabel($this->labelNamed($owner, 'label-' . $entry->requireId()), $entry);
     }
 
     private function share(Entry $entry): void

@@ -1,5 +1,5 @@
 import { ListOrder } from '../models';
-import { LabelFilter } from '../labels/labels.models';
+import { LabelCollection, LabelFilter } from '../labels/labels.models';
 import { TrendingWindow } from '../trending/trending.models';
 import { FeedGroupName } from '../../core/feed-group';
 import { phraseWithin } from './search-term';
@@ -26,6 +26,7 @@ interface SelectionFields {
   group: FilteredList & { group: FeedGroupName };
   favorites: LabelledList;
   kept: LabelledList;
+  labeled: OrderedList & { label?: number };
   shared: OrderedList;
   liked: OrderedList;
   viewed: OrderedList;
@@ -40,14 +41,24 @@ interface SelectionFields {
 }
 
 export type SelectionKind = keyof SelectionFields;
-export type SelectionOf<K extends SelectionKind> = { kind: K } & SelectionFields[K];
-export type Selection = { [K in SelectionKind]: SelectionOf<K> }[SelectionKind];
+export type SelectionOf<K extends SelectionKind> = {
+  [Kind in K]: { kind: Kind } & SelectionFields[Kind];
+}[K];
+export type Selection = SelectionOf<SelectionKind>;
 export type FilteredSelection = Extract<Selection, { unread: boolean }>;
 type OrderedSelection = Exclude<Selection, { kind: 'for-you' | 'trending' | 'notifications' }>;
 
 /** A Trending story's list as it opens, before the reader's switches apply (#2329). */
 export function trendingStorySelection(id: number): SelectionOf<'trending-story'> {
   return { kind: 'trending-story', id, unread: false };
+}
+
+/** A collection's list, narrowed to `label` unless it is null. The labelled articles have no posts without a label,
+ *  so 'unlabeled' leaves them whole. */
+export function labelledSelection(kind: LabelCollection, label: LabelFilter | null): Selection {
+  if (label === null) return { kind };
+  if (kind !== 'labeled') return { kind, label };
+  return label === 'unlabeled' ? { kind } : { kind, label };
 }
 
 /** One arm per kind, each handed the selection already narrowed to that kind. */
@@ -100,6 +111,7 @@ const IDENTITY_KEY: BySelectionKind<string> = {
   group: (selection) => selection.group,
   favorites: (selection) => String(selection.label ?? ''),
   kept: (selection) => String(selection.label ?? ''),
+  labeled: (selection) => String(selection.label ?? ''),
   shared: () => '',
   liked: () => '',
   viewed: () => '',
@@ -125,7 +137,7 @@ export function visibleSearchTerm(term: string): string {
 }
 
 /** Whether the list offers the "All posts / only unread" switch. Favorites,
- *  kept, shared, liked, viewed and Trending carry no unread flag: they do not. */
+ *  kept, labels, shared, liked, viewed and Trending carry no unread flag: they do not. */
 export function hasUnreadFilter(selection: Selection): selection is FilteredSelection {
   return 'unread' in selection;
 }
@@ -208,6 +220,7 @@ const FEED_LIST: Record<SelectionKind, boolean> = {
   group: true,
   favorites: false,
   kept: false,
+  labeled: false,
   shared: false,
   liked: false,
   viewed: false,
@@ -233,6 +246,7 @@ const COUNT_TRACKS_LIST: Record<SelectionKind, boolean> = {
   group: true,
   favorites: true,
   kept: true,
+  labeled: true,
   shared: true,
   liked: true,
   viewed: true,

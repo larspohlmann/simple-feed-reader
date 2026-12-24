@@ -95,7 +95,7 @@ final class EntryStateResolverTest extends DbTestCase
                 isLiked: false,
                 viewedAt: null,
                 sharedAt: null,
-                latestLikeAt: null,
+                computedSortInstant: null,
             ),
             $markedReadUntil,
         );

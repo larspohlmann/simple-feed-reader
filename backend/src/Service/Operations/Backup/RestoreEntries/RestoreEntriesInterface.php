@@ -11,6 +11,13 @@ interface RestoreEntriesInterface
     /** @return list<Entry> */
     public function entriesAfterId(int $lastId, int $limit): array;
 
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return list<Entry>
+     */
+    public function findAllByIds(array $entryIds): array;
+
     /** @return array<string, int> */
     public function guidHashToIdMapForFeed(int $feedId): array;
 

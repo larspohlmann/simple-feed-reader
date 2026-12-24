@@ -163,7 +163,10 @@ final class BackupFieldDeclarations
             'sharedAt' => 'sharedAt',
         ],
         Label::class => ['name' => 'name', 'position' => 'position', 'color' => 'color', 'icon' => 'icon'],
-        EntryLabel::class => ['label' => 'labels', 'entry' => ['feedUrl', 'guidHash']],
+        EntryLabel::class => [
+            'label' => ['datedLabels', 'datedLabels.name'], 'entry' => ['feedUrl', 'guidHash'],
+            'labeledAt' => 'datedLabels.labeledAt',
+        ],
         MutedTerm::class => [
             'kind' => ['mutedTerms', 'mutedTerms.kind'], 'term' => 'mutedTerms.term',
             'allFeeds' => 'mutedTerms.feeds', 'subscriptions' => 'mutedTerms.feeds',

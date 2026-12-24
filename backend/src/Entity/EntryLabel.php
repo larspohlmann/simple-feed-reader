@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\EntryLabelRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: EntryLabelRepository::class)]
@@ -22,10 +23,14 @@ final class EntryLabel
     #[ORM\JoinColumn(onDelete: 'CASCADE')]
     private Entry $entry;
 
-    public function __construct(Label $label, Entry $entry)
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    private \DateTimeImmutable $labeledAt;
+
+    public function __construct(Label $label, Entry $entry, \DateTimeImmutable $labeledAt)
     {
         $this->label = $label;
         $this->entry = $entry;
+        $this->labeledAt = $labeledAt;
     }
 
     public function getLabel(): Label
@@ -36,5 +41,10 @@ final class EntryLabel
     public function getEntry(): Entry
     {
         return $this->entry;
+    }
+
+    public function getLabeledAt(): \DateTimeImmutable
+    {
+        return $this->labeledAt;
     }
 }

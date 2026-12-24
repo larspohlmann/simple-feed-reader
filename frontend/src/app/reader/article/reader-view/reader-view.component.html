@@ -11,8 +11,7 @@
     <button
       pageBarLead
       appListAction
-      class="mode"
-      [class.mobile-icon-only]="labelsShown()"
+      class="mode mobile-icon-only"
       type="button"
       [attr.aria-pressed]="mode() === 'reader'"
       [attr.aria-label]="
@@ -26,20 +25,18 @@
       }}</span>
     </button>
   }
-  @if (labelsShown()) {
-    <button
-      pageBarFlags
-      appListAction
-      class="mobile-icon-only"
-      type="button"
-      [attr.aria-label]="'reader.labels.menu' | transloco"
-      [appLabelButton]="e"
-      [appLabelButtonBusy]="!e.stateLoaded"
-    >
-      <app-icon name="label" size="sm" [fill]="e.labels.length > 0" />
-      <span class="txt">{{ 'reader.labels.menu' | transloco }}</span>
-    </button>
-  }
+  <button
+    pageBarFlags
+    appListAction
+    class="mobile-icon-only"
+    type="button"
+    [attr.aria-label]="'reader.labels.menu' | transloco"
+    [appLabelButton]="e"
+    [appLabelButtonBusy]="!e.stateLoaded"
+  >
+    <app-icon name="label" size="sm" [fill]="e.labels.length > 0" />
+    <span class="txt">{{ 'reader.labels.menu' | transloco }}</span>
+  </button>
   <button
     pageBarFlags
     appListAction

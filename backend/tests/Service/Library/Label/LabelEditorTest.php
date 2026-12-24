@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Label;
 
-use App\Entity\EntryLabel;
 use App\Entity\LabelStyle;
 use App\Enum\MutedTermKind;
 use App\Enum\UserChangeKind;
@@ -15,6 +14,7 @@ use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,6 +22,7 @@ use Doctrine\ORM\EntityManagerInterface;
 final class LabelEditorTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use ReadsListCacheServices;
     use SeedsUsers;
 
@@ -84,8 +85,7 @@ final class LabelEditorTest extends DbTestCase
         $user = $this->user('label-delete-muted@example.com');
         $label = $this->editor()->create($user, 'Later');
         $entry = $this->persistEntry($this->persistFeed(), 'muted');
-        $this->entityManager->persist(new EntryLabel($label, $entry));
-        $this->entityManager->flush();
+        $this->attachLabel($label, $entry);
         $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'muted'));
 
         $this->editor()->delete($label);
@@ -98,8 +98,7 @@ final class LabelEditorTest extends DbTestCase
         $user = $this->user('label-delete-order@example.com');
         $label = $this->editor()->create($user, 'Later');
         $entry = $this->persistEntry($this->persistFeed(), 'ordered');
-        $this->entityManager->persist(new EntryLabel($label, $entry));
-        $this->entityManager->flush();
+        $this->attachLabel($label, $entry);
         $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'ordered'));
         $recorder = $this->recorder();
 
@@ -117,8 +116,8 @@ final class LabelEditorTest extends DbTestCase
     {
         $user = $this->user('label-delete-unmuted@example.com');
         $label = $this->editor()->create($user, 'Later');
-        $this->entityManager->persist(new EntryLabel($label, $this->persistEntry($this->persistFeed(), 'plain')));
-        $this->entityManager->flush();
+        $entry = $this->persistEntry($this->persistFeed(), 'plain');
+        $this->attachLabel($label, $entry);
 
         $this->editor()->delete($label);
 

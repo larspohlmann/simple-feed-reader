@@ -20,16 +20,14 @@
 >
   <app-icon name="bookmark" size="dense" [fill]="entry().isKept" />
 </button>
-@if (labelsShown()) {
-  <button
-    type="button"
-    class="corner-label"
-    menuPlacement="beside"
-    [appLabelButton]="entry()"
-    [appLabelButtonBusy]="!entry().stateLoaded"
-    [attr.aria-label]="'reader.labels.menu' | transloco"
-    [attr.title]="'reader.labels.menu' | transloco"
-  >
-    <app-icon name="label" size="dense" [fill]="entry().labels.length > 0" />
-  </button>
-}
+<button
+  type="button"
+  class="corner-label"
+  menuPlacement="beside"
+  [appLabelButton]="entry()"
+  [appLabelButtonBusy]="!entry().stateLoaded"
+  [attr.aria-label]="'reader.labels.menu' | transloco"
+  [attr.title]="'reader.labels.menu' | transloco"
+>
+  <app-icon name="label" size="dense" [fill]="entry().labels.length > 0" />
+</button>

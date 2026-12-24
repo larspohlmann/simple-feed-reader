@@ -83,6 +83,7 @@ test('a kept page opens as the saved article with its text, position and labels 
   await page.locator('app-link-card button.open-in-reader').click();
   const linkReader = page.locator('app-link-reader');
   await expect(linkReader).toContainText('Linked page paragraph 0');
+  await expect(linkReader.getByRole('button', { name: 'Labels', exact: true })).toHaveCount(0);
   await settleAnimations(page.locator('html'));
   await scrollPageTo(page, READING_POSITION_PX);
 

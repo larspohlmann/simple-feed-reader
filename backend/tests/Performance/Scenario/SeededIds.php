@@ -48,6 +48,17 @@ final readonly class SeededIds
         );
     }
 
+    public function findBusiestLabelId(int $userId): int
+    {
+        return $this->requireId(
+            'SELECT label.id FROM label JOIN entry_label ON entry_label.label_id = label.id'
+            . ' WHERE label.user_id = :userId'
+            . ' GROUP BY label.id ORDER BY COUNT(*) DESC, label.id LIMIT 1',
+            ['userId' => $userId],
+            'a label on an entry',
+        );
+    }
+
     /** @return list<int> */
     public function findSavedSearchIds(int $userId): array
     {

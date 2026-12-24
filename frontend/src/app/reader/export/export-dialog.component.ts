@@ -11,6 +11,7 @@ import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { OverlayPanelComponent } from '../../shared/overlay-panel/overlay-panel.component';
 import { ListOrderService } from '../list/list-order.service';
+import { labelledSelection } from '../query/query';
 import { EXPORT_FORMATS, ExportFormat, ExportTarget } from './export-formats';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { ExportApi } from './export.api';
@@ -50,10 +51,9 @@ export class ExportDialogComponent {
     const format = this.chosen();
     this.downloading.set(true);
     this.problem.set(null);
-    const order = this.listOrder.orderFor({
-      kind: this.target.collection,
-      label: this.target.label ?? undefined,
-    });
+    const order = this.listOrder.orderFor(
+      labelledSelection(this.target.collection, this.target.label),
+    );
     this.api
       .download(format, this.target, order)
       .pipe(takeUntilDestroyed(this.destroyRef))

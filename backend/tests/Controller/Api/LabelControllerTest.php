@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class LabelControllerTest extends ApiTestCase
 {
+    use NamesLabels;
+
     public function testAnonymousIsRejected(): void
     {
         $client = self::createClient();
@@ -40,6 +42,7 @@ final class LabelControllerTest extends ApiTestCase
                     $this->tally($this->firstLabelId($body), 'Read later', 0, 0, 0),
                 ],
                 'unlabeled' => ['favoriteCount' => 0, 'keptCount' => 0],
+                'labeledCount' => 0,
             ],
             $body,
         );
@@ -275,21 +278,21 @@ final class LabelControllerTest extends ApiTestCase
         $this->state($user, $entryB, favorite: false, kept: true);
         $this->state($user, $entryC, favorite: true, kept: false);
         $this->state($user, $leftBoth, favorite: false, kept: false);
-        $entityManager->persist(new EntryLabel($work, $entryA));
-        $entityManager->persist(new EntryLabel($work, $entryC));
-        $entityManager->persist(new EntryLabel($work, $leftBoth));
-        $entityManager->flush();
+        $this->attachLabel($work, $entryA);
+        $this->attachLabel($work, $entryC);
+        $this->attachLabel($work, $leftBoth);
 
         $body = $this->send($client, 'GET', '/api/labels', $headers);
 
         self::assertSame(
             [
                 $this->tally($this->firstLabelId($body), 'Read later', 0, 0, 0),
-                $this->tally($work->requireId(), 'Work', 2, 1, 2),
+                $this->tally($work->requireId(), 'Work', 2, 1, 3),
             ],
             $body['labels'],
         );
         self::assertSame(['favoriteCount' => 0, 'keptCount' => 1], $body['unlabeled']);
+        self::assertSame(3, $body['labeledCount']);
 
         $entityManager->remove($subscription);
         $entityManager->flush();
@@ -301,6 +304,51 @@ final class LabelControllerTest extends ApiTestCase
             self::assertSame([0, 0, 0], [$label['favoriteCount'], $label['keptCount'], $label['articleCount']]);
         }
         self::assertSame(['favoriteCount' => 0, 'keptCount' => 0], $unsubscribed['unlabeled']);
+        self::assertSame(0, $unsubscribed['labeledCount']);
+    }
+
+    public function testAnArticleWithTwoLabelsCountsOnceInTheTotal(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('label-total@example.com');
+        $feed = $this->subscribe($user)->getFeed();
+        $article = $this->entry($feed, 'two-labels');
+        $this->entry($feed, 'no-label');
+        $this->attachLabel($this->labelNamed($user, 'Read later'), $article);
+        $this->attachLabel($this->labelNamed($user, 'Work'), $article);
+
+        $body = $this->send($client, 'GET', '/api/labels', $this->jsonBearerFor($user));
+
+        self::assertIsArray($body['labels']);
+        self::assertSame([1, 1], array_column($body['labels'], 'articleCount'));
+        self::assertSame(1, $body['labeledCount']);
+    }
+
+    public function testAnotherUsersLabelsCountForNobodyElse(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('label-total-own@example.com');
+        $stranger = $this->factory()->create('label-total-stranger@example.com');
+        $feed = $this->subscribe($user)->getFeed();
+        $this->attachLabel($this->labelNamed($stranger, 'Theirs'), $this->entry($feed, 'theirs'));
+
+        $body = $this->send($client, 'GET', '/api/labels', $this->jsonBearerFor($user));
+
+        self::assertSame(0, $body['labeledCount']);
+    }
+
+    public function testTheLabeledTotalLeavesOutThreadReplies(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('label-total-thread@example.com');
+        $feed = $this->subscribe($user)->getFeed();
+        $reply = $this->entry($feed, 'reply');
+        $reply->setParent($this->entry($feed, 'root'));
+        $this->attachLabel($this->labelNamed($user, 'Work'), $reply);
+
+        $body = $this->send($client, 'GET', '/api/labels', $this->jsonBearerFor($user));
+
+        self::assertSame(0, $body['labeledCount']);
     }
 
     public function testListFollowsPositionNotName(): void
@@ -441,8 +489,7 @@ final class LabelControllerTest extends ApiTestCase
         $entityManager->persist($label);
         $entry = $this->entry($this->subscribe($user)->getFeed(), 'x');
         $this->state($user, $entry, favorite: true, kept: false);
-        $entityManager->persist(new EntryLabel($label, $entry));
-        $entityManager->flush();
+        $this->attachLabel($label, $entry);
         $labelId = $label->requireId();
         $entryId = $entry->requireId();
 

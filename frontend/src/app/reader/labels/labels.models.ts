@@ -15,7 +15,7 @@ export type LabelGlyph = Pick<LabelPill, 'icon' | 'color'>;
 /** What an edit sets on a label; it replaces all three. */
 export type LabelChange = Omit<LabelPill, 'id'>;
 
-/** A label with how many of the reader's favorites, kept posts and saved articles carry it. */
+/** A label with how many of the reader's favorites, kept posts and articles in all carry it. */
 export interface LabelTally extends LabelPill {
   favoriteCount: number;
   keptCount: number;
@@ -28,28 +28,35 @@ export interface UnlabeledTally {
   keptCount: number;
 }
 
-/** What a favorites or kept list is narrowed to: one label, or the posts without any. */
+/** What narrows a list: one label, or, in favorites and kept only, the posts without any. */
 export type LabelFilter = number | 'unlabeled';
 
-/** The saved collections a label sorts. */
-export type LabelCollection = 'favorites' | 'kept';
+/** The lists a label narrows: the saved collections, and every labelled article. */
+export type LabelCollection = 'favorites' | 'kept' | 'labeled';
 
 /** Each collection's sidebar icon, chevron label key, and the tally field counting its posts. */
-export const COLLECTIONS: Record<
-  LabelCollection,
-  { icon: string; toggleKey: string; countField: 'favoriteCount' | 'keptCount' }
-> = {
+export const COLLECTIONS = {
   favorites: {
     icon: 'star',
     toggleKey: 'reader.labels.toggleFavorites',
     countField: 'favoriteCount',
   },
   kept: { icon: 'bookmark', toggleKey: 'reader.labels.toggleKept', countField: 'keptCount' },
-};
+  labeled: { icon: 'label', toggleKey: 'reader.labels.toggleLabeled', countField: 'articleCount' },
+} as const satisfies Record<
+  LabelCollection,
+  { icon: string; toggleKey: string; countField: 'favoriteCount' | 'keptCount' | 'articleCount' }
+>;
+
+export function isLabelCollection(kind: string): kind is LabelCollection {
+  return Object.hasOwn(COLLECTIONS, kind);
+}
 
 export interface LabelTalliesResponse {
   labels: LabelTally[];
   unlabeled: UnlabeledTally;
+  /** Every article that carries a label, once however many it has. */
+  labeledCount: number;
 }
 
 export function toLabelPill({ id, name, color, icon }: LabelPill): LabelPill {

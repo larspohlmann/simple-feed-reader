@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../core/api';
+import { TokenStore } from '../../core/auth/token.store';
 import { LabelsStore } from './labels.store';
 import { LabelTally } from './labels.models';
 import { EntryRowCache } from '../state/entry-row-cache';
@@ -36,10 +37,16 @@ describe('LabelsStore (#2581)', () => {
     store = TestBed.inject(LabelsStore);
     ctrl = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => ctrl.verify());
+  afterEach(() => {
+    ctrl.verify();
+    localStorage.clear();
+  });
 
-  const answerTallies = (labels: LabelTally[], unlabeled = { favoriteCount: 0, keptCount: 0 }) =>
-    ctrl.expectOne(LABELS_URL).flush({ labels, unlabeled });
+  const answerTallies = (
+    labels: LabelTally[],
+    unlabeled = { favoriteCount: 0, keptCount: 0 },
+    labeledCount = 0,
+  ) => ctrl.expectOne(LABELS_URL).flush({ labels, unlabeled, labeledCount });
 
   it('holds the tallies the reload answers', () => {
     store.reload();
@@ -47,6 +54,17 @@ describe('LabelsStore (#2581)', () => {
 
     expect(store.labels()).toEqual([work]);
     expect(store.unlabeled()).toEqual({ favoriteCount: 4, keptCount: 5 });
+  });
+
+  it('holds how many articles carry a label, until another account signs in (#3215)', () => {
+    store.reload();
+    answerTallies([work], undefined, 7);
+    expect(store.labeledCount()).toBe(7);
+
+    TestBed.inject(TokenStore).set('another-account');
+    TestBed.tick();
+
+    expect(store.labeledCount()).toBe(0);
   });
 
   it('reports loaded only once the first tallies have been adopted', () => {
@@ -210,7 +228,24 @@ describe('LabelsStore (#2581)', () => {
     expect(rows.dropLabelLocally).toHaveBeenCalledWith(3);
   });
 
+  it('announces a deleted label while the rows still carry it (#3215)', () => {
+    const rowsDroppedWhenTold: boolean[] = [];
+    store.removed$.subscribe((id) => {
+      expect(id).toBe(3);
+      rowsDroppedWhenTold.push(rows.dropLabelLocally.mock.calls.length > 0);
+    });
+
+    store.remove(3).subscribe();
+    expect(rowsDroppedWhenTold).toEqual([]);
+    ctrl.expectOne({ method: 'DELETE', url: `${LABELS_URL}/3` }).flush(null);
+    answerTallies([]);
+
+    expect(rowsDroppedWhenTold).toEqual([false]);
+  });
+
   it('leaves the rows alone when an edit or delete fails', () => {
+    const announced = jest.fn();
+    store.removed$.subscribe(announced);
     store.edit(3, { name: 'Job', color: null, icon: null }).subscribe({ error: jest.fn() });
     ctrl.expectOne(`${LABELS_URL}/3`).flush(null, { status: 409, statusText: 'Conflict' });
     store.remove(3).subscribe({ error: jest.fn() });
@@ -218,6 +253,7 @@ describe('LabelsStore (#2581)', () => {
 
     expect(rows.restyleLabelLocally).not.toHaveBeenCalled();
     expect(rows.dropLabelLocally).not.toHaveBeenCalled();
+    expect(announced).not.toHaveBeenCalled();
   });
 
   it('attaches and detaches a label on an entry without touching the tallies', () => {

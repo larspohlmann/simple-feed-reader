@@ -32,12 +32,14 @@ use App\Repository\EntryProjection;
 use App\Repository\EntryQuery;
 use App\Repository\EntryScopePredicates;
 use App\Repository\Exception\RecordNotFoundException;
+use App\Repository\LabelScope;
 use App\Repository\NetworkScope;
 use App\Repository\SearchTermsPredicateBuilder;
 use App\Repository\SubscriptionScopeRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LikedPostFixtures;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\StateMarks;
@@ -46,6 +48,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class EntryListTest extends DbTestCase
 {
+    use NamesLabels;
+
     private const string LIKED_AT = '2026-11-27T10:00:00Z';
 
     private User $user;
@@ -776,7 +780,10 @@ final class EntryListTest extends DbTestCase
                 static fn (string $instant): \DateTimeImmutable => new \DateTimeImmutable($instant),
                 ['2026-11-27T10:00:00Z', '2026-11-26T10:00:00Z', '2026-11-25T10:00:00Z', '2026-11-23T10:00:00Z'],
             ),
-            array_map(static fn (EntryListRow $row): ?\DateTimeImmutable => $row->marks->latestLikeAt, $newestFirst),
+            array_map(
+                static fn (EntryListRow $row): ?\DateTimeImmutable => $row->marks->computedSortInstant,
+                $newestFirst,
+            ),
         );
     }
 
@@ -816,8 +823,71 @@ final class EntryListTest extends DbTestCase
         );
 
         self::assertStringContainsString('1000-01-01 00:00:00', implode("\n", $likedQueries['queries']));
-        self::assertNull($favoriteQueries['rows'][0]->marks->latestLikeAt);
+        self::assertNull($favoriteQueries['rows'][0]->marks->computedSortInstant);
         self::assertStringNotContainsString('1000-01-01 00:00:00', implode("\n", $favoriteQueries['queries']));
+    }
+
+    public function testOnlyTheLabeledListComputesALabelDate(): void
+    {
+        $favourite = $this->entry('favourite', '2026-07-02T00:00:00Z');
+        $this->entityManager->persist(StateMarks::markFavorite(new EntryState($this->user, $favourite)));
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $favourite, new \DateTimeImmutable('2026-12-24T10:00:00Z'));
+        $userId = $this->user->requireId();
+        $favorites = new EntryQuery($userId, view: EntryView::Favorites);
+
+        $labeled = $this->recordedList($this->repository(), new EntryQuery($userId, view: EntryView::Labeled));
+        $folder = $this->recordedList(
+            $this->repository(),
+            $favorites->withLabelScope(LabelScope::forLabel($work->requireId())),
+        );
+
+        self::assertEquals(
+            new \DateTimeImmutable('2026-12-24T10:00:00Z'),
+            $labeled['rows'][0]->marks->computedSortInstant,
+        );
+        self::assertStringContainsString('labeled_at', implode("\n", $labeled['queries']));
+        self::assertNull($folder['rows'][0]->marks->computedSortInstant);
+        self::assertStringNotContainsString('labeled_at', implode("\n", $folder['queries']));
+    }
+
+    public function testAnUnlabelledCopyNeverHidesTheLabelledOne(): void
+    {
+        $at = new \DateTimeImmutable('2026-07-05T00:00:00Z');
+        $first = new Entry($this->feed, 'first-copy', 'https://example.com/copy', 'Copy', $at, $at, 'shared-url-hash');
+        [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
+        $second = new Entry($otherFeed, 'second-copy', 'https://example.com/copy', 'Copy', $at, $at, 'shared-url-hash');
+        $this->entityManager->persist($first);
+        $this->entityManager->persist($second);
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $second);
+        $labeled = new EntryQuery($this->user->requireId(), view: EntryView::Labeled);
+        $folder = $labeled->withLabelScope(LabelScope::forLabel($work->requireId()));
+
+        self::assertSame(['second-copy'], $this->guids($this->repository()->listForUser($labeled)));
+        self::assertSame(['second-copy'], $this->guids($this->repository()->listForUser($folder)));
+
+        $this->attachLabel($work, $first);
+
+        self::assertSame(['first-copy'], $this->guids($this->repository()->listForUser($labeled)));
+        self::assertSame(['first-copy'], $this->guids($this->repository()->listForUser($folder)));
+    }
+
+    public function testAStrangersLabelNeverPicksTheShownCopy(): void
+    {
+        [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
+        $strangersPick = $this->sharedUrlCopy($this->feed, 'strangers-pick');
+        $readersPick = $this->sharedUrlCopy($otherFeed, 'readers-pick');
+        $this->entityManager->persist($strangersPick);
+        $this->entityManager->persist($readersPick);
+        $this->attachLabel($this->labelNamed($this->newcomer(), 'Theirs'), $strangersPick);
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $readersPick);
+
+        $rows = $this->repository()->listForUser(
+            new EntryQuery($this->user->requireId(), view: EntryView::Labeled),
+        );
+
+        self::assertSame(['readers-pick'], $this->guids($rows));
     }
 
     public function testAReaderWithNoLikesListsNoLikedEntry(): void

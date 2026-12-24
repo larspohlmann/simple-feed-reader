@@ -93,7 +93,7 @@ final class BackupPartWalk
         $entryIds = array_map(static fn (Entry $entry): int => $entry->requireId(), $batch);
         $statesByEntryId = $this->entryStates->forUserByEntryIds($this->userId, $entryIds);
         $sharedAtByEntryId = $this->entryShares->sharedAtByEntryIds($this->userId, $entryIds);
-        $labelsByEntryId = $this->entryLabels->findLabelsByEntryIds($this->userId, $entryIds);
+        $labelsByEntryId = $this->entryLabels->findDatedLabelsByEntryIds($this->userId, $entryIds);
         $cardsByEntryId = $this->linkCards->contentsByEntryIds($entryIds);
         $categoriesByEntryId = $this->entryCategories->findDeclaredByEntryIds($entryIds);
         $originsByEntryId = $this->savedOrigins->originsByEntryIds($entryIds);
@@ -113,7 +113,7 @@ final class BackupPartWalk
                 null !== $state ? EntryStateLine::fromState(
                     $state,
                     $feedUrl,
-                    array_column($labelsByEntryId[$entry->requireId()] ?? [], 'name'),
+                    $labelsByEntryId[$entry->requireId()] ?? [],
                 ) : null,
             );
         }

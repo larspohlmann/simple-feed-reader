@@ -9,6 +9,7 @@ use App\Enum\FeedLanguage;
 use App\Enum\InclusionSurface;
 use App\Enum\SourceFormat;
 use App\Service\Operations\Backup\BackupLineSerializer;
+use App\Service\Operations\Backup\Dto\BackupLine\BackedUpLabel;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
@@ -533,7 +534,7 @@ final class BackupLineSerializerTest extends KernelTestCase
 
     public function testAnEntryStateWithNullLabelsReadsEmpty(): void
     {
-        self::assertSame([], self::parseEntryState(['labels' => null])->labels);
+        self::assertSame([], self::parseEntryState(['labels' => null, 'datedLabels' => null])->datedLabels);
     }
 
     public function testAFeedLineWithoutALanguageReadsNone(): void
@@ -624,14 +625,14 @@ final class BackupLineSerializerTest extends KernelTestCase
 
     public function testAnEntryStateWithoutLabelsReadsEmpty(): void
     {
-        self::assertSame([], self::parseEntryState([])->labels);
+        self::assertSame([], self::parseEntryState([])->datedLabels);
     }
 
     public function testAnEntryStateDropsBlankAndOverlongLabelNames(): void
     {
         $state = self::parseEntryState(['labels' => ['  Work  ', '   ', str_repeat('x', Label::NAME_MAX_LENGTH + 1)]]);
 
-        self::assertSame(['Work'], $state->labels);
+        self::assertEquals([new BackedUpLabel('Work', null)], $state->datedLabels);
     }
 
     public function testANonStringLabelIsRefused(): void
@@ -639,6 +640,22 @@ final class BackupLineSerializerTest extends KernelTestCase
         $this->expectExceptionObject(new InvalidBackupException('Field "labels[1]" is missing or not a string.'));
 
         self::parseEntryState(['labels' => ['Work', 7]]);
+    }
+
+    public function testALegacyLabelListThatIsNoListIsRefused(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "labels" is missing or not an array.'));
+
+        self::parseEntryState(['labels' => 'Work']);
+    }
+
+    public function testADatedLabelWithAnUnreadableDateIsRefused(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException(
+            'Field "datedLabels[0].labeledAt" is not a valid date.',
+        ));
+
+        self::parseEntryState(['datedLabels' => [['name' => 'Work', 'labeledAt' => 'soon']]]);
     }
 
     /**

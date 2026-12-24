@@ -27,6 +27,7 @@ use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\FullyPopulatedAccount;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\SocialAccounts;
@@ -37,6 +38,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class AccountBackupExporterTest extends DbTestCase
 {
+    use NamesLabels;
     use PersistsLabels;
     use SerializesBackupLines;
 
@@ -484,6 +486,38 @@ final class AccountBackupExporterTest extends DbTestCase
         $counts = self::footerOf($parts[0])['counts'];
         self::assertIsArray($counts);
         self::assertSame(2, $counts['label']);
+    }
+
+    public function testAnArticlesOwnLabelsAreWrittenInTheReadersOrderWithTheirDates(): void
+    {
+        $source = new FullyPopulatedAccount($this->entityManager, $this->hasher());
+        $user = $source->create('export-dated-labels@example.com');
+        $entry = $this->entityManager->getRepository(EntryState::class)->findOneBy(['user' => $user])?->getEntry();
+        self::assertNotNull($entry);
+        $labels = [
+            $this->persistLabel($user, 'Last', 9),
+            $this->persistLabel($user, 'Next', 8),
+            $this->persistLabel($this->makeUser('export-stranger@example.com'), 'Stranger', 0),
+        ];
+        $labeledAt = new \DateTimeImmutable('2026-12-01T08:00:00Z');
+        foreach ($labels as $label) {
+            $this->attachLabel($label, $entry, $labeledAt);
+        }
+
+        $stateLines = array_values(array_filter(
+            array_merge(...$this->decodedParts($user)),
+            static fn (array $line): bool => 'entryState' === $line['kind'],
+        ));
+
+        self::assertCount(1, $stateLines);
+        self::assertSame(
+            [
+                ['name' => 'Work', 'labeledAt' => '2026-12-24T10:00:00+00:00'],
+                ['name' => 'Next', 'labeledAt' => '2026-12-01T08:00:00+00:00'],
+                ['name' => 'Last', 'labeledAt' => '2026-12-01T08:00:00+00:00'],
+            ],
+            $stateLines[0]['datedLabels'],
+        );
     }
 
     public function testAnAccountWithNoEntriesYieldsOnlyTheFoundation(): void

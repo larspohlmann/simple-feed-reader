@@ -30,7 +30,11 @@ final class ActivityScenarioTest extends PerfTestCase
         $labels = $this->service(LabelRepository::class);
         $userId = $this->mainUser()->requireId();
 
-        $this->assertScenario(ScenarioKind::Request, static fn () => $labels->countTalliesForUser($userId));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => $labels->countTalliesForUser($userId),
+            new PlanPin('LabelRepository::countLabeled', 'entry', 'PRIMARY'),
+        );
     }
 
     public function testRecommendationSummary(): void

@@ -98,19 +98,21 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The liked view pages over the reader's like rows, never over every subscribed entry; null when it is known to
-     * hold none. Every other view lists without a candidate set.
+     * The liked and the labeled view page over the reader's like or label rows, never over every subscribed entry; null
+     * when the view is known to hold none. Every other view lists without a candidate set.
      *
      * @return (\Closure(QueryBuilder): void)|null
      */
     private function buildCandidateRestriction(EntryQuery $query): ?\Closure
     {
-        if ($query->view !== EntryView::Liked) {
-            return static function (): void {
-            };
-        }
-
-        return $this->buildLikedRestriction($query->userId);
+        return match ($query->view) {
+            EntryView::Liked => $this->buildLikedRestriction($query->userId),
+            EntryView::Labeled => static function (QueryBuilder $qb): void {
+                $qb->andWhere(EntryLabelDql::buildLabeledByReaderCondition(EntryAliases::primary()));
+            },
+            default => static function (): void {
+            },
+        };
     }
 
     /**

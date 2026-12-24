@@ -36,8 +36,7 @@ import {
   isSavedArticlesFeed,
 } from '../state/social-sections';
 import { LabelsStore } from '../labels/labels.store';
-import { LabelCollection } from '../labels/labels.models';
-import { findLabelFolder } from '../labels/label-folder';
+import { findLabelFolder, isCollectionSelection } from '../labels/label-folder';
 
 /** The title, counts and refresh times heading one host's list (#2329). */
 @Injectable()
@@ -81,12 +80,16 @@ export class ListHeading {
 
   readonly selectedTag = computed(() => this.selectedTagNode()?.tag ?? null);
 
-  /** The glyph of the open Favorites or Kept label folder, the one its sidebar row shows. */
-  readonly titleLabel = computed(() => {
+  private readonly labelFolder = computed(() => {
     const selection = this.selection();
-    if (selection.kind !== 'favorites' && selection.kind !== 'kept') return null;
-    return this.labelFolder(selection)?.glyph ?? null;
+    this.language.lang();
+    return isCollectionSelection(selection)
+      ? findLabelFolder(selection, this.labels, this.i18n)
+      : null;
   });
+
+  /** The glyph of the open label folder, the one its sidebar row shows. */
+  readonly titleLabel = computed(() => this.labelFolder()?.glyph ?? null);
 
   readonly selectedSubscription = computed(() => {
     const selection = this.selection();
@@ -137,6 +140,7 @@ export class ListHeading {
     notifications: () => null,
     favorites: this.feedFetchedAt,
     kept: this.feedFetchedAt,
+    labeled: this.feedFetchedAt,
     shared: this.feedFetchedAt,
     liked: this.feedFetchedAt,
     viewed: this.feedFetchedAt,
@@ -164,9 +168,9 @@ export class ListHeading {
 
   /** Keyed by every kind: a new selection kind must fail to compile here. */
   private readonly titleByKind: BySelectionKind<string> = {
-    favorites: (selection) =>
-      this.labelFolder(selection)?.name ?? this.i18n.translate('reader.favorites'),
-    kept: (selection) => this.labelFolder(selection)?.name ?? this.i18n.translate('reader.kept'),
+    favorites: () => this.labelFolder()?.name ?? this.i18n.translate('reader.favorites'),
+    kept: () => this.labelFolder()?.name ?? this.i18n.translate('reader.kept'),
+    labeled: () => this.labelFolder()?.name ?? this.i18n.translate('reader.labeled'),
     shared: () => this.i18n.translate('reader.shared'),
     liked: () => this.i18n.translate('reader.liked'),
     viewed: () => this.i18n.translate('reader.viewed'),
@@ -194,10 +198,6 @@ export class ListHeading {
         : this.i18n.translate('reader.feedFallback');
     },
   };
-
-  private labelFolder(selection: SelectionOf<LabelCollection>) {
-    return findLabelFolder(selection, this.labels, this.i18n);
-  }
 
   private networkTitle(selection: SelectionOf<'network'>): string {
     const network = this.networkName(selection.network);
@@ -257,10 +257,9 @@ export class ListHeading {
       const subscription = this.selectedSubscription();
       return bySwitch(selection, subscription?.unreadCount ?? 0, subscription?.entryCount ?? 0);
     },
-    favorites: (selection) =>
-      items(this.labelFolder(selection)?.count ?? this.subscriptions.favoritesCount()),
-    kept: (selection) =>
-      items(this.labelFolder(selection)?.count ?? this.subscriptions.keptCount()),
+    favorites: () => items(this.labelFolder()?.count ?? this.subscriptions.favoritesCount()),
+    kept: () => items(this.labelFolder()?.count ?? this.subscriptions.keptCount()),
+    labeled: () => items(this.labelFolder()?.count ?? this.labels.labeledCount()),
     shared: () => items(this.subscriptions.sharedCount()),
     liked: () => items(this.subscriptions.likedCount()),
     viewed: () => items(this.subscriptions.viewedCount()),

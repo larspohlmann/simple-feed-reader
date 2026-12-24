@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Feed;
-use App\Entity\Label;
 use App\Entity\MutedTerm;
 use App\Entity\RecommendationItem;
 use App\Entity\RecommendationRun;
@@ -24,11 +22,13 @@ use App\Repository\RecommendationItemRepository;
 use App\Repository\TitledEntry;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\StateMarks;
 
 final class MutedEntryCurationReadsTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
 
     private const string AT = '2026-11-29 12:00:00';
 
@@ -99,10 +99,7 @@ final class MutedEntryCurationReadsTest extends DbTestCase
     {
         $labelled = $this->persistEntry($this->feed, 'Election D');
         $this->muteEntry($this->user, $labelled, $this->term);
-        $label = new Label($this->user, 'keep');
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $labelled));
-        $this->entityManager->flush();
+        $this->attachLabel($this->labelNamed($this->user, 'keep'), $labelled);
 
         $pool = $this->candidates()->newestPool(
             $this->user->requireId(),

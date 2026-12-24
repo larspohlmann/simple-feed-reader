@@ -120,14 +120,14 @@ describe('EntryBackdropComponent', () => {
     expect(entryActions.open).toHaveBeenCalledWith(testEntry);
   });
 
-  it('carries the four actions on its meta row, and they do not open the entry', () => {
+  it('carries its actions on its meta row, and they do not open the entry', () => {
     const element = mount(entry()).nativeElement as HTMLElement;
     const buttons = element.querySelectorAll<HTMLElement>(
       'app-entry-meta app-entry-actions button',
     );
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
 
-    buttons[3].click();
+    buttons[4].click();
     expect(entryActions.toggleRead).toHaveBeenCalled();
     expect(entryActions.open).not.toHaveBeenCalled();
   });

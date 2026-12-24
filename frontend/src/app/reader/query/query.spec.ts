@@ -91,6 +91,7 @@ describe('isFeedList', () => {
   it('is disallowed for the cross-feed saved views', () => {
     expect(isFeedList({ kind: 'favorites' })).toBe(false);
     expect(isFeedList({ kind: 'kept' })).toBe(false);
+    expect(isFeedList({ kind: 'labeled' })).toBe(false);
     expect(isFeedList({ kind: 'for-you', unread: false })).toBe(false);
   });
 
@@ -596,6 +597,8 @@ describe('identityKey (#2107)', () => {
     expect(identityKey({ kind: 'favorites' })).toBe('');
     expect(identityKey({ kind: 'favorites', label: 3 })).toBe('3');
     expect(identityKey({ kind: 'kept', label: 'unlabeled' })).toBe('unlabeled');
+    expect(identityKey({ kind: 'labeled' })).toBe('');
+    expect(identityKey({ kind: 'labeled', label: 3 })).toBe('3');
     expect(identityKey({ kind: 'tag', id: 3, unread: true })).toBe('3');
     expect(identityKey({ kind: 'saved-search', id: 7, unread: false })).toBe('7');
     expect(identityKey({ kind: 'network', unread: true, network: 'bluesky' })).toBe('bluesky');

@@ -36,7 +36,8 @@ import { COLLECTIONS, LabelCollection, LabelFilter, LabelTally } from '../../lab
 import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
 import { LabelMove, placeLabel } from '../../labels/label-order';
 import { LabelsStore } from '../../labels/labels.store';
-import { Selection, SelectionOf } from '../../query/query';
+import { isCollectionSelection } from '../../labels/label-folder';
+import { Selection } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
@@ -56,17 +57,13 @@ interface LabelFolder extends CollectionFolder {
   label: LabelTally;
 }
 
-type CollectionSelection = SelectionOf<LabelCollection>;
-
 const MOVE_STEPS: Partial<Record<string, number>> = { moveUp: -1, moveDown: 1 };
 
-const isCollectionSelection = (selection: Selection): selection is CollectionSelection =>
-  selection.kind === 'favorites' || selection.kind === 'kept';
-
-/** The sidebar's Favorites or Kept block (#2581): the collection's head, with a subfolder per label it holds. */
+/** The sidebar's Favorites, Kept or Labels block (#2581, #3215): the collection's head, with a subfolder per label
+ *  it holds; Labels holds them all. */
 @Component({
   selector: 'app-sidebar-collection',
-  // Its own drop group: the sidebar's would connect Favorites to Kept and to the feed lists.
+  // Its own drop group: the sidebar's would connect the collections to each other and to the feed lists.
   hostDirectives: [CdkDropListGroup],
   imports: [
     CdkDrag,
@@ -108,25 +105,36 @@ export class SidebarCollectionComponent {
   protected readonly icon = computed(() => COLLECTIONS[this.collection()].icon);
   protected readonly toggleLabel = computed(() => COLLECTIONS[this.collection()].toggleKey);
 
-  protected readonly total = computed(() =>
-    this.collection() === 'favorites'
-      ? this.subscriptions.favoritesCount()
-      : this.subscriptions.keptCount(),
-  );
-
-  private readonly countIn = computed(() => COLLECTIONS[this.collection()].countField);
+  protected readonly total = computed(() => {
+    switch (this.collection()) {
+      case 'favorites':
+        return this.subscriptions.favoritesCount();
+      case 'kept':
+        return this.subscriptions.keptCount();
+      case 'labeled':
+        return this.labels.labeledCount();
+    }
+  });
 
   protected readonly labelFolders = computed((): LabelFolder[] => {
-    const countIn = this.countIn();
+    const collection = this.collection();
+    const { countField } = COLLECTIONS[collection];
+    const listsEveryLabel = collection === 'labeled';
     return this.labels
       .labels()
-      .filter((label) => label[countIn] > 0)
-      .map((label) => ({ ...this.folderFor(label.id, label[countIn]), filter: label.id, label }));
+      .filter((label) => listsEveryLabel || label[countField] > 0)
+      .map((label) => ({
+        ...this.folderFor(label.id, label[countField]),
+        filter: label.id,
+        label,
+      }));
   });
 
   /** Unlabeled, last and outside the drag order, shown only beside a label folder. */
   protected readonly unlabeledFolder = computed((): CollectionFolder | null => {
-    const unlabeled = this.labels.unlabeled()[this.countIn()];
+    const collection = this.collection();
+    if (collection === 'labeled') return null;
+    const unlabeled = this.labels.unlabeled()[COLLECTIONS[collection].countField];
     if (this.labelFolders().length === 0 || unlabeled === 0) return null;
     return { ...this.folderFor('unlabeled', unlabeled), label: null };
   });
@@ -171,7 +179,7 @@ export class SidebarCollectionComponent {
     return folder.label?.name ?? this.transloco.translate('reader.labels.unlabeled');
   }
 
-  protected exportTitle(folder: CollectionFolder | null): string {
+  protected titleWithList(folder: CollectionFolder | null): string {
     return folder === null ? this.listName() : `${this.listName()} – ${this.folderName(folder)}`;
   }
 
@@ -187,13 +195,15 @@ export class SidebarCollectionComponent {
 
   protected confirmDelete(label: LabelTally): void {
     this.rows.closeMenu();
+    const count = label.articleCount;
+    const questionKey =
+      count === 0
+        ? 'reader.labels.deleteConfirmUnused'
+        : pluralKey('reader.labels.deleteConfirm', count);
     this.confirm
       .ask({
         title: this.transloco.translate('reader.labels.deleteTitle'),
-        message: this.transloco.translate(
-          pluralKey('reader.labels.deleteConfirm', label.articleCount),
-          { name: label.name, count: label.articleCount },
-        ),
+        message: this.transloco.translate(questionKey, { name: label.name, count }),
         confirmLabel: this.transloco.translate('reader.labels.delete'),
         danger: true,
       })
@@ -221,7 +231,7 @@ export class SidebarCollectionComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((choice) => {
         if (choice === 'export')
-          this.openExportDialog(folder?.filter ?? null, this.exportTitle(folder));
+          this.openExportDialog(folder?.filter ?? null, this.titleWithList(folder));
         if (label === null) return;
         if (choice === 'edit') this.openEditDialog(label);
         if (choice === 'delete') this.confirmDelete(label);
@@ -240,7 +250,7 @@ export class SidebarCollectionComponent {
   }
 
   private visibleLabelIds(): number[] {
-    return this.labelFolders().map((folder) => folder.filter);
+    return this.labelList.visible().map((folder) => folder.filter);
   }
 
   private moveActions(index: number): ActionSheetAction[] {
@@ -255,7 +265,7 @@ export class SidebarCollectionComponent {
         id: 'moveDown',
         label: this.transloco.translate('reader.moveTagDown'),
         symbol: 'arrow_downward',
-        disabled: index >= this.labelFolders().length - 1,
+        disabled: index >= this.labelList.visible().length - 1,
       },
     ];
   }
@@ -286,13 +296,8 @@ export class SidebarCollectionComponent {
   }
 
   private delete(label: LabelTally): void {
-    const selection = this.selection();
     this.labels.remove(label.id).subscribe({
-      next: () => {
-        if (isCollectionSelection(selection) && selection.label === label.id) {
-          this.openWholeCollection(selection.kind);
-        }
-      },
+      next: () => this.leaveFolder(label.id),
       error: (error: HttpErrorResponse) => this.showFailure(error),
     });
   }
@@ -301,9 +306,12 @@ export class SidebarCollectionComponent {
     this.toast.showProblem(parseProblem(error));
   }
 
-  private openWholeCollection(collection: LabelCollection): void {
-    void this.router.navigate(['/'], {
-      queryParams: selectionQueryParams({ view: collection }),
+  /** Asks the URL, which also names the folder beneath an open story, article or search. */
+  private leaveFolder(labelId: number): void {
+    const openLabel = this.router.routerState.snapshot.root.queryParamMap.get('label');
+    if (openLabel !== String(labelId)) return;
+    void this.router.navigate([], {
+      queryParams: { label: null },
       queryParamsHandling: 'merge',
     });
   }

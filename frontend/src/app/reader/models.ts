@@ -371,6 +371,7 @@ export type EntryView =
   | 'unread'
   | 'favorites'
   | 'kept'
+  | 'labeled'
   | 'shared'
   | 'liked'
   | 'viewed'
@@ -398,7 +399,7 @@ export interface EntryQuery {
   q?: string;
   /** Set only for a single saved search: fetch its members from the membership table. */
   savedSearchId?: number;
-  /** Set only for a favorites or kept list narrowed to one label or to the unlabeled posts (#2581). */
+  /** Set only for a favorites, kept or labels list that is narrowed (#2581). */
   label?: LabelFilter;
   /** Set only for a Trending story's list: fetch the story's entries. */
   storyId?: number;

@@ -7,7 +7,7 @@ namespace App\Tests\Service\Operations\Backup;
 use App\Entity\Category;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
-use App\Entity\EntryLabel;
+use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\FeedDirectoryScope;
@@ -49,7 +49,9 @@ use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\ExportedFoundation;
 use App\Tests\Support\FullyPopulatedAccount;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
@@ -67,6 +69,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class AccountRestorerTest extends DbTestCase
 {
     use MutesEntries;
+    use NamesLabels;
+    use RecordsQueries;
     use ReloadsEntities;
 
     private const string ONE_URL = 'https://one.example/feed.xml';
@@ -1108,8 +1112,7 @@ final class AccountRestorerTest extends DbTestCase
         $sourceEntry = $this->fixtureRowsOf($source)['entry'];
         $readLater = new Label($source, 'read later');
         $this->entityManager->persist($readLater);
-        $this->entityManager->persist(new EntryLabel($readLater, $sourceEntry));
-        $this->entityManager->flush();
+        $this->attachLabel($readLater, $sourceEntry);
         $foundation = $this->backupOf($source);
         $entryParts = $this->entryPartsOf($source);
         $target = $this->userFactory->create('labels-target@example.com');
@@ -1134,18 +1137,109 @@ final class AccountRestorerTest extends DbTestCase
         );
     }
 
+    public function testALabelOnAnUnmarkedArticleComesBackWithItsDate(): void
+    {
+        $source = $this->fullyPopulatedAccount()->create('label-unmarked-source@example.com');
+        $this->removeMarks($source);
+        $this->attachLabel(
+            $this->labelNamed($source, '2024'),
+            $this->fixtureRowsOf($source)['entry'],
+            new \DateTimeImmutable('2026-12-01 08:00:00'),
+        );
+
+        self::assertSame(
+            ['2024' => '2026-12-01 08:00:00', 'Work' => '2026-12-24 10:00:00'],
+            $this->restoreAndReadLabelDates($source, $this->entryPartsOf($source)),
+        );
+    }
+
+    public function testAnUndatedLabelOnAnUnmarkedArticleTakesTheArticlesDate(): void
+    {
+        $source = $this->fullyPopulatedAccount()->create('label-article-date-source@example.com');
+        $this->removeMarks($source);
+
+        self::assertSame(
+            ['Work' => '2026-08-03 10:00:00'],
+            $this->restoreAndReadLabelDates($source, $this->entryPartsWithUndatedLabels($source)),
+        );
+    }
+
+    public function testRestoringStatesLoadsNoArticleOnItsOwn(): void
+    {
+        $user = $this->seededUser('batched-states@example.com');
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->startRecordingQueries();
+        $this->restoreFrom($user, $foundation, $entryParts);
+
+        self::assertSame([], $this->recordedQueriesMatching('/ FROM entry \w+ WHERE \w+\.id = \?/'));
+        self::assertSame(2, $this->scalarInt('SELECT COUNT(*) FROM entry_state'));
+    }
+
+    private function removeMarks(User $account): void
+    {
+        $this->fixtureRowsOf($account)['entryState']->replaceMarks(EntryMarks::none());
+        $this->entityManager->flush();
+    }
+
+    /** @return list<string> the entry parts as a version without label dates wrote them */
+    private function entryPartsWithUndatedLabels(User $source): array
+    {
+        return $this->entryPartsWithStatesEdited($source, static function (array $line): array {
+            $datedLabels = $line['datedLabels'];
+            unset($line['datedLabels']);
+            self::assertIsArray($datedLabels);
+
+            return [...$line, 'labels' => array_column($datedLabels, 'name')];
+        });
+    }
+
+    /**
+     * @param callable(array<string, mixed>): array<string, mixed> $edit
+     *
+     * @return list<string>
+     */
+    private function entryPartsWithStatesEdited(User $source, callable $edit): array
+    {
+        return array_map(
+            fn (string $part): string => $this->withLinesEdited(
+                $part,
+                static fn (array $line): array => 'entryState' === ($line['kind'] ?? null) ? $edit($line) : $line,
+            ),
+            $this->entryPartsOf($source),
+        );
+    }
+
+    /**
+     * @param list<string> $entryParts
+     *
+     * @return array<mixed> the restored labels' dates by label name
+     */
+    private function restoreAndReadLabelDates(User $source, array $entryParts): array
+    {
+        $foundation = $this->backupOf($source);
+        $target = $this->userFactory->create('label-date-target@example.com');
+        $this->deleteEveryFeed();
+        $this->restoreFrom($target, $foundation, $entryParts);
+
+        return $this->entityManager->getConnection()->fetchAllKeyValue(
+            'SELECT label.name, entry_label.labeled_at FROM entry_label JOIN label ON label.id = entry_label.label_id'
+            . ' WHERE label.user_id = ? ORDER BY label.name',
+            [$target->requireId()],
+        );
+    }
+
     public function testAStateLineWithoutLabelsRestoresTheStateAndNoLabel(): void
     {
         $source = $this->fullyPopulatedAccount()->create('unlabeled-source@example.com');
         $foundation = $this->backupOf($source);
-        $entryParts = array_map(
-            static fn (string $part): string => (string) gzencode((string) preg_replace(
-                '/,"labels":\\[[^]]*]/',
-                '',
-                (string) gzdecode($part),
-            )),
-            $this->entryPartsOf($source),
-        );
+        $entryParts = $this->entryPartsWithStatesEdited($source, static function (array $line): array {
+            unset($line['datedLabels']);
+
+            return $line;
+        });
         $target = $this->userFactory->create('unlabeled-target@example.com');
         $this->deleteEveryFeed();
 
@@ -1170,8 +1264,9 @@ final class AccountRestorerTest extends DbTestCase
         $foundation = $this->backupOf($this->reload($account));
         $entryParts = $this->entryPartsOf($this->reload($account));
         $this->entityManager->getConnection()->executeStatement(
-            'INSERT INTO entry_label (label_id, entry_id) SELECT id, ? FROM label WHERE user_id = ? AND name = ?',
-            [$entryId, $accountId, 'Work'],
+            'INSERT INTO entry_label (label_id, entry_id, labeled_at)'
+            . ' SELECT id, ?, ? FROM label WHERE user_id = ? AND name = ?',
+            [$entryId, '2026-12-24 10:00:00', $accountId, 'Work'],
         );
 
         $this->restoreFrom($account, $foundation, $entryParts);

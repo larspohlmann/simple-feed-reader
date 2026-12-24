@@ -222,22 +222,21 @@ describe('EntryMetaComponent', () => {
   it('renders the tag pills beside the actions', () => {
     const element = mount([tag(1, 'Tech')]).nativeElement as HTMLElement;
     expect(element.textContent).toContain('Tech');
-    expect(element.querySelectorAll('app-entry-actions button').length).toBe(4);
+    expect(element.querySelectorAll('app-entry-actions button').length).toBe(5);
   });
 
   describe('label pills (#2581)', () => {
-    const favorite = anEntry({
-      isFavorite: true,
+    const labelled = anEntry({
       labels: [{ id: 3, name: 'Work', color: null, icon: null }],
     });
 
-    it('shows the labels of a favorite', () => {
-      const element = mount([], favorite).nativeElement as HTMLElement;
+    it('shows the labels of an entry that is neither favorite nor kept', () => {
+      const element = mount([], labelled).nativeElement as HTMLElement;
       expect(element.querySelector('a.pill.label')?.textContent).toContain('Work');
     });
 
     it('shows none when its host turns them off', () => {
-      const fixture = mount([], favorite);
+      const fixture = mount([], labelled);
       fixture.componentRef.setInput('labelsShown', false);
       fixture.detectChanges();
 
@@ -296,7 +295,7 @@ describe('EntryMetaComponent', () => {
   it('still renders the actions when the entry has no tags', () => {
     const element = mount([]).nativeElement as HTMLElement;
     expect(element.querySelector('.pill')).toBeNull();
-    expect(element.querySelectorAll('app-entry-actions button').length).toBe(4);
+    expect(element.querySelectorAll('app-entry-actions button').length).toBe(5);
   });
 
   it('sends each action to the entry action handler', () => {
@@ -309,9 +308,9 @@ describe('EntryMetaComponent', () => {
     entryActions.toggleRead.mockImplementation(read);
 
     const buttons = fixture.nativeElement.querySelectorAll('app-entry-actions button');
-    (buttons[1] as HTMLElement).click();
     (buttons[2] as HTMLElement).click();
     (buttons[3] as HTMLElement).click();
+    (buttons[4] as HTMLElement).click();
 
     expect(favorite).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
     expect(keep).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));

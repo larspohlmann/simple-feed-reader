@@ -28,6 +28,8 @@ final class SavedStateMoverTest extends DbTestCase
 
     private const string READ_AT = '2026-10-16 08:00:00';
     private const string VIEWED_AT = '2026-10-16 08:05:00';
+    private const string EARLIER_LABELING = '2026-10-17 09:00:00';
+    private const string LATER_LABELING = '2026-10-18 09:00:00';
 
     private User $user;
 
@@ -285,10 +287,9 @@ final class SavedStateMoverTest extends DbTestCase
     {
         $work = $this->labelNamed($this->user, 'Work');
         $readLater = $this->labelNamed($this->user, 'Read later');
-        $this->entityManager->persist(new EntryLabel($work, $this->source));
-        $this->entityManager->persist(new EntryLabel($work, $this->target));
-        $this->entityManager->persist(new EntryLabel($readLater, $this->target));
-        $this->entityManager->flush();
+        $this->attachLabel($work, $this->source);
+        $this->attachLabel($work, $this->target);
+        $this->attachLabel($readLater, $this->target);
 
         $this->moveSourceToTarget();
 
@@ -305,9 +306,8 @@ final class SavedStateMoverTest extends DbTestCase
             'other-source',
             'https://mover.example/3',
         );
-        $this->entityManager->persist(new EntryLabel($work, $this->source));
-        $this->entityManager->persist(new EntryLabel($work, $otherSource));
-        $this->entityManager->flush();
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::LATER_LABELING));
+        $this->attachLabel($work, $otherSource, new \DateTimeImmutable(self::EARLIER_LABELING));
         $targetId = $this->target->requireId();
 
         $this->mover()->move(
@@ -317,6 +317,31 @@ final class SavedStateMoverTest extends DbTestCase
         $this->entityManager->clear();
 
         self::assertSame(['Work'], $this->labelNamesOn($this->user, $targetId));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    public function testAMovedLabelKeepsItsDate(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $readLater = $this->labelNamed($this->user, 'Read later');
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->attachLabel($readLater, $this->source, new \DateTimeImmutable(self::LATER_LABELING));
+
+        $this->moveSourceToTarget();
+
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($readLater, $this->target));
+    }
+
+    public function testATargetAlreadyLabelledKeepsItsOwnDate(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->attachLabel($work, $this->target, new \DateTimeImmutable(self::LATER_LABELING));
+
+        $this->moveSourceToTarget();
+
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
     public function testAnotherUsersLabelOnTheSourceStaysWhereItIs(): void
@@ -324,9 +349,8 @@ final class SavedStateMoverTest extends DbTestCase
         /** @var UserPasswordHasherInterface $hasher */
         $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
         $stranger = (new UserFactory($this->entityManager, $hasher))->create('stranger@example.test');
-        $this->entityManager->persist(new EntryLabel($this->labelNamed($stranger, 'Theirs'), $this->source));
-        $this->entityManager->persist(new EntryLabel($this->labelNamed($this->user, 'Mine'), $this->source));
-        $this->entityManager->flush();
+        $this->attachLabel($this->labelNamed($stranger, 'Theirs'), $this->source);
+        $this->attachLabel($this->labelNamed($this->user, 'Mine'), $this->source);
 
         $this->moveSourceToTarget();
 

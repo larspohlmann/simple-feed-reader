@@ -124,7 +124,7 @@
       class="dots"
       type="button"
       aria-haspopup="dialog"
-      [attr.aria-label]="'reader.manage' | transloco: { name: folderName(folder) }"
+      [attr.aria-label]="'reader.manage' | transloco: { name: titleWithList(folder) }"
       (click)="openSheet(folder)"
     >
       <app-icon name="more_horiz" size="md" />
@@ -132,7 +132,7 @@
   } @else if (!screen.isCoarse()) {
     <app-sidebar-row-menu
       [menuKey]="menuKey(folder)"
-      [label]="'reader.manage' | transloco: { name: folderName(folder) }"
+      [label]="'reader.manage' | transloco: { name: titleWithList(folder) }"
     >
       <ng-template>
         @if (label !== null) {
@@ -140,7 +140,7 @@
             {{ 'reader.labels.edit' | transloco }}
           </button>
         }
-        <button role="menuitem" (click)="openExportDialog(folder.filter, exportTitle(folder))">
+        <button role="menuitem" (click)="openExportDialog(folder.filter, titleWithList(folder))">
           {{ 'reader.export.action' | transloco }}
         </button>
         @if (label !== null) {
