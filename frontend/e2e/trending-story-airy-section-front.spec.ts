@@ -5,7 +5,7 @@ import { measureToken } from './support/first-line';
 import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
-import type { StoryPageDto } from '../src/app/reader/trending/trending.models';
+import type { StoryPageDto, TrendingStoryDto } from '../src/app/reader/trending/trending.models';
 
 /** The Trending list is stubbed so the spec owns the stories it asserts on (#2329). */
 const TITLE = 'Hafenarbeiter in Hamburg streiken';
@@ -17,12 +17,7 @@ const STORY_IDS = [601, 602, 603];
 const leadOf = (id: number) =>
   entryWire({ id: id * 10, title: `Fixture lead article ${id}`, source: `Fixture lead ${id}` });
 
-interface Counts {
-  readonly outletCount: number;
-  readonly shareCount: number;
-  readonly memberCount: number;
-  readonly rising: boolean;
-}
+type Counts = Pick<TrendingStoryDto, 'outletCount' | 'shareCount' | 'memberCount' | 'rising'>;
 const TYPICAL_COUNTS: Counts = {
   outletCount: 33,
   shareCount: 10,
@@ -37,10 +32,7 @@ const WIDEST_COUNTS: Counts = {
   rising: true,
 };
 
-interface Dates {
-  readonly createdAt: string;
-  readonly lastAddedAt: string;
-}
+type Dates = Pick<TrendingStoryDto, 'createdAt' | 'lastAddedAt'>;
 const RECENT_DATES: Dates = {
   createdAt: '2026-11-17T08:00:00Z',
   lastAddedAt: '2026-11-18T07:00:00Z',
@@ -96,7 +88,7 @@ function storyPage(id: number): StoryPageDto {
 
 interface Opening {
   readonly layout?: 'magazine' | 'list';
-  readonly magazineStyle: 'airy' | 'boxed';
+  readonly magazineStyle?: 'airy' | 'boxed';
   readonly counts?: Counts;
   readonly dates?: Dates;
   readonly lang?: string;
@@ -105,7 +97,7 @@ interface Opening {
 async function openTrending(page: Page, opening: Opening): Promise<void> {
   const {
     layout = 'magazine',
-    magazineStyle,
+    magazineStyle = 'airy',
     counts = TYPICAL_COUNTS,
     dates = RECENT_DATES,
     lang = 'en',
@@ -301,12 +293,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
     });
 
     test('the list layout cuts off none of the widest counts (#3214)', async ({ page }) => {
-      await openTrending(page, {
-        layout: 'list',
-        magazineStyle: 'airy',
-        counts: WIDEST_COUNTS,
-        lang: 'es',
-      });
+      await openTrending(page, { layout: 'list', counts: WIDEST_COUNTS, lang: 'es' });
       const counts = page.locator('app-story-title app-story-source-count').first();
       await expect(counts.locator('.rising-label')).toHaveText('En auge');
       const column = await boxOf(counts);

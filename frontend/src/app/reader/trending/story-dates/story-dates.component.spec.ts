@@ -7,12 +7,13 @@ const now = new Date('2026-11-21T12:00:00Z');
 const twoDaysAgo = '2026-11-19T12:00:00+00:00';
 const threeHoursAgo = '2026-11-21T09:00:00+00:00';
 
-function mount(createdAt: string, lastAddedAt: string, memberCount?: number): HTMLElement {
+function mount(createdAt: string, lastAddedAt: string, postCount?: number): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StoryDatesComponent, provideTranslocoTesting()],
   });
   const fixture = TestBed.createComponent(StoryDatesComponent);
-  fixture.componentRef.setInput('story', { createdAt, lastAddedAt, memberCount });
+  fixture.componentRef.setInput('story', { createdAt, lastAddedAt });
+  fixture.componentRef.setInput('postCount', postCount);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -56,8 +57,8 @@ it('counts a single post in the singular', () => {
   expect(textOf(mount(twoDaysAgo, twoDaysAgo, 1))).toMatch(/^1 post · created .+ ago$/);
 });
 
-it.each([undefined, 0])('names no total for %s', (memberCount) => {
-  const element = mount(twoDaysAgo, twoDaysAgo, memberCount);
+it.each([undefined, 0])('names no total for %s', (postCount) => {
+  const element = mount(twoDaysAgo, twoDaysAgo, postCount);
 
   expect(element.querySelector('.total')).toBeNull();
   expect(element.querySelector('.separator')).toBeNull();

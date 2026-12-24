@@ -58,11 +58,9 @@ export class StoryTitleComponent {
     return selection ? trendingWindowOf(selection) : null;
   });
   /** The unread number is live, the card's total is from the list's load: never show more unread than posts. */
-  protected readonly storyWithTotalCoveringUnread = computed(() => {
-    const story = this.story();
-    if (!story.memberCount) return story;
-    return { ...story, memberCount: Math.max(story.memberCount, this.unreadCount()) };
-  });
+  protected readonly postCount = computed(() =>
+    Math.max(this.story().memberCount, this.unreadCount()),
+  );
   protected readonly storyLink = computed(() => storyListLink(this.story().id));
   protected readonly storyListQueryParams = STORY_LIST_QUERY_PARAMS;
   protected readonly titleId = computed(() => storyTitleId(this.story().id));

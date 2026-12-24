@@ -13,7 +13,8 @@ import { StoryCard } from '../trending.models';
   styleUrl: './story-dates.component.scss',
 })
 export class StoryDatesComponent {
-  readonly story = input.required<Pick<StoryCard, 'createdAt' | 'lastAddedAt' | 'memberCount'>>();
+  readonly story = input.required<Pick<StoryCard, 'createdAt' | 'lastAddedAt'>>();
+  readonly postCount = input<number>();
 
   protected readonly pluralKey = pluralKey;
   private readonly language = inject(LanguageService);

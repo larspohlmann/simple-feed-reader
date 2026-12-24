@@ -1,4 +1,4 @@
-@if (story().memberCount; as count) {
+@if (postCount(); as count) {
   <span class="total">{{ pluralKey('reader.storyPosts', count) | transloco: { count } }}</span>
   &ngsp;<span class="separator" aria-hidden="true">·</span>&ngsp;
 }
