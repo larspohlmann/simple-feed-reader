@@ -11,6 +11,7 @@ use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
 use App\Service\Library\Subscription\SubscriptionService;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /** A whole rule. $allFeeds has no default: a change that leaves it out must not widen a rule on chosen feeds. */
 final readonly class RuleRequest
@@ -28,6 +29,17 @@ final readonly class RuleRequest
         #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
         public array $subscriptionIds = [],
     ) {
+    }
+
+    #[Assert\Callback]
+    public function validateSubscriptionIds(ExecutionContextInterface $context): void
+    {
+        if ($this->allFeeds === ([] === $this->subscriptionIds)) {
+            return;
+        }
+        $context->buildViolation('Name a feed when allFeeds is false, and none otherwise.')
+            ->atPath('subscriptionIds')
+            ->addViolation();
     }
 
     public function toDefinition(): RuleDefinitionModel

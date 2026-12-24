@@ -337,12 +337,12 @@ final class RuleControllerTest extends ApiTestCase
         $subscription = $this->subscribe($user, $this->persistFeed('https://muted-either.example/feed.xml'));
         $headers = $this->jsonBearerFor($user);
 
-        $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'Bayern', [
+        $problem = $this->send($client, 'POST', self::RULES, $headers, self::buildBody('words', 'Bayern', [
             'allFeeds' => $allFeeds,
             'subscriptionIds' => $namesAFeed ? [$subscription->requireId()] : [],
         ]));
 
-        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertFeedChoiceIsRejected($client, $problem);
         self::assertSame(['rules' => []], $this->send($client, 'GET', self::RULES, $headers));
     }
 
@@ -353,13 +353,24 @@ final class RuleControllerTest extends ApiTestCase
         $user = $this->factory()->create('muted-contradiction@example.com');
         [$rule, $subscriptionId] = $this->persistRuleOnOneFeed($user);
 
-        $this->changeRule($client, $user, $rule, self::buildBody('words', 'election', [
+        $problem = $this->changeRule($client, $user, $rule, self::buildBody('words', 'election', [
             'allFeeds' => $allFeeds,
             'subscriptionIds' => $namesAFeed ? [$subscriptionId] : [],
         ]));
 
-        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertFeedChoiceIsRejected($client, $problem);
         $this->assertStillOnFeed($rule, $subscriptionId);
+    }
+
+    public function testARuleWhoseFeedsAreGoneCannotBeSavedWithoutAFeed(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('muted-lost@example.com');
+        $rule = $this->persistRestrictedRule($user, RuleConditionKind::Words, 'election');
+
+        $problem = $this->changeRule($client, $user, $rule, self::buildBody('words', 'ballot', ['allFeeds' => false]));
+
+        $this->assertFeedChoiceIsRejected($client, $problem);
     }
 
     /** @return iterable<string, array{bool, bool}> */
@@ -571,6 +582,17 @@ final class RuleControllerTest extends ApiTestCase
         $rule = $this->persistRestrictedRule($user, RuleConditionKind::Words, 'election', $feed);
 
         return [$rule, $subscription->requireId()];
+    }
+
+    /** @param array<mixed> $problem */
+    private function assertFeedChoiceIsRejected(KernelBrowser $client, array $problem): void
+    {
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('validation_error', $problem['type']);
+        self::assertSame(
+            ['subscriptionIds' => ['Name a feed when allFeeds is false, and none otherwise.']],
+            $problem['errors'],
+        );
     }
 
     private function assertStillOnFeed(Rule $rule, int $subscriptionId): void
