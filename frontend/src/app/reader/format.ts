@@ -261,3 +261,28 @@ export function formatDuration(seconds: number): string {
   if (total >= 3_600) clock.unshift(Math.floor(total / 3_600));
   return clock.map((part, index) => (index === 0 ? part : String(part).padStart(2, '0'))).join(':');
 }
+
+/** "today 10:40", "yesterday", else the day and month, in the given language. */
+export function formatCalendarDay(iso: string, locale: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const dayBefore = new Date(now);
+  dayBefore.setDate(now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) {
+    const today = relativeFormatter(locale, 'short').format(0, 'day');
+    return `${today} ${formatShortDateTime(iso, locale, now)}`;
+  }
+  if (date.toDateString() === dayBefore.toDateString()) {
+    return relativeFormatter(locale, 'short').format(-1, 'day');
+  }
+  return formatDayInMonth(iso, locale);
+}
+
+const BYTES_PER_MEBIBYTE = 1024 * 1024;
+
+/** `4.2 MB` in English, `4,2 MB` in German; whole KB below one MB. */
+export function formatFileSize(bytes: number, locale: string): string {
+  return bytes < BYTES_PER_MEBIBYTE
+    ? `${formatInteger(bytesToKb(bytes), locale)} KB`
+    : `${formatOneDecimal(bytes / BYTES_PER_MEBIBYTE, locale)} MB`;
+}

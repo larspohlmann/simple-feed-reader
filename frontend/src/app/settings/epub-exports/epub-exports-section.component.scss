@@ -1,0 +1,11 @@
+.empty {
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  color: var(--text-muted);
+}
+
+.status {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}

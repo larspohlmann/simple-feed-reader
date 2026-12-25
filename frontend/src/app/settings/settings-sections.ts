@@ -49,6 +49,12 @@ export const SETTINGS_SECTIONS = [
     wide: true,
   },
   { path: 'import', icon: 'import_export', labelKey: 'settings.opml.title', group: 'feeds' },
+  {
+    path: 'epub-exports',
+    icon: 'menu_book',
+    labelKey: 'settings.epubExports.title',
+    group: 'feeds',
+  },
   { path: 'send-to-reader', icon: 'send', labelKey: 'settings.sendToReader.title', group: 'feeds' },
   { path: 'summaries', icon: 'summarize', labelKey: 'settings.summaries.title', group: 'feeds' },
   {

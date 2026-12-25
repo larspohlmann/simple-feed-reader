@@ -1,0 +1,77 @@
+<app-settings-stack>
+  <app-settings-group
+    icon="menu_book"
+    [title]="'settings.epubExports.title' | transloco"
+    [caption]="'settings.epubExports.caption' | transloco"
+  >
+    @for (message of errors(); track $index) {
+      <app-error-banner [message]="message" />
+    }
+
+    @if (store.hasLoaded() && rows().length === 0 && store.loadError() === null) {
+      <p class="empty">{{ 'settings.epubExports.empty' | transloco }}</p>
+    }
+
+    @for (row of rows(); track row.id) {
+      <app-settings-row data-testid="epub-export-row" [title]="row.name" [stackable]="true">
+        <span rowDescription [id]="'epub-export-' + row.id">
+          {{ row.articlesKey | transloco: { count: row.articleCount } }}
+          <span aria-hidden="true">·</span>
+          {{ row.day }}
+        </span>
+        <span class="status" data-testid="epub-export-status">
+          @switch (row.status) {
+            @case ('queued') {
+              {{ 'settings.epubExports.queued' | transloco }}
+            }
+            @case ('preparing') {
+              {{
+                'settings.epubExports.preparing'
+                  | transloco: { done: row.preparedCount, count: row.articleCount }
+              }}
+            }
+            @case ('failed') {
+              {{ 'settings.epubExports.failed' | transloco }}
+            }
+            @case ('ready') {
+              {{ row.size }}
+            }
+          }
+        </span>
+        @if (row.status === 'ready') {
+          <app-button
+            variant="outline"
+            size="sm"
+            [loading]="store.busyIds().has(row.id)"
+            [ariaLabel]="'settings.epubExports.downloadNamed' | transloco: { name: row.name }"
+            [ariaDescribedBy]="'epub-export-' + row.id"
+            (click)="store.download(row.id)"
+          >
+            {{ 'settings.epubExports.download' | transloco }}
+          </app-button>
+        }
+        @if (row.status === 'failed') {
+          <app-button
+            variant="outline"
+            size="sm"
+            [loading]="store.busyIds().has(row.id)"
+            [ariaLabel]="'settings.epubExports.retryNamed' | transloco: { name: row.name }"
+            [ariaDescribedBy]="'epub-export-' + row.id"
+            (click)="store.retry(row.id)"
+          >
+            {{ 'common.retry' | transloco }}
+          </app-button>
+        }
+        <app-button
+          variant="danger-outline"
+          size="sm"
+          [ariaLabel]="'settings.epubExports.deleteNamed' | transloco: { name: row.name }"
+          [ariaDescribedBy]="'epub-export-' + row.id"
+          (click)="store.remove(row.id)"
+        >
+          {{ 'common.delete' | transloco }}
+        </app-button>
+      </app-settings-row>
+    }
+  </app-settings-group>
+</app-settings-stack>

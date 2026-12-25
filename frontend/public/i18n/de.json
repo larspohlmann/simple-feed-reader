@@ -139,6 +139,20 @@
       "selectFeed": "{{name}} auswählen",
       "unreadable": "Diese Datei konnte nicht gelesen werden."
     },
+    "epubExports": {
+      "title": "EPUB-Exporte",
+      "caption": "Bücher aus deinen Labels, Favoriten und gemerkten Artikeln. Die neuesten 25 bleiben erhalten.",
+      "articlesOne": "{{count}} Artikel",
+      "articlesOther": "{{count}} Artikel",
+      "queued": "In der Warteschlange",
+      "preparing": "{{done}} von {{count}} vorbereitet",
+      "failed": "Fehlgeschlagen",
+      "download": "Herunterladen",
+      "downloadNamed": "{{name}} herunterladen",
+      "retryNamed": "{{name}} erneut versuchen",
+      "deleteNamed": "{{name}} löschen",
+      "empty": "Noch keine Exporte. Wähle „Exportieren“ im ⋯-Menü eines Labels, von „Favoriten“ oder von „Gemerkt“."
+    },
     "backup": {
       "title": "Konto-Backup",
       "lead": "Lade alles herunter, was diesem Konto gehört, in einer Datei, oder ersetze dieses Konto durch ein Backup von einer anderen Instanz.",

@@ -42,6 +42,13 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('ImportSectionComponent');
   });
 
+  it('loads the EPUB exports page on its own path (#3236)', async () => {
+    const route = sections.find((candidate) => candidate.path === 'epub-exports');
+    const loaded = await (route?.loadComponent as (() => Promise<unknown>) | undefined)?.();
+
+    expect((loaded as { name: string } | undefined)?.name).toBe('EpubExportsSectionComponent');
+  });
+
   it('loads the Send to reader page on its own path', async () => {
     const route = sections.find((candidate) => candidate.path === 'send-to-reader')!;
     const loaded = await (route.loadComponent as () => Promise<unknown>)();

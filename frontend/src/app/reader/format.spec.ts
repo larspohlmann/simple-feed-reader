@@ -7,6 +7,8 @@ import {
   formatLongDate,
   formatLongDateTime,
   formatOneDecimal,
+  formatCalendarDay,
+  formatFileSize,
   formatRange,
   formatTime,
   relativeTime,
@@ -304,5 +306,42 @@ describe('formatOneDecimal', () => {
     expect(formatOneDecimal(0.85, 'en')).toBe('0.9');
     expect(formatOneDecimal(3, 'en')).toBe('3.0');
     expect(formatOneDecimal(1234.56, 'de')).toBe('1.234,6');
+  });
+});
+
+describe('formatCalendarDay', () => {
+  const now = new Date(2026, 11, 25, 12, 0);
+  const at = (day: number, hour: number): string => new Date(2026, 11, day, hour, 40).toISOString();
+
+  it('names today with the clock, in the given language', () => {
+    expect(formatCalendarDay(at(25, 10), 'en', now)).toBe('today 10:40');
+    expect(formatCalendarDay(at(25, 10), 'de', now)).toBe('heute 10:40');
+  });
+
+  it('names yesterday without a clock', () => {
+    expect(formatCalendarDay(at(24, 23), 'en', now)).toBe('yesterday');
+    expect(formatCalendarDay(at(24, 0), 'fr', now)).toBe('hier');
+  });
+
+  it('dates anything older', () => {
+    expect(formatCalendarDay(at(21, 10), 'en', now)).toBe('Dec 21');
+    expect(formatCalendarDay(at(23, 23), 'en', now)).toBe('Dec 23');
+  });
+
+  it('is empty for an unreadable instant', () => {
+    expect(formatCalendarDay('nonsense', 'en', now)).toBe('');
+  });
+});
+
+describe('formatFileSize', () => {
+  it('reads megabytes at one decimal in the given language', () => {
+    expect(formatFileSize(4_404_019, 'en')).toBe('4.2 MB');
+    expect(formatFileSize(4_404_019, 'de')).toBe('4,2 MB');
+    expect(formatFileSize(1_048_576, 'en')).toBe('1.0 MB');
+  });
+
+  it('reads whole kilobytes below one megabyte', () => {
+    expect(formatFileSize(524_288, 'en')).toBe('512 KB');
+    expect(formatFileSize(10, 'en')).toBe('1 KB');
   });
 });

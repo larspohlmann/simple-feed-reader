@@ -57,6 +57,7 @@ describe('SETTINGS_SECTIONS', () => {
       'rules',
       'feed-directory',
       'import',
+      'epub-exports',
       'send-to-reader',
       'summaries',
     ]);
