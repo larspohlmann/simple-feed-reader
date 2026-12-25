@@ -3141,18 +3141,27 @@ describe('organise mode', () => {
       expect(element.querySelector('.tagfeeds')).toBeNull();
     });
 
-    it('shows the untagged feeds while a feed is dragged with Feeds collapsed', () => {
+    it('shows the untagged feeds as soon as a feed drag starts with Feeds collapsed', () => {
       const fixture = mount({ coarse: true, organising: true, untagged: [sub(9)] });
       const element = fixture.nativeElement as HTMLElement;
       expect(element.querySelector('.feedlist .feedrow')).toBeNull();
 
       fixture.componentInstance.onFeedDragStart();
-      fixture.detectChanges();
       expect(element.querySelector('.feedlist .feedrow')).not.toBeNull();
 
       fixture.componentInstance.onDragEnd();
       fixture.detectChanges();
       expect(element.querySelector('.feedlist .feedrow')).toBeNull();
+    });
+
+    it('shows the drop hint as soon as a feed drag starts with Feeds collapsed and empty', () => {
+      const fixture = mount({ coarse: true, organising: true, untagged: [] });
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('.dropzone-hint')).toBeNull();
+
+      fixture.componentInstance.onFeedDragStart();
+
+      expect(element.querySelector('.feedlist .dropzone-hint')).not.toBeNull();
     });
 
     it('keeps the collections mounted, and only the drawer draws them as the first views group', () => {

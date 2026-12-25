@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   computed,
@@ -167,6 +168,7 @@ export class SidebarComponent {
   protected readonly counts = inject(SidebarCountsService);
   private readonly tagsStore = inject(TagsStore);
   private readonly folders = inject(OrganiseFolders);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   readonly organising = model(false);
 
   private readonly collapseButton = viewChild<ElementRef<HTMLButtonElement>>('collapseButton');
@@ -271,6 +273,8 @@ export class SidebarComponent {
 
   onFeedDragStart(): void {
     this.dragging.set(true);
+    // CDK measures the drop lists right after this event; a Feeds list still collapsed then takes no drop.
+    this.changeDetector.detectChanges();
   }
 
   onDragEnd(): void {
