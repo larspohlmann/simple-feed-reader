@@ -134,7 +134,8 @@ tag push still runs, `release.yml` starts for a commit that is not on `main`.
 
 The tag push takes it from there: `.github/workflows/release.yml` guards the
 commit, publishes the GitHub Release, and (after the first release) commits
-the changelog section back to `main`. Within a minute the one-line installer
+the changelog section back to `main`. It also folds the deleted branches' part of
+the coverage map (`backend/tests/CoverageMap/data`) into its base on `develop`. Within a minute the one-line installer
 also resolves to the new tag, and every existing install moves to it with
 `./scripts/update.sh`.
 

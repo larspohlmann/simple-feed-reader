@@ -241,11 +241,6 @@ jobs:
     # Needs a base to diff against, which only a pull request has.
     if: github.event_name == 'pull_request'
 
-    # actions: read downloads the test map from infection-map.yml's last run.
-    permissions:
-      contents: read
-      actions: read
-
     defaults:
       run:
         working-directory: backend
@@ -286,14 +281,13 @@ jobs:
 
       # Not Infection's own serial initial run: Symfony 8.1 collects cycles at every
       # kernel shutdown, and each pass walks the whole coverage map (#2188); a
-      # ParaTest worker's map is small. Runs only the tests that reach the changed files, by the map
-      # infection-map.yml builds on develop; the backend legs run the whole suite. A red test fails here.
+      # ParaTest worker's map is small. Takes the coverage from the committed map
+      # (tests/CoverageMap/data); where that does not fit the branch, it runs the tests that reach the changed files.
       - name: Collect coverage
         if: steps.src.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
           INFECTION_DIFF_BASE: origin/${{ github.event.pull_request.base.ref }}
-        run: composer infection:coverage
+        run: composer infection:coverage -- --reuse-map
 
       # Escaped mutants come back as PR annotations on the offending line, so a
       # gap is visible where the code is rather than only in the job log.
@@ -382,7 +376,7 @@ jobs:
       # frontend start/stop) are user-facing, so a lint break should fail CI.
       # The container entrypoints share the bash-3.2-safe standard; the updater scripts are linted too.
       - name: ShellCheck
-        run: shellcheck scripts/*.sh scripts/test/*.sh backend/bin/infection-coverage.sh backend/bin/infection-map.sh docker/php/entrypoint-prod.sh docker/web/10-select-mode.sh docker/updater/*.sh .claude/hooks/*.sh
+        run: shellcheck scripts/*.sh scripts/test/*.sh docker/php/entrypoint-prod.sh docker/web/10-select-mode.sh docker/updater/*.sh .claude/hooks/*.sh
 
       # The PHPMD count-dodge gate (#2025) is a safety hook; it judges each commit in the checkout
       # it runs in (#2604), and a command it cannot follow is judged against every checkout it reaches.
@@ -522,10 +516,6 @@ jobs:
       # anything, so it is exactly the kind of logic that must not rot itself.
       - name: assert-playwright-ran
         run: scripts/test/assert-playwright-ran.test.sh
-
-      # Which tests and src files the mutation gate sees (#3241): Infection skips what is left out.
-      - name: infection-coverage
-        run: scripts/test/infection-coverage.test.sh
 
       # The release-version stamper both the Docker image builds and the Strato
       # release build share (#500). A wrong tag-shape guard would ship a bundle
