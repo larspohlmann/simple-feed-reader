@@ -486,7 +486,7 @@ final class LabelActionHandlerTest extends DbTestCase
         $this->handler->apply([self::match($rule, $this->persistEntry($this->feed, 'A tablet'))]);
         $recorder = $this->recorder();
 
-        $this->handler->withdraw($rule->requireId(), []);
+        $this->withdraw($rule);
 
         $isLock = static fn (string $sql): bool => str_ends_with($sql, ' FOR UPDATE');
         self::assertSame(
@@ -511,7 +511,7 @@ final class LabelActionHandlerTest extends DbTestCase
 
         self::assertSame(
             [$own->requireId(), $newerOwn->requireId()],
-            $this->handler->withdraw($rule->requireId(), []),
+            $this->withdraw($rule),
         );
 
         self::assertSame(
@@ -530,7 +530,7 @@ final class LabelActionHandlerTest extends DbTestCase
 
         self::assertSame(
             [$dropped->requireId()],
-            $this->handler->withdraw($rule->requireId(), [$this->feed->requireId()]),
+            $this->withdraw($rule, [$this->feed->requireId()]),
         );
 
         self::assertSame([[$kept->requireId(), $rule->requireId()]], $this->findLabelRows($this->work));
@@ -541,7 +541,7 @@ final class LabelActionHandlerTest extends DbTestCase
         $rule = $this->persistLabelingRule($this->work);
         $this->handler->apply(self::matchAll($rule, $this->persistMany(501)));
 
-        self::assertCount(501, $this->handler->withdraw($rule->requireId(), []));
+        self::assertCount(501, $this->withdraw($rule));
 
         self::assertSame([], $this->findLabelRows($this->work));
     }
@@ -570,6 +570,18 @@ final class LabelActionHandlerTest extends DbTestCase
         self::assertSame(
             [[$elsewhere->requireId(), $bobsRule->requireId()], [$inFeed->requireId(), $bobsRule->requireId()]],
             $this->findLabelRows($bobsLabel),
+        );
+    }
+
+    /**
+     * @param list<int> $keptFeedIds
+     *
+     * @return list<int>
+     */
+    private function withdraw(Rule $rule, array $keptFeedIds = []): array
+    {
+        return $this->entityManager->wrapInTransaction(
+            fn (): array => $this->handler->withdraw($rule->requireId(), $keptFeedIds),
         );
     }
 

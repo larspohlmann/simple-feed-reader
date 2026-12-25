@@ -73,7 +73,7 @@ final readonly class DigestComposer
                 => \array_slice($section->entryIds, 0, self::PER_SECTION),
             $sections,
         );
-        $entriesById = $this->buildEntriesById($userId, array_values(array_unique(array_merge(...$shownIds))));
+        $entriesById = $this->findEntriesById($userId, array_values(array_unique(array_merge(...$shownIds))));
         $groups = [];
         foreach ($sections as $position => $section) {
             $entries = self::pickInOrder($shownIds[$position], $entriesById);
@@ -90,7 +90,7 @@ final readonly class DigestComposer
      *
      * @return array<int, DigestEntryModel>
      */
-    private function buildEntriesById(int $userId, array $entryIds): array
+    private function findEntriesById(int $userId, array $entryIds): array
     {
         $entriesById = [];
         foreach ($this->entries->findCompletionRowsForUser($userId, $entryIds) as $row) {

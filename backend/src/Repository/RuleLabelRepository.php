@@ -15,8 +15,8 @@ use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * What rules do to labels. A label not set by hand always has the row of a rule that sets it. Whoever writes both locks
- * the rules first, then their rows, then the labels; else MySQL can deadlock.
+ * What rules do to labels. A label not set by hand always has the row of a rule that sets it. A writer that needs rule
+ * locks takes them first; the rows of the rules come before the labels. Else MySQL can deadlock.
  */
 final readonly class RuleLabelRepository
 {
@@ -99,7 +99,7 @@ final readonly class RuleLabelRepository
     }
 
     /**
-     * Expects the rule to have the label its rows were stored for.
+     * Runs in the caller's transaction. Expects the rule to have the label its rows were stored for.
      *
      * @param list<int> $keptFeedIds with none, all the rule did goes
      *
@@ -108,11 +108,9 @@ final readonly class RuleLabelRepository
     public function deleteForRule(int $ruleId, array $keptFeedIds): array
     {
         $entryIds = $this->findEntryIds($ruleId, $keptFeedIds);
-        $this->entityManager->getConnection()->transactional(function () use ($ruleId, $entryIds): void {
-            foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
-                $this->giveUpEntries($ruleId, $chunk);
-            }
-        });
+        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
+            $this->giveUpEntries($ruleId, $chunk);
+        }
 
         return $entryIds;
     }

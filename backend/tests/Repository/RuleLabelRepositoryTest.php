@@ -23,6 +23,7 @@ use App\Tests\Support\PersistsEntryCopies;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SimulatedFailure;
+use Doctrine\ORM\TransactionRequiredException;
 
 final class RuleLabelRepositoryTest extends DbTestCase
 {
@@ -110,7 +111,7 @@ final class RuleLabelRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$this->entry->requireId()],
-            $this->ruleLabels()->deleteForRule($this->first->requireId(), []),
+            $this->deleteForRule($this->first),
         );
 
         self::assertSame(
@@ -128,14 +129,14 @@ final class RuleLabelRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$this->entry->requireId(), $onlyFirst->requireId()],
-            $this->ruleLabels()->deleteForRule($this->first->requireId(), []),
+            $this->deleteForRule($this->first),
         );
         self::assertSame(
             [[$this->entry->requireId(), $this->second->requireId()]],
             $this->findLabelRows($this->work),
         );
 
-        $this->ruleLabels()->deleteForRule($this->second->requireId(), []);
+        $this->deleteForRule($this->second);
         self::assertSame([], $this->findLabelRows($this->work));
     }
 
@@ -149,7 +150,7 @@ final class RuleLabelRepositoryTest extends DbTestCase
             $this->match($rule, $this->entry);
         }
 
-        $this->ruleLabels()->deleteForRule($this->first->requireId(), []);
+        $this->deleteForRule($this->first);
 
         self::assertSame([], $this->findLabelRows($this->work));
         self::assertCount(1, $this->findLabelRows($later));
@@ -163,12 +164,21 @@ final class RuleLabelRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$this->entry->requireId()],
-            $this->ruleLabels()->deleteForRule($this->first->requireId(), []),
+            $this->deleteForRule($this->first),
         );
 
         self::assertSame([[$this->entry->requireId(), null]], $this->findLabelRows($this->work));
         self::assertSame(self::HAND_LABELLED_AT, $this->readLabeledAt($this->work, $this->entry));
         self::assertSame([], $this->findMatchRows($this->work));
+    }
+
+    public function testRemovingARuleNeedsTheCallersTransaction(): void
+    {
+        $this->match($this->first, $this->entry);
+
+        $this->expectException(TransactionRequiredException::class);
+
+        $this->ruleLabels()->deleteForRule($this->first->requireId(), []);
     }
 
     public function testDroppedFeedsTakeOnlyThatRulesRowsThere(): void
@@ -182,7 +192,7 @@ final class RuleLabelRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$inBoth->requireId(), $inFirst->requireId()],
-            $this->ruleLabels()->deleteForRule($this->first->requireId(), [$this->feed->requireId()]),
+            $this->deleteForRule($this->first, [$this->feed->requireId()]),
         );
 
         self::assertSame(
@@ -298,6 +308,18 @@ final class RuleLabelRepositoryTest extends DbTestCase
         self::assertSame([[$byHand->requireId(), null]], $this->findLabelRows($this->work));
         self::assertSame([], $this->findMatchRows($this->work));
         self::assertSame([], $this->findLabelRows($strangersLabel));
+    }
+
+    /**
+     * @param list<int> $keptFeedIds
+     *
+     * @return list<int>
+     */
+    private function deleteForRule(Rule $rule, array $keptFeedIds = []): array
+    {
+        return $this->entityManager->wrapInTransaction(
+            fn (): array => $this->ruleLabels()->deleteForRule($rule->requireId(), $keptFeedIds),
+        );
     }
 
     private function matchBothRules(Entry $entry): int
