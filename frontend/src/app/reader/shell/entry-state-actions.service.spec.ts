@@ -41,6 +41,7 @@ import { TestListContext, provideRouteListForTest } from '../../../testing/list-
 import { ListCover } from './list-cover';
 import type { ListHeading } from './list-heading.service';
 import { Mark } from '../state/marks';
+import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { Problem } from '../../core/problem';
 import {
   provideTrendingCountStub,
@@ -93,6 +94,7 @@ function createActions(collaborators: Collaborators): EntryStateActions {
         provide: LabelsStore,
         useValue: {
           reload: jest.fn(),
+          reloadIfStale: jest.fn(),
           moveUnread: () => unreadMove,
           removed$: EMPTY,
           ...collaborators.labels,
@@ -735,12 +737,14 @@ describe('EntryStateActions unsharing (#2007)', () => {
 
 describe('EntryStateActions deleting my own post (#1972)', () => {
   const deletePost = jest.fn<Observable<void>, [EntryDto]>();
+  const reloadLabels = jest.fn();
   const openEntryId = signal<number | null>(null);
   let actions: EntryStateActions;
   let navigate: jest.SpyInstance;
 
   beforeEach(() => {
     deletePost.mockReset().mockReturnValue(of(undefined));
+    reloadLabels.mockReset();
     openEntryId.set(null);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
@@ -757,7 +761,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: { removed$: EMPTY } },
+        { provide: LabelsStore, useValue: { reload: reloadLabels, removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -777,6 +781,12 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
     expect(reloadReadingCounts).toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('recounts the labels the deleted post carried (#3228)', () => {
+    actions.deletePost(anEntry({ id: 7, labels: [work] }));
+
+    expect(reloadLabels).toHaveBeenCalledTimes(1);
   });
 
   it('closes the article of the deleted post as Back does', () => {
@@ -824,7 +834,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: { removed$: EMPTY } },
+        { provide: LabelsStore, useValue: { reload: jest.fn(), removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -1604,8 +1614,86 @@ describe("EntryStateActions moving the labels' unread counts (#3228)", () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     ctrl.verify();
     localStorage.clear();
+  });
+
+  const letTheTalliesGoStale = () =>
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + SIDEBAR_RELOAD_INTERVAL_MS);
+  const stateRequest = (id: number) => ctrl.expectOne(`https://api.test/api/entries/${id}/state`);
+
+  type Counts = [number, number, number];
+  it.each<{ post: string; carried: LabelPill[]; atFirst: Counts; answered: Counts }>([
+    {
+      post: 'a copy of a post labelled elsewhere',
+      carried: [],
+      atFirst: [5, 6, 10],
+      answered: [4, 6, 9],
+    },
+    {
+      post: 'a cross-post whose earlier twin stays unread',
+      carried: [work],
+      atFirst: [4, 6, 9],
+      answered: [5, 6, 10],
+    },
+    {
+      post: 'a muted post, which no folder lists',
+      carried: [work],
+      atFirst: [4, 6, 9],
+      answered: [5, 6, 10],
+    },
+  ])('reading $post is corrected by the server', ({ carried, atFirst, answered }) => {
+    letTheTalliesGoStale();
+
+    actions.toggleRead(showRow(anEntry({ id: 9, labels: carried })));
+    expect(unreadCounts()).toEqual(atFirst);
+    ctrl.expectNone(LABELS_URL);
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    answerTallies(...answered);
+    expect(unreadCounts()).toEqual(answered);
+  });
+
+  describe('ten quick reads', () => {
+    const ids = Array.from({ length: 10 }, (_, index) => index + 20);
+    const read = (id: number) => actions.toggleRead(showRow(anEntry({ id, labels: [home] })));
+
+    it('ask for the tallies once, after the last is saved', () => {
+      letTheTalliesGoStale();
+      ids.forEach(read);
+
+      ids.forEach((id) => {
+        ctrl.expectNone(LABELS_URL);
+        stateRequest(id).flush({ state: {} });
+      });
+
+      answerTallies(5, 0, 0);
+    });
+
+    it('ask once when each is saved before the next, though they cross the answer', () => {
+      letTheTalliesGoStale();
+
+      ids.forEach((id) => {
+        read(id);
+        stateRequest(id).flush({ state: {} });
+      });
+
+      expect(ctrl.match(LABELS_URL)).toHaveLength(1);
+      expect(unreadCounts()).toEqual([5, 0, 0]);
+    });
+  });
+
+  it('two quick label changes ask for the tallies once, after the last is saved', () => {
+    showRow(anEntry({ id: 9 }));
+    actions.attachLabel(row(), work);
+    actions.attachLabel(row(), home);
+
+    ctrl.expectOne('https://api.test/api/entries/9/labels/3').flush(null);
+    ctrl.expectNone(LABELS_URL);
+    ctrl.expectOne('https://api.test/api/entries/9/labels/4').flush(null);
+
+    answerTallies(6, 7, 11);
   });
 
   it('reading a post lowers each of its labels and the total once, asking for no tallies', () => {

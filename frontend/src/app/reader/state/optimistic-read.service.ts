@@ -10,9 +10,9 @@ import { SavedSearchesStore } from './saved-searches.store';
 import { StoryUnreadStore } from './story-unread.store';
 import { SubscriptionsStore } from './subscriptions.store';
 
-/** Every unread count one post is part of, as the post is read. */
+/** Reads a post in every unread count it is part of, ahead of the server. */
 @Injectable({ providedIn: 'root' })
-export class EntryReadCounts {
+export class OptimisticRead {
   private readonly rows = inject(EntryRowCache);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly readingCounts = inject(ReadingCounts);
@@ -23,7 +23,7 @@ export class EntryReadCounts {
   private readonly labels = inject(LabelsStore);
 
   /** Lowers the counts of an unread entry now, recounts once the read is saved, puts them back if it fails. */
-  lowerFor(entry: EntryDto): StateSaveOutcome {
+  lowerCounts(entry: EntryDto): StateSaveOutcome {
     this.subscriptions.markArticleRead(entry);
     this.savedSearches.markEntryRead(entry.id);
     this.storyUnread.markEntriesRead([entry.id]);
@@ -35,8 +35,9 @@ export class EntryReadCounts {
       },
       onSaved: () => {
         this.storyUnread.confirmEntriesRead([entry.id]);
-        labelMove?.onSaved();
         if (mayReadOtherLabels(entry)) this.labels.reload();
+        labelMove?.onSaved();
+        this.labels.reloadIfStale();
         this.recount();
       },
       onFailed: () => {

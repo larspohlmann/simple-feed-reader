@@ -5,7 +5,8 @@ import { ForYouCountStore } from './for-you-count.store';
 import { SubscriptionsStore } from './subscriptions.store';
 import { YourStreamCountStore } from './your-stream-count.store';
 
-/** The counts reading moves: the subscriptions', For you's and Your stream's. */
+/** The counts asked for after every read: the subscriptions', For you's and Your stream's. The label tallies cost too
+ *  much for that, so whoever needs them reloads `LabelsStore` as well. */
 @Injectable({ providedIn: 'root' })
 export class ReadingCounts {
   private readonly subscriptions = inject(SubscriptionsStore);
@@ -19,7 +20,7 @@ export class ReadingCounts {
     this.yourStreamCount.load();
   }
 
-  /** Drops the marked list's own badge at once; every other badge waits for `reload()`. */
+  /** Drops the marked list's own badge at once; every other badge waits for the recount. */
   markTargetRead(target: MarkReadTarget): void {
     if (target.scope === 'for-you') this.forYouCount.markListRead();
     else if (target.scope === 'your-stream') this.yourStreamCount.markListRead();

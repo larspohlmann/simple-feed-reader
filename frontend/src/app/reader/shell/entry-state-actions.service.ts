@@ -11,7 +11,7 @@ import { EntrySocialActs } from '../state/entry-social-acts';
 import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimistic-patches';
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
-import { EntryReadCounts } from '../state/entry-read-counts.service';
+import { OptimisticRead } from '../state/optimistic-read.service';
 import { ReadingCounts } from '../state/reading-counts.service';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
 import { entryParam } from '../query/slug';
@@ -46,7 +46,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly readingCounts = inject(ReadingCounts);
-  private readonly readCounts = inject(EntryReadCounts);
+  private readonly optimisticRead = inject(OptimisticRead);
   private readonly labels = inject(LabelsStore);
   private readonly routeState = inject(ReaderRouteState);
   private readonly pageSwap = inject(PageArticleSwap);
@@ -223,6 +223,7 @@ export class EntryStateActions implements EntryActionHandler {
     this.list().markLeaving(id);
     if (this.routeState.openEntryId() === id) this.closeEntry();
     this.readingCounts.reload();
+    this.labels.reload();
   }
 
   /** The article is gone with its last mark, yet stays readable as the page it was saved from. */
@@ -249,7 +250,7 @@ export class EntryStateActions implements EntryActionHandler {
 
   /** Viewing a visible entry reads it too. */
   private viewOptimistically(entry: EntryDto): StateSaveOutcome {
-    return entry.isHidden ? {} : this.readCounts.lowerFor(entry);
+    return entry.isHidden ? {} : this.optimisticRead.lowerCounts(entry);
   }
 
   /** Judged on the row as shown, not the caller's copy, which a menu may have held since it opened: a change it
@@ -263,8 +264,8 @@ export class EntryStateActions implements EntryActionHandler {
     const unreadMove = this.labels.moveUnread(shown, changed);
     save().subscribe({
       next: () => {
-        unreadMove.onSaved();
         this.labels.reload();
+        unreadMove.onSaved();
       },
       error: (error: HttpErrorResponse) => {
         unreadMove.onFailed();
@@ -312,7 +313,7 @@ export class EntryStateActions implements EntryActionHandler {
     this.api.markEntriesRead(ids).subscribe({
       next: () => {
         this.rows.markHiddenLocally(ids);
-        this.readCounts.recountAfterFolded(ids);
+        this.optimisticRead.recountAfterFolded(ids);
       },
       error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
     });

@@ -37,7 +37,7 @@ export type LabelFilter = number | 'unlabeled';
 /** The lists a label narrows: the saved collections, and every labelled article. */
 export type LabelCollection = 'favorites' | 'kept' | 'labeled';
 
-/** Each collection's sidebar icon, chevron label key, and the tally field counting its posts. */
+/** Each collection's sidebar icon, chevron label key, and the tally field its label rows show. */
 export const COLLECTIONS = {
   favorites: {
     icon: 'star',
@@ -45,10 +45,10 @@ export const COLLECTIONS = {
     countField: 'favoriteCount',
   },
   kept: { icon: 'bookmark', toggleKey: 'reader.labels.toggleKept', countField: 'keptCount' },
-  labeled: { icon: 'label', toggleKey: 'reader.labels.toggleLabeled', countField: 'articleCount' },
+  labeled: { icon: 'label', toggleKey: 'reader.labels.toggleLabeled', countField: 'unreadCount' },
 } as const satisfies Record<
   LabelCollection,
-  { icon: string; toggleKey: string; countField: 'favoriteCount' | 'keptCount' | 'articleCount' }
+  { icon: string; toggleKey: string; countField: 'favoriteCount' | 'keptCount' | 'unreadCount' }
 >;
 
 export function isLabelCollection(kind: string): kind is LabelCollection {

@@ -124,7 +124,7 @@ export class SidebarCollectionComponent {
       .labels()
       .filter((label) => listsEveryLabel || label[countField] > 0)
       .map((label) => ({
-        ...this.folderFor(label.id, listsEveryLabel ? label.unreadCount : label[countField]),
+        ...this.folderFor(label.id, label[countField]),
         filter: label.id,
         label,
       }));

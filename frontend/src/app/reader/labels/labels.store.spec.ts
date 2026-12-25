@@ -145,7 +145,7 @@ describe('LabelsStore (#2581)', () => {
       const crossed = ctrl.expectOne(LABELS_URL);
       const move = store.moveUnread(labelledTwice, read);
 
-      crossed.flush({ labels: [office, home], unlabeled: {}, labeledCount: 12 });
+      expect(crossed.cancelled).toBe(true);
       expect(unreadCounts()).toEqual([4, 5, 9]);
 
       move.onSaved();
@@ -153,19 +153,59 @@ describe('LabelsStore (#2581)', () => {
       expect(unreadCounts()).toEqual([4, 5, 9]);
     });
 
-    it('drop an answer asked for while a read is out, and ask again after the last read', () => {
+    it('ask once, after the last read is saved, for tallies wanted while reads are out', () => {
       const first = store.moveUnread(labelledTwice, read);
       const second = store.moveUnread(labelled, { ...labelled, isHidden: true });
       store.reload();
-      answerUnread(5, 6, 10);
       expect(unreadCounts()).toEqual([3, 5, 8]);
 
       first.onSaved();
+      store.reload();
       ctrl.expectNone(LABELS_URL);
       second.onSaved();
 
       answerUnread(3, 5, 8);
       expect(unreadCounts()).toEqual([3, 5, 8]);
+    });
+
+    it('do not ask again on each read after the tallies failed', () => {
+      store.reload();
+      ctrl.expectOne(LABELS_URL).flush(null, { status: 500, statusText: 'Server Error' });
+
+      store.moveUnread(labelledTwice, read).onSaved();
+
+      ctrl.expectNone(LABELS_URL);
+      expect(unreadCounts()).toEqual([4, 5, 9]);
+    });
+
+    describe('once the tallies are stale', () => {
+      beforeEach(() => {
+        jest.spyOn(Date, 'now').mockReturnValue(Date.now() + SIDEBAR_RELOAD_INTERVAL_MS);
+      });
+      afterEach(() => jest.restoreAllMocks());
+
+      it('wait for the last read before a poll tick asks', () => {
+        const move = store.moveUnread(labelledTwice, read);
+        store.reloadIfStale();
+        ctrl.expectNone(LABELS_URL);
+
+        move.onSaved();
+        store.reloadIfStale();
+
+        answerUnread(4, 5, 9);
+      });
+
+      it('let an answer go that a read crossed, and wait for the next window', () => {
+        store.reloadIfStale();
+        const crossed = ctrl.expectOne(LABELS_URL);
+
+        store.moveUnread(labelledTwice, read).onSaved();
+        store.reloadIfStale();
+
+        expect(crossed.cancelled).toBe(true);
+        ctrl.expectNone(LABELS_URL);
+        expect(unreadCounts()).toEqual([4, 5, 9]);
+      });
     });
 
     it('leave the next account alone when a read of the last one fails', () => {

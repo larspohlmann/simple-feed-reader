@@ -18,8 +18,6 @@ export interface UnreadMove {
   onFailed(): void;
 }
 
-const NOTHING_MOVED: UnreadMove = { onSaved: () => undefined, onFailed: () => undefined };
-
 /** The reader's labels, in the reader's order, with how many posts each sorts, how many favorites and kept
  *  posts carry none, and how many articles carry any.
  *  Every change to a label reloads the tallies (a new one through the attach that follows it) and reaches the rows
@@ -34,6 +32,7 @@ export class LabelsStore {
   private readonly storedLabeledCount = signal(0);
   private readonly storedUnreadLabeledCount = signal(0);
   private readonly unsavedMoves = new Set<UnreadMove>();
+  /** Whether a caller still waits for tallies counted after every unsaved move. */
   private recountIsDue = false;
 
   private readonly hasLoaded = signal(false);
@@ -67,26 +66,35 @@ export class LabelsStore {
     });
   }
 
+  /** Waits for the last unsaved move; only the first tallies are asked for at once, and then again after it. */
   reload(): void {
+    this.recountIsDue = true;
+    if (this.unsavedMoves.size === 0 || !this.hasLoaded()) this.load();
+  }
+
+  /** Asks at most once per freshness window (#708), and not while tallies or a move are out. An answer a move
+   *  crosses is let go until the next window. */
+  reloadIfStale(): void {
+    if (this.unsavedMoves.size === 0 && this.loads.isStale()) this.load();
+  }
+
+  private load(): void {
     this.loadError.set(null);
-    if (this.unsavedMoves.size > 0) this.recountIsDue = true;
     this.loads.run(
       this.api.tallies(),
       (response) => {
-        if (this.recountIsDue && this.hasLoaded()) return;
+        this.recountIsDue = this.unsavedMoves.size > 0;
         this.storedLabels.set([...response.labels]);
         this.storedUnlabeled.set(response.unlabeled);
         this.storedLabeledCount.set(response.labeledCount);
         this.storedUnreadLabeledCount.set(response.unreadLabeledCount);
         this.hasLoaded.set(true);
       },
-      (error) => this.loadError.set(parseProblem(error as HttpErrorResponse)),
+      (error) => {
+        this.recountIsDue = this.unsavedMoves.size > 0;
+        this.loadError.set(parseProblem(error as HttpErrorResponse));
+      },
     );
-  }
-
-  /** The counts poll's reload (#708), inside the freshness window and with nothing out a no-op. */
-  reloadIfStale(): void {
-    if (this.loads.isStale()) this.reload();
   }
 
   /** Lists the new label at once with no posts counted; an attach that follows reloads the tallies. */
@@ -132,20 +140,19 @@ export class LabelsStore {
     return this.api.detach(entryId, labelId);
   }
 
-  /** Moves the unread counts at once from what `before` adds to them to what `after` does. Tallies read while the
-   *  request is out may or may not know of it, so their answer is dropped and asked for again. */
+  /** Moves the unread counts at once from what `before` adds to them to what `after` does. Tallies asked for
+   *  before may or may not know of it, so they are cancelled, save the first ones. */
   moveUnread(before: EntryDto, after: EntryDto): UnreadMove {
     const left = unreadLabelIds(before);
     const joined = unreadLabelIds(after);
-    if (left.size + joined.size === 0) return NOTHING_MOVED;
-    if (this.loads.isOut()) this.recountIsDue = true;
+    if (this.loads.isOut() && this.hasLoaded()) this.loads.supersede();
     this.shiftUnread(left, joined);
     const move: UnreadMove = {
       onSaved: () => this.settle(move),
       onFailed: () => {
         if (!this.unsavedMoves.has(move)) return;
         this.shiftUnread(joined, left);
-        this.recountIsDue = true;
+        if (left.size + joined.size > 0) this.recountIsDue = true;
         this.settle(move);
       },
     };
@@ -165,10 +172,8 @@ export class LabelsStore {
   }
 
   private settle(move: UnreadMove): void {
-    this.unsavedMoves.delete(move);
-    if (this.unsavedMoves.size > 0 || !this.recountIsDue) return;
-    this.recountIsDue = false;
-    this.reload();
+    if (!this.unsavedMoves.delete(move)) return;
+    if (this.unsavedMoves.size === 0 && this.recountIsDue) this.load();
   }
 
   private shiftUnread(left: ReadonlySet<number>, joined: ReadonlySet<number>): void {
