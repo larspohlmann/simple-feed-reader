@@ -109,8 +109,9 @@ EPUB exports
 - EPUB 3, plus the contents list of EPUB 2 for older e-readers (agreed).
 - Title: the export's name and its date, as in "Reading list – 2026-12-25", so two books of one label tell apart on the
   shelf (call). Headings, notes and `dc:language` use the account language.
-- A contents page, then one section per feed, feeds alphabetical, the newest article first in each (agreed). Feeds carry
-  the name the reader gave them.
+- A contents page, then the articles by feed, feeds alphabetical, the newest article first in each (agreed). Feeds carry
+  the name the reader gave them. A feed is a heading in the contents, linked to its first article, and has no page of its
+  own (#3253). The contents page is the marked start page, as Apple Books otherwise skips it (#3253).
 - Each article has its title, feed, author, date and a link to the original.
 - A post without a title is listed by its author, or its feed, and the date (call).
 - **Text.** The reader's full text. When the page can't be read, the feed's text with a note (agreed). A paywalled

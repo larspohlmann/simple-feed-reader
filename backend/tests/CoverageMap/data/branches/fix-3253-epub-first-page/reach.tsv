@@ -1,0 +1,42 @@
+src/Enum/Support/BackedValues.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+	tests/Repository/SharedLinkResolutionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerStalenessTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+	tests/Repository/SharedLinkResolutionRepositoryTest.php
+src/Service/Ingestion/Language/PreviewLanguage.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Doctrine/SearchFoldOnSqliteTest.php
+	tests/Http/MeProfileJsonTest.php
+	tests/Repository/EntryStateRepositoryTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/FeedIdsInSavedSearchesForUserTest.php
+	tests/Repository/LabelRepositoryTest.php
+	tests/Repository/RuleRepositoryTest.php
+	tests/Repository/TagRepositoryTest.php
+	tests/Repository/YourStreamMembershipRepositoryTest.php
+	tests/Service/Curation/Recommendation/FeatureUse/RecommendationRunsInUseTest.php
+	tests/Service/Curation/Recommendation/Feed/RecommendationFeedPagerTest.php
+	tests/Service/Curation/Recommendation/Pool/ArticleLinesTest.php
+	tests/Service/Curation/Recommendation/Pool/RecommendationCandidateLoaderTest.php
+	tests/Service/Curation/Recommendation/Profile/ProfileSettingsProviderTest.php
+	tests/Service/Curation/Recommendation/Run/Pass/RecordedCallTest.php
+	tests/Service/Curation/Trending/StoryBuildPolicy/WeekStoryBuildPolicyTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerOrphanSweepTest.php
+	tests/Service/Library/Tag/Pass/TagTreeTest.php
+	tests/Service/Operations/Backup/Dto/BackupLine/SubscriptionLineTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/PrivateFeedSyncTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/PlannedTask/PlannedTaskRecorderTest.php
+	tests/Service/Operations/Settings/SettingsResetBetweenMessagesTest.php
+	tests/Service/Operations/Worker/AdvanceRecommendationRunsTest.php
+	tests/Service/Operations/Worker/RunDueStoryAiTasksTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Social/Bluesky/BlueskySessionForgetListenerTest.php
+	tests/Service/Social/Social/SocialCommentLikesTest.php
+	tests/Service/Sourcing/Discovery/SoundCloudProfileDiscoveryTest.php

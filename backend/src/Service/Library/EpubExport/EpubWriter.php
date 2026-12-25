@@ -80,10 +80,6 @@ final readonly class EpubWriter
         yield 'OEBPS/toc.ncx' => $this->twig->render('epub/toc.ncx.twig', $context);
         yield 'OEBPS/style.css' => $this->twig->render('epub/style.css');
         foreach ($sections as $section) {
-            yield 'OEBPS/' . $section['file'] => $this->twig->render(
-                'epub/section.xhtml.twig',
-                [...$context, 'section' => $section],
-            );
             foreach ($section['articles'] as $article) {
                 yield 'OEBPS/' . $article['file'] => $this->twig->render(
                     'epub/article.xhtml.twig',
@@ -95,7 +91,7 @@ final readonly class EpubWriter
 
     /**
      * @return list<array{
-     *     id: string, file: string, title: string, playOrder: int, articles: list<array<string, string>>
+     *     file: string, title: string, playOrder: string, articles: list<array<string, string>>
      * }>
      */
     private function buildContents(EpubBookModel $book): array
@@ -104,26 +100,22 @@ final readonly class EpubWriter
         $dateFormatter = new \IntlDateFormatter($book->locale, $long, \IntlDateFormatter::NONE, 'UTC');
         $sections = [];
         $articleNumber = 0;
-        $playOrder = 0;
-        foreach ($book->sections as $index => $section) {
+        foreach ($book->sections as $section) {
             $feedTitle = $this->buildFeedTitle($section, $book->locale);
-            $sectionOrder = ++$playOrder;
             $articles = [];
             foreach ($section->articles as $article) {
                 $id = sprintf('article-%03d', ++$articleNumber);
                 $articles[] = [
                     'id' => $id,
                     'file' => $id . '.xhtml',
-                    'playOrder' => (string) ++$playOrder,
+                    'playOrder' => (string) $articleNumber,
                     ...$this->buildArticle($article, $feedTitle, $dateFormatter),
                 ];
             }
-            $id = sprintf('section-%02d', $index + 1);
             $sections[] = [
-                'id' => $id,
-                'file' => $id . '.xhtml',
+                'file' => $articles[0]['file'],
                 'title' => $feedTitle,
-                'playOrder' => $sectionOrder,
+                'playOrder' => $articles[0]['playOrder'],
                 'articles' => $articles,
             ];
         }

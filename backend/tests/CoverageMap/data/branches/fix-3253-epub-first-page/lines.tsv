@@ -1,0 +1,17 @@
+src/Service/Library/EpubExport/EpubWriter.php	24f05cb82e42f8f34b05bcf825c0bb7d9ccfb641
+	__construct()	21-25
+	addEntries()	42-55
+	buildArticle()	134-153
+	buildContents()	97-124
+	buildFeedTitle()	126-131
+	renderTexts()	65-90
+	requireStored()	57-62
+	write()	28-40
+	tests/Controller/MaintenanceControllerTest.php	25
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php	25,30-31,33-34,36-37,39,44-48,50-53,59-60,67-75,77-87,99-113,115-120,123,128,130,139-142,144-152
+	tests/Service/Library/EpubExport/EpubWriterTest.php	25,30-31,33-34,36-37,39,44-48,50-53,59-60,67-75,77-87,99-113,115-120,123,128,130,139-142,144-152
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php	25
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php	25
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php	25
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php	25
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php	25
