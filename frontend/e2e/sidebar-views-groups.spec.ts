@@ -445,3 +445,17 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
     });
   }
 }
+
+test.describe('the airy views in organise mode', () => {
+  test.use(VIEWPORTS.phone);
+
+  test('the first group draws its rule under the hint (#3257)', async ({ page }) => {
+    const sidebar = await openSidebar(page, 'airy', { everyView: true });
+    const firstGroup = sidebar.locator('.views-group').first();
+    await expect(firstGroup).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+
+    await sidebar.getByRole('switch', { name: 'Organise' }).click();
+
+    await expect(firstGroup).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  });
+});

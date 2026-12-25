@@ -1,13 +1,14 @@
 import { Signal, computed, linkedSignal } from '@angular/core';
 import { ToggleStart, persistedToggle } from './persisted-toggle';
 
-/** A sidebar folder's open state: stored by its chevron, and opened without storing while one of its children is current. */
+/** A sidebar folder's open state and its toggle. */
 export interface FolderToggle {
   readonly expanded: Signal<boolean>;
   toggle(): void;
 }
 
 /**
+ * Stored by its chevron, and opened without storing while one of its children is current.
  * `currentChild` is null or false while no child is current. The chevron closes a folder a child
  * opened until `currentChild` changes; leaving the child falls back to the stored state.
  */
