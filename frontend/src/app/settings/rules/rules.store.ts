@@ -11,7 +11,7 @@ import { LabelRuleDto, RuleChange, RuleDto, RulesApi } from './rules-api';
 
 export const MATCHING_POLL_MS = 5000;
 
-/** The reader's rules, held while a page watches them, so that the pages showing them cannot disagree (#3233). */
+/** The reader's rules, kept between visits, so that the pages showing them cannot disagree (#3233). */
 @Injectable({ providedIn: 'root' })
 export class RulesStore {
   private readonly api = inject(RulesApi);
@@ -22,6 +22,8 @@ export class RulesStore {
   private readonly listed = accountSignal<RuleDto[]>([]);
   private readonly loadedOnce = accountSignal(false);
   private readonly problem = accountSignal<Problem | null>(null);
+  /** Whether the last load of this visit succeeded; rows kept from an earlier one may miss a rule. */
+  private readonly isCurrent = accountSignal(false);
   private readonly loads = new StaleGatedLoad();
   private readonly digestChoices = new PendingDigestChoices({
     rows: this.listed,
@@ -39,27 +41,27 @@ export class RulesStore {
   readonly loadError = this.problem.asReadonly();
 
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
-  private watchingPages = 0;
+  private isWatched = false;
 
   constructor() {
     onIdentityChange(() => this.stopLoading());
   }
 
-  /** Loads now, then every MATCHING_POLL_MS while a rule matches, until the last watching page is gone. */
+  /** Loads now, then every MATCHING_POLL_MS while a rule matches, until the page is gone. The router destroys a page
+   *  before it creates the next, so one watches at a time. */
   watch(destroyRef: DestroyRef): void {
-    this.watchingPages++;
+    this.isWatched = true;
     destroyRef.onDestroy(() => this.leave());
     this.load();
   }
 
   adoptChange(change: RuleChange): void {
-    const holdsEveryRule = this.loadedOnce() && this.problem() === null;
     const changedId = change.type === 'saved' ? change.rule.id : change.ruleId;
     this.listed.update((rules) => {
       const others = rules.filter((rule) => rule.id !== changedId);
       return change.type === 'saved' ? [...others, change.rule] : others;
     });
-    if (holdsEveryRule) this.schedulePoll();
+    if (this.isCurrent()) this.schedulePoll();
     else this.load();
     this.reloadLists();
   }
@@ -69,17 +71,15 @@ export class RulesStore {
   }
 
   private leave(): void {
-    this.watchingPages--;
-    if (this.watchingPages > 0) return;
+    this.isWatched = false;
+    this.isCurrent.set(false);
     this.stopLoading();
-    this.listed.set([]);
-    this.loadedOnce.set(false);
-    this.problem.set(null);
   }
 
   private load(): void {
-    if (this.watchingPages === 0) return;
+    if (!this.isWatched) return;
     this.stopLoading();
+    this.problem.set(null);
     this.loads.run(
       this.api.list(),
       ({ rules }) => {
@@ -95,6 +95,7 @@ export class RulesStore {
 
   private finishLoad(problem: Problem | null): void {
     this.problem.set(problem);
+    this.isCurrent.set(problem === null);
     this.schedulePoll();
   }
 

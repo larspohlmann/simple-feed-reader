@@ -4,8 +4,16 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { DestroyRef, EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  EnvironmentInjector,
+  createEnvironmentInjector,
+  inject,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { aRule } from '../../../testing/rule-testing';
 import {
   provideTrendingCountStub,
@@ -20,6 +28,13 @@ import { MATCHING_POLL_MS, RulesStore } from './rules.store';
 
 const URL = '/api/me/rules';
 const BAD_GATEWAY = { status: 502, statusText: 'Bad Gateway' };
+
+@Component({ template: '' })
+class WatchingPageComponent {
+  constructor() {
+    inject(RulesStore).watch(inject(DestroyRef));
+  }
+}
 
 describe('RulesStore', () => {
   let http: HttpTestingController;
@@ -57,6 +72,10 @@ describe('RulesStore', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([
+          { path: 'first', component: WatchingPageComponent },
+          { path: 'second', component: WatchingPageComponent },
+        ]),
         { provide: API_BASE_URL, useValue: '' },
         { provide: EntriesStore, useValue: entries },
         { provide: ReadingCounts, useValue: readingCounts },
@@ -112,13 +131,48 @@ describe('RulesStore', () => {
     expect(store.hasLoaded()).toBe(true);
   });
 
-  it('has loaded nothing for a page that comes back', () => {
+  it('shows the rules of the last visit to a page that comes back, then the fresh ones', () => {
     openPageWith([aRule()]).destroy();
 
     openPage();
+    expect([terms(), store.hasLoaded()]).toEqual([['crypto'], true]);
+    answerList([aRule({ id: 5, term: 'new' })]);
 
-    expect(store.hasLoaded()).toBe(false);
+    expect(terms()).toEqual(['new']);
+  });
+
+  it('keeps the rules of the last visit when the load on return fails', () => {
+    openPageWith([aRule()]).destroy();
+
+    openPage();
+    failList();
+
+    expect([terms(), store.hasLoaded(), store.loadError()?.status]).toEqual([
+      ['crypto'],
+      true,
+      502,
+    ]);
+  });
+
+  it('keeps nothing of the last visit for another account', () => {
+    openPageWith([aRule()]).destroy();
+    TestBed.inject(TokenStore).set('another.account.token');
+    TestBed.tick();
+
+    openPage();
+
+    expect([store.rules(), store.hasLoaded()]).toEqual([[], false]);
+    answerList([]);
+  });
+
+  it('keeps the load of a page the router puts in place of another', async () => {
+    const harness = await RouterTestingHarness.create('/first');
     answerList([aRule()]);
+
+    await harness.navigateByUrl('/second');
+
+    const secondLoad = http.expectOne(URL);
+    expect(secondLoad.cancelled).toBe(false);
   });
 
   it('has loaded nothing after a change that followed a failed first load', () => {
@@ -228,27 +282,28 @@ describe('RulesStore', () => {
       expect(jest.getTimerCount()).toBe(0);
     });
 
-    it('goes on polling while one of two pages is left', () => {
-      const first = openPageWith([aRule({ matching: true })]);
-      const second = openPageWith([aRule({ matching: true })]);
-      first.destroy();
-      expect(terms()).toEqual(['crypto']);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-      answerList([aRule({ matching: true })]);
+    it.each([
+      ['once when a rule finished', false, 1],
+      ['not at all when none did', true, 0],
+    ])('reloads the lists on return %s while the page was gone', (_case, matching, times) => {
+      openPageWith([aRule({ matching: true })]).destroy();
 
-      second.destroy();
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
-      http.expectNone(URL);
+      openPage();
+      reloads().forEach((reload) => expect(reload).not.toHaveBeenCalled());
+      answerList([aRule({ matching })]);
+      openPageWith([aRule({ matching })]);
+
+      reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(times));
     });
 
-    it('starts anew, with nothing listed, for a page that comes back', () => {
+    it('starts anew, without the old error, for a page that comes back', () => {
       const page = openPageWith([aRule({ matching: true })]);
       jest.advanceTimersByTime(MATCHING_POLL_MS);
       failList();
       page.destroy();
 
       openPage();
-      expect([store.rules(), store.hasLoaded(), store.loadError()]).toEqual([[], false, null]);
+      expect([terms(), store.hasLoaded(), store.loadError()]).toEqual([['crypto'], true, null]);
       answerList([aRule({ matching: true })]);
       jest.advanceTimersByTime(MATCHING_POLL_MS);
       answerList([aRule()]);
@@ -268,6 +323,19 @@ describe('RulesStore', () => {
 
       expect(firstLoad.cancelled).toBe(true);
       expect(terms()).toEqual(['new']);
+      answerList(everyRule);
+
+      expect(terms()).toEqual(['old', 'new']);
+    });
+
+    it('drops the load of a page that comes back and lists again', () => {
+      openPageWith([aRule({ id: 9, term: 'gone' })]).destroy();
+      openPage();
+      const loadOnReturn = http.expectOne(URL);
+      store.adoptChange(saved);
+
+      expect(loadOnReturn.cancelled).toBe(true);
+      expect(terms()).toEqual(['gone', 'new']);
       answerList(everyRule);
 
       expect(terms()).toEqual(['old', 'new']);
@@ -431,7 +499,20 @@ describe('RulesStore', () => {
       http.expectNone(URL);
     });
 
-    it('asks for no list when the PATCH fails after the last page is gone', () => {
+    it('shows a switch the server confirmed after the page was gone, on return', () => {
+      const page = openPageWith(rules);
+      store.setIncludeInDigest(3, true);
+      page.destroy();
+      expect(included()).toEqual([true, false]);
+      succeed(expectPatch());
+
+      openPage();
+
+      expect(included()).toEqual([true, false]);
+      answerList([{ ...rules[0], includeInDigest: true }, rules[1]]);
+    });
+
+    it('asks for no list when the PATCH fails after the page is gone', () => {
       const page = openPageWith(rules);
       store.setIncludeInDigest(3, true);
       page.destroy();

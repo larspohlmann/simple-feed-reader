@@ -122,7 +122,8 @@ My calls:
 **Frontend**
 
 - A `RulesStore` holds the rules, their loading and the wait for matching, which live inside the Rules page component
-  today. The Rules page and the digest page both read it, so they cannot disagree.
+  today. The Rules page and the digest page both read it, so they cannot disagree. It keeps the rules between visits, as
+  the stores of saved searches and followed stories do.
 - The digest page is composed of three parts: the schedule, one source section component used three times, and the test
   mail. The section knows only a title, rows and switches. `EmailSectionComponent` and `SavedSearchesSectionComponent` go.
 - The switches use `PendingDigestChoices`, as in the two existing stores, and the sections `<app-disclosure>`.

@@ -193,6 +193,20 @@ describe('RulesSectionComponent', () => {
     expect(find('rules-show-all')).toBeNull();
   });
 
+  it('shows the rules of the last visit until the fresh ones arrive', () => {
+    mount([aRule()]);
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(RulesSectionComponent);
+    fixture.detectChanges();
+    expect(terms()).toEqual(['crypto']);
+    expect(find('rules-empty')).toBeNull();
+
+    http.expectOne(URL).flush({ rules: [aRule(), aLabelRule()] });
+    fixture.detectChanges();
+    expect(terms()).toEqual(['climate*', 'crypto']);
+  });
+
   it.each<[string, RuleDto, string]>([
     ['mute', aLabelRule(), 'No mute rules yet.'],
     ['label', aRule(), 'No label rules yet.'],
