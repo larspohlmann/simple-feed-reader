@@ -184,6 +184,23 @@ final class EntryQueryTest extends TestCase
         self::assertEquals(LabelScope::unlabeled(), $labeled->inAllView()->labelScope);
     }
 
+    public function testTheUnreadFilterIsOffUntilAWitherSetsIt(): void
+    {
+        $labeled = new EntryQuery(1, EntryView::Labeled);
+
+        self::assertFalse($labeled->unreadOnly);
+        self::assertTrue($labeled->withUnreadOnly()->unreadOnly);
+        self::assertSame(EntryView::Labeled, $labeled->withUnreadOnly()->view);
+    }
+
+    public function testWithoutItsReadFilterAListKeepsEverythingElse(): void
+    {
+        $labeled = new EntryQuery(1, EntryView::Labeled)->withLabelScope(LabelScope::forLabel(12));
+
+        self::assertEquals($labeled, $labeled->withUnreadOnly()->withoutReadFilter());
+        self::assertEquals(new EntryQuery(1), new EntryQuery(1, EntryView::Unread)->withoutReadFilter());
+    }
+
     public function testAllItemsListsWhatTheMutesHide(): void
     {
         self::assertTrue((new EntryQuery(1, EntryView::All))->allowsMutedListing());

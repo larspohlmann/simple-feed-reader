@@ -45,6 +45,12 @@ export class LabelsApi {
       .pipe(map((response) => response.entryIds));
   }
 
+  /** Marks every labelled article read, or those of one label, up to `until`. */
+  markArticlesRead(labelId: number | undefined, until: string): Observable<void> {
+    const list = labelId === undefined ? 'labeled' : `labeled/${labelId}`;
+    return this.http.post<void>(`${this.base}/api/entries/${list}/mark-read`, { until });
+  }
+
   private entryLabelUrl(entryId: number, labelId: number): string {
     return `${this.base}/api/entries/${entryId}/labels/${labelId}`;
   }

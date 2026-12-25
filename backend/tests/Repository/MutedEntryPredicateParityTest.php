@@ -177,13 +177,6 @@ final class MutedEntryPredicateParityTest extends DbTestCase
         return $entry;
     }
 
-    /** @param \Closure(EntryState): EntryState $mark */
-    private function persistState(User $user, Entry $entry, \Closure $mark): void
-    {
-        $this->entityManager->persist($mark(new EntryState($user, $entry)));
-        $this->entityManager->flush();
-    }
-
     private function label(User $owner, Entry $entry): void
     {
         $this->attachLabel($this->labelNamed($owner, 'label-' . $entry->requireId()), $entry);

@@ -25,8 +25,9 @@ import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { StoryUnreadStore } from '../state/story-unread.store';
 import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
-import { LabelsStore } from '../labels/labels.store';
+import { LabelsStore, UnreadMove } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
+import { aLabelTally, labelTallies } from '../../../testing/label-testing';
 import { PageArticleSwap } from './page-article-swap.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -40,6 +41,7 @@ import { TestListContext, provideRouteListForTest } from '../../../testing/list-
 import { ListCover } from './list-cover';
 import type { ListHeading } from './list-heading.service';
 import { Mark } from '../state/marks';
+import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { Problem } from '../../core/problem';
 import {
   provideTrendingCountStub,
@@ -70,11 +72,15 @@ function selectionOf(routeState: object): Signal<Selection> {
   return (selection ?? (() => ({ kind: 'all', unread: false }))) as Signal<Selection>;
 }
 
+const unreadMove: UnreadMove = { onSaved: () => undefined, onFailed: () => undefined };
 const badge = stubTrendingCount();
 const reloadReadingCounts = jest.fn();
+const reloadCountsWithLabels = jest.fn();
+const readingCounts = { reload: reloadReadingCounts, reloadWithLabels: reloadCountsWithLabels };
 beforeEach(() => {
   jest.mocked(badge.load).mockClear();
   reloadReadingCounts.mockClear();
+  reloadCountsWithLabels.mockClear();
 });
 
 function createActions(collaborators: Collaborators): EntryStateActions {
@@ -89,13 +95,19 @@ function createActions(collaborators: Collaborators): EntryStateActions {
       { provide: ReaderApi, useValue: collaborators.api ?? {} },
       {
         provide: LabelsStore,
-        useValue: { reload: jest.fn(), removed$: EMPTY, ...collaborators.labels },
+        useValue: {
+          reload: jest.fn(),
+          reloadIfStale: jest.fn(),
+          moveUnread: () => unreadMove,
+          removed$: EMPTY,
+          ...collaborators.labels,
+        },
       },
       provideRouter([]),
       ...provideRouteListForTest(collaborators.entries, selectionOf(collaborators.routeState)),
       { provide: SubscriptionsStore, useValue: collaborators.subscriptions },
       provideTrendingCountStub(badge),
-      { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+      { provide: ReadingCounts, useValue: readingCounts },
       { provide: SavedSearchesStore, useValue: collaborators.savedSearches ?? {} },
       {
         provide: FollowedStoriesStore,
@@ -154,7 +166,7 @@ describe('EntryStateActions liking (#1600)', () => {
         { provide: EntrySocialActs, useValue: { setLiked } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingCountStub(badge),
-        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+        { provide: ReadingCounts, useValue: readingCounts },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -270,7 +282,7 @@ describe('EntryStateActions opening', () => {
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
-        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+        { provide: ReadingCounts, useValue: readingCounts },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -314,6 +326,7 @@ describe('EntryStateActions reading counts (#1679)', () => {
     markArticleRead.mockReset();
     markArticleUnread.mockReset();
     setState.mockReset();
+    setState.mockImplementation((_id, _patch, outcome) => outcome?.onStarted?.());
     openEntryId.set(null);
     openEntry.set(null);
     actions = createActions({
@@ -746,7 +759,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
-        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+        { provide: ReadingCounts, useValue: readingCounts },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -764,11 +777,11 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
     navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
-  it('lets the row leave and recounts once the post is gone', () => {
-    actions.deletePost(anEntry({ id: 7 }));
+  it('lets the row leave and recounts, its labels too, once the post is gone (#3228)', () => {
+    actions.deletePost(anEntry({ id: 7, labels: [work] }));
 
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
-    expect(reloadReadingCounts).toHaveBeenCalled();
+    expect(reloadCountsWithLabels).toHaveBeenCalledTimes(1);
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -813,11 +826,11 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
-        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+        { provide: ReadingCounts, useValue: readingCounts },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
-        { provide: LabelsStore, useValue: { removed$: EMPTY } },
+        { provide: LabelsStore, useValue: { reload: jest.fn(), removed$: EMPTY } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
         {
           provide: ReaderRouteState,
@@ -838,7 +851,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
 
     expect(show).toHaveBeenCalledWith({ message: 'Deleted on Bluesky — removed here.' });
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
-    expect(reloadReadingCounts).toHaveBeenCalled();
+    expect(reloadCountsWithLabels).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(
       [],
       expect.objectContaining({ queryParams: { entry: null, link: null } }),
@@ -883,7 +896,7 @@ describe('EntryStateActions voting (#2218)', () => {
         { provide: EntrySocialActs, useValue: { setVote, refreshVote } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingCountStub(badge),
-        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+        { provide: ReadingCounts, useValue: readingCounts },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -1167,7 +1180,7 @@ describe('EntryStateActions labelling a row (#2581)', () => {
   });
 
   it('stays among the labelled articles while it keeps another label (#3215)', () => {
-    selection.set({ kind: 'labeled' });
+    selection.set({ kind: 'labeled', unread: false });
 
     actions.detachLabel(anEntry({ id: 9, labels: [home, work] }), work);
 
@@ -1175,7 +1188,7 @@ describe('EntryStateActions labelling a row (#2581)', () => {
   });
 
   it("leaves one label's articles with that label, whatever else it carries (#3215)", () => {
-    selection.set({ kind: 'labeled', label: 3 });
+    selection.set({ kind: 'labeled', unread: false, label: 3 });
 
     actions.detachLabel(anEntry({ id: 9, labels: [home, work] }), work);
 
@@ -1183,7 +1196,7 @@ describe('EntryStateActions labelling a row (#2581)', () => {
   });
 
   it('leaves the labelled articles with its last label and comes back when that fails (#3215)', () => {
-    selection.set({ kind: 'labeled' });
+    selection.set({ kind: 'labeled', unread: false });
     actions.detachLabel(anEntry({ id: 9, labels: [work] }), work);
     expect(isLeaving(9)).toBe(true);
 
@@ -1271,13 +1284,19 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         { provide: SocialPostApi, useValue: {} },
         {
           provide: LabelsStore,
-          useValue: { reload: jest.fn(), attach: send, detach: send, removed$: EMPTY },
+          useValue: {
+            reload: jest.fn(),
+            moveUnread: () => unreadMove,
+            attach: send,
+            detach: send,
+            removed$: EMPTY,
+          },
         },
         provideRouter([]),
         ...provideRouteListForTest({}, selection),
         { provide: SubscriptionsStore, useValue: {} },
         provideTrendingCountStub(badge),
-        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+        { provide: ReadingCounts, useValue: readingCounts },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },
@@ -1306,7 +1325,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
   });
 
   it('keeps a row among the labelled articles when its only label is swapped (#3215)', () => {
-    selection.set({ kind: 'labeled' });
+    selection.set({ kind: 'labeled', unread: false });
     const row = showRow(anEntry({ id: 9, labels: [work] }));
 
     actions.detachLabel(row, work);
@@ -1317,7 +1336,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
   });
 
   it.each<[string, Selection]>([
-    ['the labelled articles', { kind: 'labeled' }],
+    ['the labelled articles', { kind: 'labeled', unread: false }],
     ["a label's folder under Kept", { kind: 'kept', label: 3 }],
   ])('brings a row back to %s when its label is ticked again (#3215)', (_case, shown) => {
     selection.set(shown);
@@ -1331,7 +1350,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
   });
 
   it('shows a row with the label whose removal failed, though the other removal went through (#3215)', () => {
-    selection.set({ kind: 'labeled' });
+    selection.set({ kind: 'labeled', unread: false });
     const row = showRow(anEntry({ id: 9, labels: [work, home] }));
     actions.detachLabel(row, work);
     actions.detachLabel(row, home);
@@ -1358,7 +1377,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
   });
 
   it('takes a row out again when the label that brought it back is not saved (#3215)', () => {
-    selection.set({ kind: 'labeled' });
+    selection.set({ kind: 'labeled', unread: false });
     const row = showRow(anEntry({ id: 9, labels: [work] }));
     actions.detachLabel(row, work);
     succeed(requests[0]);
@@ -1383,7 +1402,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
 });
 
 describe('EntryStateActions taking a label off one of several copies (#3219)', () => {
-  const selection = signal<Selection>({ kind: 'labeled', label: 3 });
+  const selection = signal<Selection>({ kind: 'labeled', unread: false, label: 3 });
   const listed = signal<EntryDto[]>([]);
   const detach = jest.fn<Observable<number[]>, []>();
   let cache: EntryRowCache;
@@ -1409,7 +1428,7 @@ describe('EntryStateActions taking a label off one of several copies (#3219)', (
 
   beforeEach(() => {
     jest.clearAllMocks();
-    selection.set({ kind: 'labeled', label: 3 });
+    selection.set({ kind: 'labeled', unread: false, label: 3 });
     actions = createActions({
       entries: { entries: listed },
       subscriptions: {},
@@ -1505,18 +1524,317 @@ describe('EntryStateActions taking a label off one of several copies (#3219)', (
   });
 });
 
+describe("EntryStateActions moving the labels' unread counts (#3228)", () => {
+  const LABELS_URL = 'https://api.test/api/labels';
+  const STATE_URL = 'https://api.test/api/entries/9/state';
+  const row = signal<EntryDto>(anEntry());
+  const subscriptions = {
+    bumpCount: jest.fn(),
+    markArticleRead: jest.fn(),
+    markArticleUnread: jest.fn(),
+  };
+  const savedSearches = { markEntryRead: jest.fn(), markEntryUnread: jest.fn() };
+  let cache: EntryRowCache;
+  let store: EntriesStore;
+  let labels: LabelsStore;
+  let ctrl: HttpTestingController;
+  let actions: EntryStateActions;
+
+  const SERVER_ERROR = { status: 500, statusText: 'Server Error' };
+  const refuse = (request: TestRequest) =>
+    request.flush({ type: 'x', title: 't', status: 500 }, SERVER_ERROR);
+  /** Work's, Home's and the total. */
+  const unreadCounts = (): number[] => [
+    ...labels.labels().map((label) => label.unreadCount),
+    labels.unreadLabeledCount(),
+  ];
+  const answerTallies = (ofWork: number, ofHome: number, total: number): void => {
+    const labels = [
+      aLabelTally({ ...work, articleCount: 9, unreadCount: ofWork }),
+      aLabelTally({ ...home, articleCount: 9, unreadCount: ofHome }),
+    ];
+    ctrl
+      .expectOne(LABELS_URL)
+      .flush(labelTallies({ labels, labeledCount: 14, unreadLabeledCount: total }));
+  };
+  const showRow = (entry: EntryDto): EntryDto => {
+    const [held] = cache.cached([entry]);
+    cache.hold(held, new Set(held.ids));
+    const loaded = [entry, ...(entry.duplicates ?? []), ...(entry.foldedShares ?? [])].filter(
+      (shown) => shown.stateLoaded,
+    );
+    const ids = loaded.map((shown) => shown.id);
+    cache.adoptStates(loaded.map(pickEntryState), ids, cache.changesSince(ids));
+    row.set(held.item());
+    return held.item();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: 'https://api.test' },
+        EntryStateActions,
+        provideRouter([]),
+        ListCover,
+        { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
+        { provide: SubscriptionsStore, useValue: subscriptions },
+        provideTrendingCountStub(badge),
+        { provide: ReadingCounts, useValue: readingCounts },
+        { provide: SavedSearchesStore, useValue: savedSearches },
+        { provide: FollowedStoriesStore, useValue: { recountUnread: jest.fn() } },
+        { provide: TrendingUnreadStore, useValue: { recountUnread: jest.fn() } },
+        { provide: PageArticleSwap, useValue: { showPageOf } },
+        {
+          provide: ReaderRouteState,
+          useValue: { openEntryId: signal(null), openEntry: signal(null) },
+        },
+        { provide: ToastService, useValue: { showProblem: jest.fn() } },
+        { provide: ArticlePostActions, useValue: {} },
+      ],
+    });
+    TestBed.inject(TokenStore).set('account-a.jwt');
+    cache = TestBed.inject(EntryRowCache);
+    store = TestBed.inject(EntriesStore);
+    labels = TestBed.inject(LabelsStore);
+    ctrl = TestBed.inject(HttpTestingController);
+    actions = TestBed.inject(EntryStateActions);
+    labels.reload();
+    answerTallies(5, 6, 10);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    ctrl.verify();
+    localStorage.clear();
+  });
+
+  const letTheTalliesGoStale = () =>
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + SIDEBAR_RELOAD_INTERVAL_MS);
+  const stateRequest = (id: number) => ctrl.expectOne(`https://api.test/api/entries/${id}/state`);
+
+  type Counts = [number, number, number];
+  it.each<{ post: string; carried: LabelPill[]; atFirst: Counts; answered: Counts }>([
+    {
+      post: 'a copy of a post labelled elsewhere',
+      carried: [],
+      atFirst: [5, 6, 10],
+      answered: [4, 6, 9],
+    },
+    {
+      post: 'a labelled post its folder leaves out, muted or under an unread cross-post,',
+      carried: [work],
+      atFirst: [4, 6, 9],
+      answered: [5, 6, 10],
+    },
+  ])('reading $post is corrected by the server', ({ carried, atFirst, answered }) => {
+    letTheTalliesGoStale();
+
+    actions.toggleRead(showRow(anEntry({ id: 9, labels: carried })));
+    expect(unreadCounts()).toEqual(atFirst);
+    ctrl.expectNone(LABELS_URL);
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    answerTallies(...answered);
+    expect(unreadCounts()).toEqual(answered);
+  });
+
+  describe('ten quick reads', () => {
+    const ids = Array.from({ length: 10 }, (_, index) => index + 20);
+    const read = (id: number) => actions.toggleRead(showRow(anEntry({ id, labels: [home] })));
+
+    it('ask for the tallies once, after the last is saved', () => {
+      letTheTalliesGoStale();
+      ids.forEach(read);
+
+      ids.forEach((id) => {
+        ctrl.expectNone(LABELS_URL);
+        stateRequest(id).flush({ state: {} });
+      });
+
+      answerTallies(5, 0, 0);
+    });
+
+    it('ask once when each is saved before the next, though they cross the answer', () => {
+      letTheTalliesGoStale();
+
+      ids.forEach((id) => {
+        read(id);
+        stateRequest(id).flush({ state: {} });
+      });
+
+      expect(ctrl.match(LABELS_URL)).toHaveLength(1);
+      expect(unreadCounts()).toEqual([5, 0, 0]);
+    });
+  });
+
+  it('two quick label changes ask for the tallies once, after the last is saved', () => {
+    showRow(anEntry({ id: 9 }));
+    actions.attachLabel(row(), work);
+    actions.attachLabel(row(), home);
+
+    ctrl.expectOne('https://api.test/api/entries/9/labels/3').flush(null);
+    ctrl.expectNone(LABELS_URL);
+    ctrl.expectOne('https://api.test/api/entries/9/labels/4').flush(null);
+
+    answerTallies(6, 7, 11);
+  });
+
+  it('reading a post lowers each of its labels and the total once, asking for no tallies', () => {
+    actions.toggleRead(showRow(anEntry({ id: 9, labels: [work, home] })));
+    expect(unreadCounts()).toEqual([4, 5, 9]);
+
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+    actions.toggleRead(row());
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    expect(unreadCounts()).toEqual([4, 5, 9]);
+  });
+
+  it('ticking a post read before lowers nothing', () => {
+    actions.toggleRead(showRow(anEntry({ id: 9, isHidden: true, labels: [work] })));
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    expect(unreadCounts()).toEqual([5, 6, 10]);
+  });
+
+  it('a refused read puts them back, and a retry lowers them again', () => {
+    actions.toggleRead(showRow(anEntry({ id: 9, labels: [work] })));
+    refuse(ctrl.expectOne(STATE_URL));
+    expect(unreadCounts()).toEqual([5, 6, 10]);
+    answerTallies(5, 6, 10);
+
+    store.retry();
+    expect(unreadCounts()).toEqual([4, 6, 9]);
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    expect(unreadCounts()).toEqual([4, 6, 9]);
+  });
+
+  const netCalls = (lower: jest.Mock, raise: jest.Mock): number =>
+    lower.mock.calls.length - raise.mock.calls.length;
+  it.each<[string, () => number]>([
+    [
+      'subscription',
+      () => netCalls(subscriptions.markArticleRead, subscriptions.markArticleUnread),
+    ],
+    ['saved-search', () => netCalls(savedSearches.markEntryRead, savedSearches.markEntryUnread)],
+    ['story', () => 1 - TestBed.inject(StoryUnreadStore).countUnread(42)],
+  ])('a refused read puts the %s count back, and a retry lowers it again', (_count, loweredBy) => {
+    jest.clearAllMocks();
+    TestBed.inject(StoryUnreadStore).adoptListed(42, [9]);
+    actions.toggleRead(showRow(anEntry({ id: 9 })));
+    expect(loweredBy()).toBe(1);
+    refuse(ctrl.expectOne(STATE_URL));
+    expect(loweredBy()).toBe(0);
+
+    store.retry();
+    expect(loweredBy()).toBe(1);
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    expect(loweredBy()).toBe(1);
+  });
+
+  it.each<[string, Partial<EntryDto>]>([
+    [
+      'whose copy carries another label',
+      { labels: [work], duplicates: [anEntry({ id: 10, labels: [home] })] },
+    ],
+    ['whose own labels have not loaded', { stateLoaded: false }],
+  ])('reading a post %s lets the server settle them', (_case, over) => {
+    actions.toggleRead(showRow(anEntry({ id: 9, ...over })));
+    ctrl.expectNone(LABELS_URL);
+
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    answerTallies(4, 5, 9);
+    expect(unreadCounts()).toEqual([4, 5, 9]);
+  });
+
+  it('reading a post whose copy carries the same label asks for no tallies', () => {
+    const copy = anEntry({ id: 10, labels: [work] });
+    actions.toggleRead(showRow(anEntry({ id: 9, labels: [work], duplicates: [copy] })));
+
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    expect(unreadCounts()).toEqual([4, 6, 9]);
+  });
+
+  describe('reading a row with a post folded under it', () => {
+    const readRowOver = (folded: Partial<EntryDto>, row: Partial<EntryDto> = {}) => {
+      const foldedShares = [anEntry({ id: 7, ...folded })];
+      actions.toggleRead(showRow(anEntry({ id: 9, foldedShares, ...row })));
+      ctrl.expectOne(STATE_URL).flush({ state: {} });
+      ctrl.expectOne('https://api.test/api/entries/mark-read-batch').flush(null);
+    };
+
+    it.each<[string, Partial<EntryDto>]>([
+      ['that carries a label', { labels: [work] }],
+      ['whose labels have not loaded', { stateLoaded: false }],
+    ])('%s lets the server settle them', (_case, folded) => {
+      readRowOver(folded);
+
+      answerTallies(4, 6, 9);
+      expect(unreadCounts()).toEqual([4, 6, 9]);
+    });
+
+    it('that carries no label asks for no tallies', () => {
+      readRowOver({ labels: [] });
+
+      ctrl.expectNone(LABELS_URL);
+    });
+
+    it('that carries no label asks for tallies gone stale, under a row read before too', () => {
+      letTheTalliesGoStale();
+
+      readRowOver({ labels: [] }, { isHidden: true });
+
+      answerTallies(4, 6, 9);
+    });
+  });
+
+  it('labelling an unread post raises them at once, and a refusal lowers them', () => {
+    actions.attachLabel(showRow(anEntry({ id: 9 })), work);
+    expect(unreadCounts()).toEqual([6, 6, 11]);
+
+    refuse(ctrl.expectOne('https://api.test/api/entries/9/labels/3'));
+
+    expect(unreadCounts()).toEqual([5, 6, 10]);
+    answerTallies(5, 6, 10);
+  });
+
+  it('taking the last label off an unread post lowers them at once', () => {
+    actions.detachLabel(showRow(anEntry({ id: 9, labels: [work] })), work);
+    expect(unreadCounts()).toEqual([4, 6, 9]);
+
+    ctrl.expectOne('https://api.test/api/entries/9/labels/3').flush({ entryIds: [9] });
+
+    answerTallies(4, 6, 9);
+  });
+
+  it('labelling a read post moves none of them', () => {
+    actions.attachLabel(showRow(anEntry({ id: 9, isHidden: true })), work);
+
+    expect(unreadCounts()).toEqual([5, 6, 10]);
+    ctrl.expectOne('https://api.test/api/entries/9/labels/3').flush(null);
+    answerTallies(5, 6, 10);
+  });
+});
+
 describe('EntryStateActions when a label is deleted (#3215)', () => {
   const onlyWork = anEntry({ id: 1, isFavorite: true, labels: [work] });
   const both = anEntry({ id: 2, isFavorite: true, labels: [work, home] });
   const stateNotLoaded = anEntry({ id: 3, labels: [] });
   const removed = new Subject<number>();
-  const selection = signal<Selection>({ kind: 'labeled' });
+  const selection = signal<Selection>({ kind: 'labeled', unread: false });
   let navigate: jest.SpyInstance;
 
   const leaving = () => [...TestBed.inject(ListContext).leavingIds()];
 
   beforeEach(() => {
-    selection.set({ kind: 'labeled' });
+    selection.set({ kind: 'labeled', unread: false });
     createActions({
       entries: { entries: signal([onlyWork, both, stateNotLoaded]) },
       subscriptions: {},
@@ -1542,7 +1860,7 @@ describe('EntryStateActions when a label is deleted (#3215)', () => {
   it.each<Selection>([
     { kind: 'favorites' },
     { kind: 'all', unread: false },
-    { kind: 'labeled', label: 3 },
+    { kind: 'labeled', unread: false, label: 3 },
   ])('leaves the rows of $kind $label alone', (other) => {
     selection.set(other);
 
@@ -1771,7 +2089,7 @@ describe('EntryStateActions retrying a failed favorite from the banner (#2587)',
         { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         provideTrendingCountStub(badge),
-        { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
+        { provide: ReadingCounts, useValue: readingCounts },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: FollowedStoriesStore, useValue: {} },
         { provide: TrendingUnreadStore, useValue: {} },

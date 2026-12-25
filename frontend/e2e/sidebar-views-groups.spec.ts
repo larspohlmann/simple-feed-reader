@@ -1,9 +1,8 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import type { SubscriptionDto } from '../src/app/reader/models';
-import type { LabelTalliesResponse } from '../src/app/reader/labels/labels.models';
 import type { FollowedStoriesResponseDto } from '../src/app/reader/trending/trending.models';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
-import { aLabelTally } from '../src/testing/label-testing';
+import { aLabelTally, labelTallies } from '../src/testing/label-testing';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import { ACCOUNT_PREFERENCES, presetLocalStorage, stubAccountProfile } from './support/auth';
@@ -26,11 +25,12 @@ const SUBSCRIPTIONS: SubscriptionDto[] = [
   aSubscription({ id: 1, title: 'The Verge', unreadCount: 1204, entryCount: 1204, tags: [NEWS] }),
 ];
 
-const LABELS: LabelTalliesResponse = {
-  labels: [aLabelTally({ name: 'Read later', favoriteCount: 1, articleCount: 1 })],
+const LABELS = labelTallies({
+  labels: [aLabelTally({ name: 'Read later', favoriteCount: 1, articleCount: 1, unreadCount: 1 })],
   unlabeled: { favoriteCount: 52, keptCount: 33 },
   labeledCount: 1,
-};
+  unreadLabeledCount: 1,
+});
 
 const NEW_ENTRY_IDS = Array.from({ length: 120 }, (_, index) => index + 1);
 

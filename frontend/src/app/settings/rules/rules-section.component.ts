@@ -215,9 +215,8 @@ export class RulesSectionComponent implements OnInit {
 
   private reloadLists(): void {
     this.entries.reload();
-    this.readingCounts.reload();
+    this.readingCounts.reloadWithLabels();
     this.trendingCount.load();
-    this.labels.reload();
   }
 
   private errorText(error: HttpErrorResponse): string {

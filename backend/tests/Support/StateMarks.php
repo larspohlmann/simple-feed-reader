@@ -38,6 +38,13 @@ final class StateMarks
         return self::replaceMarks($state, $state->marks()->withLikedAt($likedAt));
     }
 
+    public static function markRead(EntryState $state, ?\DateTimeImmutable $when = null): EntryState
+    {
+        $state->hide($when ?? new \DateTimeImmutable());
+
+        return $state;
+    }
+
     private static function replaceMarks(EntryState $state, EntryMarks $marks): EntryState
     {
         $state->replaceMarks($marks);

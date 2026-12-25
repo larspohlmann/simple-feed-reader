@@ -109,15 +109,20 @@ describe('selectionFromParams', () => {
     });
   });
   it('reads the list of labelled articles, whole or one label of it (#3215)', () => {
-    expect(selectionFromParams(pm({ view: 'labeled' }), ON).selection).toEqual({ kind: 'labeled' });
+    expect(selectionFromParams(pm({ view: 'labeled' }), ON).selection).toEqual({
+      kind: 'labeled',
+      unread: false,
+    });
     expect(selectionFromParams(pm({ view: 'labeled', label: '3' }), ON).selection).toEqual({
       kind: 'labeled',
+      unread: false,
       label: 3,
     });
   });
   it('opens every labelled article for label=unlabeled, which that list cannot take (#3215)', () => {
     expect(selectionFromParams(pm({ view: 'labeled', label: 'unlabeled' }), ON).selection).toEqual({
       kind: 'labeled',
+      unread: false,
     });
   });
   it('reads view=shared into the shared selection', () => {

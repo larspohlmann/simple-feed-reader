@@ -55,7 +55,7 @@ describe('RulesSectionComponent', () => {
   let fixture: ComponentFixture<RulesSectionComponent>;
   let dialogClosed: Subject<RuleDialogResult | undefined>;
   const entries = { reload: jest.fn() };
-  const readingCounts = { reload: jest.fn() };
+  const readingCounts = { reloadWithLabels: jest.fn() };
   const badge = stubTrendingCount();
   const labels = {
     labels: signal<LabelTally[]>([]),
@@ -136,9 +136,8 @@ describe('RulesSectionComponent', () => {
 
   const reloads = (): jest.Mock[] => [
     entries.reload,
-    readingCounts.reload,
+    readingCounts.reloadWithLabels,
     badge.load as jest.Mock,
-    labels.reload,
   ];
 
   beforeEach(() => {

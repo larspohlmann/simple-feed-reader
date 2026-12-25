@@ -21,6 +21,12 @@ final readonly class EntryAliases
         return new self('e', 'es', 'esh', 's', 'nf');
     }
 
+    /** The query's own entries, not the copies a subquery compares them with. */
+    public function isPrimary(): bool
+    {
+        return $this->entry === self::primary()->entry;
+    }
+
     public static function collapse(): self
     {
         return new self('e2', 'es2', 'esh2', 's2', 'nf2');

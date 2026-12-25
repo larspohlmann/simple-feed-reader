@@ -50,14 +50,17 @@ final class EntryListRepository extends ServiceEntityRepository
         if ($listScope === null) {
             return [];
         }
-        $restrictToCandidates = $this->buildCandidateRestriction($query);
+        $restrictToCandidates = $query->view === EntryView::Liked
+            ? $this->buildLikedRestriction($query->userId)
+            : static function (): void {
+            };
         if ($restrictToCandidates === null) {
             return [];
         }
 
         $ordering = $query->ordering();
         $applyScope = $listScope->buildFor($query);
-        $collapseScope = CollapseScope::fromScopes($applyScope, $listScope->buildFor($query->withoutReadFilter()));
+        $collapseScope = $listScope->buildCollapseScope($query);
 
         $pageQuery = function () use (
             $query,
@@ -98,26 +101,9 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The liked and the labeled view page over the reader's like or label rows, never over every subscribed entry; null
-     * when the view is known to hold none. Every other view lists without a candidate set.
-     *
-     * @return (\Closure(QueryBuilder): void)|null
-     */
-    private function buildCandidateRestriction(EntryQuery $query): ?\Closure
-    {
-        return match ($query->view) {
-            EntryView::Liked => $this->buildLikedRestriction($query->userId),
-            EntryView::Labeled => static function (QueryBuilder $qb): void {
-                $qb->andWhere(EntryLabelDql::buildLabeledByReaderCondition(EntryAliases::primary()));
-            },
-            default => static function (): void {
-            },
-        };
-    }
-
-    /**
-     * MySQL pages fastest over the liked ids fetched first. SQLite caps the variables a statement binds, which a list
-     * of ids per like would pass, so there the likes stay in SQL. Null when MySQL found no like.
+     * The liked view pages over the reader's like rows, never over every subscribed entry. MySQL pages fastest over the
+     * liked ids fetched first. SQLite caps the variables a statement binds, which a list of ids per like would pass, so
+     * there the likes stay in SQL. Null when MySQL found no like.
      *
      * @return (\Closure(QueryBuilder): void)|null
      */
@@ -293,6 +279,28 @@ final class EntryListRepository extends ServiceEntityRepository
                 ->andWhere('e.dates.effectiveDate <= :until')
                 ->setParameter('until', $until),
         );
+    }
+
+    /**
+     * The unread entries of a list, dated and fetched no later than $until: a feed can date a late post back. Copies
+     * are not folded: marking only the shown one read would bring its unread twin at the same address into the list.
+     *
+     * @return list<int>
+     */
+    public function findUnreadIdsUpTo(EntryQuery $query, \DateTimeImmutable $until): array
+    {
+        $listScope = $this->resolveListScope($query);
+        if ($listScope === null) {
+            return [];
+        }
+        $qb = $this->projection->unreadEntriesQueryBuilder($query->userId)
+            ->select('e.id')
+            ->andWhere('e.dates.effectiveDate <= :until')
+            ->andWhere('e.dates.createdAt <= :until')
+            ->setParameter('until', $until);
+        $listScope->buildFor($query)($qb, EntryAliases::primary());
+
+        return $this->projection->scalarIds($qb);
     }
 
     /**

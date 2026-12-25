@@ -553,6 +553,7 @@ describe('ListHeading for the labelled articles (#3215)', () => {
     favoriteCount: 3,
     keptCount: 1,
     articleCount: 6,
+    unreadCount: 2,
     color: '#ff0000',
     icon: 'rocket',
   });
@@ -564,13 +565,14 @@ describe('ListHeading for the labelled articles (#3215)', () => {
         labels: signal([work]),
         unlabeled: signal({ favoriteCount: 5, keptCount: 2 }),
         labeledCount: signal(11),
+        unreadLabeledCount: signal(5),
       },
     });
     return headingWith(selection, {});
   }
 
   it('is titled Labels and counts every labelled article', () => {
-    const heading = labeledHeading({ kind: 'labeled' });
+    const heading = labeledHeading({ kind: 'labeled', unread: false });
 
     expect(heading.title()).toBe('Labels');
     expect(heading.titleCount()).toEqual({ value: 11, counts: 'items' });
@@ -578,15 +580,23 @@ describe('ListHeading for the labelled articles (#3215)', () => {
   });
 
   it('takes the name, glyph and article count of the label it is narrowed to', () => {
-    const heading = labeledHeading({ kind: 'labeled', label: 3 });
+    const heading = labeledHeading({ kind: 'labeled', unread: false, label: 3 });
 
     expect(heading.title()).toBe('Work');
     expect(heading.titleCount()).toEqual({ value: 6, counts: 'items' });
     expect(heading.titleLabel()).toEqual({ icon: 'rocket', color: '#ff0000' });
   });
 
+  it.each<[string, number, SelectionOf<'labeled'>]>([
+    ['all labels', 5, { kind: 'labeled', unread: true }],
+    ['one label', 2, { kind: 'labeled', unread: true, label: 3 }],
+    ['a label that no longer exists', 5, { kind: 'labeled', unread: true, label: 99 }],
+  ])('counts the unread posts of %s with the switch on (#3228)', (_case, value, selection) => {
+    expect(labeledHeading(selection).titleCount()).toEqual({ value, counts: 'unread' });
+  });
+
   it('heads the whole list for a label that no longer exists', () => {
-    const heading = labeledHeading({ kind: 'labeled', label: 99 });
+    const heading = labeledHeading({ kind: 'labeled', unread: false, label: 99 });
 
     expect(heading.title()).toBe('Labels');
     expect(heading.titleCount()).toEqual({ value: 11, counts: 'items' });

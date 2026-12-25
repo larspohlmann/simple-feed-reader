@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { aLabelTally } from '../../../testing/label-testing';
+import { anEntry } from '../../../testing/entry-testing';
+import { aLabelTally, labelTallies } from '../../../testing/label-testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
 import { LabelsStore } from './labels.store';
@@ -39,7 +40,7 @@ describe('LabelsStore (#2581)', () => {
     labels: LabelTally[],
     unlabeled = { favoriteCount: 0, keptCount: 0 },
     labeledCount = 0,
-  ) => ctrl.expectOne(LABELS_URL).flush({ labels, unlabeled, labeledCount });
+  ) => ctrl.expectOne(LABELS_URL).flush(labelTallies({ labels, unlabeled, labeledCount }));
 
   it('holds the tallies the reload answers', () => {
     store.reload();
@@ -58,6 +59,207 @@ describe('LabelsStore (#2581)', () => {
     TestBed.tick();
 
     expect(store.labeledCount()).toBe(0);
+  });
+
+  describe('the unread counts (#3228)', () => {
+    const home = aLabelTally({ id: 4, name: 'Home', articleCount: 8, unreadCount: 6 });
+    const office: LabelTally = { ...work, articleCount: 9, unreadCount: 5 };
+    const labelled = anEntry({ id: 9, labels: [office] });
+    const labelledTwice = anEntry({ id: 9, labels: [office, home] });
+    const read = { ...labelledTwice, isHidden: true };
+
+    /** Work's, Home's and the total. */
+    const unreadCounts = (): number[] => [
+      ...store.labels().map((label) => label.unreadCount),
+      store.unreadLabeledCount(),
+    ];
+    const answerUnread = (ofOffice: number, ofHome: number, total: number): void =>
+      ctrl.expectOne(LABELS_URL).flush(
+        labelTallies({
+          labels: [
+            { ...office, unreadCount: ofOffice },
+            { ...home, unreadCount: ofHome },
+          ],
+          labeledCount: 12,
+          unreadLabeledCount: total,
+        }),
+      );
+
+    beforeEach(() => {
+      store.reload();
+      answerUnread(5, 6, 10);
+    });
+
+    it('are those the server answers, until another account signs in', () => {
+      expect(unreadCounts()).toEqual([5, 6, 10]);
+
+      TestBed.inject(TokenStore).set('another-account');
+      TestBed.tick();
+
+      expect(unreadCounts()).toEqual([0]);
+    });
+
+    it('fall by one for each label of a read post and by one in all, without a reload', () => {
+      store.moveUnread(labelledTwice, read).onSaved();
+
+      expect(unreadCounts()).toEqual([4, 5, 9]);
+      expect(store.labels().map((label) => label.articleCount)).toEqual([9, 8]);
+    });
+
+    it('stay for a post already read and for one without a label', () => {
+      const unlabelled = anEntry({ id: 8 });
+      const shown = store.labels();
+
+      store.moveUnread(read, read).onSaved();
+      store.moveUnread(unlabelled, { ...unlabelled, isHidden: true }).onSaved();
+
+      expect(unreadCounts()).toEqual([5, 6, 10]);
+      expect(store.labels()).toBe(shown);
+    });
+
+    it('never fall below nothing', () => {
+      store.markListRead();
+
+      store.moveUnread(labelledTwice, read).onSaved();
+
+      expect(unreadCounts()).toEqual([0, 0, 0]);
+    });
+
+    it('come back when the read is refused, and the server settles them', () => {
+      const move = store.moveUnread(labelledTwice, read);
+
+      move.onFailed();
+
+      expect(unreadCounts()).toEqual([5, 6, 10]);
+      answerUnread(5, 6, 10);
+    });
+
+    it('count an unread post in all once, whichever of its labels comes or goes', () => {
+      store.moveUnread(labelled, labelledTwice).onSaved();
+      expect(unreadCounts()).toEqual([5, 7, 10]);
+
+      store.moveUnread(labelledTwice, labelled).onSaved();
+      store.moveUnread(labelled, { ...labelled, labels: [] }).onSaved();
+      expect(unreadCounts()).toEqual([4, 6, 9]);
+    });
+
+    it('drop an answer that crossed a read, and ask again once the read is saved', () => {
+      store.reload();
+      const crossed = ctrl.expectOne(LABELS_URL);
+      const move = store.moveUnread(labelledTwice, read);
+
+      expect(crossed.cancelled).toBe(true);
+      expect(unreadCounts()).toEqual([4, 5, 9]);
+
+      move.onSaved();
+      answerUnread(4, 5, 9);
+      expect(unreadCounts()).toEqual([4, 5, 9]);
+    });
+
+    it('ask once, after the last read is saved, for tallies wanted while reads are out', () => {
+      const first = store.moveUnread(labelledTwice, read);
+      const second = store.moveUnread(labelled, { ...labelled, isHidden: true });
+      store.reload();
+      expect(unreadCounts()).toEqual([3, 5, 8]);
+
+      first.onSaved();
+      store.reload();
+      ctrl.expectNone(LABELS_URL);
+      second.onSaved();
+
+      answerUnread(3, 5, 8);
+      expect(unreadCounts()).toEqual([3, 5, 8]);
+    });
+
+    it('do not ask again on each read after the tallies failed', () => {
+      store.reload();
+      ctrl.expectOne(LABELS_URL).flush(null, { status: 500, statusText: 'Server Error' });
+
+      store.moveUnread(labelledTwice, read).onSaved();
+
+      ctrl.expectNone(LABELS_URL);
+      expect(unreadCounts()).toEqual([4, 5, 9]);
+    });
+
+    describe('once the tallies are stale', () => {
+      beforeEach(() => {
+        jest.spyOn(Date, 'now').mockReturnValue(Date.now() + SIDEBAR_RELOAD_INTERVAL_MS);
+      });
+      afterEach(() => jest.restoreAllMocks());
+
+      it('wait for the last read before a poll tick asks', () => {
+        const move = store.moveUnread(labelledTwice, read);
+        store.reloadIfStale();
+        ctrl.expectNone(LABELS_URL);
+
+        move.onSaved();
+        store.reloadIfStale();
+
+        answerUnread(4, 5, 9);
+      });
+
+      it('let an answer go that a read crossed, and wait for the next window', () => {
+        store.reloadIfStale();
+        const crossed = ctrl.expectOne(LABELS_URL);
+
+        store.moveUnread(labelledTwice, read).onSaved();
+        store.reloadIfStale();
+
+        expect(crossed.cancelled).toBe(true);
+        ctrl.expectNone(LABELS_URL);
+        expect(unreadCounts()).toEqual([4, 5, 9]);
+      });
+    });
+
+    it('leave the next account alone when a read of the last one fails', () => {
+      const move = store.moveUnread(labelledTwice, read);
+      TestBed.inject(TokenStore).set('another-account');
+      TestBed.tick();
+
+      move.onFailed();
+
+      expect(unreadCounts()).toEqual([0]);
+    });
+
+    it('fall to nothing for the one label marked read, the total waiting for the server', () => {
+      store.markListRead(3);
+
+      expect(unreadCounts()).toEqual([0, 6, 10]);
+    });
+
+    it('fall to nothing everywhere when all labels are marked read, past an answer on its way', () => {
+      store.reload();
+      const early = ctrl.expectOne(LABELS_URL);
+
+      store.markListRead();
+
+      expect(early.cancelled).toBe(true);
+      expect(unreadCounts()).toEqual([0, 0, 0]);
+    });
+  });
+
+  it('adopts the first tallies though a read crossed them, then asks again (#3228)', () => {
+    store.reload();
+    const entry = anEntry({ labels: [work] });
+    const move = store.moveUnread(entry, { ...entry, isHidden: true });
+    answerTallies([work]);
+    expect(store.labels()).toEqual([work]);
+
+    move.onSaved();
+
+    answerTallies([work]);
+  });
+
+  it('asks again when a read begins and is saved while a poll tick waits for the first tallies (#3228)', () => {
+    store.reloadIfStale();
+    const crossed = ctrl.expectOne(LABELS_URL);
+    const entry = anEntry({ labels: [work] });
+
+    store.moveUnread(entry, { ...entry, isHidden: true }).onSaved();
+
+    expect(crossed.cancelled).toBe(true);
+    answerTallies([work]);
+    expect(store.labels()).toEqual([work]);
   });
 
   it('reports loaded only once the first tallies have been adopted', () => {
@@ -196,6 +398,7 @@ describe('LabelsStore (#2581)', () => {
         favoriteCount: 0,
         keptCount: 0,
         articleCount: 0,
+        unreadCount: 0,
         ruleCount: 0,
       },
     ]);
@@ -226,7 +429,7 @@ describe('LabelsStore (#2581)', () => {
       store.reload();
       ctrl
         .expectOne({ method: 'GET', url: LABELS_URL })
-        .flush({ labels: [home, work], unlabeled: {}, labeledCount: 0 });
+        .flush(labelTallies({ labels: [home, work] }));
       answerCreation();
 
       expect(store.labels()).toEqual([home, work]);

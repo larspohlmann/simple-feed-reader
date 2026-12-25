@@ -17,7 +17,7 @@ export function queryFromSelection(selection: Selection): EntryQuery | null {
 const VIEW_QUERY: BySelectionKind<EntryQuery | null> = {
   favorites: (selection) => withLabel({ view: 'favorites' }, selection.label),
   kept: (selection) => withLabel({ view: 'kept' }, selection.label),
-  labeled: (selection) => withLabel({ view: 'labeled' }, selection.label),
+  labeled: (selection) => withLabel(unreadAsFlag({ view: 'labeled' }, selection), selection.label),
   shared: () => ({ view: 'shared' }),
   liked: () => ({ view: 'liked' }),
   viewed: () => ({ view: 'viewed' }),

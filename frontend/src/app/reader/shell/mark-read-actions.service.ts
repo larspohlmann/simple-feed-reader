@@ -8,10 +8,9 @@ import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.componen
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ReaderApi } from '../reader-api';
+import { LabelsApi } from '../labels/labels.api';
+import { OptimisticRead } from '../state/optimistic-read.service';
 import { ReadingCounts } from '../state/reading-counts.service';
-import { FollowedStoriesStore } from '../state/followed-stories.store';
-import { StoryUnreadStore } from '../state/story-unread.store';
-import { TrendingUnreadStore } from '../trending/trending-unread.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { MarkReadTarget, markReadTarget } from '../query/mark-read-target';
 import { isUnreadOnly } from '../query/query';
@@ -23,15 +22,14 @@ import { injectListOnScreen } from './list-cover';
 @Injectable()
 export class MarkReadActions {
   private readonly api = inject(ReaderApi);
+  private readonly labelsApi = inject(LabelsApi);
   private readonly confirm = inject(ConfirmService);
   private readonly preferences = inject(PreferencesService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(TranslocoService);
   private readonly readingCounts = inject(ReadingCounts);
+  private readonly optimisticRead = inject(OptimisticRead);
   private readonly savedSearches = inject(SavedSearchesStore);
-  private readonly followedStories = inject(FollowedStoriesStore);
-  private readonly trendingUnread = inject(TrendingUnreadStore);
-  private readonly storyUnread = inject(StoryUnreadStore);
   private readonly list = injectListOnScreen();
   private readonly rows = inject(EntryRowCache);
 
@@ -84,9 +82,8 @@ export class MarkReadActions {
       : () => this.rows.markHiddenLocally(ids);
     list.entries.withMutatingCue(this.api.markEntriesRead(ids)).subscribe({
       next: () => {
-        this.storyUnread.markEntriesReadConfirmed(ids);
         hideLocally();
-        this.recount();
+        this.recount(ids);
       },
       error: (error: HttpErrorResponse) =>
         list.entries.reportMutationFailure(error, () =>
@@ -99,7 +96,7 @@ export class MarkReadActions {
     const until = list.entries.loadedAt() || wireTimestamp(new Date());
     this.readingCounts.markTargetRead(target);
     const request = this.markReadRequest(target, until).pipe(
-      tap({ error: () => this.readingCounts.reload() }),
+      tap({ error: () => this.readingCounts.reloadWithLabels() }),
     );
     list.entries.runThenReload(request, () => {
       this.rows.markHiddenLocally(list.entries.entries().map((entry) => entry.id));
@@ -108,11 +105,9 @@ export class MarkReadActions {
     });
   }
 
-  private recount(): void {
-    this.readingCounts.reload();
+  private recount(ids?: readonly number[]): void {
+    this.optimisticRead.recountAfterRead(ids);
     this.savedSearches.load();
-    this.followedStories.recountUnread();
-    this.trendingUnread.recountUnread();
   }
 
   private markReadRequest(target: MarkReadTarget, until: string): Observable<void> {
@@ -127,6 +122,8 @@ export class MarkReadActions {
         return this.api.markSavedSearchesRead(until);
       case 'saved-search':
         return this.api.markSingleSavedSearchRead(target.id, until);
+      case 'labeled':
+        return this.labelsApi.markArticlesRead(target.label, until);
       case 'trending-story':
         return this.api.markTrendingStoryRead(target.id, until);
       default:

@@ -6,7 +6,7 @@ namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryPageParameters;
-use App\Dto\Entry\MarkTrendingStoryReadRequest;
+use App\Dto\Entry\MarkListReadRequest;
 use App\Entity\User;
 use App\Http\TrendingStoryPage;
 use App\Repository\TrendingStoryListQuery;
@@ -62,7 +62,7 @@ final readonly class TrendingStoryEntriesController
     public function markRead(
         int $id,
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MarkTrendingStoryReadRequest $request,
+        #[MapRequestPayload] MarkListReadRequest $request,
     ): JsonResponse {
         $this->markRead->mark(new TrendingStoryListQuery(userId: $user->requireId(), storyId: $id), $request->until);
 

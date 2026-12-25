@@ -1,4 +1,4 @@
-import { LabelTally } from '../app/reader/labels/labels.models';
+import { LabelTalliesResponse, LabelTally } from '../app/reader/labels/labels.models';
 
 /** A plain label nothing carries; `over` names what a test is about. */
 export const aLabelTally = (over: Partial<LabelTally> = {}): LabelTally => ({
@@ -9,6 +9,16 @@ export const aLabelTally = (over: Partial<LabelTally> = {}): LabelTally => ({
   favoriteCount: 0,
   keptCount: 0,
   articleCount: 0,
+  unreadCount: 0,
   ruleCount: 0,
+  ...over,
+});
+
+/** The answer of `GET /api/labels` for an account without a label. */
+export const labelTallies = (over: Partial<LabelTalliesResponse> = {}): LabelTalliesResponse => ({
+  labels: [],
+  unlabeled: { favoriteCount: 0, keptCount: 0 },
+  labeledCount: 0,
+  unreadLabeledCount: 0,
   ...over,
 });

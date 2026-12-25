@@ -91,7 +91,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
     {
         $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->rule);
-        $this->persistState($this->members[2], StateMarks::markFavorite(...));
+        $this->persistState($this->reader, $this->members[2], StateMarks::markFavorite(...));
 
         self::assertSame([[$story->requireId(), 3]], $this->ranked());
     }
@@ -103,8 +103,9 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         $exempt = $this->members[2];
         $this->muteEntry($this->reader, $exempt, $this->rule);
         match ($exemption) {
-            'kept' => $this->persistState($exempt, StateMarks::markKept(...)),
+            'kept' => $this->persistState($this->reader, $exempt, StateMarks::markKept(...)),
             'local like' => $this->persistState(
+                $this->reader,
                 $exempt,
                 static fn (EntryState $state): EntryState => StateMarks::markLiked(
                     $state,
@@ -243,7 +244,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
     {
         $this->followAStoryTheOtherMembersJoin();
         $this->muteEntry($this->reader, $this->members[2], $this->rule);
-        $this->persistState($this->members[2], StateMarks::markFavorite(...));
+        $this->persistState($this->reader, $this->members[2], StateMarks::markFavorite(...));
 
         self::assertSame([2], $this->followedNewCounts());
     }
@@ -342,13 +343,6 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         sort($ids);
 
         return $ids;
-    }
-
-    /** @param \Closure(EntryState): EntryState $mark */
-    private function persistState(Entry $entry, \Closure $mark): void
-    {
-        $this->entityManager->persist($mark(new EntryState($this->reader, $entry)));
-        $this->entityManager->flush();
     }
 
     private function label(User $owner, Entry $entry): void

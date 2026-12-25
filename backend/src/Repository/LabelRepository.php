@@ -20,6 +20,7 @@ use App\Service\Library\Label\Model\LabelTalliesModel;
 use App\Service\Library\Label\Model\LabelTallyModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\LockMode;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
@@ -123,10 +124,11 @@ final class LabelRepository extends ServiceEntityRepository
         $folders = $this->countFolders($userId);
 
         return new LabelTalliesModel(
-            $this->tallyLabels($userId, array_column($folders, 'folderCount', 'labelId')),
+            $this->tallyLabels($userId, array_column($folders, null, 'labelId')),
             $this->countUnlabeled($userId, 'favoritedAt'),
             $this->countUnlabeled($userId, 'keptAt'),
             array_sum(array_column($folders, 'addedToTotal')),
+            array_sum(array_column($folders, 'addedToUnreadTotal')),
         );
     }
 
@@ -138,13 +140,15 @@ final class LabelRepository extends ServiceEntityRepository
      */
     public function countByRuleForUser(int $userId): array
     {
-        $query = $this->createLabeledQuery($userId);
+        $folder = new EntryQuery($userId, EntryView::Labeled);
+        $query = $this->createLabeledQuery($folder);
         $query
             ->select('IDENTITY(labeled.label) AS labelId', 'IDENTITY(labeled.rule) AS ruleId')
-            ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'label')) . ' AS folderCount')
-            ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'rule')) . ' AS ruleCount')
+            ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'label')) . ' AS folderCount')
+            ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'rule')) . ' AS ruleCount')
+            // Not IN or EXISTS: in some plans MySQL then counts a post once for each rule of its label.
             ->andWhere(\sprintf(
-                'labeled.label IN (SELECT IDENTITY(ownRule.label) FROM %s ownRule WHERE ownRule.user = :user)',
+                '(SELECT COUNT(labelRule.id) FROM %s labelRule WHERE labelRule.label = labeled.label) > 0',
                 Rule::class,
             ))
             ->groupBy('labeled.label', 'labeled.rule');
@@ -167,25 +171,35 @@ final class LabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<array{labelId: int, folderCount: int, addedToTotal: int}> an article with several labels adds to
-     *     the total of the labeled view at its first label only
+     * @return list<array{labelId: int, folderCount: int, unreadCount: int, addedToTotal: int, addedToUnreadTotal: int}>
+     *     an article with several labels adds to the totals of the labeled view at its first label only
      */
     private function countFolders(int $userId): array
     {
-        $query = $this->createLabeledQuery($userId);
-        $foldAcrossLabels = $this->collapse->buildCondition(
-            $query,
-            CollapseScope::fromScope($this->buildFolderScope($userId)),
-            'total',
-        );
+        $folder = new EntryQuery($userId, EntryView::Labeled);
+        $unreadFolder = $folder->withUnreadOnly();
+        $isUnread = UnreadDql::predicate();
+        $query = $this->createLabeledQuery($folder)
+            ->leftJoin(EntryState::class, 'es', Join::ON, 'es.entry = e AND es.user = :user')
+            ->setParameter('notHidden', false, Types::BOOLEAN);
         $query
             ->select('IDENTITY(labeled.label) AS labelId')
-            ->addSelect(self::buildCount($this->buildSharedFold($query, $userId, 'label')) . ' AS folderCount')
+            ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'label')) . ' AS folderCount')
             ->addSelect(self::buildCount(
-                EntryLabelDql::buildFirstRowCondition('labeled') . ' AND ' . $foldAcrossLabels,
+                $isUnread,
+                $this->buildSharedFold($query, $unreadFolder, 'label'),
+            ) . ' AS unreadCount')
+            ->addSelect(self::buildCount(
+                EntryLabelDql::buildFirstRowCondition('labeled'),
+                $this->buildFoldAcrossLabels($query, $folder),
             ) . ' AS addedToTotal')
+            ->addSelect(self::buildCount(
+                $isUnread,
+                EntryLabelDql::buildFirstRowCondition('labeled', 'unread'),
+                $this->buildFoldAcrossLabels($query, $unreadFolder),
+            ) . ' AS addedToUnreadTotal')
             ->groupBy('labeled.label');
-        /** @var list<array{labelId: int|string, folderCount: int|string, addedToTotal: int|string}> $rows */
+        /** @var list<array{labelId: int|string, folderCount: int|string, unreadCount: int|string, addedToTotal: int|string, addedToUnreadTotal: int|string}> $rows */
         $rows = self::buildFoldKeyQuery($query)->getScalarResult();
 
         return array_map(static fn (array $row): array => array_map(intval(...), $row), $rows);
@@ -200,13 +214,19 @@ final class LabelRepository extends ServiceEntityRepository
         return $query;
     }
 
-    private static function buildCount(string $condition): string
+    /** Nested, not joined by AND: MySQL runs the subqueries of every operand, also behind one that is false. */
+    private static function buildCount(string ...$conditions): string
     {
-        return \sprintf('SUM(CASE WHEN %s THEN 1 ELSE 0 END)', $condition);
+        $count = '1';
+        foreach (array_reverse($conditions) as $condition) {
+            $count = \sprintf('CASE WHEN %s THEN %s ELSE 0 END', $condition, $count);
+        }
+
+        return \sprintf('SUM(%s)', $count);
     }
 
     /** The label rows of the posts the labeled view may list, before any copy is folded. */
-    private function createLabeledQuery(int $userId): QueryBuilder
+    private function createLabeledQuery(EntryQuery $folder): QueryBuilder
     {
         $query = $this->getEntityManager()->createQueryBuilder()
             ->from(Entry::class, 'e')
@@ -214,8 +234,8 @@ final class LabelRepository extends ServiceEntityRepository
             ->join(EntryLabel::class, 'labeled', Join::ON, 'labeled.entry = e')
             ->join('labeled.label', 'label')
             ->andWhere('label.user = :user')
-            ->setParameter('user', $userId);
-        $this->buildFolderScope($userId)($query, EntryAliases::primary());
+            ->setParameter('user', $folder->userId);
+        $this->buildListScope()->buildFor($folder)($query, EntryAliases::primary());
 
         return $query;
     }
@@ -225,30 +245,39 @@ final class LabelRepository extends ServiceEntityRepository
      *
      * @param 'label'|'rule' $sharedField
      */
-    private function buildSharedFold(QueryBuilder $query, int $userId, string $sharedField): string
+    private function buildSharedFold(QueryBuilder $query, EntryQuery $list, string $sharedField): string
     {
-        $applyFolderScope = $this->buildFolderScope($userId);
+        $sharesTheField = static function (QueryBuilder $copies, EntryAliases $aliases) use ($sharedField): void {
+            $copies->andWhere(EntryLabelDql::buildSharedCondition($aliases, $sharedField, 'labeled'));
+        };
 
-        return $this->collapse->buildCondition($query, CollapseScope::fromScope(
-            static function (QueryBuilder $copies, EntryAliases $aliases) use ($applyFolderScope, $sharedField): void {
-                $applyFolderScope($copies, $aliases);
-                $copies->andWhere(EntryLabelDql::buildSharedCondition($aliases, $sharedField, 'labeled'));
-            },
-        ), $sharedField);
+        return $this->collapse->buildCondition(
+            $query,
+            $this->buildListScope()->buildCollapseScope($list)->withCondition($sharesTheField),
+            $list->unreadOnly ? $sharedField . 'Unread' : $sharedField,
+        );
     }
 
-    /** @return \Closure(QueryBuilder, EntryAliases): void */
-    private function buildFolderScope(int $userId): \Closure
+    private function buildFoldAcrossLabels(QueryBuilder $query, EntryQuery $list): string
     {
-        return new EntryListScope($this->scope, null)->buildFor(new EntryQuery($userId, EntryView::Labeled));
+        return $this->collapse->buildCondition(
+            $query,
+            $this->buildListScope()->buildCollapseScope($list),
+            $list->unreadOnly ? 'totalUnread' : 'total',
+        );
+    }
+
+    private function buildListScope(): EntryListScope
+    {
+        return new EntryListScope($this->scope, null);
     }
 
     /**
-     * @param array<int, int> $folderCounts by label id
+     * @param array<int, array{folderCount: int, unreadCount: int}> $folders by label id
      *
      * @return list<LabelTallyModel>
      */
-    private function tallyLabels(int $userId, array $folderCounts): array
+    private function tallyLabels(int $userId, array $folders): array
     {
         /** @var list<array{id: int|string, name: string, color: ?string, icon: ?string, favorites: int|string|null, kept: int|string|null, rules: int|string}> $rows */
         $rows = $this->createQueryBuilder('l')
@@ -276,7 +305,8 @@ final class LabelRepository extends ServiceEntityRepository
                 new LabelStyle($row['color'], $row['icon']),
                 (int) $row['favorites'],
                 (int) $row['kept'],
-                $folderCounts[(int) $row['id']] ?? 0,
+                $folders[(int) $row['id']]['folderCount'] ?? 0,
+                $folders[(int) $row['id']]['unreadCount'] ?? 0,
                 (int) $row['rules'],
             ),
             $rows,
@@ -293,7 +323,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->join(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(es.user) = :user')
             ->andWhere('es.' . $markField . ' IS NOT NULL')
-            ->andWhere('NOT ' . EntryLabelDql::exists(EntryAliases::primary()))
+            ->andWhere(EntryLabelDql::buildUnlabeledCondition(EntryAliases::primary()))
             ->setParameter('user', $userId);
 
         return (int) $query->getQuery()->getSingleScalarResult();

@@ -37,10 +37,11 @@ final class LabelJson
      * @return array{
      *   labels: list<array{
      *     id: int, name: string, color: ?string, icon: ?string,
-     *     favoriteCount: int, keptCount: int, articleCount: int, ruleCount: int
+     *     favoriteCount: int, keptCount: int, articleCount: int, unreadCount: int, ruleCount: int
      *   }>,
      *   unlabeled: array{favoriteCount: int, keptCount: int},
-     *   labeledCount: int
+     *   labeledCount: int,
+     *   unreadLabeledCount: int
      * }
      */
     public static function tallies(LabelTalliesModel $tallies): array
@@ -55,6 +56,7 @@ final class LabelJson
                     'favoriteCount' => $tally->favoriteCount,
                     'keptCount' => $tally->keptCount,
                     'articleCount' => $tally->articleCount,
+                    'unreadCount' => $tally->unreadCount,
                     'ruleCount' => $tally->ruleCount,
                 ],
                 $tallies->labels,
@@ -64,6 +66,7 @@ final class LabelJson
                 'keptCount' => $tallies->unlabeledKeptCount,
             ],
             'labeledCount' => $tallies->labeledCount,
+            'unreadLabeledCount' => $tallies->unreadLabeledCount,
         ];
     }
 }

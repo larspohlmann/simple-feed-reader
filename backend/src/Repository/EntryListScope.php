@@ -30,4 +30,10 @@ final readonly class EntryListScope
             }
         };
     }
+
+    /** What the list folds its copies in; whether a cross-post leads its group is judged without the read filter. */
+    public function buildCollapseScope(EntryQuery $query): CollapseScope
+    {
+        return CollapseScope::fromScopes($this->buildFor($query), $this->buildFor($query->withoutReadFilter()));
+    }
 }

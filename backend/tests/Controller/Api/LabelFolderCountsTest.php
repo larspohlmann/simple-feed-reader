@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\Rule;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\RuleConditionKind;
 use App\Service\Library\Label\RuleActionHandler\LabelActionHandler;
@@ -15,6 +16,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
+use App\Tests\Support\StateMarks;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
@@ -62,11 +64,87 @@ final class LabelFolderCountsTest extends ApiTestCase
         self::assertSame(7, $articleCounts[$this->work->requireId()]);
         self::assertSame(2, $articleCounts[$this->later->requireId()]);
         self::assertSame(7, $tallies['labeledCount']);
-        foreach ($articleCounts as $labelId => $articleCount) {
-            self::assertSame(\count($this->listFolder('&label=' . $labelId)), $articleCount);
-        }
+        $this->assertEachCountIsItsRows($articleCounts);
         self::assertSame(\count($this->listFolder('')), $tallies['labeledCount']);
         self::assertSame([$this->rule->requireId() => 5], $this->countByRule());
+    }
+
+    public function testEachUnreadCountIsTheNumberOfRowsItsUnreadFolderLists(): void
+    {
+        $this->labelMutedPosts();
+        $this->labelPostsNoFolderLists();
+        $this->labelCopiesWithOneRead();
+        $this->labelReadPosts();
+        $both = $this->persistEntry($this->feed, 'Both labels');
+        $this->labelByRule($both);
+        $this->attachLabel($this->later, $both);
+        $this->attachLabel($this->later, $this->persistEntry($this->feed, 'Only for later'));
+
+        $tallies = $this->fetch('/api/labels');
+
+        self::assertIsArray($tallies['labels']);
+        $unreadCounts = array_column($tallies['labels'], 'unreadCount', 'id');
+        self::assertSame(6, $unreadCounts[$this->work->requireId()]);
+        self::assertSame(2, $unreadCounts[$this->later->requireId()]);
+        self::assertSame(7, $tallies['unreadLabeledCount']);
+        $this->assertEachCountIsItsRows($unreadCounts, '&unread=1');
+        self::assertSame(\count($this->listFolder('&unread=1')), $tallies['unreadLabeledCount']);
+        $this->assertEachCountIsItsRows(array_column($tallies['labels'], 'articleCount', 'id'));
+        self::assertSame(\count($this->listFolder('')), $tallies['labeledCount']);
+    }
+
+    /** @param array<array-key, mixed> $counts by label id */
+    private function assertEachCountIsItsRows(array $counts, string $parameters = ''): void
+    {
+        foreach ($counts as $labelId => $count) {
+            self::assertSame(\count($this->listFolder($parameters . '&label=' . $labelId)), $count);
+        }
+    }
+
+    /** Two unread articles for Work: a copy whose lower twin was read with its feed, and one whose twin Later holds. */
+    private function labelCopiesWithOneRead(): void
+    {
+        [$readWithItsFeed, $unreadCopy] = $this->persistAddressCopies($this->user);
+        $this->markFeedRead($readWithItsFeed->getFeed());
+        $this->labelByRule($readWithItsFeed, $unreadCopy);
+
+        $itemCopies = $this->persistItemCopies($this->user);
+        $this->labelByRule(...$itemCopies);
+        $this->persistState($this->user, $itemCopies[0], StateMarks::markRead(...));
+        $this->persistState($this->user, $itemCopies[1], StateMarks::markRead(...));
+
+        [$readPost, $unreadCrossPost] = $this->persistCrossPosts($this->user);
+        $this->labelByRule($readPost, $unreadCrossPost);
+        $this->persistState($this->user, $readPost, StateMarks::markRead(...));
+
+        $url = 'https://article.example/two-folders';
+        $readForLater = $this->persistInNewFeed($this->user, 'https://copies.example/later.xml', $url);
+        $unreadForWork = $this->persistInNewFeed($this->user, 'https://copies.example/work.xml', $url);
+        $this->attachLabel($this->later, $readForLater);
+        $this->persistState($this->user, $readForLater, StateMarks::markRead(...));
+        $this->labelByRule($unreadForWork);
+    }
+
+    /** One unread article for Work: the one marked unread again after its feed was marked read. */
+    private function labelReadPosts(): void
+    {
+        $feed = $this->persistFeed('https://label-folders.example/marked-read.xml');
+        $this->subscribe($this->user, $feed);
+        $this->markFeedRead($feed);
+        $markedUnread = $this->persistEntry($feed, 'Marked unread again');
+        $this->persistState($this->user, $markedUnread);
+        $read = $this->persistEntry($this->feed, 'Read');
+        $this->persistState($this->user, $read, StateMarks::markRead(...));
+        $this->labelByRule($markedUnread, $read, $this->persistEntry($feed, 'Read with its feed'));
+    }
+
+    private function markFeedRead(Feed $feed): void
+    {
+        $subscription = $this->entityManager->getRepository(Subscription::class)
+            ->findOneBy(['user' => $this->user, 'feed' => $feed]);
+        self::assertInstanceOf(Subscription::class, $subscription);
+        $subscription->setMarkedReadUntil(new \DateTimeImmutable('2026-12-21 00:00:00'));
+        $this->entityManager->flush();
     }
 
     /** Four articles for Work, all four with a copy a rule labelled; one of them for Later too. */
@@ -136,12 +214,12 @@ final class LabelFolderCountsTest extends ApiTestCase
     }
 
     /** @return list<mixed> the rows of every page */
-    private function listFolder(string $labelParameter): array
+    private function listFolder(string $parameters): array
     {
         $rows = [];
         $cursor = '';
         do {
-            $page = $this->fetch('/api/entries?view=labeled&limit=2' . $labelParameter . $cursor);
+            $page = $this->fetch('/api/entries?view=labeled&limit=2' . $parameters . $cursor);
             self::assertIsArray($page['entries']);
             array_push($rows, ...array_values($page['entries']));
             $cursor = \is_string($page['nextCursor']) ? '&cursor=' . rawurlencode($page['nextCursor']) : '';

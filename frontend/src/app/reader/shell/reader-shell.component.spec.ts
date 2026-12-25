@@ -98,6 +98,7 @@ import {
   aStoryArticle,
   aStoryCard,
 } from '../../../testing/entry-testing';
+import { labelTallies } from '../../../testing/label-testing';
 import { aReaderArticle, aReaderFailure } from '../../../testing/reader-content-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
@@ -341,9 +342,7 @@ describe('ReaderShellComponent', () => {
     ctrl.expectOne('https://api.test/api/tags').flush({ tags: [] });
     ctrl.expectOne('https://api.test/api/saved-searches').flush({ savedSearches: [] });
     answerFollowedStories(TestBed.inject(PreferencesService).trendingEnabled() ? 1 : 0);
-    ctrl
-      .expectOne('https://api.test/api/labels')
-      .flush({ labels: [], unlabeled: { favoriteCount: 0, keptCount: 0 }, labeledCount: 0 });
+    ctrl.expectOne('https://api.test/api/labels').flush(labelTallies());
     ctrl
       .expectOne('https://api.test/api/for-you/excluded-networks')
       .flush({ excludedNetworks: [] });
@@ -2467,9 +2466,7 @@ describe('ReaderShellComponent', () => {
             socialAccounts: [],
             keptCount: 0,
             tags: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
+            ...labelTallies(),
           }),
         );
       ctrl.verify();
@@ -3153,9 +3150,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             nextCursor: null,
             states: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
+            ...labelTallies(),
           }),
         );
     });
@@ -4328,9 +4323,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             savedSearches: [],
             stories: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
+            ...labelTallies(),
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -4385,9 +4378,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             savedSearches: [],
             stories: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
+            ...labelTallies(),
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -4514,9 +4505,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             savedSearches: [],
             stories: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
+            ...labelTallies(),
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -5417,6 +5406,48 @@ describe('ReaderShellComponent', () => {
       fixture.componentInstance.markRead.confirmMarkAllRead();
 
       ctrl.expectNone('https://api.test/api/entries/saved-searches/mark-read');
+    });
+  });
+
+  describe("a label's list (#3228)", () => {
+    const isLabeledList = (request: HttpRequest<unknown>): boolean =>
+      request.url === 'https://api.test/api/entries' && request.params.get('view') === 'labeled';
+
+    function bootWithLabelSelected() {
+      const fixture = boot();
+      TestBed.inject(UnreadFilterService).set(true);
+      qp.next(convertToParamMap({ view: 'labeled', label: '3' }));
+      fixture.detectChanges();
+      const list = ctrl.expectOne(isLabeledList);
+      list.flush({ entries: [], nextCursor: null });
+      fixture.detectChanges();
+      return { fixture, list };
+    }
+
+    it('takes the shared unread switch, and flipping it there flips it everywhere', () => {
+      const { fixture, list } = bootWithLabelSelected();
+      expect(list.request.params.get('label')).toBe('3');
+      expect(list.request.params.get('unread')).toBe('1');
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('app-list-header .unread-switch')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(UnreadFilterService).unreadOnly()).toBe(false);
+      expect(ctrl.expectOne(isLabeledList).request.params.has('unread')).toBe(false);
+    });
+
+    it('is marked read once confirmed, then loads again with the label tallies', () => {
+      const { fixture } = bootWithLabelSelected();
+      const ref = { closed: of('confirmed') };
+      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
+
+      fixture.componentInstance.markRead.confirmMarkAllRead();
+
+      ctrl.expectOne('https://api.test/api/entries/labeled/3/mark-read').flush(null);
+      ctrl.expectOne(isLabeledList);
+      ctrl.expectOne('https://api.test/api/labels');
     });
   });
 

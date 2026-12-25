@@ -18,7 +18,7 @@ use Psr\Clock\ClockInterface;
 
 /**
  * The mark-read services' one marker: by subscription watermark for a scope of subscriptions (all, feed, tag),
- * or by entry state for the lists no watermark can scope (search, saved searches, For You, a batch of ids).
+ * or by entry state for the lists no watermark can scope.
  */
 final readonly class EntryReadMarker
 {

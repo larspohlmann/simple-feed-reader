@@ -1,5 +1,5 @@
-import { TitleCount } from '../list/list-header/list-header.component';
-import { FilteredSelection } from '../query/query';
+import type { FilteredSelection } from '../../query/query';
+import type { TitleCount } from './list-header.component';
 
 function unread(value: number): TitleCount {
   return { value, counts: 'unread' };

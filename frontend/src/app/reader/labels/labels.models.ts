@@ -15,11 +15,13 @@ export type LabelGlyph = Pick<LabelPill, 'icon' | 'color'>;
 /** What an edit sets on a label; it replaces all three. */
 export type LabelChange = Omit<LabelPill, 'id'>;
 
-/** A label with how many of the reader's favorites, kept posts and articles in all carry it, and how many rules set it. */
+/** A label with how many of the reader's favorites, kept posts, articles in all and unread articles carry it, and how
+ *  many rules set it. */
 export interface LabelTally extends LabelPill {
   favoriteCount: number;
   keptCount: number;
   articleCount: number;
+  unreadCount: number;
   ruleCount: number;
 }
 
@@ -35,7 +37,7 @@ export type LabelFilter = number | 'unlabeled';
 /** The lists a label narrows: the saved collections, and every labelled article. */
 export type LabelCollection = 'favorites' | 'kept' | 'labeled';
 
-/** Each collection's sidebar icon, chevron label key, and the tally field counting its posts. */
+/** Each collection's sidebar icon, chevron label key, and the tally field its label rows show. */
 export const COLLECTIONS = {
   favorites: {
     icon: 'star',
@@ -43,10 +45,10 @@ export const COLLECTIONS = {
     countField: 'favoriteCount',
   },
   kept: { icon: 'bookmark', toggleKey: 'reader.labels.toggleKept', countField: 'keptCount' },
-  labeled: { icon: 'label', toggleKey: 'reader.labels.toggleLabeled', countField: 'articleCount' },
+  labeled: { icon: 'label', toggleKey: 'reader.labels.toggleLabeled', countField: 'unreadCount' },
 } as const satisfies Record<
   LabelCollection,
-  { icon: string; toggleKey: string; countField: 'favoriteCount' | 'keptCount' | 'articleCount' }
+  { icon: string; toggleKey: string; countField: 'favoriteCount' | 'keptCount' | 'unreadCount' }
 >;
 
 export function isLabelCollection(kind: string): kind is LabelCollection {
@@ -58,6 +60,8 @@ export interface LabelTalliesResponse {
   unlabeled: UnlabeledTally;
   /** Every article that carries a label, once however many it has. */
   labeledCount: number;
+  /** The unread ones among them. */
+  unreadLabeledCount: number;
 }
 
 export function toLabelPill({ id, name, color, icon }: LabelPill): LabelPill {

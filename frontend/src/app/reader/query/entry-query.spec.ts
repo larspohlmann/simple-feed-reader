@@ -30,9 +30,20 @@ describe('queryFromSelection', () => {
     expect(queryFromSelection({ kind: 'kept' })).toEqual({ view: 'kept' });
   });
   it('asks for the labelled articles, whole or one label of them (#3215)', () => {
-    expect(queryFromSelection({ kind: 'labeled' })).toEqual({ view: 'labeled' });
-    expect(queryFromSelection({ kind: 'labeled', label: 3 })).toEqual({
+    expect(queryFromSelection({ kind: 'labeled', unread: false })).toEqual({ view: 'labeled' });
+    expect(queryFromSelection({ kind: 'labeled', unread: false, label: 3 })).toEqual({
       view: 'labeled',
+      label: 3,
+    });
+  });
+  it('sends the unread switch beside the labelled view (#3228)', () => {
+    expect(queryFromSelection({ kind: 'labeled', unread: true })).toEqual({
+      view: 'labeled',
+      unread: true,
+    });
+    expect(queryFromSelection({ kind: 'labeled', unread: true, label: 3 })).toEqual({
+      view: 'labeled',
+      unread: true,
       label: 3,
     });
   });

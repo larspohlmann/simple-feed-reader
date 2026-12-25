@@ -60,7 +60,7 @@ interface LabelFolder extends CollectionFolder {
 const MOVE_STEPS: Partial<Record<string, number>> = { moveUp: -1, moveDown: 1 };
 
 /** The sidebar's Favorites, Kept or Labels block (#2581, #3215): the collection's head, with a subfolder per label
- *  it holds; Labels holds them all. */
+ *  it holds; Labels holds them all, and its numbers count unread posts (#3228). */
 @Component({
   selector: 'app-sidebar-collection',
   // Its own drop group: the sidebar's would connect the collections to each other and to the feed lists.
@@ -112,7 +112,7 @@ export class SidebarCollectionComponent {
       case 'kept':
         return this.subscriptions.keptCount();
       case 'labeled':
-        return this.labels.labeledCount();
+        return this.labels.unreadLabeledCount();
     }
   });
 

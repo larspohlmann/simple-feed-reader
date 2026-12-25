@@ -115,6 +115,24 @@ final class EntryListScenarioTest extends PerfTestCase
         );
     }
 
+    public function testListUnreadLabeled(): void
+    {
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), EntryView::Labeled)->withUnreadOnly(),
+            new PlanPin('DateOrderedPage::plainResult', 'entry', 'PRIMARY'),
+        );
+    }
+
+    public function testListUnreadOfOneLabel(): void
+    {
+        $scope = LabelScope::forLabel($this->seededIds()->findBusiestLabelId($this->mainUserId()));
+
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), EntryView::Labeled)->withLabelScope($scope)->withUnreadOnly(),
+            new PlanPin('DateOrderedPage::plainResult', 'entry', 'PRIMARY'),
+        );
+    }
+
     public function testListMuted(): void
     {
         $query = new EntryQuery($this->mainUserId())->requireMutedListing();

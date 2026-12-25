@@ -1,7 +1,7 @@
 import { test, expect, Locator, Page } from '@playwright/test';
 import type { LabelTally } from '../src/app/reader/labels/labels.models';
 import type { RuleDraft, RuleDto } from '../src/app/settings/rules/rules-api';
-import { aLabelTally } from '../src/testing/label-testing';
+import { aLabelTally, labelTallies } from '../src/testing/label-testing';
 import { aRule } from '../src/testing/rule-testing';
 import { aSubscription } from '../src/testing/subscription-testing';
 import {
@@ -84,8 +84,7 @@ async function stubLabels(page: Page, account: Account): Promise<void> {
         account.labels = [...account.labels, label];
         return route.fulfill({ status: 201, json: { label } });
       }
-      const unlabeled = { favoriteCount: 0, keptCount: 0 };
-      await route.fulfill({ json: { labels: account.labels, unlabeled, labeledCount: 0 } });
+      await route.fulfill({ json: labelTallies({ labels: account.labels }) });
     },
   );
 }

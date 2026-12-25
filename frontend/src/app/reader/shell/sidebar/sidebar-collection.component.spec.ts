@@ -29,7 +29,7 @@ const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelT
 describe('SidebarCollectionComponent (#2581)', () => {
   const labels = signal<LabelTally[]>([]);
   const unlabeled = signal<UnlabeledTally>({ favoriteCount: 1, keptCount: 1 });
-  const labeledCount = signal(0);
+  const unreadLabeledCount = signal(0);
   const edit = jest.fn();
   const remove = jest.fn();
   const reorder = jest.fn();
@@ -56,7 +56,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
         provideRouter([{ path: '**', children: [] }]),
         {
           provide: LabelsStore,
-          useValue: { labels, unlabeled, labeledCount, edit, remove, reorder },
+          useValue: { labels, unlabeled, unreadLabeledCount, edit, remove, reorder },
         },
         {
           provide: SubscriptionsStore,
@@ -110,7 +110,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     localStorage.clear();
     labels.set([]);
     unlabeled.set({ favoriteCount: 1, keptCount: 1 });
-    labeledCount.set(0);
+    unreadLabeledCount.set(0);
     menuFor.set(null);
     coarse.set(false);
   });
@@ -771,10 +771,10 @@ describe('SidebarCollectionComponent (#2581)', () => {
       fixture.detectChanges();
     };
 
-    beforeEach(() => labels.set([tally(1, 'Work', { articleCount: 5 }), unused]));
+    beforeEach(() => labels.set([tally(1, 'Work', { articleCount: 5, unreadCount: 3 }), unused]));
 
-    it('heads the block with its icon, every labelled article counted once, and its link', () => {
-      labeledCount.set(4);
+    it('heads the block with its icon, its unread posts counted once, and its link (#3228)', () => {
+      unreadLabeledCount.set(4);
       const link = root(mount('labeled')).querySelector('.section-link')!;
 
       expect(link.querySelector('.label')?.textContent?.trim()).toBe('Labels');
@@ -792,7 +792,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(root(fixture).querySelector('.chevzone')).toBeNull();
     });
 
-    it('lists every label, one without articles without a number, and no Unlabeled', () => {
+    it('lists every label with its unread posts, one without any without a number, and no Unlabeled', () => {
       const fixture = mount('labeled');
       toggle(fixture);
 
@@ -803,16 +803,33 @@ describe('SidebarCollectionComponent (#2581)', () => {
         '/?view=labeled&label=2',
       ]);
       expect(links.map((link) => link.querySelector('.count')?.textContent?.trim())).toEqual([
-        '5',
+        '3',
         undefined,
       ]);
     });
 
+    it('shows no number once everything is read, its folders kept (#3228)', () => {
+      labels.set([tally(1, 'Work', { articleCount: 5, unreadCount: 0 })]);
+      const fixture = mount('labeled');
+      toggle(fixture);
+
+      expect(rowNames(fixture)).toEqual(['Work']);
+      expect(root(fixture).querySelector('.count, .section-count')).toBeNull();
+    });
+
+    it('keeps counting every post in the label folders under Favorites (#3228)', () => {
+      labels.set([tally(1, 'Work', { favoriteCount: 4, unreadCount: 1 })]);
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      expect(root(fixture).querySelector('.label-row .count')?.textContent?.trim()).toBe('4');
+    });
+
     it('marks the head on the whole list and the folder on its label', () => {
-      const whole = root(mount('labeled', { kind: 'labeled' }));
+      const whole = root(mount('labeled', { kind: 'labeled', unread: false }));
       expect(whole.querySelector('.folder-head')?.classList).toContain('current');
 
-      const narrowed = root(mount('labeled', { kind: 'labeled', label: 2 }));
+      const narrowed = root(mount('labeled', { kind: 'labeled', unread: false, label: 2 }));
       expect(narrowed.querySelector('.folder-head')?.classList).not.toContain('current');
       expect(narrowed.querySelector('.label-row.active .name')?.textContent).toContain('Unused');
     });

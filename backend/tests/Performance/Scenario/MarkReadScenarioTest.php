@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Scenario;
 
+use App\Entity\Label;
 use App\Enum\FeedGroup;
 use App\Repository\NetworkScope;
 use App\Repository\TrendingStoryListQuery;
 use App\Service\Library\Reading\ForYouMarkReadService;
+use App\Service\Library\Reading\LabelMarkReadService;
 use App\Service\Library\Reading\MarkEntriesReadService;
 use App\Service\Library\Reading\MarkReadService;
 use App\Service\Library\Reading\Model\ReadScopeModel;
@@ -110,6 +112,32 @@ final class MarkReadScenarioTest extends PerfTestCase
             fn () => $service->markOne($user, $savedSearchId, $this->now()),
             new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
             new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'entry', 'PRIMARY'),
+        );
+    }
+
+    public function testMarkLabelsRead(): void
+    {
+        $service = $this->service(LabelMarkReadService::class);
+        $user = $this->mainUser();
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $service->mark($user, $this->now()),
+            new PlanPin('EntryProjection::scalarIds', 'entry', 'PRIMARY'),
+        );
+    }
+
+    public function testMarkOneLabelRead(): void
+    {
+        $service = $this->service(LabelMarkReadService::class);
+        $user = $this->mainUser();
+        $label = $this->entityManager->find(Label::class, $this->seededIds()->findBusiestLabelId($user->requireId()));
+        self::assertInstanceOf(Label::class, $label);
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $service->markOne($user, $label, $this->now()),
+            new PlanPin('EntryProjection::scalarIds', 'entry', 'PRIMARY'),
         );
     }
 

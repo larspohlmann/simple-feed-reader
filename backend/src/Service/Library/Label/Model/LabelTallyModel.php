@@ -15,6 +15,7 @@ final readonly class LabelTallyModel
         public int $favoriteCount,
         public int $keptCount,
         public int $articleCount,
+        public int $unreadCount,
         public int $ruleCount,
     ) {
     }

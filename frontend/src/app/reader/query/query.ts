@@ -26,7 +26,7 @@ interface SelectionFields {
   group: FilteredList & { group: FeedGroupName };
   favorites: LabelledList;
   kept: LabelledList;
-  labeled: OrderedList & { label?: number };
+  labeled: FilteredList & { label?: number };
   shared: OrderedList;
   liked: OrderedList;
   viewed: OrderedList;
@@ -56,9 +56,8 @@ export function trendingStorySelection(id: number): SelectionOf<'trending-story'
 /** A collection's list, narrowed to `label` unless it is null. The labelled articles have no posts without a label,
  *  so 'unlabeled' leaves them whole. */
 export function labelledSelection(kind: LabelCollection, label: LabelFilter | null): Selection {
-  if (label === null) return { kind };
-  if (kind !== 'labeled') return { kind, label };
-  return label === 'unlabeled' ? { kind } : { kind, label };
+  if (kind !== 'labeled') return label === null ? { kind } : { kind, label };
+  return typeof label === 'number' ? { kind, unread: false, label } : { kind, unread: false };
 }
 
 /** One arm per kind, each handed the selection already narrowed to that kind. */
@@ -137,7 +136,7 @@ export function visibleSearchTerm(term: string): string {
 }
 
 /** Whether the list offers the "All posts / only unread" switch. Favorites,
- *  kept, labels, shared, liked, viewed and Trending carry no unread flag: they do not. */
+ *  kept, shared, liked, viewed and Trending carry no unread flag: they do not. */
 export function hasUnreadFilter(selection: Selection): selection is FilteredSelection {
   return 'unread' in selection;
 }

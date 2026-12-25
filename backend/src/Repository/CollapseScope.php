@@ -38,6 +38,24 @@ final readonly class CollapseScope
         return new self($applyCopyScope(...), $applyCrossPostScope(...));
     }
 
+    /** @param \Closure(QueryBuilder, EntryAliases): void $applyCondition what a post must also meet to hide another */
+    #[\NoDiscard]
+    public function withCondition(\Closure $applyCondition): self
+    {
+        $narrow = static fn (\Closure $applyScope): \Closure => static function (
+            QueryBuilder $qb,
+            EntryAliases $aliases,
+        ) use (
+            $applyScope,
+            $applyCondition,
+        ): void {
+            $applyScope($qb, $aliases);
+            $applyCondition($qb, $aliases);
+        };
+
+        return clone($this, ['copies' => $narrow($this->copies), 'crossPosts' => $narrow($this->crossPosts)]);
+    }
+
     #[\NoDiscard]
     public function withArticleFold(): self
     {

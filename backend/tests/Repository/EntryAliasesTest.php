@@ -28,4 +28,11 @@ final class EntryAliasesTest extends TestCase
         );
         self::assertEquals(EntryAliases::primary(), EntryAliases::primary()->withPrefix(''));
     }
+
+    public function testOnlyTheQuerysOwnEntriesArePrimary(): void
+    {
+        self::assertTrue(EntryAliases::primary()->isPrimary());
+        self::assertFalse(EntryAliases::collapse()->isPrimary());
+        self::assertFalse(EntryAliases::primary()->withPrefix('total')->isPrimary());
+    }
 }
