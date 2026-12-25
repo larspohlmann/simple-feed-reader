@@ -226,11 +226,9 @@ export class LabelsStore {
   }
 }
 
-/** Where a new label goes: below every other one in each collection. */
 function lastPositions(labels: readonly LabelTally[]): LabelPositions {
-  const after = (collection: LabelCollection): number =>
-    Math.max(-1, ...labels.map((label) => label.positions[collection])) + 1;
-  return { labeled: after('labeled'), favorites: after('favorites'), kept: after('kept') };
+  const last = Math.max(-1, ...labels.flatMap((label) => Object.values(label.positions))) + 1;
+  return { labeled: last, favorites: last, kept: last };
 }
 
 /** The labels whose unread count the entry is part of. */

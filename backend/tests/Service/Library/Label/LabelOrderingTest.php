@@ -62,7 +62,7 @@ final class LabelOrderingTest extends DbTestCase
         $ordered = [$third, $first, $seeded, $second];
         $expected = [];
         foreach ($ordered as $index => $label) {
-            $expected[$label->requireId()] = $label->getPositions()->withPositionIn($collection, $index);
+            $expected[$label->getName()] = $label->getPositions()->withPositionIn($collection, $index);
         }
 
         $this->ordering()->reorder(
@@ -71,12 +71,7 @@ final class LabelOrderingTest extends DbTestCase
             array_map(static fn (Label $label): int => $label->requireId(), $ordered),
         );
 
-        $this->entityManager->clear();
-        $stored = [];
-        foreach ($this->labels()->findForUser($user->requireId()) as $label) {
-            $stored[$label->requireId()] = $label->getPositions();
-        }
-        self::assertEquals($expected, $stored);
+        self::assertEquals($expected, $this->reloadedPositionsByName($user));
     }
 
     /** @return iterable<string, array{LabelCollection}> */
@@ -291,12 +286,7 @@ final class LabelOrderingTest extends DbTestCase
     /** @return list<LabelPositions> */
     private function reloadedPositions(User $user): array
     {
-        $this->entityManager->clear();
-
-        return array_map(
-            static fn (Label $label): LabelPositions => $label->getPositions(),
-            $this->labels()->findForUser($user->requireId()),
-        );
+        return array_values($this->reloadedPositionsByName($user));
     }
 
     private function ordering(): LabelOrdering

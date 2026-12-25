@@ -444,7 +444,7 @@ describe('LabelsStore (#2581)', () => {
         articleCount: 0,
         unreadCount: 0,
         ruleCount: 0,
-        positions: { labeled: 3, favorites: 6, kept: 1 },
+        positions: { labeled: 6, favorites: 6, kept: 6 },
       },
     ]);
   });
