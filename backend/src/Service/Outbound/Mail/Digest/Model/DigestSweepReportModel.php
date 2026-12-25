@@ -23,6 +23,17 @@ final readonly class DigestSweepReportModel implements VerdictReportInterface
         return new self(0, 0, 0);
     }
 
+    #[\NoDiscard]
+    public function adding(DigestAttempt $attempt): self
+    {
+        return new self(
+            $this->considered + 1,
+            $this->sent + (DigestAttempt::Sent === $attempt ? 1 : 0),
+            $this->skippedEmpty + (DigestAttempt::NothingToReport === $attempt ? 1 : 0),
+            $this->failed + (DigestAttempt::Errored === $attempt ? 1 : 0),
+        );
+    }
+
     /** @return array{considered: int, sent: int, skippedEmpty: int} */
     public function toLogContext(): array
     {

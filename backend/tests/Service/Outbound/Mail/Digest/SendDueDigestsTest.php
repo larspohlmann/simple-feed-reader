@@ -6,7 +6,6 @@ namespace App\Tests\Service\Outbound\Mail\Digest;
 
 use App\Entity\DigestSettings;
 use App\Entity\User;
-use App\Enum\DigestCadence;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
 use App\Service\Outbound\Mail\Digest\DigestRecipients\DigestRecipientsInterface;
 use App\Service\Outbound\Mail\Digest\DigestSchedule;
@@ -18,9 +17,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\BuildsDigestComposer;
 use App\Tests\Support\InMemoryMailFailureRecorder;
 use App\Tests\Support\RecordingLogger;
-use App\Tests\Support\SavedSearchMatchFixture;
 use App\Tests\Support\SeedsDigestReaders;
-use App\Tests\Support\StoredUserSettings;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -189,7 +186,7 @@ final class SendDueDigestsTest extends DbTestCase
         $notDueUser = $this->verifiedUser();
         $notDueSettings = $this->dueSettings($notDueUser, lastSentAt: new \DateTimeImmutable(self::OCCURRENCE));
 
-        $this->givenOneMatch($dueUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
+        $this->givenOneMatch($dueUser);
         $this->recipients->method('findWithDigestEnabled')->willReturn([$dueSettings, $notDueSettings]);
 
         $this->mailer->expects($this->once())->method('send')
@@ -211,8 +208,8 @@ final class SendDueDigestsTest extends DbTestCase
         $healthyUser = $this->verifiedUser();
         $healthySettings = $this->dueSettings($healthyUser, lastSentAt: null);
 
-        $this->givenOneMatch($failingUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-        $this->givenOneMatch($healthyUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
+        $this->givenOneMatch($failingUser);
+        $this->givenOneMatch($healthyUser);
         $this->recipients->method('findWithDigestEnabled')
             ->willReturn([$failingSettings, $healthySettings]);
 
@@ -266,7 +263,7 @@ final class SendDueDigestsTest extends DbTestCase
     private function givenDueWithOneMatch(User $user): DigestSettings
     {
         $settings = $this->dueSettings($user, lastSentAt: null);
-        $this->givenOneMatch($user, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
+        $this->givenOneMatch($user);
         $this->recipients->method('findWithDigestEnabled')->willReturn([$settings]);
 
         return $settings;
@@ -296,22 +293,5 @@ final class SendDueDigestsTest extends DbTestCase
         $settings->method('isSendingEnabled')->willReturn($enabled);
 
         return new MailCapability($settings);
-    }
-
-    /** Daily cadence, send hour 8, so at NOW (09:30) the occurrence is 08:00 today. */
-    private function dueSettings(User $user, ?\DateTimeImmutable $lastSentAt): DigestSettings
-    {
-        $settings = StoredUserSettings::digest($this->entityManager, $user);
-        $settings->setEnabled(true);
-        $settings->setCadence(DigestCadence::Daily);
-        $settings->setSendHour(8);
-        $settings->setLastSentAt($lastSentAt);
-
-        return $settings;
-    }
-
-    private function givenOneMatch(User $user, \DateTimeImmutable $effectiveDate): void
-    {
-        (new SavedSearchMatchFixture($this->entityManager))->oneMatch($user, 'rust', $effectiveDate);
     }
 }

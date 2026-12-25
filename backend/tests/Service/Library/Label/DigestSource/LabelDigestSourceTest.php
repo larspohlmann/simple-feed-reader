@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Label\DigestSource;
 
 use App\Entity\Entry;
-use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\LabelPositions;
@@ -23,6 +22,7 @@ use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\StateMarks;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class LabelDigestSourceTest extends DbTestCase
@@ -354,11 +354,7 @@ final class LabelDigestSourceTest extends DbTestCase
 
     private function markRead(Entry $post): void
     {
-        $this->persistState($this->user, $post, static function (EntryState $state): EntryState {
-            $state->hide(new \DateTimeImmutable(self::SINCE_THEN));
-
-            return $state;
-        });
+        $this->persistState($this->user, $post, StateMarks::markRead(...));
     }
 
     private function unsubscribe(User $reader, Feed $feed): void

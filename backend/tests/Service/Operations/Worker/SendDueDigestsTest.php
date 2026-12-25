@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Worker;
 
-use App\Entity\DigestSettings;
-use App\Entity\User;
-use App\Enum\DigestCadence;
 use App\Repository\SavedSearchEntryRepository;
 use App\Service\Operations\Worker\SendDueDigests;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
@@ -20,9 +17,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\BuildsDigestComposer;
 use App\Tests\Support\InMemoryMailFailureRecorder;
 use App\Tests\Support\RecordingLogger;
-use App\Tests\Support\SavedSearchMatchFixture;
 use App\Tests\Support\SeedsDigestReaders;
-use App\Tests\Support\StoredUserSettings;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\NullLogger;
@@ -52,9 +47,8 @@ final class SendDueDigestsTest extends DbTestCase
     public function testFiringSendsTheDigestForADueVerifiedAccount(): void
     {
         $user = $this->verifiedUser();
-        $dueSettings = $this->dueSettings($user);
-        (new SavedSearchMatchFixture($this->entityManager))
-            ->oneMatch($user, 'rust', new \DateTimeImmutable('2026-08-28T08:30:00Z'));
+        $dueSettings = $this->dueSettings($user, lastSentAt: null);
+        $this->givenOneMatch($user);
         $recipients = $this->createStub(DigestRecipientsInterface::class);
         $recipients->method('findWithDigestEnabled')->willReturn([$dueSettings]);
         $mailer = $this->createMock(DigestMailerInterface::class);
@@ -110,17 +104,5 @@ final class SendDueDigestsTest extends DbTestCase
         $settings->method('isSendingEnabled')->willReturn(true);
 
         return new MailCapability($settings);
-    }
-
-    /** Daily cadence, send hour 8, so at NOW (09:30) the occurrence is 08:00 today. */
-    private function dueSettings(User $user): DigestSettings
-    {
-        $dueSettings = StoredUserSettings::digest($this->entityManager, $user);
-        $dueSettings->setEnabled(true);
-        $dueSettings->setCadence(DigestCadence::Daily);
-        $dueSettings->setSendHour(8);
-        $dueSettings->setLastSentAt(null);
-
-        return $dueSettings;
     }
 }

@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Rule;
 
-use App\Entity\Rule;
 use App\Enum\RuleConditionKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Library\Rule\RuleDigestInclusion;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SeedsUsers;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class RuleDigestInclusionTest extends DbTestCase
 {
     use MutesEntries;
+    use ReloadsEntities;
     use SeedsUsers;
 
     #[DataProvider('switchPositions')]
@@ -67,14 +68,5 @@ final class RuleDigestInclusionTest extends DbTestCase
         self::assertInstanceOf(RuleDigestInclusion::class, $inclusion);
 
         return $inclusion;
-    }
-
-    private function reload(Rule $rule): Rule
-    {
-        $this->entityManager->clear();
-        $stored = $this->entityManager->find(Rule::class, $rule->requireId());
-        self::assertInstanceOf(Rule::class, $stored);
-
-        return $stored;
     }
 }

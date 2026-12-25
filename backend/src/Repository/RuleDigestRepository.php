@@ -9,29 +9,24 @@ use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Label;
 use App\Entity\Rule;
 use App\Enum\EntryView;
-use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
-use Doctrine\Persistence\ManagerRegistry;
 
-/**
- * @extends ServiceEntityRepository<Rule>
- */
-final class RuleDigestRepository extends ServiceEntityRepository
+final readonly class RuleDigestRepository
 {
     public function __construct(
-        ManagerRegistry $registry,
-        private readonly EntryProjection $projection,
-        private readonly EntryScopePredicates $scope,
-        private readonly DuplicateCollapseDql $collapse,
+        private EntityManagerInterface $entityManager,
+        private EntryProjection $projection,
+        private EntryScopePredicates $scope,
+        private DuplicateCollapseDql $collapse,
     ) {
-        parent::__construct($registry, Rule::class);
     }
 
     /** @return int the rows changed; MySQL counts none when the flag already had that value */
     public function changeDigestInclusion(int $userId, int $ruleId, bool $includeInDigest): int
     {
-        return (int) $this->getEntityManager()->getConnection()->executeStatement(
+        return (int) $this->entityManager->getConnection()->executeStatement(
             'UPDATE rule SET include_in_digest = ? WHERE user_id = ? AND id = ?',
             [$includeInDigest, $userId, $ruleId],
             [Types::BOOLEAN, Types::INTEGER, Types::INTEGER],
@@ -42,7 +37,7 @@ final class RuleDigestRepository extends ServiceEntityRepository
     public function findIncludedLabels(int $userId): array
     {
         /** @var list<Label> $labels */
-        $labels = $this->getEntityManager()->createQueryBuilder()
+        $labels = $this->entityManager->createQueryBuilder()
             ->select('l')
             ->from(Label::class, 'l')
             ->andWhere('IDENTITY(l.user) = :user')->setParameter('user', $userId)

@@ -6,7 +6,6 @@ namespace App\Tests\Service\Outbound\Mail\Digest;
 
 use App\Entity\DigestSettings;
 use App\Entity\User;
-use App\Enum\DigestCadence;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Library\Search\DigestSource\SavedSearchDigestSource;
@@ -26,10 +25,8 @@ use App\Tests\Support\ClosedEntityManager;
 use App\Tests\Support\FixedPublicBaseUrl;
 use App\Tests\Support\InMemoryMailFailureRecorder;
 use App\Tests\Support\RecordingLogger;
-use App\Tests\Support\SavedSearchMatchFixture;
 use App\Tests\Support\ScriptedDigestSource;
 use App\Tests\Support\SeedsDigestReaders;
-use App\Tests\Support\StoredUserSettings;
 use Symfony\Component\Clock\MockClock;
 
 /** An error for one reader, in anything but the transport, leaves the others their mail. */
@@ -192,17 +189,10 @@ final class SendDueDigestsReaderErrorTest extends DbTestCase
         );
     }
 
-    /** Daily cadence, send hour 8, never sent, so it is due at NOW. */
     private function dueSettingsWithOneMatch(User $user): DigestSettings
     {
-        (new SavedSearchMatchFixture($this->entityManager))
-            ->oneMatch($user, 'rust', new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-
-        $settings = StoredUserSettings::digest($this->entityManager, $user);
-        $settings->setEnabled(true);
-        $settings->setCadence(DigestCadence::Daily);
-        $settings->setSendHour(8);
-        $this->entityManager->flush();
+        $settings = $this->dueSettings($user, lastSentAt: null);
+        $this->givenOneMatch($user);
 
         return $settings;
     }
