@@ -112,15 +112,16 @@ final class EpubExport
         return $this->status === EpubExportStatus::Queued || $this->status === EpubExportStatus::Preparing;
     }
 
-    public function recordStart(): void
+    public function markPreparing(): void
     {
         $this->status = EpubExportStatus::Preparing;
-        $this->starts++;
     }
 
-    public function recordStepDone(): void
+    /** Counts the starts of writing the book; each article counts its own. */
+    public function recordStart(): void
     {
-        $this->starts = 0;
+        $this->markPreparing();
+        $this->starts++;
     }
 
     public function finish(int $articleCount, int $sizeBytes): void

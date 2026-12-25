@@ -32,15 +32,15 @@ final class EpubExportTest extends TestCase
         self::assertTrue($export->isUnfinished());
     }
 
-    public function testAFinishedStepClearsTheStarts(): void
+    public function testPreparingAnArticleCountsNoStartOfTheBook(): void
     {
         $export = $this->export();
-        $export->recordStart();
 
-        $export->recordStepDone();
+        $export->markPreparing();
 
-        self::assertSame(0, $export->getStarts());
         self::assertSame(EpubExportStatus::Preparing, $export->getStatus());
+        self::assertSame(0, $export->getStarts());
+        self::assertTrue($export->isUnfinished());
     }
 
     public function testFinishStoresCountAndSize(): void

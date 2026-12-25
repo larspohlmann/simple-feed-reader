@@ -19,4 +19,12 @@ final readonly class EpubBookModel
         public array $images,
     ) {
     }
+
+    public function countArticles(): int
+    {
+        return array_sum(array_map(
+            static fn (EpubSectionModel $section): int => \count($section->articles),
+            $this->sections,
+        ));
+    }
 }
