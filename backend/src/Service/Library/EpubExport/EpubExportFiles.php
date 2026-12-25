@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Library\EpubExport;
 
 use App\Entity\EpubExport;
+use App\Enum\EpubExportStatus;
+use App\Repository\Exception\RecordNotFoundException;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -25,6 +27,14 @@ final readonly class EpubExportFiles
         $book = $this->buildBookPath($export);
 
         return is_file($book) ? $book : null;
+    }
+
+    /** @throws RecordNotFoundException unless the export is ready and its file is there */
+    public function requireBook(EpubExport $export): string
+    {
+        $book = $export->getStatus() === EpubExportStatus::Ready ? $this->findBook($export) : null;
+
+        return $book ?? throw new RecordNotFoundException('No such book.');
     }
 
     /**

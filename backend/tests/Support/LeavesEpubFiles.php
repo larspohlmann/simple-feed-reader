@@ -23,10 +23,17 @@ trait LeavesEpubFiles
     /** @return string the user's directory */
     private function leaveEpubFile(User $user): string
     {
-        $exportDirectory = self::getContainer()->getParameter('epub_export_directory');
-        self::assertIsString($exportDirectory);
-        $directory = $exportDirectory . '/' . $user->requireId();
+        $directory = $this->removeEpubFilesLater($user);
         (new Filesystem())->dumpFile($directory . '/1/book.epub', 'book');
+
+        return $directory;
+    }
+
+    /** @return string the user's directory */
+    private function removeEpubFilesLater(User $user): string
+    {
+        $exportDirectory = self::getContainer()->getParameter('epub_export_directory');
+        $directory = $exportDirectory . '/' . $user->requireId();
         $this->leftEpubDirectories[] = $directory;
 
         return $directory;
