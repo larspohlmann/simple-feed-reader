@@ -3,7 +3,8 @@
 ## Intent
 
 The digest mail covers saved searches and followed stories. Lars wants the posts his rules label in it too, and one
-settings page to pick everything the mail includes.
+settings page to pick everything the mail includes. He asked for a good architecture without quick fixes, and allows a
+large refactoring for it.
 
 ## Goals
 
@@ -23,9 +24,16 @@ settings page to pick everything the mail includes.
   Lars: one page**; everything on the Email page is about the digest.
 - **Mail sections.** One per label, versus one per rule or a single "Rules" section. **Proposed: one per label.** Several
   rules often feed one label, and "+N more" needs a place to open: a label has a folder, a rule that labels has none.
-- **Two rules that set the same label on one post.** Only the first is stored as having set it, so the post is missing
-  from the mail when that rule is off in the digest and the other is on. Accepting this, versus storing every match,
-  which changes how rule labels are kept, moved and removed. **Proposed: accept it.**
+- **Two rules that set the same label on one post.** Today only the first is stored as having set it. If that one is off in
+  the digest and the other is on, the post is missing from the mail.
+  - Accept it: no work, but the switch of the second rule is wrong without a sign.
+  - **Proposed: a label remembers every rule that set it.** It fixes the switch and the count of the second rule on the
+    Rules page, and removing a rule no longer has to match its posts again to hand their labels over. No stable release has
+    rules yet, so changing the storage is cheap now and dear later.
+  - One shared table of matches for all actions, mutes included: the same gain for mutes, but it rewrites how muting is
+    stored, which has shipped, and this feature needs nothing from it.
+- **How the digest gets its sources.** A third pair of finder and interface in `DigestComposer`, which knows each source by
+  name today, versus **proposed: one source interface**, implemented by the module that owns each source.
 
 ## The page
 
@@ -70,27 +78,70 @@ My calls:
 - A post that also matches a saved search or story appears in both sections, as it does today.
 - The intro line names rules, and the footer points to Settings → Email digest.
 
-## Shape
+## Architecture
 
-- **Data:** `rule.include_in_digest`, false by default; one migration that adds the column, for MySQL and SQLite.
-  Editing a rule keeps the switch; for a mute rule it has no effect.
-- **API:** `PATCH /api/me/rules/{id}` with `{"includeInDigest": true}` answers `204`, or `404` for a rule the reader does
-  not own. `GET /api/me/rules` carries `includeInDigest`. Bearer auth and plain JSON, so a native iOS client can use both.
-- **Mail:** the digest module owns an interface for labelled posts, as it does for its other two sources, and a
-  repository implements it.
-- **Frontend:** the sections use `<app-disclosure>`, the switches the shared toggle and `PendingDigestChoices`.
-- **Texts:** English, German, French and Spanish. `docs/features.md` and `docs/backup.md` follow.
+**A label remembers its rules**
+
+- `entry_label` stays one row per label and post, so the lists, folders and counts that read it keep their shape. It says
+  whether the reader set the label by hand instead of naming one rule.
+- A new table, owned by the Label module, holds every rule that sets its label on a post.
+- A label stays on a post while it was set by hand or at least one rule sets it. Removing or changing a rule takes away its
+  own rows, then the labels nothing holds any more.
+- Setting a label by hand keeps the rules' rows beside it, so the post still counts as labelled by those rules. Removing
+  the rule then leaves the hand label. Taking a label off still clears it for every rule and keeps it off.
+- On the Rules page two rules that match the same post now both count it.
+- The hand-over of posts between rules stays for mutes only, as `muted_entry` keeps naming one rule.
+- The migration carries existing rule labels over (only development installs have any) and lets label rules match older
+  posts again in the background, to find the rules that came second.
+
+**Each source owns its part of the digest**
+
+- The digest owns one interface: given a reader and the time of the last mail, a source returns its sections, each with a
+  heading, its newest posts, the full count and the link to the rest.
+- Saved searches implement it in `Library/Search`, followed stories in `Curation/Trending`, labels in `Library/Label`. The
+  sources are tagged services in a fixed order, as rule actions and feed parsers are found today.
+- `DigestComposer` then only collects sections and turns posts into mail entries. It names no source, and the mail module
+  no longer depends on Trending. The limit of 10 posts and the total live in one place, not in each finder.
+- This closes no module cycle: `Outbound/Mail` reaches none of the three modules.
+
+**The rule and its switch**
+
+- `rule.include_in_digest`, false by default. Editing a rule keeps it; for a mute rule it has no effect.
+- `PATCH /api/me/rules/{id}` with `{"includeInDigest": true}` answers `204`, or `404` for a rule the reader does not own.
+  `GET /api/me/rules` carries `includeInDigest`. Bearer auth and plain JSON, so a native iOS client can use both.
+- Saved searches and stories keep their own endpoints. One endpoint for all digest switches would take them from the
+  modules that own the rows.
+
+**Frontend**
+
+- A `RulesStore` holds the rules, their loading and the wait for matching, which live inside the Rules page component
+  today. The Rules page and the digest page both read it, so they cannot disagree.
+- The digest page is composed of three parts: the schedule, one source section component used three times, and the test
+  mail. The section knows only a title, rows and switches. `EmailSectionComponent` and `SavedSearchesSectionComponent` go.
+- The switches use `PendingDigestChoices`, as in the two existing stores, and the sections `<app-disclosure>`.
+
+**Texts and docs:** English, German, French and Spanish; `docs/features.md`, `docs/backup.md` and `docs/architecture.md`.
+
+## Delivery
+
+Two pull requests, each fit to ship.
+
+1. **Refactoring.** Labels remember every rule, and the digest reads tagged sources. The mail and all pages stay as they
+   are, except that the second rule's count is now right. Existing tests prove it.
+2. **Feature.** The switch on a rule, the label sections in the mail, `RulesStore` and the Email digest page.
 
 ## Left to the builder
 
 - Names, file split and test layout.
 - Query cost on MySQL and SQLite with a rule that labelled thousands of posts: the read must stay bound to the time since
-  the last mail. The rules list counts matches for every rule; check what that adds to opening this page.
+  the last mail. The label counts, the labelled list and the clean-up must not get slower. The rules list counts matches
+  for every rule; check what that adds to opening the digest page.
+- Locking and order of writes when a rule, a hand label and an arriving post meet on one post.
 
 ## Framework check
 
-**Installed:** using Doctrine ORM and Migrations for the flag and the read, `#[MapRequestPayload]` for the PATCH body, Twig
-and Translation for the mail, Angular signals and router redirects for the page. Schedule, mailer and rate limit of the
-digest stay as they are.
-**Not installed:** nothing applies. The change adds a flag, a mail section and a merged settings page; no package would
-simplify it.
+**Installed:** using Symfony's tagged services with `#[AutowireIterator]` for the digest sources, Doctrine ORM and Migrations
+for the tables, `#[MapRequestPayload]` for the PATCH body, Twig and Translation for the mail, Angular signals and router
+redirects for the page. Schedule, mailer and rate limit of the digest stay as they are.
+**Not installed:** `symfony/notifier` does not fit because the digest is one composed mail on a schedule, not a message per
+event. `@ngrx/signals` does not fit because the app's stores are plain signal services and one more needs no library.
