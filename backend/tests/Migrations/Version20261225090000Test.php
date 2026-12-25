@@ -119,13 +119,11 @@ final class Version20261225090000Test extends TestCase
         self::assertSame($rowsBefore, $this->readOldRows());
     }
 
-    public function testUpSkipsWhenAlreadyApplied(): void
+    public function testUpRunsNothingWhenAlreadyApplied(): void
     {
         $this->migrateUp($this->connection);
 
-        $this->expectException(SkipMigration::class);
-
-        $this->buildMigration($this->connection)->up(new Schema());
+        $this->assertNothingLeftToDo();
     }
 
     public function testUpDoesNotBringBackTheRuleColumnALaterMigrationDropped(): void
@@ -141,9 +139,7 @@ final class Version20261225090000Test extends TestCase
             $this->execute($this->connection, $later);
         }
 
-        $this->expectException(SkipMigration::class);
-
-        $this->buildMigration($this->connection)->up(new Schema());
+        $this->assertNothingLeftToDo();
     }
 
     public function testDownSkipsWhenNotApplied(): void
@@ -159,7 +155,7 @@ final class Version20261225090000Test extends TestCase
         $planned->up(new Schema());
         $statementCount = \count($planned->getSql());
 
-        for ($done = 1; $done < $statementCount; $done++) {
+        for ($done = 1; $done <= $statementCount; $done++) {
             $connection = $this->openSeededDatabase();
             $broken = $this->buildMigration($connection);
             $broken->up(new Schema());
@@ -171,6 +167,14 @@ final class Version20261225090000Test extends TestCase
 
             $this->assertMigrated($connection);
         }
+    }
+
+    private function assertNothingLeftToDo(): void
+    {
+        $repeated = $this->buildMigration($this->connection);
+        $repeated->up(new Schema());
+
+        self::assertSame([], $repeated->getSql());
     }
 
     private function assertMigrated(Connection $connection): void

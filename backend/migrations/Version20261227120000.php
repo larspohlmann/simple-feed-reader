@@ -29,17 +29,18 @@ final class Version20261227120000 extends AbstractMigration
 
     /**
      * The column goes last: while it is there, a run that broke off starts over, and no step minds a repetition.
-     * Without it nothing is left to do; not a skip, which would leave the version unrecorded.
+     * Without it only the table can be missing, after a broken-off down() of Version20261225090000. Never skips: a
+     * skipped version stays unrecorded.
      */
     public function up(Schema $schema): void
     {
         $this->requireSupportedPlatform();
         $labels = $this->describe('entry_label');
+        $this->createRuleTable();
         if (!$labels->hasColumn('rule_id')) {
             return;
         }
 
-        $this->createRuleTable();
         $this->addSql(\sprintf(
             'INSERT %s INTO entry_label_rule (rule_id, entry_id)'
             . ' SELECT rule_id, entry_id FROM entry_label WHERE rule_id IS NOT NULL',

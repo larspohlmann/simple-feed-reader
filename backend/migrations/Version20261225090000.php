@@ -45,6 +45,7 @@ final class Version20261225090000 extends AbstractMigration
         return 'Store which rule set a label, which label a rule sets, and which labels were taken off by hand (#3219).';
     }
 
+    /** Never skips: a skipped version stays unrecorded, and prod-start.sh stops on one. */
     public function up(Schema $schema): void
     {
         $this->requireSupportedPlatform();
@@ -69,8 +70,6 @@ final class Version20261225090000 extends AbstractMigration
             $this->isMySql() ? $this->addMySqlReference($table) : $this->addSqliteReference($table);
         }
         $this->createRemovalTable();
-
-        $this->skipIf([] === $this->getSql(), 'Already applied.');
     }
 
     /** The old tables hold no label rule, and would take a label a rule set for one set by hand: both go. */

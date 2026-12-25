@@ -134,6 +134,20 @@ final class Version20261227120000Test extends TestCase
         self::assertSame([], $repeated->getSql());
     }
 
+    public function testUpCreatesTheTableAfterADownOfTheEarlierMigrationThatBrokeOff(): void
+    {
+        $this->migrateUp($this->connection);
+        $ruleTable = $this->readIndexesAndTables();
+        $this->migrateDown();
+        $this->connection->executeStatement('DROP INDEX idx_entry_label_rule');
+        $this->connection->executeStatement('ALTER TABLE entry_label DROP COLUMN rule_id');
+
+        $this->migrateUp($this->connection);
+
+        self::assertSame($ruleTable, $this->readIndexesAndTables());
+        self::assertSame([], $this->readRuleRows($this->connection));
+    }
+
     public function testDownSkipsWhenNotApplied(): void
     {
         $this->expectException(SkipMigration::class);
