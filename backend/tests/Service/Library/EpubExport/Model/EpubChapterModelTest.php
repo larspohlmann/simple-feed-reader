@@ -32,6 +32,26 @@ final class EpubChapterModelTest extends TestCase
             "<p>a\n\"b\"</p>",
         )];
         yield 'only what every article has' => [new EpubChapterModel('', '', null, $publishedAt, null, null, '')];
+        foreach (['0000-00-00', '-9999-01-01', '0000-01-01', '0787-01-01', '2026-12-24T10:00:00+02:00'] as $date) {
+            yield 'dated ' . $date => [self::buildDated(new \DateTimeImmutable($date))];
+        }
+        yield 'a five-digit year' => [self::buildDated($publishedAt->setDate(12026, 1, 2))];
+        yield 'a five-digit year before Christ' => [self::buildDated($publishedAt->setDate(-12026, 1, 2))];
+    }
+
+    public function testAChapterStoredWithAPlainYearStillReads(): void
+    {
+        $entry = '{"title":"a","feedTitle":"b","publishedAt":"2026-12-24T10:00:00+00:00","html":""}';
+
+        self::assertEquals(
+            new \DateTimeImmutable('2026-12-24T10:00:00+00:00'),
+            EpubChapterModel::parseStoreEntry($entry)?->publishedAt,
+        );
+    }
+
+    private static function buildDated(\DateTimeImmutable $publishedAt): EpubChapterModel
+    {
+        return new EpubChapterModel('Title', 'Feed', null, $publishedAt, null, null, '');
     }
 
     public function testBrokenUtf8DoesNotStopTheStoring(): void

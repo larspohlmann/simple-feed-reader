@@ -9,6 +9,9 @@ use App\Service\Foundation\Json\Model\JsonNodeModel;
 /** One article prepared for a book; its html is sanitised. */
 final readonly class EpubChapterModel
 {
+    /** ATOM with a signed year, as PHP does not read back an ATOM date before year 0 or after 9999. */
+    private const string DATE_FORMAT = 'X-m-d\TH:i:sP';
+
     public function __construct(
         public string $title,
         public string $feedTitle,
@@ -27,10 +30,7 @@ final readonly class EpubChapterModel
         $title = $fields->text('title');
         $feedTitle = $fields->text('feedTitle');
         $html = $fields->text('html');
-        $publishedAt = \DateTimeImmutable::createFromFormat(
-            \DateTimeInterface::ATOM,
-            $fields->text('publishedAt') ?? '',
-        );
+        $publishedAt = \DateTimeImmutable::createFromFormat(self::DATE_FORMAT, $fields->text('publishedAt') ?? '');
         if ($title === null || $feedTitle === null || $html === null || $publishedAt === false) {
             return null;
         }
@@ -52,7 +52,7 @@ final readonly class EpubChapterModel
             'title' => $this->title,
             'feedTitle' => $this->feedTitle,
             'author' => $this->author,
-            'publishedAt' => $this->publishedAt->format(\DateTimeInterface::ATOM),
+            'publishedAt' => $this->publishedAt->format(self::DATE_FORMAT),
             'url' => $this->url,
             'note' => $this->note?->value,
             'html' => $this->html,

@@ -96,6 +96,7 @@ final class EpubBookFactoryTest extends KernelTestCase
     public function testArticlesOfAFeedStandTogetherNewestFirst(): void
     {
         $book = $this->buildBook([
+            $this->buildChapter('Zero date', 'Feed', publishedAt: '0000-00-00 00:00:00'),
             $this->buildChapter('Old', 'Feed', publishedAt: '2026-12-01 10:00:00'),
             $this->buildChapter('New', 'Feed', publishedAt: '2026-12-24 10:00:00'),
             $this->buildChapter('Elsewhere', 'Other'),
@@ -104,7 +105,7 @@ final class EpubBookFactoryTest extends KernelTestCase
 
         self::assertSame(['Feed', 'Other'], $this->listFeedTitles($book));
         self::assertSame(
-            ['New', 'As new, picked later', 'Old'],
+            ['New', 'As new, picked later', 'Old', 'Zero date'],
             array_map(static fn (EpubArticleModel $article): string => $article->title, $book->sections[0]->articles),
         );
     }

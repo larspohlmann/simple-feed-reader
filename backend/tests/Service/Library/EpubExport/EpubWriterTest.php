@@ -241,6 +241,32 @@ final class EpubWriterTest extends KernelTestCase
         $this->assertNamed($entries, 'article-001.xhtml', $name);
     }
 
+    #[DataProvider('unusualDates')]
+    public function testAnUnusualDateIsNeverEmpty(\DateTimeImmutable $publishedAt, string $locale, string $date): void
+    {
+        $article = new EpubArticleModel('', 'Ada', $publishedAt, null, null, '');
+
+        $entries = $this->write($this->buildBook(
+            locale: $locale,
+            sections: [new EpubSectionModel('Alpha', [$article])],
+        ));
+
+        $this->assertNamed($entries, 'article-001.xhtml', 'Ada – ' . $date);
+        self::assertStringContainsString('Alpha · Ada · ' . $date, $entries['OEBPS/article-001.xhtml']);
+    }
+
+    /** @return iterable<string, array{\DateTimeImmutable, string, string}> */
+    public static function unusualDates(): iterable
+    {
+        $zero = new \DateTimeImmutable('0000-00-00 00:00:00+00:00');
+
+        yield 'zero date' => [$zero, 'en', 'December 2, 2'];
+        yield 'zero date in German' => [$zero, 'de', '2. Dezember 2'];
+        yield 'zero date in French' => [$zero, 'fr', '2 décembre 2'];
+        yield 'zero date in Spanish' => [$zero, 'es', '2 de diciembre de 2'];
+        yield 'five-digit year' => [$zero->setDate(12026, 1, 2), 'en', 'January 2, 12026'];
+    }
+
     /** @return iterable<string, array{string, ?string, string}> */
     public static function untitledArticles(): iterable
     {

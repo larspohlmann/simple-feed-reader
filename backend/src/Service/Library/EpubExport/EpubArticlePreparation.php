@@ -7,6 +7,7 @@ namespace App\Service\Library\EpubExport;
 use App\Entity\EpubExport;
 use App\Entity\EpubExportArticle;
 use App\Repository\EntryListRow;
+use App\Service\Library\EpubExport\Exception\UnreadableEpubChapterException;
 use App\Service\Library\EpubExport\Model\EpubChapterModel;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -40,13 +41,18 @@ final readonly class EpubArticlePreparation
         $this->entityManager->flush();
     }
 
+    /** @throws UnreadableEpubChapterException when the next step would find no chapter and read the page again */
     private function saveChapter(EpubExport $export, EpubExportArticle $article, EntryListRow $row): void
     {
+        $entryId = $row->entry->requireId();
         $locale = $export->getUser()->getLocale();
         $chapter = $this->isLastStart($article)
             ? $this->chapterReader->readFeedText($row, $locale)
             : $this->chapterReader->read($row, $locale);
-        $this->files->saveChapter($export, $row->entry->requireId(), $chapter);
+        $this->files->saveChapter($export, $entryId, $chapter);
+        if ($this->files->findChapter($export, $entryId) === null) {
+            throw new UnreadableEpubChapterException($entryId);
+        }
     }
 
     private function saveNextImage(EpubExport $export, EpubExportArticle $article, EpubChapterModel $chapter): void

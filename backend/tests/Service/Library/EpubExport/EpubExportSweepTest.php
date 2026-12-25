@@ -40,6 +40,7 @@ use App\Service\Library\EpubExport\EpubExportSweep;
 use App\Service\Library\EpubExport\EpubFeedTextComposer;
 use App\Service\Library\EpubExport\EpubImageLoader;
 use App\Service\Library\EpubExport\EpubWriter;
+use App\Service\Library\EpubExport\Exception\UnreadableEpubChapterException;
 use App\Service\Library\EpubExport\Factory\EpubBookFactory;
 use App\Service\Library\EpubExport\Model\EpubChapterModel;
 use App\Service\Library\EpubExport\Model\EpubExportSweepReportModel;
@@ -89,6 +90,7 @@ final class EpubExportSweepTest extends DbTestCase
     private \Closure $duringStep;
 
     private int $secondsPerFetch = 0;
+    private string $publishedAt = '2026-12-24 10:00:00';
     private string $directory;
     private MockClock $clock;
     private RecordingLogger $logger;
@@ -443,6 +445,45 @@ final class EpubExportSweepTest extends DbTestCase
         self::assertSame(EpubExportStatus::Ready, $this->requireStored($exportId)->getStatus());
     }
 
+    public function testAnArticleWithAZeroDateEndsInAReadyBook(): void
+    {
+        $this->skipUnlessSqlite();
+        $this->secondsPerFetch = 1;
+        $this->publishedAt = '0000-00-00 00:00:00';
+        $exportId = $this->queueExport(self::PAGE_ONE);
+        $this->entityManager->clear();
+
+        $report = $this->sweepFor(20);
+
+        self::assertSame([self::PAGE_ONE], $this->fetched);
+        self::assertSame(1, $report->finished);
+        self::assertStringContainsString('December 2, 2', $this->readBookText($exportId));
+    }
+
+    public function testAChapterThatNeverReadsBackFailsItsExportAndTheNextOneIsBuilt(): void
+    {
+        $this->secondsPerFetch = 1;
+        $stuckId = $this->queueExport(self::PAGE_ONE);
+        $nextId = $this->queueExport(self::PAGE_TWO);
+        $this->breakWritesTo($this->buildChapterPath($stuckId, 0));
+
+        for ($crash = 1; $crash <= 3; $crash++) {
+            $report = $this->sweepFor(20);
+            self::assertSame([1, true], [$report->steps, $report->failed]);
+            self::assertSame([$crash], $this->readArticleStarts($stuckId));
+        }
+        self::assertSame([self::PAGE_ONE, self::PAGE_ONE], $this->fetched);
+        self::assertInstanceOf(
+            UnreadableEpubChapterException::class,
+            $this->logger->records[0]['context']['exception'] ?? null,
+        );
+
+        $this->sweepFor(20);
+
+        self::assertSame(EpubExportStatus::Failed, $this->requireStored($stuckId)->getStatus());
+        self::assertSame(EpubExportStatus::Ready, $this->requireStored($nextId)->getStatus());
+    }
+
     public function testABookLeftByAKilledProcessIsWrittenAgain(): void
     {
         $exportId = $this->queueExport(self::PAGE_ONE);
@@ -641,7 +682,7 @@ final class EpubExportSweepTest extends DbTestCase
 
     private function persistArticle(Feed $feed, string $url): Entry
     {
-        $at = new \DateTimeImmutable('2026-12-24 10:00:00');
+        $at = new \DateTimeImmutable($this->publishedAt);
         $entry = new Entry($feed, uniqid('guid-', true), $url, 'Secret title', $at, $at);
         $entry->recordText(new EntryText(null, '<p>From the feed</p>'));
         $this->entityManager->persist($entry);
@@ -703,6 +744,22 @@ final class EpubExportSweepTest extends DbTestCase
     private function blockPath(string $path): void
     {
         new Filesystem()->dumpFile($path . '/blocked', 'blocked');
+    }
+
+    private function breakWritesTo(string $brokenPath): void
+    {
+        $filesystem = new class ($brokenPath) extends Filesystem {
+            public function __construct(private readonly string $brokenPath)
+            {
+            }
+
+            public function dumpFile(string $filename, $content): void
+            {
+                parent::dumpFile($filename, $filename === $this->brokenPath ? 'broken' : $content);
+            }
+        };
+        $this->files = new EpubExportFiles($filesystem, $this->directory);
+        $this->sweep = $this->buildSweep(new InMemoryStore());
     }
 
     private function buildExportDirectory(int $exportId): string
