@@ -1591,7 +1591,11 @@ describe('SidebarComponent', () => {
       localStorage.setItem('sfr.tags.collapsed', 'true');
       const fixture = mount({ tagTree: tree(), selection: tagSelection(4) });
 
-      expect(fixture.componentInstance.tagsExpanded()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector(TAGS_CHEVRON)!
+          .getAttribute('aria-expanded'),
+      ).toBe('true');
     });
 
     it('keeps a parent collapsed by hand while the list stays open', () => {

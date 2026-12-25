@@ -143,7 +143,7 @@
             "
           />
         </div>
-        @if (tagsOpen()) {
+        @if (tagsHead.section.expanded()) {
           <app-sidebar-tag-tree
             [tagTree]="tagTree()"
             [selection]="selection()"
@@ -182,7 +182,7 @@
         [cdkDropListSortPredicate]="keepsSavedFirst"
         (cdkDropListDropped)="onDrop($event)"
       >
-        @if (feedsOpen() || dragging()) {
+        @if (feedsHead.section.expanded() || dragging()) {
           @for (subscription of untagged(); track subscription.id) {
             <div
               class="feedrow"
@@ -225,13 +225,13 @@
   </div>
 
   <ng-template #sectionHead appSectionHead let-head let-actions="actions">
-    @let open = isSectionOpen(head);
+    @let open = head.section.expanded();
     @if (organising()) {
       <button
         class="section-link section-toggle"
         type="button"
         [attr.aria-expanded]="open"
-        (click)="toggleSection(head)"
+        (click)="head.section.toggle()"
       >
         <span class="favicon-slot"><app-icon [name]="head.icon" size="md" /></span>
         <span class="label">{{ head.label | transloco }}</span>
@@ -256,7 +256,7 @@
       type="button"
       [attr.aria-expanded]="open"
       [attr.aria-label]="head.toggleLabel | transloco"
-      (click)="toggleSection(head)"
+      (click)="head.section.toggle()"
     >
       <app-icon [name]="open ? 'expand_more' : 'chevron_right'" size="dense" />
     </button>

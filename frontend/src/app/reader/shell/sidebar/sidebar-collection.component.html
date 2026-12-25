@@ -1,13 +1,12 @@
 @let hasFolders = labelFolders().length > 0;
-@let shown =
-  hasFolders && (organising() ? organiseFolders.isOpen(collection()) : folder.expanded());
+@let shown = hasFolders && folder.expanded();
 <div class="folder-head collection-head" [class.current]="!organising() && headCurrent()">
   @if (organising() && hasFolders) {
     <button
       class="section-link section-toggle"
       type="button"
       [attr.aria-expanded]="shown"
-      (click)="toggleFolder()"
+      (click)="folder.toggle()"
     >
       <ng-container *ngTemplateOutlet="headTitle" />
     </button>
@@ -54,7 +53,7 @@
       type="button"
       [attr.aria-expanded]="shown"
       [attr.aria-label]="toggleLabel() | transloco"
-      (click)="toggleFolder()"
+      (click)="folder.toggle()"
     >
       <app-icon [name]="shown ? 'expand_more' : 'chevron_right'" size="dense" />
     </button>

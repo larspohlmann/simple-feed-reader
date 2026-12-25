@@ -1,10 +1,10 @@
 import { Directive, TemplateRef } from '@angular/core';
-import { PersistedToggle } from '../../../core/preferences/persisted-toggle';
 import { FeedGroupName } from '../../../core/feed-group';
+import { FolderToggle } from '../../../core/preferences/folder-toggle';
 
 export interface SectionHeadView {
   readonly group: FeedGroupName;
-  readonly section: PersistedToggle;
+  readonly section: FolderToggle;
   readonly icon: string;
   readonly label: string;
   readonly toggleLabel: string;

@@ -34,7 +34,7 @@ import { SidebarFollowedStoriesComponent } from './sidebar-followed-stories.comp
 import { SidebarCollectionComponent } from './sidebar-collection.component';
 import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
 import { SidebarSocialSectionComponent } from './sidebar-social-section.component';
-import { OrganiseFolders } from './organise-folders.service';
+import { OrganiseFolders, organisableToggle } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { SidebarTagsHeadMenuComponent } from './sidebar-tags-head-menu.component';
@@ -196,15 +196,17 @@ export class SidebarComponent {
 
   /** Unlike the in-memory Saved-searches and per-tag toggles, the Tags section persists across reloads. */
   private readonly tagsSection = persistedToggle(() => TAGS_COLLAPSED_KEY);
-  readonly tagsExpanded = this.tagsSection.expanded;
   protected readonly tagsHead: SectionHeadView = {
     group: 'tags',
-    section: this.tagsSection,
+    section: organisableToggle({
+      folder: () => 'tags',
+      organising: this.organising,
+      drawer: this.tagsSection,
+    }),
     icon: 'sell',
     label: 'reader.tags',
     toggleLabel: 'reader.toggleTags',
   };
-  protected readonly tagsOpen = computed(() => this.isSectionOpen(this.tagsHead));
 
   /** The active tag's id followed by its ancestors' ids; empty while the list is not a tag's. */
   private readonly activeTagPath = computed(
@@ -231,12 +233,15 @@ export class SidebarComponent {
   private readonly feedsSection = persistedToggle(() => FEEDS_COLLAPSED_KEY);
   protected readonly feedsHead: SectionHeadView = {
     group: 'feeds',
-    section: this.feedsSection,
+    section: organisableToggle({
+      folder: () => 'feeds',
+      organising: this.organising,
+      drawer: this.feedsSection,
+    }),
     icon: 'rss_feed',
     label: 'reader.feeds',
     toggleLabel: 'reader.toggleFeeds',
   };
-  protected readonly feedsOpen = computed(() => this.isSectionOpen(this.feedsHead));
 
   /** True while a feed row is being dragged (reveals the empty Feeds drop zone). */
   readonly dragging = signal(false);
@@ -256,15 +261,6 @@ export class SidebarComponent {
 
   /** Stable drop-target for the untagged bucket. */
   readonly untaggedDrop: DropData = { kind: 'untagged' };
-
-  protected isSectionOpen({ group, section }: SectionHeadView): boolean {
-    return this.organising() ? this.folders.isOpen(group) : section.expanded();
-  }
-
-  protected toggleSection({ group, section }: SectionHeadView): void {
-    if (this.organising()) this.folders.toggle(group);
-    else section.toggle();
-  }
 
   protected setOpenTags(tagIds: ReadonlySet<number>): void {
     if (this.organising()) this.folders.setOpenTags(tagIds);

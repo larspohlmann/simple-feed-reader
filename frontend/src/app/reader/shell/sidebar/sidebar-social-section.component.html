@@ -11,8 +11,8 @@
       <button
         class="section-link section-toggle"
         type="button"
-        [attr.aria-expanded]="open()"
-        (click)="toggle()"
+        [attr.aria-expanded]="networkToggle.expanded()"
+        (click)="networkToggle.toggle()"
       >
         <ng-container *ngTemplateOutlet="networkTitle" />
       </button>
@@ -96,14 +96,14 @@
     <button
       class="section-chevron"
       type="button"
-      [attr.aria-expanded]="open()"
+      [attr.aria-expanded]="networkToggle.expanded()"
       [attr.aria-label]="'reader.toggleSocialSection' | transloco: { network: networkName }"
-      (click)="toggle()"
+      (click)="networkToggle.toggle()"
     >
-      <app-icon [name]="open() ? 'expand_more' : 'chevron_right'" size="dense" />
+      <app-icon [name]="networkToggle.expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
     </button>
   </div>
-  @if (open()) {
+  @if (networkToggle.expanded()) {
     <div class="sublist">
       @for (group of current.accounts; track group.accountId) {
         @if (current.showsHandles && group.handle) {
@@ -120,7 +120,8 @@
         }
       }
       @for (group of feedGroups(); track group.kind; let first = $first) {
-        @let groupOpen = isGroupOpen(group.kind);
+        @let groupToggle = groupToggles[group.kind];
+        @let groupOpen = groupToggle.expanded();
         @if (first && current.accounts.length) {
           <div class="divider" aria-hidden="true"></div>
         }
@@ -138,7 +139,7 @@
               [expanded]="groupOpen"
               [organising]="organising()"
               [toggleLabel]="group.toggleKey | transloco: { network: networkName }"
-              (toggled)="toggleGroup(group.kind)"
+              (toggled)="groupToggle.toggle()"
             >
               <span class="slot" aria-hidden="true"></span>
             </app-sidebar-group-row>
