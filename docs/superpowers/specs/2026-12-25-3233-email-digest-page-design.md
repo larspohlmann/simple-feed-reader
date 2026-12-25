@@ -141,9 +141,10 @@ Two pull requests, each fit to ship.
 ## Left to the builder
 
 - Names, file split and test layout.
-- Query cost on MySQL and SQLite with a rule that labelled thousands of posts: the read must stay bound to the time since
-  the last mail. The label counts, the labelled list and the clean-up must not get slower. The rules list counts matches
-  for every rule; check what that adds to opening the digest page.
+- Query cost on MySQL and SQLite with a rule that labelled thousands of posts: the read starts from the label's posts, so
+  it grows with the label and not only with the time since the last mail; with 5,000 posts it took 12 ms on MySQL and
+  7 ms on SQLite, and starting from the date was slower on MySQL. The label counts, the labelled list and the clean-up
+  must not get slower. The rules list counts matches for every rule; check what that adds to opening the digest page.
 - Locking and order of writes when a rule, a hand label and an arriving post meet on one post.
 
 ## Framework check
