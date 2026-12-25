@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.17.0] - 2026-12-25
+
 ### Highlights
 
 This release adds rules that mute or label posts, labels on any article, and rules in the email digest.
@@ -19,6 +21,30 @@ This release adds rules that mute or label posts, labels on any article, and rul
 **Labels on any article.** You can now label every article, not only favorites and kept ones. The new Labels entry in the sidebar has a folder per label with its unread count. An article you label yourself is never cleaned up.
 
 **Rules in the email digest.** New posts that a rule labels can now go into the digest mail. One page, Settings → Email digest, sets when the mail goes out and which saved searches, followed stories and rules it includes. No rule is included until you switch it on.
+
+## What's Changed
+* A swipe goes back to the article a search started from by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3213
+* fix(#3216): keep the back slide for long articles where the pointer is not touch by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3217
+* Trending: show a story's total number of posts in its header by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3218
+* Label any article, and a Labels entry in the sidebar by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3220
+* Rules, part 1: muted terms become rules in the backend (#3219) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3221
+* Rules: mute or label matching posts (#3219) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3223
+* CI: give the coverage merge of the mutation job 4G (#3224) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3225
+* A new label in a menu has a button that adds it (#3226) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3227
+* Label lists: the unread switch, Mark all read and unread counters by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3229
+* Sort the labels in Favorites, Kept and Labels independently (#3230) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3231
+* fix(#3232): a category ending in a no-break space no longer aborts the refresh by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3234
+* Trending: show a story's posts without an article on its card (#3237) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3239
+* fix(#3238): a post whose link card arrives after it joined counts as sharing its article by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3240
+* ci(#3241): run only the tests that reach the changed files before Infection by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3242
+* Labels remember every rule that set them, and digest sources own their sections (#3233, part 1) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3243
+* ci(#3244): share the coverage map through the repository by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3245
+* feat(#3233): rules in the digest mail, one Email digest page by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3246
+* docs(#3222): the homepage shows rules, and rules in the digest by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3247
+* docs(#3248): highlights for v1.17.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/3249
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.16.1...v1.17.0
 
 ## [v1.16.1] - 2026-12-23
 
