@@ -28,6 +28,14 @@
   margin-top: var(--space-1);
 }
 
+.posts-heading {
+  color: var(--text-muted);
+}
+
+.posts-more {
+  align-self: flex-end;
+}
+
 .mini {
   // The hovered card's ground is too dark for the sharers' tint.
   --sharer-fill: var(--surface-2);

@@ -23,8 +23,7 @@ import { StoryDatesComponent } from '../story-dates/story-dates.component';
 import { StorySourceCountComponent } from '../story-source-count/story-source-count.component';
 import { STORY_LIST_QUERY_PARAMS, storyListLink, storySynopsisId, storyTitleId } from '../story';
 import { StoryCard } from '../trending.models';
-import { trendingWindowOf } from '../../query/query';
-import { ListContext } from '../../state/list-context';
+import { injectShownTrendingWindow } from '../shown-trending-window';
 
 /** A story's event headline, counts, dates and actions: one card on the Trending list, the magazine and the story page, linking to the story's list unless it is on that page (#2329, #2447). */
 @Component({
@@ -44,7 +43,6 @@ import { ListContext } from '../../state/list-context';
 })
 export class StoryTitleComponent {
   private readonly zone = inject(NgZone);
-  private readonly list = inject(ListContext, { optional: true });
 
   readonly story = input.required<StoryCard>();
   readonly linked = input(true);
@@ -53,10 +51,7 @@ export class StoryTitleComponent {
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
   readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
   /** The window its counts cover, on the Trending list; the story's own list counts the whole story (#3104). */
-  protected readonly countsWindow = computed(() => {
-    const selection = this.list?.selection();
-    return selection ? trendingWindowOf(selection) : null;
-  });
+  protected readonly countsWindow = injectShownTrendingWindow();
   /** The unread number is live, the card's total is from the list's load: never show more unread than posts. */
   protected readonly postCount = computed(() =>
     Math.max(this.story().memberCount, this.unreadCount()),

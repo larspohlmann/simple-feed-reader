@@ -2259,7 +2259,7 @@ right-aligned line, set a hit box lower.
 
 A magazine card's footer slot. A Trending story's line (#2291) holds the story actions, then
 `<app-story-source-count>` ("7 sources · 3 shares", wrapping where the line is too long, icon and number where the room beside the buttons is narrower than 11.5rem),
-then at the end the accent toggle for its other outlets (#2036), "x more" (#2229), that opens in place into a stack of full-width mini cards (#2055) — a smaller
+then at the end the accent toggle for its other outlets (#2036) and its posts that link no article (#3237), "x more in the past 24h" or "in the past 7 days" by the Trending window, that opens in place into a stack of full-width mini cards (#2055) — a smaller
 compact card on `--surface-sunken`: the copy's picture at `--mini-card-thumb-w`, 104 / 68, from
 the smallest rendition covering 104px (else, or when the picture fails to load, its favicon
 centred on `--surface-1` in the same box, #2058), a byline of favicon, feed and relative
@@ -2270,6 +2270,9 @@ making room), and its byline names the card's site (its host, without `www.`, wh
 favicon. Without a picture (or when it fails) it has no thumb box, never the sharer's avatar: the text takes the
 width. Any mini card posts share holds `<app-story-sharers>` under its link, inside the same sunken box; nothing in a
 mini card (its link, its padding, Enter or Space) reaches the story card around it.
+The posts follow the articles under a muted "Posts" line in the dropdown's own type size, each a mini card named by its
+poster, with the network's mark and the poster's avatar (else its feed's) in the byline. The first three show; a `plain`
+"+N more" pill reveals the rest. The toggle counts them all.
 
 Any other entry with duplicates — the same post in several feeds — renders
 `<app-entry-duplicates>` instead: the "Also in" pills that open the copy's row in a popover (#2053).
