@@ -3,3 +3,6 @@ list:
     kept: 'Gemerkt'
     labeled: 'Labels'
     unlabeled: 'Ohne Label'
+media:
+    video: 'Video'
+    audio: 'Audio'

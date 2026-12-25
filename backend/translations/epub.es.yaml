@@ -3,3 +3,6 @@ list:
     kept: 'Conservados'
     labeled: 'Rótulos'
     unlabeled: 'Sin rótulo'
+media:
+    video: 'Vídeo'
+    audio: 'Audio'

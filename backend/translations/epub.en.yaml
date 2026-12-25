@@ -3,3 +3,6 @@ list:
     kept: 'Kept'
     labeled: 'Labels'
     unlabeled: 'Unlabeled'
+media:
+    video: 'Video'
+    audio: 'Audio'
