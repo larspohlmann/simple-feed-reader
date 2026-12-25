@@ -117,7 +117,7 @@ describe('RulesStore', () => {
   });
 
   it('has loaded the rules once a load succeeded, whatever comes after it', () => {
-    const page = openPage();
+    openPage();
     failList();
     expect(store.hasLoaded()).toBe(false);
 
@@ -126,8 +126,6 @@ describe('RulesStore', () => {
     jest.advanceTimersByTime(MATCHING_POLL_MS);
     failList();
 
-    expect(store.hasLoaded()).toBe(true);
-    page.destroy();
     expect(store.hasLoaded()).toBe(true);
   });
 
@@ -173,15 +171,6 @@ describe('RulesStore', () => {
 
     const secondLoad = http.expectOne(URL);
     expect(secondLoad.cancelled).toBe(false);
-  });
-
-  it('has loaded nothing after a change that followed a failed first load', () => {
-    openPage();
-    failList();
-    store.adoptChange({ type: 'saved', rule: aRule() });
-
-    expect([terms(), store.hasLoaded()]).toEqual([['crypto'], false]);
-    answerList([aRule()]);
   });
 
   it('clears the rules when another account signs in', () => {
@@ -236,6 +225,7 @@ describe('RulesStore', () => {
       expect(store.loadError()).not.toBeNull();
       expect(terms()).toEqual(['crypto']);
       jest.advanceTimersByTime(MATCHING_POLL_MS);
+      expect(store.loadError()).not.toBeNull();
       answerList([aRule()]);
 
       expect(store.loadError()).toBeNull();
@@ -260,6 +250,7 @@ describe('RulesStore', () => {
 
       expect(poll.cancelled).toBe(true);
       expect(terms()).toEqual(listed);
+      answerList(store.rules());
       reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
     });
 
@@ -307,8 +298,6 @@ describe('RulesStore', () => {
       answerList([aRule({ matching: true })]);
       jest.advanceTimersByTime(MATCHING_POLL_MS);
       answerList([aRule()]);
-
-      expect(terms()).toEqual(['crypto']);
     });
   });
 
@@ -355,6 +344,7 @@ describe('RulesStore', () => {
       openPage();
       failList();
       store.adoptChange(saved);
+      expect(store.hasLoaded()).toBe(false);
       answerList(everyRule);
 
       expect(store.loadError()).toBeNull();

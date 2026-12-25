@@ -24,7 +24,7 @@ final readonly class DigestSweepReportModel implements VerdictReportInterface
     }
 
     #[\NoDiscard]
-    public function adding(DigestAttempt $attempt): self
+    public function counting(DigestAttempt $attempt): self
     {
         return new self(
             $this->considered + 1,

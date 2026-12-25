@@ -33,9 +33,9 @@ final class DigestSweepReportModelTest extends TestCase
     }
 
     #[DataProvider('attempts')]
-    public function testAddingCountsTheAttempt(DigestAttempt $attempt, DigestSweepReportModel $expected): void
+    public function testCountingAddsTheAttempt(DigestAttempt $attempt, DigestSweepReportModel $expected): void
     {
-        self::assertEquals($expected, (new DigestSweepReportModel(4, 1, 2, 1))->adding($attempt));
+        self::assertEquals($expected, (new DigestSweepReportModel(4, 1, 2, 1))->counting($attempt));
     }
 
     /** @return iterable<string, array{DigestAttempt, DigestSweepReportModel}> */

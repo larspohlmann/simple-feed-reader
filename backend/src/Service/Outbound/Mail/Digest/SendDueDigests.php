@@ -48,7 +48,7 @@ final readonly class SendDueDigests
         $now = $this->clock->now();
         foreach ($this->recipients->findWithDigestEnabled() as $settings) {
             $attempt = $this->attemptIsolated($settings, $now);
-            $report = $report->adding($attempt);
+            $report = $report->counting($attempt);
             // Without a manager lastSentAt cannot be stored, so every further mail would go out again each run.
             if (DigestAttempt::Errored === $attempt && !$this->entityManager->isOpen()) {
                 break;

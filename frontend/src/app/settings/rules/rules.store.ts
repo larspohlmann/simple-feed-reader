@@ -22,8 +22,6 @@ export class RulesStore {
   private readonly listed = accountSignal<RuleDto[]>([]);
   private readonly loadedOnce = accountSignal(false);
   private readonly problem = accountSignal<Problem | null>(null);
-  /** Whether the last load of this visit succeeded; rows kept from an earlier one may miss a rule. */
-  private readonly isCurrent = accountSignal(false);
   private readonly loads = new StaleGatedLoad();
   private readonly digestChoices = new PendingDigestChoices({
     rows: this.listed,
@@ -51,6 +49,7 @@ export class RulesStore {
    *  before it creates the next, so one watches at a time. */
   watch(destroyRef: DestroyRef): void {
     this.isWatched = true;
+    this.problem.set(null);
     destroyRef.onDestroy(() => this.leave());
     this.load();
   }
@@ -61,8 +60,9 @@ export class RulesStore {
       const others = rules.filter((rule) => rule.id !== changedId);
       return change.type === 'saved' ? [...others, change.rule] : others;
     });
-    if (this.isCurrent()) this.schedulePoll();
-    else this.load();
+    // A list still on its way may have been read before the change.
+    if (this.loads.isOut() || this.problem() !== null) this.load();
+    else this.schedulePoll();
     this.reloadLists();
   }
 
@@ -72,14 +72,12 @@ export class RulesStore {
 
   private leave(): void {
     this.isWatched = false;
-    this.isCurrent.set(false);
     this.stopLoading();
   }
 
   private load(): void {
     if (!this.isWatched) return;
     this.stopLoading();
-    this.problem.set(null);
     this.loads.run(
       this.api.list(),
       ({ rules }) => {
@@ -95,11 +93,9 @@ export class RulesStore {
 
   private finishLoad(problem: Problem | null): void {
     this.problem.set(problem);
-    this.isCurrent.set(problem === null);
     this.schedulePoll();
   }
 
-  /** Restarts the wait: a list still in flight when a change lands may have been read before it. */
   private schedulePoll(): void {
     this.stopLoading();
     if (!this.listed().some((rule) => rule.matching)) return;
