@@ -108,6 +108,17 @@ describe('RulesStore', () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 
+  it('cancels the list on the wire when another account signs in', () => {
+    openPage();
+    const onTheWire = http.expectOne(URL);
+
+    TestBed.inject(TokenStore).set('another.account.token');
+    TestBed.tick();
+
+    expect(onTheWire.cancelled).toBe(true);
+    expect(store.rules()).toEqual([]);
+  });
+
   describe('the poll while a rule matches', () => {
     it('re-lists every 5 s while a rule matches and stops when none does', () => {
       openPageWith([aRule({ matching: true })]);

@@ -181,6 +181,16 @@ describe('RulesSectionComponent', () => {
     ]);
   });
 
+  it('shows no empty line before the first answer, and one after an empty answer', () => {
+    create();
+    expect(find('rules-empty')).toBeNull();
+
+    http.expectOne(URL).flush({ rules: [] });
+    fixture.detectChanges();
+
+    expect(textOf(find('rules-empty'))).toBe('No rules yet.');
+  });
+
   it('says so when there are no rules, with no bar and no link to muted posts', () => {
     mount([]);
 
