@@ -145,9 +145,12 @@
             "@infection:coverage",
             "@infection:diff:rerun"
         ],
-        "infection:coverage": "bin/infection-coverage.sh",
-        "infection:map": "bin/infection-map.sh",
-        "infection:diff:rerun": "infection --git-diff-filter=AM --git-diff-base=origin/develop --threads=max --ignore-msi-with-no-mutations --coverage=var/infection-coverage --skip-initial-tests",
+        "infection:pre-pr": [
+            "@php -d memory_limit=-1 bin/infection-coverage.php --every-test",
+            "@infection:diff:rerun"
+        ],
+        "infection:coverage": "@php -d memory_limit=-1 bin/infection-coverage.php",
+        "infection:diff:rerun": "@php bin/with-redis.php vendor/bin/infection --git-diff-filter=AM --git-diff-base=origin/develop --threads=max --ignore-msi-with-no-mutations --coverage=var/infection-coverage --skip-initial-tests",
         "e2e": "bin/e2e.sh",
         "perf": "bin/perf.sh"
     },
