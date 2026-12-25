@@ -48,7 +48,7 @@ final class Version20261229090000 extends AbstractMigration
             . ' name VARCHAR(160) NOT NULL, filename VARCHAR(190) NOT NULL, status VARCHAR(10) NOT NULL,'
             . ' article_count INT NOT NULL, size_bytes BIGINT DEFAULT NULL, starts INT DEFAULT 0 NOT NULL,'
             . ' created_at DATETIME NOT NULL, INDEX IDX_B264013BA76ED395 (user_id),'
-            . ' INDEX idx_epub_export_user (user_id, id), INDEX idx_epub_export_status (status, id),'
+            . ' INDEX idx_epub_export_status (status, id),'
             . ' PRIMARY KEY (id), CONSTRAINT FK_B264013BA76ED395 FOREIGN KEY (user_id)'
             . ' REFERENCES app_user (id) ON DELETE CASCADE) DEFAULT CHARACTER SET utf8mb4',
         );
@@ -64,7 +64,6 @@ final class Version20261229090000 extends AbstractMigration
             . ' REFERENCES app_user (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE)',
         );
         $this->addSql('CREATE INDEX IDX_B264013BA76ED395 ON epub_export (user_id)');
-        $this->addSql('CREATE INDEX idx_epub_export_user ON epub_export (user_id, id)');
         $this->addSql('CREATE INDEX idx_epub_export_status ON epub_export (status, id)');
     }
 

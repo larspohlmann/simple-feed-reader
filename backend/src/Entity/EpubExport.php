@@ -11,7 +11,6 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: EpubExportRepository::class)]
 #[ORM\Table(name: 'epub_export')]
-#[ORM\Index(name: 'idx_epub_export_user', columns: ['user_id', 'id'])]
 #[ORM\Index(name: 'idx_epub_export_status', columns: ['status', 'id'])]
 final class EpubExport
 {

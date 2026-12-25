@@ -66,11 +66,6 @@ final class EpubExportArticle
         $this->starts++;
     }
 
-    public function recordStepDone(): void
-    {
-        $this->resetStarts();
-    }
-
     public function markPrepared(): void
     {
         $this->isPrepared = true;
