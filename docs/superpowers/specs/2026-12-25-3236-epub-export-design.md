@@ -115,6 +115,8 @@ EPUB exports
 - **Text.** The reader's full text. When the page can't be read, the feed's text with a note (agreed). A paywalled
   article gets its free preview and a note (agreed). A post, a thread or a player page has no text to fetch, so its feed
   text goes in without a note.
+- **Threads and quotes.** A thread goes in whole: the author's follow-up posts come after the first one. A quoted post
+  goes in as a quotation with its author and a link (call).
 - **Pictures.** All images in the text, at most 1200 px wide, as JPEG in colour. One that can't be loaded is left out
   (agreed). When the feed's text is used, the article's picture and a post's own pictures are added, as the reader shows
   them (call).
