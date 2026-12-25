@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\LabelStyle;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Tests\Support\BackupLineRecords;
@@ -18,7 +19,7 @@ final class LabelLineTest extends KernelTestCase
     public function testItWritesItsLineInTheBackupFormat(): void
     {
         $label = new Label(BackupLineRecords::user(), 'Work');
-        $label->setPosition(2);
+        $label->moveTo(new LabelPositions(2, 5, 7));
 
         self::assertSame(
             '{"kind":"label","name":"Work","position":2,"color":null,"icon":null}',

@@ -10,6 +10,7 @@ use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\LabelStyle;
 use App\Entity\Rule;
 use App\Entity\Subscription;
@@ -33,7 +34,6 @@ final class LabelRepository extends ServiceEntityRepository
 {
     public function __construct(
         ManagerRegistry $registry,
-        private readonly NextPosition $nextPosition,
         private readonly EntryScopePredicates $scope,
         private readonly DuplicateCollapseDql $collapse,
     ) {
@@ -68,9 +68,17 @@ final class LabelRepository extends ServiceEntityRepository
 
     public function nextPositionForUser(int $userId): int
     {
-        return $this->nextPosition->in(
-            $this->createQueryBuilder('l')->andWhere('IDENTITY(l.user) = :user')->setParameter('user', $userId),
-        );
+        /** @var array{labeled: int|string|null, favorites: int|string|null, kept: int|string|null} $highest */
+        $highest = $this->createQueryBuilder('l')
+            ->select('MAX(l.position) AS labeled', 'MAX(l.favoritesPosition) AS favorites')
+            ->addSelect('MAX(l.keptPosition) AS kept')
+            ->andWhere('IDENTITY(l.user) = :user')->setParameter('user', $userId)
+            ->getQuery()
+            ->getSingleResult();
+
+        return null === $highest['labeled']
+            ? 0
+            : max((int) $highest['labeled'], (int) $highest['favorites'], (int) $highest['kept']) + 1;
     }
 
     public function findOneForUser(int $userId, int $labelId): ?Label
@@ -279,9 +287,11 @@ final class LabelRepository extends ServiceEntityRepository
      */
     private function tallyLabels(int $userId, array $folders): array
     {
-        /** @var list<array{id: int|string, name: string, color: ?string, icon: ?string, favorites: int|string|null, kept: int|string|null, rules: int|string}> $rows */
+        /** @var list<array{id: int|string, name: string, color: ?string, icon: ?string, favorites: int|string|null, kept: int|string|null, rules: int|string, labeledPosition: int|string, favoritesPosition: int|string, keptPosition: int|string}> $rows */
         $rows = $this->createQueryBuilder('l')
             ->select('l.id AS id', 'l.name AS name', 'l.color AS color', 'l.icon AS icon')
+            ->addSelect('l.position AS labeledPosition', 'l.favoritesPosition AS favoritesPosition')
+            ->addSelect('l.keptPosition AS keptPosition')
             ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.favoritedAt IS NOT NULL THEN 1 ELSE 0 END) AS favorites')
             ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.keptAt IS NOT NULL THEN 1 ELSE 0 END) AS kept')
             ->addSelect(\sprintf('(SELECT COUNT(rule.id) FROM %s rule WHERE rule.label = l) AS rules', Rule::class))
@@ -292,7 +302,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->leftJoin(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(l.user) = :user')
             ->setParameter('user', $userId)
-            ->groupBy('l.id', 'l.name', 'l.color', 'l.icon', 'l.position')
+            ->groupBy('l.id', 'l.name', 'l.color', 'l.icon', 'l.position', 'l.favoritesPosition', 'l.keptPosition')
             ->orderBy('l.position', 'ASC')
             ->addOrderBy('l.id', 'ASC')
             ->getQuery()
@@ -308,6 +318,11 @@ final class LabelRepository extends ServiceEntityRepository
                 $folders[(int) $row['id']]['folderCount'] ?? 0,
                 $folders[(int) $row['id']]['unreadCount'] ?? 0,
                 (int) $row['rules'],
+                new LabelPositions(
+                    (int) $row['labeledPosition'],
+                    (int) $row['favoritesPosition'],
+                    (int) $row['keptPosition'],
+                ),
             ),
             $rows,
         );

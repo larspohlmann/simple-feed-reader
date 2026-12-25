@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
@@ -359,9 +360,9 @@ final class LabelControllerTest extends ApiTestCase
         $user = $this->factory()->create('label-order@example.com');
         $headers = $this->jsonBearerFor($user);
         $alpha = new Label($user, 'Alpha');
-        $alpha->setPosition(1);
+        $alpha->moveTo(new LabelPositions(1, 0, 0));
         $beta = new Label($user, 'Beta');
-        $beta->setPosition(0);
+        $beta->moveTo(new LabelPositions(0, 1, 1));
         $entityManager->persist($alpha);
         $entityManager->persist($beta);
         $entityManager->flush();
@@ -416,6 +417,41 @@ final class LabelControllerTest extends ApiTestCase
         $body = $this->send($client, 'GET', '/api/labels', $headers);
         self::assertIsArray($body['labels']);
         self::assertSame(['Home', 'Read later', 'Work'], array_column($body['labels'], 'name'));
+        self::assertSame(
+            [
+                ['labeled' => 0, 'favorites' => 2, 'kept' => 2],
+                ['labeled' => 1, 'favorites' => 0, 'kept' => 0],
+                ['labeled' => 2, 'favorites' => 1, 'kept' => 1],
+            ],
+            array_column($body['labels'], 'positions'),
+        );
+    }
+
+    public function testReorderOfFavoritesLeavesTheOtherOrders(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder-favorites@example.com'));
+        $readLater = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+        $work = $this->createdLabelId($this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Work']));
+        $home = $this->createdLabelId($this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Home']));
+
+        $this->send($client, 'PATCH', '/api/labels/reorder', $headers, [
+            'collection' => 'favorites',
+            'labelIds' => [$home, $readLater, $work],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $body = $this->send($client, 'GET', '/api/labels', $headers);
+        self::assertIsArray($body['labels']);
+        self::assertSame(['Read later', 'Work', 'Home'], array_column($body['labels'], 'name'));
+        self::assertSame(
+            [
+                ['labeled' => 0, 'favorites' => 1, 'kept' => 0],
+                ['labeled' => 1, 'favorites' => 2, 'kept' => 1],
+                ['labeled' => 2, 'favorites' => 0, 'kept' => 2],
+            ],
+            array_column($body['labels'], 'positions'),
+        );
     }
 
     public function testReorderTakesTheOnlyLabelAlone(): void
@@ -462,6 +498,21 @@ final class LabelControllerTest extends ApiTestCase
         yield 'missing key' => [[]];
         yield 'non-integer id' => [['labelIds' => ['abc']]];
         yield 'negative id' => [['labelIds' => [-1]]];
+    }
+
+    public function testReorderOfAnUnknownCollectionIsAProblem(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder-unknown@example.com'));
+        $readLater = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $this->send($client, 'PATCH', '/api/labels/reorder', $headers, [
+            'collection' => 'unlabeled',
+            'labelIds' => [$readLater],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
     }
 
     public function testReorderRefusesAnotherUsersLabelLikeAnyStaleSet(): void
@@ -511,7 +562,7 @@ final class LabelControllerTest extends ApiTestCase
         return (int) $count;
     }
 
-    /** @return array<string, int|string|null> */
+    /** @return array<string, int|string|array<string, int>|null> */
     private function tally(
         int $id,
         string $name,
@@ -532,6 +583,7 @@ final class LabelControllerTest extends ApiTestCase
             'articleCount' => $articles,
             'unreadCount' => $unread,
             'ruleCount' => 0,
+            'positions' => ['labeled' => 0, 'favorites' => 0, 'kept' => 0],
         ];
     }
 

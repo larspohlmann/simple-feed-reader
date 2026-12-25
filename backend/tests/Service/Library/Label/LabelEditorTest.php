@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Label;
 
+use App\Entity\LabelPositions;
 use App\Entity\LabelStyle;
 use App\Entity\Rule;
 use App\Enum\RuleConditionKind;
@@ -54,21 +55,39 @@ final class LabelEditorTest extends DbTestCase
     public function testCreateAppendsAfterTheLastLabel(): void
     {
         $user = $this->user('label-position-create@example.com');
-        $this->editor()->create($user, 'Fifth')->setPosition(5);
+        $this->editor()->create($user, 'Fifth')->moveTo(LabelPositions::fromSharedPosition(5));
         $this->flush();
 
-        self::assertSame(6, $this->editor()->create($user, 'Zeta')->getPosition());
+        self::assertEquals(
+            LabelPositions::fromSharedPosition(6),
+            $this->editor()->create($user, 'Zeta')->getPositions(),
+        );
+    }
+
+    public function testCreateAppendsAfterTheHighestPositionOfAnyCollection(): void
+    {
+        $user = $this->user('label-position-highest@example.com');
+        $this->editor()->create($user, 'Spread')->moveTo(new LabelPositions(1, 7, 3));
+        $this->flush();
+
+        self::assertEquals(
+            LabelPositions::fromSharedPosition(8),
+            $this->editor()->create($user, 'Zeta')->getPositions(),
+        );
     }
 
     public function testEnsureNamedAppendsNewAndKeepsExistingPosition(): void
     {
         $user = $this->user('label-position-ensure@example.com');
         $existing = $this->editor()->create($user, 'Work');
-        $existing->setPosition(4);
+        $existing->moveTo(new LabelPositions(4, 2, 3));
         $this->flush();
 
-        self::assertSame(4, $this->editor()->ensureNamed($user, 'WORK')->getPosition());
-        self::assertSame(5, $this->editor()->ensureNamed($user, 'Fresh')->getPosition());
+        self::assertEquals(new LabelPositions(4, 2, 3), $this->editor()->ensureNamed($user, 'WORK')->getPositions());
+        self::assertEquals(
+            LabelPositions::fromSharedPosition(5),
+            $this->editor()->ensureNamed($user, 'Fresh')->getPositions(),
+        );
     }
 
     public function testCreateAndEditWorkThroughTheNameLock(): void

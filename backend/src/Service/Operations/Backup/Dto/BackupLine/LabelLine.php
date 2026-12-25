@@ -25,7 +25,7 @@ final readonly class LabelLine implements BackupLineInterface, RestoreGateInterf
 
         return new self(
             name: $label->getName(),
-            position: $label->getPosition(),
+            position: $label->getPositions()->labeled,
             color: $style->color,
             icon: $style->icon,
         );

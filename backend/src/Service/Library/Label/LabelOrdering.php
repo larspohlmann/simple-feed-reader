@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Library\Label;
 
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\User;
+use App\Enum\LabelCollection;
 use App\Repository\LabelRepository;
 use App\Service\Foundation\Ordering\ExactSetGuard;
-use App\Service\Foundation\Ordering\PositionReorderer;
 use App\Service\Library\Label\Model\LabelChangeModel;
+use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class LabelOrdering
 {
@@ -18,17 +20,21 @@ final readonly class LabelOrdering
     public function __construct(
         private LabelRepository $labels,
         private ExactSetGuard $exactSet,
-        private PositionReorderer $reorderer,
         private LabelEditor $editor,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
     /** @param list<int> $orderedLabelIds */
-    public function reorder(User $user, array $orderedLabelIds): void
+    public function reorder(User $user, LabelCollection $collection, array $orderedLabelIds): void
     {
         $byId = $this->collectOwnedLabelsById($user);
         $this->exactSet->assertPermutation($orderedLabelIds, array_keys($byId), self::ALL_LABELS_MESSAGE);
-        $this->reorderer->reorder($orderedLabelIds, $byId);
+        foreach ($orderedLabelIds as $index => $labelId) {
+            $label = $byId[$labelId];
+            $label->moveTo($label->getPositions()->withPositionIn($collection, $index));
+        }
+        $this->entityManager->flush();
     }
 
     /**
@@ -49,7 +55,10 @@ final readonly class LabelOrdering
         }
 
         $byId = $listed + self::sortAlphabetically($this->collectOwnedLabelsById($user));
-        $this->reorderer->reorder(array_keys($byId), $byId);
+        foreach (array_values($byId) as $index => $label) {
+            $label->moveTo(LabelPositions::fromSharedPosition($index));
+        }
+        $this->entityManager->flush();
     }
 
     /**

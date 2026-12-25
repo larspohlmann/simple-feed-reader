@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Label;
 
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\LabelStyle;
 use App\Entity\User;
+use App\Enum\LabelCollection;
 use App\Exception\InvalidSelectionException;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\LabelOrdering;
@@ -14,6 +16,7 @@ use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\SeedsUsers;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class LabelOrderingTest extends DbTestCase
 {
@@ -22,7 +25,7 @@ final class LabelOrderingTest extends DbTestCase
 
     private const string SET_MESSAGE = 'labelIds must list exactly all of your labels.';
 
-    public function testReorderSetsEachPositionToItsIndex(): void
+    public function testReorderSetsEachPositionInLabelsToItsIndex(): void
     {
         $user = $this->user('label-orderer@example.com');
         $seeded = $this->labels()->findForUser($user->requireId())[0];
@@ -32,6 +35,7 @@ final class LabelOrderingTest extends DbTestCase
 
         $this->ordering()->reorder(
             $user,
+            LabelCollection::Labeled,
             [$third->requireId(), $first->requireId(), $second->requireId(), $seeded->requireId()],
         );
 
@@ -41,7 +45,46 @@ final class LabelOrderingTest extends DbTestCase
             ['C', 'A', 'B', 'Read later'],
             array_map(static fn (Label $label): string => $label->getName(), $reloaded),
         );
-        self::assertSame([0, 1, 2, 3], array_map(static fn (Label $label): int => $label->getPosition(), $reloaded));
+        self::assertSame(
+            [0, 1, 2, 3],
+            array_map(static fn (Label $label): int => $label->getPositions()->labeled, $reloaded),
+        );
+    }
+
+    #[DataProvider('collections')]
+    public function testReorderMovesTheNamedCollectionOnly(LabelCollection $collection): void
+    {
+        $user = $this->user('label-one-collection@example.com');
+        $seeded = $this->labels()->findForUser($user->requireId())[0];
+        $first = $this->persistLabel($user, 'A', 1);
+        $second = $this->persistLabel($user, 'B', 2);
+        $third = $this->persistLabel($user, 'C', 3);
+        $ordered = [$third, $first, $seeded, $second];
+        $expected = [];
+        foreach ($ordered as $index => $label) {
+            $expected[$label->requireId()] = $label->getPositions()->withPositionIn($collection, $index);
+        }
+
+        $this->ordering()->reorder(
+            $user,
+            $collection,
+            array_map(static fn (Label $label): int => $label->requireId(), $ordered),
+        );
+
+        $this->entityManager->clear();
+        $stored = [];
+        foreach ($this->labels()->findForUser($user->requireId()) as $label) {
+            $stored[$label->requireId()] = $label->getPositions();
+        }
+        self::assertEquals($expected, $stored);
+    }
+
+    /** @return iterable<string, array{LabelCollection}> */
+    public static function collections(): iterable
+    {
+        foreach (LabelCollection::cases() as $collection) {
+            yield $collection->value => [$collection];
+        }
     }
 
     public function testReorderRefusesAMissingLabel(): void
@@ -52,7 +95,7 @@ final class LabelOrderingTest extends DbTestCase
 
         $this->expectException(InvalidSelectionException::class);
         $this->expectExceptionMessage(self::SET_MESSAGE);
-        $this->ordering()->reorder($user, [$first->requireId()]);
+        $this->ordering()->reorder($user, LabelCollection::Labeled, [$first->requireId()]);
     }
 
     public function testReorderRefusesAnotherUsersLabel(): void
@@ -63,7 +106,7 @@ final class LabelOrderingTest extends DbTestCase
 
         $this->expectException(InvalidSelectionException::class);
         $this->expectExceptionMessage(self::SET_MESSAGE);
-        $this->ordering()->reorder($user, [$own->requireId(), $stranger->requireId()]);
+        $this->ordering()->reorder($user, LabelCollection::Labeled, [$own->requireId(), $stranger->requireId()]);
     }
 
     public function testReorderRefusesARepeatedId(): void
@@ -74,7 +117,7 @@ final class LabelOrderingTest extends DbTestCase
 
         $this->expectException(InvalidSelectionException::class);
         $this->expectExceptionMessage(self::SET_MESSAGE);
-        $this->ordering()->reorder($user, [$first->requireId(), $first->requireId()]);
+        $this->ordering()->reorder($user, LabelCollection::Labeled, [$first->requireId(), $first->requireId()]);
     }
 
     public function testOrderRestoredPutsListedFirstThenTheRestAlphabetically(): void
@@ -87,7 +130,7 @@ final class LabelOrderingTest extends DbTestCase
         $this->ordering()->orderRestored($user, $this->restored('Zed'));
 
         self::assertSame(['Zed', 'Alpha', 'beta', 'Read later'], $this->reloadedNames($user));
-        self::assertSame([0, 1, 2, 3], $this->reloadedPositions($user));
+        self::assertEquals(self::buildSharedPositions(4), $this->reloadedPositions($user));
     }
 
     public function testOrderRestoredOrdersCaseOnlyTwinsById(): void
@@ -139,7 +182,7 @@ final class LabelOrderingTest extends DbTestCase
         $this->ordering()->orderRestored($user, $this->restored('Home', 'work', 'HOME', 'Work'));
 
         self::assertSame(['Home', 'Work', 'Read later'], $this->reloadedNames($user));
-        self::assertSame([0, 1, 2], $this->reloadedPositions($user));
+        self::assertEquals(self::buildSharedPositions(3), $this->reloadedPositions($user));
     }
 
     public function testOrderRestoredSortsTheRestByTheirLowercasedNonAsciiNames(): void
@@ -173,13 +216,19 @@ final class LabelOrderingTest extends DbTestCase
         );
     }
 
-    /** @return list<int> */
+    /** @return list<LabelPositions> */
+    private static function buildSharedPositions(int $count): array
+    {
+        return array_map(LabelPositions::fromSharedPosition(...), range(0, $count - 1));
+    }
+
+    /** @return list<LabelPositions> */
     private function reloadedPositions(User $user): array
     {
         $this->entityManager->clear();
 
         return array_map(
-            static fn (Label $label): int => $label->getPosition(),
+            static fn (Label $label): LabelPositions => $label->getPositions(),
             $this->labels()->findForUser($user->requireId()),
         );
     }

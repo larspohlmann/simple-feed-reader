@@ -14,6 +14,7 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\ImageRendition;
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\LabelStyle;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
@@ -1613,9 +1614,9 @@ final class EntryControllerTest extends ApiTestCase
         [$headers, $user] = $this->bearerAndUser('e-list-labels@example.com');
         $entry = $this->entryWithGuid($this->seedFeedWithEntries($user, 2), 'g2');
         $readLater = $this->labelNamed($user, 'Read later');
-        $readLater->setPosition(1);
+        $readLater->moveTo(new LabelPositions(1, 0, 0));
         $work = $this->labelNamed($user, 'work');
-        $work->setPosition(0);
+        $work->moveTo(new LabelPositions(0, 1, 1));
         $this->attachLabel($readLater, $entry);
         $this->attachLabel($work, $entry);
 
