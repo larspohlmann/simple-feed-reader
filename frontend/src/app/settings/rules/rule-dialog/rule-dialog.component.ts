@@ -131,22 +131,32 @@ export class RuleDialogComponent {
   }
 
   protected askToRemove(rule: RuleDto): void {
-    this.confirm.confirmThen(
-      {
+    const setsLabel = rule.action.type === 'label';
+    this.confirm
+      .askWithCheckbox({
         title: this.i18n.translate('settings.rules.dialog.removeTitle'),
         message: this.i18n.translate(`settings.rules.dialog.removeQuestion.${rule.action.type}`, {
           term: rule.term,
         }),
         confirmLabel: this.i18n.translate('settings.rules.dialog.remove'),
         danger: true,
-      },
-      () => this.remove(rule),
-    );
+        checkbox: setsLabel
+          ? { label: this.i18n.translate('settings.rules.dialog.takeLabelsOff'), checked: false }
+          : undefined,
+      })
+      .subscribe((outcome) => {
+        if (outcome === 'cancelled') return;
+        const keepsLabels = setsLabel && outcome === 'confirmed';
+        this.remove(
+          rule.id,
+          keepsLabels ? this.api.removeKeepingLabels(rule.id) : this.api.remove(rule.id),
+        );
+      });
   }
 
-  private remove({ id }: RuleDto): void {
+  private remove(ruleId: number, removal: Observable<void>): void {
     this.running.set('remove');
-    this.closeAfter(this.api.remove(id).pipe(map(() => ({ type: 'removed', ruleId: id }))));
+    this.closeAfter(removal.pipe(map(() => ({ type: 'removed', ruleId }))));
   }
 
   protected cancel(): void {

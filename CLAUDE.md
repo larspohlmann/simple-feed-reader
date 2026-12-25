@@ -432,7 +432,7 @@ control, not ceremony — do not "simplify" it away, and do not delete
   SQLite file and the cache pools otherwise, and `tests/bootstrap.php` deletes the
   database at every process start — so siblings fail for reasons unrelated to the
   code under test. `tests/Support/WorkerIsolation.php` gives each token its own database
-  and cache directory; `doctrine.yaml` covers the MySQL dbname. Note that a
+  and cache directory, and runs on MySQL and SQLite never share a cache directory; `doctrine.yaml` covers the MySQL dbname. Note that a
   mutation run reads any failing test as a killed mutant, so broken isolation
   inflates the score rather than breaking the build.
   Prove isolation with `infection --noop`: noop mutants leave the code unchanged,

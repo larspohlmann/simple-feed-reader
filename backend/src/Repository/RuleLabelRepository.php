@@ -106,12 +106,21 @@ final readonly class RuleLabelRepository
      */
     public function deleteForRule(int $ruleId, array $keptFeedIds): array
     {
-        $entryIds = $this->findEntryIds($ruleId, $keptFeedIds);
-        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
-            $this->giveUpEntries($ruleId, $chunk);
-        }
+        $delete = \sprintf('DELETE FROM %s stored', EntryLabel::class);
 
-        return $entryIds;
+        return $this->giveUpLabels($delete, $ruleId, $keptFeedIds);
+    }
+
+    /**
+     * As deleteForRule(), but a label no other rule sets stays, as one the reader set by hand.
+     *
+     * @return list<int> the entries the rule gave up
+     */
+    public function handOverToReader(int $ruleId): array
+    {
+        $handOver = \sprintf('UPDATE %s stored SET stored.byHand = true', EntryLabel::class);
+
+        return $this->giveUpLabels($handOver, $ruleId, []);
     }
 
     /**
@@ -176,24 +185,32 @@ final readonly class RuleLabelRepository
         }
     }
 
-    /** @param non-empty-list<int> $entryIds */
-    private function giveUpEntries(int $ruleId, array $entryIds): void
+    /**
+     * @param string $statement what happens to the labels only this rule set, up to the condition
+     * @param list<int> $keptFeedIds
+     *
+     * @return list<int> the entries the rule gave up
+     */
+    private function giveUpLabels(string $statement, int $ruleId, array $keptFeedIds): array
     {
-        $sharedIds = $this->findEntryIdsLeftToOthers($ruleId, $entryIds);
-        $this->delete(
-            EntryLabelRule::class,
-            'stored.rule = :rule AND stored.entry IN (:entryIds)',
-            ['rule' => $ruleId, 'entryIds' => $entryIds],
-        );
-        $this->delete(
-            EntryLabel::class,
-            \sprintf(
-                'stored.label = (SELECT IDENTITY(rule.label) FROM %s rule WHERE rule.id = :rule)'
-                . ' AND stored.entry IN (:entryIds) AND stored.byHand = false',
-                Rule::class,
-            ),
-            ['rule' => $ruleId, 'entryIds' => array_values(array_diff($entryIds, $sharedIds))],
-        );
+        $query = $this->entityManager->createQuery(\sprintf(
+            '%s WHERE stored.label = (SELECT IDENTITY(rule.label) FROM %s rule WHERE rule.id = :rule)'
+            . ' AND stored.entry IN (:entryIds) AND stored.byHand = false',
+            $statement,
+            Rule::class,
+        ));
+        $entryIds = $this->findEntryIds($ruleId, $keptFeedIds);
+        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
+            $sharedIds = $this->findEntryIdsLeftToOthers($ruleId, $chunk);
+            $this->delete(
+                EntryLabelRule::class,
+                'stored.rule = :rule AND stored.entry IN (:entryIds)',
+                ['rule' => $ruleId, 'entryIds' => $chunk],
+            );
+            $query->execute(['rule' => $ruleId, 'entryIds' => array_values(array_diff($chunk, $sharedIds))]);
+        }
+
+        return $entryIds;
     }
 
     /**

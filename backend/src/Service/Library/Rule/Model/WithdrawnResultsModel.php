@@ -6,7 +6,7 @@ namespace App\Service\Library\Rule\Model;
 
 use App\Enum\RuleAction;
 
-/** The entries a rule's action took its result from, with what the rule did to them until then. */
+/** The entries a rule gave up, with what it did to them until then. */
 final readonly class WithdrawnResultsModel
 {
     /**

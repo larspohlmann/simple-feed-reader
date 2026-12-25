@@ -31,6 +31,13 @@ interface RuleActionHandlerInterface
      */
     public function withdraw(int $ruleId, array $keptFeedIds): array;
 
+    /**
+     * Gives up everything the rule did, and leaves to the reader what can stay without a rule.
+     *
+     * @return list<int> as withdraw() returns them
+     */
+    public function release(int $ruleId): array;
+
     /** @param list<int> $entryIds */
     public function forgetEntries(array $entryIds): void;
 

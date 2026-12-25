@@ -317,7 +317,7 @@ final class SocialFeedRepositoryTest extends DbTestCase
         );
     }
 
-    public function testAFavouritedKeptSharedOrLabelledPostIsProtected(): void
+    public function testOnlyAFavouritedOrKeptPostIsProtected(): void
     {
         $search = $this->socialFeed($this->account, SocialFeedKind::Search, 'rss');
         $favourite = new EntryState($this->user, $this->post($search->getFeed(), 'favourite', null, null));
@@ -332,7 +332,12 @@ final class SocialFeedRepositoryTest extends DbTestCase
         $labelled = $this->post($search->getFeed(), 'labelled', null, null);
         $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
 
-        self::assertSame([], SocialFeeds::repository($this->entityManager)->unprotectedPostsAfter($search, 0));
+        $posts = SocialFeeds::repository($this->entityManager)->unprotectedPostsAfter($search, 0);
+
+        self::assertSame(
+            [$shared->requireId(), $labelled->requireId()],
+            array_map(static fn (StoredPostModel $post): int => $post->entryId, $posts),
+        );
     }
 
     public function testTheUnprotectedPostsArePagedByEntryId(): void

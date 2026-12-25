@@ -268,6 +268,21 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([[$entry->requireId(), $other->requireId()]], $this->findLabelRows($label));
     }
 
+    public function testRemovingARuleCanLeaveItsLabels(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($label, 'tablet');
+        $entry = $this->persistEntry($this->feed, 'A tablet');
+        $this->matcher->matchArrived([$entry]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->removeKeepingLabels($rule);
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
+        self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($label));
+        self::assertSame([], $this->findRuleIds());
+    }
+
     public function testAnEditedLabelRuleMatchesItsOldPostsAtOnce(): void
     {
         $label = $this->labelNamed($this->user, 'Work');
@@ -333,7 +348,18 @@ final class RuleEditorTest extends DbTestCase
         self::assertNull($this->entityManager->getRepository(Rule::class)->find($ruleId));
     }
 
-    public function testRemovingARuleLeavesThePostHiddenUnderTheOtherMatchingRule(): void
+    /** @return iterable<string, array{\Closure(RuleEditor, Rule): void}> */
+    public static function removals(): iterable
+    {
+        yield 'removed' => [static fn (RuleEditor $editor, Rule $rule) => $editor->remove($rule)];
+        yield 'removed keeping labels' => [
+            static fn (RuleEditor $editor, Rule $rule) => $editor->removeKeepingLabels($rule),
+        ];
+    }
+
+    /** @param \Closure(RuleEditor, Rule): void $remove */
+    #[DataProvider('removals')]
+    public function testRemovingARuleLeavesThePostHiddenUnderTheOtherMatchingRule(\Closure $remove): void
     {
         $removed = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
         $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
@@ -341,7 +367,7 @@ final class RuleEditorTest extends DbTestCase
         $matchedByTheRemoved = $this->persistEntry($this->feed, '(g+) phone');
         $this->matcher->matchArrived([$matchedByBoth, $matchedByTheRemoved]);
 
-        $this->editor->remove($removed);
+        $remove($this->editor, $removed);
 
         self::assertSame(
             [$matchedByBoth->requireId() => 'tablet'],

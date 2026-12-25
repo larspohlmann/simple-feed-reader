@@ -292,7 +292,7 @@ final class SavePageControllerTest extends ApiTestCase
         self::assertSame(0, $this->entityManager()->getRepository(Entry::class)->count([]));
     }
 
-    public function testRemovingTheLastMarkOfALabelledPageLeavesItToTheCleanUp(): void
+    public function testRemovingTheLastMarkOfALabelledPageDeletesTheArticle(): void
     {
         $reader = $this->factory()->create('save-labelled@example.com');
         $labelId = $this->labelNamed($reader, 'Work')->requireId();
@@ -302,11 +302,8 @@ final class SavePageControllerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         $this->removeKeep($reader, $entryId);
-        self::assertFalse($this->requireState($entryId)->isKept());
 
-        $this->client->request('DELETE', $labelPath, server: $this->bearerFor($reader));
-        self::assertResponseIsSuccessful();
-        self::assertSame($entryId, $this->requireEntry($entryId)->requireId());
+        self::assertSame(0, $this->entityManager()->getRepository(Entry::class)->count([]));
     }
 
     public function testSavingSpendsTheReaderBudget(): void

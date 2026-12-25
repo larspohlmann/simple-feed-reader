@@ -7,15 +7,12 @@ namespace App\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\EntryGuid;
-use App\Entity\EntryLabel;
 use App\Entity\EntryOrigin;
-use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Subscription;
 use App\Service\Library\SavedPosts\Model\SavedCopyModel;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\QueryBuilder;
 
 /** The rescue's queries (#1666): an INSERT … SELECT copies every entry column, so a column added later is copied too. */
 final readonly class SavedPostRepository
@@ -28,47 +25,23 @@ final readonly class SavedPostRepository
     ) {
     }
 
-    /** @return array<int, ?string> url hashes by entry id: what the user favorited, kept, shared or labelled by hand */
+    /** @return array<int, ?string> url hashes by entry id: what the user favorited or kept */
     public function findFlagged(int $userId, int $feedId): array
     {
-        $marked = $this->buildFeedEntriesQuery($userId, $feedId)
-            ->join(EntryState::class, 'state', 'ON', 'state.entry = e AND state.user = :user')
-            ->andWhere('state.favoritedAt IS NOT NULL OR state.keptAt IS NOT NULL');
-        $shared = $this->buildFeedEntriesQuery($userId, $feedId)
-            ->join(EntryShare::class, 'share', 'ON', 'share.entry = e AND share.user = :user');
-        $labelled = $this->buildFeedEntriesQuery($userId, $feedId)
-            ->join(EntryLabel::class, 'entryLabel', 'ON', 'entryLabel.entry = e')
-            ->join('entryLabel.label', 'label')
-            ->andWhere('label.user = :user')
-            ->andWhere('entryLabel.byHand = true');
-        $flagged = $this->urlHashesById($marked) + $this->urlHashesById($shared) + $this->urlHashesById($labelled);
-        ksort($flagged);
-
-        return $flagged;
-    }
-
-    private function buildFeedEntriesQuery(int $userId, int $feedId): QueryBuilder
-    {
-        return $this->entityManager->createQueryBuilder()
+        /** @var list<array{id: int, urlHash: ?string}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
             ->select('e.id AS id', 'e.location.urlHash AS urlHash')
             ->from(Entry::class, 'e')
+            ->join(EntryState::class, 'state', 'ON', 'state.entry = e AND state.user = :user')
             ->andWhere('e.feed = :feed')
+            ->andWhere(ProtectedEntryDql::buildMarkedCondition('state'))
             ->setParameter('feed', $feedId)
-            ->setParameter('user', $userId);
-    }
+            ->setParameter('user', $userId)
+            ->orderBy('e.id', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
 
-    /** @return array<int, ?string> */
-    private function urlHashesById(QueryBuilder $query): array
-    {
-        /** @var list<array{id: int, urlHash: ?string}> $rows */
-        $rows = $query->getQuery()->getArrayResult();
-
-        $urlHashesById = [];
-        foreach ($rows as $row) {
-            $urlHashesById[(int) $row['id']] = $row['urlHash'];
-        }
-
-        return $urlHashesById;
+        return array_column($rows, 'urlHash', 'id');
     }
 
     /**

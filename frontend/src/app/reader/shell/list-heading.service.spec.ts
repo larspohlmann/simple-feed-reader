@@ -782,7 +782,7 @@ describe('ListHeading feed intro for Saved articles', () => {
 
     expect(heading.feedIntroSubscription()).toEqual(savedArticles);
     expect(heading.feedIntroDescription()).toBe(
-      'Web pages you opened here and marked favourite or keep, and, from feeds you unsubscribed from, your favourite, kept and shared posts and those you labelled yourself.',
+      'Web pages you opened here and marked favourite or keep, and your favourite and kept posts from feeds you unsubscribed from.',
     );
   });
 

@@ -38,6 +38,11 @@ final readonly class LabelActionHandler implements RuleActionHandlerInterface
         return $this->ruleLabels->deleteForRule($ruleId, $keptFeedIds);
     }
 
+    public function release(int $ruleId): array
+    {
+        return $this->ruleLabels->handOverToReader($ruleId);
+    }
+
     public function forgetEntries(array $entryIds): void
     {
         $this->ruleLabels->deleteForEntries($entryIds);
