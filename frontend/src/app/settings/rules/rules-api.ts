@@ -16,6 +16,7 @@ export interface RuleDto extends RuleDraft {
   id: number;
   matchCount: number;
   matching: boolean;
+  includeInDigest: boolean;
 }
 
 /** One post a mute hides, as the muted list's row shows it: where it comes from, its picture and its mute. */
@@ -60,6 +61,10 @@ export class RulesApi {
 
   change(id: number, rule: RuleDraft): Observable<{ rule: RuleDto }> {
     return this.http.put<{ rule: RuleDto }>(`${this.base}/api/me/rules/${id}`, rule);
+  }
+
+  setInDigest(id: number, includeInDigest: boolean): Observable<void> {
+    return this.http.patch<void>(`${this.base}/api/me/rules/${id}`, { includeInDigest });
   }
 
   remove(id: number): Observable<void> {

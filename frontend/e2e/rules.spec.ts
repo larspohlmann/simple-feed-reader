@@ -105,7 +105,13 @@ async function stubRules(page: Page, account: Account): Promise<void> {
         account.rules = others;
         return route.fulfill({ status: 204 });
       }
-      const rule: RuleDto = { ...body, id, matchCount: 1, matching: false };
+      const rule: RuleDto = {
+        ...body,
+        id,
+        matchCount: 1,
+        matching: false,
+        includeInDigest: false,
+      };
       account.rules = [...others, rule];
       await route.fulfill({ status: method === 'POST' ? 201 : 200, json: { rule } });
     },
