@@ -1,0 +1,2167 @@
+src/Controller/Api/EpubExportController.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+src/Controller/Attribute/ListCacheEffect.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Doctrine/BulkInsert.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Doctrine/ContentWrite/ContentWriteConnection.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/ContentWrite/ContentWriteDriver.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/ContentWrite/ContentWriteMiddleware.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/ContentWrite/ContentWriteStatement.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/ContentWrite/WrittenTables.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/SqliteConnectionSetupDriver.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/SqliteConnectionSetupMiddleware.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/UserDefaultLabelListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/UserSettingsRowsListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Doctrine/ViewedImpliesHiddenListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Dto/Export/EpubExportRequest.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Entity/AccountLimits.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Entity/Discussion.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/Entry.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryAuthor.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryDates.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryDiscussion.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/EntryGuid.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryHeadline.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryImage.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Entity/EntryLabel.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Entity/EntryLabelRule.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+src/Entity/EntryLocation.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryMarks.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+src/Entity/EntryMedia.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryMedium.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/EntryQuotedPost.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Entity/EntrySharedContent.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EntryState.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/EntryText.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/EpubExport.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Entity/EpubExportTest.php
+	tests/Http/EpubExportJsonTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportFilesTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Entity/EpubExportArticle.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/Feed.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/FeedTraits.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/FetchSchedule.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+src/Entity/GrafanaConnection.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Entity/GrafanaSettings.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Entity/Headline.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Entity/InclusionSwitches.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Entity/InstanceSetting.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Entity/KeyedByUser.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Entity/Label.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Entity/LinkCard.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/LinkCardContent.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/MutedEntry.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+src/Entity/PersistedId.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Http/EpubExportJsonTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportFilesTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Entity/ProfileRun.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Entity/QuotedPostContent.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/RecommendationRun.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Entity/RecommendationRunProgress.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Entity/Rule.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+src/Entity/RunBatchProgress.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Entity/RunCallAttempts.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Entity/RunThrottle.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Entity/SealedSecret.php
+	tests/Controller/MaintenanceControllerTest.php
+src/Entity/SharedLink.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Entity/StoredList.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Entity/Subscription.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Entity/User.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Entity/EpubExportTest.php
+	tests/Http/EpubExportJsonTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportFilesTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Enum/EntryView.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Enum/EpubExportStatus.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Entity/EpubExportTest.php
+	tests/EventListener/PlannedTaskRunListenerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Queue/QueueDepthList/QueueDepthsTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Enum/ListOrder.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Enum/RecommendationEngineKind.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Enum/RequestValueParsing.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Enum/RunStatus.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+src/Enum/SourceFormat.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Enum/Support/BackedValues.php
+	tests/Repository/ContinuationTrendingReadsTest.php
+	tests/Service/Operations/Backup/EntryPartRestorerTest.php
+src/EventListener/AddUserIdClaimOnTokenIssueListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/ApiExceptionListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/CorsListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/DeferredMailFlushListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/InsecureProductionConfigGuardListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/JwtFailureResponseListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/ListCacheInvalidationListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/LokiFlushListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/ReaderVersionHeaderListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/RecommendationDrainOnTerminateListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/RequestIdListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/EventListener/StampLastLoginOnTokenIssueListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Exception/ValidationException.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/EntryJson.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/EntryListPageJson.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/EntryPage.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/EpubExportJson.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Http/EpubExportJsonTest.php
+src/Http/Factory/EpubFileResponseFactory.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/LinkCardJson.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ApiProblem.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/AccountProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/AiProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/AuthProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/BackupProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/BlueskyProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/CatalogProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/ChapterProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/CommentsProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/DiscoveryProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/EpubExportProblems.php
+	tests/Controller/Admin/AdminCatalogControllerTest.php
+	tests/Controller/Admin/AdminCatalogImportControllerTest.php
+	tests/Controller/Admin/AdminGrafanaControllerTest.php
+	tests/Controller/Admin/AdminMailControllerTest.php
+	tests/Controller/Admin/AdminProxyControllerTest.php
+	tests/Controller/Admin/AdminRetentionControllerTest.php
+	tests/Controller/Admin/AdminRouteGuardTest.php
+	tests/Controller/Admin/AdminSettingsControllerTest.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/Controller/Admin/AdminUpdateControllerTest.php
+	tests/Controller/Admin/AdminUserControllerTest.php
+	tests/Controller/Admin/AdminUserLimitsControllerTest.php
+	tests/Controller/Admin/AdminUserModerationControllerTest.php
+	tests/Controller/Api/AccountBackupControllerTest.php
+	tests/Controller/Api/AiSettingsControllerTest.php
+	tests/Controller/Api/ClientErrorControllerTest.php
+	tests/Controller/Api/EmbedDetailsControllerTest.php
+	tests/Controller/Api/EntryCommentLikeControllerTest.php
+	tests/Controller/Api/EntryCommentsControllerTest.php
+	tests/Controller/Api/EntryCompletionControllerTest.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Controller/Api/EntryControllerTest.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/EntryFeedGroupScopeTest.php
+	tests/Controller/Api/EntryLabelControllerTest.php
+	tests/Controller/Api/EntryLabelScopeTest.php
+	tests/Controller/Api/EntryLikeControllerTest.php
+	tests/Controller/Api/EntryMarkReadControllerTest.php
+	tests/Controller/Api/EntryNetworkScopeTest.php
+	tests/Controller/Api/EntryPageParametersTest.php
+	tests/Controller/Api/EntryReaderControllerTest.php
+	tests/Controller/Api/EntryRepostControllerTest.php
+	tests/Controller/Api/EntrySearchControllerTest.php
+	tests/Controller/Api/EntrySearchMarkReadTest.php
+	tests/Controller/Api/EntrySocialCountsControllerTest.php
+	tests/Controller/Api/EntrySocialPostControllerTest.php
+	tests/Controller/Api/EntrySocialViewerControllerTest.php
+	tests/Controller/Api/EntryStatesControllerTest.php
+	tests/Controller/Api/EntrySummaryControllerTest.php
+	tests/Controller/Api/EntryVoteControllerTest.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Controller/Api/FeedDirectoryControllerTest.php
+	tests/Controller/Api/FeedPreviewControllerTest.php
+	tests/Controller/Api/FeedPreviewDiscoverTest.php
+	tests/Controller/Api/ImageProxyControllerTest.php
+	tests/Controller/Api/JwtAccessTest.php
+	tests/Controller/Api/LabelControllerTest.php
+	tests/Controller/Api/LabeledEntriesControllerTest.php
+	tests/Controller/Api/LinkSummaryControllerTest.php
+	tests/Controller/Api/LoginTest.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/MeDigestControllerTest.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Controller/Api/MeResendVerificationTest.php
+	tests/Controller/Api/MoveFeedToTagTest.php
+	tests/Controller/Api/NetworkExclusionsControllerTest.php
+	tests/Controller/Api/OAuthFlowTest.php
+	tests/Controller/Api/OnboardingControllerTest.php
+	tests/Controller/Api/OpenUrlControllerTest.php
+	tests/Controller/Api/OpenedPagePrivacyTest.php
+	tests/Controller/Api/OpmlControllerTest.php
+	tests/Controller/Api/PasskeyListTest.php
+	tests/Controller/Api/PasskeyLoginOptionsTest.php
+	tests/Controller/Api/PasskeyLoginTest.php
+	tests/Controller/Api/PasskeyRegistrationTest.php
+	tests/Controller/Api/PasswordResetTest.php
+	tests/Controller/Api/PrivateFeedUrlRefusalTest.php
+	tests/Controller/Api/ProfileControllerTest.php
+	tests/Controller/Api/ReaderPreferencesControllerTest.php
+	tests/Controller/Api/RecommendationDebugLogControllerTest.php
+	tests/Controller/Api/RecommendationRunControllerTest.php
+	tests/Controller/Api/RecommendationRunHistoryControllerTest.php
+	tests/Controller/Api/RecommendationSettingsControllerTest.php
+	tests/Controller/Api/RefreshControllerTest.php
+	tests/Controller/Api/RegistrationTest.php
+	tests/Controller/Api/RelatedStoryEntriesControllerTest.php
+	tests/Controller/Api/ReorderTest.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+	tests/Controller/Api/RuleControllerTest.php
+	tests/Controller/Api/SavePageControllerTest.php
+	tests/Controller/Api/SavedListExportBookmarksTest.php
+	tests/Controller/Api/SavedSearchControllerTest.php
+	tests/Controller/Api/SavedSearchEntriesControllerTest.php
+	tests/Controller/Api/SavedSearchNetworksControllerTest.php
+	tests/Controller/Api/SavedSearchSlugRoutingTest.php
+	tests/Controller/Api/SharingControllerTest.php
+	tests/Controller/Api/SidebarCountsIsolationTest.php
+	tests/Controller/Api/SignedUrlReaderControllerTest.php
+	tests/Controller/Api/SocialAccountControllerTest.php
+	tests/Controller/Api/SocialImportControllerTest.php
+	tests/Controller/Api/SocialLinkPostControllerTest.php
+	tests/Controller/Api/SocialMediaControllerTest.php
+	tests/Controller/Api/SocialNotificationControllerTest.php
+	tests/Controller/Api/SocialSearchControllerTest.php
+	tests/Controller/Api/SocialTextPostControllerTest.php
+	tests/Controller/Api/StorySettingsControllerTest.php
+	tests/Controller/Api/SubscriptionBulkTest.php
+	tests/Controller/Api/SubscriptionControllerTest.php
+	tests/Controller/Api/SubscriptionHiddenProfileTest.php
+	tests/Controller/Api/SubscriptionLanguageTest.php
+	tests/Controller/Api/SummarySettingsControllerTest.php
+	tests/Controller/Api/TagControllerTest.php
+	tests/Controller/Api/TrendingControllerTest.php
+	tests/Controller/Api/TrendingHiddenControllerTest.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+	tests/Controller/Api/TrendingStoryFollowControllerTest.php
+	tests/Controller/Api/YourStreamEntriesControllerTest.php
+	tests/Controller/Api/YourStreamSettingsControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/EventListener/ApiExceptionIsAnsweredBeforeSymfonyLogsItTest.php
+	tests/EventListener/CorsListenerTest.php
+	tests/EventListener/ListCacheInvalidationListenerTest.php
+	tests/Http/Problem/ExceptionProblems/ProblemRowsTest.php
+	tests/Http/Problem/ProblemContractTest.php
+	tests/Security/LoginFailureHandlerTest.php
+src/Http/Problem/ExceptionProblems/FeedDirectoryProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/ImageProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/LabelProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/MailProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/OAuthProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/OpmlProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/PasskeyChallengeProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/PasskeyRegistrationProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/PasskeySignInProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/PreviewProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/RateLimitProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/ReaderProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/RecommendationRunProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/RequestProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/RuleProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/SelfUpdateProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/SettingsProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/SocialInteractionProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/SocialMediaProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/SocialProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/StoryAiProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/SubscriptionProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/SummaryProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/TagProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ExceptionProblems/TrendingProblems.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/Factory/ProblemResponseFactory.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/MessageProblem.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ProblemCatalog.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/Problem/ResolvedProblem.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/QuotedPostJson.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Http/SweepReportJson/EpubExportSweepJson.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Http/MaintenanceTickJsonTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+src/Http/ThreadPostJson.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Kernel.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportNameTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/AccountWipeRepository.php
+	tests/Repository/EpubExportRepositoryTest.php
+src/Repository/CollapseScope.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/DatabasePlatform.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Repository/DateOrderedPage.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/DiscussionVoteRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/DueFeedCriteria.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+src/Repository/DuplicateCollapseDql.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/EffectiveReadState.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryAliases.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryCategoryRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/EntryDuplicateAttacher.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/EntryLabelDql.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/EntryLabelRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/EntryLikeDql.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/EntryListOrdering.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryListRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/EntryListRow.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryListRowEnrichment.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryListRowGroupings.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryListRowHydrator.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryListRowMarks.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryListRowSubscription.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryListScope.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/EntryListSort.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/EntryProjection.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/EntryQuery.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/EntryScopePredicates.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/EntryShareDql.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/EntryStateRepository.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Repository/EntryTranscriptRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/EpubExportArticleRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/EpubExportRepository.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/EventListener/PlannedTaskRunListenerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Service/Curation/Recommendation/FeatureUse/ActiveRunsInUseTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/PlannedTask/PlannedTaskActivityWiringTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Queue/QueueDepthList/QueueDepthsTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/EpubSelectionRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/ExistenceQuery.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+src/Repository/FailedMessageRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/FeedRepository.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/GrafanaSettingsRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/InstanceSettingRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/LabelRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/LabelScope.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportNameTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/LemmyPostRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/LinkCardRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/MailSendFailureRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/MailServerSettingsRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/MutedEntryDql.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Repository/PendingImageVerificationRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/ProfileRunRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/ProxyServerSettingsRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/QuotedLinkJoin.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/RecommendationRunLogRepository.php
+	tests/Repository/EpubExportRepositoryTest.php
+src/Repository/RecommendationRunRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/RelatedStoryEntryListRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/RowIds.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/RunBacklogRepository.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/EventListener/PlannedTaskRunListenerTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Queue/QueueDepthList/QueueDepthsTest.php
+src/Repository/SavedEntryOriginRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/SavedFeedDql.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+src/Repository/SavedSearchEntryRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/SearchTermsPredicateBuilder.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/ShareEnrichmentBacklogRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/ShareEnrichmentRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/SharedLinkRepository.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Repository/SharedLinkResolutionRepository.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Repository/SocialAccountRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/SocialLikeRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/SubscriptionDisplayTitle.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/SubscriptionScopeRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/ThreadChainRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Repository/ThreadRootDql.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Repository/TrendingEntryAnalysisRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/TrendingEntryRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/TrendingSnapshotRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/TrendingStoryEntryListRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/TrendingStoryHistoryRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/TrendingStoryPlacementRepository.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/UserChangeRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Repository/UserRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Repository/WorkerHeartbeatRepository.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Security/InvalidatePasswordChangeTokensListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Security/TrialExpiryGuard.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Security/UserChecker.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Content/ArticleSite/ArticleSites.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Content/ArticleSite/SiteIcon/CachedSiteIcon.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Chapter/Model/EmbedAddressModel.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/LinkCard/Model/NewSharedLinkModel.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Content/LinkCard/SharedLinkWriter.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Content/Reader/ArticleExtractor/ArticleExtractor.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/ArticleExtractor/PlayerPageExtractor.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/ArticlePageReader.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/ArticleReadability.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/AudioPlayerNormalizer.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/AuthorBioSeparator.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/DuplicateBlockCollapser.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/EdgeBoilerplateTrimmer.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/ImageVersionUrlResolver.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/InBodyEmbedRewriter.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/LeadingEngagementCleaner.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/LegalLinkListRemover.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/PageMediaPlacement.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/PlayerChromeCleaner.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/RecipeFactsCleaner.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/SlideshowInserter.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/TeaserPlayerInserter.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/BoilerplateVerdict.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/DateLineRecognizer.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/EntryArticleReader.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/ExtractionCoverageGate.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Content/Reader/FetchedPageNormalizer.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/HeroImageSelector.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Content/Reader/HtmlPageFetcher.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/LeadingBlockJudge.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/BodyMediaResolver.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/EmbedProvider/BrightcoveEmbedProvider.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/EmbedProvider/DailymotionEmbedProvider.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/EmbedProvider/MixcloudEmbedProvider.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/EmbedProvider/SoundCloudEmbedProvider.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/EmbedProvider/SpotifyEmbedProvider.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/EmbedProvider/VimeoEmbedProvider.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/EmbedProvider/YouTubeEmbedProvider.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/EmbedProviders.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/MediaLanding.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/MediaMarkup.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/MediaUrlKind.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/Model/EmbedFrameModel.php
+	tests/Service/Content/Reader/Media/EmbedProvidersWiringTest.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/Model/EmbedTargetModel.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Content/Reader/Media/PageMediaInserter.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/PageMediaScanner.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/Sibling/SiblingIdRule.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/Sibling/SiblingMediaExtender.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/StreamLocationResolver.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/Teaser/TeaserPlayerMarkup.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Media/Teaser/TeaserPlayerScanner.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Model/EntryHintsModel.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Content/Reader/Model/ExtractionResultModel.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Content/Reader/Model/FeedMediaModel.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Content/Reader/OriginalHeroResolver.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/PageLanding.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/PageRepair/ImageWrapperClassRemover.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/PageRepair/LazyImageSources.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/PageRepair/OrphanIconGlyphRemover.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Paywall/MembershipCheckout.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Paywall/OutsideFurniture.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Paywall/PaywallBlocks.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/Paywall/PaywallSignals.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/PublicationDate.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/ReaderBodyCleaner.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/ReaderUrlSignature.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Content/Reader/Slideshow/SlideshowScanner.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Content/Reader/SubstantialProseDetector.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Curation/Recommendation/Run/RecommendationDrainSpawner.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Curation/Recommendation/Run/WorkerPresence.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Curation/StoryAi/StoryAiSweep.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/CardLanguage.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/FallbackTitles.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/HeadlineFiller.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/HeadlineMarkers.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilder.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/StoryLinks.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/StoryTickGrouping.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/TrendingBuildLock.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/TrendingDayTick.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/TrendingGrouping.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Curation/Trending/TrendingRebuild.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Clock/NaiveUtcClock.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Crypto/InstanceSecretCipher.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Html/ImageVersions.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Html/PictureSources.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Html/Support/HtmlDocumentParser.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Foundation/Json/Model/JsonNodeModel.php
+	tests/Service/Library/EpubExport/EpubExportFilesTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/Model/EpubChapterModelTest.php
+src/Service/Foundation/Persistence/ManagerReopener.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Process/DetachedConsoleCommandLine.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Foundation/Process/DetachedProcessLauncher/DetachedProcessLauncher.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Foundation/RunVerdict/Model/RunVerdict.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Model/EpubExportSweepReportModelTest.php
+src/Service/Foundation/Sanitize/EntrySanitizer.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Sanitize/Pass/ImageVersionsAttributeSanitizer.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Foundation/Sanitize/ServedHtmlSanitizer.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Sanitize/Support/EntryHtmlPolicy.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Foundation/Stemming/Factory/SnowballStemmerFactory.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Stemming/GermanCompoundSplitter.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Stemming/GermanLexicon/BundledGermanLexicon.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Stemming/StopWordStems.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Stemming/Support/WordStems.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Stemming/WordEquivalents.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Stemming/WordStemmer.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Text/StopWords/BundledStopWords.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Text/Support/CaseFold.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Foundation/Text/Support/EntryPlainText.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Text/Support/HtmlAnchor.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Text/Support/HtmlEscape.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Text/Support/PlainText.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Text/Support/Whitespace.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Foundation/Text/Support/WordBoundary.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Url/Model/YouTubeVideoModel.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Foundation/Url/Pass/TrackedUrl.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Url/Support/AbsoluteHttpUrl.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Foundation/Url/Support/MixcloudUrl.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Foundation/Url/Support/ShortLinkShape.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Url/Support/TrackingFreeUrl.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/Url/Support/UrlOrigin.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Foundation/Url/Support/YouTubeUrl.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+src/Service/Foundation/Url/UrlNormalizer.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Foundation/UserChanges/UserChanges.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Repository/ContinuationTrendingReadsTest.php
+	tests/Service/Operations/Backup/EntryPartRestorerTest.php
+src/Service/Ingestion/Language/LanguageGuess.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+src/Service/Ingestion/Language/PreviewLanguage.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Ingestion/Language/Support/PreviewText.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Ingestion/Refresh/DueFeedBacklog.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/EventListener/PlannedTaskRunListenerTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Queue/QueueDepthList/QueueDepthsTest.php
+src/Service/Library/EntryList/ConnectedAccountStates.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/EntryList/EntryListRowEnricher.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/EntryList/EntryStories.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/EpubExport/EpubArticlePreparation.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/EpubBodyConverter.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/EpubChapterReader.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/EpubExportFiles.php
+	tests/Controller/Admin/AdminUserModerationControllerTest.php
+	tests/Controller/Api/AccountBackupControllerTest.php
+	tests/Controller/Api/AiSettingsControllerTest.php
+	tests/Controller/Api/AuthJourneyTest.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Controller/Api/JwtAccessTest.php
+	tests/Controller/Api/MeControllerTest.php
+	tests/Controller/Api/MeResendVerificationTest.php
+	tests/Controller/Api/MeTest.php
+	tests/Controller/Api/OAuthFlowTest.php
+	tests/Controller/Api/PasskeyLoginTest.php
+	tests/Controller/Api/PasskeyOfferControllerTest.php
+	tests/Controller/Api/PasswordResetTest.php
+	tests/Controller/Api/ReaderPreferencesControllerTest.php
+	tests/Controller/Api/SharingControllerTest.php
+	tests/Controller/Api/SummarySettingsControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/EventListener/ListCacheInvalidationListenerTest.php
+	tests/Service/Identity/Account/AccountDeleterTest.php
+	tests/Service/Identity/Account/AccountResetTest.php
+	tests/Service/Library/EpubExport/EpubExportFilesTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Operations/Backup/AccountRestorerTest.php
+	tests/Service/Operations/Backup/CanonicalItemRestoreTest.php
+	tests/Service/Operations/Backup/GoldenBackupRestoreTest.php
+	tests/Service/Operations/Backup/SavedFeedBackupTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+	tests/Service/Social/Social/PrivateFeedSyncTest.php
+src/Service/Library/EpubExport/EpubExportName.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Library/EpubExport/EpubExportNameTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Library/EpubExport/EpubExportQueue.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Library/EpubExport/EpubExportStep.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/EpubExportSweep.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/EpubFeedTextComposer.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/EpubImageLoader.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/EpubWriter.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/Exception/EmptyEpubExportException.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Service/Library/EpubExport/Exception/EpubExportNotFailedException.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Service/Library/EpubExport/Exception/TooManyWaitingEpubExportsException.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Service/Library/EpubExport/Exception/UnreadableEpubChapterException.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Library/EpubExport/Factory/EpubBookFactory.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/FeatureUse/EpubExportsInUse.php
+	tests/Controller/Admin/AdminTaskControllerTest.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/EventListener/PlannedTaskRunListenerTest.php
+	tests/Service/Curation/Recommendation/FeatureUse/ActiveRunsInUseTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/PlannedTask/PlannedTaskActivityWiringTest.php
+src/Service/Library/EpubExport/Model/EpubArticleModel.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Library/EpubExport/Model/EpubBookModel.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/Model/EpubChapterModel.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportFilesTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/Model/EpubChapterModelTest.php
+src/Service/Library/EpubExport/Model/EpubExportLimitsModel.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/Model/EpubExportLimitsModelTest.php
+src/Service/Library/EpubExport/Model/EpubExportSweepReportModel.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Http/MaintenanceTickJsonTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Model/EpubExportSweepReportModelTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/EpubExport/Model/EpubImageModel.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Library/EpubExport/Model/EpubSectionModel.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Library/EpubExport/Pass/EpubBodyPass.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Library/EpubExport/Pass/EpubPlacementPass.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+src/Service/Library/EpubExport/Support/AddressAttribute.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/Support/AddressAttributeTest.php
+src/Service/Library/EpubExport/Support/XmlText.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/Support/XmlTextTest.php
+src/Service/Library/ListCache/CurrentListPages.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/ListCache/DeclaredWrites.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/ListCache/ListCacheKeys.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/ListCache/ListCacheMarks.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/ListCache/ListCachePool.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/ListCache/ListCacheStores.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/ListCache/ListContentWrites.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/ListCache/ListOpens.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/ListCache/ListPageFiller.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/ListCache/ListPageRebuilder.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/ListCache/ListPageStore.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/ListCache/Model/ListCacheWriteEffect.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Library/ListCache/ReaderWrites.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Library/Rule/Support/RuleText.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+src/Service/Library/SavedListExport/Model/SavedListFilenameModel.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Service/Library/SavedListExport/Model/SavedListScopeModel.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportNameTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+src/Service/Library/SavedListExport/SavedListScopeResolver.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Backup/AccountLineNormalizer.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Backup/EntryLineNormalizer.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Grafana/Crypto/GrafanaApiKeyCipher.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Grafana/EffectiveGrafanaSettings.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Grafana/GrafanaEnvDefaults.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Grafana/GrafanaSettingsCache.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Grafana/Model/GrafanaSettingsSnapshotModel.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Service/Operations/Grafana/SettingsLokiEndpoint.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Logging/Loki/Factory/LokiSinkFactory.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Logging/Loki/LokiClient.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/CheckCatalogUrlsCommandProxyTest.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Controller/Api/MeRoutesTest.php
+	tests/DependencyInjection/DisableHttpServerPushPassTest.php
+	tests/Repository/ArticleSummaryRetentionTest.php
+	tests/Repository/FeedRepositoryFeedGroupScopeTest.php
+	tests/Repository/RuleCandidateRepositoryTest.php
+	tests/Repository/ShareEnrichmentRepositoryTest.php
+	tests/Repository/SubscriptionRepositoryTest.php
+	tests/Repository/UnreadCountRepositoryTest.php
+	tests/Security/LoginFailureHandlerTest.php
+	tests/Service/Curation/Recommendation/Feed/ForYouFeedTest.php
+	tests/Service/Curation/Recommendation/Run/Factory/RecommendationRunLogFactoryTest.php
+	tests/Service/Curation/Recommendation/Run/RecommendationTickCheckpointTest.php
+	tests/Service/Curation/Recommendation/Settings/RecommendationSettingsWriterTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/Subscription/SubscriptionTagPositionsTest.php
+	tests/Service/Operations/Backup/RestorePreviewerTest.php
+	tests/Service/Operations/Worker/SyncPrivateFeedsTest.php
+	tests/Service/Operations/Worker/WorkerScheduleWiringTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/TestDigestEligibilityTest.php
+	tests/Service/Social/Social/SocialAccountConnectorTest.php
+	tests/Service/Sourcing/Discovery/FeedDiscovery/FeedDiscoveryTest.php
+src/Service/Operations/Logging/Loki/LokiSink/DirectLokiSink.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Logging/Loki/LokiSink/SpoolLokiSink.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Operations/Logging/RequestIdProvider.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Operations/Logging/RequestLogProcessor.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweep.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+src/Service/Operations/Queue/Model/QueueBacklogModel.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Curation/StoryAi/StoryAiSweepTest.php
+	tests/Service/Curation/Trending/TrendingRebuildTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Entity/EpubExportTest.php
+	tests/Http/EpubExportJsonTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubBodyConverterTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportFilesTest.php
+	tests/Service/Library/EpubExport/EpubExportNameTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Library/EpubExport/EpubWriterTest.php
+	tests/Service/Library/EpubExport/Factory/EpubBookFactoryTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Library/EpubExport/Model/EpubChapterModelTest.php
+	tests/Service/Library/EpubExport/Model/EpubExportLimitsModelTest.php
+	tests/Service/Library/EpubExport/Model/EpubExportSweepReportModelTest.php
+	tests/Service/Library/EpubExport/Support/AddressAttributeTest.php
+	tests/Service/Library/EpubExport/Support/XmlTextTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Operations/Settings/InstanceSettings.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Repository/RunBacklogRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/FeatureUse/EpubExportsInUseTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Queue/QueueBacklogSource/QueueBacklogSourceWiringTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Operations/Worker/BuildEpubExports.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Fetch/FailoverRequestSender.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Fetch/IpValidator.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+src/Service/Outbound/Fetch/Pass/RedirectBudget.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+src/Service/Outbound/Fetch/RedirectFollower.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Fetch/UrlGuard.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Image/ImageDownloader.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Image/ImageFitter/GdImageFitter.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Image/ImageProxy/ImageProxy.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Image/Model/DeclaredImageModel.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Outbound/Image/Model/ImageDimensionsModel.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+src/Service/Outbound/Image/Model/ImageRequestModel.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+src/Service/Outbound/Image/Model/ProxiedImageModel.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+src/Service/Outbound/Image/OriginCookies.php
+	tests/Controller/MaintenanceControllerTest.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/ListPagesTickSweepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Image/Support/OriginRoot.php
+	tests/Service/Library/EpubExport/EpubImageLoaderTest.php
+src/Service/Outbound/Mail/DeferredMailer.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Mail/MailFailureRecorder/MailDeliveryHealth.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Mail/MailSendingSettings/EffectiveMailSettings.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Mail/Settings/Crypto/MailPasswordCipher.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Mail/Settings/MailFallback.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Mail/Transport/DynamicMailTransport.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Mail/Transport/Factory/ActiveMailTransportFactory.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Mail/Transport/Factory/DynamicMailTransportFactory.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Outbound/Proxy/ConfiguredProxySource/StoredProxy.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Outbound/Proxy/Crypto/ProxyPasswordCipher.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/EpubExportsTickSweepTest.php
+	tests/Service/Operations/Worker/BuildEpubExportsTest.php
+src/Service/Social/AuthorHandle/AuthorHandles.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Social/Bluesky/BlueskyProfileFeedRule.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Bluesky/Support/BlueskyProfileFeed.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Lemmy/LemmyProfileFeedRule.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Lemmy/Support/LemmyProfileFeed.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Mastodon/MastodonProfileFeedRule.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Mastodon/Support/MastodonProfileFeed.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Social/FeedNetworkListener.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Social/Model/ThreadPostModel.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+src/Service/Social/Social/ProfileFeeds.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Social/SocialPostAddresses.php
+	tests/Controller/Api/EpubExportControllerTest.php
+src/Service/Social/Social/Support/SocialFeedClassifier.php
+	tests/Controller/Api/EpubExportControllerTest.php
+	tests/Repository/EpubExportRepositoryTest.php
+	tests/Repository/EpubSelectionRepositoryTest.php
+	tests/Service/Ingestion/Refresh/DueFeedBacklogTest.php
+	tests/Service/Library/EpubExport/EpubChapterReaderTest.php
+	tests/Service/Library/EpubExport/EpubExportQueueTest.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
+src/Service/Social/Social/Support/SocialFeedUrl.php
+	tests/Service/Library/EpubExport/EpubExportSweepTest.php
