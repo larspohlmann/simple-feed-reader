@@ -116,6 +116,17 @@ final class RuleActionsTest extends KernelTestCase
         self::assertSame([], $this->labelling->calls);
     }
 
+    public function testReleaseAsksOnlyTheRulesOwnHandler(): void
+    {
+        self::assertEquals(
+            new WithdrawnResultsModel(7, RuleAction::Label, [], [99], true),
+            $this->actions->release(self::buildLabelRule(7)),
+        );
+
+        self::assertSame([['release', 7]], $this->labelling->calls);
+        self::assertSame([], $this->muting->calls);
+    }
+
     public function testTheWithdrawnResultsSayWhetherEachRuleHasItsOwn(): void
     {
         self::assertTrue($this->actions->withdraw(self::buildLabelRule(7), [])->hasResultPerRule);

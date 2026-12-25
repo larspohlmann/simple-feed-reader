@@ -87,6 +87,30 @@ final class RuleControllerLabelTest extends ApiTestCase
         self::assertSame(['rules' => []], $this->listRules());
     }
 
+    public function testADeletedRuleLeavesItsLabelsWhenAsked(): void
+    {
+        $rule = $this->persistLabelingRule($this->label, 'election');
+        $this->attachLabelByRule($this->label, $this->election, $rule);
+
+        $this->deleteKeepingLabels($rule);
+
+        self::assertSame([[$this->election->requireId(), null]], $this->findLabelRows($this->label));
+        self::assertSame(['rules' => []], $this->listRules());
+    }
+
+    public function testAMutedPostWhoseLabelIsKeptShowsAgain(): void
+    {
+        $muting = $this->persistRule($this->user, RuleConditionKind::Words, 'election');
+        $this->muteEntry($this->user, $this->election, $muting);
+        $labelling = $this->persistLabelingRule($this->label, 'election');
+        $this->attachLabelByRule($this->label, $this->election, $labelling);
+        self::assertNotContains($this->election->requireId(), $this->listEntryIds());
+
+        $this->deleteKeepingLabels($labelling);
+
+        self::assertContains($this->election->requireId(), $this->listEntryIds());
+    }
+
     public function testAMuteBecomesALabelRuleAndAMuteAgain(): void
     {
         $rule = $this->persistRestrictedRule($this->user, RuleConditionKind::Words, 'election', $this->feed);
@@ -251,6 +275,22 @@ final class RuleControllerLabelTest extends ApiTestCase
             'subscriptionIds' => [$this->subscriptionId],
             'action' => ['type' => 'label', 'labelId' => $this->label->requireId()],
         ]);
+    }
+
+    private function deleteKeepingLabels(Rule $rule): void
+    {
+        $uri = self::buildRuleUri($rule->requireId()) . '?keepLabels=1';
+        $this->send($this->client, 'DELETE', $uri, $this->headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+    }
+
+    /** @return list<mixed> */
+    private function listEntryIds(): array
+    {
+        $entries = $this->send($this->client, 'GET', '/api/entries?view=all', $this->headers)['entries'];
+        self::assertIsArray($entries);
+
+        return array_column($entries, 'id');
     }
 
     /** @return array<mixed> */

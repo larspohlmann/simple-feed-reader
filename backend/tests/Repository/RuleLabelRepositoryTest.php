@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
+use App\Entity\EntryLabel;
+use App\Entity\EntryLabelRule;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\Rule;
@@ -145,6 +147,67 @@ final class RuleLabelRepositoryTest extends DbTestCase
         $this->ruleLabels()->deleteForRule($this->first->requireId(), []);
     }
 
+    public function testAReleasedRuleLeavesItsLabelToTheReader(): void
+    {
+        $this->match($this->first, $this->entry);
+        $labeledAt = $this->readLabeledAt($this->work, $this->entry);
+
+        self::assertSame([$this->entry->requireId()], $this->handOverToReader($this->first));
+
+        self::assertSame([[$this->entry->requireId(), null]], $this->findLabelRows($this->work));
+        self::assertSame($labeledAt, $this->readLabeledAt($this->work, $this->entry));
+        self::assertSame([], $this->findMatchRows($this->work));
+    }
+
+    public function testAReleasedRuleLeavesTheLabelOfAnotherRuleToThatRule(): void
+    {
+        $this->matchBothRules($this->entry);
+
+        self::assertSame([$this->entry->requireId()], $this->handOverToReader($this->first));
+
+        self::assertSame(
+            [[$this->entry->requireId(), $this->second->requireId()]],
+            $this->findLabelRows($this->work),
+        );
+        $this->deleteForRule($this->second);
+        self::assertSame([], $this->findLabelRows($this->work));
+    }
+
+    public function testAReleasedRuleLeavesOtherLabelsAlone(): void
+    {
+        $later = $this->labelNamed($this->user, 'Later');
+        $setsLater = $this->persistLabelingRule($later);
+        $strangersLabel = $this->labelNamed($this->user('stranger@example.com'), 'Work');
+        $strangersRule = $this->persistLabelingRule($strangersLabel);
+        foreach ([$this->first, $setsLater, $strangersRule] as $rule) {
+            $this->match($rule, $this->entry);
+        }
+
+        $this->handOverToReader($this->first);
+
+        $entryId = $this->entry->requireId();
+        self::assertSame([[$entryId, null]], $this->findLabelRows($this->work));
+        self::assertSame([[$entryId, $setsLater->requireId()]], $this->findLabelRows($later));
+        self::assertSame([[$entryId, $strangersRule->requireId()]], $this->findLabelRows($strangersLabel));
+    }
+
+    public function testMoreLabelsThanOneStatementTakesStayWithTheReader(): void
+    {
+        $labelledAt = new \DateTimeImmutable(self::HAND_LABELLED_AT);
+        for ($index = 0; $index < 501; ++$index) {
+            $entry = new Entry($this->feed, 'bulk-' . $index, null, 'A tablet', $labelledAt, $labelledAt);
+            $this->entityManager->persist($entry);
+            $this->entityManager->persist(new EntryLabel($this->work, $entry, $labelledAt, false));
+            $this->entityManager->persist(new EntryLabelRule($this->first, $entry));
+        }
+        $this->entityManager->flush();
+
+        self::assertCount(501, $this->handOverToReader($this->first));
+
+        self::assertSame([], $this->findMatchRows($this->work));
+        self::assertSame(501, $this->entityManager->getRepository(EntryLabel::class)->count(['byHand' => true]));
+    }
+
     public function testDroppedFeedsTakeOnlyThatRulesRowsThere(): void
     {
         $droppedFeed = $this->persistFeed('https://example.com/dropped.xml');
@@ -273,6 +336,14 @@ final class RuleLabelRepositoryTest extends DbTestCase
     {
         return $this->entityManager->wrapInTransaction(
             fn (): array => $this->ruleLabels()->deleteForRule($rule->requireId(), $keptFeedIds),
+        );
+    }
+
+    /** @return list<int> */
+    private function handOverToReader(Rule $rule): array
+    {
+        return $this->entityManager->wrapInTransaction(
+            fn (): array => $this->ruleLabels()->handOverToReader($rule->requireId()),
         );
     }
 

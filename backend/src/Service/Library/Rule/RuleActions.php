@@ -42,17 +42,15 @@ final readonly class RuleActions
     /** @param list<int> $keptFeedIds with none, everything the rule did goes */
     public function withdraw(Rule $rule, array $keptFeedIds): WithdrawnResultsModel
     {
-        $ruleId = $rule->requireId();
-        $action = $rule->getAction();
-        $handler = $this->handlers->get($action->value);
+        $entryIds = $this->selectHandler($rule)->withdraw($rule->requireId(), $keptFeedIds);
 
-        return new WithdrawnResultsModel(
-            $ruleId,
-            $action,
-            $keptFeedIds,
-            $handler->withdraw($ruleId, $keptFeedIds),
-            $handler->hasResultPerRule(),
-        );
+        return $this->buildWithdrawnResults($rule, $keptFeedIds, $entryIds);
+    }
+
+    /** Gives up everything the rule did, and leaves to the reader what can stay without a rule. */
+    public function release(Rule $rule): WithdrawnResultsModel
+    {
+        return $this->buildWithdrawnResults($rule, [], $this->selectHandler($rule)->release($rule->requireId()));
     }
 
     /** @param list<int> $entryIds */
@@ -73,7 +71,7 @@ final readonly class RuleActions
 
     public function countForRule(Rule $rule): int
     {
-        $counts = $this->handlers->get($rule->getAction()->value)->countByRule($rule->getUser()->requireId());
+        $counts = $this->selectHandler($rule)->countByRule($rule->getUser()->requireId());
 
         return $counts[$rule->requireId()] ?? 0;
     }
@@ -87,5 +85,25 @@ final readonly class RuleActions
         }
 
         return $counts;
+    }
+
+    /**
+     * @param list<int> $keptFeedIds
+     * @param list<int> $entryIds
+     */
+    private function buildWithdrawnResults(Rule $rule, array $keptFeedIds, array $entryIds): WithdrawnResultsModel
+    {
+        return new WithdrawnResultsModel(
+            $rule->requireId(),
+            $rule->getAction(),
+            $keptFeedIds,
+            $entryIds,
+            $this->selectHandler($rule)->hasResultPerRule(),
+        );
+    }
+
+    private function selectHandler(Rule $rule): RuleActionHandlerInterface
+    {
+        return $this->handlers->get($rule->getAction()->value);
     }
 }

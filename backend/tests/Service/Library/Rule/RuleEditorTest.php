@@ -268,6 +268,21 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([[$entry->requireId(), $other->requireId()]], $this->findLabelRows($label));
     }
 
+    public function testRemovingARuleCanLeaveItsLabels(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($label, 'tablet');
+        $entry = $this->persistEntry($this->feed, 'A tablet');
+        $this->matcher->matchArrived([$entry]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->removeKeepingLabels($rule);
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
+        self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($label));
+        self::assertSame([], $this->findRuleIds());
+    }
+
     public function testAnEditedLabelRuleMatchesItsOldPostsAtOnce(): void
     {
         $label = $this->labelNamed($this->user, 'Work');
@@ -342,6 +357,22 @@ final class RuleEditorTest extends DbTestCase
         $this->matcher->matchArrived([$matchedByBoth, $matchedByTheRemoved]);
 
         $this->editor->remove($removed);
+
+        self::assertSame(
+            [$matchedByBoth->requireId() => 'tablet'],
+            $this->findReasons($matchedByBoth, $matchedByTheRemoved),
+        );
+    }
+
+    public function testAMuteRemovedKeepingLabelsHandsItsPostsToTheOtherMute(): void
+    {
+        $removed = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
+        $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
+        $matchedByBoth = $this->persistEntry($this->feed, '(g+) tablet');
+        $matchedByTheRemoved = $this->persistEntry($this->feed, '(g+) phone');
+        $this->matcher->matchArrived([$matchedByBoth, $matchedByTheRemoved]);
+
+        $this->editor->removeKeepingLabels($removed);
 
         self::assertSame(
             [$matchedByBoth->requireId() => 'tablet'],
