@@ -28,6 +28,11 @@ final readonly class LabelActionHandler implements RuleActionHandlerInterface
         return $this->ruleLabels->addForRules($this->leaveOutTakenOffCopies($matches));
     }
 
+    public function hasResultPerRule(): bool
+    {
+        return true;
+    }
+
     public function withdraw(int $ruleId, array $keptFeedIds): array
     {
         return $this->ruleLabels->deleteForRule($ruleId, $keptFeedIds);

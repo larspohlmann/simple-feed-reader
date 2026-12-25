@@ -19,12 +19,13 @@ final readonly class WithdrawnResultsModel
         public int $actionTargetId,
         public array $keptFeedIds,
         public array $entryIds,
+        public bool $hasResultPerRule,
     ) {
     }
 
     /**
-     * Whether the rule can have a new result on these entries: the rule itself unless it only dropped feeds, or one
-     * that does the same. Any other stored its own before.
+     * Whether the rule can have a new result on these entries: the rule itself unless it only dropped feeds, or, where
+     * one result serves every rule that does the same, one of those. Any other stored its own before.
      */
     public function allowsTakeoverBy(RuleModel $rule): bool
     {
@@ -32,6 +33,8 @@ final readonly class WithdrawnResultsModel
             return [] === $this->keptFeedIds;
         }
 
-        return $rule->action === $this->action && $rule->actionTargetId === $this->actionTargetId;
+        return !$this->hasResultPerRule
+            && $rule->action === $this->action
+            && $rule->actionTargetId === $this->actionTargetId;
     }
 }

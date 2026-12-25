@@ -25,6 +25,11 @@ final readonly class MuteActionHandler implements RuleActionHandlerInterface
         return $this->mutedEntries->insertMissing($matches, $this->clock->now());
     }
 
+    public function hasResultPerRule(): bool
+    {
+        return false;
+    }
+
     public function withdraw(int $ruleId, array $keptFeedIds): array
     {
         return [] === $keptFeedIds

@@ -24,7 +24,7 @@ final class WithdrawnResultsModelTest extends TestCase
         int $actionTargetId,
         bool $canTakeOver,
     ): void {
-        $withdrawn = new WithdrawnResultsModel(7, RuleAction::Label, 9, [], [21]);
+        $withdrawn = new WithdrawnResultsModel(7, RuleAction::Label, 9, [], [21], false);
 
         self::assertSame($canTakeOver, $withdrawn->allowsTakeoverBy(
             new RuleModel($ruleId, 1, $action, RuleConditionKind::Words, 'tablet', null, $actionTargetId),
@@ -33,17 +33,30 @@ final class WithdrawnResultsModelTest extends TestCase
 
     public function testAnotherMuteCanTakeOverFromAMute(): void
     {
-        $withdrawn = new WithdrawnResultsModel(7, RuleAction::Mute, 0, [], [21]);
+        $withdrawn = new WithdrawnResultsModel(7, RuleAction::Mute, 0, [], [21], false);
 
         self::assertTrue($withdrawn->allowsTakeoverBy(self::buildMuteRule(8)));
     }
 
     public function testARuleThatKeptFeedsHasNothingNewInTheOthers(): void
     {
-        $withdrawn = new WithdrawnResultsModel(7, RuleAction::Mute, 0, [3], [21]);
+        $withdrawn = new WithdrawnResultsModel(7, RuleAction::Mute, 0, [3], [21], false);
 
         self::assertFalse($withdrawn->allowsTakeoverBy(self::buildMuteRule(7)));
         self::assertTrue($withdrawn->allowsTakeoverBy(self::buildMuteRule(8)));
+    }
+
+    public function testNoOtherRuleTakesOverWhereEachHasItsOwnResult(): void
+    {
+        $withdrawn = new WithdrawnResultsModel(7, RuleAction::Label, 9, [], [21], true);
+
+        self::assertTrue($withdrawn->allowsTakeoverBy(self::buildLabelRule(7)));
+        self::assertFalse($withdrawn->allowsTakeoverBy(self::buildLabelRule(8)));
+    }
+
+    private static function buildLabelRule(int $ruleId): RuleModel
+    {
+        return new RuleModel($ruleId, 1, RuleAction::Label, RuleConditionKind::Words, 'tablet', null, 9);
     }
 
     private static function buildMuteRule(int $ruleId): RuleModel

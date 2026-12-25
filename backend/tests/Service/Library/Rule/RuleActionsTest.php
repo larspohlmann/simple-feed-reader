@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Rule;
 
+use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\User;
 use App\Enum\RuleAction;
@@ -39,6 +40,7 @@ final class RuleActionsTest extends KernelTestCase
             storedCount: 5,
             withdrawnIds: [99],
             countsByRule: [2 => 6],
+            resultPerRule: true,
         );
         $this->actions = new RuleActions(new ServiceLocator([
             RuleAction::Mute->value => fn (): RecordingRuleActionHandler => $this->muting,
@@ -106,12 +108,17 @@ final class RuleActionsTest extends KernelTestCase
     public function testWithdrawAsksOnlyTheRulesOwnHandler(): void
     {
         self::assertEquals(
-            new WithdrawnResultsModel(7, RuleAction::Mute, 0, [3], [21, 22]),
+            new WithdrawnResultsModel(7, RuleAction::Mute, 0, [3], [21, 22], false),
             $this->actions->withdraw(self::buildMuteRule(7), [3]),
         );
 
         self::assertSame([['withdraw', 7, [3]]], $this->muting->calls);
         self::assertSame([], $this->labelling->calls);
+    }
+
+    public function testTheWithdrawnResultsSayWhetherEachRuleHasItsOwn(): void
+    {
+        self::assertTrue($this->actions->withdraw(self::buildLabelRule(7), [])->hasResultPerRule);
     }
 
     public function testForgetEntriesReachesEveryHandler(): void
@@ -158,6 +165,23 @@ final class RuleActionsTest extends KernelTestCase
             new RuleModel($ruleId, 1, RuleAction::Label, RuleConditionKind::Words, 'tablet', null, 9),
             $entryId,
         );
+    }
+
+    private static function buildLabelRule(int $id): Rule
+    {
+        $createdAt = new \DateTimeImmutable('2026-11-29 12:00:00');
+        $user = self::withId(new User('labeller@example.com', $createdAt), 1);
+        $label = self::withId(new Label($user, 'Work'), 9);
+
+        return self::withId(new Rule(
+            $user,
+            RuleAction::Label,
+            RuleConditionKind::Words,
+            'tablet',
+            'tablet',
+            $createdAt,
+            $label,
+        ), $id);
     }
 
     private static function buildMuteRule(int $id): Rule

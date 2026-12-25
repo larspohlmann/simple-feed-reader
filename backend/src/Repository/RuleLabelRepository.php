@@ -124,11 +124,17 @@ final readonly class RuleLabelRepository
      */
     public function deleteForLabel(int $labelId, array $entryIds): void
     {
+        $ruleIds = $this->findRuleIds('rule.label = :label', ['label' => $labelId]);
+        if ($ruleIds === []) {
+            return;
+        }
+
         $this->lockMatches($entryIds);
-        $this->delete(EntryLabelRule::class, 'stored.rule IN (:ruleIds) AND stored.entry IN (:entryIds)', [
-            'ruleIds' => $this->findRuleIds('rule.label = :label', ['label' => $labelId]),
-            'entryIds' => $entryIds,
-        ]);
+        $this->delete(
+            EntryLabelRule::class,
+            'stored.rule IN (:ruleIds) AND stored.entry IN (:entryIds)',
+            ['ruleIds' => $ruleIds, 'entryIds' => $entryIds],
+        );
     }
 
     /**

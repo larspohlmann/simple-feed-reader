@@ -213,6 +213,19 @@ final class RuleLabelRepositoryTest extends DbTestCase
         self::assertSame([[$entry->requireId(), $setsLater->requireId()]], $this->findLabelRows($later));
     }
 
+    public function testALabelNoRuleSetsLocksAndDeletesNoMatch(): void
+    {
+        $own = $this->labelNamed($this->user, 'Own');
+        $this->attachLabel($own, $this->entry);
+        $this->recorder()->reset();
+
+        $this->entityManager->wrapInTransaction(function () use ($own): void {
+            $this->ruleLabels()->deleteForLabel($own->requireId(), [$this->entry->requireId()]);
+        });
+
+        self::assertSame([], $this->recorder()->queriesMatching('entry_label_rule'));
+    }
+
     public function testAMatchOnAPostTheLabelWasTakenOffStoresNothing(): void
     {
         $this->markTakenOff($this->work, $this->entry);

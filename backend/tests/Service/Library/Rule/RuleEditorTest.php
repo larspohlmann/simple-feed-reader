@@ -252,6 +252,33 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([], $recorder->queriesMatching('FROM entry '));
     }
 
+    public function testRemovingALabelRuleMatchesNoPostAgain(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $removed = $this->persistLabelingRule($label, 'tablet');
+        $other = $this->persistLabelingRule($label, '(g+)');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->remove($removed);
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
+        self::assertSame([[$entry->requireId(), $other->requireId()]], $this->findLabelRows($label));
+    }
+
+    public function testAnEditedLabelRuleMatchesItsOldPostsAtOnce(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($label, 'tablet');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+
+        $this->editor->change($rule, self::toLabel($label, '(g+)'), $this->onAllFeeds());
+
+        self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findLabelRows($label));
+    }
+
     /** @param \Closure(self): Rule $persistRemoved */
     #[DataProvider('rulesNoOtherRuleActsLike')]
     public function testRemovingARuleReadsNoEntryWhenNoOtherRuleDoesTheSame(\Closure $persistRemoved): void

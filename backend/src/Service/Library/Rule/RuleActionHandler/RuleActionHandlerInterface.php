@@ -21,6 +21,9 @@ interface RuleActionHandlerInterface
      */
     public function apply(array $matches): int;
 
+    /** Whether each matching rule stores a result of its own, so that none passes from one rule to another. */
+    public function hasResultPerRule(): bool;
+
     /**
      * @param list<int> $keptFeedIds with none, everything the rule did goes
      *
