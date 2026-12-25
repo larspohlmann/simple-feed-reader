@@ -10,6 +10,8 @@ final readonly class YouTubeVideoModel
 
     public const string SHORTS_FRAGMENT = '#shorts';
 
+    private const string PAGE = 'https://www.youtube.com/watch?v=';
+
     private const string POSTER = 'https://i.ytimg.com/vi/%s/hqdefault.jpg';
 
     private function __construct(public string $id, public bool $isShort)
@@ -29,6 +31,11 @@ final readonly class YouTubeVideoModel
     public function playerUrl(): string
     {
         return self::PLAYER . $this->id . ($this->isShort ? self::SHORTS_FRAGMENT : '');
+    }
+
+    public function pageUrl(): string
+    {
+        return self::PAGE . $this->id;
     }
 
     public function posterUrl(): string

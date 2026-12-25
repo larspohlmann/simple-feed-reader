@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\EpubExport;
 
+use App\Service\Content\Reader\Media\EmbedProviders;
+use App\Service\Content\Reader\Media\MediaMarkup;
+use App\Service\Content\Reader\Media\Model\EmbedTargetModel;
 use App\Service\Library\EpubExport\EpubBodyConverter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -12,6 +15,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final class EpubBodyConverterTest extends KernelTestCase
 {
     private const string PHOTO = 'https://i.example/a.jpg?w=1&h=2';
+    private const string WATCH = 'https://www.youtube.com/watch?v=M1j_uRqKMKI';
+    private const string POSTER = 'https://i.ytimg.com/vi/M1j_uRqKMKI/hqdefault.jpg';
 
     public function testAnEmptyBodyStaysEmpty(): void
     {
@@ -203,6 +208,74 @@ final class EpubBodyConverterTest extends KernelTestCase
         yield 'es' => ['es', 'Vídeo', 'Audio'];
     }
 
+    public function testAnEmbeddedVideoLinksItsPageBelowItsPoster(): void
+    {
+        self::assertSame(
+            '<p><a href="' . self::WATCH . '"><img src="images/1.jpg" alt="Watch on YouTube"/><br/>Video</a></p>'
+            . '<p>After</p>',
+            $this->convert(
+                $this->buildEmbed('https://youtu.be/M1j_uRqKMKI') . '<p>After</p>',
+                [self::POSTER => 'images/1.jpg'],
+            ),
+        );
+    }
+
+    public function testAnEmbeddedVideoKeepsItsLinkWithoutThePoster(): void
+    {
+        self::assertSame(
+            '<p><a href="' . self::WATCH . '">Video</a></p>',
+            $this->convert($this->buildEmbed('https://www.youtube.com/shorts/M1j_uRqKMKI')),
+        );
+    }
+
+    #[DataProvider('otherEmbeds')]
+    public function testAnyOtherEmbedKeepsItsAddressAndIsNamedByItsKind(string $url, string $expected): void
+    {
+        self::assertSame($expected, $this->convert($this->buildEmbed($url)));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function otherEmbeds(): iterable
+    {
+        yield 'video' => [
+            'https://vimeo.com/1226652197/abc123',
+            '<p><a href="https://player.vimeo.com/video/1226652197?h=abc123">Video</a></p>',
+        ];
+        yield 'audio' => [
+            'https://open.spotify.com/episode/27uRYdAHvcKADidfnR8BN4',
+            '<p><a href="https://open.spotify.com/embed/episode/27uRYdAHvcKADidfnR8BN4">Audio</a></p>',
+        ];
+    }
+
+    public function testAnotherProvidersPosterStaysAboveItsLink(): void
+    {
+        $url = 'https://player.vimeo.com/video/1226652197';
+
+        self::assertSame(
+            '<p><a href="' . $url . '"><img src="images/1.jpg" alt="Watch on Vimeo"/><br/>Video</a></p>',
+            $this->convert($this->buildEmbed($url, self::PHOTO), [self::PHOTO => 'images/1.jpg']),
+        );
+    }
+
+    public function testAnEmbedInsideAParagraphStaysInIt(): void
+    {
+        self::assertSame(
+            '<p>Before <a href="' . self::WATCH . '">Video</a> after</p>',
+            $this->convert('<p>Before ' . $this->buildEmbed(self::WATCH) . ' after</p>'),
+        );
+    }
+
+    public function testALinkWithItsOwnTextKeepsItAndOpensNoPlayer(): void
+    {
+        self::assertSame(
+            '<p><a href="' . self::WATCH . '&amp;t=90">the talk</a> and <a href="' . self::WATCH . '">its end</a></p>',
+            $this->convert(
+                '<p><a href="' . self::WATCH . '&amp;t=90">the talk</a>'
+                . ' and <a href="https://www.youtube.com/embed/M1j_uRqKMKI?rel=0">its end</a></p>',
+            ),
+        );
+    }
+
     public function testDeepNestingIsFlattenedToWhatAReaderCanOpen(): void
     {
         $xhtml = $this->convert(str_repeat('<div><b>', 15000) . 'deep<br>end');
@@ -220,8 +293,21 @@ final class EpubBodyConverterTest extends KernelTestCase
         return $xhtml;
     }
 
+    private function buildEmbed(string $url, ?string $posterUrl = null): string
+    {
+        $target = self::getContainer()->get(EmbedProviders::class)->resolve($url);
+        self::assertNotNull($target);
+
+        return new MediaMarkup()->embedLinkHtml(
+            new EmbedTargetModel($target->url, $posterUrl ?? $target->posterUrl, $target->label),
+        );
+    }
+
     private function converter(): EpubBodyConverter
     {
-        return new EpubBodyConverter(self::getContainer()->get(TranslatorInterface::class));
+        return new EpubBodyConverter(
+            self::getContainer()->get(TranslatorInterface::class),
+            self::getContainer()->get(EmbedProviders::class),
+        );
     }
 }

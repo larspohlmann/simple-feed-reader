@@ -25,6 +25,14 @@ final class YouTubeVideoModelTest extends TestCase
         self::assertSame('https://www.youtube-nocookie.com/embed/GhUuOxrCato#shorts', $short->playerUrl());
     }
 
+    public function testAShortHasAnOrdinaryPageToo(): void
+    {
+        self::assertSame(
+            'https://www.youtube.com/watch?v=GhUuOxrCato',
+            YouTubeVideoModel::short('GhUuOxrCato')->pageUrl(),
+        );
+    }
+
     public function testThePosterIsTheVideoThumbnail(): void
     {
         self::assertSame(

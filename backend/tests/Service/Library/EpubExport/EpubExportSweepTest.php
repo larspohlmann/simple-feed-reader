@@ -23,6 +23,7 @@ use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
 use App\Service\Content\Reader\EntryArticleReader;
 use App\Service\Content\Reader\ExtractionCoverageGate;
 use App\Service\Content\Reader\HeroImageSelector;
+use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\OriginalHeroResolver;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -884,7 +885,7 @@ final class EpubExportSweepTest extends DbTestCase
     private function buildStep(): EpubExportStep
     {
         $translator = self::getContainer()->get(TranslatorInterface::class);
-        $bodyConverter = new EpubBodyConverter($translator);
+        $bodyConverter = new EpubBodyConverter($translator, self::getContainer()->get(EmbedProviders::class));
         $bookClock = $this->createStub(ClockInterface::class);
         $bookClock->method('now')->willReturnCallback(function (): \DateTimeImmutable {
             $this->visit(self::BOOK);

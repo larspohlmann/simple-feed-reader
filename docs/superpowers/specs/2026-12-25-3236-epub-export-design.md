@@ -120,7 +120,8 @@ EPUB exports
 - **Pictures.** All images in the text, at most 1200 px wide, as JPEG in colour. One that can't be loaded is left out
   (agreed). When the feed's text is used, the article's picture and a post's own pictures are added, as the reader shows
   them (call).
-- **Video and audio** become links.
+- **Video and audio** become links. An embedded player becomes the word "Video" or "Audio" below its poster; a YouTube
+  one links the video's page, as its player address does not open on its own (call).
 - Nothing is marked as read or viewed.
 
 ## API

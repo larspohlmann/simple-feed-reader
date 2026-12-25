@@ -9,6 +9,7 @@ use App\Entity\EpubExport;
 use App\Entity\EpubExportArticle;
 use App\Entity\Feed;
 use App\Entity\User;
+use App\Service\Content\Reader\Media\EmbedProviders;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\EpubExport\EpubBodyConverter;
 use App\Service\Library\EpubExport\EpubExportFiles;
@@ -42,7 +43,10 @@ final class EpubBookFactoryTest extends KernelTestCase
         $this->files = new EpubExportFiles(new Filesystem(), $this->directory);
         $this->bookFactory = new EpubBookFactory(
             $this->files,
-            new EpubBodyConverter(self::getContainer()->get(TranslatorInterface::class)),
+            new EpubBodyConverter(
+                self::getContainer()->get(TranslatorInterface::class),
+                self::getContainer()->get(EmbedProviders::class),
+            ),
             new NaiveUtcClock(new MockClock('2026-12-26 12:00:00', 'Europe/Berlin')),
         );
         $this->export = $this->buildExport(7, 'en');
