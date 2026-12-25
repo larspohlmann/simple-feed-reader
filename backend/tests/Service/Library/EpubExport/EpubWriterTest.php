@@ -22,10 +22,10 @@ final class EpubWriterTest extends KernelTestCase
     private const string IDENTIFIER = 'urn:uuid:0b7e6f0a-52c4-4d0c-9d55-3f1d6a3c2b10';
     private const string PHOTO = 'images/0a4d55a8d778e5022fab701977c5d840bbc486d0.jpg';
     private const array CONTENTS = [
-        ['section-01.xhtml', 'Alpha'],
+        ['article-001.xhtml', 'Alpha'],
         ['article-001.xhtml', 'First'],
         ['article-002.xhtml', 'Second'],
-        ['section-02.xhtml', 'Beta'],
+        ['article-003.xhtml', 'Beta'],
         ['article-003.xhtml', 'Third'],
     ];
 
@@ -117,7 +117,6 @@ final class EpubWriterTest extends KernelTestCase
         self::assertSame('Tom & "Jerry" <b>', $this->text($entries['OEBPS/content.opf'], '//dc:title'));
         self::assertSame('Tom & "Jerry" <b>', $this->text($entries['OEBPS/article-001.xhtml'], '//h:h1'));
         self::assertSame('ab', $this->text($entries['OEBPS/article-002.xhtml'], '//h:h1'));
-        self::assertSame('ab', $this->text($entries['OEBPS/section-01.xhtml'], '//h:h1'));
         $meta = $this->text($entries['OEBPS/article-001.xhtml'], '//h:p[@class="meta"]');
         self::assertStringContainsString('ab', $meta);
         $link = $this->query($entries['OEBPS/article-001.xhtml'], '//h:p[@class="original"]/h:a')[0];
@@ -129,7 +128,7 @@ final class EpubWriterTest extends KernelTestCase
         $entries = $this->write($this->buildBook());
 
         $navigation = [];
-        foreach ($this->query($entries['OEBPS/nav.xhtml'], '//h:nav//h:a') as $link) {
+        foreach ($this->query($entries['OEBPS/nav.xhtml'], '//h:nav[@id="toc"]//h:a') as $link) {
             $navigation[] = [$link->getAttribute('href'), $link->textContent];
         }
         $contents = $entries['OEBPS/toc.ncx'];
@@ -146,7 +145,7 @@ final class EpubWriterTest extends KernelTestCase
 
         self::assertSame(self::CONTENTS, $navigation);
         self::assertSame(self::CONTENTS, $legacy);
-        self::assertSame(['1', '2', '3', '4', '5'], $playOrders);
+        self::assertSame(['1', '1', '2', '3', '3'], $playOrders, 'one number per page');
         self::assertCount(2, $this->query($entries['OEBPS/nav.xhtml'], '//h:nav/h:ol/h:li/h:ol'));
         self::assertCount(2, $this->query($entries['OEBPS/toc.ncx'], '//n:navMap/n:navPoint'));
         self::assertSame(
@@ -166,11 +165,26 @@ final class EpubWriterTest extends KernelTestCase
             $spine[] = $item->getAttribute('href');
         }
 
-        self::assertSame(['nav.xhtml', ...array_column(self::CONTENTS, 0)], $spine);
+        self::assertSame(['nav.xhtml', 'article-001.xhtml', 'article-002.xhtml', 'article-003.xhtml'], $spine);
         self::assertSame('ncx', $this->query($package, '//o:spine')[0]->getAttribute('toc'));
         self::assertSame(self::IDENTIFIER, $this->text($package, '//dc:identifier'));
         self::assertSame('Simple Feed Reader', $this->text($package, '//dc:creator'));
         self::assertSame('2026-12-25T09:30:05Z', $this->text($package, '//o:meta[@property="dcterms:modified"]'));
+    }
+
+    public function testAppleBooksOpensTheBookAtTheContents(): void
+    {
+        $navigation = $this->write($this->buildBook())['OEBPS/nav.xhtml'];
+
+        $landmarks = $this->query($navigation, '//h:nav[@epub:type="landmarks"]')[0];
+        self::assertTrue($landmarks->hasAttribute('hidden'));
+        $start = $this->query($navigation, '//h:nav[@epub:type="landmarks"]//h:a')[0];
+        self::assertSame('ibooks:reader-start-page', $start->getAttribute('epub:type'));
+        self::assertSame('nav.xhtml', $start->getAttribute('href'));
+        self::assertStringContainsString(
+            'epub:prefix="ibooks: http://vocabulary.itunes.apple.com/rdf/ibooks/vocabulary-extensions-1.0"',
+            $navigation,
+        );
     }
 
     public function testTheLanguageAndTheHeadingsFollowTheAccount(): void
@@ -178,7 +192,7 @@ final class EpubWriterTest extends KernelTestCase
         $entries = $this->write($this->buildBook(locale: 'de'));
 
         self::assertSame('de', $this->text($entries['OEBPS/content.opf'], '//dc:language'));
-        foreach (['nav.xhtml', 'section-01.xhtml', 'article-001.xhtml'] as $page) {
+        foreach (['nav.xhtml', 'article-001.xhtml'] as $page) {
             self::assertStringContainsString('xml:lang="de" lang="de"', $entries['OEBPS/' . $page], $page);
         }
         self::assertSame('Inhalt', $this->text($entries['OEBPS/nav.xhtml'], '//h:h1'));
@@ -309,7 +323,8 @@ final class EpubWriterTest extends KernelTestCase
             sections: [new EpubSectionModel(" \x01 ", [$this->buildArticle('First')])],
         ));
 
-        $this->assertNamed($entries, 'section-01.xhtml', $name);
+        self::assertSame($name, $this->text($entries['OEBPS/nav.xhtml'], '//h:nav[@id="toc"]/h:ol/h:li/h:a'));
+        self::assertSame($name, $this->text($entries['OEBPS/toc.ncx'], '//n:navMap/n:navPoint/n:navLabel/n:text'));
         self::assertStringStartsWith(
             $name . ' · ',
             $this->text($entries['OEBPS/article-001.xhtml'], '//h:p[@class="meta"]'),
@@ -353,8 +368,8 @@ final class EpubWriterTest extends KernelTestCase
     /** @param array<string, string> $entries */
     private function assertNamed(array $entries, string $file, string $name): void
     {
-        $link = '//h:nav//h:a[@href="' . $file . '"]';
-        $label = '//n:navPoint[n:content/@src="' . $file . '"]/n:navLabel/n:text';
+        $link = '//h:nav/h:ol/h:li/h:ol//h:a[@href="' . $file . '"]';
+        $label = '//n:navPoint/n:navPoint[n:content/@src="' . $file . '"]/n:navLabel/n:text';
 
         self::assertSame($name, $this->text($entries['OEBPS/nav.xhtml'], $link));
         self::assertSame($name, $this->text($entries['OEBPS/toc.ncx'], $label));

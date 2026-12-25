@@ -2,13 +2,15 @@
 
 {% block heading %}{{ 'contents'|trans({}, 'epub', locale) }}{% endblock %}
 
+{% block prefix %} epub:prefix="ibooks: http://vocabulary.itunes.apple.com/rdf/ibooks/vocabulary-extensions-1.0"{% endblock %}
+
 {% block content %}
 <nav epub:type="toc" id="toc">
     <h1>{{ 'contents'|trans({}, 'epub', locale) }}</h1>
     <ol>
 {% for section in sections %}
         <li>
-            <a href="{{ section.file }}">{{ section.title }}</a>
+            <a href="{{ (section.articles|first).file }}">{{ section.title }}</a>
             <ol>
 {% for article in section.articles %}
                 <li><a href="{{ article.file }}">{{ article.title }}</a></li>
@@ -16,6 +18,12 @@
             </ol>
         </li>
 {% endfor %}
+    </ol>
+</nav>
+{# Without a start page Apple Books skips the contents. #}
+<nav epub:type="landmarks" hidden="hidden">
+    <ol>
+        <li><a epub:type="ibooks:reader-start-page" href="nav.xhtml">{{ 'contents'|trans({}, 'epub', locale) }}</a></li>
     </ol>
 </nav>
 {% endblock %}

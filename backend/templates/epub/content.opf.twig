@@ -12,7 +12,6 @@
         <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
         <item id="style" href="style.css" media-type="text/css"/>
 {% for section in sections %}
-        <item id="{{ section.id }}" href="{{ section.file }}" media-type="application/xhtml+xml"/>
 {% for article in section.articles %}
         <item id="{{ article.id }}" href="{{ article.file }}" media-type="application/xhtml+xml"/>
 {% endfor %}
@@ -24,7 +23,6 @@
     <spine toc="ncx">
         <itemref idref="nav"/>
 {% for section in sections %}
-        <itemref idref="{{ section.id }}"/>
 {% for article in section.articles %}
         <itemref idref="{{ article.id }}"/>
 {% endfor %}
