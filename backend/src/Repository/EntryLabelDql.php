@@ -8,8 +8,8 @@ use App\Entity\EntryLabel;
 
 /**
  * What the lists ask of the reader's own labels; the caller binds :user, and :labelScopeId for one label.
- * A query takes one label subquery MySQL can join in, buildCandidateCondition(); the rest are counts, not EXISTS: with
- * two, some MySQL plans list a post once per label.
+ * With two label subqueries MySQL can join in, some of its plans list a post once per label. So a query takes one,
+ * buildCandidateCondition(); an EXISTS or NOT EXISTS from here belongs behind an OR, behind a NOT or in a CASE.
  */
 final class EntryLabelDql
 {

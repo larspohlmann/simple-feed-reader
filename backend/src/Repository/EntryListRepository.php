@@ -293,8 +293,8 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The unread entries of a list, no newer than $until. Copies are not folded: marking only the shown one read would
-     * bring its unread twin at the same address into the list.
+     * The unread entries of a list, dated and fetched no later than $until: a feed can date a late post back. Copies
+     * are not folded: marking only the shown one read would bring its unread twin at the same address into the list.
      *
      * @return list<int>
      */
@@ -308,6 +308,7 @@ final class EntryListRepository extends ServiceEntityRepository
         $qb = $this->projection->unreadEntriesQueryBuilder($query->userId)
             ->select('e.id')
             ->andWhere('e.dates.effectiveDate <= :until')
+            ->andWhere('e.dates.createdAt <= :until')
             ->setParameter('until', $until);
         $restrictToCandidates($qb);
         $listScope->buildFor($query)($qb, EntryAliases::primary());

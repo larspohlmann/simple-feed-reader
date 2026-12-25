@@ -90,19 +90,19 @@ final class LabeledEntriesControllerTest extends ApiTestCase
             $this->attachLabel($this->later, $post, $labeledAt->modify('-1 day'));
             $posts[] = $post->requireId();
         }
-        $this->patchState(array_shift($posts), ['isHidden' => true]);
+        $this->patchState($posts[0], ['isHidden' => true]);
         $list = 'view=labeled&unread=1&limit=2' . ($isOneLabel ? '&label=' . $this->work->requireId() : '');
         $firstPage = $this->fetch($list);
         self::assertIsString($firstPage['nextCursor']);
-        $this->patchState($posts[1], ['isHidden' => true]);
+        $this->patchState($posts[2], ['isHidden' => true]);
 
         $secondPage = $this->fetch($list . '&cursor=' . rawurlencode($firstPage['nextCursor']));
         self::assertIsString($secondPage['nextCursor']);
         $lastPage = $this->fetch($list . '&cursor=' . rawurlencode($secondPage['nextCursor']));
 
-        self::assertSame([$posts[0], $posts[1]], self::collectListedIds($firstPage));
-        self::assertSame([$posts[2], $posts[3]], self::collectListedIds($secondPage));
-        self::assertSame([$posts[4]], self::collectListedIds($lastPage));
+        self::assertSame([$posts[1], $posts[2]], self::collectListedIds($firstPage));
+        self::assertSame([$posts[3], $posts[4]], self::collectListedIds($secondPage));
+        self::assertSame([$posts[5]], self::collectListedIds($lastPage));
     }
 
     #[DataProvider('provideListsWithoutTheUnreadFilter')]
@@ -231,16 +231,63 @@ final class LabeledEntriesControllerTest extends ApiTestCase
         self::assertSame(self::collectIds($labelled, $withoutLabel), $this->findReadIds($this->user));
     }
 
-    public function testAPostNewerThanUntilStaysUnread(): void
+    public function testAPostDatedAfterUntilStaysUnread(): void
     {
         $listed = $this->persistEntry($this->feed, 'listed');
-        $arrived = $this->persistInNewFeed($this->user, 'https://labeled-entries.example/arrived.xml', null);
-        $this->attachLabels($this->work, $listed, $arrived);
+        $datedAhead = $this->persistInNewFeed($this->user, 'https://labeled-entries.example/ahead.xml', null);
+        $this->recordFetchedAt($datedAhead, '2026-11-28 10:00:00');
+        $this->attachLabels($this->work, $listed, $datedAhead);
 
         $this->markRead('/api/entries/labeled/mark-read', $listed->getEffectiveDate()->format(\DATE_ATOM));
 
-        self::assertSame([$arrived->requireId()], $this->listIds('view=labeled&unread=1'));
+        self::assertSame([$datedAhead->requireId()], $this->listIds('view=labeled&unread=1'));
         self::assertSame([$listed->requireId()], $this->findReadIds($this->user));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testALatePostStaysUnreadThoughItsFeedDatesItBack(bool $isOneLabel): void
+    {
+        $listed = $this->persistEntry($this->feed, 'listed');
+        $late = $this->persistEntry($this->feed, 'late');
+        $this->attachLabels($this->work, $listed, $late);
+        $this->recordFetchedAt($late, '2026-12-24 12:05:00');
+
+        $this->markRead($isOneLabel ? $this->buildMarkUri($this->work) : '/api/entries/labeled/mark-read');
+
+        self::assertSame([$late->requireId()], $this->listIds('view=labeled&unread=1'));
+        self::assertSame([$listed->requireId()], $this->findReadIds($this->user));
+    }
+
+    public function testALateCopyIsReadWithTheListedOneOfItsItem(): void
+    {
+        [$listed, $late] = $this->persistItemCopies($this->user);
+        $this->attachLabels($this->work, $listed, $late);
+        $this->recordFetchedAt($late, '2026-12-24 12:05:00');
+
+        $this->markRead($this->buildMarkUri($this->work));
+
+        self::assertSame(self::collectIds($listed, $late), $this->findReadIds($this->user));
+    }
+
+    /** @param \Closure(self): array{Entry, Entry} $persistCopies */
+    #[DataProvider('provideCopiesWithoutASharedItem')]
+    public function testALateCopyWithoutTheListedOnesItemStaysUnread(\Closure $persistCopies): void
+    {
+        [$listed, $late] = $persistCopies($this);
+        $this->attachLabels($this->work, $listed, $late);
+        $this->recordFetchedAt($late, '2026-12-24 12:05:00');
+
+        $this->markRead($this->buildMarkUri($this->work));
+
+        self::assertSame([$listed->requireId()], $this->findReadIds($this->user));
+    }
+
+    /** @return iterable<string, array{\Closure(self): array{Entry, Entry}}> */
+    public static function provideCopiesWithoutASharedItem(): iterable
+    {
+        yield 'one address' => [static fn (self $test): array => $test->persistAddressCopies($test->user)];
+        yield from self::provideCrossPosts();
     }
 
     public function testMarkingLeavesThePostsNoFolderListsAlone(): void
@@ -301,6 +348,13 @@ final class LabeledEntriesControllerTest extends ApiTestCase
         foreach ($entries as $entry) {
             $this->attachLabel($label, $entry);
         }
+    }
+
+    private function recordFetchedAt(Entry $entry, string $fetchedAt): void
+    {
+        $this->entityManager->createQuery(
+            'UPDATE ' . Entry::class . ' entry SET entry.dates.createdAt = :fetchedAt WHERE entry = :entry',
+        )->execute(['fetchedAt' => new \DateTimeImmutable($fetchedAt), 'entry' => $entry]);
     }
 
     private function persistState(Entry $entry, bool $isHidden): void
