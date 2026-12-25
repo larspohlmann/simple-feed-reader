@@ -9,7 +9,8 @@ use App\Service\Library\EpubExport\EpubExportSweep;
 use App\Service\Library\EpubExport\Model\EpubExportSweepReportModel;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
-#[AsTaggedItem(index: 'epubExports', priority: 55)]
+// Stays last: a waiting book takes the rest of the tick, so every sweep after it would starve.
+#[AsTaggedItem(index: 'epubExports', priority: 0)]
 final readonly class EpubExportsTickSweep implements MaintenanceSweepInterface
 {
     public function __construct(private EpubExportSweep $epubExportSweep)

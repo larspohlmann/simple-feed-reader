@@ -47,7 +47,6 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
             'linkCards' => LinkCardsTickSweep::class,
             'linkResolutions' => LinkResolutionsTickSweep::class,
             'transcripts' => TranscriptsTickSweep::class,
-            'epubExports' => EpubExportsTickSweep::class,
             'profileImages' => ProfileImagesTickSweep::class,
             'hiddenProfiles' => HiddenProfilesTickSweep::class,
             'savedSearchMemberships' => SavedSearchMembershipsTickSweep::class,
@@ -61,7 +60,13 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
             'plannerStatistics' => PlannerStatisticsTickSweep::class,
             'socialCaches' => SocialCachesTickSweep::class,
             'listPages' => ListPagesTickSweep::class,
+            'epubExports' => EpubExportsTickSweep::class,
         ], $this->wiredSweeps());
+    }
+
+    public function testNoSweepRunsAfterTheBooksWhichTakeTheRestOfTheTick(): void
+    {
+        self::assertSame('epubExports', array_key_last($this->wiredSweeps()));
     }
 
     /** Reads priority() without the compiled container, which a changed priority does not rebuild under Infection. */

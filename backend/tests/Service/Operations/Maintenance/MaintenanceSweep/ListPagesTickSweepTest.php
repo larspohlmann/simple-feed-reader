@@ -33,7 +33,7 @@ final class ListPagesTickSweepTest extends DbTestCase
         $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
     }
 
-    public function testTheSweepRunsLast(): void
+    public function testOnlyTheBooksRunAfterTheSweep(): void
     {
         $tick = self::getContainer()->get(MaintenanceTick::class);
         self::assertInstanceOf(MaintenanceTick::class, $tick);
@@ -42,7 +42,7 @@ final class ListPagesTickSweepTest extends DbTestCase
 
         $names = array_keys(iterator_to_array($sweeps));
 
-        self::assertSame('listPages', end($names));
+        self::assertSame(['listPages', 'epubExports'], \array_slice($names, -2));
     }
 
     public function testTheSweepRebuildsWithinTheTickDeadline(): void

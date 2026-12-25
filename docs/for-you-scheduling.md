@@ -120,16 +120,18 @@ of the two separate ones:
 
 It refreshes all due feeds, then runs every maintenance sweep in its fixed order
 (recommendations first: it starts due recommendation and profile runs and advances
-each active run one step; Trending last) and returns one report per step. A sweep
+each active run one step; EPUB exports last, since a waiting book takes what is left of the
+tick) and returns one report per step. A sweep
 whose feature nobody uses does not run; its report keeps its counts at zero:
 
     { "refresh": { "status": "completed", ... },
       "recommendations": { "startedRuns": n, "advancedRuns": m, "activeRuns": k,
         "startedProfileRuns": p, "advancedProfileRuns": q, "activeProfileRuns": r },
       "digests": { ... }, "imageVerification": { ... }, "linkCards": { ... },
-      "transcripts": { ... }, "epubExports": { "steps": n, "finished": m }, "profileImages": { ... }, "hiddenProfiles": { ... },
+      "transcripts": { ... }, "profileImages": { ... }, "hiddenProfiles": { ... },
       "savedSearchMemberships": { ... }, "privateFeedSync": { ... }, "notificationPoll": { ... },
       "trending": { "windowsRebuilt": w, "storiesBuilt": s, "daysTicked": t },
+      "epubExports": { "steps": n, "finished": m },
       "logShipping": { "shipped": a, "failed": b } }
 
 In `trending`, `windowsRebuilt` counts full window builds and `daysTicked` the

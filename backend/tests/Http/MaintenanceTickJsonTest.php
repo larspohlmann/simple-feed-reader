@@ -46,7 +46,6 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'linkCards' => new LinkCardSweepReportModel(16, 17),
                 'linkResolutions' => new LinkResolutionReportModel(31, 32, 33, 34, 35, 1.5),
                 'transcripts' => new TranscriptSweepReportModel(26, 27),
-                'epubExports' => new EpubExportSweepReportModel(28, 29),
                 'profileImages' => new ProfileImageSweepReportModel(18, 19),
                 'hiddenProfiles' => new HiddenProfileSwitchReportModel(24, 25),
                 'savedSearchMemberships' => new SavedSearchMembershipSweepReportModel(11, 12, 13, true, false),
@@ -92,6 +91,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'yourStreamWords' => new YourStreamWordSweepReportModel(4, 2, 1, 1),
                 'plannerStatistics' => PlannerStatisticsRefresh::Failed,
                 'listPages' => new ListPagesSweepReportModel(60, 61, 62),
+                'epubExports' => new EpubExportSweepReportModel(28, 29),
             ]),
             new LokiSpoolReportModel(14, 15),
         );
@@ -128,7 +128,6 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                     'deferred' => 35,
                 ],
                 'transcripts' => ['claimed' => 26, 'filled' => 27],
-                'epubExports' => ['steps' => 28, 'finished' => 29],
                 'profileImages' => ['checked' => 18, 'changed' => 19],
                 'hiddenProfiles' => ['started' => 24, 'finished' => 25],
                 'savedSearchMemberships' => [
@@ -150,6 +149,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'yourStreamWords' => ['due' => 4, 'checked' => 2, 'built' => 1, 'failed' => 1],
                 'plannerStatistics' => ['refreshed' => false, 'failed' => true],
                 'listPages' => ['rebuiltUsers' => 60, 'deferredUsers' => 61, 'prunedChanges' => 62],
+                'epubExports' => ['steps' => 28, 'finished' => 29],
                 'logShipping' => ['shipped' => 14, 'failed' => 15],
             ],
             $this->json()->report($report),

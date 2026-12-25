@@ -23,6 +23,7 @@ final class QueueNameTest extends TestCase
                 QueueName::ProfileRuns,
                 QueueName::ShareEnrichmentAppView,
                 QueueName::ShareEnrichmentSelfThread,
+                QueueName::EpubExports,
             ],
             $noWait,
         );
