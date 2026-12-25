@@ -1,0 +1,206 @@
+src/Controller/Api/EntryController.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Doctrine/EntryPlanHint.php
+	tests/Controller/Api/EntryCompletionControllerTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerConcurrentFetchTest.php
+	tests/Service/Library/ListCache/ListCacheUpkeepTest.php
+	tests/Service/Operations/Maintenance/MaintenanceTickTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+src/Dto/Entry/EntryPageParameters.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Dto/Entry/MutedListParameters.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Entity/Discussion.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Entity/EntryDiscussion.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Entity/EntryImage.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Entity/EntryQuotedPost.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Entity/ImageRendition.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Entity/StoredList.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Enum/FeedGroup.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Enum/InclusionSurface.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Enum/ListOrder.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Enum/NetworkFeedKind.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Enum/RequestValueParsing.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Enum/SocialNetwork.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Enum/Support/BackedValues.php
+	tests/Controller/Api/EntryCompletionControllerTest.php
+	tests/Controller/Api/EntryLemmyTimelineTest.php
+	tests/Controller/Api/TrendingControllerTest.php
+	tests/Repository/TrendingEntryRepositoryTest.php
+	tests/Service/Content/LinkCard/LinkCardBoundsTest.php
+	tests/Service/Ingestion/Refresh/RefreshPassRecorderTest.php
+	tests/Service/Social/Mastodon/MastodonSelfThreadFoldTest.php
+src/Http/ListSourceHeaders.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Http/RecommendationFeedJson.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Pagination/EntryCursor.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/DateOrderedQueries.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EffectiveReadState.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListOrdering.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListPage.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListRow.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListRowDiscussion.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListRowEnrichment.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListRowGroupings.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListRowHydrator.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListRowMarks.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListRowSubscription.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryListSort.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryReadMarkRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryShareRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryStateRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/EntryTranscriptRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/InclusionScopeDql.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/LabelScope.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/NetworkExclusionDql.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/NetworkScope.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/ProtectedEntryDql.php
+	tests/Controller/Api/EntryControllerThreadTest.php
+	tests/Controller/Api/EntryListCacheTest.php
+	tests/Controller/Api/SocialAccountControllerTest.php
+	tests/Controller/Api/SocialImportControllerTest.php
+	tests/Controller/Api/SubscriptionBulkTest.php
+	tests/Controller/Api/SubscriptionControllerTest.php
+	tests/Repository/SavedPostRepositoryTest.php
+	tests/Service/Library/SavedPosts/SavedPostRescueTest.php
+	tests/Service/Library/Subscription/UnsubscribeAllTest.php
+	tests/Service/Social/Bluesky/HiddenProfileSwitchSweepTest.php
+	tests/Service/Social/Social/PrivateFeedSyncTest.php
+	tests/Service/Social/Social/PrivateFeedsTest.php
+	tests/Service/Social/Social/SocialAccountEditorTest.php
+	tests/Service/Social/Social/SocialImporterTest.php
+src/Repository/QuotedLinkJoin.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/RecommendationItemRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/RecommendationSettingsRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/RetentionRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/SharingSettingsRepository.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/SubscriptionDisplayTitle.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/TagExclusionDql.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Repository/TagLineageDql.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Content/Comments/Support/SubstackPostAddress.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Curation/Recommendation/Feed/ForYouFeed.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Curation/Recommendation/Feed/RecommendationFeedPager.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Curation/Recommendation/Settings/RecommendationSettingsResolver.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Foundation/Text/Support/EntryExcerpt.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Foundation/Text/Support/EntryPlainText.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Foundation/Url/Support/YouTubeUrl.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Controller/Api/EntryCompletionControllerTest.php
+	tests/Controller/Api/TrendingControllerTest.php
+	tests/Repository/TrendingEntryRepositoryTest.php
+	tests/Service/Content/LinkCard/LinkCardBoundsTest.php
+	tests/Service/Social/Mastodon/MastodonSelfThreadFoldTest.php
+src/Service/Ingestion/Language/LanguageGuess.php
+	tests/Service/Social/Mastodon/MastodonSelfThreadFoldTest.php
+src/Service/Ingestion/Language/PreviewLanguage.php
+	tests/Service/Social/Mastodon/MastodonSelfThreadFoldTest.php
+src/Service/Library/EntryList/Model/ConnectedAccountStatesModel.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/EntryList/Pass/LemmyPageFacts.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/ListCache/EntryListPages/CachedEntryListPages.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/ListCache/Model/ListPageModel.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/ListCache/Model/ListViewModel.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/ListCache/MuteExemptionWrites.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Reading/CopyReadStatePropagator.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Reading/EntryShares.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Reading/EntryStateResolver.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Reading/EntryStateUpdater.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/SavedPosts/SavedPostDiscard.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Search/EntryIndexer.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Search/Index/MeilisearchRequests.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Search/Index/SearchIndexWriter/MeilisearchIndexWriter.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Library/Search/SearchEngineCapability.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/E2eSeedAdminCommandTest.php
+	tests/Repository/DatabaseSavedSearchMatcherTest.php
+	tests/Repository/DuplicateCollapseTest.php
+	tests/Repository/FeedDirectoryScopeRepositoryTest.php
+	tests/Repository/SavedSearchForYouPoolTest.php
+	tests/Repository/YourStreamSourceRepositoryTest.php
+	tests/Service/Content/LinkCard/LinkArticleReader/LinkArticleReaderTest.php
+	tests/Service/Curation/Recommendation/Run/RecommendationRunAdvancerTest.php
+	tests/Service/Curation/Recommendation/Run/TickLockTtlTest.php
+	tests/Service/Curation/Recommendation/Settings/RecommendationSettingsResolverTest.php
+	tests/Service/Curation/YourStream/YourStreamBackgroundTest.php
+	tests/Service/Identity/Auth/PasswordResetterTest.php
+	tests/Service/Ingestion/Ingest/CanonicalItemWriterTest.php
+	tests/Service/Library/Label/LabelOrderingTest.php
+	tests/Service/Library/Opml/OpmlExporterTest.php
+	tests/Service/Operations/Backup/CanonicalItemRestoreTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/SavedSearchMembershipsTickSweepTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Settings/MailSettingsTest.php
+	tests/Service/Social/BlueskyPost/EntryEmbedWriter/EntryEmbedWriterTest.php
+	tests/Service/Social/Social/ActingAccountChooserTest.php
+	tests/Service/Social/Social/ActingAccountGuardTest.php
+	tests/Service/Social/Social/FeatureUse/ProfileImagesInUseTest.php
+	tests/Service/Social/Social/SocialAccountForUserTest.php
+	tests/Service/Sourcing/Preview/FeedPreviewServiceTest.php
+src/Service/Operations/Settings/DebugInformation.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+src/Service/Social/Social/Support/SocialFeedUrl.php
+	tests/Controller/Api/RuleControllerLabelTest.php

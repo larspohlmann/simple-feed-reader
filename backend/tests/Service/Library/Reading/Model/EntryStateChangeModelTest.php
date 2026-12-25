@@ -15,7 +15,7 @@ final class EntryStateChangeModelTest extends TestCase
     {
         yield 'unfavouriting' => [new EntryStateChangeModel(isFavorite: false), true];
         yield 'unkeeping' => [new EntryStateChangeModel(isKept: false), true];
-        yield 'unsharing' => [new EntryStateChangeModel(isShared: false), true];
+        yield 'unsharing' => [new EntryStateChangeModel(isShared: false), false];
         yield 'favouriting' => [new EntryStateChangeModel(isFavorite: true), false];
         yield 'keeping' => [new EntryStateChangeModel(isKept: true), false];
         yield 'sharing' => [new EntryStateChangeModel(isShared: true), false];
@@ -24,7 +24,7 @@ final class EntryStateChangeModelTest extends TestCase
     }
 
     #[DataProvider('changes')]
-    public function testRemovesProtectionOnlyWhenItClearsAFavouriteKeptOrShare(
+    public function testRemovesProtectionOnlyWhenItClearsAFavouriteOrKept(
         EntryStateChangeModel $change,
         bool $isRemovingProtection,
     ): void {

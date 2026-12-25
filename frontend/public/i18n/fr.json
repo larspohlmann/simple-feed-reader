@@ -388,8 +388,9 @@
         "removeTitle": "Retirer la règle",
         "removeQuestion": {
           "mute": "Retirer « {{term}} » ? Les publications que seule cette règle masque réapparaissent.",
-          "label": "Retirer « {{term}} » ? Les publications qui n'ont leur libellé que par cette règle le perdent."
+          "label": "Retirer « {{term}} » ?"
         },
+        "takeLabelsOff": "Retirer aussi le libellé des publications qui ne l'ont que par cette règle",
         "add": "Ajouter la règle",
         "placeholder": {
           "words": "par ex. crypto",
@@ -747,7 +748,7 @@
       "reconnect": "Reconnecter",
       "disconnect": "Déconnecter",
       "disconnectTitle": "Déconnecter {{handle}} ?",
-      "disconnectMessage": "L'identifiant enregistré est supprimé et le fil, les listes et les flux du compte sont retirés. Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même passent dans Enregistrés depuis {{network}}. Les flux que vous avez importés restent.",
+      "disconnectMessage": "L'identifiant enregistré est supprimé et le fil, les listes et les flux du compte sont retirés. Les favoris et les publications mises de côté passent dans Enregistrés depuis {{network}}. Les flux que vous avez importés restent.",
       "empty": "Aucun compte connecté.",
       "openAppPasswords": "Ouvrir les mots de passe d'application",
       "openOnInstance": "Ouvrir sur {{host}}",
@@ -1141,7 +1142,7 @@
     },
     "retention": {
       "title": "Conservation",
-      "caption": "Durée pendant laquelle les articles sont conservés avant que l'actualisation ne les supprime. Les 20 articles les plus récents d'un flux, les favoris, les articles mis de côté ou partagés et ceux auxquels vous avez ajouté un libellé vous-même ne sont jamais supprimés.",
+      "caption": "Durée pendant laquelle les articles sont conservés avant que l'actualisation ne les supprime. Les 20 articles les plus récents d'un flux, les favoris et les articles mis de côté ne sont jamais supprimés.",
       "entryDays": "Articles des flux",
       "entryDaysDesc": "Nombre de jours de conservation d'un article de flux RSS ou Atom après sa récupération. 90 par défaut.",
       "socialDays": "Publications des réseaux sociaux",
@@ -1608,7 +1609,7 @@
       "title": "Modifier le flux",
       "customTitle": "Titre personnalisé",
       "resetTitle": "Utiliser le titre du flux",
-      "queryNote": "Enregistrer une nouvelle requête supprime les publications stockées qui n'y correspondent plus ; les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même restent.",
+      "queryNote": "Enregistrer une nouvelle requête supprime les publications stockées qui n'y correspondent plus ; les favoris et les publications mises de côté restent.",
       "feedUrl": "URL du flux",
       "siteUrl": "Site web",
       "tags": "Étiquettes",
@@ -1649,8 +1650,8 @@
   "manage": {
     "unsubscribeTitle": "Se désabonner",
     "unsubscribeMessage": "Retirer « {{title}} » et ses articles de vos flux ?",
-    "savedPostsMove": "Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même sont déplacés vers {{saved}}.",
-    "savedPostsMoveNew": "Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même sont déplacés vers {{saved}}, qui sera créé.",
+    "savedPostsMove": "Les favoris et les publications mises de côté sont déplacés vers {{saved}}.",
+    "savedPostsMoveNew": "Les favoris et les publications mises de côté sont déplacés vers {{saved}}, qui sera créé.",
     "unsubscribeSavedMessage": "Retirer « {{title}} » ? Ses publications enregistrées seront définitivement supprimées.",
     "unsubscribeConfirm": "Se désabonner",
     "deleteTagTitle": "Supprimer l'étiquette",
@@ -1667,7 +1668,7 @@
       "unsubscribeTitleOther": "Se désabonner de {{count}} flux ?",
       "unsubscribeMessage": "{{named}}. Leurs articles seront aussi supprimés. Cette action est irréversible.",
       "unsubscribeMessageMore": "{{named}} et {{rest}} autres. Leurs articles seront aussi supprimés. Cette action est irréversible.",
-      "savedPostsMoveMany": "Les favoris, les publications mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même sont déplacés vers leurs flux Enregistrés.",
+      "savedPostsMoveMany": "Les favoris et les publications mises de côté sont déplacés vers leurs flux Enregistrés.",
       "savedPostsDeleted": "Les publications enregistrées dans {{named}} seront définitivement supprimées.",
       "unsubscribedOne": "Désabonnement effectué : {{count}} flux",
       "unsubscribedOther": "Désabonnement effectué : {{count}} flux"
@@ -2123,7 +2124,7 @@
       "lemmy": "Enregistrés depuis Lemmy",
       "feeds": "Articles enregistrés"
     },
-    "savedArticlesIntro": "Pages web que vous avez ouvertes ici et mises en favori ou de côté, ainsi que, pour les flux dont vous vous êtes désabonné, vos publications favorites, mises de côté ou partagées et celles auxquelles vous avez ajouté un libellé vous-même.",
+    "savedArticlesIntro": "Pages web que vous avez ouvertes ici et mises en favori ou de côté, ainsi que vos publications favorites ou mises de côté des flux dont vous vous êtes désabonné.",
     "toggleSocialFeeds": "Afficher/masquer les flux {{network}}",
     "toggleLemmyCommunities": "Afficher/masquer les communautés {{network}}",
     "toggleSocialSearches": "Afficher/masquer les recherches {{network}}",
@@ -2505,8 +2506,8 @@
       "delete": "Supprimer",
       "deleteTitle": "Supprimer le libellé",
       "deleteConfirmUnused": "Supprimer « {{name}} » ? Il ne figure sur aucun article.",
-      "deleteConfirmOne": "Supprimer « {{name}} » ? Il figure sur 1 article. Le nettoyage des anciens articles pourra supprimer cet article, sauf s'il est en favori, mis de côté ou partagé, ou si vous lui avez ajouté vous-même un autre libellé.",
-      "deleteConfirmOther": "Supprimer « {{name}} » ? Il figure sur {{count}} articles. Le nettoyage des anciens articles pourra les supprimer, sauf s'ils sont en favori, mis de côté ou partagés, ou si vous leur avez ajouté vous-même un autre libellé.",
+      "deleteConfirmOne": "Supprimer « {{name}} » ? Il figure sur 1 article.",
+      "deleteConfirmOther": "Supprimer « {{name}} » ? Il figure sur {{count}} articles.",
       "deleteRulesOne": "1 règle ajoute ce libellé et sera aussi supprimée.",
       "deleteRulesOther": "{{count}} règles ajoutent ce libellé et seront aussi supprimées.",
       "toggleFavorites": "Afficher ou masquer les libellés de « Favoris »",

@@ -8,29 +8,25 @@ use function array_diff;
 use function explode;
 use function implode;
 use function putenv;
+use function strstr;
 
 /**
- * Keeps parallel test workers (Infection, ParaTest: one TEST_TOKEN each) out of each other's state. Without a token it
- * does nothing, so a serial run keeps the plain database file and cache directory.
+ * Keeps test runs that share a checkout out of each other's state: parallel workers (Infection, ParaTest: one
+ * TEST_TOKEN each) and runs on different database engines.
  */
 final readonly class WorkerIsolation
 {
     public static function applyToEnvironment(): void
     {
         $workerToken = self::read('TEST_TOKEN');
+        $databaseUrl = self::read('DATABASE_URL');
+        $engine = strstr($databaseUrl, ':', true);
 
-        if ($workerToken === '') {
-            return;
-        }
+        self::isolate('DATABASE_URL', WorkerDatabaseUrl::forWorker($databaseUrl, $workerToken));
 
-        self::isolate(
-            'DATABASE_URL',
-            WorkerDatabaseUrl::forWorker(self::read('DATABASE_URL'), $workerToken),
-        );
-
-        // The rate limiter keeps its windows in the cache pools, so each worker gets its own directory. The directory,
-        // not prefix_seed: pool namespaces are fixed when the one shared container is compiled.
-        self::isolate('CACHE_DIRECTORY', self::read('CACHE_DIRECTORY') . $workerToken);
+        // The rate limiter keeps its windows in the cache pools. The directory, not prefix_seed: pool namespaces are
+        // fixed when the one shared container is compiled.
+        self::isolate('CACHE_DIRECTORY', self::read('CACHE_DIRECTORY') . '-' . $engine . $workerToken);
     }
 
     /**

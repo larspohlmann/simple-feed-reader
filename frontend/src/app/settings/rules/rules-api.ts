@@ -80,6 +80,10 @@ export class RulesApi {
     return this.http.delete<void>(`${this.base}/api/me/rules/${id}`);
   }
 
+  removeKeepingLabels(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/api/me/rules/${id}`, { params: { keepLabels: 1 } });
+  }
+
   /** What the mute rules hide in every subscribed feed, read or not, newest first; `ruleId` narrows it to one rule's. */
   hiddenPosts(ruleId: number | null, cursor: string | null): Observable<MutedPostsPage> {
     let params = new HttpParams().set('view', 'all').set('muted', '1').set('limit', PAGE_SIZE);

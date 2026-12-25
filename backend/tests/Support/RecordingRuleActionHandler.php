@@ -42,6 +42,13 @@ final class RecordingRuleActionHandler implements RuleActionHandlerInterface
         return $this->withdrawnIds;
     }
 
+    public function release(int $ruleId): array
+    {
+        $this->calls[] = ['release', $ruleId];
+
+        return $this->withdrawnIds;
+    }
+
     public function forgetEntries(array $entryIds): void
     {
         $this->calls[] = ['forgetEntries', $entryIds];

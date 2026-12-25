@@ -388,8 +388,9 @@
         "removeTitle": "Regel entfernen",
         "removeQuestion": {
           "mute": "„{{term}}“ entfernen? Beiträge, die nur diese Regel ausblendet, erscheinen wieder.",
-          "label": "„{{term}}“ entfernen? Beiträge, die ihr Label nur durch diese Regel haben, verlieren es."
+          "label": "„{{term}}“ entfernen?"
         },
+        "takeLabelsOff": "Label auch von Beiträgen entfernen, die es nur durch diese Regel haben",
         "add": "Regel hinzufügen",
         "placeholder": {
           "words": "z. B. Krypto",
@@ -747,7 +748,7 @@
       "reconnect": "Neu verbinden",
       "disconnect": "Trennen",
       "disconnectTitle": "{{handle}} trennen?",
-      "disconnectMessage": "Die gespeicherten Zugangsdaten werden gelöscht, und Timeline, Listen und Feeds des Kontos werden entfernt. Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern nach „Gespeichert aus {{network}}“. Importierte Feeds bleiben.",
+      "disconnectMessage": "Die gespeicherten Zugangsdaten werden gelöscht, und Timeline, Listen und Feeds des Kontos werden entfernt. Favoriten und gemerkte Beiträge wandern nach „Gespeichert aus {{network}}“. Importierte Feeds bleiben.",
       "empty": "Kein Konto verbunden.",
       "openAppPasswords": "App-Passwörter öffnen",
       "openOnInstance": "Auf {{host}} öffnen",
@@ -1141,7 +1142,7 @@
     },
     "retention": {
       "title": "Aufbewahrung",
-      "caption": "Wie lange Einträge bleiben, bevor die Aktualisierung sie löscht. Nie gelöscht werden die neuesten 20 Einträge eines Feeds, Favoriten, gemerkte und geteilte Einträge sowie Einträge, denen du selbst ein Label gegeben hast.",
+      "caption": "Wie lange Einträge bleiben, bevor die Aktualisierung sie löscht. Nie gelöscht werden die neuesten 20 Einträge eines Feeds, Favoriten und gemerkte Einträge.",
       "entryDays": "Feed-Einträge",
       "entryDaysDesc": "Tage, die ein Eintrag eines RSS- oder Atom-Feeds nach dem Abruf bleibt. Standard 90.",
       "socialDays": "Social-Media-Beiträge",
@@ -1608,7 +1609,7 @@
       "title": "Feed bearbeiten",
       "customTitle": "Eigener Titel",
       "resetTitle": "Feed-Titel verwenden",
-      "queryNote": "Eine neue Suche entfernt beim Speichern die gespeicherten Beiträge, die nicht mehr passen; Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, bleiben.",
+      "queryNote": "Eine neue Suche entfernt beim Speichern die gespeicherten Beiträge, die nicht mehr passen; Favoriten und gemerkte Beiträge bleiben.",
       "feedUrl": "Feed-URL",
       "siteUrl": "Website",
       "tags": "Tags",
@@ -1649,8 +1650,8 @@
   "manage": {
     "unsubscribeTitle": "Abbestellen",
     "unsubscribeMessage": "„{{title}}“ und seine Einträge aus deinen Feeds entfernen?",
-    "savedPostsMove": "Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern nach „{{saved}}“.",
-    "savedPostsMoveNew": "Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern in einen neuen Feed „{{saved}}“.",
+    "savedPostsMove": "Favoriten und gemerkte Beiträge wandern nach „{{saved}}“.",
+    "savedPostsMoveNew": "Favoriten und gemerkte Beiträge wandern in einen neuen Feed „{{saved}}“.",
     "unsubscribeSavedMessage": "„{{title}}“ entfernen? Seine gespeicherten Beiträge werden endgültig gelöscht.",
     "unsubscribeConfirm": "Abbestellen",
     "deleteTagTitle": "Tag löschen",
@@ -1667,7 +1668,7 @@
       "unsubscribeTitleOther": "{{count}} Feeds abbestellen?",
       "unsubscribeMessage": "{{named}}. Dies entfernt auch ihre Artikel. Das lässt sich nicht rückgängig machen.",
       "unsubscribeMessageMore": "{{named}} und {{rest}} weitere. Dies entfernt auch ihre Artikel. Das lässt sich nicht rückgängig machen.",
-      "savedPostsMoveMany": "Favoriten, gemerkte und geteilte Beiträge sowie Beiträge, denen du selbst ein Label gegeben hast, wandern in die passenden Gespeichert-Feeds.",
+      "savedPostsMoveMany": "Favoriten und gemerkte Beiträge wandern in die passenden Gespeichert-Feeds.",
       "savedPostsDeleted": "Die gespeicherten Beiträge in {{named}} werden endgültig gelöscht.",
       "unsubscribedOne": "{{count}} Feed abbestellt",
       "unsubscribedOther": "{{count}} Feeds abbestellt"
@@ -2123,7 +2124,7 @@
       "lemmy": "Gespeichert aus Lemmy",
       "feeds": "Gespeicherte Artikel"
     },
-    "savedArticlesIntro": "Webseiten, die du hier geöffnet und favorisiert oder gemerkt hast, sowie aus Feeds, die du abbestellt hast, deine favorisierten, gemerkten und geteilten Beiträge und die, denen du selbst ein Label gegeben hast.",
+    "savedArticlesIntro": "Webseiten, die du hier geöffnet und favorisiert oder gemerkt hast, sowie deine favorisierten und gemerkten Beiträge aus Feeds, die du abbestellt hast.",
     "toggleSocialFeeds": "{{network}}-Feeds ein-/ausklappen",
     "toggleLemmyCommunities": "{{network}}-Communities ein-/ausklappen",
     "toggleSocialSearches": "{{network}}-Suchen ein-/ausklappen",
@@ -2505,8 +2506,8 @@
       "delete": "Löschen",
       "deleteTitle": "Label löschen",
       "deleteConfirmUnused": "„{{name}}“ löschen? Es ist keinem Artikel zugeordnet.",
-      "deleteConfirmOne": "„{{name}}“ löschen? Es ist 1 Artikel zugeordnet. Das Aufräumen alter Einträge darf ihn löschen, es sei denn, er ist Favorit, gemerkt oder geteilt oder du hast ihm selbst noch ein anderes Label gegeben.",
-      "deleteConfirmOther": "„{{name}}“ löschen? Es ist {{count}} Artikeln zugeordnet. Das Aufräumen alter Einträge darf sie löschen, es sei denn, sie sind Favoriten, gemerkt oder geteilt oder du hast ihnen selbst noch ein anderes Label gegeben.",
+      "deleteConfirmOne": "„{{name}}“ löschen? Es ist 1 Artikel zugeordnet.",
+      "deleteConfirmOther": "„{{name}}“ löschen? Es ist {{count}} Artikeln zugeordnet.",
       "deleteRulesOne": "1 Regel setzt dieses Label und wird ebenfalls gelöscht.",
       "deleteRulesOther": "{{count}} Regeln setzen dieses Label und werden ebenfalls gelöscht.",
       "toggleFavorites": "Labels in „Favoriten“ ein- oder ausklappen",

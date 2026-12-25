@@ -14,10 +14,7 @@ use App\Service\Library\SavedPosts\Pass\SavedCopyPlan;
 use App\Service\Library\SavedPosts\Support\SavedOrigin;
 use App\Service\Library\Search\EntryIndexer;
 
-/**
- * Runs before an unsubscribe (#1666): posts made favourite, kept, shared or labelled by hand move to a kept feed, else
- * a copy.
- */
+/** Runs before an unsubscribe (#1666): posts made favourite or kept move to a kept feed, else a copy. */
 final readonly class SavedPostRescue
 {
     public function __construct(

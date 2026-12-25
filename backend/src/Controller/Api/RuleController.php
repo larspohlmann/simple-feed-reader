@@ -17,6 +17,7 @@ use App\Service\Library\Rule\RuleDigestInclusion;
 use App\Service\Library\Rule\RuleEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -85,9 +86,17 @@ final readonly class RuleController
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/{id}', name: 'api_rules_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
-    public function delete(int $id, #[CurrentUser] User $user): JsonResponse
-    {
-        $this->editor->remove($this->rules->requireOneForUser($user->requireId(), $id));
+    public function delete(
+        int $id,
+        #[CurrentUser] User $user,
+        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] bool $keepLabels = false,
+    ): JsonResponse {
+        $rule = $this->rules->requireOneForUser($user->requireId(), $id);
+        if ($keepLabels) {
+            $this->editor->removeKeepingLabels($rule);
+        } else {
+            $this->editor->remove($rule);
+        }
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }

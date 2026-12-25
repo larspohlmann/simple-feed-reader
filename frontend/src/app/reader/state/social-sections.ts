@@ -119,7 +119,7 @@ export function isSearchFeed(subscription: SubscriptionDto): subscription is Sea
   return subscription.social?.kind === 'search';
 }
 
-/** A "Saved from …" feed: favourites, and posts kept, shared or labelled by hand, of feeds the user left. */
+/** A "Saved from …" feed: favourite and kept posts of feeds the user left. */
 export function isSavedFeed(subscription: SubscriptionDto): boolean {
   return subscription.sourceFormat === 'saved';
 }

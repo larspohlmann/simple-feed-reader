@@ -37,6 +37,11 @@ final readonly class MuteActionHandler implements RuleActionHandlerInterface
             : $this->mutedEntries->deleteForRuleOutsideFeeds($ruleId, $keptFeedIds);
     }
 
+    public function release(int $ruleId): array
+    {
+        return $this->withdraw($ruleId, []);
+    }
+
     public function forgetEntries(array $entryIds): void
     {
         $this->mutedEntries->deleteForEntries($entryIds);

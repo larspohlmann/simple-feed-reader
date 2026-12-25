@@ -109,14 +109,13 @@ final readonly class RuleEditor
     /** What the rule did is undone; a post it unmutes is matched against the other mutes. */
     public function remove(Rule $rule): void
     {
-        $userId = $rule->getUser()->requireId();
-        $ruleId = $rule->requireId();
-        $withdrawn = $this->ruleLock->runChange($ruleId, function () use ($ruleId): ?WithdrawnResultsModel {
-            $stored = $this->rules->findStored($ruleId);
+        $this->removeUnderLock($rule, $this->actions->withdraw(...));
+    }
 
-            return null === $stored ? null : $this->removeLocked($stored);
-        });
-        $this->matchAgain($userId, $withdrawn);
+    /** As remove(), but a label only this rule set stays, as the reader's own. */
+    public function removeKeepingLabels(Rule $rule): void
+    {
+        $this->removeUnderLock($rule, $this->actions->release(...));
     }
 
     public function removeAllForLabel(Label $label): void
@@ -134,7 +133,7 @@ final readonly class RuleEditor
         $this->ruleLock->runChange($ruleId, function () use ($labelId, $ruleId): void {
             $stored = $this->rules->findStored($ruleId);
             if (null !== $stored && $stored->getLabel()?->requireId() === $labelId) {
-                $this->removeLocked($stored);
+                $this->removeLocked($stored, $this->actions->withdraw(...));
             }
         });
     }
@@ -166,18 +165,29 @@ final readonly class RuleEditor
         $this->matchAgain($userId, $withdrawn);
     }
 
-    private function removeLocked(Rule $rule): WithdrawnResultsModel
+    /** @param \Closure(Rule): WithdrawnResultsModel $giveUp */
+    private function removeUnderLock(Rule $rule, \Closure $giveUp): void
     {
-        return $this->entityManager->wrapInTransaction(fn (): WithdrawnResultsModel => $this->withdrawAndDelete($rule));
+        $userId = $rule->getUser()->requireId();
+        $ruleId = $rule->requireId();
+        $withdrawn = $this->ruleLock->runChange($ruleId, function () use ($ruleId, $giveUp): ?WithdrawnResultsModel {
+            $stored = $this->rules->findStored($ruleId);
+
+            return null === $stored ? null : $this->removeLocked($stored, $giveUp);
+        });
+        $this->matchAgain($userId, $withdrawn);
     }
 
-    private function withdrawAndDelete(Rule $rule): WithdrawnResultsModel
+    /** @param \Closure(Rule): WithdrawnResultsModel $giveUp */
+    private function removeLocked(Rule $rule, \Closure $giveUp): WithdrawnResultsModel
     {
-        $this->lockRow($rule);
-        $withdrawn = $this->actions->withdraw($rule, []);
-        $this->entityManager->remove($rule);
+        return $this->entityManager->wrapInTransaction(function () use ($rule, $giveUp): WithdrawnResultsModel {
+            $this->lockRow($rule);
+            $withdrawn = $giveUp($rule);
+            $this->entityManager->remove($rule);
 
-        return $withdrawn;
+            return $withdrawn;
+        });
     }
 
     /**
@@ -214,7 +224,7 @@ final readonly class RuleEditor
         array $subscriptions,
     ): WithdrawnResultsModel {
         $this->lockRow($rule);
-        $withdrawn = $this->actions->withdraw($rule, []);
+        $withdrawn = $this->actions->withdraw($rule);
         $rule->redefine($draft);
         self::applyFeeds($rule, $feeds, $subscriptions);
         $rule->startBackfill();

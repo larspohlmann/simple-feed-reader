@@ -495,7 +495,7 @@ final class EntryStateUpdaterTest extends DbTestCase
         self::assertTrue($this->isEntryStored($saved));
     }
 
-    public function testASavedPostStillSharedStays(): void
+    public function testASavedPostStillSharedGoesWithItsLastMark(): void
     {
         [$user, $saved] = $this->seedSavedPost();
         $this->entityManager->getRepository(EntryShare::class)
@@ -503,8 +503,8 @@ final class EntryStateUpdaterTest extends DbTestCase
 
         $updated = $this->applyChange($user, $saved, $this->change(isFavorite: false, isKept: false));
 
-        self::assertFalse($updated->isDeleted);
-        self::assertTrue($this->isEntryStored($saved));
+        self::assertTrue($updated->isDeleted);
+        self::assertFalse($this->isEntryStored($saved));
     }
 
     public function testReadingAnUnflaggedSavedPostLeavesItToThePrune(): void

@@ -71,16 +71,17 @@ final class SavedPostRepositoryTest extends DbTestCase
         self::assertNull($flagged[$kept->requireId()]);
     }
 
-    public function testASharedEntryIsFlaggedToo(): void
+    public function testASharedOrLabelledEntryIsNotFlagged(): void
     {
         $feed = $this->subscribedFeed('https://flagged-shared.example/feed.xml');
         $shared = $this->entry($feed, 'shared', 'https://flagged-shared.example/1');
+        $labelled = $this->entry($feed, 'labelled', 'https://flagged-shared.example/2');
         EntryShareFixtures::share($this->entityManager, $this->user, $shared, new \DateTimeImmutable(self::AT));
-        $this->entityManager->flush();
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
 
         $flagged = $this->repository()->findFlagged($this->user->requireId(), $feed->requireId());
 
-        self::assertSame([$shared->requireId()], array_keys($flagged));
+        self::assertSame([], $flagged);
     }
 
     public function testAKeptTwinIsTheLowestIdCopyInAFeedTheUserStaysWithAndNeverInALeavingFeed(): void
@@ -421,26 +422,6 @@ final class SavedPostRepositoryTest extends DbTestCase
         $flagged = $this->repository()->findFlagged($this->user->requireId(), $feed->requireId());
 
         self::assertSame([$mine->requireId()], array_keys($flagged));
-    }
-
-    public function testALabelledEntryIsFlaggedAndAnotherUsersLabelIsNot(): void
-    {
-        $feed = $this->subscribedFeed('https://labelled.example/feed.xml');
-        $mine = $this->entry($feed, 'mine', 'https://labelled.example/1');
-        $theirs = $this->entry($feed, 'theirs', 'https://labelled.example/2');
-        $this->entry($feed, 'plain', 'https://labelled.example/3');
-        $elsewhere = $this->entry($this->subscribedFeed('https://elsewhere.example/feed.xml'), 'elsewhere', null);
-        /** @var UserPasswordHasherInterface $hasher */
-        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
-        $other = (new UserFactory($this->entityManager, $hasher))->create('saved-posts-labeller@example.test');
-        $this->attachLabel($this->labelNamed($this->user, 'Work'), $mine);
-        $this->attachLabel($this->labelNamed($this->user, 'Later'), $mine);
-        $this->attachLabel($this->labelNamed($this->user, 'Work'), $elsewhere);
-        $this->attachLabel($this->labelNamed($other, 'Work'), $theirs);
-
-        $flagged = $this->repository()->findFlagged($this->user->requireId(), $feed->requireId());
-
-        self::assertSame([$mine->requireId() => $mine->getLocation()->getUrlHash()], $flagged);
     }
 
     public function testARenamedCopyTakesThePosterAndFillsOnlyAMissingAvatar(): void
