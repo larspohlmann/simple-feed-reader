@@ -16,9 +16,11 @@ use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * What rules do to labels. A label not set by hand always has the row of a rule that sets it. Storing and taking back
- * both reach the rule rows before the labels, and taking back looks other rules up in a query of its own: inside the
- * DELETE, MySQL would lock them. Done otherwise, two of these at once could deadlock.
+ * What rules do to labels. A label not set by hand always has the row of a rule that sets it.
+ *
+ * The lock order, for whoever writes both: the rules, then their rows on the entries, then the labels. Matching and
+ * taking back follow it by the order of their statements, a move by calling lockForMove() first. A rule somebody else
+ * may be changing is looked up in a query of its own: inside a DELETE, MySQL would lock it too late.
  */
 final readonly class RuleLabelRepository
 {
@@ -40,7 +42,8 @@ final readonly class RuleLabelRepository
      */
     public function addForRules(array $matches): int
     {
-        $isNotTakenOff = self::buildNotTakenOffCondition('entry.id');
+        $isNotTakenOff = 'NOT EXISTS (SELECT 1 FROM entry_label_removal removal'
+            . ' WHERE removal.label_id = rule.label_id AND removal.entry_id = entry.id)';
         $ruleRows = RuleMatchInsert::into('entry_label_rule (rule_id, entry_id)', 'rule.id, entry.id', $isNotTakenOff);
         $labels = RuleMatchInsert::into(
             'entry_label (label_id, entry_id, labeled_at, by_hand)',
@@ -137,8 +140,34 @@ final readonly class RuleLabelRepository
     }
 
     /**
+     * The first step of a move, so that it takes its locks in the order of this class: the reader's label rules, then
+     * the matches of the sources and targets. SQLite lets one writer in at a time and needs none.
+     *
+     * @param array<int, int> $targetByEntryId
+     */
+    public function lockForMove(int $userId, array $targetByEntryId): void
+    {
+        $connection = $this->entityManager->getConnection();
+        if (!DatabasePlatform::isMySql($connection)) {
+            return;
+        }
+        // By the primary key, as RuleEditor does: by another index the two could deadlock.
+        $connection->executeQuery(
+            'SELECT id FROM rule FORCE INDEX (PRIMARY) WHERE id IN (:ruleIds) ORDER BY id FOR SHARE',
+            ['ruleIds' => $this->findRuleIds('rule.user = :user AND rule.label IS NOT NULL', ['user' => $userId])],
+            ['ruleIds' => ArrayParameterType::INTEGER],
+        );
+        $matchedIds = $this->findMatchedEntryIds(self::collectEntryIds($targetByEntryId));
+        foreach (array_chunk($matchedIds, self::MOVES_PER_STATEMENT) as $chunk) {
+            $this->fetchLockedMatches($chunk);
+        }
+    }
+
+    /**
      * Moves the rows of this user's rules from each source entry onto its target, where the rule covers the target's
-     * feed and the reader did not take the label off. Expects the labels and the removal marks to have moved.
+     * feed, then drops the labels no rule sets any more, as where the reader took one off. Expects the labels and the
+     * removal marks to have moved. Those were read as this transaction first saw them, but these statements see what
+     * was stored since: so no match moves without its label, and no label stays without a rule.
      *
      * @param array<int, int> $targetByEntryId
      */
@@ -148,6 +177,7 @@ final readonly class RuleLabelRepository
             $this->copyToEntries($userId, $chunk);
             $this->deleteAfterMove($userId, $chunk);
         }
+        $this->deleteUnheldLabels($userId, self::collectEntryIds($targetByEntryId));
     }
 
     /** @param non-empty-list<int> $entryIds */
@@ -181,13 +211,8 @@ final readonly class RuleLabelRepository
      */
     private function findEntryIdsLeftToOthers(int $ruleId, array $entryIds): array
     {
-        $lockingQuery = $this->createMatchQuery()
-            ->where('stored.entry IN (:entryIds)')
-            ->setParameter('entryIds', $entryIds)
-            ->getQuery()
-            ->setLockMode(LockMode::PESSIMISTIC_WRITE);
         $entryIdsByRuleId = [];
-        foreach (self::fetchMatches($lockingQuery) as $match) {
+        foreach ($this->fetchLockedMatches($entryIds) as $match) {
             $entryIdsByRuleId[$match['ruleId']][] = $match['entryId'];
         }
         $ruleIdsOfOtherLabels = $this->findRuleIds(
@@ -203,6 +228,49 @@ final readonly class RuleLabelRepository
         );
     }
 
+    /**
+     * Every match of the entries, of any rule and user.
+     *
+     * @param non-empty-list<int> $entryIds
+     *
+     * @return list<array{ruleId: int, entryId: int}>
+     */
+    private function fetchLockedMatches(array $entryIds): array
+    {
+        return self::fetchMatches(
+            $this->createMatchQuery()
+                ->where('stored.entry IN (:entryIds)')
+                ->setParameter('entryIds', $entryIds)
+                ->getQuery()
+                ->setLockMode(LockMode::PESSIMISTIC_WRITE),
+        );
+    }
+
+    /**
+     * Without the entries that have no match, new copies above all: MySQL would lock the gap where every other reader's
+     * next match goes.
+     *
+     * @param list<int> $entryIds
+     *
+     * @return list<int> lowest first
+     */
+    private function findMatchedEntryIds(array $entryIds): array
+    {
+        $matchedIds = [];
+        foreach (array_chunk($entryIds, self::MOVES_PER_STATEMENT) as $chunk) {
+            $matches = self::fetchMatches(
+                $this->createMatchQuery()
+                    ->where('stored.entry IN (:entryIds)')
+                    ->setParameter('entryIds', $chunk)
+                    ->getQuery(),
+            );
+            array_push($matchedIds, ...array_column($matches, 'entryId'));
+        }
+        sort($matchedIds);
+
+        return array_values(array_unique($matchedIds));
+    }
+
     /** @param non-empty-array<int, int> $targetByEntryId */
     private function copyToEntries(int $userId, array $targetByEntryId): void
     {
@@ -212,11 +280,12 @@ final readonly class RuleLabelRepository
             \sprintf(
                 'INSERT %s INTO entry_label_rule (rule_id, entry_id) SELECT source.rule_id, target.id'
                 . ' FROM entry_label_rule source JOIN rule ON rule.id = source.rule_id AND rule.user_id = :user'
-                . ' JOIN entry target ON target.id = %s WHERE source.entry_id IN (:sources) AND %s AND %s',
+                . ' JOIN entry target ON target.id = %s WHERE source.entry_id IN (:sources) AND %s AND EXISTS'
+                . ' (SELECT 1 FROM entry_label moved WHERE moved.label_id = rule.label_id'
+                . ' AND moved.entry_id = target.id)',
                 DatabasePlatform::insertIgnoreClause($connection),
                 $target->expression,
                 RuleMatchInsert::buildFeedCondition('target.feed_id'),
-                self::buildNotTakenOffCondition('target.id'),
             ),
             ['sources' => array_keys($targetByEntryId), 'user' => $userId] + $target->parameters,
             ['sources' => ArrayParameterType::INTEGER] + $target->buildTypes(),
@@ -231,7 +300,6 @@ final readonly class RuleLabelRepository
      */
     private function deleteAfterMove(int $userId, array $targetByEntryId): void
     {
-        $sourceIds = array_keys($targetByEntryId);
         $this->entityManager->getConnection()->executeStatement(
             'DELETE FROM entry_label_rule WHERE entry_id IN (:entryIds)'
             . ' AND rule_id IN (SELECT id FROM rule WHERE user_id = :user)'
@@ -239,21 +307,54 @@ final readonly class RuleLabelRepository
             . ' JOIN rule marked ON marked.label_id = removal.label_id'
             . ' WHERE marked.id = entry_label_rule.rule_id AND removal.entry_id = entry_label_rule.entry_id))',
             [
-                'entryIds' => array_values(array_unique([...$sourceIds, ...array_values($targetByEntryId)])),
+                'entryIds' => self::collectEntryIds($targetByEntryId),
                 'user' => $userId,
-                'sources' => $sourceIds,
+                'sources' => array_keys($targetByEntryId),
             ],
             ['entryIds' => ArrayParameterType::INTEGER, 'sources' => ArrayParameterType::INTEGER],
         );
     }
 
-    private static function buildNotTakenOffCondition(string $entryId): string
+    /**
+     * Looks up this user's rules, which a move has locked, and not those of others: MySQL would lock them here. A rule
+     * too new for this transaction to see is looked up as well, so that its label is not lost. By the index a move
+     * locked: by the primary key, MySQL would wait for a match that waits for the move.
+     *
+     * @param list<int> $entryIds
+     */
+    private function deleteUnheldLabels(int $userId, array $entryIds): void
     {
-        return \sprintf(
-            'NOT EXISTS (SELECT 1 FROM entry_label_removal removal'
-            . ' WHERE removal.label_id = rule.label_id AND removal.entry_id = %s)',
-            $entryId,
-        );
+        $ruleIds = $this->findRuleIds('rule.user = :user', ['user' => $userId]);
+        $newestSeen = $this->findRuleIds(\sprintf('rule.id = (SELECT MAX(newest.id) FROM %s newest)', Rule::class), []);
+        $connection = $this->entityManager->getConnection();
+        $forcedIndex = DatabasePlatform::isMySql($connection) ? 'FORCE INDEX (idx_entry_label_rule_entry)' : '';
+        foreach (array_chunk($entryIds, self::MOVES_PER_STATEMENT) as $chunk) {
+            $connection->executeStatement(
+                'DELETE FROM entry_label WHERE entry_id IN (:entryIds) AND by_hand = 0'
+                . ' AND label_id IN (SELECT id FROM label WHERE user_id = :user)'
+                . ' AND NOT EXISTS (SELECT 1 FROM entry_label_rule held ' . $forcedIndex
+                . ' JOIN rule ON rule.id = held.rule_id'
+                . ' WHERE held.entry_id = entry_label.entry_id AND rule.label_id = entry_label.label_id'
+                . ' AND (held.rule_id IN (:ruleIds) OR held.rule_id > :newestSeenId))',
+                [
+                    'entryIds' => $chunk,
+                    'user' => $userId,
+                    'ruleIds' => $ruleIds,
+                    'newestSeenId' => $newestSeen[0] ?? 0,
+                ],
+                ['entryIds' => ArrayParameterType::INTEGER, 'ruleIds' => ArrayParameterType::INTEGER],
+            );
+        }
+    }
+
+    /**
+     * @param array<int, int> $targetByEntryId
+     *
+     * @return list<int> the sources and targets
+     */
+    private static function collectEntryIds(array $targetByEntryId): array
+    {
+        return array_values(array_unique([...array_keys($targetByEntryId), ...array_values($targetByEntryId)]));
     }
 
     /**

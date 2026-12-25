@@ -20,7 +20,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
 {
     private const int INSERT_CHUNK_SIZE = 500;
 
-    private const int ID_CHUNK_SIZE = 500;
+    private const int ID_CHUNK_SIZE = 1000;
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -134,7 +134,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
      * Moves this user's labels, each with its date, from each source entry onto its target. One set by hand wins over
      * the target's row; one a rule set goes only where the target has no row and the reader did not take it off, as the
      * reader's own where none of its rules covers the target's feed. Expects the removal marks to be on the targets
-     * already, and the rule rows still on the sources.
+     * already, and the rule rows still on the sources. RuleLabelRepository::moveToEntries() has to follow.
      *
      * @param array<int, int> $targetByEntryId
      */
@@ -151,7 +151,6 @@ final class EntryLabelRepository extends ServiceEntityRepository
         }
         $this->storeByHand($byHand);
         $this->storeMissing($byRule);
-        $this->deleteTakenOffRuleLabels($userId, array_values(array_unique($targetByEntryId)));
         $this->deleteOfUser($userId, array_keys($targetByEntryId));
     }
 
@@ -238,25 +237,6 @@ final class EntryLabelRepository extends ServiceEntityRepository
             ),
             self::INSERT_CHUNK_SIZE,
         )->rows($connection, $rows);
-    }
-
-    /**
-     * Native, as a DQL DELETE names its own columns without the table and the subquery would compare its own.
-     *
-     * @param list<int> $entryIds
-     */
-    private function deleteTakenOffRuleLabels(int $userId, array $entryIds): void
-    {
-        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
-            $this->getEntityManager()->getConnection()->executeStatement(
-                'DELETE FROM entry_label WHERE entry_id IN (:entryIds) AND by_hand = 0'
-                . ' AND label_id IN (SELECT id FROM label WHERE user_id = :user)'
-                . ' AND EXISTS (SELECT 1 FROM entry_label_removal removal'
-                . ' WHERE removal.label_id = entry_label.label_id AND removal.entry_id = entry_label.entry_id)',
-                ['entryIds' => $chunk, 'user' => $userId],
-                ['entryIds' => ArrayParameterType::INTEGER],
-            );
-        }
     }
 
     /** @param list<int> $entryIds */

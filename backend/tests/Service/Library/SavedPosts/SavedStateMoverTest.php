@@ -16,6 +16,7 @@ use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Repository\DatabasePlatform;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
 use App\Service\Library\SavedPosts\SavedStateMover;
@@ -678,6 +679,88 @@ final class SavedStateMoverTest extends DbTestCase
         self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
+    public function testMySqlLocksTheRulesAndTheirMatchesBeforeAMoveWritesALabel(): void
+    {
+        if (!DatabasePlatform::isMySql($this->entityManager->getConnection())) {
+            self::markTestSkipped('Only MySQL locks rows.');
+        }
+        $work = $this->labelNamed($this->user, 'Work');
+        $this->attachLabelByRule($work, $this->source, $this->persistLabelingRule($work));
+        $recorder = $this->recorder();
+
+        $this->moveSourceToTarget();
+
+        $steps = [];
+        foreach ($recorder->queries() as $sql) {
+            $steps[] = match (true) {
+                str_contains($sql, 'FROM rule ') && str_ends_with($sql, ' FOR SHARE') => 'rules',
+                str_contains($sql, 'FROM entry_label_rule ') && str_ends_with($sql, ' FOR UPDATE') => 'matches',
+                1 === preg_match('/^(INSERT IGNORE INTO|DELETE FROM) entry_label /', $sql) => 'labels',
+                default => null,
+            };
+        }
+        self::assertSame(['rules', 'matches', 'labels'], array_values(array_unique(array_filter($steps))));
+    }
+
+    public function testMySqlLocksNoGapForATargetWithoutAMatch(): void
+    {
+        if (!DatabasePlatform::isMySql($this->entityManager->getConnection())) {
+            self::markTestSkipped('Only MySQL locks rows.');
+        }
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $this->source);
+        $recorder = $this->recorder();
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([], array_filter(
+            $recorder->queriesMatching('FROM entry_label_rule '),
+            static fn (string $sql): bool => str_ends_with($sql, ' FOR UPDATE'),
+        ));
+    }
+
+    public function testAMatchStoredSinceTheLabelsWereReadLeavesNothingBehind(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $this->recorder()->interruptBefore('INTO entry_label_rule (', function () use ($work, $rule): void {
+            $this->attachLabelByRule($work, $this->source, $rule);
+        });
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([], $this->findLabelRows($work));
+    }
+
+    public function testALabelWhoseRuleWentSinceItWasReadDoesNotStay(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $this->attachLabelByRule($work, $this->source, $rule);
+        $this->recorder()->interruptBefore('INTO entry_label_rule (', function () use ($rule): void {
+            $this->entityManager->getConnection()->delete('entry_label_rule', ['rule_id' => $rule->requireId()]);
+        });
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([], $this->findLabelRows($work));
+    }
+
+    public function testARuleLabelFromTheLastOfManySourcesStays(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($work);
+        $sources = $this->persistManySources(1001);
+        $this->attachLabelByRule($work, $sources[1000], $rule);
+        $targetId = $this->target->requireId();
+
+        $this->mover()->move($this->user->requireId(), array_fill_keys(
+            array_map(static fn (Entry $source): int => $source->requireId(), $sources),
+            $targetId,
+        ));
+
+        self::assertSame([[$targetId, $rule->requireId()]], $this->findLabelRows($work));
+    }
+
     public function testAnotherUsersRuleLabelsAndMarksStayWhereTheyAre(): void
     {
         $stranger = $this->user('stranger@example.test');
@@ -722,9 +805,7 @@ final class SavedStateMoverTest extends DbTestCase
             $this->entityManager->persist(new EntryLabelRemoval($unwanted, $source));
         }
         $this->entityManager->flush();
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
+        $recorder = $this->recorder();
         $targetId = $this->target->requireId();
 
         $this->mover()->move($this->user->requireId(), array_fill_keys(
@@ -736,6 +817,15 @@ final class SavedStateMoverTest extends DbTestCase
         self::assertSame([[$targetId, $rule->requireId()]], $this->findLabelRows($work));
         self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
         self::assertSame([$targetId], $this->findTakenOffEntryIds($unwanted));
+    }
+
+    private function recorder(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        return $recorder;
     }
 
     /** @return list<Entry> */

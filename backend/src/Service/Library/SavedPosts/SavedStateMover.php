@@ -82,6 +82,7 @@ final readonly class SavedStateMover
      */
     private function moveLabels(int $userId, array $targetByEntryId): void
     {
+        $this->ruleLabels->lockForMove($userId, $targetByEntryId);
         $this->entryLabelRemovals->moveToEntries($userId, $targetByEntryId);
         $this->entryLabels->moveToEntries($userId, $targetByEntryId);
         $this->entryLabelRemovals->forgetWhereLabelledByHand(
