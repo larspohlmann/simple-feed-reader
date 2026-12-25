@@ -49,8 +49,9 @@ most articles at least one post is missing this way.
 
 - **API:** a story in `GET /api/trending` gains `posts: EntryListRow[]`, newest first, empty when there are none. The
   field is additive; bearer auth and plain JSON, so a native iOS client can use it.
-- **Query:** one more read, `TrendingStoryRepository::findPostIdsWithoutArticleByStory()`, over the shown stories'
-  placed members; the rows join the page's existing row load. Its cost is judged on MySQL and SQLite.
+- **Query:** one more read, `TrendingStoryEntryListRepository::findPostIdsWithoutArticleByStory()`, over the shown
+  stories' placed members, then their rows in a load of their own: loaded with the articles' rows, a plain copy could
+  displace a post that shares an article. Both are enriched together. Its cost is judged on MySQL and SQLite.
 
 ## Framework check
 

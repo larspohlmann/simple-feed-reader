@@ -4,7 +4,7 @@
 
 **Goal:** A Trending card's dropdown also lists the window's posts that link no article, and its button counts everything in it: "2 more in the past 24h".
 
-**Architecture:** One extra repository read finds the placed posts without an article; their rows join the page's existing row load, and `StoryCardSource` hands each card its posts. The web client holds them in the row cache like the story's articles and renders them as mini cards in `StorySourcesComponent`.
+**Architecture:** One extra repository read finds the placed posts without an article; their rows load beside the articles' rows, and `StoryCardSource` hands each card its posts. The web client holds them in the row cache like the story's articles and renders them as mini cards in `StorySourcesComponent`.
 
 **Tech Stack:** PHP 8.5, Symfony 8.1, Doctrine DBAL; Angular 22 signals, Transloco, Jest.
 
@@ -37,16 +37,16 @@
 ### Task 1: The API lists a story's posts without an article
 
 **Files:**
-- Modify: `backend/src/Repository/TrendingStoryRepository.php`
+- Modify: `backend/src/Repository/TrendingStoryEntryListRepository.php`, `backend/src/Repository/EntryListRow.php`
 - Modify: `backend/src/Service/Curation/Trending/TrendingStories.php`
 - Modify: `backend/src/Service/Curation/Trending/Pass/StoryCardSource.php`
-- Modify: `backend/src/Service/Curation/Trending/Model/TrendingStoryCardModel.php`, `backend/src/Service/Curation/Trending/Model/ShownRowModel.php`
+- Modify: `backend/src/Service/Curation/Trending/Model/TrendingStoryCardModel.php`
 - Modify: `backend/src/Http/TrendingJson.php`
-- Test: `backend/tests/Repository/TrendingStoryRepositoryTest.php`, `backend/tests/Service/Curation/Trending/TrendingStoriesTest.php`, `backend/tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php`, `backend/tests/Http/TrendingJsonTest.php`
+- Test: `backend/tests/Repository/TrendingStoryEntryListRepositoryTest.php`, `backend/tests/Service/Curation/Trending/TrendingStoriesTest.php`, `backend/tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php`, `backend/tests/Http/TrendingJsonTest.php`
 - Modify: `backend/tests/Performance/Scenario/CurationListScenarioTest.php` only if the new statement needs a pin
 
 **Interfaces:**
-- Produces: `TrendingStoryRepository::findPostIdsWithoutArticleByStory(TrendingWindow $window, array $storyIds): array` — `array<int, list<int>>`, entry ids by story id, no key for a story with none, `[]` without a query for no stories.
+- Produces: `TrendingStoryEntryListRepository::findPostIdsWithoutArticleByStory(TrendingWindow $window, array $storyIds): array` — `array<int, list<int>>`, entry ids by story id, no key for a story with none, `[]` without a query for no stories.
 - Produces: `TrendingStoryCardModel::$posts` (`list<EntryListRow>`, default `[]`) and `#[\NoDiscard] withPosts(array $posts): self`.
 - Produces: JSON `stories[].posts`.
 
@@ -55,8 +55,8 @@
 One day story with an outlet entry, a post with an article site, a post without one, a self-reply to that post, and a post without one placed in the week only.
 
 ```php
-self::assertSame([$storyId => [$plainPost->requireId()]], $this->stories->findPostIdsWithoutArticleByStory(TrendingWindow::Day, [$storyId]));
-self::assertSame([], $this->stories->findPostIdsWithoutArticleByStory(TrendingWindow::Day, []));
+self::assertSame([$storyId => [$plainPost->requireId()]], $this->storyEntries->findPostIdsWithoutArticleByStory(TrendingWindow::Day, [$storyId]));
+self::assertSame([], $this->storyEntries->findPostIdsWithoutArticleByStory(TrendingWindow::Day, []));
 ```
 
 - [ ] **Step 2: Write the failing service tests** in `TrendingStoriesTest`, on `forReader()`
@@ -71,6 +71,9 @@ testACrossPostIsListedOnce                               // two canonical items,
     self::assertCount(1, $stories[0]->posts);
 testACopyOfAPostThatSharesAnArticleIsNoPostOfItsOwn      // same post, one copy with an article site, one without
     self::assertSame([], $stories[0]->posts);          // data provider: the plain copy older, and the plain copy newer
+testACrossPostWithoutACardLeavesTheSharesAsTheyAre       // item A posted earlier without a card; item B, its cross-post, has a plain copy (lower id) and a copy sharing the article
+    self::assertCount(1, $stories[0]->articles->lead->shares);
+    self::assertSame([], $stories[0]->posts);
 testAMutedPostIsNotListed
     self::assertSame([], $stories[0]->posts);
 testAStoryWithOnlyPostsLeftHasNoCard                     // every article row muted, one plain post visible
@@ -84,15 +87,15 @@ The existing assertion "a post without a story card is no source" stays green.
 - [ ] **Step 4: Run them to see them fail**
 
 Run from `backend/`: `php bin/phpunit --filter 'TrendingStoryRepositoryTest|TrendingStoriesTest|StoryCardSourceTest|TrendingJsonTest'`
-Expected: FAIL, undefined method `findPostIdsWithoutArticleByStory` and undefined property `posts`.
+Expected: FAIL, e.g. undefined method `findPostIdsWithoutArticleByStory` and undefined property `posts`.
 
 - [ ] **Step 5: Implement the repository read** beside `shownEntriesByStory()`, with the same joins it needs: placed in the window (`TrendingPlacementSql`), root only (`ThreadRootSql`), `shown_feed.network IS NOT NULL AND shown.article_site IS NULL`. `shownEntriesByStory()` itself stays article-only, because `countDayStories()` reads it.
 
 - [ ] **Step 6: Implement the card's posts**
 
-- `TrendingStories` loads article and post ids in one `rowsByIdsForUser()` and one `enrichContent()` call; no second enrichment pass.
-- `ShownRowModel` gains `public int $listedEntryId`: the entry of the row the list kept, which a folded copy or cross-post shares. `$articleKey` keeps its meaning and value.
-- `StoryCardSource` takes `array $postIdsByStory` (`array<int, list<int>>`) after `$entryIdsByStory`. It builds a card from the article rows as today, then `withPosts()`: one row per `listedEntryId`, a `listedEntryId` one of the card's article rows has left out, newest first by `getEffectiveDate()`, then id.
+- `TrendingStories` loads article ids and post ids in two `rowsByIdsForUser()` calls and enriches both in one `enrichContent()` call. Loaded together, the list keeps one row per cross-posted item, and a plain copy could displace a post that shares an article.
+- `EntryListRow::collectCopyKeys(): list<string>`: the row's non-null url hash, canonical item id and cross-post hash, each prefixed by its kind; two rows sharing one are copies.
+- `StoryCardSource` takes `array $postIdsByStory` (`array<int, list<int>>`) after `$entryIdsByStory`. It builds a card from the article rows as today, then `withPosts()`: newest first, leaving out a row that shares a copy key with one of the card's article rows or with a post already taken; sorted by `getEffectiveDate()`, then id.
 
 - [ ] **Step 7: Map `posts` in `TrendingJson::story()`** with `EntryJson::listRow()`, and add it to the return shape.
 
