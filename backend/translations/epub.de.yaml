@@ -1,0 +1,5 @@
+list:
+    favorites: 'Favoriten'
+    kept: 'Gemerkt'
+    labeled: 'Labels'
+    unlabeled: 'Ohne Label'

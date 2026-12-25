@@ -1,0 +1,5 @@
+list:
+    favorites: 'Favoritos'
+    kept: 'Conservados'
+    labeled: 'Rótulos'
+    unlabeled: 'Sin rótulo'

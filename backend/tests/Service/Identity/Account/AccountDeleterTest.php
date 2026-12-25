@@ -17,6 +17,7 @@ use App\Service\Identity\Account\AccountDeleter;
 use App\Service\Identity\Account\Exception\LastAdminException;
 use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\LeavesEpubFiles;
 use App\Tests\Support\PrivateFeedsWiring;
 use App\Tests\Support\RecommendationRunFixtures;
 use App\Tests\Support\SocialAccounts;
@@ -25,6 +26,8 @@ use Symfony\Component\Clock\MockClock;
 
 final class AccountDeleterTest extends DbTestCase
 {
+    use LeavesEpubFiles;
+
     private const string NOW = '2026-07-01 10:00:00';
 
     private AccountDeleter $deleter;
@@ -218,5 +221,17 @@ final class AccountDeleterTest extends DbTestCase
         $this->entityManager->clear();
         self::assertNull($this->entityManager->find(Feed::class, $feedId));
         self::assertSame(0, $this->entityManager->getRepository(SocialFeed::class)->count([]));
+    }
+    public function testDeletionRemovesTheAccountsEpubFiles(): void
+    {
+        $admin = $this->userFactory->create('admin-epub@example.com', roles: ['ROLE_ADMIN']);
+        $target = $this->userFactory->create('target-epub@example.com');
+        $theirs = $this->leaveEpubFile($target);
+        $others = $this->leaveEpubFile($admin);
+
+        $this->deleter->deleteAsAdmin($target, $admin);
+
+        self::assertDirectoryDoesNotExist($theirs);
+        self::assertDirectoryExists($others);
     }
 }

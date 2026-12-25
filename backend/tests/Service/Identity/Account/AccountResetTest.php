@@ -54,6 +54,7 @@ use App\Enum\TrendingWindow;
 use App\Enum\YourStreamPrecision;
 use App\Service\Identity\Account\AccountReset;
 use App\Tests\DbTestCase;
+use App\Tests\Support\LeavesEpubFiles;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\OpenedPages;
@@ -64,6 +65,7 @@ use App\Tests\Support\TrendingFixtures;
 
 final class AccountResetTest extends DbTestCase
 {
+    use LeavesEpubFiles;
     use MutesEntries;
     use NamesLabels;
     use SeedsUsers;
@@ -564,6 +566,18 @@ final class AccountResetTest extends DbTestCase
         $removals = $this->entityManager->getRepository(EntryLabelRemoval::class)->findAll();
         self::assertCount(1, $removals);
         self::assertSame($bystandersLabel->requireId(), $removals[0]->getLabel()->requireId());
+    }
+
+    public function testAResetRemovesTheUsersEpubFiles(): void
+    {
+        $user = $this->user('reset-epub@example.com');
+        $theirs = $this->leaveEpubFile($user);
+        $others = $this->leaveEpubFile($this->user('reset-epub-bystander@example.com'));
+
+        $this->reset()->reset($user);
+
+        self::assertDirectoryDoesNotExist($theirs);
+        self::assertDirectoryExists($others);
     }
 
     public function testASecondResetIsANoOp(): void

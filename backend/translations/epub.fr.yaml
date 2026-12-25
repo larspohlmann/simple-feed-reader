@@ -1,0 +1,5 @@
+list:
+    favorites: 'Favoris'
+    kept: 'Mis de côté'
+    labeled: 'Libellés'
+    unlabeled: 'Sans libellé'

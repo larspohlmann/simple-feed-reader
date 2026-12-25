@@ -42,6 +42,7 @@ parameters:
 
     # Staged videos: beside the cache pools, so the worker shares them and Strato keeps them across releases.
     social_video_directory: '%env(resolve:CACHE_DIRECTORY)%-social-videos'
+    epub_export_directory: '%env(resolve:CACHE_DIRECTORY)%-epub-exports'
 
     comments_cache_lifetime: 7200
     comments_gathering_cache_lifetime: 60
@@ -262,6 +263,10 @@ services:
     App\Service\Social\Media\StagedVideoStore:
         arguments:
             $directory: '%social_video_directory%'
+
+    App\Service\Library\EpubExport\EpubExportFiles:
+        arguments:
+            $directory: '%epub_export_directory%'
 
     App\Service\Social\Social\SearchAnswers:
         arguments:

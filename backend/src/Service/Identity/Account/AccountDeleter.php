@@ -9,6 +9,7 @@ use App\Repository\FeedRepository;
 use App\Repository\UserRepository;
 use App\Service\Identity\Account\Exception\LastAdminException;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
+use App\Service\Library\EpubExport\EpubExportFiles;
 use App\Service\Operations\Admin\SelfActionGuard;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -24,6 +25,7 @@ final readonly class AccountDeleter
         private FeedRepository $feeds,
         private OrphanedFeedReclaimer $orphanedFeeds,
         private SelfActionGuard $selfActionGuard,
+        private EpubExportFiles $epubExportFiles,
     ) {
     }
 
@@ -42,7 +44,8 @@ final readonly class AccountDeleter
     {
         $this->ensureNotTheLastAdmin($user);
 
-        $feedIds = $this->feeds->idsSubscribedByUser($user->requireId());
+        $userId = $user->requireId();
+        $feedIds = $this->feeds->idsSubscribedByUser($userId);
 
         $this->entityManager->remove($user);
         $this->entityManager->flush();
@@ -50,6 +53,7 @@ final readonly class AccountDeleter
         foreach ($feedIds as $feedId) {
             $this->orphanedFeeds->reclaim($feedId);
         }
+        $this->epubExportFiles->removeAllForUser($userId);
     }
 
     private function ensureNotTheLastAdmin(User $user): void
