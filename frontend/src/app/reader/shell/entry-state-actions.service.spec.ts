@@ -323,6 +323,7 @@ describe('EntryStateActions reading counts (#1679)', () => {
     markArticleRead.mockReset();
     markArticleUnread.mockReset();
     setState.mockReset();
+    setState.mockImplementation((_id, _patch, outcome) => outcome?.onStarted?.());
     openEntryId.set(null);
     openEntry.set(null);
     actions = createActions({
@@ -1532,6 +1533,12 @@ describe("EntryStateActions moving the labels' unread counts (#3228)", () => {
   const LABELS_URL = 'https://api.test/api/labels';
   const STATE_URL = 'https://api.test/api/entries/9/state';
   const row = signal<EntryDto>(anEntry());
+  const subscriptions = {
+    bumpCount: jest.fn(),
+    markArticleRead: jest.fn(),
+    markArticleUnread: jest.fn(),
+  };
+  const savedSearches = { markEntryRead: jest.fn(), markEntryUnread: jest.fn() };
   let cache: EntryRowCache;
   let store: EntriesStore;
   let labels: LabelsStore;
@@ -1578,20 +1585,10 @@ describe("EntryStateActions moving the labels' unread counts (#3228)", () => {
         provideRouter([]),
         ListCover,
         { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
-        {
-          provide: SubscriptionsStore,
-          useValue: {
-            bumpCount: jest.fn(),
-            markArticleRead: jest.fn(),
-            markArticleUnread: jest.fn(),
-          },
-        },
+        { provide: SubscriptionsStore, useValue: subscriptions },
         provideTrendingCountStub(badge),
         { provide: ReadingCounts, useValue: { reload: reloadReadingCounts } },
-        {
-          provide: SavedSearchesStore,
-          useValue: { markEntryRead: jest.fn(), markEntryUnread: jest.fn() },
-        },
+        { provide: SavedSearchesStore, useValue: savedSearches },
         { provide: FollowedStoriesStore, useValue: { recountUnread: jest.fn() } },
         { provide: TrendingUnreadStore, useValue: { recountUnread: jest.fn() } },
         { provide: PageArticleSwap, useValue: { showPageOf } },
@@ -1719,6 +1716,30 @@ describe("EntryStateActions moving the labels' unread counts (#3228)", () => {
     ctrl.expectOne(STATE_URL).flush({ state: {} });
 
     expect(unreadCounts()).toEqual([4, 6, 9]);
+  });
+
+  const netCalls = (lower: jest.Mock, raise: jest.Mock): number =>
+    lower.mock.calls.length - raise.mock.calls.length;
+  it.each<[string, () => number]>([
+    [
+      'subscription',
+      () => netCalls(subscriptions.markArticleRead, subscriptions.markArticleUnread),
+    ],
+    ['saved-search', () => netCalls(savedSearches.markEntryRead, savedSearches.markEntryUnread)],
+    ['story', () => 1 - TestBed.inject(StoryUnreadStore).countUnread(42)],
+  ])('a refused read puts the %s count back, and a retry lowers it again', (_count, loweredBy) => {
+    jest.clearAllMocks();
+    TestBed.inject(StoryUnreadStore).adoptListed(42, [9]);
+    actions.toggleRead(showRow(anEntry({ id: 9 })));
+    expect(loweredBy()).toBe(1);
+    refuse(ctrl.expectOne(STATE_URL));
+    expect(loweredBy()).toBe(0);
+
+    store.retry();
+    expect(loweredBy()).toBe(1);
+    ctrl.expectOne(STATE_URL).flush({ state: {} });
+
+    expect(loweredBy()).toBe(1);
   });
 
   it.each<[string, Partial<EntryDto>]>([

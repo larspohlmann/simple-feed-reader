@@ -22,14 +22,15 @@ export class OptimisticRead {
   private readonly storyUnread = inject(StoryUnreadStore);
   private readonly labels = inject(LabelsStore);
 
-  /** Lowers the counts of an unread entry now, recounts once the read is saved, puts them back if it fails. */
+  /** Lowers the counts of an unread entry each time its read goes out, recounts once it is saved, and puts them back
+   *  if it fails. */
   lowerCounts(entry: EntryDto): StateSaveOutcome {
-    this.subscriptions.markArticleRead(entry);
-    this.savedSearches.markEntryRead(entry.id);
-    this.storyUnread.markEntriesRead([entry.id]);
     let labelMove: UnreadMove | null = null;
     return {
       onStarted: () => {
+        this.subscriptions.markArticleRead(entry);
+        this.savedSearches.markEntryRead(entry.id);
+        this.storyUnread.markEntriesRead([entry.id]);
         const shown = this.rows.entry(entry.id) ?? entry;
         labelMove = this.labels.moveUnread(shown, { ...shown, isHidden: true });
       },
