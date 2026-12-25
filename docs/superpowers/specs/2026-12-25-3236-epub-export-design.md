@@ -51,12 +51,12 @@ Export Labels – Reading list
   ( ) Bookmarks
   ( ) Google Reader JSON
   (•) EPUB – read it on an e-reader
-        Articles from the last  [7 days v]     1 day, 7 days, 30 days, any age
+        Age of the articles     [any age v]    1 day, 7 days, 30 days, any age
         At most                 [25 v]         10, 25, 50 articles
                                    [Cancel] [Export]
 ```
 
-- The two choices show only while EPUB is picked. They start at 7 days and 25 every time (agreed).
+- The two choices show only while EPUB is picked. They start at any age and 25 every time (#3255).
 - Age goes by the article's own date, the one lists sort by: when it was published, or fetched if that is unknown.
 - After Export the dialog says that the book is being prepared, with a link to Settings → EPUB exports and Close.
 - When no article fits, the dialog says so and queues nothing (agreed).
