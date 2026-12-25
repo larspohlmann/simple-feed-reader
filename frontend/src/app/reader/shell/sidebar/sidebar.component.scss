@@ -3,6 +3,7 @@
 @use 'sidebar-row' as row;
 @include row.card;
 @include row.row-slot;
+@include row.toggle-button('.section-toggle');
 @include row.section-head;
 @include row.chevron('.section-chevron');
 @include row.feed-drag;
@@ -230,7 +231,7 @@
   --row-inset: 0px;
 }
 
-.organising .tags-head {
+.organising .section-head {
   padding-right: 0;
 }
 

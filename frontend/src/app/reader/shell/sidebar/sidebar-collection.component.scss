@@ -1,6 +1,7 @@
 @use '../../../theme/busy';
 @use 'sidebar-row' as row;
 @include row.row-parts;
+@include row.toggle-button('.section-toggle');
 @include row.folder-head;
 @include row.chevron('.chevzone');
 @include row.dots;
@@ -29,7 +30,11 @@
 }
 
 @include row.menu-takes-chevron-column('.label-row .dots');
-@include row.menu-takes-chevron-column('.collection-head .dots');
+
+// Beside the chevron column without the row's gap, as a tag row's ⋯.
+.collection-head > .dots {
+  margin-right: calc(var(--row-gap) * -1);
+}
 
 .folder-head,
 .label-row,

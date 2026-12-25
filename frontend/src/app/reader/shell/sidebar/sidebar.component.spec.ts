@@ -203,6 +203,14 @@ function clickSectionChevron(
     .click();
 }
 
+function openFolder(fixture: ComponentFixture<unknown>, selector: string): void {
+  (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(selector)!.click();
+  fixture.detectChanges();
+}
+
+const TAGS_CHEVRON = '.tags-head .section-chevron';
+const FEEDS_CHEVRON = '.feeds-head .section-chevron';
+
 function provideBadgeCounts(counts: {
   trendingStories?: number;
   yourStream?: YourStreamTallyDto;
@@ -412,6 +420,7 @@ describe('SidebarComponent', () => {
 
     it('lays the Organise tag row out with handle, glyph, name, dots and chevron', () => {
       const fixture = mount({ tagTree: [treeTag(10)], coarse: true, organising: true });
+      openFolder(fixture, TAGS_CHEVRON);
       const row = fixture.nativeElement.querySelector('.tags .tag') as HTMLElement;
       expect(
         [...row.children].map((child) =>
@@ -443,7 +452,7 @@ describe('SidebarComponent', () => {
       [...element.querySelectorAll<HTMLAnchorElement>('.all-head + .sublist .nav')].find(
         (nav) => nav.querySelector('.name')?.textContent?.trim() === label,
       );
-    const openFolder = (fixture: ComponentFixture<SidebarComponent>): HTMLElement => {
+    const openAllItems = (fixture: ComponentFixture<SidebarComponent>): HTMLElement => {
       const element = fixture.nativeElement as HTMLElement;
       chevron(element).click();
       fixture.detectChanges();
@@ -496,7 +505,7 @@ describe('SidebarComponent', () => {
       expect(chevron(element).getAttribute('aria-expanded')).toBe('false');
       expect(chevron(element).getAttribute('aria-label')).toBe('Toggle All items');
 
-      openFolder(fixture);
+      openAllItems(fixture);
 
       expect(childLabels(element)).toEqual(['Recently read', 'Liked', 'Shared']);
       expect(chevron(element).getAttribute('aria-expanded')).toBe('true');
@@ -508,7 +517,7 @@ describe('SidebarComponent', () => {
     });
 
     it('lists Shared last and only once something is shared', () => {
-      const element = openFolder(mount({ sharedCount: 0 }));
+      const element = openAllItems(mount({ sharedCount: 0 }));
 
       expect(childLabels(element)).toEqual(['Recently read', 'Liked']);
     });
@@ -2850,11 +2859,13 @@ describe('organise mode', () => {
   });
 
   it('badges a hidden feed while organising too', () => {
-    const element = mount({
+    const fixture = mount({
       coarse: true,
       organising: true,
       untagged: [{ ...sub(9), includeInAllItems: false }],
-    }).nativeElement as HTMLElement;
+    });
+    openFolder(fixture, FEEDS_CHEVRON);
+    const element = fixture.nativeElement as HTMLElement;
 
     expect(
       element.querySelector('.feedrow .favicon-slot.hidden-feed .feed-exclusion-marker'),
@@ -2911,12 +2922,14 @@ describe('organise mode', () => {
   });
 
   it('organising hides the actions, global views, view controls and trial line', () => {
-    const element = mount({
+    const fixture = mount({
       coarse: true,
       organising: true,
       tagTree: tree,
       user: account(inDays(5)),
-    }).nativeElement as HTMLElement;
+    });
+    openFolder(fixture, TAGS_CHEVRON);
+    const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.tool')).toBeNull();
     expect(element.querySelector('.all-head')).toBeNull();
     expect(element.querySelector('app-view-controls')).toBeNull();
@@ -2977,8 +2990,9 @@ describe('organise mode', () => {
     expect(card.nextElementSibling?.querySelector('.tags-head')).not.toBeNull();
   });
 
-  it('organise tag rows carry a handle, an inert body, ⋯ and a chevron that expands', () => {
+  it('organise tag rows carry a handle, a body, ⋯ and a chevron that expands', () => {
     const fixture = mount({ coarse: true, organising: true, tagTree: tree });
+    openFolder(fixture, TAGS_CHEVRON);
     const element = fixture.nativeElement as HTMLElement;
     const row = element.querySelector('.tag')!;
 
@@ -2986,7 +3000,7 @@ describe('organise mode', () => {
       [...child.classList].find((name) => !name.startsWith('cdk-'));
 
     expect([...row.children].map(ownClass)).toEqual(['handle', 'rowbody', 'dots', 'chevzone']);
-    expect(row.querySelector('.rowbody')!.tagName).toBe('SPAN');
+    expect(row.querySelector('.rowbody')!.tagName).toBe('BUTTON');
     expect(row.querySelector('.nav.grow')).toBeNull();
     expect(row.querySelector('.chevzone')!.getAttribute('aria-expanded')).toBe('false');
 
@@ -3040,10 +3054,125 @@ describe('organise mode', () => {
     expect(element.querySelector('.sidebar > .organise-head')).not.toBeNull();
   });
 
+  describe('collapsed folders (#3257)', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    const organise = (fixture: ComponentFixture<SidebarComponent>, organising: boolean): void => {
+      fixture.componentRef.setInput('organising', organising);
+      fixture.detectChanges();
+    };
+    const mountWithOpenTag = (): ComponentFixture<SidebarComponent> => {
+      const fixture = mount({ coarse: true, tagTree: tree, untagged: [sub(9)] });
+      fixture.componentInstance.expanded.set(new Set([1]));
+      fixture.detectChanges();
+      return fixture;
+    };
+    const expandedState = (element: HTMLElement, selector: string): string | null =>
+      element.querySelector(selector)!.getAttribute('aria-expanded');
+
+    it('starts organising with Tags, Feeds and every tag collapsed, whatever the drawer has open', () => {
+      const fixture = mountWithOpenTag();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('.tagfeeds')).not.toBeNull();
+
+      organise(fixture, true);
+
+      expect(element.querySelector('.taghead')).toBeNull();
+      expect(element.querySelector('.feedlist .feedrow')).toBeNull();
+      expect(expandedState(element, TAGS_CHEVRON)).toBe('false');
+      expect(expandedState(element, FEEDS_CHEVRON)).toBe('false');
+
+      openFolder(fixture, TAGS_CHEVRON);
+
+      expect(expandedState(element, TAGS_CHEVRON)).toBe('true');
+      expect(expandedState(element, '.taghead .chevzone')).toBe('false');
+      expect(element.querySelector('.tagfeeds')).toBeNull();
+      expect(element.querySelector('.feedlist .feedrow')).toBeNull();
+    });
+
+    it('opens Tags from the title too', () => {
+      const fixture = mount({ coarse: true, organising: true, tagTree: tree });
+      const element = fixture.nativeElement as HTMLElement;
+      const title = '.tags-head button.section-link';
+      expect(expandedState(element, title)).toBe('false');
+
+      openFolder(fixture, title);
+      expect(element.querySelector('.taghead')).not.toBeNull();
+      expect(expandedState(element, title)).toBe('true');
+
+      openFolder(fixture, title);
+      expect(element.querySelector('.taghead')).toBeNull();
+    });
+
+    it('opens a tag from its name', () => {
+      const fixture = mount({ coarse: true, organising: true, tagTree: tree });
+      const element = fixture.nativeElement as HTMLElement;
+      openFolder(fixture, TAGS_CHEVRON);
+
+      openFolder(fixture, '.tag button.rowbody');
+
+      expect(element.querySelector('.tagfeeds')).not.toBeNull();
+      expect(expandedState(element, '.tag button.rowbody')).toBe('true');
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+
+    it('collapses everything again on the next start, and leaves the drawer as it was', () => {
+      const fixture = mountWithOpenTag();
+      const element = fixture.nativeElement as HTMLElement;
+      organise(fixture, true);
+      openFolder(fixture, TAGS_CHEVRON);
+      openFolder(fixture, '.tag .chevzone');
+      openFolder(fixture, FEEDS_CHEVRON);
+      expect(element.querySelector('.feedlist .feedrow')).not.toBeNull();
+
+      organise(fixture, false);
+
+      expect(element.querySelector('.tagfeeds')).not.toBeNull();
+      expect(element.querySelector('.feedlist .feedrow')).not.toBeNull();
+      expect(localStorage.getItem('sfr.tags.collapsed')).toBeNull();
+      expect(localStorage.getItem('sfr.feeds.collapsed')).toBeNull();
+
+      organise(fixture, true);
+
+      expect(element.querySelector('.taghead')).toBeNull();
+      expect(element.querySelector('.feedlist .feedrow')).toBeNull();
+      openFolder(fixture, TAGS_CHEVRON);
+      expect(element.querySelector('.tagfeeds')).toBeNull();
+    });
+
+    it('shows the untagged feeds while a feed is dragged with Feeds collapsed', () => {
+      const fixture = mount({ coarse: true, organising: true, untagged: [sub(9)] });
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('.feedlist .feedrow')).toBeNull();
+
+      fixture.componentInstance.onFeedDragStart();
+      fixture.detectChanges();
+      expect(element.querySelector('.feedlist .feedrow')).not.toBeNull();
+
+      fixture.componentInstance.onDragEnd();
+      fixture.detectChanges();
+      expect(element.querySelector('.feedlist .feedrow')).toBeNull();
+    });
+
+    it('keeps the collections mounted, and only the drawer draws them as the first views group', () => {
+      const fixture = mount({ coarse: true });
+      const element = fixture.nativeElement as HTMLElement;
+      const favorites = element.querySelector('app-sidebar-collection')!;
+      const card = favorites.closest('.card')!;
+      expect([...card.classList]).toEqual(['card', 'views-group']);
+
+      organise(fixture, true);
+
+      expect(element.querySelector('app-sidebar-collection')).toBe(favorites);
+      expect([...card.classList]).toEqual(['card', 'collections-card']);
+    });
+  });
+
   describe('organise layout', () => {
     afterEach(() => localStorage.clear());
 
-    it('leaves out saved searches and keeps the tags open under a plain head', () => {
+    it('leaves out saved searches and collapses the tags under a button title', () => {
       const fixture = mount({
         coarse: true,
         tagTree: tree,
@@ -3061,15 +3190,14 @@ describe('organise mode', () => {
           },
         ],
       });
-      clickSectionChevron(fixture, '.tags-head');
       fixture.componentRef.setInput('organising', true);
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
 
       expect(element.querySelector('app-sidebar-saved-searches')).toBeNull();
-      expect(element.querySelector('.tags .taghead')).not.toBeNull();
-      expect(element.querySelector('.tags-head .section-link')).toBeNull();
-      expect(element.querySelector('.tags-head .section-chevron')).toBeNull();
+      expect(element.querySelector('.taghead')).toBeNull();
+      expect(element.querySelector('.tags-head .section-link')!.tagName).toBe('BUTTON');
+      expect(element.querySelector(TAGS_CHEVRON)).not.toBeNull();
       expect(element.querySelector('.tags-head .label')!.textContent?.trim()).toBe('Tags');
     });
 
@@ -3085,6 +3213,7 @@ describe('organise mode', () => {
 
   it('the tag dots open the action sheet and route the choice', () => {
     const fixture = mount({ coarse: true, organising: true, tagTree: tree, sheetChoice: 'delete' });
+    openFolder(fixture, TAGS_CHEVRON);
     const deleted = jest.fn();
     tagActions.deleteTag.mockImplementation(deleted);
     fixture.nativeElement.querySelector('.tag .dots').click();
@@ -3116,6 +3245,7 @@ describe('organise mode', () => {
       untagged: [sub(9)],
       sheetChoice: 'edit',
     });
+    openFolder(fixture, FEEDS_CHEVRON);
     const edited = jest.fn();
     manageActions.editSubscription.mockImplementation(edited);
     fixture.nativeElement.querySelector('.feedrow .dots').click();
@@ -3139,6 +3269,7 @@ describe('organise mode', () => {
 
   it('routes each feed sheet switch to its own setter and nothing else', () => {
     const fixture = mount({ coarse: true, organising: true, untagged: [sub(9)] });
+    openFolder(fixture, FEEDS_CHEVRON);
     fixture.nativeElement.querySelector('.feedrow .dots').click();
     const checks = (
       (TestBed.inject(ActionSheet).open as jest.Mock).mock.calls[0][0] as ActionSheetData
@@ -3176,6 +3307,7 @@ describe('organise mode', () => {
 
   it('routes the tag edit choice to editTag and only that', () => {
     const fixture = mount({ coarse: true, organising: true, tagTree: tree, sheetChoice: 'edit' });
+    openFolder(fixture, TAGS_CHEVRON);
     const edited = jest.fn();
     const deleted = jest.fn();
     tagActions.editTag.mockImplementation(edited);
@@ -3192,6 +3324,7 @@ describe('organise mode', () => {
       untagged: [sub(9)],
       sheetChoice: 'unsubscribe',
     });
+    openFolder(fixture, FEEDS_CHEVRON);
     const unsubscribed = jest.fn();
     const edited = jest.fn();
     manageActions.unsubscribe.mockImplementation(unsubscribed);
@@ -3208,6 +3341,7 @@ describe('organise mode', () => {
       tagTree: tree,
       sheetChoice: undefined,
     });
+    openFolder(fixture, TAGS_CHEVRON);
     const emitted = jest.fn();
     tagActions.editTag.mockImplementation(emitted);
     tagActions.deleteTag.mockImplementation(emitted);
@@ -3243,6 +3377,7 @@ describe('organise mode', () => {
     fixture.componentRef.setInput('loading', false);
     fixture.componentRef.setInput('organising', true);
     fixture.detectChanges();
+    openFolder(fixture, TAGS_CHEVRON);
     expect((fixture.nativeElement as HTMLElement).querySelector('.tag .handle')).not.toBeNull();
 
     isCoarse.set(false);
@@ -3291,6 +3426,7 @@ describe('organise mode', () => {
     const nav = mountWithLayout(true, false);
     expect(nav.debugElement.query(By.directive(CdkDrag)).injector.get(CdkDrag).disabled).toBe(true);
     const org = mountWithLayout(true, true);
+    openFolder(org, TAGS_CHEVRON);
     expect(org.debugElement.query(By.directive(CdkDrag)).injector.get(CdkDrag).disabled).toBe(
       false,
     );

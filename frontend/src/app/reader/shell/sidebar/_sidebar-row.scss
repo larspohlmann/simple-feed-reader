@@ -294,6 +294,18 @@
   }
 }
 
+// The reset of a button that toggles a folder. Include it above the row's own rules, which set the padding again.
+@mixin toggle-button($button) {
+  #{$button} {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+}
+
 @mixin slot-button($button, $color) {
   #{$button} {
     flex: none;
@@ -503,7 +515,7 @@
 
   // An expanded section's head bleeds to the card's edges as a band over its list. Hover and current paint
   // the inset pill (::before) at a collapsed head's size; hover tints deeper, as surface-0 vanishes on the band.
-  .section-head:has(> [aria-expanded='true']) {
+  .section-head:not(.organising *):has(> [aria-expanded='true']) {
     position: relative;
 
     // Also the stacking context the ::before pill sits in: the ⋯ menu inside must rise above the rows below.

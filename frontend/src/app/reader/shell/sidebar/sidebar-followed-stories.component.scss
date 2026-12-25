@@ -1,20 +1,12 @@
 @use 'sidebar-row' as row;
 @include row.row-parts;
+@include row.toggle-button('.followed-toggle');
 @include row.folder-head;
 @include row.chevron('.chevzone');
 @include row.sublist;
 
 :host {
   display: contents;
-}
-
-.followed-toggle {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
 .followed-row {

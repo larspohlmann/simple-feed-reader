@@ -1,11 +1,18 @@
 @let hasFolders = labelFolders().length > 0;
-@let shown = hasFolders && (organising() || folder.expanded());
+@let shown =
+  hasFolders && (organising() ? organiseFolders.isOpen(collection()) : folder.expanded());
 <div class="folder-head collection-head" [class.current]="!organising() && headCurrent()">
-  @if (organising()) {
-    <span class="section-link">
-      <app-icon [name]="icon()" size="md" />
-      <span class="label">{{ 'reader.' + collection() | transloco }}</span>
-    </span>
+  @if (organising() && hasFolders) {
+    <button
+      class="section-link section-toggle"
+      type="button"
+      [attr.aria-expanded]="shown"
+      (click)="toggleFolder()"
+    >
+      <ng-container *ngTemplateOutlet="headTitle" />
+    </button>
+  } @else if (organising()) {
+    <span class="section-link"><ng-container *ngTemplateOutlet="headTitle" /></span>
   } @else {
     <a
       class="section-link"
@@ -13,8 +20,7 @@
       [queryParams]="selectionQueryParams({ view: collection() })"
       queryParamsHandling="merge"
     >
-      <app-icon [name]="icon()" size="md" />
-      <span class="label">{{ 'reader.' + collection() | transloco }}</span>
+      <ng-container *ngTemplateOutlet="headTitle" />
       @if (total() > 0) {
         <span class="section-count">{{ total() }}</span>
       }
@@ -42,7 +48,7 @@
       </ng-template>
     </app-sidebar-row-menu>
   }
-  @if (!organising() && hasFolders) {
+  @if (hasFolders) {
     <button
       class="chevzone"
       type="button"
@@ -94,6 +100,11 @@
     }
   </div>
 }
+
+<ng-template #headTitle>
+  <app-icon [name]="icon()" size="md" />
+  <span class="label">{{ 'reader.' + collection() | transloco }}</span>
+</ng-template>
 
 <ng-template #rowGlyph let-label>
   @if (label === null) {

@@ -5,7 +5,7 @@
   display: contents;
 }
 
-// A head has no chevron column; this margin stands in for it so ⋯ lines up with the rows' ⋯.
+// Beside the chevron column without the head's gap, so ⋯ lines up with the rows' ⋯.
 .dots {
-  margin-right: var(--tap-target);
+  margin-right: calc(var(--space-3) * -1);
 }

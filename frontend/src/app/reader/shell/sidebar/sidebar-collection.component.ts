@@ -40,6 +40,7 @@ import { isCollectionSelection } from '../../labels/label-folder';
 import { Selection } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { OrganiseFolders } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
@@ -99,6 +100,7 @@ export class SidebarCollectionComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly rows = inject(SidebarRowActions);
+  protected readonly organiseFolders = inject(OrganiseFolders);
   protected readonly screen = inject(LayoutService);
   protected readonly selectionQueryParams = selectionQueryParams;
 
@@ -166,6 +168,10 @@ export class SidebarCollectionComponent {
   );
 
   protected toggleFolder(): void {
+    if (this.organising()) {
+      this.organiseFolders.toggle(this.collection());
+      return;
+    }
     this.folder.toggle();
     this.labelList.collapse();
   }

@@ -40,50 +40,23 @@
   <div class="sidebar-body" [appScrollOutsideZone]="onScroll">
     @if (organising()) {
       <p class="organise-hint">{{ 'reader.organiseHint' | transloco }}</p>
-      <div class="card collections-card">
-        <app-sidebar-collection
-          collection="favorites"
-          [attr.inert]="offlineInert()"
-          [selection]="selection()"
-          [organising]="true"
-          [dragLocked]="dragLocked()"
-          [dragDelay]="dragDelay()"
-        />
-        <app-sidebar-collection
-          collection="kept"
-          [selection]="selection()"
-          [organising]="true"
-          [dragLocked]="dragLocked()"
-          [dragDelay]="dragDelay()"
-        />
-        @if (labels.labeledCount() > 0) {
-          <app-sidebar-collection
-            collection="labeled"
-            [attr.inert]="offlineInert()"
-            [selection]="selection()"
-            [organising]="true"
-            [dragLocked]="dragLocked()"
-            [dragDelay]="dragDelay()"
-          />
-        }
+    } @else if (screen.isNarrow()) {
+      <div class="drawer-head">
+        <span class="drawer-title">{{ 'reader.feeds' | transloco }}</span>
+        <ng-container *ngTemplateOutlet="feedTools" />
+        <button
+          class="tool close-drawer"
+          type="button"
+          [attr.aria-label]="'reader.closeSidebar' | transloco"
+          [attr.title]="'reader.closeSidebar' | transloco"
+          (click)="closeDrawer.emit()"
+        >
+          <app-icon name="close" size="md" />
+        </button>
       </div>
-    } @else {
-      @if (screen.isNarrow()) {
-        <div class="drawer-head">
-          <span class="drawer-title">{{ 'reader.feeds' | transloco }}</span>
-          <ng-container *ngTemplateOutlet="feedTools" />
-          <button
-            class="tool close-drawer"
-            type="button"
-            [attr.aria-label]="'reader.closeSidebar' | transloco"
-            [attr.title]="'reader.closeSidebar' | transloco"
-            (click)="closeDrawer.emit()"
-          >
-            <app-icon name="close" size="md" />
-          </button>
-        </div>
-      }
-      <div class="card views-group">
+    }
+    <div class="card" [class.collections-card]="organising()" [class.views-group]="!organising()">
+      @if (!organising()) {
         <app-sidebar-views
           section="all-items"
           [attr.inert]="offlineInert()"
@@ -93,29 +66,34 @@
           [likedCount]="likedCount()"
           [viewedCount]="viewedCount()"
         />
+      }
+      <app-sidebar-collection
+        collection="favorites"
+        [attr.inert]="offlineInert()"
+        [selection]="selection()"
+        [organising]="organising()"
+        [dragLocked]="dragLocked()"
+        [dragDelay]="dragDelay()"
+      />
+      <app-sidebar-collection
+        collection="kept"
+        [selection]="selection()"
+        [organising]="organising()"
+        [dragLocked]="dragLocked()"
+        [dragDelay]="dragDelay()"
+      />
+      @if (labels.labeledCount() > 0) {
         <app-sidebar-collection
-          collection="favorites"
+          collection="labeled"
           [attr.inert]="offlineInert()"
           [selection]="selection()"
+          [organising]="organising()"
           [dragLocked]="dragLocked()"
           [dragDelay]="dragDelay()"
         />
-        <app-sidebar-collection
-          collection="kept"
-          [selection]="selection()"
-          [dragLocked]="dragLocked()"
-          [dragDelay]="dragDelay()"
-        />
-        @if (labels.labeledCount() > 0) {
-          <app-sidebar-collection
-            collection="labeled"
-            [attr.inert]="offlineInert()"
-            [selection]="selection()"
-            [dragLocked]="dragLocked()"
-            [dragDelay]="dragDelay()"
-          />
-        }
-      </div>
+      }
+    </div>
+    @if (!organising()) {
       <div class="card views-group" [attr.inert]="offlineInert()">
         <app-sidebar-saved-searches
           [savedSearches]="savedSearches()"
@@ -158,14 +136,15 @@
             "
           />
         </div>
-        @if (tagsExpanded() || organising()) {
+        @if (tagsOpen()) {
           <app-sidebar-tag-tree
             [tagTree]="tagTree()"
             [selection]="selection()"
             [organising]="organising()"
             [dragLocked]="dragLocked()"
             [dragDelay]="dragDelay()"
-            [(expanded)]="expanded"
+            [expanded]="openTags()"
+            (expandedChange)="setOpenTags($event)"
             (feedDropped)="onDrop($event)"
             (feedDragStarted)="onFeedDragStart()"
             (feedDragEnded)="onDragEnd()"
@@ -187,7 +166,7 @@
       }
       <!-- The drop list stays mounted even while collapsed: it is the untag target,
          so unmounting it would strand a feed drag out of a tag. Only its rows
-         collapse. A drag or Organise mode force-shows them so the target reads. -->
+         collapse. A drag force-shows them so the target reads. -->
       <div
         class="feedlist"
         cdkDropList
@@ -196,7 +175,7 @@
         [cdkDropListSortPredicate]="keepsSavedFirst"
         (cdkDropListDropped)="onDrop($event)"
       >
-        @if (feedsExpanded() || dragging() || organising()) {
+        @if (feedsOpen() || dragging()) {
           @for (subscription of untagged(); track subscription.id) {
             <div
               class="feedrow"
@@ -239,10 +218,17 @@
   </div>
 
   <ng-template #sectionHead appSectionHead let-head let-actions="actions">
+    @let open = isSectionOpen(head);
     @if (organising()) {
-      <span class="favicon-slot"><app-icon [name]="head.icon" size="md" /></span>
-      <span class="label">{{ head.label | transloco }}</span>
-      <ng-container *ngTemplateOutlet="actions" />
+      <button
+        class="section-link section-toggle"
+        type="button"
+        [attr.aria-expanded]="open"
+        (click)="toggleSection(head)"
+      >
+        <span class="favicon-slot"><app-icon [name]="head.icon" size="md" /></span>
+        <span class="label">{{ head.label | transloco }}</span>
+      </button>
     } @else {
       <a
         class="section-link"
@@ -256,17 +242,17 @@
           <span class="section-count">{{ groupUnread()[head.group] }}</span>
         }
       </a>
-      <ng-container *ngTemplateOutlet="actions" />
-      <button
-        class="section-chevron"
-        type="button"
-        [attr.aria-expanded]="head.section.expanded()"
-        [attr.aria-label]="head.toggleLabel | transloco"
-        (click)="head.section.toggle()"
-      >
-        <app-icon [name]="head.section.expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
-      </button>
     }
+    <ng-container *ngTemplateOutlet="actions" />
+    <button
+      class="section-chevron"
+      type="button"
+      [attr.aria-expanded]="open"
+      [attr.aria-label]="head.toggleLabel | transloco"
+      (click)="toggleSection(head)"
+    >
+      <app-icon [name]="open ? 'expand_more' : 'chevron_right'" size="dense" />
+    </button>
   </ng-template>
 
   <ng-template #headSlot><span class="slot" aria-hidden="true"></span></ng-template>

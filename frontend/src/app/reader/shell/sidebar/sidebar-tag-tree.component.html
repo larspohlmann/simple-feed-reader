@@ -61,7 +61,12 @@
         <span class="handle" cdkDragHandle aria-hidden="true">
           <app-icon name="drag_indicator" size="md" />
         </span>
-        <span class="rowbody">
+        <button
+          class="rowbody"
+          type="button"
+          [attr.aria-expanded]="open"
+          (click)="toggle(node.tag.id)"
+        >
           <span class="lead">
             <app-tag-glyph
               [name]="node.tag.icon"
@@ -70,7 +75,7 @@
             />
           </span>
           <span class="name">{{ node.tag.name }}</span>
-        </span>
+        </button>
         <button
           class="dots"
           type="button"
