@@ -299,7 +299,7 @@ may run either way (`Ingest → Reader` and `LinkCard → Ingest` both cross `In
 | `Sourcing` (finding feeds) | Discovery, Preview, Catalog, FeedDirectory |
 | `Ingestion` (feed to entries) | Feed, Parser, Category, Language, Scraper, Ingest, Refresh, Retention |
 | `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, LinkResolution, OpenedPage, Comments, Transcript, Chapter |
-| `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Label, Rule, Mute, Reading, SavedPosts, SavedListExport, Search, Opml, EntryList |
+| `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Label, Rule, Mute, Reading, SavedPosts, SavedListExport, EpubExport, Search, Opml, EntryList |
 | `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, AuthorHandle, Thread, Bluesky, Mastodon, Lemmy |
 | `Curation` | Recommendation, Ai, StoryAi, Trending, YourStream |
 | `Identity` | Account, Auth, OAuth, Passkey |
@@ -325,6 +325,11 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
 
 - **Staged videos are files** (#3111). `Social/Media` keeps images waiting for their post in a cache pool, and videos
   as files beside the pools (`CACHE_DIRECTORY` with `-social-videos`), since a pool loads a whole value into memory.
+- **EPUB exports are files too** (#3236). `Library/EpubExport` keeps each user's books, and what is prepared for an
+  unfinished one, beside the pools (`-epub-exports`). Files go before their rows, so a storage error leaves something
+  that can be deleted again. A prepared part is a file, so `EpubExportSweep` can stop between any two images.
+- **A queue is reported by the feature that owns it** (#3236). `Operations/Queue` owns `QueueBacklogSourceInterface`;
+  repositories and services implement it, so `QueueDepths` names none of them.
 - **What both sides need lives on the lower side.** When a module needs something from a module that depends on it, the
   class moves to the module that owns the concept, or the lower module owns an interface the higher one implements
   (`Recommendation\Engine\RecommendationEngine\RecommendationEngineInterface`, implemented in `Recommendation\Llm`

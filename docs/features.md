@@ -25,6 +25,10 @@ screenshots; the [gallery](screenshots.md) has more.
   for browsers and tools such as Raindrop, Linkding, Wallabag or Pinboard) or as
   Google Reader JSON with the article text and labels, for feed readers such as
   FreshRSS.
+- Export the same lists as an EPUB for an e-reader: full article text with images,
+  sorted by feed. Choose how old the articles may be and how many go in. The book is
+  made in the background; Settings → EPUB exports shows its progress and keeps your
+  newest 25 for download.
 - A thumbs-up on every article. On a connected network the like goes to the
   network; anywhere else it is kept locally and counts toward your recommendations.
 - Full-text search across your articles, including exact phrases in quotes.
