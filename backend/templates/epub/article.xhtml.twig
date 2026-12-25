@@ -1,0 +1,15 @@
+{% extends 'epub/page.xhtml.twig' %}
+
+{% block heading %}{{ article.title }}{% endblock %}
+
+{% block content %}
+<h1>{{ article.title }}</h1>
+<p class="meta">{{ [article.feed, article.author, article.date]|filter(part => part != '')|join(' · ') }}</p>
+{% if article.url != '' %}
+<p class="original"><a href="{{ article.url }}">{{ 'original'|trans({}, 'epub', locale) }}</a></p>
+{% endif %}
+{% if article.note != '' %}
+<p class="note">{{ ('note_' ~ article.note)|trans({}, 'epub', locale) }}</p>
+{% endif %}
+{{ article.body|raw }}
+{% endblock %}

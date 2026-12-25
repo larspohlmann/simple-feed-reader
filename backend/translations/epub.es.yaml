@@ -6,3 +6,7 @@ list:
 media:
     video: 'Vídeo'
     audio: 'Audio'
+contents: 'Índice'
+original: 'Artículo original'
+note_unreadable: 'No se ha podido leer la página. Este es el texto del feed.'
+note_preview: 'Esta es la vista previa gratuita de un artículo de pago.'

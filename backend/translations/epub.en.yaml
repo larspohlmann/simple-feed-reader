@@ -6,3 +6,7 @@ list:
 media:
     video: 'Video'
     audio: 'Audio'
+contents: 'Contents'
+original: 'Original article'
+note_unreadable: 'The page could not be read. This is the text from the feed.'
+note_preview: 'This is the free preview of a paywalled article.'
