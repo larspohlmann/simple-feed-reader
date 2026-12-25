@@ -57,6 +57,11 @@ export class EpubExportsStore {
     this.load();
   }
 
+  reload(): void {
+    this.loadProblem.set(null);
+    this.load();
+  }
+
   remove(id: number): void {
     this.actionProblem.set(null);
     this.deleting.update((ids) => toggled(ids, id));
@@ -138,7 +143,7 @@ export class EpubExportsStore {
 
   /** A load still on its way may have been read before the change, so a new one replaces it. */
   private followChange(): void {
-    if (this.loads.isOut()) this.load();
+    if (this.loads.isOut() || this.loadProblem() !== null) this.load();
     else this.schedulePoll();
   }
 

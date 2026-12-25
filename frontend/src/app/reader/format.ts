@@ -280,9 +280,16 @@ export function formatCalendarDay(iso: string, locale: string, now: Date = new D
 
 const BYTES_PER_MEBIBYTE = 1024 * 1024;
 
-/** `4.2 MB` in English, `4,2 MB` in German; whole KB below one MB. */
+/** `4.2 MB` in English, `4,2 Mo` in French; whole kilobytes below one megabyte. */
 export function formatFileSize(bytes: number, locale: string): string {
-  return bytes < BYTES_PER_MEBIBYTE
-    ? `${formatInteger(bytesToKb(bytes), locale)} KB`
-    : `${formatOneDecimal(bytes / BYTES_PER_MEBIBYTE, locale)} MB`;
+  const [value, unit, decimals] =
+    bytes < BYTES_PER_MEBIBYTE
+      ? [bytesToKb(bytes), 'kilobyte', 0]
+      : [bytes / BYTES_PER_MEBIBYTE, 'megabyte', 1];
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
 }

@@ -1642,7 +1642,7 @@
     }
   },
   "problem": {
-    "epub_export_empty": "No article in this list is that recent.",
+    "epub_export_empty": "No article in this list fits these limits.",
     "epub_exports_waiting": "25 exports are still waiting. Wait for one to finish, or delete one.",
     "social_media_too_large": "That file is too large.",
     "social_media_unsupported": "That file type is not supported.",

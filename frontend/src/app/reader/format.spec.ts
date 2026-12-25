@@ -336,12 +336,22 @@ describe('formatCalendarDay', () => {
 describe('formatFileSize', () => {
   it('reads megabytes at one decimal in the given language', () => {
     expect(formatFileSize(4_404_019, 'en')).toBe('4.2 MB');
-    expect(formatFileSize(4_404_019, 'de')).toBe('4,2 MB');
     expect(formatFileSize(1_048_576, 'en')).toBe('1.0 MB');
   });
 
   it('reads whole kilobytes below one megabyte', () => {
-    expect(formatFileSize(524_288, 'en')).toBe('512 KB');
-    expect(formatFileSize(10, 'en')).toBe('1 KB');
+    expect(formatFileSize(524_288, 'en')).toBe('512 kB');
+    expect(formatFileSize(10, 'en')).toBe('1 kB');
+  });
+
+  it.each([
+    ['fr', '4,2 Mo', '512 ko'],
+    ['es', '4,2 MB', '512 kB'],
+    ['de', '4,2 MB', '512 kB'],
+  ])('names the unit as %s does', (locale, megabytes, kilobytes) => {
+    const plain = (text: string): string => text.replace(/\s/g, ' ');
+
+    expect(plain(formatFileSize(4_404_019, locale))).toBe(megabytes);
+    expect(plain(formatFileSize(524_288, locale))).toBe(kilobytes);
   });
 });

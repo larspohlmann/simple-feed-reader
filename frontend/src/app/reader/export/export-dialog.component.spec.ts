@@ -344,7 +344,7 @@ describe('ExportDialogComponent', () => {
     });
 
     it.each([
-      ['epub_export_empty', 422, 'No article in this list is that recent.'],
+      ['epub_export_empty', 422, 'No article in this list fits these limits.'],
       [
         'epub_exports_waiting',
         409,
@@ -362,6 +362,22 @@ describe('ExportDialogComponent', () => {
       expect(fixture.nativeElement.textContent).not.toContain('Server wording.');
       expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
       expect(radios(fixture)).toHaveLength(EXPORT_FORMATS.length);
+    });
+
+    it('gives the focus back to the Export button after a refusal', async () => {
+      const fixture = mount();
+      document.body.appendChild(fixture.nativeElement);
+      const button: HTMLButtonElement =
+        fixture.nativeElement.querySelector('button[type="submit"]');
+
+      pickEpub(fixture);
+      submit(fixture);
+      refuse('epub_export_empty', 422);
+      await settle(fixture);
+
+      expect(button.disabled).toBe(false);
+      expect(document.activeElement).toBe(button);
+      fixture.nativeElement.remove();
     });
 
     it('shows the detail of any other problem', async () => {

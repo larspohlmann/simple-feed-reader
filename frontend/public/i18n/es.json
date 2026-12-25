@@ -1642,7 +1642,7 @@
     }
   },
   "problem": {
-    "epub_export_empty": "Ningún artículo de esta lista es tan reciente.",
+    "epub_export_empty": "Ningún artículo de esta lista cumple estos límites.",
     "epub_exports_waiting": "Todavía hay 25 exportaciones en espera. Espera a que termine una o elimina una.",
     "social_media_too_large": "El archivo es demasiado grande.",
     "social_media_unsupported": "Este formato de archivo no es compatible.",

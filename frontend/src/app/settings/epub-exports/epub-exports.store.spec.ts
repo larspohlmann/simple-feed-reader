@@ -186,6 +186,29 @@ describe('EpubExportsStore', () => {
     expect([store.exports()[0].status, store.actionError()]).toEqual(['ready', null]);
   });
 
+  it('loads again on demand after a failed load', () => {
+    openPage();
+    http.expectOne(URL).flush(null, BAD_GATEWAY);
+
+    store.reload();
+
+    expect(store.loadError()).toBeNull();
+    answerList([anExport()]);
+    expect([ids(), store.hasLoaded()]).toEqual([[1], true]);
+  });
+
+  it('loads again after a change when the last load failed', () => {
+    openPageWith([anExport({ status: 'queued' }), anExport({ id: 2 })]);
+    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    http.expectOne(URL).flush(null, BAD_GATEWAY);
+
+    store.remove(2);
+    deletion(2).flush(null);
+
+    answerList([anExport()]);
+    expect([ids(), store.loadError()]).toEqual([[1], null]);
+  });
+
   it('shows nothing of one account to the next, not even an answer on its way', () => {
     openPageWith([anExport({ status: 'queued' })]);
     jest.advanceTimersByTime(EXPORT_POLL_MS);

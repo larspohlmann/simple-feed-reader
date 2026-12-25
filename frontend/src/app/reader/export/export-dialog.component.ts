@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -60,6 +61,7 @@ export class ExportDialogComponent {
   private readonly i18n = inject(TranslocoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly queuedMessage = viewChild<ElementRef<HTMLElement>>('queuedMessage');
+  private readonly submitButton = viewChild<ButtonComponent>('submitButton');
 
   protected readonly formats = EXPORT_FORMATS;
   protected readonly ageChoices = EPUB_AGE_CHOICES;
@@ -77,6 +79,9 @@ export class ExportDialogComponent {
   constructor() {
     // The focused button is gone by now; focusing the message is what gets it read out.
     effect(() => this.queuedMessage()?.nativeElement.focus());
+    afterRenderEffect(() => {
+      if (this.problem() !== null) this.submitButton()?.focus();
+    });
   }
 
   submit(): void {

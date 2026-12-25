@@ -141,6 +141,95 @@ describe('EpubExportsSectionComponent', () => {
     expect(root().textContent).not.toContain('No exports yet.');
   });
 
+  it('loads again from the banner of a failed load', () => {
+    mount();
+    http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+
+    const retry = root().querySelector<HTMLButtonElement>('app-error-banner button')!;
+    expect(textOf(retry)).toBe('Retry');
+    retry.click();
+    http.expectOne(URL).flush({ exports: [anExport()] });
+    fixture.detectChanges();
+
+    expect(root().querySelector('app-error-banner')).toBeNull();
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('offers no Retry for a refused action', () => {
+    mountWith([anExport()]);
+
+    press('Delete Tech');
+    http
+      .expectOne({ method: 'DELETE', url: `${URL}/1` })
+      .flush(null, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+
+    expect(root().querySelector('app-error-banner button')).toBeNull();
+  });
+
+  describe('keeps the focus', () => {
+    const pressFocused = (name: string): void => {
+      button(name).focus();
+      press(name);
+    };
+
+    beforeEach(() => {
+      mountWith([
+        anExport({ id: 3, name: 'New', status: 'failed' }),
+        anExport({ id: 2, name: 'Middle' }),
+        anExport({ id: 1, name: 'Old' }),
+      ]);
+      document.body.appendChild(root());
+    });
+
+    afterEach(() => {
+      root().remove();
+      http.match(() => true);
+    });
+
+    it('on the next row’s Delete button after a deletion', () => {
+      pressFocused('Delete Middle');
+
+      expect(document.activeElement).toBe(button('Delete Old'));
+    });
+
+    it('on the previous row’s after the last one, and on the group after the only one', () => {
+      pressFocused('Delete Old');
+      expect(document.activeElement).toBe(button('Delete Middle'));
+
+      pressFocused('Delete Middle');
+      expect(document.activeElement).toBe(button('Delete New'));
+
+      pressFocused('Delete New');
+      expect(document.activeElement).toBe(root().querySelector('app-settings-group'));
+    });
+
+    it('on the same row’s Delete button once a retry is accepted', () => {
+      pressFocused('Retry New');
+      expect(document.activeElement).not.toBe(button('Delete New'));
+
+      http
+        .expectOne({ method: 'POST', url: `${URL}/3/retry` })
+        .flush({ export: anExport({ id: 3, name: 'New', status: 'queued' }) });
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(button('Delete New'));
+    });
+
+    it('where the user took it while a retry was out', () => {
+      pressFocused('Retry New');
+      button('Download Old').focus();
+
+      http
+        .expectOne({ method: 'POST', url: `${URL}/3/retry` })
+        .flush({ export: anExport({ id: 3, name: 'New', status: 'queued' }) });
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(button('Download Old'));
+    });
+  });
+
   it('removes a row at once and brings it back with the message when refused', () => {
     mountWith([anExport()]);
 

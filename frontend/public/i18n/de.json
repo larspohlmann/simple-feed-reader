@@ -1642,7 +1642,7 @@
     }
   },
   "problem": {
-    "epub_export_empty": "Kein Artikel in dieser Liste ist so neu.",
+    "epub_export_empty": "Kein Artikel in dieser Liste passt zu dieser Auswahl.",
     "epub_exports_waiting": "25 Exporte warten noch. Warte, bis einer fertig ist, oder lösche einen.",
     "social_media_too_large": "Die Datei ist zu groß.",
     "social_media_unsupported": "Dieses Dateiformat wird nicht unterstützt.",

@@ -67,7 +67,7 @@
       {{ (queued() ? 'common.close' : 'common.cancel') | transloco }}
     </app-button>
     @if (!queued()) {
-      <app-button footer type="submit" variant="primary" [loading]="submitting()">
+      <app-button #submitButton footer type="submit" variant="primary" [loading]="submitting()">
         {{ 'reader.export.submit' | transloco }}
       </app-button>
     }

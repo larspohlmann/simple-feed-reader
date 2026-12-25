@@ -1,14 +1,25 @@
 <app-settings-stack>
   <app-settings-group
+    #group
+    role="group"
+    tabindex="-1"
+    [attr.aria-label]="'settings.epubExports.title' | transloco"
     icon="menu_book"
     [title]="'settings.epubExports.title' | transloco"
     [caption]="'settings.epubExports.caption' | transloco"
   >
-    @for (message of errors(); track $index) {
+    @if (loadError(); as message) {
+      <app-error-banner
+        [message]="message"
+        [actionLabel]="'common.retry' | transloco"
+        (action)="reload()"
+      />
+    }
+    @if (actionError(); as message) {
       <app-error-banner [message]="message" />
     }
 
-    @if (store.hasLoaded() && rows().length === 0 && store.loadError() === null) {
+    @if (store.hasLoaded() && rows().length === 0 && loadError() === null) {
       <p class="empty">{{ 'settings.epubExports.empty' | transloco }}</p>
     }
 
@@ -57,17 +68,18 @@
             [loading]="store.busyIds().has(row.id)"
             [ariaLabel]="'settings.epubExports.retryNamed' | transloco: { name: row.name }"
             [ariaDescribedBy]="'epub-export-' + row.id"
-            (click)="store.retry(row.id)"
+            (click)="retry(row.id)"
           >
             {{ 'common.retry' | transloco }}
           </app-button>
         }
         <app-button
+          #deleteButton
           variant="danger-outline"
           size="sm"
           [ariaLabel]="'settings.epubExports.deleteNamed' | transloco: { name: row.name }"
           [ariaDescribedBy]="'epub-export-' + row.id"
-          (click)="store.remove(row.id)"
+          (click)="remove(row.id, $index)"
         >
           {{ 'common.delete' | transloco }}
         </app-button>
