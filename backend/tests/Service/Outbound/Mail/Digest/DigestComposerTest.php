@@ -28,6 +28,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\BuildsDigestComposer;
 use App\Tests\Support\FixedDigestSource;
 use App\Tests\Support\FixedPublicBaseUrl;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\TrendingFixtures;
 
 /** A search with no matches contributes no group, and a user with nothing to report gets no digest at all. */
@@ -100,6 +101,28 @@ final class DigestComposerTest extends DbTestCase
         self::assertFalse($model->groups[0]->hasMore);
     }
 
+    public function testOneQueryLoadsOnlyThePostsTheSectionsShow(): void
+    {
+        $posts = array_map(fn (int $index): Entry => $this->post('Post ' . $index), range(1, 12));
+        $others = [$this->post('Other 1'), $this->post('Other 2')];
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->composeFrom(
+            new FixedDigestSource([self::section('Alpha', ...$posts), self::section('Beta', ...$others)]),
+            new FixedDigestSource([self::section('Gamma', $posts[0])]),
+        );
+
+        $rowQueries = $recorder->queriesSelectingFrom('entry');
+        self::assertCount(1, $rowQueries);
+        self::assertStringContainsString(
+            '.id IN (' . implode(', ', array_fill(0, 12, '?')) . ')',
+            $rowQueries[0],
+            'Ten of Alpha and two of Beta; Gamma repeats one.',
+        );
+    }
+
     public function testAPostThatIsGoneIsLeftOut(): void
     {
         $first = $this->post('First')->requireId();
@@ -147,6 +170,21 @@ final class DigestComposerTest extends DbTestCase
         );
 
         self::assertSame('https://reader.example/', $model?->openReaderUrl);
+    }
+
+    public function testASourceWhosePostsAreAllGoneDoesNotNameThePage(): void
+    {
+        $gone = new FixedDigestSource([new DigestSectionModel('Alpha', 'more', [self::GONE])], '?view=gone');
+        $section = self::section('Beta', $this->post('Post'));
+
+        self::assertSame(
+            'https://reader.example/',
+            $this->composeFrom($gone, new FixedDigestSource([$section]))?->openReaderUrl,
+        );
+        self::assertSame(
+            'https://reader.example/?view=beta',
+            $this->composeFrom($gone, new FixedDigestSource([$section], '?view=beta'))?->openReaderUrl,
+        );
     }
 
     public function testNoSectionMeansNoMail(): void

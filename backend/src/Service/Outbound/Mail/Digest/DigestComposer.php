@@ -19,7 +19,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 /** A user with nothing to report gets null, so the mailer never sends a blank email. */
 final readonly class DigestComposer
 {
-    /** The most entries one section shows. */
+    /** The most entries one section shows, and so loads: a wide window matches hundreds. */
     public const int PER_SECTION = 10;
 
     private const int SUMMARY_MAX = 200;
@@ -35,41 +35,50 @@ final readonly class DigestComposer
 
     public function compose(User $user, \DateTimeImmutable $since): ?DigestModel
     {
-        $userId = $user->requireId();
         $sections = [];
-        $overviewPath = null;
+        $overviewPaths = [];
         foreach ($this->sources as $source) {
-            $found = $source->findSections($userId, $since);
-            if ($found !== []) {
-                $sections = [...$sections, ...$found];
-                $overviewPath ??= $source->overviewPath();
+            foreach ($source->findSections($user->requireId(), $since) as $section) {
+                $sections[] = $section;
+                $overviewPaths[] = $source->overviewPath();
             }
         }
-        $groups = $this->buildGroups($userId, $sections);
+        $groups = $this->buildGroups($user->requireId(), $sections);
         if ($groups === []) {
             return null;
         }
 
         return new DigestModel(
-            $groups,
+            array_values($groups),
             array_sum(array_map(static fn (DigestGroupModel $group): int => $group->totalCount, $groups)),
-            $this->links->pageUrl($overviewPath ?? ''),
+            $this->links->pageUrl(self::pickOverviewPath(array_intersect_key($overviewPaths, $groups))),
         );
+    }
+
+    /** @param array<int, ?string> $overviewPaths */
+    private static function pickOverviewPath(array $overviewPaths): string
+    {
+        return array_find($overviewPaths, static fn (?string $path): bool => $path !== null) ?? '';
     }
 
     /**
      * @param list<DigestSectionModel> $sections
      *
-     * @return list<DigestGroupModel>
+     * @return array<int, DigestGroupModel> by the section's position; a section whose posts are all gone has no key
      */
     private function buildGroups(int $userId, array $sections): array
     {
-        $entriesById = $this->buildShownEntries($userId, $sections);
+        $shownIds = array_map(
+            static fn (DigestSectionModel $section): array
+                => \array_slice($section->entryIds, 0, self::PER_SECTION),
+            $sections,
+        );
+        $entriesById = $this->buildEntriesById($userId, array_values(array_unique(array_merge(...$shownIds))));
         $groups = [];
-        foreach ($sections as $section) {
-            $entries = self::pickInOrder(self::cutToShownIds($section), $entriesById);
+        foreach ($sections as $position => $section) {
+            $entries = self::pickInOrder($shownIds[$position], $entriesById);
             if ($entries !== []) {
-                $groups[] = $this->buildGroup($section, $entries);
+                $groups[$position] = $this->buildGroup($section, $entries);
             }
         }
 
@@ -77,27 +86,18 @@ final readonly class DigestComposer
     }
 
     /**
-     * Loads only what the mail shows: a wide window matches hundreds of posts, and reading them all would time out.
+     * @param list<int> $entryIds
      *
-     * @param list<DigestSectionModel> $sections
-     *
-     * @return array<int, DigestEntryModel> by entry id
+     * @return array<int, DigestEntryModel>
      */
-    private function buildShownEntries(int $userId, array $sections): array
+    private function buildEntriesById(int $userId, array $entryIds): array
     {
-        $shownIds = array_merge(...array_map(self::cutToShownIds(...), $sections));
         $entriesById = [];
-        foreach ($this->entries->findCompletionRowsForUser($userId, array_values(array_unique($shownIds))) as $row) {
+        foreach ($this->entries->findCompletionRowsForUser($userId, $entryIds) as $row) {
             $entriesById[$row->entry->requireId()] = $this->buildEntry($row);
         }
 
         return $entriesById;
-    }
-
-    /** @return list<int> */
-    private static function cutToShownIds(DigestSectionModel $section): array
-    {
-        return \array_slice($section->entryIds, 0, self::PER_SECTION);
     }
 
     /**
