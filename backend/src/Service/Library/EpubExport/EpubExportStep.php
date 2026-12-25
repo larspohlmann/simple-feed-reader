@@ -32,42 +32,37 @@ final readonly class EpubExportStep
     public function runNext(EpubExport $export): void
     {
         $article = $this->articles->findNextUnprepared($export);
-        if ($article === null) {
+        if (($article ?? $export)->hasReachedMaxStarts()) {
+            $this->failExport($export);
+        } elseif ($article === null) {
             $this->completeBook($export);
-
-            return;
+        } else {
+            $this->advanceArticle($article);
         }
-
-        $this->advanceArticle($export, $article);
     }
 
     /** The start is stored before anything of the article is loaded, so whatever crashes or is killed counts. */
-    private function advanceArticle(EpubExport $export, EpubExportArticle $article): void
+    private function advanceArticle(EpubExportArticle $article): void
     {
-        if ($article->getStarts() >= EpubExport::MAX_STARTS) {
-            $this->failExport($export);
-
-            return;
-        }
-        $export->markPreparing();
+        $article->getExport()->markPreparing();
         $article->recordStart();
         $this->entityManager->flush();
 
-        $row = $this->findRow($export, $article);
+        $row = $this->findRow($article);
         if ($row === null) {
             $this->entityManager->remove($article);
         } else {
-            $this->articlePreparation->prepareNextPart($export, $article, $row);
+            $this->articlePreparation->prepareNextPart($article, $row);
             $article->resetStarts();
         }
         $this->entityManager->flush();
     }
 
     /** Null once the export's user can no longer see the article. */
-    private function findRow(EpubExport $export, EpubExportArticle $article): ?EntryListRow
+    private function findRow(EpubExportArticle $article): ?EntryListRow
     {
         $rows = $this->entryList->findCompletionRowsForUser(
-            $export->getUser()->requireId(),
+            $article->getExport()->getUser()->requireId(),
             [$article->getEntry()->requireId()],
         );
 
@@ -76,11 +71,6 @@ final readonly class EpubExportStep
 
     private function completeBook(EpubExport $export): void
     {
-        if ($export->getStarts() >= EpubExport::MAX_STARTS) {
-            $this->failExport($export);
-
-            return;
-        }
         $export->recordStart();
         $this->entityManager->flush();
 

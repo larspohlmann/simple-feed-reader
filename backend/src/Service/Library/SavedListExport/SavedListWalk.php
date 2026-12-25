@@ -9,7 +9,6 @@ use App\Repository\EntryLabelRepository;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
-use App\Repository\EntryQuery;
 use App\Service\Library\SavedListExport\Model\SavedListEntryModel;
 use App\Service\Library\SavedListExport\Model\SavedListOriginModel;
 use App\Service\Library\SavedListExport\Model\SavedListScopeModel;
@@ -31,7 +30,7 @@ final readonly class SavedListWalk
     {
         $cursor = null;
         do {
-            $query = $this->buildQuery($userId, $scope, $cursor);
+            $query = $scope->toQuery($userId, $cursor);
             $rows = $this->entryList->listForUser($query);
             if ($rows === []) {
                 return;
@@ -41,19 +40,6 @@ final readonly class SavedListWalk
             $this->entityManager->clear();
             yield $models;
         } while (\count($rows) >= $query->limit);
-    }
-
-    private function buildQuery(int $userId, SavedListScopeModel $scope, ?EntryCursor $cursor): EntryQuery
-    {
-        $query = new EntryQuery(
-            userId: $userId,
-            view: $scope->view,
-            cursor: $cursor,
-            limit: EntryQuery::MAX_LIMIT,
-            order: $scope->order,
-        );
-
-        return $scope->labelScope === null ? $query : $query->withLabelScope($scope->labelScope);
     }
 
     private function buildCursorAfter(EntryListSort $sort, EntryListRow $row): EntryCursor

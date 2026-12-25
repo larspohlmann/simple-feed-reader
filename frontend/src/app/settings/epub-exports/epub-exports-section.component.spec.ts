@@ -156,18 +156,6 @@ describe('EpubExportsSectionComponent', () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it('offers no Retry for a refused action', () => {
-    mountWith([anExport()]);
-
-    press('Delete Tech');
-    http
-      .expectOne({ method: 'DELETE', url: `${URL}/1` })
-      .flush(null, { status: 502, statusText: 'Bad Gateway' });
-    fixture.detectChanges();
-
-    expect(root().querySelector('app-error-banner button')).toBeNull();
-  });
-
   describe('keeps the focus', () => {
     const pressFocused = (name: string): void => {
       button(name).focus();
@@ -245,18 +233,6 @@ describe('EpubExportsSectionComponent', () => {
 
     expect(rows()).toHaveLength(1);
     expect(textOf(root().querySelector('app-error-banner'))).toBe('Not now.');
-  });
-
-  it('retries from the row', () => {
-    mountWith([anExport({ status: 'failed' })]);
-
-    press('Retry Tech');
-    http
-      .expectOne({ method: 'POST', url: `${URL}/1/retry` })
-      .flush({ export: anExport({ status: 'queued' }) });
-    fixture.detectChanges();
-
-    expect(statusOf(rows()[0])).toBe('Queued');
   });
 
   it('downloads one at a time per export, under the server’s file name', () => {

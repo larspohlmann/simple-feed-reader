@@ -6,6 +6,8 @@ namespace App\Service\Library\SavedListExport\Model;
 
 use App\Enum\EntryView;
 use App\Enum\ListOrder;
+use App\Pagination\EntryCursor;
+use App\Repository\EntryQuery;
 use App\Repository\LabelScope;
 
 final readonly class SavedListScopeModel
@@ -17,6 +19,19 @@ final readonly class SavedListScopeModel
         public ?string $labelName,
         public ListOrder $order,
     ) {
+    }
+
+    public function toQuery(int $userId, ?EntryCursor $cursor = null): EntryQuery
+    {
+        $query = new EntryQuery(
+            userId: $userId,
+            view: $this->view,
+            cursor: $cursor,
+            limit: EntryQuery::MAX_LIMIT,
+            order: $this->order,
+        );
+
+        return $this->labelScope === null ? $query : $query->withLabelScope($this->labelScope);
     }
 
     public function exportName(): string

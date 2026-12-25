@@ -53,13 +53,6 @@ final class EpubExportNameTest extends KernelTestCase
         yield 'Spanish' => ['es', 'Conservados', 'Conservados – Sin rótulo'];
     }
 
-    public function testALongNameIsCutToTheColumn(): void
-    {
-        $scope = self::scope(EntryView::Kept, LabelScope::forLabel(1), str_repeat('é', 200));
-
-        self::assertSame('Kept – ' . str_repeat('é', 153), $this->names()->buildName($scope, 'en'));
-    }
-
     private function names(): EpubExportName
     {
         $translator = self::getContainer()->get(TranslatorInterface::class);

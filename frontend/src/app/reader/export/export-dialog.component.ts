@@ -85,7 +85,7 @@ export class ExportDialogComponent {
   }
 
   submit(): void {
-    if (this.submitting() || this.queued()) return;
+    if (this.submitting()) return;
     this.submitting.set(true);
     this.problem.set(null);
     const format = this.chosen();

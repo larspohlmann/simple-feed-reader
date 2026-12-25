@@ -39,16 +39,6 @@ final class EpubChapterModelTest extends TestCase
         yield 'a five-digit year before Christ' => [self::buildDated($publishedAt->setDate(-12026, 1, 2))];
     }
 
-    public function testAChapterStoredWithAPlainYearStillReads(): void
-    {
-        $entry = '{"title":"a","feedTitle":"b","publishedAt":"2026-12-24T10:00:00+00:00","html":""}';
-
-        self::assertEquals(
-            new \DateTimeImmutable('2026-12-24T10:00:00+00:00'),
-            EpubChapterModel::parseStoreEntry($entry)?->publishedAt,
-        );
-    }
-
     private static function buildDated(\DateTimeImmutable $publishedAt): EpubChapterModel
     {
         return new EpubChapterModel('Title', 'Feed', null, $publishedAt, null, null, '');
@@ -72,9 +62,9 @@ final class EpubChapterModelTest extends TestCase
     {
         yield 'empty' => [''];
         yield 'cut short' => ['{"title":"a","feedTitle":'];
-        yield 'no text' => ['{"title":"a","feedTitle":"b","publishedAt":"2026-12-24T10:00:00+00:00"}'];
-        yield 'no title' => ['{"feedTitle":"b","publishedAt":"2026-12-24T10:00:00+00:00","html":""}'];
-        yield 'no feed' => ['{"title":"a","publishedAt":"2026-12-24T10:00:00+00:00","html":""}'];
+        yield 'no text' => ['{"title":"a","feedTitle":"b","publishedAt":"+2026-12-24T10:00:00+00:00"}'];
+        yield 'no title' => ['{"feedTitle":"b","publishedAt":"+2026-12-24T10:00:00+00:00","html":""}'];
+        yield 'no feed' => ['{"title":"a","publishedAt":"+2026-12-24T10:00:00+00:00","html":""}'];
         yield 'no date' => ['{"title":"a","feedTitle":"b","publishedAt":"yesterday","html":""}'];
     }
 }

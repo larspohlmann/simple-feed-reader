@@ -43,12 +43,11 @@ final readonly class EpubWriter
     {
         $this->requireStored($zip->addFromString('mimetype', 'application/epub+zip'));
         $this->requireStored($zip->setCompressionName('mimetype', \ZipArchive::CM_STORE));
-        $images = $this->selectDistinctImages($book);
-        foreach ($this->renderTexts($book, $images) as $name => $text) {
+        foreach ($this->renderTexts($book) as $name => $text) {
             $this->requireStored($zip->addFromString($name, $text));
             $this->requireStored($zip->setCompressionName($name, \ZipArchive::CM_DEFLATE));
         }
-        foreach ($images as $image) {
+        foreach ($book->images as $image) {
             $name = 'OEBPS/' . $image->pathInBook;
             $this->requireStored(@$zip->addFile($image->file, $name));
             $this->requireStored($zip->setCompressionName($name, \ZipArchive::CM_STORE));
@@ -62,23 +61,8 @@ final readonly class EpubWriter
         }
     }
 
-    /** @return list<EpubImageModel> */
-    private function selectDistinctImages(EpubBookModel $book): array
-    {
-        $images = [];
-        foreach ($book->images as $image) {
-            $images[$image->pathInBook] = $image;
-        }
-
-        return array_values($images);
-    }
-
-    /**
-     * @param list<EpubImageModel> $images
-     *
-     * @return iterable<string, string> content by name in the archive
-     */
-    private function renderTexts(EpubBookModel $book, array $images): iterable
+    /** @return iterable<string, string> content by name in the archive */
+    private function renderTexts(EpubBookModel $book): iterable
     {
         $sections = $this->buildContents($book);
         $context = [
@@ -87,7 +71,7 @@ final readonly class EpubWriter
             'locale' => XmlText::clean($book->locale),
             'modified' => $book->modifiedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'sections' => $sections,
-            'images' => $images,
+            'images' => $book->images,
         ];
 
         yield 'META-INF/container.xml' => $this->twig->render('epub/container.xml.twig');

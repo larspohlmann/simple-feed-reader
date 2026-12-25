@@ -75,7 +75,7 @@ final readonly class EpubBookFactory
             foreach ($this->bodyConverter->findImageUrls($chapter->html) as $address) {
                 $file = $this->files->findImage($export, $address);
                 if ($file !== null) {
-                    $images[$address] = new EpubImageModel('images/' . sha1($address) . '.jpg', $file);
+                    $images[$address] = new EpubImageModel('images/' . basename($file), $file);
                 }
             }
         }

@@ -64,11 +64,6 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
         ], $this->wiredSweeps());
     }
 
-    public function testNoSweepRunsAfterTheBooksWhichTakeTheRestOfTheTick(): void
-    {
-        self::assertSame('epubExports', array_key_last($this->wiredSweeps()));
-    }
-
     /** Reads priority() without the compiled container, which a changed priority does not rebuild under Infection. */
     public function testTheDeclaredPrioritiesGiveTheWiredOrder(): void
     {

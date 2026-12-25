@@ -57,13 +57,23 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     public function buildPreview(string $bytes, int $maxWidth): string
     {
-        $image = $this->decodeUpright($bytes);
-        if (imagesx($image) > $maxWidth) {
-            $height = max(1, intdiv(imagesy($image) * $maxWidth, imagesx($image)));
-            $image = $this->resizeImage($image, $maxWidth, $height);
+        $image = $this->decodeImage($bytes);
+        $orientation = $this->readOrientation($bytes);
+        $uprightWidth = match ($orientation) {
+            5, 6, 7, 8 => imagesy($image),
+            default => imagesx($image),
+        };
+        if ($uprightWidth > $maxWidth) {
+            $image = $this->resizeImage(
+                $image,
+                max(1, intdiv(imagesx($image) * $maxWidth, $uprightWidth)),
+                max(1, intdiv(imagesy($image) * $maxWidth, $uprightWidth)),
+            );
         }
+        // Turned only once it is small: turning holds a second copy of the image.
+        $upright = $this->rotateUpright($image, $orientation);
 
-        return $this->encodeJpeg($this->flattenOnWhite($image), self::PREVIEW_QUALITY);
+        return $this->encodeJpeg($this->flattenOnWhite($upright), self::PREVIEW_QUALITY);
     }
 
     public function readDimensions(string $bytes): ImageDimensionsModel

@@ -239,13 +239,9 @@ final class EpubExportQueueTest extends DbTestCase
     {
         $container = self::getContainer();
         $translator = $container->get(TranslatorInterface::class);
-        self::assertInstanceOf(TranslatorInterface::class, $translator);
         $predicates = $container->get(EntryScopePredicates::class);
-        self::assertInstanceOf(EntryScopePredicates::class, $predicates);
         $collapse = $container->get(DuplicateCollapseDql::class);
-        self::assertInstanceOf(DuplicateCollapseDql::class, $collapse);
         $projection = $container->get(EntryProjection::class);
-        self::assertInstanceOf(EntryProjection::class, $projection);
 
         return new EpubExportQueue(
             $this->exports,

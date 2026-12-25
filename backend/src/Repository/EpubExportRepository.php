@@ -11,7 +11,6 @@ use App\Service\Operations\Queue\Model\QueueBacklogModel;
 use App\Service\Operations\Queue\Model\QueueName;
 use App\Service\Operations\Queue\QueueBacklogSource\QueueBacklogSourceInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<EpubExport> */
@@ -25,15 +24,7 @@ final class EpubExportRepository extends ServiceEntityRepository implements Queu
     /** @return list<EpubExport> newest first */
     public function findAllForUser(int $userId): array
     {
-        /** @var list<EpubExport> $exports */
-        $exports = $this->createQueryBuilder('export')
-            ->where('IDENTITY(export.user) = :user')
-            ->setParameter('user', $userId)
-            ->orderBy('export.id', 'DESC')
-            ->getQuery()
-            ->getResult();
-
-        return $exports;
+        return $this->findBy(['user' => $userId], ['id' => 'DESC']);
     }
 
     /** @throws RecordNotFoundException */
@@ -46,12 +37,7 @@ final class EpubExportRepository extends ServiceEntityRepository implements Queu
 
     public function countUnfinishedForUser(int $userId): int
     {
-        return (int) $this->buildUnfinishedQuery()
-            ->select('COUNT(export.id)')
-            ->andWhere('IDENTITY(export.user) = :user')
-            ->setParameter('user', $userId)
-            ->getQuery()
-            ->getSingleScalarResult();
+        return $this->count(['user' => $userId, 'status' => EpubExportStatus::unfinished()]);
     }
 
     /** @return list<EpubExport> the oldest finished ones, as many as the exports exceed $keep, oldest first */
@@ -68,13 +54,7 @@ final class EpubExportRepository extends ServiceEntityRepository implements Queu
 
     public function findNextUnfinished(): ?EpubExport
     {
-        $export = $this->buildUnfinishedQuery()
-            ->orderBy('export.id')
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
-
-        return $export instanceof EpubExport ? $export : null;
+        return $this->findOneBy(['status' => EpubExportStatus::unfinished()], ['id' => 'ASC']);
     }
 
     public function hasAny(): bool
@@ -90,18 +70,13 @@ final class EpubExportRepository extends ServiceEntityRepository implements Queu
     public function findBacklog(QueueName $queue): QueueBacklogModel
     {
         /** @var array{waiting: int|string, oldest: ?string} $row */
-        $row = $this->buildUnfinishedQuery()
+        $row = $this->createQueryBuilder('export')
             ->select('COUNT(export.id) AS waiting', 'MIN(export.createdAt) AS oldest')
+            ->where('export.status IN (:unfinished)')
+            ->setParameter('unfinished', EpubExportStatus::unfinished())
             ->getQuery()
             ->getSingleResult();
 
         return QueueBacklogModel::fromAggregate($row['waiting'], $row['oldest']);
-    }
-
-    private function buildUnfinishedQuery(): QueryBuilder
-    {
-        return $this->createQueryBuilder('export')
-            ->andWhere('export.status IN (:unfinished)')
-            ->setParameter('unfinished', [EpubExportStatus::Queued, EpubExportStatus::Preparing]);
     }
 }

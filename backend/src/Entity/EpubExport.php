@@ -107,9 +107,14 @@ final class EpubExport
         return $this->starts;
     }
 
+    public function hasReachedMaxStarts(): bool
+    {
+        return $this->starts >= self::MAX_STARTS;
+    }
+
     public function isUnfinished(): bool
     {
-        return $this->status === EpubExportStatus::Queued || $this->status === EpubExportStatus::Preparing;
+        return \in_array($this->status, EpubExportStatus::unfinished(), true);
     }
 
     public function markPreparing(): void

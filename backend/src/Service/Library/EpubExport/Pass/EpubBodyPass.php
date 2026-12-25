@@ -20,7 +20,7 @@ final class EpubBodyPass
 {
     private const array KEPT_ELEMENTS = [
         'p', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'pre', 'code', 'em',
-        'strong', 'b', 'i', 'u', 's', 'small', 'sub', 'sup', 'mark', 'br', 'hr', 'figure', 'figcaption', 'img', 'a',
+        'strong', 'b', 'i', 'u', 's', 'small', 'sub', 'sup', 'mark', 'br', 'hr', 'figure', 'figcaption', 'a',
         'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'span', 'div', 'q', 'cite', 'abbr', 'del',
         'ins', 'kbd', 'samp', 'var',
     ];
@@ -28,6 +28,7 @@ final class EpubBodyPass
     private const array CELL_ATTRIBUTES = ['colspan', 'rowspan'];
 
     public const array KEPT_ATTRIBUTES = [
+        'img' => ['alt'],
         'ol' => ['start'],
         'th' => self::CELL_ATTRIBUTES,
         'td' => self::CELL_ATTRIBUTES,
@@ -118,7 +119,7 @@ final class EpubBodyPass
         }
 
         $copy = $this->appendElement($target, $name);
-        $this->copyAttributes($source, $copy, self::KEPT_ATTRIBUTES[$name] ?? []);
+        $this->copyAttributes($source, $copy);
         if ($name === 'a') {
             $this->copyLinkAddress($source, $copy);
         }
@@ -144,9 +145,9 @@ final class EpubBodyPass
         return $element;
     }
 
-    /** @param list<string> $ownAttributes */
-    private function copyAttributes(Element $source, Element $copy, array $ownAttributes): void
+    private function copyAttributes(Element $source, Element $copy): void
     {
+        $ownAttributes = self::KEPT_ATTRIBUTES[$copy->localName] ?? [];
         foreach ([...$ownAttributes, ...self::GLOBAL_ATTRIBUTES] as $attribute) {
             $value = $source->getAttribute($attribute);
             if ($value !== null) {
@@ -176,7 +177,7 @@ final class EpubBodyPass
 
         $image = $this->appendElement($target, 'img');
         $image->setAttribute('src', $path);
-        $this->copyAttributes($source, $image, ['alt']);
+        $this->copyAttributes($source, $image);
     }
 
     private function appendMediaLink(Element $media, Element $target, string $word): void

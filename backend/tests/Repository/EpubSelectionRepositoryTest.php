@@ -40,11 +40,8 @@ final class EpubSelectionRepositoryTest extends DbTestCase
     {
         parent::setUp();
         $predicates = self::getContainer()->get(EntryScopePredicates::class);
-        self::assertInstanceOf(EntryScopePredicates::class, $predicates);
         $collapse = self::getContainer()->get(DuplicateCollapseDql::class);
-        self::assertInstanceOf(DuplicateCollapseDql::class, $collapse);
         $projection = self::getContainer()->get(EntryProjection::class);
-        self::assertInstanceOf(EntryProjection::class, $projection);
         $this->selection = new EpubSelectionRepository($predicates, $collapse, $projection);
         $this->reader = $this->user('epub-selection@example.com');
         $this->feed = $this->followedFeed($this->reader);

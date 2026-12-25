@@ -14,6 +14,7 @@ use App\Repository\ThreadChainRepository;
 use App\Service\Content\Reader\OriginalHeroResolver;
 use App\Service\Foundation\Html\Support\HtmlDocumentParser;
 use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
+use App\Service\Foundation\Text\Support\HtmlAnchor;
 use App\Service\Foundation\Text\Support\HtmlEscape;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Library\EpubExport\Support\AddressAttribute;
@@ -91,7 +92,7 @@ final readonly class EpubFeedTextComposer
 
     private function buildLink(string $address, string $text): string
     {
-        return sprintf('<p><a href="%s">%s</a></p>', HtmlEscape::text($address), HtmlEscape::text($text));
+        return '<p>' . HtmlAnchor::to($address, $text) . '</p>';
     }
 
     private function buildParagraph(string $text): string

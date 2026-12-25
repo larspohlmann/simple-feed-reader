@@ -4,7 +4,7 @@
       <p #queuedMessage class="queued" role="status" tabindex="-1">
         {{ 'reader.export.queued' | transloco }}
       </p>
-      <a class="exports-link" routerLink="/settings/epub-exports" (click)="ref.close()">
+      <a routerLink="/settings/epub-exports" (click)="ref.close()">
         {{ 'reader.export.openEpubExports' | transloco }}
       </a>
     } @else {

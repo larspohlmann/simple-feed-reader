@@ -81,7 +81,6 @@ final class EpubWriterTest extends KernelTestCase
         self::assertEqualsCanonicalizing(array_values(array_diff(array_keys($entries), $outside)), $manifest);
         self::assertSame([...$outside], array_values(array_intersect(array_keys($entries), $outside)));
         self::assertSame('jpeg bytes', $entries['OEBPS/' . self::PHOTO]);
-        self::assertCount(1, array_keys($manifest, 'OEBPS/' . self::PHOTO, true));
     }
 
     public function testImagesAreStoredAndTextIsDeflated(): void
@@ -387,7 +386,7 @@ final class EpubWriterTest extends KernelTestCase
                 ]),
                 new EpubSectionModel('Beta', [$this->buildArticle('Third')]),
             ],
-            $images ?? [$photo, $photo],
+            $images ?? [$photo],
         );
     }
 

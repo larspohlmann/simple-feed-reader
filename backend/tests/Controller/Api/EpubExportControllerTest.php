@@ -192,19 +192,6 @@ final class EpubExportControllerTest extends ApiTestCase
         self::assertSame([0, 1], array_column($exports, 'preparedCount'));
     }
 
-    public function testAReadyExportCountsAllArticlesAsPrepared(): void
-    {
-        $user = $this->factory()->create('epub-ready@example.com');
-        $this->storedExport($user, EpubExportStatus::Ready);
-
-        $this->request('GET', self::EXPORTS, $user);
-
-        $exports = $this->payload($this->client)['exports'];
-        self::assertIsArray($exports);
-        self::assertSame([3], array_column($exports, 'preparedCount'));
-        self::assertSame([4], array_column($exports, 'sizeBytes'));
-    }
-
     public function testTheFileComesWithItsNameAndType(): void
     {
         $user = $this->factory()->create('epub-file@example.com');

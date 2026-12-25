@@ -9,7 +9,6 @@ use App\Entity\EpubExport;
 use App\Entity\EpubExportArticle;
 use App\Entity\User;
 use App\Enum\EpubExportStatus;
-use App\Repository\EntryQuery;
 use App\Repository\EpubExportArticleRepository;
 use App\Repository\EpubExportRepository;
 use App\Repository\EpubSelectionRepository;
@@ -43,7 +42,7 @@ final readonly class EpubExportQueue
         $this->ensureRoomForAnotherWaiting($userId);
         $now = $this->clock->now();
         $entryIds = $this->selection->findNewestIds(
-            $this->buildQuery($userId, $scope),
+            $scope->toQuery($userId),
             $limits->findOldestDate($now),
             $limits->maxArticles,
         );
@@ -88,13 +87,6 @@ final readonly class EpubExportQueue
         if ($this->exports->countUnfinishedForUser($userId) >= self::MAX_EXPORTS_PER_USER) {
             throw new TooManyWaitingEpubExportsException();
         }
-    }
-
-    private function buildQuery(int $userId, SavedListScopeModel $scope): EntryQuery
-    {
-        $query = new EntryQuery(userId: $userId, view: $scope->view);
-
-        return $scope->labelScope === null ? $query : $query->withLabelScope($scope->labelScope);
     }
 
     /** @param list<int> $entryIds */

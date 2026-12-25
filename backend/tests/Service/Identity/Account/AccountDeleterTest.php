@@ -18,7 +18,6 @@ use App\Repository\UserRepository;
 use App\Service\Identity\Account\AccountDeleter;
 use App\Service\Identity\Account\Exception\LastAdminException;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
-use App\Service\Library\EpubExport\EpubExportFiles;
 use App\Service\Operations\Admin\SelfActionGuard;
 use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;

@@ -41,6 +41,11 @@ final class EpubExportArticle
         $this->position = $position;
     }
 
+    public function getExport(): EpubExport
+    {
+        return $this->export;
+    }
+
     public function getEntry(): Entry
     {
         return $this->entry;
@@ -54,6 +59,11 @@ final class EpubExportArticle
     public function getStarts(): int
     {
         return $this->starts;
+    }
+
+    public function hasReachedMaxStarts(): bool
+    {
+        return $this->starts >= EpubExport::MAX_STARTS;
     }
 
     public function isPrepared(): bool

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Library\EpubExport;
 
-use App\Entity\EpubExport;
 use App\Entity\EpubExportArticle;
 use App\Repository\EntryListRow;
 use App\Service\Library\EpubExport\Exception\UnreadableEpubChapterException;
@@ -21,22 +20,23 @@ final readonly class EpubArticlePreparation
     ) {
     }
 
-    public function prepareNextPart(EpubExport $export, EpubExportArticle $article, EntryListRow $row): void
+    public function prepareNextPart(EpubExportArticle $article, EntryListRow $row): void
     {
-        $chapter = $this->files->findChapter($export, $row->entry->requireId());
+        $chapter = $this->files->findChapter($article->getExport(), $row->entry->requireId());
         if ($chapter === null) {
-            $this->saveChapter($export, $article, $row);
+            $this->saveChapter($article, $row);
         } else {
-            $this->saveNextImage($export, $article, $chapter);
+            $this->saveNextImage($article, $chapter);
         }
     }
 
     /** @throws UnreadableEpubChapterException when the next step would find no chapter and read the page again */
-    private function saveChapter(EpubExport $export, EpubExportArticle $article, EntryListRow $row): void
+    private function saveChapter(EpubExportArticle $article, EntryListRow $row): void
     {
+        $export = $article->getExport();
         $entryId = $row->entry->requireId();
         $locale = $export->getUser()->getLocale();
-        $chapter = $this->isLastStart($article)
+        $chapter = $article->hasReachedMaxStarts()
             ? $this->chapterReader->readFeedText($row, $locale)
             : $this->chapterReader->read($row, $locale);
         $this->files->saveChapter($export, $entryId, $chapter);
@@ -45,8 +45,9 @@ final readonly class EpubArticlePreparation
         }
     }
 
-    private function saveNextImage(EpubExport $export, EpubExportArticle $article, EpubChapterModel $chapter): void
+    private function saveNextImage(EpubExportArticle $article, EpubChapterModel $chapter): void
     {
+        $export = $article->getExport();
         $imageUrl = array_find(
             $this->bodyConverter->findImageUrls($chapter->html),
             fn (string $imageUrl): bool => !$this->files->hasImage($export, $imageUrl),
@@ -57,12 +58,7 @@ final readonly class EpubArticlePreparation
             return;
         }
 
-        $jpegBytes = $this->isLastStart($article) ? null : $this->imageLoader->load($imageUrl);
+        $jpegBytes = $article->hasReachedMaxStarts() ? null : $this->imageLoader->load($imageUrl);
         $this->files->saveImage($export, $imageUrl, $jpegBytes);
-    }
-
-    private function isLastStart(EpubExportArticle $article): bool
-    {
-        return $article->getStarts() >= EpubExport::MAX_STARTS;
     }
 }
