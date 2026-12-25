@@ -8,6 +8,7 @@ use App\Entity\DigestSettings;
 use App\Entity\User;
 use App\Enum\DigestCadence;
 use App\Repository\EntryListRepository;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Library\Search\DigestSource\SavedSearchDigestSource;
 use App\Service\Operations\Settings\PublicBaseUrl\PublicBaseUrlInterface;
 use App\Service\Outbound\Mail\Digest\DigestComposer;
@@ -18,6 +19,7 @@ use App\Service\Outbound\Mail\Digest\DigestSchedule;
 use App\Service\Outbound\Mail\Digest\Model\DigestSweepReportModel;
 use App\Service\Outbound\Mail\Digest\SendDueDigests;
 use App\Service\Outbound\Mail\MailCapability;
+use App\Service\Outbound\Mail\MailFailureRecorder\MailFailureRecorderInterface;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ClosedEntityManager;
@@ -43,7 +45,7 @@ final class SendDueDigestsReaderErrorTest extends DbTestCase
     private RecordingLogger $logger;
     private InMemoryMailFailureRecorder $health;
     private ClosedEntityManager $sweepEntityManager;
-    private \RuntimeException $failure;
+    private \Throwable $failure;
     private bool $sourceWorks = false;
 
     /** @var list<DigestSettings> */
@@ -66,7 +68,8 @@ final class SendDueDigestsReaderErrorTest extends DbTestCase
         $report = $this->sweep()->run();
 
         self::assertSame([$this->healthy], $this->mailed);
-        self::assertEquals(new DigestSweepReportModel(2, 1, 0), $report);
+        self::assertEquals(new DigestSweepReportModel(2, 1, 0, 1), $report);
+        self::assertSame(RunVerdict::Failed, $report->runVerdict());
     }
 
     public function testTheFailingReaderKeepsTheLastSendAndIsLogged(): void
@@ -104,15 +107,48 @@ final class SendDueDigestsReaderErrorTest extends DbTestCase
         $report = $this->sweep($this->sweepEntityManager->close(...))->run();
 
         self::assertSame([], $this->mailed);
-        self::assertEquals(new DigestSweepReportModel(1, 0, 0), $report);
+        self::assertEquals(new DigestSweepReportModel(1, 0, 0, 1), $report);
+        self::assertSame(RunVerdict::Failed, $report->runVerdict());
         self::assertCount(1, $this->logger->records);
-        // No later send cleared it: a failed reader is not a failing mail server.
+        // A reader's error says nothing about the mail server.
         self::assertSame([], $this->health->recordedFailures());
     }
 
-    /** @param (\Closure(): void)|null $beforeTheError */
-    private function sweep(?\Closure $beforeTheError = null): SendDueDigests
+    public function testAnErrorThatIsNoExceptionIsIsolatedToo(): void
     {
+        $this->failure = new \Error('the source broke');
+
+        $this->sweep()->run();
+
+        self::assertSame([$this->healthy], $this->mailed);
+        self::assertSame($this->failure, $this->logger->records[0]['context']['exception']);
+    }
+
+    public function testAMailedReaderIsNotMailedAgainWhenRecordingTheSuccessFails(): void
+    {
+        $this->sourceWorks = true;
+        $recorder = $this->createStub(MailFailureRecorderInterface::class);
+        $recorder->method('recordSuccess')->willThrowException(new \RuntimeException('the delete broke'));
+
+        $this->sweep(recorder: $recorder)->run();
+
+        self::assertSame([$this->failing, $this->healthy], $this->mailed);
+        foreach ($this->mailed as $settings) {
+            $this->entityManager->refresh($settings);
+            self::assertEquals(new \DateTimeImmutable(self::OCCURRENCE), $settings->getLastSentAt());
+        }
+        $this->mailed = [];
+
+        $this->sweep(recorder: $recorder)->run();
+
+        self::assertSame([], $this->mailed);
+    }
+
+    /** @param (\Closure(): void)|null $beforeTheError */
+    private function sweep(
+        ?\Closure $beforeTheError = null,
+        ?MailFailureRecorderInterface $recorder = null,
+    ): SendDueDigests {
         $recipients = $this->createStub(DigestRecipientsInterface::class);
         $recipients->method('findWithDigestEnabled')->willReturn([$this->failing, $this->healthy]);
         $mailer = $this->createStub(DigestMailerInterface::class);
@@ -131,7 +167,7 @@ final class SendDueDigestsReaderErrorTest extends DbTestCase
             new MockClock(self::NOW),
             $this->sweepEntityManager,
             $this->logger,
-            $this->health,
+            $recorder ?? $this->health,
         );
     }
 

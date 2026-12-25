@@ -20,6 +20,11 @@ final class DigestSweepReportModelTest extends TestCase
         self::assertSame(RunVerdict::Worked, (new DigestSweepReportModel(2, 0, 2))->runVerdict());
     }
 
+    public function testAnErroredReaderFailsTheRunWhateverElseWasSent(): void
+    {
+        self::assertSame(RunVerdict::Failed, (new DigestSweepReportModel(2, 1, 0, 1))->runVerdict());
+    }
+
     public function testNoDigestsIsNothingDue(): void
     {
         self::assertSame(RunVerdict::NothingDue, DigestSweepReportModel::none()->runVerdict());

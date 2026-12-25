@@ -14,6 +14,7 @@ final readonly class DigestSweepReportModel implements VerdictReportInterface
         public int $considered,
         public int $sent,
         public int $skippedEmpty,
+        private int $failed = 0,
     ) {
     }
 
@@ -30,6 +31,8 @@ final readonly class DigestSweepReportModel implements VerdictReportInterface
 
     public function runVerdict(): RunVerdict
     {
-        return RunVerdict::fromWorkDone($this->sent + $this->skippedEmpty);
+        return $this->failed > 0
+            ? RunVerdict::Failed
+            : RunVerdict::fromWorkDone($this->sent + $this->skippedEmpty);
     }
 }
