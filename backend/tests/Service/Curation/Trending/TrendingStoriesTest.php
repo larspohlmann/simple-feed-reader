@@ -855,6 +855,25 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertCount(1, $this->storiesFor(TrendingWindow::Day)[0]->posts);
     }
 
+    public function testAnOldCopyOfTheNewestPostIsLeftOutAndTheOtherPostsStay(): void
+    {
+        $post = fn (string $timeline, string $date, string $url): Entry => $this->fixtures->article(
+            $this->fixtures->feed($timeline, SocialNetwork::Bluesky),
+            'Post',
+            $date,
+            $url,
+        );
+        $newest = $post('home', '2031-05-14 09:00:00', 'https://social.example/@ann/1');
+        $middle = $post('discover', '2031-05-14 08:00:00', 'https://social.example/@ben/2');
+        $oldCopy = $post('local', '2031-05-14 07:00:00', 'https://social.example/@ann/1');
+        $this->storyWithTwoArticlesAnd($newest, $middle, $oldCopy);
+
+        self::assertSame(
+            [$newest->requireId(), $middle->requireId()],
+            self::idsOf($this->storiesFor(TrendingWindow::Day)[0]->posts),
+        );
+    }
+
     public function testACrossPostIsListedOnce(): void
     {
         $crossPosts = array_map(

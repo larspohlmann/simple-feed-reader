@@ -78,7 +78,7 @@ final readonly class TrendingStories
         return new StoryCardSource(
             $shown->entryIdsByStory(),
             $postIdsByStory,
-            $this->rowsByEntryId($userId, $shown, array_merge(...array_values($postIdsByStory))),
+            $this->rowsByEntryId($userId, $shown, array_merge(...$postIdsByStory)),
             array_flip($this->stories->viewedStoryIds($userId, $window, $storyIds)),
             array_flip($this->follows->followedStoryIds($userId, $storyIds)),
             $this->stories->findHeadings($storyIds),
