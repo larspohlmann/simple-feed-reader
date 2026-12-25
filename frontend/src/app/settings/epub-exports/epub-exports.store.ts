@@ -1,14 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
-import { Subject, from, takeUntil } from 'rxjs';
+import { Subject, from, map, takeUntil } from 'rxjs';
 import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { filenameFromContentDisposition, saveAs } from '../../core/download/save-as';
 import { Problem, parseProblem, parseProblemAsync } from '../../core/problem';
 import { EpubExportDto, EpubExportsApi } from '../../reader/export/epub-exports-api';
-import { StaleGatedLoad } from '../../reader/state/stale-gated-load';
 import { toggled } from '../../core/toggled-set';
-
-export const EXPORT_POLL_MS = 5000;
+import { WatchedList } from '../watched-list';
 
 const NOT_FOUND = 404;
 const CONFLICT = 409;
@@ -17,49 +15,35 @@ const CONFLICT = 409;
 export class EpubExportsStore {
   private readonly api = inject(EpubExportsApi);
 
-  private readonly listed = accountSignal<EpubExportDto[]>([]);
+  private readonly list = new WatchedList<EpubExportDto>({
+    list: () => this.api.list().pipe(map(({ exports }) => exports)),
+    isUnfinished: ({ status }) => status === 'queued' || status === 'preparing',
+  });
   private readonly deleting = accountSignal<ReadonlySet<number>>(new Set());
   private readonly working = accountSignal<ReadonlySet<number>>(new Set());
-  private readonly loadedOnce = accountSignal(false);
-  private readonly loadProblem = accountSignal<Problem | null>(null);
   private readonly actionProblem = accountSignal<Problem | null>(null);
-  private readonly loads = new StaleGatedLoad();
   private readonly accountLeft = new Subject<void>();
 
   readonly exports = computed(() =>
-    this.listed().filter((entry) => !this.deleting().has(entry.id)),
+    this.list.rows().filter((entry) => !this.deleting().has(entry.id)),
   );
   /** The exports with a download or a retry out. */
   readonly busyIds = this.working.asReadonly();
-  readonly hasLoaded = this.loadedOnce.asReadonly();
-  readonly loadError = this.loadProblem.asReadonly();
+  readonly hasLoaded = this.list.hasLoaded;
+  readonly loadError = this.list.loadError;
   readonly actionError = this.actionProblem.asReadonly();
 
-  private pollTimer: ReturnType<typeof setTimeout> | null = null;
-  private isWatched = false;
-
   constructor() {
-    onIdentityChange(() => {
-      this.accountLeft.next();
-      this.stopLoading();
-    });
+    onIdentityChange(() => this.accountLeft.next());
   }
 
-  /** Loads now, then every EXPORT_POLL_MS while an export is unfinished, until the page is gone. */
   watch(destroyRef: DestroyRef): void {
-    this.isWatched = true;
-    this.loadProblem.set(null);
     this.actionProblem.set(null);
-    destroyRef.onDestroy(() => {
-      this.isWatched = false;
-      this.stopLoading();
-    });
-    this.load();
+    this.list.watch(destroyRef);
   }
 
   reload(): void {
-    this.loadProblem.set(null);
-    this.load();
+    this.list.reload();
   }
 
   remove(id: number): void {
@@ -89,10 +73,10 @@ export class EpubExportsStore {
       .subscribe({
         next: ({ export: retried }) => {
           this.finishWork(id);
-          this.listed.update((entries) =>
+          this.list.rows.update((entries) =>
             entries.map((entry) => (entry.id === id ? retried : entry)),
           );
-          this.followChange();
+          this.list.followChange();
         },
         error: (error: HttpErrorResponse) => this.showRefusal(id, error),
       });
@@ -128,7 +112,7 @@ export class EpubExportsStore {
   /** A 404 or 409 says the row is out of date; a 409 needs no message, as the fresh row says it. */
   private showRefusal(id: number, error: HttpErrorResponse): void {
     this.finishWork(id);
-    if (error.status === NOT_FOUND || error.status === CONFLICT) this.load();
+    if (error.status === NOT_FOUND || error.status === CONFLICT) this.list.load();
     if (error.status === CONFLICT) return;
     from(parseProblemAsync(error))
       .pipe(takeUntil(this.accountLeft))
@@ -136,52 +120,8 @@ export class EpubExportsStore {
   }
 
   private forget(id: number): void {
-    this.listed.update((entries) => entries.filter((entry) => entry.id !== id));
+    this.list.rows.update((entries) => entries.filter((entry) => entry.id !== id));
     this.deleting.update((ids) => toggled(ids, id));
-    this.followChange();
-  }
-
-  /** A load still on its way may have been read before the change, so a new one replaces it. */
-  private followChange(): void {
-    if (this.loads.isOut() || this.loadProblem() !== null) this.load();
-    else this.schedulePoll();
-  }
-
-  private load(): void {
-    if (!this.isWatched) return;
-    this.stopLoading();
-    this.loads.run(
-      this.api.list(),
-      ({ exports }) => {
-        this.listed.set(exports);
-        this.loadedOnce.set(true);
-        this.finishLoad(null);
-      },
-      (error) => this.finishLoad(parseProblem(error as HttpErrorResponse)),
-    );
-  }
-
-  private finishLoad(problem: Problem | null): void {
-    this.loadProblem.set(problem);
-    this.schedulePoll();
-  }
-
-  private schedulePoll(): void {
-    this.clearPoll();
-    const isUnfinished = this.listed().some(
-      (entry) => entry.status === 'queued' || entry.status === 'preparing',
-    );
-    if (!this.isWatched || !isUnfinished) return;
-    this.pollTimer = setTimeout(() => this.load(), EXPORT_POLL_MS);
-  }
-
-  private clearPoll(): void {
-    if (this.pollTimer !== null) clearTimeout(this.pollTimer);
-    this.pollTimer = null;
-  }
-
-  private stopLoading(): void {
-    this.clearPoll();
-    this.loads.forget();
+    this.list.followChange();
   }
 }

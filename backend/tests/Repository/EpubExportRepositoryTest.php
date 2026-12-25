@@ -50,6 +50,7 @@ final class EpubExportRepositoryTest extends DbTestCase
     {
         $owner = $this->user('owner@example.com');
         $other = $this->user('other@example.com');
+        $this->export($owner);
         $export = $this->export($owner);
 
         self::assertSame($export, $this->exports->requireOneForUser($owner->requireId(), $export->requireId()));

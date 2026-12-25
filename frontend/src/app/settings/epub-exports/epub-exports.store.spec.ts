@@ -5,7 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
 import { EpubExportDto } from '../../reader/export/epub-exports-api';
-import { EXPORT_POLL_MS, EpubExportsStore } from './epub-exports.store';
+import { WATCH_POLL_MS } from '../watched-list';
+import { EpubExportsStore } from './epub-exports.store';
 
 const URL = '/api/exports/epub';
 const BAD_GATEWAY = { status: 502, statusText: 'Bad Gateway' };
@@ -80,12 +81,12 @@ describe('EpubExportsStore', () => {
     'asks again five seconds after the answer while one is %s, until none is',
     (status) => {
       openPageWith([anExport(), anExport({ id: 2, status })]);
-      jest.advanceTimersByTime(EXPORT_POLL_MS - 1);
+      jest.advanceTimersByTime(WATCH_POLL_MS - 1);
       http.expectNone(URL);
       jest.advanceTimersByTime(1);
 
       answerList([anExport(), anExport({ id: 2 })]);
-      jest.advanceTimersByTime(EXPORT_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
 
       http.expectNone(URL);
     },
@@ -94,19 +95,19 @@ describe('EpubExportsStore', () => {
   it('asks no more once the page is gone', () => {
     openPageWith([anExport({ status: 'queued' })]).destroy();
 
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
 
     http.expectNone(URL);
   });
 
   it('keeps the list when a poll fails, says why and goes on', () => {
     openPageWith([anExport({ status: 'queued' })]);
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     http.expectOne(URL).flush(null, BAD_GATEWAY);
 
     expect([ids(), store.loadError()?.status]).toEqual([[1], 502]);
 
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     answerList([anExport()]);
     expect(store.loadError()).toBeNull();
   });
@@ -141,7 +142,7 @@ describe('EpubExportsStore', () => {
 
   it('does not let a poll that was on its way bring a deleted row back', () => {
     openPageWith([anExport({ status: 'queued' })]);
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     const poll = http.expectOne({ method: 'GET', url: URL });
 
     store.remove(1);
@@ -155,7 +156,7 @@ describe('EpubExportsStore', () => {
   it('keeps a row off while its deletion is out, whatever a poll answers', () => {
     openPageWith([anExport({ status: 'queued' })]);
     store.remove(1);
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     answerList([anExport({ status: 'queued' })]);
 
     expect(ids()).toEqual([]);
@@ -171,7 +172,7 @@ describe('EpubExportsStore', () => {
     retrial(1).flush({ export: anExport({ status: 'queued' }) });
 
     expect([store.exports()[0].status, store.busyIds().size]).toEqual(['queued', 0]);
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     answerList([anExport()]);
   });
 
@@ -199,7 +200,7 @@ describe('EpubExportsStore', () => {
 
   it('loads again after a change when the last load failed', () => {
     openPageWith([anExport({ status: 'queued' }), anExport({ id: 2 })]);
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     http.expectOne(URL).flush(null, BAD_GATEWAY);
 
     store.remove(2);
@@ -211,7 +212,7 @@ describe('EpubExportsStore', () => {
 
   it('shows nothing of one account to the next, not even an answer on its way', () => {
     openPageWith([anExport({ status: 'queued' })]);
-    jest.advanceTimersByTime(EXPORT_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     const poll = http.expectOne(URL);
     store.remove(1);
     const removal = deletion(1);
