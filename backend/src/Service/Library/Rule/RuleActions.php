@@ -40,7 +40,7 @@ final readonly class RuleActions
     }
 
     /** @param list<int> $keptFeedIds with none, everything the rule did goes */
-    public function withdraw(Rule $rule, array $keptFeedIds): WithdrawnResultsModel
+    public function withdraw(Rule $rule, array $keptFeedIds = []): WithdrawnResultsModel
     {
         $entryIds = $this->selectHandler($rule)->withdraw($rule->requireId(), $keptFeedIds);
 

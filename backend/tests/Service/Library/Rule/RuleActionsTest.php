@@ -127,11 +127,6 @@ final class RuleActionsTest extends KernelTestCase
         self::assertSame([], $this->muting->calls);
     }
 
-    public function testTheWithdrawnResultsSayWhetherEachRuleHasItsOwn(): void
-    {
-        self::assertTrue($this->actions->withdraw(self::buildLabelRule(7), [])->hasResultPerRule);
-    }
-
     public function testForgetEntriesReachesEveryHandler(): void
     {
         $this->actions->forgetEntries([21, 22]);

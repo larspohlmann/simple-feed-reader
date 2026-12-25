@@ -348,23 +348,18 @@ final class RuleEditorTest extends DbTestCase
         self::assertNull($this->entityManager->getRepository(Rule::class)->find($ruleId));
     }
 
-    public function testRemovingARuleLeavesThePostHiddenUnderTheOtherMatchingRule(): void
+    /** @return iterable<string, array{\Closure(RuleEditor, Rule): void}> */
+    public static function removals(): iterable
     {
-        $removed = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
-        $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
-        $matchedByBoth = $this->persistEntry($this->feed, '(g+) tablet');
-        $matchedByTheRemoved = $this->persistEntry($this->feed, '(g+) phone');
-        $this->matcher->matchArrived([$matchedByBoth, $matchedByTheRemoved]);
-
-        $this->editor->remove($removed);
-
-        self::assertSame(
-            [$matchedByBoth->requireId() => 'tablet'],
-            $this->findReasons($matchedByBoth, $matchedByTheRemoved),
-        );
+        yield 'removed' => [static fn (RuleEditor $editor, Rule $rule) => $editor->remove($rule)];
+        yield 'removed keeping labels' => [
+            static fn (RuleEditor $editor, Rule $rule) => $editor->removeKeepingLabels($rule),
+        ];
     }
 
-    public function testAMuteRemovedKeepingLabelsHandsItsPostsToTheOtherMute(): void
+    /** @param \Closure(RuleEditor, Rule): void $remove */
+    #[DataProvider('removals')]
+    public function testRemovingARuleLeavesThePostHiddenUnderTheOtherMatchingRule(\Closure $remove): void
     {
         $removed = $this->persistRule($this->user, RuleConditionKind::Words, '(g+)');
         $this->persistRule($this->user, RuleConditionKind::Words, 'tablet');
@@ -372,7 +367,7 @@ final class RuleEditorTest extends DbTestCase
         $matchedByTheRemoved = $this->persistEntry($this->feed, '(g+) phone');
         $this->matcher->matchArrived([$matchedByBoth, $matchedByTheRemoved]);
 
-        $this->editor->removeKeepingLabels($removed);
+        $remove($this->editor, $removed);
 
         self::assertSame(
             [$matchedByBoth->requireId() => 'tablet'],

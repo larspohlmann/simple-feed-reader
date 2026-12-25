@@ -201,28 +201,16 @@ final readonly class RuleLabelRepository
         ));
         $entryIds = $this->findEntryIds($ruleId, $keptFeedIds);
         foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
-            $unsharedIds = $this->giveUpEntries($ruleId, $chunk);
-            $query->execute(['rule' => $ruleId, 'entryIds' => $unsharedIds]);
+            $sharedIds = $this->findEntryIdsLeftToOthers($ruleId, $chunk);
+            $this->delete(
+                EntryLabelRule::class,
+                'stored.rule = :rule AND stored.entry IN (:entryIds)',
+                ['rule' => $ruleId, 'entryIds' => $chunk],
+            );
+            $query->execute(['rule' => $ruleId, 'entryIds' => array_values(array_diff($chunk, $sharedIds))]);
         }
 
         return $entryIds;
-    }
-
-    /**
-     * @param non-empty-list<int> $entryIds
-     *
-     * @return list<int> those no other rule sets the same label on
-     */
-    private function giveUpEntries(int $ruleId, array $entryIds): array
-    {
-        $sharedIds = $this->findEntryIdsLeftToOthers($ruleId, $entryIds);
-        $this->delete(
-            EntryLabelRule::class,
-            'stored.rule = :rule AND stored.entry IN (:entryIds)',
-            ['rule' => $ruleId, 'entryIds' => $entryIds],
-        );
-
-        return array_values(array_diff($entryIds, $sharedIds));
     }
 
     /**

@@ -109,7 +109,7 @@ final readonly class RuleEditor
     /** What the rule did is undone; a post it unmutes is matched against the other mutes. */
     public function remove(Rule $rule): void
     {
-        $this->removeUnderLock($rule, $this->withdrawAll(...));
+        $this->removeUnderLock($rule, $this->actions->withdraw(...));
     }
 
     /** As remove(), but a label only this rule set stays, as the reader's own. */
@@ -133,7 +133,7 @@ final readonly class RuleEditor
         $this->ruleLock->runChange($ruleId, function () use ($labelId, $ruleId): void {
             $stored = $this->rules->findStored($ruleId);
             if (null !== $stored && $stored->getLabel()?->requireId() === $labelId) {
-                $this->removeLocked($stored, $this->withdrawAll(...));
+                $this->removeLocked($stored, $this->actions->withdraw(...));
             }
         });
     }
@@ -190,11 +190,6 @@ final readonly class RuleEditor
         });
     }
 
-    private function withdrawAll(Rule $rule): WithdrawnResultsModel
-    {
-        return $this->actions->withdraw($rule, []);
-    }
-
     /**
      * Comes before any write to what the rule did: storing an arriving post's result locks the row too, and the other
      * order would deadlock.
@@ -229,7 +224,7 @@ final readonly class RuleEditor
         array $subscriptions,
     ): WithdrawnResultsModel {
         $this->lockRow($rule);
-        $withdrawn = $this->withdrawAll($rule);
+        $withdrawn = $this->actions->withdraw($rule);
         $rule->redefine($draft);
         self::applyFeeds($rule, $feeds, $subscriptions);
         $rule->startBackfill();

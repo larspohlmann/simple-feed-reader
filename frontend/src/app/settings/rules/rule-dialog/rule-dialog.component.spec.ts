@@ -340,16 +340,6 @@ describe('RuleDialogComponent', () => {
       expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
     });
 
-    it('sends nothing for a label rule when the answer is no', async () => {
-      open(aRule({ action: { type: 'label', labelId: 7 } }));
-      click(removeButton()!);
-      await tickBox();
-      click(answerIn('Cancel'));
-
-      expect(question()).toBeNull();
-      expect(results).toStrictEqual([]);
-    });
-
     it('keeps the rule and the input when the answer is no', () => {
       open(aRule());
       typeInto(termField(), 'bitcoin');

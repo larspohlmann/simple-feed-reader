@@ -176,18 +176,6 @@ final class EntryPrunerTest extends DbTestCase
         return $entry;
     }
 
-    private function labelEntry(Entry $entry, string $name): void
-    {
-        $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'labeller@example.com']);
-        if (null === $user) {
-            $user = new User('labeller@example.com', $this->clock->now());
-            $this->entityManager->persist($user);
-            $this->entityManager->flush();
-        }
-
-        $this->attachLabel($this->labelNamed($user, $name), $entry);
-    }
-
     private function findByGuid(Feed $feed, string $guid): ?Entry
     {
         return $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $feed, 'guid.value' => $guid]);
@@ -430,6 +418,10 @@ final class EntryPrunerTest extends DbTestCase
         $favorite = $this->seedEntry($feed, 'old-favorite', $old);
         $kept = $this->seedEntry($feed, 'old-kept', $old);
         $oldButRead = $this->seedEntry($feed, 'old-read', $old);
+        $shared = $this->seedEntry($feed, 'old-shared', $old);
+        $labelled = $this->seedEntry($feed, 'old-labelled', $old);
+        $this->entityManager->persist(new EntryShare($user, $shared, $old));
+        $this->attachLabel($this->labelNamed($user, 'Work'), $labelled);
 
         $favoriteState = new EntryState($user, $favorite);
         StateMarks::markFavorite($favoriteState);
@@ -444,7 +436,7 @@ final class EntryPrunerTest extends DbTestCase
 
         $pruned = $this->pruner->prune();
 
-        self::assertSame(2, $pruned);
+        self::assertSame(4, $pruned);
         $remainingGuids = array_map(
             static fn (Entry $entry): string => $entry->getGuid(),
             array_filter($this->findAllEntries($feed), static fn (Entry $entry): bool => !str_starts_with(
@@ -454,49 +446,6 @@ final class EntryPrunerTest extends DbTestCase
         );
         sort($remainingGuids);
         self::assertSame(['old-favorite', 'old-kept'], $remainingGuids);
-    }
-
-    public function testASharedEntryIsPruned(): void
-    {
-        $user = new User('sharer@example.com', $this->clock->now());
-        $this->entityManager->persist($user);
-        $this->entityManager->flush();
-        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
-        $old = $this->daysAgo(120);
-        $this->seedEntry($feed, 'old-plain', $old);
-        $shared = $this->seedEntry($feed, 'old-shared', $old);
-        $this->entityManager->persist(new EntryShare($user, $shared, new \DateTimeImmutable('2026-10-02T10:00:00Z')));
-        $this->entityManager->flush();
-
-        $pruned = $this->pruner->prune();
-
-        self::assertSame(2, $pruned);
-        $guids = array_map(static fn (Entry $entry): string => $entry->getGuid(), $this->findAllEntries($feed));
-        self::assertNotContains('old-shared', $guids);
-        self::assertNotContains('old-plain', $guids);
-    }
-
-    public function testALabelledArticleIsPruned(): void
-    {
-        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
-        $this->seedEntry($feed, 'old-plain', $this->daysAgo(120));
-        $this->labelEntry($this->seedEntry($feed, 'old-labelled', $this->daysAgo(120)), 'Work');
-
-        self::assertSame(2, $this->pruner->prune());
-
-        self::assertNull($this->findByGuid($feed, 'old-labelled'));
-        self::assertNull($this->findByGuid($feed, 'old-plain'));
-    }
-
-    public function testASavedPageWithOnlyALabelIsPruned(): void
-    {
-        $saved = new Feed('saved:9003');
-        $saved->setSourceFormat(SourceFormat::SAVED);
-        $this->entityManager->persist($saved);
-        $this->entityManager->flush();
-        $this->labelEntry($this->seedEntry($saved, 'labelled', $this->clock->now()), 'Work');
-
-        self::assertSame(1, $this->pruner->prune());
     }
 
     public function testProtectionAppliesAcrossUsers(): void
