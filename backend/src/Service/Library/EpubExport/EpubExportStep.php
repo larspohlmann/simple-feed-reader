@@ -38,14 +38,29 @@ final readonly class EpubExportStep
             return;
         }
 
+        $this->advanceArticle($export, $article);
+    }
+
+    /** The start is stored before anything of the article is loaded, so whatever crashes or is killed counts. */
+    private function advanceArticle(EpubExport $export, EpubExportArticle $article): void
+    {
+        if ($article->getStarts() >= EpubExport::MAX_STARTS) {
+            $this->failExport($export);
+
+            return;
+        }
+        $export->markPreparing();
+        $article->recordStart();
+        $this->entityManager->flush();
+
         $row = $this->findRow($export, $article);
         if ($row === null) {
-            $this->removeArticle($article);
-        } elseif ($article->getStarts() >= EpubExport::MAX_STARTS) {
-            $this->failExport($export);
+            $this->entityManager->remove($article);
         } else {
             $this->articlePreparation->prepareNextPart($export, $article, $row);
+            $article->resetStarts();
         }
+        $this->entityManager->flush();
     }
 
     /** Null once the export's user can no longer see the article. */
@@ -57,12 +72,6 @@ final readonly class EpubExportStep
         );
 
         return $rows[0] ?? null;
-    }
-
-    private function removeArticle(EpubExportArticle $article): void
-    {
-        $this->entityManager->remove($article);
-        $this->entityManager->flush();
     }
 
     private function completeBook(EpubExport $export): void

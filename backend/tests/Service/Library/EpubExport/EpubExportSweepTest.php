@@ -55,6 +55,7 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\ThreadChains;
 use App\Tests\Support\TtlRecordingLockFactory;
+use Doctrine\DBAL\Types\Exception\InvalidFormat;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LogLevel;
@@ -76,6 +77,9 @@ final class EpubExportSweepTest extends DbTestCase
     private const string PAGE_THREE = 'https://example.com/three';
     private const string FIRST_IMAGE = 'https://example.com/first.png';
     private const string SECOND_IMAGE = 'https://example.com/second.png';
+
+    /** 9999-12-31T23:59:59-05:00, which SQLite stores in UTC and Doctrine then cannot read. */
+    private const string YEAR_TEN_THOUSAND = '@253402318799';
 
     /** What the clock is asked for while a book is built. */
     private const string BOOK = 'the book';
@@ -484,6 +488,73 @@ final class EpubExportSweepTest extends DbTestCase
         self::assertSame(EpubExportStatus::Ready, $this->requireStored($nextId)->getStatus());
     }
 
+    public function testAnArticleThatCannotBeLoadedFailsItsExportAndTheNextOneIsBuilt(): void
+    {
+        $this->skipUnlessSqlite();
+        $this->publishedAt = self::YEAR_TEN_THOUSAND;
+        $stuckId = $this->queueExport(self::PAGE_ONE);
+        $this->publishedAt = '2026-12-24 10:00:00';
+        $nextId = $this->queueExport(self::PAGE_TWO);
+        $this->entityManager->clear();
+
+        for ($crash = 1; $crash <= 3; $crash++) {
+            self::assertTrue($this->sweepFor(20)->failed);
+            self::assertSame([$crash], $this->readArticleStarts($stuckId));
+        }
+        self::assertInstanceOf(InvalidFormat::class, $this->logger->records[0]['context']['exception'] ?? null);
+
+        $report = $this->sweepFor(20);
+
+        self::assertSame(2, $report->finished);
+        self::assertSame([self::PAGE_TWO], $this->fetched);
+        self::assertSame(EpubExportStatus::Failed, $this->requireStored($stuckId)->getStatus());
+        self::assertSame(EpubExportStatus::Ready, $this->requireStored($nextId)->getStatus());
+    }
+
+    public function testAnAccountThatCannotBeLoadedForTheBookFailsItsExportAndTheNextOneIsBuilt(): void
+    {
+        $this->skipUnlessSqlite();
+        $stuckId = $this->queueExport(self::PAGE_ONE);
+        $brokenId = $this->reader->requireId();
+        $this->reader = $this->user('epub-sweep-next@example.com');
+        $this->subscribe($this->reader, $this->feed);
+        $nextId = $this->queueExport(self::PAGE_TWO);
+        $this->duringStep = function (string $address) use ($brokenId): void {
+            if ($address === self::PAGE_ONE) {
+                $this->entityManager->getConnection()->executeStatement(
+                    "UPDATE app_user SET created_at = '10000-01-01 04:59:59' WHERE id = ?",
+                    [$brokenId],
+                );
+            }
+        };
+
+        for ($crash = 1; $crash <= 3; $crash++) {
+            self::assertTrue($this->sweepFor(20)->failed);
+            self::assertSame(['preparing', $crash], $this->readExportRow($stuckId));
+        }
+        $report = $this->sweepFor(20);
+
+        self::assertSame(2, $report->finished);
+        self::assertSame(['failed', 3], $this->readExportRow($stuckId));
+        self::assertSame(['ready', 1], $this->readExportRow($nextId));
+    }
+
+    public function testAnArticleThatUsedUpItsStartsFailsTheExportEvenWhenItIsOutOfSight(): void
+    {
+        $exportId = $this->queueExport(self::PAGE_ONE);
+        $hidden = $this->persistArticle($this->persistFeed('https://other.example/feed.xml'), self::PAGE_TWO);
+        $article = new EpubExportArticle($this->requireStored($exportId), $hidden, 1);
+        for ($start = 1; $start <= EpubExport::MAX_STARTS; $start++) {
+            $article->recordStart();
+        }
+        $this->entityManager->persist($article);
+        $this->entityManager->flush();
+
+        $this->sweepFor(20);
+
+        self::assertSame(EpubExportStatus::Failed, $this->requireStored($exportId)->getStatus());
+    }
+
     public function testABookLeftByAKilledProcessIsWrittenAgain(): void
     {
         $exportId = $this->queueExport(self::PAGE_ONE);
@@ -829,7 +900,6 @@ final class EpubExportSweepTest extends DbTestCase
                 $bodyConverter,
                 $this->buildImageLoader(),
                 $this->files,
-                $this->entityManager,
             ),
             new EpubBookFactory($this->files, $bodyConverter, new NaiveUtcClock($bookClock)),
             new EpubWriter(self::getContainer()->get(Environment::class), $translator),

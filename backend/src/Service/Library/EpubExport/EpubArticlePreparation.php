@@ -9,7 +9,6 @@ use App\Entity\EpubExportArticle;
 use App\Repository\EntryListRow;
 use App\Service\Library\EpubExport\Exception\UnreadableEpubChapterException;
 use App\Service\Library\EpubExport\Model\EpubChapterModel;
-use Doctrine\ORM\EntityManagerInterface;
 
 /** Prepares one article part by part: its chapter, then each image. A part is a file, so a later run skips it. */
 final readonly class EpubArticlePreparation
@@ -19,26 +18,17 @@ final readonly class EpubArticlePreparation
         private EpubBodyConverter $bodyConverter,
         private EpubImageLoader $imageLoader,
         private EpubExportFiles $files,
-        private EntityManagerInterface $entityManager,
     ) {
     }
 
-    /** The start is stored before the work, so a killed process leaves it behind. */
     public function prepareNextPart(EpubExport $export, EpubExportArticle $article, EntryListRow $row): void
     {
-        $export->markPreparing();
-        $article->recordStart();
-        $this->entityManager->flush();
-
         $chapter = $this->files->findChapter($export, $row->entry->requireId());
         if ($chapter === null) {
             $this->saveChapter($export, $article, $row);
         } else {
             $this->saveNextImage($export, $article, $chapter);
         }
-
-        $article->resetStarts();
-        $this->entityManager->flush();
     }
 
     /** @throws UnreadableEpubChapterException when the next step would find no chapter and read the page again */
