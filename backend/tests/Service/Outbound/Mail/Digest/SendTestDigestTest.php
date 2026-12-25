@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Outbound\Mail\Digest;
 
-use App\Entity\SavedSearch;
 use App\Entity\User;
 use App\Enum\DigestFormat;
 use App\Service\Outbound\Mail\Digest\DigestBrandLogo;
+use App\Service\Outbound\Mail\Digest\DigestComposer;
 use App\Service\Outbound\Mail\Digest\DigestHtmlRenderer;
 use App\Service\Outbound\Mail\Digest\DigestImageEmbedder\DigestImageEmbedderInterface;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailer;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
-use App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface;
 use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Factory\DigestMailFactory;
 use App\Service\Outbound\Mail\Digest\Factory\DigestPageFactory;
@@ -44,7 +43,7 @@ final class SendTestDigestTest extends DbTestCase
 {
     use BuildsDigestComposer;
 
-    private DigestSavedSearchesInterface&Stub $savedSearches;
+    private DigestComposer $composer;
     private DigestMailerInterface&Stub $mailer;
     private User $user;
 
@@ -55,7 +54,7 @@ final class SendTestDigestTest extends DbTestCase
     {
         parent::setUp();
         $this->sentEmails = [];
-        $this->savedSearches = $this->createStub(DigestSavedSearchesInterface::class);
+        $this->composer = $this->digestComposer();
         $this->mailer = $this->createStub(DigestMailerInterface::class);
 
         $this->user = new User('digest-test@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
@@ -66,7 +65,7 @@ final class SendTestDigestTest extends DbTestCase
     private function sendTestDigest(MockClock $clock, ?DigestMailerInterface $mailer = null): SendTestDigest
     {
         return new SendTestDigest(
-            $this->digestComposer($this->savedSearches),
+            $this->composer,
             $mailer ?? $this->mailer,
             StoredUserSettings::digestRepository($this->entityManager),
             $clock,
@@ -75,7 +74,6 @@ final class SendTestDigestTest extends DbTestCase
 
     public function testNothingToReportSendsNoMailAndReturnsFalse(): void
     {
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([]);
         /** @var DigestMailerInterface&MockObject $mailer */
         $mailer = $this->createMock(DigestMailerInterface::class);
         $mailer->expects($this->never())->method('send');
@@ -113,17 +111,14 @@ final class SendTestDigestTest extends DbTestCase
         $justInside = $fixture->oneMatch($this->user, 'rust-inside', new \DateTimeImmutable('2026-08-25T12:00:01Z'));
         $justOutside = $fixture->oneMatch($this->user, 'rust-outside', new \DateTimeImmutable('2026-08-25T11:59:59Z'));
 
-        $active = $justInside;
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturnCallback(
-            function () use (&$active): array {
-                return [$active];
-            },
-        );
-
+        $justOutside->setIncludeInDigest(false);
+        $this->entityManager->flush();
         $result = $this->sendTestDigest(new MockClock('2026-08-28T12:00:00Z'))->send($this->user, 3);
         self::assertTrue($result, 'An entry one second inside the window must be matched.');
 
-        $active = $justOutside;
+        $justInside->setIncludeInDigest(false);
+        $justOutside->setIncludeInDigest(true);
+        $this->entityManager->flush();
         $result = $this->sendTestDigest(new MockClock('2026-08-28T12:00:00Z'))->send($this->user, 3);
         self::assertFalse($result, 'An entry one second outside the window must not be matched.');
     }
@@ -199,12 +194,9 @@ final class SendTestDigestTest extends DbTestCase
         return $settings;
     }
 
-    private function givenOneMatch(\DateTimeImmutable $effectiveDate): SavedSearch
+    private function givenOneMatch(\DateTimeImmutable $effectiveDate): void
     {
         $term = 'rust-' . uniqid('', true);
-        $search = (new SavedSearchMatchFixture($this->entityManager))->oneMatch($this->user, $term, $effectiveDate);
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$search]);
-
-        return $search;
+        (new SavedSearchMatchFixture($this->entityManager))->oneMatch($this->user, $term, $effectiveDate);
     }
 }

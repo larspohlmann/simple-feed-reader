@@ -7,8 +7,7 @@ namespace App\Repository;
 use App\Entity\TrendingStoryFollow;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
 use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
-use App\Service\Outbound\Mail\Digest\DigestFollowedStories\DigestFollowedStoriesInterface;
-use App\Service\Outbound\Mail\Digest\Model\DigestStoryModel;
+use App\Service\Curation\Trending\Model\IncludedStoryModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
@@ -18,7 +17,7 @@ use Doctrine\Persistence\ManagerRegistry;
 /**
  * @extends ServiceEntityRepository<TrendingStoryFollow>
  */
-final class TrendingStoryFollowRepository extends ServiceEntityRepository implements DigestFollowedStoriesInterface
+final class TrendingStoryFollowRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
     {
@@ -142,6 +141,7 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository implem
         );
     }
 
+    /** @return list<IncludedStoryModel> newest joined first */
     public function findIncludedInDigestForUser(int $userId): array
     {
         /** @var list<array{story_id: int|string, headline: ?string}> $rows */
@@ -159,7 +159,7 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository implem
         $stories = [];
         foreach ($rows as $row) {
             if ($row['headline'] !== null) {
-                $stories[] = new DigestStoryModel((int) $row['story_id'], $row['headline']);
+                $stories[] = new IncludedStoryModel((int) $row['story_id'], $row['headline']);
             }
         }
 

@@ -43,27 +43,17 @@ final class DigestLinkBuilderTest extends TestCase
         );
     }
 
-    public function testSavedSearchUrlEncodesTermAndWholeWordSpace(): void
+    public function testAPageUrlPutsThePathBelowTheBase(): void
     {
         $builder = $this->builderFor('https://lars-pohlmann.de/reader');
 
-        self::assertSame('https://lars-pohlmann.de/reader/?q=rust', $builder->savedSearchUrl('rust', false));
-        self::assertSame('https://lars-pohlmann.de/reader/?q=rust%20', $builder->savedSearchUrl('rust', true));
-    }
-
-    public function testSavedSearchesUrlSelectsTheSavedSearchesList(): void
-    {
         self::assertSame(
             'https://lars-pohlmann.de/reader/?view=saved-searches',
-            $this->builderFor('https://lars-pohlmann.de/reader')->savedSearchesUrl(),
+            $builder->pageUrl('?view=saved-searches'),
         );
-    }
-
-    public function testStoryUrlOpensTheStory(): void
-    {
         self::assertSame(
             'https://lars-pohlmann.de/reader/trending/stories/42',
-            $this->builderFor('https://lars-pohlmann.de/reader')->storyUrl(42),
+            $builder->pageUrl('trending/stories/42'),
         );
     }
 

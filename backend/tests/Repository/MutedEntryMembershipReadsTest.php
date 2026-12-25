@@ -17,10 +17,9 @@ use App\Enum\RuleConditionKind;
 use App\Repository\EntryListPage;
 use App\Repository\EntryListRepository;
 use App\Repository\EntrySearchQuery;
-use App\Repository\SavedSearchEntryRepository;
 use App\Repository\YourStreamEntryRepository;
+use App\Service\Library\Search\DigestSource\SavedSearchDigestSource;
 use App\Service\Library\Search\Model\SearchTermsModel;
-use App\Service\Outbound\Mail\Digest\DigestEntryFinder;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\StateMarks;
@@ -91,21 +90,20 @@ final class MutedEntryMembershipReadsTest extends DbTestCase
     public function testTheDigestLeavesMutedMembersOut(): void
     {
         $search = new SavedSearch($this->user, 'election', false);
+        $search->setIncludeInDigest(true);
         $this->entityManager->persist($search);
         foreach ([$this->muted, $this->starred, $this->plain] as $entry) {
             $this->entityManager->persist(new SavedSearchEntry($search, $entry, new \DateTimeImmutable(self::AT)));
         }
         $this->entityManager->flush();
-        $finder = new DigestEntryFinder($this->members(), $this->entries());
 
-        $matches = $finder->matchesSince(
-            $search,
+        $sections = self::getContainer()->get(SavedSearchDigestSource::class)->findSections(
             $this->user->requireId(),
             new \DateTimeImmutable('2026-11-01 00:00:00'),
         );
 
-        self::assertSame(2, $matches->totalCount);
-        $ids = array_map(static fn ($row): int => $row->entry->requireId(), $matches->entries);
+        self::assertCount(1, $sections);
+        $ids = $sections[0]->entryIds;
         sort($ids);
         self::assertSame($this->sorted([$this->starred, $this->plain]), $ids);
     }
@@ -156,14 +154,6 @@ final class MutedEntryMembershipReadsTest extends DbTestCase
     {
         $repository = self::getContainer()->get(EntryListRepository::class);
         self::assertInstanceOf(EntryListRepository::class, $repository);
-
-        return $repository;
-    }
-
-    private function members(): SavedSearchEntryRepository
-    {
-        $repository = self::getContainer()->get(SavedSearchEntryRepository::class);
-        self::assertInstanceOf(SavedSearchEntryRepository::class, $repository);
 
         return $repository;
     }

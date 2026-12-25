@@ -188,8 +188,6 @@ services:
     App\Service\Operations\Settings\EnrolledPasskeys\EnrolledPasskeysInterface: '@App\Repository\UserPasskeyRepository'
     App\Service\Identity\Auth\UserByEmail\UserByEmailInterface: '@App\Repository\UserRepository'
     App\Service\Outbound\Mail\Digest\DigestRecipients\DigestRecipientsInterface: '@App\Repository\DigestSettingsRepository'
-    App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface: '@App\Repository\SavedSearchRepository'
-    App\Service\Outbound\Mail\Digest\DigestFollowedStories\DigestFollowedStoriesInterface: '@App\Repository\TrendingStoryFollowRepository'
     App\Service\Operations\Grafana\StoredGrafanaSettings\StoredGrafanaSettingsInterface: '@App\Repository\GrafanaSettingsRepository'
     App\Service\Outbound\Image\ProbedLadder\ProbedLadderInterface: '@App\Repository\ProbedLadderRepository'
     App\Service\Outbound\Proxy\StoredProxySettings\StoredProxySettingsInterface: '@App\Repository\ProxyServerSettingsRepository'
