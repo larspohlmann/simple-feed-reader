@@ -892,7 +892,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       list.dropped.emit({ previousIndex: 2, currentIndex: 1 } as CdkDragDrop<unknown>);
 
-      expect(reorder).toHaveBeenCalledWith([1, 3, 2]);
+      expect(reorder).toHaveBeenCalledWith('labeled', [1, 3, 2]);
     });
   });
 
@@ -1057,7 +1057,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       drop(fixture, 2, 0);
 
-      expect(reorder).toHaveBeenCalledWith([play.id, home.id, work.id, keptOnly.id]);
+      expect(reorder).toHaveBeenCalledWith('favorites', [play.id, home.id, work.id, keptOnly.id]);
     });
 
     describe('beyond the row limit', () => {
@@ -1070,7 +1070,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
         drop(fixture, 6, 0);
 
-        expect(reorder).toHaveBeenCalledWith([8, 1, 2, 3, 4, 5, 6, 7]);
+        expect(reorder).toHaveBeenCalledWith('favorites', [8, 1, 2, 3, 4, 5, 6, 7]);
       });
 
       it('moves the last label up one place from the sheet while organising', () => {
@@ -1084,7 +1084,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
         expect(openSheet.mock.calls[0][0].actions).toContainEqual(
           expect.objectContaining({ id: 'moveDown', disabled: true }),
         );
-        expect(reorder).toHaveBeenCalledWith([1, 2, 3, 4, 5, 6, 8, 7]);
+        expect(reorder).toHaveBeenCalledWith('favorites', [1, 2, 3, 4, 5, 6, 8, 7]);
       });
     });
 
@@ -1095,6 +1095,54 @@ describe('SidebarCollectionComponent (#2581)', () => {
       drop(fixture, 1, 1);
 
       expect(reorder).not.toHaveBeenCalled();
+    });
+
+    describe('with an order per section (#3230)', () => {
+      const placed = (id: number, name: string, positions: LabelTally['positions']) =>
+        tally(id, name, { positions });
+
+      beforeEach(() =>
+        labels.set([
+          placed(1, 'Home', { labeled: 0, favorites: 3, kept: 1 }),
+          placed(2, 'Work', { labeled: 1, favorites: 0, kept: 3 }),
+          { ...placed(3, 'Kept only', { labeled: 2, favorites: 1, kept: 0 }), favoriteCount: 0 },
+          placed(4, 'Play', { labeled: 3, favorites: 2, kept: 2 }),
+        ]),
+      );
+
+      it.each([
+        ['favorites', ['Work', 'Play', 'Home', 'Unlabeled']],
+        ['kept', ['Kept only', 'Home', 'Play', 'Work', 'Unlabeled']],
+        ['labeled', ['Home', 'Work', 'Kept only', 'Play']],
+      ] as const)('lists %s in its own order', (collection, names) => {
+        const fixture = mount(collection);
+        toggle(fixture);
+
+        expect(rowNames(fixture)).toEqual(names);
+      });
+
+      it('stores a drop in Favorites over the Favorites order, the hidden label in its place', () => {
+        const fixture = mount('favorites');
+        toggle(fixture);
+
+        drop(fixture, 2, 0);
+
+        expect(reorder).toHaveBeenCalledWith('favorites', [1, 2, 3, 4]);
+      });
+
+      it.each([
+        ['moveUp', [3, 4, 1, 2]],
+        ['moveDown', [3, 1, 2, 4]],
+      ])('stores %s from the sheet in Kept over the Kept order', (choice, ids) => {
+        openSheet.mockReturnValue(of(choice));
+        const fixture = mount('kept', { kind: 'all', unread: false }, true);
+
+        root(fixture)
+          .querySelectorAll<HTMLButtonElement>('.label-drop .label-row .dots')[2]
+          .click();
+
+        expect(reorder).toHaveBeenCalledWith('kept', ids);
+      });
     });
 
     it('keeps its labels in a drop group of their own', () => {
@@ -1118,7 +1166,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
           expect.objectContaining({ id: 'moveDown', disabled: false }),
         ]),
       );
-      expect(reorder).toHaveBeenCalledWith([work.id, home.id, keptOnly.id, play.id]);
+      expect(reorder).toHaveBeenCalledWith('favorites', [work.id, home.id, keptOnly.id, play.id]);
     });
 
     it('moves the last label up and offers no move down from it', () => {
@@ -1134,7 +1182,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
           expect.objectContaining({ id: 'moveDown', disabled: true }),
         ]),
       );
-      expect(reorder).toHaveBeenCalledWith([home.id, play.id, work.id, keptOnly.id]);
+      expect(reorder).toHaveBeenCalledWith('favorites', [home.id, play.id, work.id, keptOnly.id]);
     });
   });
 });

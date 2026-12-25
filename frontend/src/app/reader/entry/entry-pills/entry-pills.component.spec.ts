@@ -367,6 +367,19 @@ describe('EntryPillsComponent', () => {
       ]);
     });
 
+    it('follows the order of Labels in a Favorites list too (#3230)', () => {
+      const { element } = mountLabelled(
+        anEntry({ isFavorite: true, labels: labels(2) }),
+        { kind: 'favorites' },
+        ['Beta', 'Alpha'],
+      );
+
+      expect(labelPills(element).map((pill) => pill.querySelector('.name')?.textContent)).toEqual([
+        'Beta',
+        'Alpha',
+      ]);
+    });
+
     it('re-sorts when the store order changes', () => {
       const order = signal(
         new Map([

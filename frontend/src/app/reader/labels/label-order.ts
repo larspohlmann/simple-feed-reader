@@ -1,4 +1,14 @@
-import { LabelPill } from './labels.models';
+import { LabelCollection, LabelPill, LabelTally } from './labels.models';
+
+/** Labels with equal places stay as they came. */
+export function sortByPosition(
+  labels: readonly LabelTally[],
+  collection: LabelCollection,
+): LabelTally[] {
+  return [...labels].sort(
+    (left, right) => left.positions[collection] - right.positions[collection],
+  );
+}
 
 export function byLabelOrder(
   order: ReadonlyMap<number, number>,

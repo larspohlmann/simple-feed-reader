@@ -289,19 +289,58 @@ describe('LabelsStore (#2581)', () => {
     store.reload();
     answerTallies([alpha, beta]);
 
-    store.reorder([2, 1]);
+    store.reorder('labeled', [2, 1]);
 
     expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
+    expect([...store.order()]).toEqual([
+      [2, 0],
+      [1, 1],
+    ]);
     const patch = ctrl.expectOne({ method: 'PATCH', url: `${LABELS_URL}/reorder` });
-    expect(patch.request.body).toEqual({ labelIds: [2, 1] });
+    expect(patch.request.body).toEqual({ collection: 'labeled', labelIds: [2, 1] });
     patch.flush(null, { status: 204, statusText: 'No Content' });
     answerTallies([beta, alpha]);
 
-    store.reorder([1, 2]);
+    store.reorder('labeled', [1, 2]);
     ctrl
       .expectOne(`${LABELS_URL}/reorder`)
       .flush(null, { status: 422, statusText: 'Unprocessable Entity' });
     answerTallies([beta, alpha]);
+
+    expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
+  });
+
+  it('reorders one section and leaves the order of Labels and the other section (#3230)', () => {
+    const at = (position: number) => ({ labeled: position, favorites: position, kept: position });
+    store.reload();
+    answerTallies([
+      { ...work, id: 1, positions: at(0) },
+      { ...work, id: 2, positions: at(1) },
+    ]);
+
+    store.reorder('favorites', [2, 1]);
+
+    expect(store.labels().map((label) => label.positions)).toEqual([
+      { labeled: 0, favorites: 1, kept: 0 },
+      { labeled: 1, favorites: 0, kept: 1 },
+    ]);
+    expect(store.labels().map((label) => label.id)).toEqual([1, 2]);
+    expect([...store.order()]).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+    const patch = ctrl.expectOne({ method: 'PATCH', url: `${LABELS_URL}/reorder` });
+    expect(patch.request.body).toEqual({ collection: 'favorites', labelIds: [2, 1] });
+    patch.flush(null);
+    answerTallies([]);
+  });
+
+  it('lists the labels by their place in Labels (#3230)', () => {
+    store.reload();
+    answerTallies([
+      { ...work, id: 1, positions: { labeled: 1, favorites: 0, kept: 0 } },
+      { ...work, id: 2, positions: { labeled: 0, favorites: 1, kept: 1 } },
+    ]);
 
     expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
   });
@@ -316,7 +355,7 @@ describe('LabelsStore (#2581)', () => {
       ]);
       jest.setSystemTime(Date.now() + SIDEBAR_RELOAD_INTERVAL_MS);
 
-      store.reorder([2, 1]);
+      store.reorder('labeled', [2, 1]);
       store.reloadIfStale();
 
       ctrl.expectNone(LABELS_URL);
@@ -335,7 +374,7 @@ describe('LabelsStore (#2581)', () => {
     store.reload();
     const stale = ctrl.expectOne(LABELS_URL);
 
-    store.reorder([2, 1]);
+    store.reorder('labeled', [2, 1]);
 
     expect(stale.cancelled).toBe(true);
     expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
@@ -373,7 +412,12 @@ describe('LabelsStore (#2581)', () => {
   });
 
   it('creates a label and lists it at once, uncounted, without reloading the tallies', () => {
-    const home: LabelTally = { ...work, id: 1, name: 'Home' };
+    const home: LabelTally = {
+      ...work,
+      id: 1,
+      name: 'Home',
+      positions: { labeled: 2, favorites: 5, kept: 0 },
+    };
     store.reload();
     answerTallies([home]);
     let created: unknown = null;
@@ -400,8 +444,18 @@ describe('LabelsStore (#2581)', () => {
         articleCount: 0,
         unreadCount: 0,
         ruleCount: 0,
+        positions: { labeled: 3, favorites: 6, kept: 1 },
       },
     ]);
+  });
+
+  it('places the first label at the top of all three sections (#3230)', () => {
+    store.create('Work').subscribe();
+    ctrl
+      .expectOne({ method: 'POST', url: LABELS_URL })
+      .flush({ label: { id: 3, name: 'Work', color: null, icon: null } });
+
+    expect(store.labels()[0].positions).toEqual({ labeled: 0, favorites: 0, kept: 0 });
   });
 
   describe('a label created while tallies are on their way', () => {
