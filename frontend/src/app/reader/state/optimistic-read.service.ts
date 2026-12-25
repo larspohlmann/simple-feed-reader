@@ -10,7 +10,7 @@ import { SavedSearchesStore } from './saved-searches.store';
 import { StoryUnreadStore } from './story-unread.store';
 import { SubscriptionsStore } from './subscriptions.store';
 
-/** Reads a post in every unread count it is part of, ahead of the server. */
+/** Reads a post in every unread count it is part of, ahead of the server, and knows which counts a read moves. */
 @Injectable({ providedIn: 'root' })
 export class OptimisticRead {
   private readonly rows = inject(EntryRowCache);
@@ -50,13 +50,22 @@ export class OptimisticRead {
     };
   }
 
-  /** For the posts folded under a read row, which the server has just marked read. */
-  recountAfterFolded(ids: readonly number[]): void {
+  /** For posts the server has just marked read; `ids` names them where the caller knows which. */
+  recountAfterRead(ids: readonly number[] = []): void {
     this.storyUnread.markEntriesReadConfirmed(ids);
     this.labels.reload();
     this.recount();
   }
 
+  /** For the posts folded under a read row, which the server has just marked read. */
+  recountAfterFolded(shares: readonly EntryDto[]): void {
+    this.storyUnread.markEntriesReadConfirmed(shares.map((share) => share.id));
+    if (shares.some((share) => !share.stateLoaded || share.labels.length > 0)) this.labels.reload();
+    else this.labels.reloadIfStale();
+    this.recount();
+  }
+
+  /** Every count a read moves but the labels', which each caller asks for as its read needs. */
   private recount(): void {
     this.readingCounts.reload();
     this.followedStories.recountUnread();

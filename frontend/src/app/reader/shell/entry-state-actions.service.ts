@@ -222,8 +222,7 @@ export class EntryStateActions implements EntryActionHandler {
   private leaveGonePost(id: number): void {
     this.list().markLeaving(id);
     if (this.routeState.openEntryId() === id) this.closeEntry();
-    this.readingCounts.reload();
-    this.labels.reload();
+    this.readingCounts.reloadWithLabels();
   }
 
   /** The article is gone with its last mark, yet stays readable as the page it was saved from. */
@@ -306,14 +305,13 @@ export class EntryStateActions implements EntryActionHandler {
 
   /** The posts folded under a read row are read with it (#2698). */
   private readFoldedShares(entry: EntryDto): void {
-    const ids = (entry.foldedShares ?? [])
-      .filter((share) => !share.isHidden)
-      .map((share) => share.id);
-    if (ids.length === 0) return;
+    const shares = (entry.foldedShares ?? []).filter((share) => !share.isHidden);
+    if (shares.length === 0) return;
+    const ids = shares.map((share) => share.id);
     this.api.markEntriesRead(ids).subscribe({
       next: () => {
         this.rows.markHiddenLocally(ids);
-        this.optimisticRead.recountAfterFolded(ids);
+        this.optimisticRead.recountAfterFolded(shares);
       },
       error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
     });

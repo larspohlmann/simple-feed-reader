@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import type { LabelPill, LabelTalliesResponse } from '../src/app/reader/labels/labels.models';
-import { aLabelTally } from '../src/testing/label-testing';
+import { aLabelTally, labelTallies } from '../src/testing/label-testing';
 import { presetLocalStorage, stubAccountProfile } from './support/auth';
 import { entryWire, stubEntryStates, stubOneFeedReader } from './support/reader';
 
@@ -15,12 +15,8 @@ const VIEWPORTS = {
 };
 
 function talliesWith(unreadCount: number): LabelTalliesResponse {
-  return {
-    labels: [aLabelTally({ ...WORK, articleCount: 2, unreadCount })],
-    unlabeled: { favoriteCount: 0, keptCount: 0 },
-    labeledCount: 2,
-    unreadLabeledCount: unreadCount,
-  };
+  const labels = [aLabelTally({ ...WORK, articleCount: 2, unreadCount })];
+  return labelTallies({ labels, labeledCount: 2, unreadLabeledCount: unreadCount });
 }
 
 /** Holds the label's two posts and answers with the body of the mark-read once it came. */

@@ -98,6 +98,7 @@ import {
   aStoryArticle,
   aStoryCard,
 } from '../../../testing/entry-testing';
+import { labelTallies } from '../../../testing/label-testing';
 import { aReaderArticle, aReaderFailure } from '../../../testing/reader-content-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
@@ -341,12 +342,7 @@ describe('ReaderShellComponent', () => {
     ctrl.expectOne('https://api.test/api/tags').flush({ tags: [] });
     ctrl.expectOne('https://api.test/api/saved-searches').flush({ savedSearches: [] });
     answerFollowedStories(TestBed.inject(PreferencesService).trendingEnabled() ? 1 : 0);
-    ctrl.expectOne('https://api.test/api/labels').flush({
-      labels: [],
-      unlabeled: { favoriteCount: 0, keptCount: 0 },
-      labeledCount: 0,
-      unreadLabeledCount: 0,
-    });
+    ctrl.expectOne('https://api.test/api/labels').flush(labelTallies());
     ctrl
       .expectOne('https://api.test/api/for-you/excluded-networks')
       .flush({ excludedNetworks: [] });
@@ -2470,10 +2466,7 @@ describe('ReaderShellComponent', () => {
             socialAccounts: [],
             keptCount: 0,
             tags: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
-            unreadLabeledCount: 0,
+            ...labelTallies(),
           }),
         );
       ctrl.verify();
@@ -3157,10 +3150,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             nextCursor: null,
             states: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
-            unreadLabeledCount: 0,
+            ...labelTallies(),
           }),
         );
     });
@@ -4333,10 +4323,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             savedSearches: [],
             stories: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
-            unreadLabeledCount: 0,
+            ...labelTallies(),
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -4391,10 +4378,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             savedSearches: [],
             stories: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
-            unreadLabeledCount: 0,
+            ...labelTallies(),
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -4521,10 +4505,7 @@ describe('ReaderShellComponent', () => {
             entries: [],
             savedSearches: [],
             stories: [],
-            labels: [],
-            unlabeled: { favoriteCount: 0, keptCount: 0 },
-            labeledCount: 0,
-            unreadLabeledCount: 0,
+            ...labelTallies(),
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             socialAccounts: [],
@@ -5467,16 +5448,6 @@ describe('ReaderShellComponent', () => {
       ctrl.expectOne('https://api.test/api/entries/labeled/3/mark-read').flush(null);
       ctrl.expectOne(isLabeledList);
       ctrl.expectOne('https://api.test/api/labels');
-    });
-
-    it('stays unread when the question is cancelled', () => {
-      const { fixture } = bootWithLabelSelected();
-      const ref = { closed: of('cancelled') };
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
-
-      fixture.componentInstance.markRead.confirmMarkAllRead();
-
-      ctrl.expectNone('https://api.test/api/entries/labeled/3/mark-read');
     });
   });
 

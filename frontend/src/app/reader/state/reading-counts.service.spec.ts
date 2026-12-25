@@ -47,6 +47,15 @@ describe('ReadingCounts (#2914)', () => {
     expect(labels.reload).not.toHaveBeenCalled();
   });
 
+  it('reloads the label tallies with the others when asked for both (#3228)', () => {
+    counts.reloadWithLabels();
+
+    expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(featureCounts.forYou.load).toHaveBeenCalledTimes(1);
+    expect(featureCounts.yourStream.load).toHaveBeenCalledTimes(1);
+    expect(labels.reload).toHaveBeenCalledTimes(1);
+  });
+
   it.each([3, undefined])(
     'drops only the badge of the labels when label %s is marked read',
     (label) => {

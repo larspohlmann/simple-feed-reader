@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { aCommentPost, aStory, anEntryComment } from '../src/testing/entry-testing';
-import { aLabelTally } from '../src/testing/label-testing';
+import { aLabelTally, labelTallies } from '../src/testing/label-testing';
 import { boxOf, centreY } from './support/geometry';
 import { stubImageHost } from './support/images';
 import {
@@ -805,15 +805,7 @@ async function stubLabelledKept(page: Page): Promise<void> {
   await stubMagazine(page, ONE_ENTRY);
   await page.route(
     (url) => url.pathname === '/api/labels',
-    (route) =>
-      route.fulfill({
-        json: {
-          labels: [READ_LATER],
-          unlabeled: { favoriteCount: 0, keptCount: 0 },
-          labeledCount: 1,
-          unreadLabeledCount: 0,
-        },
-      }),
+    (route) => route.fulfill({ json: labelTallies({ labels: [READ_LATER], labeledCount: 1 }) }),
   );
 }
 

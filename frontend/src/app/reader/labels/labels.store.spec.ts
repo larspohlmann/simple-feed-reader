@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { anEntry } from '../../../testing/entry-testing';
-import { aLabelTally } from '../../../testing/label-testing';
+import { aLabelTally, labelTallies } from '../../../testing/label-testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
 import { LabelsStore } from './labels.store';
@@ -40,7 +40,7 @@ describe('LabelsStore (#2581)', () => {
     labels: LabelTally[],
     unlabeled = { favoriteCount: 0, keptCount: 0 },
     labeledCount = 0,
-  ) => ctrl.expectOne(LABELS_URL).flush({ labels, unlabeled, labeledCount, unreadLabeledCount: 0 });
+  ) => ctrl.expectOne(LABELS_URL).flush(labelTallies({ labels, unlabeled, labeledCount }));
 
   it('holds the tallies the reload answers', () => {
     store.reload();
@@ -74,15 +74,16 @@ describe('LabelsStore (#2581)', () => {
       store.unreadLabeledCount(),
     ];
     const answerUnread = (ofOffice: number, ofHome: number, total: number): void =>
-      ctrl.expectOne(LABELS_URL).flush({
-        labels: [
-          { ...office, unreadCount: ofOffice },
-          { ...home, unreadCount: ofHome },
-        ],
-        unlabeled: { favoriteCount: 0, keptCount: 0 },
-        labeledCount: 12,
-        unreadLabeledCount: total,
-      });
+      ctrl.expectOne(LABELS_URL).flush(
+        labelTallies({
+          labels: [
+            { ...office, unreadCount: ofOffice },
+            { ...home, unreadCount: ofHome },
+          ],
+          labeledCount: 12,
+          unreadLabeledCount: total,
+        }),
+      );
 
     beforeEach(() => {
       store.reload();
@@ -107,11 +108,13 @@ describe('LabelsStore (#2581)', () => {
 
     it('stay for a post already read and for one without a label', () => {
       const unlabelled = anEntry({ id: 8 });
+      const shown = store.labels();
 
       store.moveUnread(read, read).onSaved();
       store.moveUnread(unlabelled, { ...unlabelled, isHidden: true }).onSaved();
 
       expect(unreadCounts()).toEqual([5, 6, 10]);
+      expect(store.labels()).toBe(shown);
     });
 
     it('never fall below nothing', () => {
@@ -426,7 +429,7 @@ describe('LabelsStore (#2581)', () => {
       store.reload();
       ctrl
         .expectOne({ method: 'GET', url: LABELS_URL })
-        .flush({ labels: [home, work], unlabeled: {}, labeledCount: 0 });
+        .flush(labelTallies({ labels: [home, work] }));
       answerCreation();
 
       expect(store.labels()).toEqual([home, work]);

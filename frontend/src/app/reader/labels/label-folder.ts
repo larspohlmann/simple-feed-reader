@@ -1,4 +1,6 @@
 import { TranslocoService } from '@jsverse/transloco';
+import type { TitleCount } from '../list/list-header/list-header.component';
+import { bySwitch, items } from '../list/list-header/title-count';
 import { Selection, SelectionOf } from '../query/query';
 import { LabelsStore } from './labels.store';
 import { COLLECTIONS, LabelCollection, LabelGlyph, isLabelCollection } from './labels.models';
@@ -6,7 +8,7 @@ import { COLLECTIONS, LabelCollection, LabelGlyph, isLabelCollection } from './l
 /** The label subfolder a Favorites, Kept or Labels list is narrowed to, as its heading names, counts and draws it. */
 export interface LabelFolder {
   name: string;
-  count: number;
+  count: TitleCount;
   glyph: LabelGlyph;
 }
 
@@ -28,7 +30,7 @@ export function findLabelFolder(
   if (selection.kind !== 'labeled' && selection.label === 'unlabeled') {
     return {
       name: i18n.translate('reader.labels.unlabeled'),
-      count: labels.unlabeled()[COLLECTIONS[selection.kind].countField],
+      count: items(labels.unlabeled()[COLLECTIONS[selection.kind].countField]),
       glyph: UNLABELED_GLYPH,
     };
   }
@@ -36,7 +38,10 @@ export function findLabelFolder(
   if (label === undefined) return null;
   return {
     name: label.name,
-    count: label[COLLECTIONS[selection.kind].countField],
+    count:
+      selection.kind === 'labeled'
+        ? bySwitch(selection, label.unreadCount, label.articleCount)
+        : items(label[COLLECTIONS[selection.kind].countField]),
     glyph: { icon: label.icon, color: label.color },
   };
 }

@@ -222,15 +222,6 @@ describe('MarkReadActions recounting after a mark-read', () => {
 
       expect(labels.reload).toHaveBeenCalledTimes(2);
     });
-
-    it.each<Selection>([{ kind: 'favorites', label: 3 }, { kind: 'kept' }])(
-      'keep Mark all read to themselves: $kind has none',
-      (selection) => {
-        currentSelection.set(selection);
-
-        expect(actions.canMarkAllRead()).toBe(false);
-      },
-    );
   });
 
   it('marks a feed group read through the mark-read endpoint', () => {

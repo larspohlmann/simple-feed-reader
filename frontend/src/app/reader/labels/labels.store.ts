@@ -151,12 +151,14 @@ export class LabelsStore {
     }
     this.shiftUnread(left, joined);
     const move: UnreadMove = {
-      onSaved: () => this.settle(move),
+      onSaved: () => {
+        if (this.unsavedMoves.delete(move)) this.recountIfDue();
+      },
       onFailed: () => {
-        if (!this.unsavedMoves.has(move)) return;
+        if (!this.unsavedMoves.delete(move)) return;
         this.shiftUnread(joined, left);
         if (left.size + joined.size > 0) this.recountIsDue = true;
-        this.settle(move);
+        this.recountIfDue();
       },
     };
     this.unsavedMoves.add(move);
@@ -174,12 +176,12 @@ export class LabelsStore {
     if (labelId === undefined) this.storedUnreadLabeledCount.set(0);
   }
 
-  private settle(move: UnreadMove): void {
-    if (!this.unsavedMoves.delete(move)) return;
+  private recountIfDue(): void {
     if (this.unsavedMoves.size === 0 && this.recountIsDue) this.load();
   }
 
   private shiftUnread(left: ReadonlySet<number>, joined: ReadonlySet<number>): void {
+    if (left.size + joined.size === 0) return;
     this.storedLabels.update((labels) =>
       labels.map((label) => {
         const by = Number(joined.has(label.id)) - Number(left.has(label.id));
