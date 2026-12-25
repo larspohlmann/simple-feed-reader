@@ -111,6 +111,7 @@ EPUB exports
 - A contents page, then one section per feed, feeds alphabetical, the newest article first in each (agreed). Feeds carry
   the name the reader gave them.
 - Each article has its title, feed, author, date and a link to the original.
+- A post without a title is listed by its author, or its feed, and the date (call).
 - **Text.** The reader's full text. When the page can't be read, the feed's text with a note (agreed). A paywalled
   article gets its free preview and a note (agreed). A post, a thread or a player page has no text to fetch, so its feed
   text goes in without a note.
