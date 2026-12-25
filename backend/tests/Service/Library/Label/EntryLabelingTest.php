@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Label;
 
 use App\Entity\Entry;
+use App\Entity\EntryLabel;
 use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\Label;
@@ -17,9 +18,12 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\Model\NamedLabelModel;
+use App\Service\Library\Label\RuleActionHandler\LabelActionHandler;
 use App\Service\Library\Rule\Model\RuleConditionModel;
 use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\Rule\Model\RuleFeedsModel;
+use App\Service\Library\Rule\Model\RuleMatchModel;
+use App\Service\Library\Rule\Model\RuleModel;
 use App\Service\Library\Rule\RuleBackfill;
 use App\Service\Library\Rule\RuleEditor;
 use App\Service\Library\Rule\RuleMatcher;
@@ -135,6 +139,25 @@ final class EntryLabelingTest extends DbTestCase
         self::assertSame('2026-12-03 09:00:00', $this->readLabeledAt($this->labelNamed($user, '2024'), $entry));
     }
 
+    public function testALabelKnowsWhetherItWasSetByHand(): void
+    {
+        [$user, $label, $entry] = $this->seedLabelAndEntry('labeling-by-hand@example.com');
+        $matched = $this->persistEntry($entry->getFeed(), 'matched');
+        $rule = $this->persistLabelingRule($label);
+
+        $this->labeling()->attach($label, $this->findRow($user, $entry));
+        $this->requireFromContainer(LabelActionHandler::class)->apply([
+            new RuleMatchModel(RuleModel::fromRule($rule, null), $matched->requireId()),
+        ]);
+
+        self::assertTrue($this->isLabelledByHand($label, $entry));
+        self::assertFalse($this->isLabelledByHand($label, $matched));
+
+        $this->labeling()->attach($label, $this->findRow($user, $matched));
+
+        self::assertTrue($this->isLabelledByHand($label, $matched));
+    }
+
     public function testAttachingByHandTurnsARuleLabelIntoAHandLabel(): void
     {
         $this->stopClockAt('2026-12-25T08:00:00Z');
@@ -213,7 +236,8 @@ final class EntryLabelingTest extends DbTestCase
         $this->attachLabelByRule($label, $entry, $rule);
         $this->attachLabelByRule($label, $copy, $rule);
         $this->attachLabelByRule($label, $unrelated, $rule);
-        $this->attachLabelByRule($other, $entry, $rule);
+        $otherRule = $this->persistLabelingRule($other);
+        $this->attachLabelByRule($other, $entry, $otherRule);
 
         self::assertSame(
             [$entry->requireId(), $copy->requireId()],
@@ -221,7 +245,7 @@ final class EntryLabelingTest extends DbTestCase
         );
 
         self::assertSame([[$unrelated->requireId(), $rule->requireId()]], $this->findLabelRows($label));
-        self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findLabelRows($other));
+        self::assertSame([[$entry->requireId(), $otherRule->requireId()]], $this->findLabelRows($other));
     }
 
     public function testDetachLeavesAHandLabelOnAnotherCopy(): void
@@ -348,6 +372,18 @@ final class EntryLabelingTest extends DbTestCase
         $this->subscribe($user, $feed);
 
         return [$user, $label, $this->persistEntry($feed, 'entry')];
+    }
+
+    private function isLabelledByHand(Label $label, Entry $entry): bool
+    {
+        $this->entityManager->clear();
+        $entryLabel = $this->entityManager->find(EntryLabel::class, [
+            'label' => $label->requireId(),
+            'entry' => $entry->requireId(),
+        ]);
+        self::assertInstanceOf(EntryLabel::class, $entryLabel);
+
+        return $entryLabel->isByHand();
     }
 
     private function findRow(User $user, Entry $entry): EntryListRow

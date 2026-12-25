@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Service\Outbound\Mail\Digest;
 
 use App\Entity\DigestSettings;
-use App\Entity\SavedSearch;
 use App\Entity\User;
 use App\Enum\DigestCadence;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
 use App\Service\Outbound\Mail\Digest\DigestRecipients\DigestRecipientsInterface;
-use App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface;
 use App\Service\Outbound\Mail\Digest\DigestSchedule;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\SendDueDigests;
@@ -43,7 +41,6 @@ final class SendDueDigestsTest extends DbTestCase
     private const string NOW = '2026-08-28T09:30:00Z';
     private const string OCCURRENCE = '2026-08-28T08:00:00Z';
 
-    private DigestSavedSearchesInterface&Stub $savedSearches;
     private DigestRecipientsInterface&Stub $recipients;
     private DigestMailerInterface&MockObject $mailer;
     private EntityManagerInterface&Stub $entityManagerStub;
@@ -52,7 +49,6 @@ final class SendDueDigestsTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->savedSearches = $this->createStub(DigestSavedSearchesInterface::class);
         $this->recipients = $this->createStub(DigestRecipientsInterface::class);
         $this->mailer = $this->createMock(DigestMailerInterface::class);
         $this->entityManagerStub = $this->createStub(EntityManagerInterface::class);
@@ -86,8 +82,7 @@ final class SendDueDigestsTest extends DbTestCase
     {
         $user = $this->verifiedUser();
         $settings = $this->dueSettings($user, lastSentAt: new \DateTimeImmutable('2026-08-27T08:00:00Z'));
-        $search = $this->givenOneMatch($user, new \DateTimeImmutable('2026-08-27T20:00:00Z'));
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$search]);
+        $this->givenOneMatch($user, new \DateTimeImmutable('2026-08-27T20:00:00Z'));
         $this->recipients->method('findWithDigestEnabled')->willReturn([$settings]);
 
         $this->mailer->expects($this->once())->method('send')
@@ -120,7 +115,6 @@ final class SendDueDigestsTest extends DbTestCase
         $user = $this->verifiedUser();
         $seededAt = new \DateTimeImmutable('2026-08-01T00:00:00Z');
         $settings = $this->dueSettings($user, lastSentAt: $seededAt);
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([]);
         $this->recipients->method('findWithDigestEnabled')->willReturn([$settings]);
 
         $this->mailer->expects($this->never())->method('send');
@@ -195,8 +189,7 @@ final class SendDueDigestsTest extends DbTestCase
         $notDueUser = $this->verifiedUser();
         $notDueSettings = $this->dueSettings($notDueUser, lastSentAt: new \DateTimeImmutable(self::OCCURRENCE));
 
-        $search = $this->givenOneMatch($dueUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$search]);
+        $this->givenOneMatch($dueUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
         $this->recipients->method('findWithDigestEnabled')->willReturn([$dueSettings, $notDueSettings]);
 
         $this->mailer->expects($this->once())->method('send')
@@ -218,12 +211,8 @@ final class SendDueDigestsTest extends DbTestCase
         $healthyUser = $this->verifiedUser();
         $healthySettings = $this->dueSettings($healthyUser, lastSentAt: null);
 
-        $failingSearch = $this->givenOneMatch($failingUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-        $healthySearch = $this->givenOneMatch($healthyUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturnMap([
-            [$failingUser->requireId(), [$failingSearch]],
-            [$healthyUser->requireId(), [$healthySearch]],
-        ]);
+        $this->givenOneMatch($failingUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
+        $this->givenOneMatch($healthyUser, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
         $this->recipients->method('findWithDigestEnabled')
             ->willReturn([$failingSettings, $healthySettings]);
 
@@ -277,8 +266,7 @@ final class SendDueDigestsTest extends DbTestCase
     private function givenDueWithOneMatch(User $user): DigestSettings
     {
         $settings = $this->dueSettings($user, lastSentAt: null);
-        $search = $this->givenOneMatch($user, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$search]);
+        $this->givenOneMatch($user, new \DateTimeImmutable('2026-08-28T08:30:00Z'));
         $this->recipients->method('findWithDigestEnabled')->willReturn([$settings]);
 
         return $settings;
@@ -292,7 +280,7 @@ final class SendDueDigestsTest extends DbTestCase
         return new SendDueDigests(
             $recipients ?? $this->recipients,
             new DigestSchedule('UTC'),
-            $this->digestComposer($this->savedSearches),
+            $this->digestComposer(),
             $this->mailer,
             $this->mailCapability($mailEnabled),
             new MockClock(self::NOW),
@@ -322,8 +310,8 @@ final class SendDueDigestsTest extends DbTestCase
         return $settings;
     }
 
-    private function givenOneMatch(User $user, \DateTimeImmutable $effectiveDate): SavedSearch
+    private function givenOneMatch(User $user, \DateTimeImmutable $effectiveDate): void
     {
-        return (new SavedSearchMatchFixture($this->entityManager))->oneMatch($user, 'rust', $effectiveDate);
+        (new SavedSearchMatchFixture($this->entityManager))->oneMatch($user, 'rust', $effectiveDate);
     }
 }

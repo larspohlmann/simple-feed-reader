@@ -6,7 +6,6 @@ namespace App\Repository;
 
 use App\Entity\SavedSearch;
 use App\Repository\Exception\RecordNotFoundException;
-use App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
@@ -14,7 +13,7 @@ use Doctrine\Persistence\ManagerRegistry;
 /**
  * @extends ServiceEntityRepository<SavedSearch>
  */
-final class SavedSearchRepository extends ServiceEntityRepository implements DigestSavedSearchesInterface
+final class SavedSearchRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
     {

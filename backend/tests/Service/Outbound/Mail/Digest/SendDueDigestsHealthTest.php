@@ -11,7 +11,6 @@ use App\Enum\MailKind;
 use App\Repository\MailSendFailureRepository;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
 use App\Service\Outbound\Mail\Digest\DigestRecipients\DigestRecipientsInterface;
-use App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface;
 use App\Service\Outbound\Mail\Digest\DigestSchedule;
 use App\Service\Outbound\Mail\Digest\SendDueDigests;
 use App\Service\Outbound\Mail\MailCapability;
@@ -40,7 +39,6 @@ final class SendDueDigestsHealthTest extends DbTestCase
 
     private const string NOW = '2026-08-28T09:30:00Z';
 
-    private DigestSavedSearchesInterface&Stub $savedSearches;
     private DigestRecipientsInterface&Stub $recipients;
     private MailSendFailureRepository $failures;
     private MailDeliveryHealth $health;
@@ -48,7 +46,6 @@ final class SendDueDigestsHealthTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->savedSearches = $this->createStub(DigestSavedSearchesInterface::class);
         $this->recipients = $this->createStub(DigestRecipientsInterface::class);
 
         /** @var MailSendFailureRepository $failures */
@@ -98,7 +95,7 @@ final class SendDueDigestsHealthTest extends DbTestCase
         return new SendDueDigests(
             $this->recipients,
             new DigestSchedule('UTC'),
-            $this->digestComposer($this->savedSearches),
+            $this->digestComposer(),
             $mailer,
             $this->mailCapability(),
             new MockClock(self::NOW),
@@ -130,8 +127,7 @@ final class SendDueDigestsHealthTest extends DbTestCase
 
     private function givenOneMatch(User $user): void
     {
-        $search = (new SavedSearchMatchFixture($this->entityManager))
+        (new SavedSearchMatchFixture($this->entityManager))
             ->oneMatch($user, 'rust', new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-        $this->savedSearches->method('findIncludedInDigestForUser')->willReturn([$search]);
     }
 }

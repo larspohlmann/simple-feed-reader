@@ -16,6 +16,7 @@ use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryLabelRemoval;
+use App\Entity\EntryLabelRule;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\EntryTranscript;
@@ -266,6 +267,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'a restore, which regroups Trending from the restored entries.',
         MutedEntry::class => 'Which articles a rule hides. A derived row: a restore matches every restored '
             . 'rule again, so it carries none.',
+        EntryLabelRule::class => 'Which rules set a label on an article. A derived row: a restore matches every '
+            . 'restored rule again, so it carries none.',
         EntryLabelRemoval::class => 'The labels the reader took off an article (#3219). A restore does not know them, '
             . 'so a rule can set such a label again.',
         UserChange::class => 'A per-reader freshness log (#2808) the caches rebuild from scratch; a restore '
@@ -397,7 +400,7 @@ final class BackupSchemaCoverageTest extends DbTestCase
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
         ],
         EntryLabel::class => [
-            'rule' => 'The rule that set the label; a restored rule is matched again.',
+            'byHand' => 'Always true for a label in the file, which holds only those set by hand.',
         ],
         Rule::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,

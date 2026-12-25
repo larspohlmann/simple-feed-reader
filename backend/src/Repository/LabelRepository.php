@@ -8,6 +8,7 @@ use App\Doctrine\EntryPlanHint;
 use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
+use App\Entity\EntryLabelRule;
 use App\Entity\EntryState;
 use App\Entity\Label;
 use App\Entity\LabelPositions;
@@ -141,8 +142,9 @@ final class LabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * The articles each rule labelled, in one copy at least. The folder's count is an upper bound, not a correction: a
-     * chain of copies the rule labelled only at both ends counts twice in a larger folder. That case is accepted.
+     * The articles each rule matched that carry its label, in one copy at least. The folder's count is an upper bound,
+     * not a correction: a chain of copies the rule matched only at both ends counts twice in a larger folder. That case
+     * is accepted.
      *
      * @return array<int, int> by rule id; a rule without an article may be missing
      */
@@ -151,15 +153,28 @@ final class LabelRepository extends ServiceEntityRepository
         $folder = new EntryQuery($userId, EntryView::Labeled);
         $query = $this->createLabeledQuery($folder);
         $query
-            ->select('IDENTITY(labeled.label) AS labelId', 'IDENTITY(labeled.rule) AS ruleId')
-            ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'label')) . ' AS folderCount')
-            ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'rule')) . ' AS ruleCount')
             // Not IN or EXISTS: in some plans MySQL then counts a post once for each rule of its label.
-            ->andWhere(\sprintf(
-                '(SELECT COUNT(labelRule.id) FROM %s labelRule WHERE labelRule.label = labeled.label) > 0',
+            ->leftJoin(EntryLabelRule::class, 'matched', Join::ON, \sprintf(
+                'matched.entry = labeled.entry AND (SELECT IDENTITY(matchedRule.label) FROM %s matchedRule'
+                . ' WHERE matchedRule.id = IDENTITY(matched.rule)) = IDENTITY(labeled.label)',
                 Rule::class,
             ))
-            ->groupBy('labeled.label', 'labeled.rule');
+            ->select('IDENTITY(labeled.label) AS labelId', 'IDENTITY(matched.rule) AS ruleId')
+            ->addSelect(self::buildCount(
+                EntryLabelDql::buildFirstRuleCondition('labeled', 'matched'),
+                $this->buildSharedFold($query, $folder),
+            ) . ' AS folderCount')
+            ->addSelect(self::buildCount(
+                'matched.rule IS NOT NULL',
+                $this->buildSharedRuleFold($query, $folder),
+            ) . ' AS ruleCount')
+            // The IS NOT NULL changes no count: it stays because SQLite measured slower without it (#3233).
+            ->andWhere(\sprintf(
+                '(matched.rule IS NOT NULL'
+                . ' OR (SELECT COUNT(labelRule.id) FROM %s labelRule WHERE labelRule.label = labeled.label) > 0)',
+                Rule::class,
+            ))
+            ->groupBy('labeled.label', 'matched.rule');
         /** @var list<array{labelId: int|string, ruleId: int|string|null, folderCount: int|string, ruleCount: int|string}> $rows */
         $rows = self::buildFoldKeyQuery($query)->getScalarResult();
 
@@ -192,10 +207,10 @@ final class LabelRepository extends ServiceEntityRepository
             ->setParameter('notHidden', false, Types::BOOLEAN);
         $query
             ->select('IDENTITY(labeled.label) AS labelId')
-            ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'label')) . ' AS folderCount')
+            ->addSelect(self::buildCount($this->buildSharedFold($query, $folder)) . ' AS folderCount')
             ->addSelect(self::buildCount(
                 $isUnread,
-                $this->buildSharedFold($query, $unreadFolder, 'label'),
+                $this->buildSharedFold($query, $unreadFolder),
             ) . ' AS unreadCount')
             ->addSelect(self::buildCount(
                 EntryLabelDql::buildFirstRowCondition('labeled'),
@@ -248,21 +263,43 @@ final class LabelRepository extends ServiceEntityRepository
         return $query;
     }
 
-    /**
-     * The list's own fold, a copy hiding a post only when it shares the post's label or rule.
-     *
-     * @param 'label'|'rule' $sharedField
-     */
-    private function buildSharedFold(QueryBuilder $query, EntryQuery $list, string $sharedField): string
+    /** The list's own fold, a copy hiding a post only when it shares the post's label. */
+    private function buildSharedFold(QueryBuilder $query, EntryQuery $list): string
     {
-        $sharesTheField = static function (QueryBuilder $copies, EntryAliases $aliases) use ($sharedField): void {
-            $copies->andWhere(EntryLabelDql::buildSharedCondition($aliases, $sharedField, 'labeled'));
+        return $this->buildFoldAmong(
+            $query,
+            $list,
+            static fn (EntryAliases $aliases): string => EntryLabelDql::buildSharedCondition($aliases, 'labeled'),
+            $list->unreadOnly ? 'labelUnread' : 'label',
+        );
+    }
+
+    /** The list's own fold, a copy hiding a post only when the same rule matched it. */
+    private function buildSharedRuleFold(QueryBuilder $query, EntryQuery $list): string
+    {
+        return $this->buildFoldAmong(
+            $query,
+            $list,
+            static fn (EntryAliases $aliases): string => EntryLabelDql::buildSharedRuleCondition($aliases, 'matched'),
+            'rule',
+        );
+    }
+
+    /** @param \Closure(EntryAliases): string $buildSharedCondition what a copy that hides a post fulfils */
+    private function buildFoldAmong(
+        QueryBuilder $query,
+        EntryQuery $list,
+        \Closure $buildSharedCondition,
+        string $aliasPrefix,
+    ): string {
+        $shares = static function (QueryBuilder $copies, EntryAliases $aliases) use ($buildSharedCondition): void {
+            $copies->andWhere($buildSharedCondition($aliases));
         };
 
         return $this->collapse->buildCondition(
             $query,
-            $this->buildListScope()->buildCollapseScope($list)->withCondition($sharesTheField),
-            $list->unreadOnly ? $sharedField . 'Unread' : $sharedField,
+            $this->buildListScope()->buildCollapseScope($list)->withCondition($shares),
+            $aliasPrefix,
         );
     }
 

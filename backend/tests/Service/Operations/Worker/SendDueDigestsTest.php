@@ -11,7 +11,6 @@ use App\Repository\SavedSearchEntryRepository;
 use App\Service\Operations\Worker\SendDueDigests;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
 use App\Service\Outbound\Mail\Digest\DigestRecipients\DigestRecipientsInterface;
-use App\Service\Outbound\Mail\Digest\DigestSavedSearches\DigestSavedSearchesInterface;
 use App\Service\Outbound\Mail\Digest\DigestSchedule;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
 use App\Service\Outbound\Mail\Digest\SendDueDigests as SendDueDigestsService;
@@ -54,16 +53,14 @@ final class SendDueDigestsTest extends DbTestCase
     {
         $user = $this->verifiedUser();
         $dueSettings = $this->dueSettings($user);
-        $search = (new SavedSearchMatchFixture($this->entityManager))
+        (new SavedSearchMatchFixture($this->entityManager))
             ->oneMatch($user, 'rust', new \DateTimeImmutable('2026-08-28T08:30:00Z'));
-        $savedSearches = $this->createStub(DigestSavedSearchesInterface::class);
-        $savedSearches->method('findIncludedInDigestForUser')->willReturn([$search]);
         $recipients = $this->createStub(DigestRecipientsInterface::class);
         $recipients->method('findWithDigestEnabled')->willReturn([$dueSettings]);
         $mailer = $this->createMock(DigestMailerInterface::class);
         $mailer->expects($this->once())->method('send')->with($dueSettings, self::isInstanceOf(DigestModel::class));
 
-        $this->task($recipients, $mailer, $savedSearches)->__invoke();
+        $this->task($recipients, $mailer)->__invoke();
     }
 
     public function testFiringLogsTheSweepReport(): void
@@ -85,23 +82,19 @@ final class SendDueDigestsTest extends DbTestCase
         );
     }
 
-    private function task(
-        DigestRecipientsInterface&Stub $recipients,
-        DigestMailerInterface $mailer,
-        ?DigestSavedSearchesInterface $savedSearches = null,
-    ): SendDueDigests {
-        return new SendDueDigests($this->service($recipients, $mailer, $savedSearches), new NullLogger());
+    private function task(DigestRecipientsInterface&Stub $recipients, DigestMailerInterface $mailer): SendDueDigests
+    {
+        return new SendDueDigests($this->service($recipients, $mailer), new NullLogger());
     }
 
     private function service(
         DigestRecipientsInterface&Stub $recipients,
         DigestMailerInterface $mailer,
-        ?DigestSavedSearchesInterface $savedSearches = null,
     ): SendDueDigestsService {
         return new SendDueDigestsService(
             $recipients,
             new DigestSchedule('UTC'),
-            $this->digestComposer($savedSearches ?? $this->createStub(DigestSavedSearchesInterface::class)),
+            $this->digestComposer(),
             $mailer,
             $this->mailCapabilityEnabled(),
             new MockClock(self::NOW),

@@ -21,21 +21,10 @@ final readonly class DigestLinkBuilder
         return $this->base() . '?entry=' . $entryId;
     }
 
-    public function savedSearchUrl(string $term, bool $wholeWord): string
+    /** @param string $path below the base URL, a bare query string included */
+    public function pageUrl(string $path): string
     {
-        $query = $wholeWord ? $term . ' ' : $term;
-
-        return $this->base() . '?q=' . rawurlencode($query);
-    }
-
-    public function savedSearchesUrl(): string
-    {
-        return $this->base() . '?view=saved-searches';
-    }
-
-    public function storyUrl(int $storyId): string
-    {
-        return $this->base() . 'trending/stories/' . $storyId;
+        return $this->base() . $path;
     }
 
     public function settingsEmailUrl(): string
@@ -43,7 +32,7 @@ final readonly class DigestLinkBuilder
         return $this->base() . 'settings/email';
     }
 
-    public function base(): string
+    private function base(): string
     {
         return rtrim($this->publicBaseUrl->get(), '/') . '/';
     }

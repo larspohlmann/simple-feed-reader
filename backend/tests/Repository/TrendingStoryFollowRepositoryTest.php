@@ -10,7 +10,7 @@ use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
-use App\Service\Outbound\Mail\Digest\Model\DigestStoryModel;
+use App\Service\Curation\Trending\Model\IncludedStoryModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\StoredUserSettings;
@@ -219,8 +219,8 @@ final class TrendingStoryFollowRepositoryTest extends DbTestCase
 
         self::assertEquals(
             [
-                new DigestStoryModel($newer->requireId(), 'Newer'),
-                new DigestStoryModel($older->requireId(), 'Older'),
+                new IncludedStoryModel($newer->requireId(), 'Newer'),
+                new IncludedStoryModel($older->requireId(), 'Older'),
             ],
             $this->follows->findIncludedInDigestForUser($this->reader->requireId()),
         );

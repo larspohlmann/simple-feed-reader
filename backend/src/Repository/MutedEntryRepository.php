@@ -165,7 +165,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
             $userId,
             \sprintf(
                 'mutedEntry.entry IN (SELECT IDENTITY(labelled.entry) FROM %s labelled'
-                . ' WHERE labelled.label = :target AND labelled.rule IS NULL)',
+                . ' WHERE labelled.label = :target AND labelled.byHand = true)',
                 EntryLabel::class,
             ),
             $labelId,

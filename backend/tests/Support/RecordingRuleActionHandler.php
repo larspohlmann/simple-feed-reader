@@ -19,7 +19,13 @@ final class RecordingRuleActionHandler implements RuleActionHandlerInterface
         private readonly int $storedCount = 0,
         private readonly array $withdrawnIds = [],
         private readonly array $countsByRule = [],
+        private readonly bool $resultPerRule = false,
     ) {
+    }
+
+    public function hasResultPerRule(): bool
+    {
+        return $this->resultPerRule;
     }
 
     public function apply(array $matches): int

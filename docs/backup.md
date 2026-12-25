@@ -271,6 +271,7 @@ These rows belong to your account. A backup drops each of them completely.
 | `TrendingStoryFollow` | The Trending stories you follow. A story's id does not survive a restore, which groups Trending again from the restored articles, so the file leaves your follows out and you follow a story again after a restore. |
 | `TrendingStoryHide` | The Trending stories you hid. A story's id does not survive a restore, which groups Trending again from the restored articles, so the file leaves your hides out and a story you hid may show again after a restore. |
 | `MutedEntry` | Which articles a rule hides. A derived row: a restore matches every restored rule again, so it carries none. |
+| `EntryLabelRule` | Which rules set a label on an article. A derived row: a restore matches every restored rule again, so it carries none. |
 | `EntryLabelRemoval` | The labels you took off an article. A restore does not know them, so a rule can set such a label again. |
 | `UserChange` | A per-reader log of recent changes, which the caches read to stay fresh (#2808). The caches rebuild from scratch, so a restore never needs it. |
 
@@ -328,7 +329,7 @@ article mark, each label, each included social network, each social network kept
 
 | Field | Why the file leaves it out |
 |---|---|
-| `rule` | The rule that set the label. A restored rule is matched again. |
+| `byHand` | Whether you set the label by hand. The file holds only labels you set by hand, so a restore knows it. |
 
 **On a feed.**
 

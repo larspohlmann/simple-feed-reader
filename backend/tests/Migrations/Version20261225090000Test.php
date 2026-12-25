@@ -8,8 +8,11 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
 use Doctrine\Migrations\Exception\SkipMigration;
 use DoctrineMigrations\Version20261225090000;
+use DoctrineMigrations\Version20261227090000;
+use DoctrineMigrations\Version20261227120000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -24,7 +27,9 @@ final class Version20261225090000Test extends TestCase
     protected function setUp(): void
     {
         // Migration classes are deliberately excluded from Composer's autoloader (doctrine_migrations.yaml).
-        require_once \dirname(__DIR__, 2) . '/migrations/Version20261225090000.php';
+        foreach (['20261225090000', '20261227090000', '20261227120000'] as $version) {
+            require_once \dirname(__DIR__, 2) . '/migrations/Version' . $version . '.php';
+        }
         $this->connection = $this->openSeededDatabase();
     }
 
@@ -114,13 +119,27 @@ final class Version20261225090000Test extends TestCase
         self::assertSame($rowsBefore, $this->readOldRows());
     }
 
-    public function testUpSkipsWhenAlreadyApplied(): void
+    public function testUpRunsNothingWhenAlreadyApplied(): void
     {
         $this->migrateUp($this->connection);
 
-        $this->expectException(SkipMigration::class);
+        $this->assertNothingLeftToDo();
+    }
 
-        $this->buildMigration($this->connection)->up(new Schema());
+    public function testUpDoesNotBringBackTheRuleColumnALaterMigrationDropped(): void
+    {
+        $this->migrateUp($this->connection);
+        foreach (
+            [
+                new Version20261227090000($this->connection, new NullLogger()),
+                new Version20261227120000($this->connection, new NullLogger()),
+            ] as $later
+        ) {
+            $later->up(new Schema());
+            $this->execute($this->connection, $later);
+        }
+
+        $this->assertNothingLeftToDo();
     }
 
     public function testDownSkipsWhenNotApplied(): void
@@ -136,7 +155,7 @@ final class Version20261225090000Test extends TestCase
         $planned->up(new Schema());
         $statementCount = \count($planned->getSql());
 
-        for ($done = 1; $done < $statementCount; $done++) {
+        for ($done = 1; $done <= $statementCount; $done++) {
             $connection = $this->openSeededDatabase();
             $broken = $this->buildMigration($connection);
             $broken->up(new Schema());
@@ -148,6 +167,14 @@ final class Version20261225090000Test extends TestCase
 
             $this->assertMigrated($connection);
         }
+    }
+
+    private function assertNothingLeftToDo(): void
+    {
+        $repeated = $this->buildMigration($this->connection);
+        $repeated->up(new Schema());
+
+        self::assertSame([], $repeated->getSql());
     }
 
     private function assertMigrated(Connection $connection): void
@@ -197,7 +224,9 @@ final class Version20261225090000Test extends TestCase
                 'CREATE TABLE rule (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,'
                     . " action VARCHAR(16) DEFAULT 'mute' NOT NULL, kind VARCHAR(16) NOT NULL,"
                     . ' term VARCHAR(100) NOT NULL, normalized_term VARCHAR(255) NOT NULL,'
-                    . ' created_at DATETIME NOT NULL, user_id INTEGER NOT NULL)',
+                    . ' created_at DATETIME NOT NULL, user_id INTEGER NOT NULL,'
+                    . ' matched_up_to_entry_id INTEGER DEFAULT 0 NOT NULL,'
+                    . ' backfill_ceiling_entry_id INTEGER DEFAULT 0 NOT NULL)',
                 'CREATE INDEX idx_rule_user ON rule (user_id)',
                 'CREATE UNIQUE INDEX uniq_rule_user_action_kind_term ON rule (user_id, action, kind, normalized_term)',
                 'CREATE TABLE entry_label (label_id INTEGER NOT NULL, entry_id INTEGER NOT NULL,'
@@ -265,7 +294,7 @@ final class Version20261225090000Test extends TestCase
         return new Version20261225090000($connection, new NullLogger());
     }
 
-    private function execute(Connection $connection, Version20261225090000 $migration): void
+    private function execute(Connection $connection, AbstractMigration $migration): void
     {
         foreach ($migration->getSql() as $query) {
             $connection->executeStatement($query->getStatement());

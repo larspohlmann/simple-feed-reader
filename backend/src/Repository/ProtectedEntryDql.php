@@ -22,7 +22,7 @@ final class ProtectedEntryDql
             ) AND NOT EXISTS (SELECT IDENTITY(share.user) FROM %2$s share WHERE share.entry = %4$s)
               AND NOT EXISTS (
                 SELECT IDENTITY(protectingLabel.label) FROM %3$s protectingLabel
-                WHERE protectingLabel.entry = %4$s AND protectingLabel.rule IS NULL
+                WHERE protectingLabel.entry = %4$s AND protectingLabel.byHand = true
             )',
             EntryState::class,
             EntryShare::class,

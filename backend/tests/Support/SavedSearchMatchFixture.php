@@ -13,7 +13,7 @@ use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * A real saved search backed by the membership table, for tests that need DigestEntryFinder to find a match.
+ * A real saved search in the digest, backed by the membership table, for tests that need the digest to find a match.
  * SavedSearchEntryRepository is final, so it cannot be doubled: these rows are the only way to feed it one.
  */
 final readonly class SavedSearchMatchFixture
@@ -25,6 +25,7 @@ final readonly class SavedSearchMatchFixture
     public function search(User $user, string $term): SavedSearch
     {
         $search = new SavedSearch($user, $term, false);
+        $search->setIncludeInDigest(true);
         $this->entityManager->persist($search);
         $this->entityManager->flush();
 

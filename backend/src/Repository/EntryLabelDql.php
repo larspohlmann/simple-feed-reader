@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\EntryLabel;
+use App\Entity\EntryLabelRule;
+use App\Entity\Rule;
 
 /**
  * What the lists ask of the reader's own labels; the caller binds :user, and :labelScopeId for one label.
@@ -41,7 +43,7 @@ final class EntryLabelDql
 
         return \sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s'
-            . ' WHERE %2$s.entry = %4$s AND %3$s.user = :user AND %2$s.rule IS NULL)',
+            . ' WHERE %2$s.entry = %4$s AND %3$s.user = :user AND %2$s.byHand = true)',
             EntryLabel::class,
             $entryLabel,
             $label,
@@ -66,24 +68,18 @@ final class EntryLabelDql
     }
 
     /**
-     * The entry carries the label of the EntryLabel row $rowAlias, and for 'rule' that row's rule set it. No EXISTS:
-     * MySQL would start each cross-post lookup from every entry with the label (700 ms instead of 50).
-     *
-     * @param 'label'|'rule' $sharedField
+     * The entry carries the label of the EntryLabel row $rowAlias. No EXISTS: MySQL would start each cross-post lookup
+     * from every entry with the label (700 ms instead of 50).
      */
-    public static function buildSharedCondition(EntryAliases $aliases, string $sharedField, string $rowAlias): string
+    public static function buildSharedCondition(EntryAliases $aliases, string $rowAlias): string
     {
-        $sharing = 'sharing' . ucfirst($aliases->entry);
+        return self::buildSharedFieldCondition(EntryLabel::class, 'label', 'sharing', $aliases, $rowAlias);
+    }
 
-        return \sprintf(
-            '(SELECT IDENTITY(%2$s.%4$s) FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.label = %5$s.label)'
-            . ' = IDENTITY(%5$s.%4$s)',
-            EntryLabel::class,
-            $sharing,
-            $aliases->entry,
-            $sharedField,
-            $rowAlias,
-        );
+    /** As buildSharedCondition(), for the rule of the EntryLabelRule row $rowAlias. */
+    public static function buildSharedRuleCondition(EntryAliases $aliases, string $rowAlias): string
+    {
+        return self::buildSharedFieldCondition(EntryLabelRule::class, 'rule', 'sharingRule', $aliases, $rowAlias);
     }
 
     /**
@@ -99,6 +95,26 @@ final class EntryLabelDql
             $rowAlias,
             EntryAliases::buildPrefixed($aliasPrefix, 'lowerRow'),
             EntryAliases::buildPrefixed($aliasPrefix, 'lowerLabel'),
+        );
+    }
+
+    /**
+     * Of the rules that set the label of the EntryLabel row $labelAlias on its entry, true for the EntryLabelRule row
+     * $ruleAlias of one, and true without any: a sum over them counts the label once. The comparison with the label's
+     * lowest rule spares most labels, which have one rule, the lookup.
+     */
+    public static function buildFirstRuleCondition(string $labelAlias, string $ruleAlias): string
+    {
+        return \sprintf(
+            '(IDENTITY(%3$s.rule) = (SELECT MIN(lowestRule.id) FROM %4$s lowestRule'
+            . ' WHERE lowestRule.label = %2$s.label)'
+            . ' OR NOT EXISTS (SELECT 1 FROM %1$s lowerRuleRow JOIN lowerRuleRow.rule lowerRule'
+            . ' WHERE lowerRuleRow.entry = %2$s.entry AND lowerRule.label = %2$s.label'
+            . ' AND lowerRule.id < IDENTITY(%3$s.rule)))',
+            EntryLabelRule::class,
+            $labelAlias,
+            $ruleAlias,
+            Rule::class,
         );
     }
 
@@ -143,6 +159,25 @@ final class EntryLabelDql
             $label,
             $aliases->entry,
             $scope === null ? '' : \sprintf(' AND %s.id = :labelScopeId', $label),
+        );
+    }
+
+    /** @param class-string<EntryLabel|EntryLabelRule> $rowClass */
+    private static function buildSharedFieldCondition(
+        string $rowClass,
+        string $field,
+        string $aliasPrefix,
+        EntryAliases $aliases,
+        string $rowAlias,
+    ): string {
+        return \sprintf(
+            '(SELECT IDENTITY(%2$s.%5$s) FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.%5$s = %4$s.%5$s)'
+            . ' = IDENTITY(%4$s.%5$s)',
+            $rowClass,
+            $aliasPrefix . ucfirst($aliases->entry),
+            $aliases->entry,
+            $rowAlias,
+            $field,
         );
     }
 }

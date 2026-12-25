@@ -44,13 +44,14 @@ final readonly class RuleActions
     {
         $ruleId = $rule->requireId();
         $action = $rule->getAction();
+        $handler = $this->handlers->get($action->value);
 
         return new WithdrawnResultsModel(
             $ruleId,
             $action,
-            $rule->getActionTargetId(),
             $keptFeedIds,
-            $this->handlers->get($action->value)->withdraw($ruleId, $keptFeedIds),
+            $handler->withdraw($ruleId, $keptFeedIds),
+            $handler->hasResultPerRule(),
         );
     }
 

@@ -40,7 +40,7 @@ final readonly class SavedPostRepository
             ->join(EntryLabel::class, 'entryLabel', 'ON', 'entryLabel.entry = e')
             ->join('entryLabel.label', 'label')
             ->andWhere('label.user = :user')
-            ->andWhere('entryLabel.rule IS NULL');
+            ->andWhere('entryLabel.byHand = true');
         $flagged = $this->urlHashesById($marked) + $this->urlHashesById($shared) + $this->urlHashesById($labelled);
         ksort($flagged);
 

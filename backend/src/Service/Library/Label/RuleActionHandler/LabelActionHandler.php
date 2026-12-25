@@ -6,18 +6,18 @@ namespace App\Service\Library\Label\RuleActionHandler;
 
 use App\Enum\RuleAction;
 use App\Repository\EntryCopyRepository;
-use App\Repository\EntryLabelRepository;
 use App\Repository\LabelRepository;
+use App\Repository\RuleLabelRepository;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\RuleActionHandler\RuleActionHandlerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
-/** Adds the rule's label to a matched post, unless the reader set it by hand or took it off the post or a copy. */
+/** Adds the rule's label to a matched post, unless the reader took it off the post or a copy. */
 #[AsTaggedItem(index: RuleAction::Label->value)]
 final readonly class LabelActionHandler implements RuleActionHandlerInterface
 {
     public function __construct(
-        private EntryLabelRepository $entryLabels,
+        private RuleLabelRepository $ruleLabels,
         private EntryCopyRepository $entryCopies,
         private LabelRepository $labels,
     ) {
@@ -25,22 +25,27 @@ final readonly class LabelActionHandler implements RuleActionHandlerInterface
 
     public function apply(array $matches): int
     {
-        return $this->entryLabels->addForRules($this->leaveOutTakenOffCopies($matches));
+        return $this->ruleLabels->addForRules($this->leaveOutTakenOffCopies($matches));
+    }
+
+    public function hasResultPerRule(): bool
+    {
+        return true;
     }
 
     public function withdraw(int $ruleId, array $keptFeedIds): array
     {
-        return $this->entryLabels->deleteForRule($ruleId, $keptFeedIds);
+        return $this->ruleLabels->deleteForRule($ruleId, $keptFeedIds);
     }
 
     public function forgetEntries(array $entryIds): void
     {
-        $this->entryLabels->deleteRuleLabelsOfEntries($entryIds);
+        $this->ruleLabels->deleteForEntries($entryIds);
     }
 
     public function forgetFeeds(int $userId, array $feedIds): void
     {
-        $this->entryLabels->deleteRuleLabelsInFeeds($userId, $feedIds);
+        $this->ruleLabels->deleteInFeeds($userId, $feedIds);
     }
 
     public function countByRule(int $userId): array

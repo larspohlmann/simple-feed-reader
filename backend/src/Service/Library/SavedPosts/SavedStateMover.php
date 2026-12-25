@@ -13,6 +13,7 @@ use App\Repository\EntryLabelRemovalRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
+use App\Repository\RuleLabelRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class SavedStateMover
@@ -22,6 +23,7 @@ final readonly class SavedStateMover
         private EntryShareRepository $entryShares,
         private EntryLabelRepository $entryLabels,
         private EntryLabelRemovalRepository $entryLabelRemovals,
+        private RuleLabelRepository $ruleLabels,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -72,15 +74,22 @@ final readonly class SavedStateMover
         }
     }
 
-    /** @param non-empty-array<int, int> $targetByEntryId */
+    /**
+     * The rule rows go last: which labels stay a rule's is read from those of the sources, and where the reader set a
+     * label by hand no mark is left to keep them out.
+     *
+     * @param non-empty-array<int, int> $targetByEntryId
+     */
     private function moveLabels(int $userId, array $targetByEntryId): void
     {
+        $this->ruleLabels->lockForMove($userId, $targetByEntryId);
         $this->entryLabelRemovals->moveToEntries($userId, $targetByEntryId);
         $this->entryLabels->moveToEntries($userId, $targetByEntryId);
         $this->entryLabelRemovals->forgetWhereLabelledByHand(
             $userId,
             array_values(array_unique($targetByEntryId)),
         );
+        $this->ruleLabels->moveToEntries($userId, $targetByEntryId);
     }
 
     private function shareOnto(EntryShare $source, ?EntryShare $target, int $targetId): EntryShare

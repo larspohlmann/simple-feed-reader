@@ -106,7 +106,7 @@ final readonly class RuleEditor
         }
     }
 
-    /** What the rule did is undone, and the entries that brings back are matched again against rules that do the same. */
+    /** What the rule did is undone; a post it unmutes is matched against the other mutes. */
     public function remove(Rule $rule): void
     {
         $userId = $rule->getUser()->requireId();
@@ -119,7 +119,6 @@ final readonly class RuleEditor
         $this->matchAgain($userId, $withdrawn);
     }
 
-    /** Matches nothing again: a label taken back could only pass to another rule that sets it, and those go too. */
     public function removeAllForLabel(Label $label): void
     {
         $labelId = $label->requireId();
