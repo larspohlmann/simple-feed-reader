@@ -41,6 +41,7 @@ final readonly class TrendingJson
      *     viewed: bool,
      *     leadEntryId: int,
      *     articles: list<array<string, mixed>>,
+     *     posts: list<array<string, mixed>>,
      * }
      */
     private function story(TrendingStoryCardModel $card): array
@@ -53,6 +54,7 @@ final readonly class TrendingJson
             'viewed' => $card->viewed,
             'leadEntryId' => $articles->lead->row->entry->requireId(),
             'articles' => array_map($this->article(...), [$articles->lead, ...$articles->others]),
+            'posts' => array_map($this->entryJson->listRow(...), $card->posts),
         ];
     }
 

@@ -14,6 +14,7 @@ final readonly class StoryCardSource
 {
     /**
      * @param array<int, list<int>> $entryIdsByStory
+     * @param array<int, list<int>> $postIdsByStory
      * @param array<int, ShownRowModel> $rowsByEntryId
      * @param array<int, int> $viewedStories
      * @param array<int, int> $followedStories
@@ -22,6 +23,7 @@ final readonly class StoryCardSource
      */
     public function __construct(
         private array $entryIdsByStory,
+        private array $postIdsByStory,
         private array $rowsByEntryId,
         private array $viewedStories,
         private array $followedStories,
@@ -39,14 +41,11 @@ final readonly class StoryCardSource
     {
         $cards = [];
         foreach ($ranked as $story) {
-            $rows = array_values(array_intersect_key(
-                $this->rowsByEntryId,
-                array_flip($this->entryIdsByStory[$story->storyId] ?? []),
-            ));
+            $rows = $this->findRows($this->entryIdsByStory[$story->storyId] ?? []);
             if ($rows === []) {
                 continue;
             }
-            $cards[] = TrendingStoryCardModel::fromRows(
+            $card = TrendingStoryCardModel::fromRows(
                 $rows,
                 $story
                     ->headed($this->headingsByStory[$story->storyId] ?? null)
@@ -54,8 +53,19 @@ final readonly class StoryCardSource
                 isset($this->viewedStories[$story->storyId]),
                 isset($this->followedStories[$story->storyId]),
             );
+            $cards[] = $card->withPosts($rows, $this->findRows($this->postIdsByStory[$story->storyId] ?? []));
         }
 
         return $cards;
+    }
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return list<ShownRowModel> those the reader can see
+     */
+    private function findRows(array $entryIds): array
+    {
+        return array_values(array_intersect_key($this->rowsByEntryId, array_flip($entryIds)));
     }
 }

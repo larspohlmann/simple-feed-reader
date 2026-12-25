@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { EntryDto } from '../../../models';
+import { EntryDto, EntryListRowDto } from '../../../models';
 import { EntryActionHandler } from '../../../entry/entry-actions/entry-action-handler';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { entryRelativeTime } from '../../../format';
@@ -21,22 +21,37 @@ import { leadOf, otherArticlesOf } from '../../../state/list-item';
 import { sameMembers } from '../../../state/same-members';
 import { SubscriptionRows } from '../../../state/subscription-rows';
 import { feedAvatarUrl } from '../../../state/social-sections';
-import { sourceNameOf } from '../../../entry/entry-source/source-name';
+import {
+  SocialByline,
+  socialBylineOf,
+  sourceNameOf,
+} from '../../../entry/entry-source/source-name';
 import { RenditionsDirective } from '../../renditions.directive';
 import { MINI_CARD_THUMB_SIZES } from '../../rendition-sizes';
 import { StorySharersComponent } from '../../../trending/story-sharers/story-sharers.component';
-import { ArticleFace, articleFaceOf } from '../../../trending/shared-article-card';
+import { ArticleFace, articleFaceOf, postFaceOf } from '../../../trending/shared-article-card';
 import { OpenInReaderComponent } from '../../../link-card/open-in-reader.component';
 import { STORY_ICON } from '../../../trending/story';
 import { StoryArticleDto, TrendingStoryDto } from '../../../trending/trending.models';
+import { SocialTextComponent } from '../../../social-text/social-text.component';
+import { NetworkLogoComponent } from '../../../../shared/network-logo/network-logo.component';
+import { pluralKey } from '../../../../core/i18n/plural-key';
+import { DEFAULT_TRENDING_WINDOW } from '../../../trending/trending-window';
+import { injectShownTrendingWindow } from '../../../trending/shown-trending-window';
+
+const SHOWN_POSTS = 3;
+
+interface MiniCard extends ArticleFace, SocialByline {
+  entry: EntryDto;
+  shares: EntryListRowDto[];
+  when: string;
+  clampedTitle: boolean;
+}
 
 let nextId = 0;
 
-const sameArticles = (
-  left: readonly StoryArticleDto[],
-  right: readonly StoryArticleDto[],
-): boolean => sameMembers(new Set(left), new Set(right));
-import { SocialTextComponent } from '../../../social-text/social-text.component';
+const sameEntries = (left: readonly EntryDto[], right: readonly EntryDto[]): boolean =>
+  sameMembers(new Set(left), new Set(right));
 
 @Component({
   selector: 'app-story-sources',
@@ -52,6 +67,7 @@ import { SocialTextComponent } from '../../../social-text/social-text.component'
     StorySharersComponent,
     OpenInReaderComponent,
     SocialTextComponent,
+    NetworkLogoComponent,
   ],
   templateUrl: './story-sources.component.html',
   styleUrl: './story-sources.component.scss',
@@ -64,29 +80,34 @@ export class StorySourcesComponent {
   private readonly language = inject(LanguageService);
   private readonly rows = inject(SubscriptionRows);
 
-  protected readonly copies = computed(() => otherArticlesOf(this.story()), {
-    equal: sameArticles,
+  private readonly copies = computed(() => otherArticlesOf(this.story()), { equal: sameEntries });
+  private readonly listed = computed(() => [...this.copies(), ...this.story().posts], {
+    equal: sameEntries,
   });
+  private readonly shownWindow = injectShownTrendingWindow();
+  protected readonly count = computed(() => this.listed().length);
   protected readonly countKey = computed(() =>
-    this.copies().length === 1 ? 'reader.moreArticlesOne' : 'reader.moreArticles',
+    pluralKey(`reader.storyMore.${this.shownWindow() ?? DEFAULT_TRENDING_WINDOW}`, this.count()),
   );
   protected readonly thumbSizes = MINI_CARD_THUMB_SIZES;
   protected readonly storyIcon = STORY_ICON;
-  private readonly brokenThumbs = linkedSignal<readonly StoryArticleDto[], ReadonlySet<number>>({
-    source: this.copies,
+  private readonly brokenThumbs = linkedSignal<readonly EntryDto[], ReadonlySet<number>>({
+    source: this.listed,
     computation: () => new Set(),
   });
-  protected readonly sources = computed(() =>
-    this.copies().map((copy) => {
-      const face = this.faceOf(copy);
-      return {
-        copy,
-        ...face,
-        feed: face.site ?? sourceNameOf(copy, this.rows),
-        avatarUrl: feedAvatarUrl(this.rows.find(copy.subscriptionId)),
-        when: entryRelativeTime(copy, this.language.lang()),
-      };
-    }),
+  protected readonly articleCards = computed(() =>
+    this.copies().map((copy) => this.articleCard(copy)),
+  );
+  private readonly allPostsShown = signal(false);
+  private readonly shownPosts = computed(
+    () => (this.allPostsShown() ? this.story().posts : this.story().posts.slice(0, SHOWN_POSTS)),
+    { equal: sameEntries },
+  );
+  protected readonly shownPostCards = computed(() =>
+    this.shownPosts().map((post) => this.postCard(post)),
+  );
+  protected readonly hiddenPostCount = computed(
+    () => this.story().posts.length - this.shownPosts().length,
   );
   protected readonly expanded = signal(false);
   protected readonly panelId = `more-sources-${nextId++}`;
@@ -96,16 +117,49 @@ export class StorySourcesComponent {
     this.expanded.update((open) => !open);
   }
 
-  private faceOf(copy: StoryArticleDto): ArticleFace {
+  showAllPosts(event: Event): void {
+    event.stopPropagation();
+    this.allPostsShown.set(true);
+  }
+
+  private articleCard(copy: StoryArticleDto): MiniCard {
     const face = articleFaceOf(copy);
-    return { ...face, picture: this.brokenThumbs().has(copy.id) ? null : face.picture };
+    return this.miniCard(copy, face, {
+      shares: copy.shares,
+      clampedTitle: false,
+      network: null,
+      name: face.site ?? sourceNameOf(copy, this.rows),
+      avatarUrl: feedAvatarUrl(this.rows.find(copy.subscriptionId)),
+    });
   }
 
-  protected markBroken(copyId: number): void {
-    this.brokenThumbs.update((broken) => new Set(broken).add(copyId));
+  private postCard(post: EntryDto): MiniCard {
+    return this.miniCard(post, postFaceOf(post), {
+      shares: [],
+      clampedTitle: true,
+      ...socialBylineOf(post, this.rows),
+    });
   }
 
-  open(copy: EntryDto): void {
-    this.actions.open(copy);
+  private miniCard(
+    entry: EntryDto,
+    face: ArticleFace,
+    byline: SocialByline & Pick<MiniCard, 'shares' | 'clampedTitle'>,
+  ): MiniCard {
+    return {
+      ...face,
+      ...byline,
+      entry,
+      picture: this.brokenThumbs().has(entry.id) ? null : face.picture,
+      when: entryRelativeTime(entry, this.language.lang()),
+    };
+  }
+
+  protected markBroken(entryId: number): void {
+    this.brokenThumbs.update((broken) => new Set(broken).add(entryId));
+  }
+
+  open(entry: EntryDto): void {
+    this.actions.open(entry);
   }
 }

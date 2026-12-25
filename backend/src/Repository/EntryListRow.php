@@ -48,6 +48,16 @@ final readonly class EntryListRow
         return $hash ?? 'entry ' . $this->entry->requireId();
     }
 
+    /** @return list<string> two rows sharing one are copies */
+    public function collectCopyKeys(): array
+    {
+        return CollapseKeyDql::buildKeys(
+            $this->entry->getLocation()->getUrlHash(),
+            $this->entry->getCanonicalItemId(),
+            $this->entry->getCanonicalItem()?->getCrossPostHash(),
+        );
+    }
+
     /**
      * @param list<self> $duplicates the in-scope copies this row collapsed
      */

@@ -29,6 +29,15 @@ final readonly class TrendingStoryModel
         ));
     }
 
+    /** @return list<StoryMemberModel> the members that are an article or share one */
+    public function linkedMembers(): array
+    {
+        return array_values(array_filter(
+            $this->members,
+            static fn (StoryMemberModel $member): bool => $member->articleSite !== null,
+        ));
+    }
+
     public function outletCount(): int
     {
         return \count(array_unique(array_map(

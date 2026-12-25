@@ -119,6 +119,7 @@ export function aStory(overrides: Partial<TrendingStoryDto> = {}): TrendingStory
     rising: false,
     leadEntryId: articles[0].id,
     articles,
+    posts: [],
     ...overrides,
   };
 }

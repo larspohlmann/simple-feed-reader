@@ -38,6 +38,7 @@ final class StoryCardSourceTest extends DbTestCase
         );
         $source = new StoryCardSource(
             [5 => [101, 102], 6 => [$entry->requireId()]],
+            [],
             [$entry->requireId() => new ShownRowModel($row, 'article')],
             [6 => 0],
             [6 => 0],
@@ -59,7 +60,7 @@ final class StoryCardSourceTest extends DbTestCase
 
     public function testAStoryWithoutAnyEntryIdsGetsNoCard(): void
     {
-        self::assertSame([], (new StoryCardSource([], [], [], [], [], []))->buildCards([
+        self::assertSame([], (new StoryCardSource([], [], [], [], [], [], []))->buildCards([
             new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
         ]));
     }
@@ -85,6 +86,7 @@ final class StoryCardSourceTest extends DbTestCase
         );
         $source = new StoryCardSource(
             [6 => [$entry->requireId()]],
+            [],
             [$entry->requireId() => new ShownRowModel($row, 'article')],
             [],
             [],

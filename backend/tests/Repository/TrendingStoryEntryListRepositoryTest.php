@@ -81,6 +81,37 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         );
     }
 
+    public function testFindsThePlacedPostsThatShareNoArticleByStory(): void
+    {
+        $fixtures = $this->fixtures->ownedBy($this->fixtures->reader('story-entry-list-posts@example.com'));
+        $post = static fn (string $account): Entry => $fixtures->entry(
+            $fixtures->feed($account, SocialNetwork::Bluesky),
+            'Post',
+            '2031-05-14 08:00:00',
+        );
+        $outletEntry = $fixtures->entry($fixtures->feed('outlet'), 'Article', '2031-05-14 08:00:00');
+        $carded = $post('ann');
+        $plainPost = $post('ben');
+        $reply = $post('cat');
+        $reply->setParent($plainPost);
+        $story = $fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', [
+            [$outletEntry, 'outlet.example'],
+            [$carded, 'other.example'],
+            [$plainPost, null],
+            [$reply, null],
+        ]);
+        $weekOnly = $post('dan');
+        $fixtures->join($story, '2031-05-14 10:00:00', $weekOnly);
+        $fixtures->place(TrendingWindow::Week, $story, $weekOnly);
+        $storyId = $story->requireId();
+
+        self::assertSame(
+            [$storyId => [$plainPost->requireId()]],
+            $this->entries->findPostIdsWithoutArticleByStory(TrendingWindow::Day, [$storyId]),
+        );
+        self::assertSame([], $this->entries->findPostIdsWithoutArticleByStory(TrendingWindow::Day, []));
+    }
+
     public function testUnreadMembersAreGroupedByTheStoryAskedFor(): void
     {
         $reader = $this->fixtures->reader('story-entry-list-unread@example.com');

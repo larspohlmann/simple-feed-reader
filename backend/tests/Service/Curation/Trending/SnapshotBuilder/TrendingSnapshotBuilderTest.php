@@ -39,6 +39,7 @@ use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
 use Doctrine\ORM\Decorator\EntityManagerDecorator;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -518,6 +519,69 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             array_values($this->entityManager->getConnection()
                 ->fetchAssociative('SELECT first_joined_at, last_joined_at FROM trending_story') ?: []),
         );
+    }
+
+    /** @return iterable<string, array{TrendingWindow}> */
+    public static function windows(): iterable
+    {
+        yield 'day' => [TrendingWindow::Day];
+        yield 'week' => [TrendingWindow::Week];
+    }
+
+    #[DataProvider('windows')]
+    public function testAPostWhoseCardArrivesAfterItJoinedCountsAsSharingItsArticle(TrendingWindow $window): void
+    {
+        $post = $this->postJoinedWithoutACard($window);
+        self::assertSame(['article_site' => null, 'shared_link_id' => null], $this->linkOf($post));
+        self::assertSame([2], $this->shownOutletCounts($window));
+        $link = $this->fixtures->giveCard($post, self::sharedTwice());
+        $this->fixtures->flush();
+        $this->clock->modify('+1 hour');
+
+        $this->builder()->build($this->ownerId(), $window);
+
+        self::assertSame(
+            ['article_site' => 'news.example.com', 'shared_link_id' => $link->requireId()],
+            $this->linkOf($post),
+        );
+        self::assertSame([3], $this->shownOutletCounts($window));
+    }
+
+    #[DataProvider('windows')]
+    public function testACardArrivingLateMakesNoMemberNewAgain(TrendingWindow $window): void
+    {
+        $post = $this->postJoinedWithoutACard($window);
+        $joinedAt = $this->joinedAtByEntry();
+        $stories = $this->storyRows();
+        $this->fixtures->giveCard($post, self::sharedTwice());
+        $this->fixtures->flush();
+        $this->clock->modify('+1 hour');
+
+        $this->builder()->build($this->ownerId(), $window);
+
+        self::assertNotNull($this->linkOf($post)['article_site']);
+        self::assertSame($joinedAt, $this->joinedAtByEntry());
+        self::assertSame($stories, $this->storyRows());
+    }
+
+    public function testOldPostsWhoseCardsArriveTogetherMakeNoStoryRise(): void
+    {
+        $posts = [$this->postJoinedWithoutACard(TrendingWindow::Day)];
+        foreach (['ben', 'cat'] as $handle) {
+            $posts[] = $this->postWithoutACard($handle);
+        }
+        $this->fixtures->flush();
+        $this->builder()->build($this->ownerId(), TrendingWindow::Day);
+        foreach ($posts as $post) {
+            $this->fixtures->giveCard($post, self::sharedTwice());
+        }
+        $this->fixtures->flush();
+
+        $this->builder()->build($this->ownerId(), TrendingWindow::Day);
+
+        [$story] = $this->readerWindows()->shownStories($this->ownerId(), TrendingWindow::Day);
+        self::assertSame(5, $story->outletCount);
+        self::assertFalse($story->rising);
     }
 
     public function testAMemberThatLeavesTheWindowStaysInTheHistory(): void
@@ -1418,6 +1482,51 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             $effectiveDate,
             $card,
             'https://mastodon.example.com/@' . $postPath,
+        );
+    }
+
+    /** Two outlets and one post without a card make a story of the window. */
+    private function postJoinedWithoutACard(TrendingWindow $window): Entry
+    {
+        $this->fixtures->hafenstreik($this->fixtures->feed('alpha'), 0, '2031-05-14 06:00:00');
+        $this->fixtures->hafenstreik($this->fixtures->feed('beta'), 1, '2031-05-14 07:00:00');
+        $post = $this->postWithoutACard('ann');
+        $this->fixtures->flush();
+        $this->builder()->build($this->ownerId(), $window);
+
+        return $post;
+    }
+
+    private function postWithoutACard(string $handle): Entry
+    {
+        return $this->fixtures->hafenstreik(
+            $this->fixtures->feed($handle, SocialNetwork::Lemmy),
+            2,
+            '2031-05-14 08:00:00',
+        );
+    }
+
+    /** @return array{article_site: ?string, shared_link_id: ?int} */
+    private function linkOf(Entry $entry): array
+    {
+        $row = $this->entityManager->getConnection()->fetchAssociative(
+            'SELECT article_site, shared_link_id FROM trending_story_entry WHERE entry_id = ?',
+            [$entry->requireId()],
+        );
+        self::assertIsArray($row);
+        $linkId = $row['shared_link_id'];
+        self::assertTrue($linkId === null || is_numeric($linkId));
+        self::assertTrue($row['article_site'] === null || \is_string($row['article_site']));
+
+        return ['article_site' => $row['article_site'], 'shared_link_id' => $linkId === null ? null : (int) $linkId];
+    }
+
+    /** @return list<int> */
+    private function shownOutletCounts(TrendingWindow $window): array
+    {
+        return array_map(
+            static fn (RankedStoryModel $story): int => $story->outletCount,
+            $this->readerWindows()->shownStories($this->ownerId(), $window),
         );
     }
 
