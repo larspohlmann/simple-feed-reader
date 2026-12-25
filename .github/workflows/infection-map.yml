@@ -1,0 +1,43 @@
+name: Infection map
+
+# Records which tests reach which src file, so a pull request's mutation job and the local `composer infection:diff`
+# run only the tests that matter (#3241). Not part of CI: a deploy never waits for it.
+on:
+  push:
+    branches: [develop]
+    paths: ['backend/**']
+
+concurrency:
+  group: infection-map
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  map:
+    name: Map tests to src files
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup-backend
+        with:
+          coverage: pcov
+
+      # Only the Redis tests reach the list cache's Redis code; without a server they skip and drop off the map.
+      - uses: ./.github/actions/start-valkey
+
+      - name: Build the map
+        run: composer infection:map
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: infection-map
+          path: backend/var/infection-map/map.tsv
+          if-no-files-found: error

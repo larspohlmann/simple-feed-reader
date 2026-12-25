@@ -21,7 +21,7 @@ php bin/phpunit      # unit/integration suite (SQLite natively); `composer test`
 composer test:parallel    # the suite over ParaTest, one TEST_TOKEN worker per CPU — what CI runs
 composer infection   # mutation testing over all of src (needs pcov or xdebug)
 composer infection:diff   # …over the lines this branch changes, on ParaTest coverage — what CI gates
-composer infection:coverage    # its first step: collect coverage over ParaTest
+composer infection:coverage    # its first step: the tests that reach the changed src files (all without a map from develop)
 composer infection:diff:rerun  # its second step alone, on the last coverage; recollect once src lines move
 composer e2e         # black-box e2e against the running Docker stack
 composer perf        # SQL perf suite on Docker MySQL; skips itself when no query changed, --force runs it
