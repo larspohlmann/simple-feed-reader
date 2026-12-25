@@ -73,7 +73,7 @@ export class LabelsStore {
   }
 
   /** Asks at most once per freshness window (#708), and not while tallies or a move are out. An answer a move
-   *  crosses is let go until the next window. */
+   *  crosses is let go until the next window, unless it is the first. */
   reloadIfStale(): void {
     if (this.unsavedMoves.size === 0 && this.loads.isStale()) this.load();
   }
@@ -141,11 +141,14 @@ export class LabelsStore {
   }
 
   /** Moves the unread counts at once from what `before` adds to them to what `after` does. Tallies asked for
-   *  before may or may not know of it, so they are cancelled, save the first ones. */
+   *  before may or may not know of it, so they are cancelled; the first ones are asked for again instead. */
   moveUnread(before: EntryDto, after: EntryDto): UnreadMove {
     const left = unreadLabelIds(before);
     const joined = unreadLabelIds(after);
-    if (this.loads.isOut() && this.hasLoaded()) this.loads.supersede();
+    if (this.loads.isOut()) {
+      if (this.hasLoaded()) this.loads.supersede();
+      else this.recountIsDue = true;
+    }
     this.shiftUnread(left, joined);
     const move: UnreadMove = {
       onSaved: () => this.settle(move),

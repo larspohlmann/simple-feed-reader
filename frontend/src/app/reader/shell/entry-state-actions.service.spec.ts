@@ -1632,13 +1632,7 @@ describe("EntryStateActions moving the labels' unread counts (#3228)", () => {
       answered: [4, 6, 9],
     },
     {
-      post: 'a cross-post whose earlier twin stays unread',
-      carried: [work],
-      atFirst: [4, 6, 9],
-      answered: [5, 6, 10],
-    },
-    {
-      post: 'a muted post, which no folder lists',
+      post: 'a labelled post its folder leaves out, muted or under an unread cross-post,',
       carried: [work],
       atFirst: [4, 6, 9],
       answered: [5, 6, 10],

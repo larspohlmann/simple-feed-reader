@@ -247,6 +247,18 @@ describe('LabelsStore (#2581)', () => {
     answerTallies([work]);
   });
 
+  it('asks again when a read begins and is saved while a poll tick waits for the first tallies (#3228)', () => {
+    store.reloadIfStale();
+    const crossed = ctrl.expectOne(LABELS_URL);
+    const entry = anEntry({ labels: [work] });
+
+    store.moveUnread(entry, { ...entry, isHidden: true }).onSaved();
+
+    expect(crossed.cancelled).toBe(true);
+    answerTallies([work]);
+    expect(store.labels()).toEqual([work]);
+  });
+
   it('reports loaded only once the first tallies have been adopted', () => {
     expect(store.loaded()).toBe(false);
 
