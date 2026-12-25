@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds rules that mute or label posts, labels on any article, and rules in the email digest.
+
+**Rules that mute or label posts.** Rules replace muted terms: a rule hides the posts it matches or gives them a label. It looks for words, a title, a social account or a category, in all feeds or only the ones you choose, and covers older posts too. Your muted terms become rules.
+
+**Labels on any article.** You can now label every article, not only favorites and kept ones. The new Labels entry in the sidebar has a folder per label with its unread count. An article you label yourself is never cleaned up.
+
+**Rules in the email digest.** New posts that a rule labels can now go into the digest mail. One page, Settings → Email digest, sets when the mail goes out and which saved searches, followed stories and rules it includes. No rule is included until you switch it on.
+
 ## [v1.16.1] - 2026-12-23
 
 ## What's Changed
