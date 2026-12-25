@@ -15,8 +15,7 @@ import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
-import { RuleDialogResult } from './rule-dialog/rule-dialog.component';
-import { RuleDto } from './rules-api';
+import { RuleChange, RuleDto } from './rules-api';
 import { MATCHING_POLL_MS, RulesStore } from './rules.store';
 
 const URL = '/api/me/rules';
@@ -91,43 +90,43 @@ describe('RulesStore', () => {
     expect(store.labelRules()).toEqual([labelRule]);
   });
 
-  it('counts a failed list as loaded, and says what went wrong', () => {
+  it('does not count a failed list as loaded, and says what went wrong', () => {
     openPage();
     failList();
 
-    expect([store.hasLoaded(), store.loadError()?.status]).toEqual([true, 502]);
+    expect([store.hasLoaded(), store.loadError()?.status]).toEqual([false, 502]);
   });
 
-  it('has listed the rules once a load succeeded, whatever comes after it', () => {
+  it('has loaded the rules once a load succeeded, whatever comes after it', () => {
     const page = openPage();
     failList();
-    expect(store.hasListed()).toBe(false);
+    expect(store.hasLoaded()).toBe(false);
 
     openPageWith([aRule({ matching: true })]);
-    expect(store.hasListed()).toBe(true);
+    expect(store.hasLoaded()).toBe(true);
     jest.advanceTimersByTime(MATCHING_POLL_MS);
     failList();
 
-    expect(store.hasListed()).toBe(true);
+    expect(store.hasLoaded()).toBe(true);
     page.destroy();
-    expect(store.hasListed()).toBe(true);
+    expect(store.hasLoaded()).toBe(true);
   });
 
-  it('has listed nothing for a page that comes back', () => {
+  it('has loaded nothing for a page that comes back', () => {
     openPageWith([aRule()]).destroy();
 
     openPage();
 
-    expect(store.hasListed()).toBe(false);
+    expect(store.hasLoaded()).toBe(false);
     answerList([aRule()]);
   });
 
-  it('has listed nothing after a change that followed a failed first load', () => {
+  it('has loaded nothing after a change that followed a failed first load', () => {
     openPage();
     failList();
     store.adoptChange({ type: 'saved', rule: aRule() });
 
-    expect([terms(), store.hasListed()]).toEqual([['crypto'], false]);
+    expect([terms(), store.hasLoaded()]).toEqual([['crypto'], false]);
     answerList([aRule()]);
   });
 
@@ -137,7 +136,7 @@ describe('RulesStore', () => {
     TestBed.inject(TokenStore).set('another.account.token');
     TestBed.tick();
 
-    expect([store.rules(), store.hasLoaded(), store.hasListed()]).toEqual([[], false, false]);
+    expect([store.rules(), store.hasLoaded()]).toEqual([[], false]);
     expect(jest.getTimerCount()).toBe(0);
   });
 
@@ -196,7 +195,7 @@ describe('RulesStore', () => {
       answerList([aRule()]);
     });
 
-    it.each<[string, RuleDialogResult, string[]]>([
+    it.each<[string, RuleChange, string[]]>([
       ['saved', { type: 'saved', rule: aRule({ id: 5, term: 'new' }) }, ['a', 'b', 'new']],
       ['removed', { type: 'removed', ruleId: 7 }, ['a']],
     ])('lets a %s rule win over a poll still in flight', (_change, result, listed) => {
@@ -259,7 +258,7 @@ describe('RulesStore', () => {
   });
 
   describe('a change the held list cannot be trusted with', () => {
-    const saved: RuleDialogResult = { type: 'saved', rule: aRule({ id: 5, term: 'new' }) };
+    const saved: RuleChange = { type: 'saved', rule: aRule({ id: 5, term: 'new' }) };
     const everyRule = [aRule({ id: 1, term: 'old' }), aRule({ id: 5, term: 'new' })];
 
     it('drops the first load under way and lists again', () => {
@@ -342,6 +341,19 @@ describe('RulesStore', () => {
       expect(included()).toEqual([true, false]);
     });
 
+    it('asks anew when the PATCH fails while a load is out', () => {
+      openPageWith(rules);
+      store.setIncludeInDigest(3, true);
+      openPage();
+      const sentMeanwhile = http.expectOne(URL);
+      expectPatch().flush(null, BAD_GATEWAY);
+
+      expect(sentMeanwhile.cancelled).toBe(true);
+      expect(included()).toEqual([false, false]);
+      answerList([{ ...rules[0], includeInDigest: true }, rules[1]]);
+      expect(included()).toEqual([true, false]);
+    });
+
     it('is not undone by a load already out when the switch was flipped', () => {
       openPageWith(rules);
       openPage();
@@ -400,6 +412,23 @@ describe('RulesStore', () => {
       store.setIncludeInDigest(99, true);
 
       http.expectNone(`${URL}/99`);
+    });
+
+    it.each<[string, (patch: TestRequest) => void]>([
+      ['succeeds', succeed],
+      ['fails', (patch) => patch.flush(null, BAD_GATEWAY)],
+    ])('does nothing for the next account when a PATCH of this one %s', (_outcome, settle) => {
+      openPageWith(rules);
+      store.setIncludeInDigest(3, true);
+      TestBed.inject(TokenStore).set('another.account.token');
+      TestBed.tick();
+      openPageWith(rules);
+      expect(included()).toEqual([false, false]);
+
+      settle(expectPatch());
+
+      expect(included()).toEqual([false, false]);
+      http.expectNone(URL);
     });
 
     it('asks for no list when the PATCH fails after the last page is gone', () => {

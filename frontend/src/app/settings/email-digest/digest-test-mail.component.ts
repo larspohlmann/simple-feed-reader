@@ -4,6 +4,7 @@ import { DigestService } from '../../core/preferences/digest.service';
 import { DigestTestMailResult } from '../../core/preferences/digest-writer';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { IconComponent } from '../../shared/icon/icon.component';
+import { inputValue } from '../../shared/input-value';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 
@@ -66,8 +67,6 @@ export class DigestTestMailComponent {
   readonly sendingTestMail = signal(false);
   readonly testMailResult = signal<DigestTestMailResult | null>(null);
 
-  /** True when the day count is outside the accepted range, so the form can show
-   *  the reason and block the send before it reaches the backend's 422. */
   readonly testMailDaysInvalid = computed(() => {
     const days = this.testMailDays();
     return !Number.isInteger(days) || days < MIN_TEST_MAIL_DAYS || days > MAX_TEST_MAIL_DAYS;
@@ -79,12 +78,9 @@ export class DigestTestMailComponent {
   });
 
   onTestMailDays(event: Event): void {
-    this.testMailDays.set(Math.round(+(event.target as HTMLInputElement).value));
+    this.testMailDays.set(Math.round(+inputValue(event)));
   }
 
-  /** `DigestWriter.sendTest()` never errors, but a stubbed caller in a test
-   *  or a future writer might -- the `error` handler keeps that from wedging
-   *  the button in its loading state. */
   sendTestMail(): void {
     this.sendingTestMail.set(true);
     this.testMailResult.set(null);

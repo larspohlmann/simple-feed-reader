@@ -22,8 +22,8 @@ import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
-import { RuleDialogComponent, RuleDialogResult } from './rule-dialog/rule-dialog.component';
-import { RuleDto } from './rules-api';
+import { RuleDialogComponent } from './rule-dialog/rule-dialog.component';
+import { RuleChange, RuleDto } from './rules-api';
 import { RulesSectionComponent } from './rules-section.component';
 import { MATCHING_POLL_MS } from './rules.store';
 
@@ -54,7 +54,7 @@ function aLabelRule(over: Partial<RuleDto> = {}): RuleDto {
 describe('RulesSectionComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<RulesSectionComponent>;
-  let dialogClosed: Subject<RuleDialogResult | undefined>;
+  let dialogClosed: Subject<RuleChange | undefined>;
   const entries = { reload: jest.fn() };
   const readingCounts = { reloadWithLabels: jest.fn() };
   const badge = stubTrendingCount();
@@ -129,7 +129,7 @@ describe('RulesSectionComponent', () => {
     root().querySelector<HTMLButtonElement>('[data-testid="rule-new"] button')!.click();
   }
 
-  function closeDialog(result?: RuleDialogResult): void {
+  function closeDialog(result?: RuleChange): void {
     dialogClosed.next(result);
     dialogClosed.complete();
     fixture.detectChanges();
@@ -181,18 +181,12 @@ describe('RulesSectionComponent', () => {
     ]);
   });
 
-  it('shows no empty line before the first answer, and one after an empty answer', () => {
+  it('says so when there are no rules, with no bar and no link to muted posts', () => {
     create();
     expect(find('rules-empty')).toBeNull();
 
     http.expectOne(URL).flush({ rules: [] });
     fixture.detectChanges();
-
-    expect(textOf(find('rules-empty'))).toBe('No rules yet.');
-  });
-
-  it('says so when there are no rules, with no bar and no link to muted posts', () => {
-    mount([]);
 
     expect(textOf(find('rules-empty'))).toBe('No rules yet.');
     expect(find('rules-bar')).toBeNull();

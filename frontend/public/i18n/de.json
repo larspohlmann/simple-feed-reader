@@ -1205,7 +1205,7 @@
         "failedCountOther": "{{count}} fehlgeschlagene Sendungen",
         "badgeLabel": "{{count}} fehlgeschlagene Mailsendungen",
         "kind": {
-          "digest": "Zusammenfassung",
+          "digest": "Digest",
           "account": "Konto-E-Mail",
           "test": "Testnachricht"
         }

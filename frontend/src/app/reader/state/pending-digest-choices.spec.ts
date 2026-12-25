@@ -1,10 +1,15 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { TokenStore } from '../../core/auth/token.store';
 import { PendingDigestChoices } from './pending-digest-choices';
+import { StaleGatedLoad } from './stale-gated-load';
 
 describe('PendingDigestChoices (#3200)', () => {
-  const row = { id: 3, includeInDigest: false };
+  const listed = [
+    { id: 3, includeInDigest: false },
+    { id: 5, includeInDigest: false },
+  ];
 
   function setup() {
     const requests: Subject<void>[] = [];
@@ -13,12 +18,15 @@ describe('PendingDigestChoices (#3200)', () => {
       requests.push(request);
       return request;
     });
-    const adopt = jest.fn();
-    const reload = jest.fn();
+    const rows = signal(listed);
+    const loads = new StaleGatedLoad();
+    const load = jest.fn(() => loads.run(new Subject(), () => undefined));
     const choices = TestBed.runInInjectionContext(
-      () => new PendingDigestChoices({ save, adopt, reload }),
+      () => new PendingDigestChoices({ rows, loads, save, load }),
     );
-    return { choices, requests, save, adopt, reload };
+    const confirmed = () => rows().map((row) => row.includeInDigest);
+    const shown = () => choices.rows().map((row) => row.includeInDigest);
+    return { choices, requests, save, load, rows, confirmed, shown };
   }
 
   afterEach(() => localStorage.clear());
@@ -27,24 +35,25 @@ describe('PendingDigestChoices (#3200)', () => {
     const { choices } = setup();
     choices.choose(5, true);
 
-    expect(choices.overlay(row)).toBe(row);
+    expect(choices.rows()[0]).toBe(listed[0]);
   });
 
-  it('shows the pending value over the row until the request fails, then reloads', () => {
-    const { choices, requests, adopt, reload } = setup();
+  it('shows the pending value over the row until the request fails, then loads', () => {
+    const { choices, requests, load, confirmed, shown } = setup();
 
     choices.choose(3, true);
-    expect(choices.overlay(row)).toEqual({ id: 3, includeInDigest: true });
-    expect(reload).not.toHaveBeenCalled();
+    expect(shown()).toEqual([true, false]);
+    expect(load).not.toHaveBeenCalled();
 
     requests[0].error(new Error('down'));
-    expect(choices.overlay(row)).toBe(row);
-    expect(adopt).not.toHaveBeenCalled();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual([false, false]);
+    expect(confirmed()).toEqual([false, false]);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('keeps showing a newer choice when an older request settles, whichever way', () => {
-    const { choices, requests, adopt, reload } = setup();
+    const { choices, requests, load, rows, shown } = setup();
+    rows.set([{ id: 3, includeInDigest: true }]);
     choices.choose(3, true);
     choices.choose(3, false);
 
@@ -52,13 +61,13 @@ describe('PendingDigestChoices (#3200)', () => {
     choices.choose(3, true);
     requests[1].next();
 
-    expect(choices.overlay(row).includeInDigest).toBe(true);
-    expect(adopt.mock.calls).toEqual([[3, false]]);
-    expect(reload).not.toHaveBeenCalled();
+    expect(shown()).toEqual([true]);
+    expect(rows()).toEqual([{ id: 3, includeInDigest: false }]);
+    expect(load).not.toHaveBeenCalled();
   });
 
   it('sends one request for on, off and on again within one round trip', () => {
-    const { choices, requests, save } = setup();
+    const { choices, requests, save, confirmed, shown } = setup();
     choices.choose(3, true);
     choices.choose(3, false);
     choices.choose(3, true);
@@ -66,42 +75,74 @@ describe('PendingDigestChoices (#3200)', () => {
     requests[0].next();
 
     expect(save.mock.calls).toEqual([[3, true]]);
-    expect(choices.overlay(row)).toBe(row);
+    expect([confirmed(), shown()]).toEqual([
+      [true, false],
+      [true, false],
+    ]);
   });
 
   it.each([
-    ['both fail', (first: Subject<void>) => first.error(new Error('down')), []],
-    ['only the second fails', (first: Subject<void>) => first.next(), [[3, true]]],
+    ['both fail', (first: Subject<void>) => first.error(new Error('down')), false],
+    ['only the second fails', (first: Subject<void>) => first.next(), true],
   ])(
-    'drops the choice and reloads once when of two quick flips %s',
-    (_case, settleFirst, adopted) => {
-      const { choices, requests, adopt, reload } = setup();
+    'drops the choice and loads once when of two quick flips %s',
+    (_case, settleFirst, included) => {
+      const { choices, requests, load, confirmed, shown } = setup();
       choices.choose(3, true);
       choices.choose(3, false);
 
       settleFirst(requests[0]);
       requests[1].error(new Error('down'));
 
-      expect(adopt.mock.calls).toEqual(adopted);
-      expect(choices.overlay(row)).toBe(row);
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(confirmed()).toEqual([included, false]);
+      expect(shown()).toEqual([included, false]);
+      expect(load).toHaveBeenCalledTimes(1);
     },
   );
 
-  it('adopts a success before the choice goes', () => {
-    const { choices, requests, adopt, reload } = setup();
-    let shownWhileAdopting: boolean | undefined;
-    adopt.mockImplementation(() => {
-      shownWhileAdopting = choices.overlay(row).includeInDigest;
-    });
+  it('writes a success into the row, and loads nothing when no load is out', () => {
+    const { choices, requests, load, confirmed, shown } = setup();
     choices.choose(3, true);
 
     requests[0].next();
 
-    expect(adopt).toHaveBeenCalledWith(3, true);
-    expect(shownWhileAdopting).toBe(true);
-    expect(choices.overlay(row)).toBe(row);
-    expect(reload).not.toHaveBeenCalled();
+    expect(confirmed()).toEqual([true, false]);
+    expect(shown()).toEqual([true, false]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('loads again on a success while a load is out, before the choice goes', () => {
+    const { choices, requests, load, rows, shown } = setup();
+    load();
+    choices.choose(3, true);
+    let shownWhileLoading: boolean[] = [];
+    load.mockImplementation(() => {
+      rows.set(listed);
+      shownWhileLoading = shown();
+    });
+
+    requests[0].next();
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(shownWhileLoading).toEqual([true, false]);
+  });
+
+  it('loads once on a failure while a load is out', () => {
+    const { choices, requests, load } = setup();
+    load();
+    choices.choose(3, true);
+
+    requests[0].error(new Error('down'));
+
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends nothing for a row that is not listed', () => {
+    const { choices, save } = setup();
+
+    choices.choose(99, true);
+
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('holds back no other row while one is on the wire', () => {
@@ -120,22 +161,22 @@ describe('PendingDigestChoices (#3200)', () => {
     ['succeeds', (request: Subject<void>) => request.next()],
     ['fails', (request: Subject<void>) => request.error(new Error('down'))],
   ])('does nothing for the new account when a PATCH of the previous one %s', (_outcome, settle) => {
-    const { choices, requests, save, adopt, reload } = setup();
+    const { choices, requests, save, load, confirmed, shown } = setup();
     choices.choose(3, true);
     choices.choose(3, false);
 
     TestBed.inject(TokenStore).set('another-account.jwt');
     TestBed.tick();
-    expect(choices.overlay(row)).toBe(row);
+    expect(shown()).toEqual([false, false]);
     choices.choose(3, true);
     settle(requests[0]);
 
-    expect(choices.overlay(row).includeInDigest).toBe(true);
+    expect(shown()).toEqual([true, false]);
     expect(save.mock.calls).toEqual([
       [3, true],
       [3, true],
     ]);
-    expect(adopt).not.toHaveBeenCalled();
-    expect(reload).not.toHaveBeenCalled();
+    expect(confirmed()).toEqual([false, false]);
+    expect(load).not.toHaveBeenCalled();
   });
 });

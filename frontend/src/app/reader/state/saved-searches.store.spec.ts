@@ -1,6 +1,7 @@
 import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+import { TokenStore } from '../../core/auth/token.store';
 import { ReaderApi } from '../reader-api';
 import { SavedSearchesResponse } from '../saved-search-api-shapes';
 import { SavedSearchDto, SavedSearchWire } from '../models';
@@ -257,7 +258,22 @@ describe('SavedSearchesStore', () => {
     );
   });
 
+  it('setIncludeInDigest() ignores a search that is not listed', () => {
+    const updateSavedSearch = jest.fn(() => of({ savedSearch: rows[1] }));
+    const store = setup({
+      savedSearches: () => of({ savedSearches: rows, includedNetworks: [] }),
+      updateSavedSearch,
+    });
+    store.load();
+
+    store.setIncludeInDigest(99, true);
+
+    expect(updateSavedSearch).not.toHaveBeenCalled();
+  });
+
   describe('a digest switch while loads are out (#3200)', () => {
+    afterEach(() => localStorage.clear());
+
     const answer = (includeInDigest: boolean): SavedSearchesResponse => ({
       savedSearches: [rows[0], { ...rows[1], includeInDigest }],
       includedNetworks: [],
@@ -265,6 +281,19 @@ describe('SavedSearchesStore', () => {
     const included = (store: SavedSearchesStore) =>
       store.savedSearches().find((saved) => saved.id === 1)?.includeInDigest;
     const patched = { savedSearch: { ...rows[1], includeInDigest: true } };
+
+    it('keeps the value the server confirmed, and asks for nothing', () => {
+      const patch = new Subject<{ savedSearch: SavedSearchWire }>();
+      const savedSearches = jest.fn(() => of(answer(false)));
+      const store = setup({ savedSearches, updateSavedSearch: () => patch });
+      store.load();
+      store.setIncludeInDigest(1, true);
+
+      patch.next(patched);
+
+      expect(included(store)).toBe(true);
+      expect(savedSearches).toHaveBeenCalledTimes(1);
+    });
 
     it('is not undone by a load answering the old value while the PATCH is out', () => {
       const patch = new Subject<{ savedSearch: SavedSearchWire }>();
@@ -315,6 +344,46 @@ describe('SavedSearchesStore', () => {
         [1, { includeInDigest: false }],
       ]);
       expect(included(store)).toBe(false);
+    });
+
+    it('asks anew when the PATCH fails while a load is out', () => {
+      const patch = new Subject<{ savedSearch: SavedSearchWire }>();
+      const sentMeanwhile = new Subject<SavedSearchesResponse>();
+      const savedSearches = jest
+        .fn()
+        .mockReturnValueOnce(of(answer(false)))
+        .mockReturnValueOnce(sentMeanwhile)
+        .mockReturnValue(of(answer(true)));
+      const store = setup({ savedSearches, updateSavedSearch: () => patch });
+      store.load();
+      store.setIncludeInDigest(1, true);
+      store.load();
+
+      patch.error(new Error('answer lost'));
+      sentMeanwhile.next(answer(false));
+
+      expect(savedSearches).toHaveBeenCalledTimes(3);
+      expect(included(store)).toBe(true);
+    });
+
+    it.each<[string, (patch: Subject<{ savedSearch: SavedSearchWire }>) => void]>([
+      ['succeeds', (patch) => patch.next(patched)],
+      ['fails', (patch) => patch.error(new Error('down'))],
+    ])('does nothing for the next account when a PATCH of this one %s', (_outcome, settle) => {
+      const patch = new Subject<{ savedSearch: SavedSearchWire }>();
+      const savedSearches = jest.fn(() => of(answer(false)));
+      const store = setup({ savedSearches, updateSavedSearch: () => patch });
+      store.load();
+      store.setIncludeInDigest(1, true);
+      TestBed.inject(TokenStore).set('another.account.token');
+      TestBed.tick();
+      store.load();
+      expect(included(store)).toBe(false);
+
+      settle(patch);
+
+      expect(included(store)).toBe(false);
+      expect(savedSearches).toHaveBeenCalledTimes(2);
     });
 
     it('asks the server after a failure, which may have stored the choice all the same', () => {

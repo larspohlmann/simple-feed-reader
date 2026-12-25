@@ -89,24 +89,24 @@ describe('DigestSourceComponent', () => {
     expect(root.textContent).not.toContain('You follow no story.');
   });
 
-  it.each([true, false])(
-    'says the list is not loaded where the counter stands (hasLoaded: %s)',
-    (hasLoaded) => {
-      const { count, details } = mount([], hasLoaded, 'Bad gateway');
+  it('says the list is not loaded where the counter stands', () => {
+    const { count, details } = mount([], false, 'Bad gateway');
 
-      expect(count()?.textContent?.trim()).toBe('Not loaded');
-      expect(count()?.closest('summary')).not.toBeNull();
-      expect(details.open).toBe(false);
-    },
-  );
+    expect(count()?.textContent?.trim()).toBe('Not loaded');
+    expect(count()?.closest('summary')).not.toBeNull();
+    expect(details.open).toBe(false);
+  });
 
-  it('keeps the counter of rows loaded before when a later load fails', () => {
-    const { fixture, host, count } = mount(some);
+  it.each([
+    ['1 of 3', some],
+    ['0 of 0', []],
+  ])('keeps the counter "%s" of rows loaded before when a later load fails', (counter, rows) => {
+    const { fixture, host, count } = mount(rows);
 
     host.error.set('Bad gateway');
     fixture.detectChanges();
 
-    expect(count()?.textContent?.trim()).toBe('1 of 3');
+    expect(count()?.textContent?.trim()).toBe(counter);
   });
 
   it('lists each row with its switch, title and description', () => {

@@ -53,7 +53,6 @@ function stubStores() {
       rules,
       labelRules: () => rules().filter((rule) => rule.action.type === 'label'),
       hasLoaded: signal(true),
-      hasListed: signal(true),
       loadError: signal<Problem | null>(null),
       watch: jest.fn(),
       setIncludeInDigest: jest.fn(),
@@ -92,7 +91,7 @@ describe('EmailDigestSectionComponent', () => {
   }
 
   function failFirstRulesLoad(): void {
-    stores.rules.hasListed.set(false);
+    stores.rules.hasLoaded.set(false);
     stores.rules.loadError.set(BAD_GATEWAY);
   }
 
@@ -302,7 +301,7 @@ describe('EmailDigestSectionComponent', () => {
     it.each<[SourceKind, () => WritableSignal<boolean>]>([
       ['searches', () => stores.searches.hasLoaded],
       ['stories', () => stores.stories.hasLoaded],
-      ['rules', () => stores.rules.hasListed],
+      ['rules', () => stores.rules.hasLoaded],
     ])(
       'says nothing is included only once all three have loaded (%s last)',
       (_kind, arrivedSignal) => {

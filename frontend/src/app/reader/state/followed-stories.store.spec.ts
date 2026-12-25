@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { FollowedStoriesResponseDto, FollowedStoryWire } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
+import { TokenStore } from '../../core/auth/token.store';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { aFollowedStoryWire, aStory } from '../../../testing/entry-testing';
 import { FollowedStoriesStore } from './followed-stories.store';
@@ -62,7 +63,10 @@ describe('FollowedStoriesStore (#2128)', () => {
     jest.useFakeTimers({ now: new Date('2026-11-16T12:00:00Z') });
     trendingEnabled = signal(true);
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    localStorage.clear();
+  });
 
   it('load() adopts the response in server order', () => {
     const store = setup({ followed: answering() });
@@ -421,6 +425,55 @@ describe('FollowedStoriesStore (#2128)', () => {
       answer.error(new Error('down'));
 
       expect(included(store)).toBe(false);
+    });
+
+    it('keeps the value the server confirmed, and asks for nothing', () => {
+      const followed = answering();
+      const patched = new Subject<void>();
+      const store = setup({ followed, setStoryInDigest: () => patched });
+      store.load();
+      store.setIncludeInDigest(3, true);
+
+      patched.next();
+
+      expect(included(store)).toBe(true);
+      expect(followed).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks anew when the PATCH fails while a load is out', () => {
+      const patched = new Subject<void>();
+      const { store, stale, followed } = loadStillOut(
+        [{ ...story(3, 2), includeInDigest: true }, rows[1]],
+        { setStoryInDigest: () => patched },
+      );
+      store.setIncludeInDigest(3, true);
+
+      patched.error(new Error('down'));
+      stale.next(reply(rows));
+
+      expect(followed).toHaveBeenCalledTimes(3);
+      expect(included(store)).toBe(true);
+    });
+
+    it.each<[string, (patch: Subject<void>) => void]>([
+      ['succeeds', (patch) => patch.next()],
+      ['fails', (patch) => patch.error(new Error('down'))],
+    ])('does nothing for the next account when a PATCH of this one %s', (_outcome, settle) => {
+      const patched = new Subject<void>();
+      const followed = answering();
+      const store = setup({ followed, setStoryInDigest: () => patched });
+      store.load();
+      store.setIncludeInDigest(3, true);
+      TestBed.inject(TokenStore).set('another.account.token');
+      TestBed.tick();
+      store.load();
+      expect(included(store)).toBe(false);
+      const loadsBefore = followed.mock.calls.length;
+
+      settle(patched);
+
+      expect(included(store)).toBe(false);
+      expect(followed).toHaveBeenCalledTimes(loadsBefore);
     });
 
     it('ignores a story that is not followed', () => {

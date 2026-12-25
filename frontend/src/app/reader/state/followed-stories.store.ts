@@ -18,20 +18,20 @@ export class FollowedStoriesStore {
   private readonly storyUnread = inject(StoryUnreadStore);
 
   private readonly followed = accountSignal<FollowedStoryWire[]>([]);
+  private readonly loads = new StaleGatedLoad();
   private readonly digestChoices = new PendingDigestChoices({
+    rows: this.followed,
+    loads: this.loads,
     save: (id, includeInDigest) => this.api.setStoryInDigest(id, includeInDigest),
-    adopt: (id, includeInDigest) => this.adoptIncludeInDigest(id, includeInDigest),
-    reload: () => this.load(),
+    load: () => this.load(),
   });
   readonly stories = computed<FollowedStoryDto[]>(
     () =>
-      this.followed()
-        .map((row) => this.digestChoices.overlay(row))
-        .map(({ unreadEntryIds: _unread, newEntryIds, ...story }) => ({
-          ...story,
-          unreadCount: this.storyUnread.countUnread(story.id),
-          newCount: this.storyUnread.countUnreadAmong(newEntryIds),
-        })),
+      this.digestChoices.rows().map(({ unreadEntryIds: _unread, newEntryIds, ...story }) => ({
+        ...story,
+        unreadCount: this.storyUnread.countUnread(story.id),
+        newCount: this.storyUnread.countUnreadAmong(newEntryIds),
+      })),
     { equal: sameFollowedStories },
   );
   private readonly storiesById = computed(
@@ -44,8 +44,7 @@ export class FollowedStoriesStore {
   private readonly intents = accountSignal<ReadonlyMap<number, boolean>>(new Map());
   private readonly sending = new Set<number>();
 
-  private readonly loads = new StaleGatedLoad();
-  /** Bumped by every change made here: a load sent before one predates it, so its answer is dropped. */
+  /** Bumped by every follow, unfollow and opened story: a load sent before one predates it, so its answer is dropped. */
   private localChanges = 0;
 
   constructor() {
@@ -131,15 +130,7 @@ export class FollowedStoriesStore {
   }
 
   setIncludeInDigest(id: number, value: boolean): void {
-    if (this.storiesById().has(id)) this.digestChoices.choose(id, value);
-  }
-
-  /** A load sent before the PATCH answered may have read the old value, so the answer counts as a change. */
-  private adoptIncludeInDigest(id: number, includeInDigest: boolean): void {
-    this.localChanges++;
-    this.followed.update((stories) =>
-      stories.map((story) => (story.id === id ? { ...story, includeInDigest } : story)),
-    );
+    this.digestChoices.choose(id, value);
   }
 
   private adoptChange(storyId: number, following: boolean): void {

@@ -22,10 +22,12 @@ export class SavedSearchesStore {
 
   private readonly loaded = signal<SavedSearchWire[]>([]);
   private readonly readSinceLoad = new ReadSinceLoad();
+  private readonly loads = new StaleGatedLoad();
   private readonly digestChoices = new PendingDigestChoices({
+    rows: this.loaded,
+    loads: this.loads,
     save: (id, includeInDigest) => this.api.updateSavedSearch(id, { includeInDigest }),
-    adopt: (id, includeInDigest) => this.adoptIncludeInDigest(id, includeInDigest),
-    reload: () => this.load(),
+    load: () => this.load(),
   });
 
   private readonly storedIncludedNetworks = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
@@ -38,8 +40,6 @@ export class SavedSearchesStore {
     { equal: sameMembers },
   );
 
-  private readonly loads = new StaleGatedLoad();
-
   private readonly loadedOnce = signal(false);
   /** False until the first load() response is adopted, so an empty list is told apart from an unanswered one. */
   readonly hasLoaded = this.loadedOnce.asReadonly();
@@ -51,19 +51,17 @@ export class SavedSearchesStore {
   /** The sidebar view: each search with its unread count, the matches read
    *  since the last load already subtracted. */
   readonly savedSearches: Signal<SavedSearchDto[]> = computed(() =>
-    this.loaded()
-      .map((row) => this.digestChoices.overlay(row))
-      .map((wire) => ({
-        id: wire.id,
-        slug: wire.slug,
-        term: wire.term,
-        wholeWord: wire.wholeWord,
-        phrase: wire.phrase,
-        position: wire.position,
-        unreadCount: this.readSinceLoad.countUnread(wire.unreadEntryIds),
-        memberCount: wire.memberCount,
-        includeInDigest: wire.includeInDigest,
-      })),
+    this.digestChoices.rows().map((wire) => ({
+      id: wire.id,
+      slug: wire.slug,
+      term: wire.term,
+      wholeWord: wire.wholeWord,
+      phrase: wire.phrase,
+      position: wire.position,
+      unreadCount: this.readSinceLoad.countUnread(wire.unreadEntryIds),
+      memberCount: wire.memberCount,
+      includeInDigest: wire.includeInDigest,
+    })),
   );
 
   load(): void {
@@ -159,14 +157,6 @@ export class SavedSearchesStore {
   }
 
   setIncludeInDigest(id: number, value: boolean): void {
-    if (this.loaded().some((row) => row.id === id)) this.digestChoices.choose(id, value);
-  }
-
-  /** A load sent before the PATCH answered may have read the old value, so a new one cancels it. */
-  private adoptIncludeInDigest(id: number, includeInDigest: boolean): void {
-    this.loaded.update((rows) =>
-      rows.map((row) => (row.id === id ? { ...row, includeInDigest } : row)),
-    );
-    this.load();
+    this.digestChoices.choose(id, value);
   }
 }

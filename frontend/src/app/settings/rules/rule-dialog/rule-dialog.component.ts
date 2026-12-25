@@ -24,7 +24,7 @@ import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segme
 import { injectNameCollator } from '../name-collator';
 import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RULE_KINDS, RuleActionType, RuleKind } from '../rule';
 import { UNKNOWN_FEED_PROBLEM } from '../rule-feeds';
-import { RuleDto, RulesApi } from '../rules-api';
+import { RuleChange, RuleDto, RulesApi } from '../rules-api';
 import { FeedsScope, RuleForm } from './rule-form';
 
 const UNKNOWN_LABEL_PROBLEM = 'rule_unknown_label';
@@ -34,11 +34,6 @@ export interface RuleDialogData {
   /** Null for a new rule. */
   readonly rule: RuleDto | null;
 }
-
-/** What the dialog changed on the server; it closes without one when it changed nothing. */
-export type RuleDialogResult =
-  | { readonly type: 'saved'; readonly rule: RuleDto }
-  | { readonly type: 'removed'; readonly ruleId: number };
 
 @Component({
   selector: 'app-rule-dialog',
@@ -59,7 +54,7 @@ export type RuleDialogResult =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RuleDialogComponent {
-  private readonly ref = inject<DialogRef<RuleDialogResult>>(DialogRef);
+  private readonly ref = inject<DialogRef<RuleChange>>(DialogRef);
   private readonly api = inject(RulesApi);
   private readonly confirm = inject(ConfirmService);
   protected readonly labels = inject(LabelsStore);
@@ -172,7 +167,7 @@ export class RuleDialogComponent {
     });
   }
 
-  private closeAfter(change: Observable<RuleDialogResult>): void {
+  private closeAfter(change: Observable<RuleChange>): void {
     this.ref.disableClose = true;
     this.error.set(null);
     change.subscribe({

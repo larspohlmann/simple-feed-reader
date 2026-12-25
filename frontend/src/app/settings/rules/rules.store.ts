@@ -7,8 +7,7 @@ import { PendingDigestChoices } from '../../reader/state/pending-digest-choices'
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { StaleGatedLoad } from '../../reader/state/stale-gated-load';
 import { TrendingCountStore } from '../../reader/trending/trending-count.store';
-import type { RuleDialogResult } from './rule-dialog/rule-dialog.component';
-import { LabelRuleDto, RuleDto, RulesApi } from './rules-api';
+import { LabelRuleDto, RuleChange, RuleDto, RulesApi } from './rules-api';
 
 export const MATCHING_POLL_MS = 5000;
 
@@ -21,25 +20,24 @@ export class RulesStore {
   private readonly trendingCount = inject(TrendingCountStore);
 
   private readonly listed = accountSignal<RuleDto[]>([]);
-  private readonly answered = accountSignal(false);
-  private readonly received = accountSignal(false);
+  private readonly loadedOnce = accountSignal(false);
   private readonly problem = accountSignal<Problem | null>(null);
+  private readonly loads = new StaleGatedLoad();
   private readonly digestChoices = new PendingDigestChoices({
+    rows: this.listed,
+    loads: this.loads,
     save: (id, includeInDigest) => this.api.setInDigest(id, includeInDigest),
-    adopt: (id, includeInDigest) => this.adoptIncludeInDigest(id, includeInDigest),
-    reload: () => this.load(),
+    load: () => this.load(),
   });
 
-  readonly rules = computed(() => this.listed().map((rule) => this.digestChoices.overlay(rule)));
+  readonly rules = this.digestChoices.rows;
   readonly labelRules = computed(() =>
     this.rules().filter((rule): rule is LabelRuleDto => rule.action.type === 'label'),
   );
-  readonly hasLoaded = this.answered.asReadonly();
+  /** Whether a load has succeeded; a later one that fails keeps the list. */
+  readonly hasLoaded = this.loadedOnce.asReadonly();
   readonly loadError = this.problem.asReadonly();
-  /** Whether `rules` holds the server's list; a later load that fails keeps it. */
-  readonly hasListed = this.received.asReadonly();
 
-  private readonly loads = new StaleGatedLoad();
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private watchingPages = 0;
 
@@ -54,8 +52,8 @@ export class RulesStore {
     this.load();
   }
 
-  adoptChange(change: RuleDialogResult): void {
-    const holdsEveryRule = this.answered() && this.problem() === null;
+  adoptChange(change: RuleChange): void {
+    const holdsEveryRule = this.loadedOnce() && this.problem() === null;
     const changedId = change.type === 'saved' ? change.rule.id : change.ruleId;
     this.listed.update((rules) => {
       const others = rules.filter((rule) => rule.id !== changedId);
@@ -67,15 +65,7 @@ export class RulesStore {
   }
 
   setIncludeInDigest(id: number, value: boolean): void {
-    if (this.listed().some((rule) => rule.id === id)) this.digestChoices.choose(id, value);
-  }
-
-  /** A load sent before the PATCH answered may have read the old value, so a new one replaces it. */
-  private adoptIncludeInDigest(id: number, includeInDigest: boolean): void {
-    this.listed.update((rules) =>
-      rules.map((rule) => (rule.id === id ? { ...rule, includeInDigest } : rule)),
-    );
-    if (this.loads.isOut()) this.load();
+    this.digestChoices.choose(id, value);
   }
 
   private leave(): void {
@@ -83,8 +73,7 @@ export class RulesStore {
     if (this.watchingPages > 0) return;
     this.stopLoading();
     this.listed.set([]);
-    this.answered.set(false);
-    this.received.set(false);
+    this.loadedOnce.set(false);
     this.problem.set(null);
   }
 
@@ -96,7 +85,7 @@ export class RulesStore {
       ({ rules }) => {
         const finished = this.hasFinishedMatching(rules);
         this.listed.set(rules);
-        this.received.set(true);
+        this.loadedOnce.set(true);
         this.finishLoad(null);
         if (finished) this.reloadLists();
       },
@@ -106,7 +95,6 @@ export class RulesStore {
 
   private finishLoad(problem: Problem | null): void {
     this.problem.set(problem);
-    this.answered.set(true);
     this.schedulePoll();
   }
 

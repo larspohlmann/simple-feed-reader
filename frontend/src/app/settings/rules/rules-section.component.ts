@@ -29,14 +29,10 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RuleAction, RuleActionType } from './rule';
-import {
-  RuleDialogComponent,
-  RuleDialogData,
-  RuleDialogResult,
-} from './rule-dialog/rule-dialog.component';
+import { RuleDialogComponent, RuleDialogData } from './rule-dialog/rule-dialog.component';
 import { RuleFeedLines } from './rule-feed-lines';
 import { hasNoFeedLeft } from './rule-feeds';
-import { RuleDto } from './rules-api';
+import { RuleChange, RuleDto } from './rules-api';
 import { DEFAULT_ORDER, RulesOrder, RulesSortKey, nextOrder, sortRules } from './rules-order';
 import { RulesStore } from './rules.store';
 
@@ -128,14 +124,14 @@ export class RulesSectionComponent implements OnInit {
 
   protected openDialog(rule: RuleDto | null): void {
     this.dialog
-      .open<RuleDialogResult, RuleDialogData>(RuleDialogComponent, {
+      .open<RuleChange, RuleDialogData>(RuleDialogComponent, {
         panelClass: 'app-dialog',
         data: { rule },
       })
-      .closed.subscribe((result) => {
-        if (result === undefined) return;
+      .closed.subscribe((change) => {
+        if (change === undefined) return;
         this.keepFocus();
-        this.store.adoptChange(result);
+        this.store.adoptChange(change);
       });
   }
 

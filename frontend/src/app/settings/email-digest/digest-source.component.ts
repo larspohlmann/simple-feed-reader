@@ -40,5 +40,5 @@ export class DigestSourceComponent {
 
   readonly includedCount = computed(() => this.rows().filter((row) => row.includeInDigest).length);
   /** A closed section hides its error banner, so the summary has to say it. */
-  readonly failedToLoad = computed(() => this.error() !== null && this.rows().length === 0);
+  readonly failedToLoad = computed(() => this.error() !== null && !this.hasLoaded());
 }

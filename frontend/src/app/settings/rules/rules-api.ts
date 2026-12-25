@@ -23,6 +23,11 @@ export interface LabelRuleDto extends RuleDto {
   action: LabelAction;
 }
 
+/** A change to the rules that the server has taken. */
+export type RuleChange =
+  | { readonly type: 'saved'; readonly rule: RuleDto }
+  | { readonly type: 'removed'; readonly ruleId: number };
+
 /** One post a mute hides, as the muted list's row shows it: where it comes from, its picture and its mute. */
 export interface MutedPostDto extends Pick<
   EntryDto,

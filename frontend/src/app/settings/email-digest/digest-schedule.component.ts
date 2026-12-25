@@ -5,6 +5,7 @@ import { DigestAvailabilityService } from '../../core/preferences/digest-availab
 import { DigestService } from '../../core/preferences/digest.service';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { IconComponent } from '../../shared/icon/icon.component';
+import { inputValue } from '../../shared/input-value';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { ToggleComponent } from '../../shared/toggle/toggle.component';
@@ -53,8 +54,6 @@ export class DigestScheduleComponent {
   readonly hours = SEND_HOURS;
   readonly weekdays = WEEKDAYS;
 
-  /** True while a resend request is in flight, so the button can show its
-   *  loading state and the user cannot fire a second request by clicking again. */
   readonly resending = signal(false);
 
   readonly controlsDisabled = computed(() => this.state() !== 'ready');
@@ -68,20 +67,18 @@ export class DigestScheduleComponent {
   }
 
   onCadence(event: Event): void {
-    const cadence = (event.target as HTMLSelectElement).value as 'daily' | 'weekly';
-    this.digest.setCadence(cadence);
+    this.digest.setCadence(inputValue(event) as 'daily' | 'weekly');
   }
 
   onSendHour(event: Event): void {
-    this.digest.setSendHour(+(event.target as HTMLSelectElement).value);
+    this.digest.setSendHour(+inputValue(event));
   }
 
   onWeekday(event: Event): void {
-    this.digest.setWeekday(+(event.target as HTMLSelectElement).value);
+    this.digest.setWeekday(+inputValue(event));
   }
 
   onFormat(event: Event): void {
-    const format = (event.target as HTMLSelectElement).value as 'html' | 'text';
-    this.digest.setFormat(format);
+    this.digest.setFormat(inputValue(event) as 'html' | 'text');
   }
 }
