@@ -44,7 +44,7 @@ final class EpubExportRepository extends ServiceEntityRepository
 
     public function countUnfinishedForUser(int $userId): int
     {
-        return (int) $this->unfinishedQuery()
+        return (int) $this->buildUnfinishedQuery()
             ->select('COUNT(export.id)')
             ->andWhere('IDENTITY(export.user) = :user')
             ->setParameter('user', $userId)
@@ -65,7 +65,7 @@ final class EpubExportRepository extends ServiceEntityRepository
 
     public function findNextUnfinished(): ?EpubExport
     {
-        $export = $this->unfinishedQuery()
+        $export = $this->buildUnfinishedQuery()
             ->orderBy('export.id')
             ->setMaxResults(1)
             ->getQuery()
@@ -76,7 +76,7 @@ final class EpubExportRepository extends ServiceEntityRepository
 
     public function hasUnfinished(): bool
     {
-        return ExistenceQuery::hasAnyRow($this->unfinishedQuery()->select('export.id'));
+        return ExistenceQuery::hasAnyRow($this->buildUnfinishedQuery()->select('export.id'));
     }
 
     public function hasAny(): bool
@@ -84,10 +84,10 @@ final class EpubExportRepository extends ServiceEntityRepository
         return ExistenceQuery::hasAnyRow($this->createQueryBuilder('export')->select('export.id'));
     }
 
-    public function unfinishedBacklog(): QueueBacklogModel
+    public function findUnfinishedBacklog(): QueueBacklogModel
     {
         /** @var array{waiting: int|string, oldest: ?string} $row */
-        $row = $this->unfinishedQuery()
+        $row = $this->buildUnfinishedQuery()
             ->select('COUNT(export.id) AS waiting', 'MIN(export.createdAt) AS oldest')
             ->getQuery()
             ->getSingleResult();
@@ -95,7 +95,7 @@ final class EpubExportRepository extends ServiceEntityRepository
         return QueueBacklogModel::fromAggregate($row['waiting'], $row['oldest']);
     }
 
-    private function unfinishedQuery(): QueryBuilder
+    private function buildUnfinishedQuery(): QueryBuilder
     {
         return $this->createQueryBuilder('export')
             ->andWhere('export.status IN (:unfinished)')

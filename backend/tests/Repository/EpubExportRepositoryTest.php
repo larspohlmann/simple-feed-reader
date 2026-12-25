@@ -41,7 +41,7 @@ final class EpubExportRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$newer->requireId(), $older->requireId()],
-            $this->idsOf($this->exports->findAllForUser($owner->requireId())),
+            $this->collectIds($this->exports->findAllForUser($owner->requireId())),
         );
     }
 
@@ -79,7 +79,7 @@ final class EpubExportRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$middle->requireId()],
-            $this->idsOf($this->exports->findSurplusForUser($owner->requireId(), 1)),
+            $this->collectIds($this->exports->findSurplusForUser($owner->requireId(), 1)),
         );
     }
 
@@ -95,7 +95,7 @@ final class EpubExportRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$oldest->requireId(), $middle->requireId()],
-            $this->idsOf($this->exports->findSurplusForUser($owner->requireId(), 1)),
+            $this->collectIds($this->exports->findSurplusForUser($owner->requireId(), 1)),
         );
     }
 
@@ -126,7 +126,7 @@ final class EpubExportRepositoryTest extends DbTestCase
         $this->export($owner, '2026-12-25 08:00:00')->fail();
         $this->entityManager->flush();
 
-        $backlog = $this->exports->unfinishedBacklog();
+        $backlog = $this->exports->findUnfinishedBacklog();
 
         self::assertSame(2, $backlog->waiting);
         self::assertEquals(
@@ -143,7 +143,7 @@ final class EpubExportRepositoryTest extends DbTestCase
         $otherExport = $this->export($export->getUser());
         $this->pick($otherExport, 'c', 0);
 
-        self::assertSame([$first, $second], $this->articles->findAllOf($export));
+        self::assertSame([$first, $second], $this->articles->findAllForExport($export));
         self::assertSame($first, $this->articles->findNextUnprepared($export));
 
         $first->markPrepared();
@@ -164,10 +164,10 @@ final class EpubExportRepositoryTest extends DbTestCase
         $otherExport = $this->export($export->getUser());
         $this->pick($otherExport, 'b', 1);
 
-        $this->articles->deleteAllOf($export);
+        $this->articles->deleteAllForExport($export);
 
-        self::assertSame([], $this->articles->findAllOf($export));
-        self::assertCount(1, $this->articles->findAllOf($otherExport));
+        self::assertSame([], $this->articles->findAllForExport($export));
+        self::assertCount(1, $this->articles->findAllForExport($otherExport));
     }
 
     public function testDeletingAnEntryDropsItsPickedArticle(): void
@@ -191,7 +191,7 @@ final class EpubExportRepositoryTest extends DbTestCase
         self::getContainer()->get(AccountWipeRepository::class)->deleteOwnedRows($owner);
         $this->entityManager->clear();
 
-        self::assertSame([$kept->requireId()], $this->idsOf($this->exports->findAll()));
+        self::assertSame([$kept->requireId()], $this->collectIds($this->exports->findAll()));
         self::assertSame(0, $this->articles->count());
     }
 
@@ -223,7 +223,7 @@ final class EpubExportRepositoryTest extends DbTestCase
      *
      * @return list<int>
      */
-    private function idsOf(array $exports): array
+    private function collectIds(array $exports): array
     {
         return array_map(static fn (EpubExport $export): int => $export->requireId(), $exports);
     }

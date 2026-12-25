@@ -52,12 +52,12 @@ final class EpubExportArticleRepository extends ServiceEntityRepository
     }
 
     /** @return list<EpubExportArticle> by position */
-    public function findAllOf(EpubExport $export): array
+    public function findAllForExport(EpubExport $export): array
     {
         return $this->findBy(['export' => $export], ['position' => 'ASC']);
     }
 
-    public function deleteAllOf(EpubExport $export): void
+    public function deleteAllForExport(EpubExport $export): void
     {
         $this->createQueryBuilder('article')
             ->delete()
