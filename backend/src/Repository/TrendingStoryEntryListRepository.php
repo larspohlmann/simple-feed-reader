@@ -307,18 +307,10 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
      */
     private static function buildCollapseKeys(array $row): array
     {
-        $keys = ['entry:' . $row['id']];
-        if ($row['urlHash'] !== null) {
-            $keys[] = 'url:' . $row['urlHash'];
-        }
-        if ($row['itemId'] !== null) {
-            $keys[] = 'item:' . $row['itemId'];
-        }
-        if ($row['crossPostHash'] !== null) {
-            $keys[] = 'crossPost:' . $row['crossPostHash'];
-        }
-
-        return $keys;
+        return [
+            'entry:' . $row['id'],
+            ...CollapseKeyDql::buildKeys($row['urlHash'], $row['itemId'], $row['crossPostHash']),
+        ];
     }
 
     /**

@@ -21,4 +21,17 @@ final class CollapseKeyDql
             ->addSelect('item.crossPostHash AS crossPostHash')
             ->leftJoin('e.canonicalItem', 'item');
     }
+
+    /** @return list<string> two entries sharing one are copies */
+    public static function buildKeys(?string $urlHash, int|string|null $itemId, ?string $crossPostHash): array
+    {
+        $keys = [];
+        foreach (['url' => $urlHash, 'item' => $itemId, 'crossPost' => $crossPostHash] as $kind => $key) {
+            if ($key !== null) {
+                $keys[] = $kind . ':' . $key;
+            }
+        }
+
+        return $keys;
+    }
 }

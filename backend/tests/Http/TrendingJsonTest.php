@@ -97,10 +97,11 @@ final class TrendingJsonTest extends TestCase
             $ranked,
             false,
             false,
+            [$this->row(701)],
         );
 
         $page = (new TrendingJson(JsonMappers::entryJson(), new StoryCardJson()))
-            ->page(new TrendingPageModel(TrendingWindow::Day, null, [$card->withPosts([$this->row(701)])]));
+            ->page(new TrendingPageModel(TrendingWindow::Day, null, [$card]));
 
         $posts = $page['stories'][0]['posts'];
         self::assertIsList($posts);

@@ -1,5 +1,11 @@
 import { LinkCardDto } from '../link-card/link-card';
-import { entryDek, entryDisplayTitle, entryHeadline, withoutLinkLines } from '../entry/entry-text';
+import {
+  entryDek,
+  entryDisplayTitle,
+  entryHeadline,
+  withoutLinkLines,
+  withoutLinkLinesBesideCard,
+} from '../entry/entry-text';
 import { hostLabelOf } from '../../shared/url-host';
 import { EntryDto } from '../models';
 import { StoryArticleDto } from './trending.models';
@@ -36,8 +42,14 @@ export function articleFaceOf(article: StoryArticleDto): ArticleFace {
   return entryFaceOf(article);
 }
 
-/** What a mini card shows of an entry from its own text and picture, no shared card leading it. */
-export function entryFaceOf(entry: EntryDto): ArticleFace {
+/** What a mini card shows of a post: its own text, or its link card's title when the text is only the link. */
+export function postFaceOf(post: EntryDto): ArticleFace {
+  const face = entryFaceOf(post);
+  const text = withoutLinkLinesBesideCard(post, face.title).trim();
+  return { ...face, title: text || post.linkCards[0].title };
+}
+
+function entryFaceOf(entry: EntryDto): ArticleFace {
   return {
     title: entryHeadline(entry) || entryDisplayTitle(entry),
     dek: withoutLinkLines(entryDek(entry)),

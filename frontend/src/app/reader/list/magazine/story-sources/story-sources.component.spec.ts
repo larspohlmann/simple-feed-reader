@@ -585,10 +585,6 @@ describe("a Trending story's posts without an article (#3237)", () => {
     expect(toggleText(element)).toBe('3 more in the past 24h');
   });
 
-  it('counts a single one in the singular', () => {
-    expect(toggleText(mount(storyWithPosts([], [aPost(20)])))).toBe('1 more in the past 24h');
-  });
-
   it('names the week on the week tab', () => {
     const element = mount(storyWithPosts(copies, [aPost(20)]), navigation, 'week');
 
@@ -599,6 +595,7 @@ describe("a Trending story's posts without an article (#3237)", () => {
     const element = mount(storyWithPosts([], [aPost(20)]));
     expand(element);
 
+    expect(toggleText(element)).toBe('1 more in the past 24h');
     expect(element.querySelectorAll('.mini').length).toBe(1);
     expect(element.querySelector('.minis')!.firstElementChild!.className).toBe('posts-heading');
   });

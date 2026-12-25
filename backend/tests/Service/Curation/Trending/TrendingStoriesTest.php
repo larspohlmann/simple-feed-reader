@@ -938,20 +938,17 @@ final class TrendingStoriesTest extends DbTestCase
         $earlier = $this->crossPost('first', 'https://lemmy.example.com/post/1', '2031-05-14 07:00:00');
         $page = 'https://lemmy.example.com/post/2';
         $plainCopy = $this->crossPost('plain', $page, '2031-05-14 08:00:00');
-        $sharingCopy = $this->fixtures->article(
+        $sharingCopy = $this->fixtures->postCarrying(
             $this->fixtures->feed('carded', SocialNetwork::Lemmy),
             'Post',
             '2031-05-14 08:00:00',
+            new LinkCardContent($url, 'Storm', null, null, 'news.example.com'),
             $page,
         );
         $sharingCopy->setPublishedAt(new \DateTimeImmutable('2031-05-14 08:00:00'));
         $item = $plainCopy->getCanonicalItem();
         self::assertNotNull($item);
         $sharingCopy->linkTo($item);
-        $this->fixtures->flush();
-        $card = new LinkCardContent($url, 'Storm', null, null, 'news.example.com');
-        $link = SharedLinks::of($this->entityManager, $card);
-        $this->entityManager->persist(new LinkCard($sharingCopy, 0, $link));
         $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', [
             [$alpha, null],
             [$beta, null],

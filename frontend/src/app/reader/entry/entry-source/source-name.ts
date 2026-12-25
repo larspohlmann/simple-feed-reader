@@ -1,7 +1,7 @@
 import { SocialNetworkName } from '../../../core/social-network';
-import { EntryDto } from '../../models';
+import { EntryDto, EntryListRowDto } from '../../models';
 import { entryLinkNetwork } from '../../own-instance/entry-link-facts';
-import { networkOf } from '../../state/social-sections';
+import { feedAvatarUrl, networkOf } from '../../state/social-sections';
 import { SubscriptionRows } from '../../state/subscription-rows';
 
 /** The poster when someone other than the feed posted it, else the feed by its display name. */
@@ -20,6 +20,21 @@ export function entryNetwork(
 ): SocialNetworkName | null {
   const feed = rows.find(entry.subscriptionId);
   return entry.social?.network ?? (feed ? networkOf(feed) : null) ?? entryLinkNetwork(entry);
+}
+
+export interface SocialByline {
+  name: string;
+  network: SocialNetworkName | null;
+  avatarUrl: string | null;
+}
+
+/** How a card names the account behind a post. */
+export function socialBylineOf(entry: EntryListRowDto, rows: SubscriptionRows): SocialByline {
+  return {
+    name: sourceNameOf(entry, rows),
+    network: entryNetwork(entry, rows),
+    avatarUrl: entry.poster?.imageUrl ?? feedAvatarUrl(rows.find(entry.subscriptionId)),
+  };
 }
 
 export function formatCommunityLabel(

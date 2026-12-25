@@ -102,7 +102,7 @@
       @if (!source.site) {
         <app-favicon [url]="source.entry.faviconUrl" [avatarUrl]="source.avatarUrl" [size]="14" />
       }
-      <span class="feed">{{ source.feed }}</span>
+      <span class="feed">{{ source.name }}</span>
       <span class="when">· {{ source.when }}</span>
     </span>
     <span class="title" [class.clamped]="source.clampedTitle">{{ source.title }}</span>
