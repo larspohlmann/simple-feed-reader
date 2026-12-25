@@ -40,7 +40,7 @@ final class RetentionRepositoryTest extends DbTestCase
         $this->entityManager->persist($this->feed);
     }
 
-    public function testAnEntryFavouritedKeptOrSharedSinceItsIdWasReadSurvivesTheDelete(): void
+    public function testAnEntryFavouritedOrKeptSinceItsIdWasReadSurvivesTheDelete(): void
     {
         $plain = $this->entry('plain');
         $read = $this->entry('read');
@@ -48,6 +48,7 @@ final class RetentionRepositoryTest extends DbTestCase
         $kept = $this->entry('kept');
         $shared = $this->entry('shared');
         $readIds = $this->idsOf([$plain, $read, $favourite, $kept, $shared]);
+        $unprotectedIds = $this->idsOf([$plain, $read, $shared]);
         $now = new \DateTimeImmutable(self::FETCHED_AT);
         $this->state($read)->hide($now);
         StateMarks::markFavorite($this->state($favourite));
@@ -57,22 +58,16 @@ final class RetentionRepositoryTest extends DbTestCase
 
         $deleted = $this->repository()->deleteUnprotectedEntries($readIds);
 
-        self::assertEqualsCanonicalizing([$plain->requireId(), $read->requireId()], $deleted);
-        self::assertEqualsCanonicalizing(['favourite', 'kept', 'shared'], $this->remainingGuids());
+        self::assertEqualsCanonicalizing($unprotectedIds, $deleted);
+        self::assertEqualsCanonicalizing(['favourite', 'kept'], $this->remainingGuids());
     }
 
-    public function testAnyUsersLabelProtectsTheEntry(): void
+    public function testNoLabelProtectsAnEntry(): void
     {
         $labelled = $this->entry('labelled', '2026-11-01 10:00:00');
         $this->entry('newest');
-        $entryLabel = $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled);
         $labelledId = $labelled->requireId();
-
-        self::assertSame([[], [], []], $this->selectionsHolding($labelledId));
-        self::assertSame([], $this->repository()->deleteUnprotectedEntries([$labelledId]));
-
-        $this->entityManager->remove($entryLabel);
-        $this->entityManager->flush();
 
         self::assertSame([[$labelledId], [$labelledId], [$labelledId]], $this->selectionsHolding($labelledId));
         self::assertSame([$labelledId], $this->repository()->deleteUnprotectedEntries([$labelledId]));

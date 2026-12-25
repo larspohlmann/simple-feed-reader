@@ -8,7 +8,6 @@ use App\Entity\ArticleSummary;
 use App\Entity\CanonicalItem;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -177,7 +176,7 @@ final class EntryPrunerTest extends DbTestCase
         return $entry;
     }
 
-    private function labelEntry(Entry $entry, string $name): EntryLabel
+    private function labelEntry(Entry $entry, string $name): void
     {
         $user = $this->entityManager->getRepository(User::class)->findOneBy(['email' => 'labeller@example.com']);
         if (null === $user) {
@@ -186,7 +185,7 @@ final class EntryPrunerTest extends DbTestCase
             $this->entityManager->flush();
         }
 
-        return $this->attachLabel($this->labelNamed($user, $name), $entry);
+        $this->attachLabel($this->labelNamed($user, $name), $entry);
     }
 
     private function findByGuid(Feed $feed, string $guid): ?Entry
@@ -457,7 +456,7 @@ final class EntryPrunerTest extends DbTestCase
         self::assertSame(['old-favorite', 'old-kept'], $remainingGuids);
     }
 
-    public function testASharedEntryIsProtectedFromPruning(): void
+    public function testASharedEntryIsPruned(): void
     {
         $user = new User('sharer@example.com', $this->clock->now());
         $this->entityManager->persist($user);
@@ -471,69 +470,31 @@ final class EntryPrunerTest extends DbTestCase
 
         $pruned = $this->pruner->prune();
 
-        self::assertSame(1, $pruned);
+        self::assertSame(2, $pruned);
         $guids = array_map(static fn (Entry $entry): string => $entry->getGuid(), $this->findAllEntries($feed));
-        self::assertContains('old-shared', $guids);
+        self::assertNotContains('old-shared', $guids);
         self::assertNotContains('old-plain', $guids);
     }
 
-    public function testALabelledArticleOutlivesTheAgeLimit(): void
+    public function testALabelledArticleIsPruned(): void
     {
         $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
         $this->seedEntry($feed, 'old-plain', $this->daysAgo(120));
         $this->labelEntry($this->seedEntry($feed, 'old-labelled', $this->daysAgo(120)), 'Work');
 
-        self::assertSame(1, $this->pruner->prune());
+        self::assertSame(2, $this->pruner->prune());
 
-        self::assertNotNull($this->findByGuid($feed, 'old-labelled'));
+        self::assertNull($this->findByGuid($feed, 'old-labelled'));
         self::assertNull($this->findByGuid($feed, 'old-plain'));
     }
 
-    public function testCleanUpDeletesAPostWithOnlyARuleLabel(): void
-    {
-        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
-        $byRule = $this->seedEntry($feed, 'old-labelled-by-rule', $this->daysAgo(120));
-        $byBoth = $this->seedEntry($feed, 'old-labelled-by-both', $this->daysAgo(120));
-        $user = $this->labelEntry($byBoth, 'Work')->getLabel()->getUser();
-        $later = $this->labelNamed($user, 'Later');
-        $rule = $this->persistLabelingRule($later);
-        $this->attachLabelByRule($later, $byRule, $rule);
-        $this->attachLabelByRule($later, $byBoth, $rule);
-
-        self::assertSame(1, $this->pruner->prune());
-
-        self::assertNull($this->findByGuid($feed, 'old-labelled-by-rule'));
-        self::assertNotNull($this->findByGuid($feed, 'old-labelled-by-both'));
-    }
-
-    public function testItGoesOnceItsLastLabelIsRemoved(): void
-    {
-        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(5));
-        $labelled = $this->seedEntry($feed, 'old-labelled', $this->daysAgo(120));
-        $work = $this->labelEntry($labelled, 'Work');
-        $later = $this->labelEntry($labelled, 'Later');
-
-        $this->entityManager->remove($work);
-        $this->entityManager->flush();
-        self::assertSame(0, $this->pruner->prune());
-
-        $this->entityManager->remove($later);
-        $this->entityManager->flush();
-        self::assertSame(1, $this->pruner->prune());
-        self::assertNull($this->findByGuid($feed, 'old-labelled'));
-    }
-
-    public function testASavedPageStaysWhileItIsLabelledAndGoesAfterwards(): void
+    public function testASavedPageWithOnlyALabelIsPruned(): void
     {
         $saved = new Feed('saved:9003');
         $saved->setSourceFormat(SourceFormat::SAVED);
         $this->entityManager->persist($saved);
         $this->entityManager->flush();
-        $label = $this->labelEntry($this->seedEntry($saved, 'labelled', $this->clock->now()), 'Work');
-        self::assertSame(0, $this->pruner->prune());
-
-        $this->entityManager->remove($label);
-        $this->entityManager->flush();
+        $this->labelEntry($this->seedEntry($saved, 'labelled', $this->clock->now()), 'Work');
 
         self::assertSame(1, $this->pruner->prune());
     }

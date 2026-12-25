@@ -116,58 +116,40 @@ final class SavedPostRescueTest extends DbTestCase
         self::assertNull($this->originOf($copy));
     }
 
-    public function testASharedPostOfABlueskyProfileFeedMovesToTheCopyWithItsSharedInstant(): void
+    public function testAFavouriteTakesItsShareAndLabelAlong(): void
     {
         $feed = $this->feed('https://bsky.app/profile/did:plc:bob/rss', 'Bob');
         $subscription = $this->subscribe($this->user, $feed);
-        $shared = $this->entry(
+        $favourite = $this->favourite(
             $feed,
             'at://did:plc:bob/app.bsky.feed.post/2',
             'https://bsky.app/profile/did:plc:bob/post/2',
         );
         $sharedAt = new \DateTimeImmutable('2026-10-02T10:00:00Z');
-        EntryShareFixtures::share($this->entityManager, $this->user, $shared, $sharedAt);
-        $this->entityManager->flush();
+        EntryShareFixtures::share($this->entityManager, $this->user, $favourite, $sharedAt);
+        $labeledAt = new \DateTimeImmutable('2026-10-03T10:00:00Z');
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $favourite, $labeledAt);
 
         $this->service()->unsubscribe($subscription);
         $this->entityManager->clear();
 
         $copy = $this->entriesOf($this->savedFeed(SocialNetwork::Bluesky))[0];
         self::assertEquals($sharedAt, $this->sharedAtOf($copy->requireId()));
+        self::assertEquals([new NamedLabelModel('Work', $labeledAt)], $this->labelsOn($copy));
     }
 
-    public function testALabelledPostMovesToTheSavedFeedWithItsLabelAndDate(): void
+    public function testUnsubscribingLeavesASharedOrLabelledPostBehind(): void
     {
         $feed = $this->feed('https://labelled.example/feed.xml', 'Labelled');
         $subscription = $this->subscribe($this->user, $feed);
-        $labelled = $this->entry($feed, 'labelled', 'https://labelled.example/1');
-        $this->entry($feed, 'plain', 'https://labelled.example/2');
-        $labeledAt = new \DateTimeImmutable('2026-10-02T10:00:00Z');
-        $this->attachLabel($this->labelNamed($this->user, 'Work'), $labelled, $labeledAt);
+        $shared = $this->entry($feed, 'shared', 'https://labelled.example/1');
+        $byHand = $this->entry($feed, 'by-hand', 'https://labelled.example/2');
+        EntryShareFixtures::share($this->entityManager, $this->user, $shared, new \DateTimeImmutable(self::AT));
+        $this->attachLabel($this->labelNamed($this->user, 'Work'), $byHand);
 
         $this->service()->unsubscribe($subscription);
-        $this->entityManager->clear();
 
-        $copies = $this->entriesOf($this->savedFeed(null));
-        self::assertSame(['labelled'], self::guidsOf($copies));
-        self::assertEquals([new NamedLabelModel('Work', $labeledAt)], $this->labelsOn($copies[0]));
-        self::assertNull($this->feedAt('https://labelled.example/feed.xml'));
-    }
-
-    public function testUnsubscribingLeavesAPostWithOnlyARuleLabelBehind(): void
-    {
-        $feed = $this->feed('https://labelled.example/feed.xml', 'Labelled');
-        $subscription = $this->subscribe($this->user, $feed);
-        $byHand = $this->entry($feed, 'by-hand', 'https://labelled.example/1');
-        $byRule = $this->entry($feed, 'by-rule', 'https://labelled.example/2');
-        $work = $this->labelNamed($this->user, 'Work');
-        $this->attachLabel($work, $byHand);
-        $this->attachLabelByRule($work, $byRule, $this->persistLabelingRule($work));
-
-        $this->service()->unsubscribe($subscription);
-        $this->entityManager->clear();
-
-        self::assertSame(['by-hand'], self::guidsOf($this->entriesOf($this->savedFeed(null))));
+        self::assertSame(0, $this->entityManager->getRepository(Subscription::class)->count(['user' => $this->user]));
         self::assertNull($this->feedAt('https://labelled.example/feed.xml'));
     }
 
