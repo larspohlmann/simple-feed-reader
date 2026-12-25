@@ -89,14 +89,18 @@ final readonly class EpubWriter
         }
     }
 
-    /** @return list<array{id: string, title: string, articles: list<array<string, string>>}> */
+    /**
+     * @return list<array{
+     *     file: string, title: string, playOrder: string, articles: list<array<string, string>>
+     * }>
+     */
     private function buildContents(EpubBookModel $book): array
     {
         $long = \IntlDateFormatter::LONG;
         $dateFormatter = new \IntlDateFormatter($book->locale, $long, \IntlDateFormatter::NONE, 'UTC');
         $sections = [];
         $articleNumber = 0;
-        foreach ($book->sections as $index => $section) {
+        foreach ($book->sections as $section) {
             $feedTitle = $this->buildFeedTitle($section, $book->locale);
             $articles = [];
             foreach ($section->articles as $article) {
@@ -109,8 +113,9 @@ final readonly class EpubWriter
                 ];
             }
             $sections[] = [
-                'id' => sprintf('section-%02d', $index + 1),
+                'file' => $articles[0]['file'],
                 'title' => $feedTitle,
+                'playOrder' => $articles[0]['playOrder'],
                 'articles' => $articles,
             ];
         }

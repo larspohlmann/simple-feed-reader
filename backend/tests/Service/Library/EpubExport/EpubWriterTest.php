@@ -276,7 +276,7 @@ final class EpubWriterTest extends KernelTestCase
             sections: [new EpubSectionModel('Alpha', [$this->buildArticle($title, author: $author)])],
         ));
 
-        $this->assertNamed($entries, 'article-001.xhtml', $name);
+        $this->assertFirstArticleNamed($entries, $name);
     }
 
     #[DataProvider('unusualDates')]
@@ -289,7 +289,7 @@ final class EpubWriterTest extends KernelTestCase
             sections: [new EpubSectionModel('Alpha', [$article])],
         ));
 
-        $this->assertNamed($entries, 'article-001.xhtml', 'Ada – ' . $date);
+        $this->assertFirstArticleNamed($entries, 'Ada – ' . $date);
         self::assertStringContainsString('Alpha · Ada · ' . $date, $entries['OEBPS/article-001.xhtml']);
     }
 
@@ -366,15 +366,15 @@ final class EpubWriterTest extends KernelTestCase
     }
 
     /** @param array<string, string> $entries */
-    private function assertNamed(array $entries, string $file, string $name): void
+    private function assertFirstArticleNamed(array $entries, string $name): void
     {
-        $link = '//h:nav/h:ol/h:li/h:ol//h:a[@href="' . $file . '"]';
-        $label = '//n:navPoint/n:navPoint[n:content/@src="' . $file . '"]/n:navLabel/n:text';
+        $link = '//h:nav/h:ol/h:li/h:ol//h:a[@href="article-001.xhtml"]';
+        $label = '//n:navPoint/n:navPoint[n:content/@src="article-001.xhtml"]/n:navLabel/n:text';
 
         self::assertSame($name, $this->text($entries['OEBPS/nav.xhtml'], $link));
         self::assertSame($name, $this->text($entries['OEBPS/toc.ncx'], $label));
-        self::assertSame($name, $this->text($entries['OEBPS/' . $file], '//h:title'));
-        self::assertSame($name, $this->text($entries['OEBPS/' . $file], '//h:h1'));
+        self::assertSame($name, $this->text($entries['OEBPS/article-001.xhtml'], '//h:title'));
+        self::assertSame($name, $this->text($entries['OEBPS/article-001.xhtml'], '//h:h1'));
     }
 
     /**

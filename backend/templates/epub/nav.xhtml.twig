@@ -6,11 +6,11 @@
 
 {% block content %}
 <nav epub:type="toc" id="toc">
-    <h1>{{ 'contents'|trans({}, 'epub', locale) }}</h1>
+    <h1>{{ block('heading') }}</h1>
     <ol>
 {% for section in sections %}
         <li>
-            <a href="{{ (section.articles|first).file }}">{{ section.title }}</a>
+            <a href="{{ section.file }}">{{ section.title }}</a>
             <ol>
 {% for article in section.articles %}
                 <li><a href="{{ article.file }}">{{ article.title }}</a></li>
@@ -23,7 +23,7 @@
 {# Without a start page Apple Books skips the contents. #}
 <nav epub:type="landmarks" hidden="hidden">
     <ol>
-        <li><a epub:type="ibooks:reader-start-page" href="nav.xhtml">{{ 'contents'|trans({}, 'epub', locale) }}</a></li>
+        <li><a epub:type="ibooks:reader-start-page" href="nav.xhtml">{{ block('heading') }}</a></li>
     </ol>
 </nav>
 {% endblock %}

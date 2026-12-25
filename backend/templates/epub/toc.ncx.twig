@@ -9,9 +9,9 @@
     <docTitle><text>{{ title }}</text></docTitle>
     <navMap>
 {% for section in sections %}
-        <navPoint id="{{ section.id }}" playOrder="{{ (section.articles|first).playOrder }}">
+        <navPoint id="section-{{ loop.index }}" playOrder="{{ section.playOrder }}">
             <navLabel><text>{{ section.title }}</text></navLabel>
-            <content src="{{ (section.articles|first).file }}"/>
+            <content src="{{ section.file }}"/>
 {% for article in section.articles %}
             <navPoint id="{{ article.id }}" playOrder="{{ article.playOrder }}">
                 <navLabel><text>{{ article.title }}</text></navLabel>
