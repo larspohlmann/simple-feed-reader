@@ -1,5 +1,6 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, of } from 'rxjs';
+import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
 import { SavedSearchDraft } from '../saved-search-api-shapes';
 import { PendingDigestChoices } from './pending-digest-choices';
@@ -20,7 +21,7 @@ import { sameMembers } from './same-members';
 export class SavedSearchesStore {
   private readonly api = inject(ReaderApi);
 
-  private readonly loaded = signal<SavedSearchWire[]>([]);
+  private readonly loaded = accountSignal<SavedSearchWire[]>([]);
   private readonly readSinceLoad = new ReadSinceLoad();
   private readonly loads = new StaleGatedLoad();
   private readonly digestChoices = new PendingDigestChoices({
@@ -30,9 +31,10 @@ export class SavedSearchesStore {
     load: () => this.load(),
   });
 
-  private readonly storedIncludedNetworks = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
-    equal: sameMembers,
-  });
+  private readonly storedIncludedNetworks = accountSignal<ReadonlySet<SocialNetworkName>>(
+    new Set(),
+    { equal: sameMembers },
+  );
   /** The social networks whose feeds count in saved searches; every other network's are left out. */
   readonly includedNetworks = this.storedIncludedNetworks.asReadonly();
   readonly excludedNetworks = computed<ReadonlySet<SocialNetworkName>>(
@@ -40,7 +42,7 @@ export class SavedSearchesStore {
     { equal: sameMembers },
   );
 
-  private readonly loadedOnce = signal(false);
+  private readonly loadedOnce = accountSignal(false);
   /** False until the first load() response is adopted, so an empty list is told apart from an unanswered one. */
   readonly hasLoaded = this.loadedOnce.asReadonly();
 
@@ -63,6 +65,10 @@ export class SavedSearchesStore {
       includeInDigest: wire.includeInDigest,
     })),
   );
+
+  constructor() {
+    onIdentityChange(() => this.loads.forget());
+  }
 
   load(): void {
     const readsWhenSent = this.readSinceLoad.ids();

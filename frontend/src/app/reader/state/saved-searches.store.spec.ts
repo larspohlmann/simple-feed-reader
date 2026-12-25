@@ -271,6 +271,41 @@ describe('SavedSearchesStore', () => {
     expect(updateSavedSearch).not.toHaveBeenCalled();
   });
 
+  describe('when another account signs in', () => {
+    const held: SavedSearchesResponse = { savedSearches: rows, includedNetworks: ['mastodon'] };
+
+    function signInAsAnother(): void {
+      TestBed.inject(TokenStore).set('another.account.token');
+      TestBed.tick();
+    }
+
+    afterEach(() => localStorage.clear());
+
+    it('forgets the searches and networks of the last one, and loads at once', () => {
+      const savedSearches = jest.fn(() => of(held));
+      const store = setup({ savedSearches });
+      store.load();
+
+      signInAsAnother();
+
+      expect([store.savedSearches(), store.hasLoaded()]).toEqual([[], false]);
+      expect([...store.includedNetworks()]).toEqual([]);
+      store.reloadIfStale();
+      expect(savedSearches).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops a load that was out', () => {
+      const sentBefore = new Subject<SavedSearchesResponse>();
+      const store = setup({ savedSearches: () => sentBefore });
+      store.load();
+
+      signInAsAnother();
+      sentBefore.next(held);
+
+      expect([store.savedSearches(), store.hasLoaded()]).toEqual([[], false]);
+    });
+  });
+
   describe('a digest switch while loads are out (#3200)', () => {
     afterEach(() => localStorage.clear());
 
