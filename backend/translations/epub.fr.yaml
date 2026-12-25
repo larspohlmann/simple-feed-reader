@@ -8,6 +8,7 @@ media:
     audio: 'Audio'
 contents: 'Sommaire'
 original: 'Article original'
+quoted_post: 'Publication citée'
 note_unreadable: 'La page n''a pas pu être lue. Voici le texte du flux.'
 note_preview: 'Ceci est l''aperçu gratuit d''un article payant.'
 untitled_feed: 'Flux sans titre'

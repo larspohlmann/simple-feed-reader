@@ -133,7 +133,7 @@ final class EpubExportQueueTest extends DbTestCase
         self::assertSame(25, $this->exports->count());
         self::assertNull($this->exports->find($oldestId));
         self::assertDirectoryDoesNotExist($this->directory . '/' . $this->reader->requireId() . '/' . $oldestId);
-        self::assertNotNull($this->files->findBook($second));
+        self::assertFileExists($this->files->requireBook($second));
     }
 
     public function testAnUnfinishedExportIsNeverRemoved(): void

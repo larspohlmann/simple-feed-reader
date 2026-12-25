@@ -8,6 +8,7 @@ media:
     audio: 'Audio'
 contents: 'Contents'
 original: 'Original article'
+quoted_post: 'Quoted post'
 note_unreadable: 'The page could not be read. This is the text from the feed.'
 note_preview: 'This is the free preview of a paywalled article.'
 untitled_feed: 'Untitled feed'

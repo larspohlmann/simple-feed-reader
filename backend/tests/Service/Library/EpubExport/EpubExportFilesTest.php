@@ -7,6 +7,7 @@ namespace App\Tests\Service\Library\EpubExport;
 use App\Entity\EpubExport;
 use App\Entity\User;
 use App\Service\Library\EpubExport\EpubExportFiles;
+use App\Service\Library\EpubExport\Model\EpubChapterModel;
 use App\Tests\Support\AssignsEntityIds;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -34,14 +35,14 @@ final class EpubExportFilesTest extends TestCase
     public function testASavedBookIsFoundWithItsSize(): void
     {
         $export = $this->export(1, 2);
-        self::assertNull($this->files->findBook($export));
 
         $bytes = $this->files->saveBook($export, static function (string $path): void {
             file_put_contents($path, 'book');
         });
 
         self::assertSame(4, $bytes);
-        self::assertSame($this->directory . '/1/2/book.epub', $this->files->findBook($export));
+        $export->finish(1, $bytes);
+        self::assertSame($this->directory . '/1/2/book.epub', $this->files->requireBook($export));
         self::assertStringEqualsFile($this->directory . '/1/2/book.epub', 'book');
     }
 
@@ -59,7 +60,6 @@ final class EpubExportFilesTest extends TestCase
             self::assertSame('disk full', $exception->getMessage());
         }
 
-        self::assertNull($this->files->findBook($export));
         self::assertSame([], glob($this->directory . '/1/2/*'));
     }
 
@@ -85,6 +85,29 @@ final class EpubExportFilesTest extends TestCase
         self::assertStringEqualsFile($path, 'jpeg');
     }
 
+    public function testASavedChapterIsFoundUntilThePreparationGoes(): void
+    {
+        $export = $this->export(1, 2);
+        $chapter = new EpubChapterModel(
+            'Title',
+            'Feed',
+            null,
+            new \DateTimeImmutable('2026-12-24 10:00:00'),
+            null,
+            null,
+            '<p>Text</p>',
+        );
+        self::assertNull($this->files->findChapter($export, 5));
+
+        $this->files->saveChapter($export, 5, $chapter);
+
+        self::assertFileExists($this->directory . '/1/2/work/chapters/5.json');
+        self::assertEquals($chapter, $this->files->findChapter($export, 5));
+        self::assertNull($this->files->findChapter($export, 6));
+        $this->files->removePreparation($export);
+        self::assertNull($this->files->findChapter($export, 5));
+    }
+
     public function testRemovingThePreparationKeepsTheBook(): void
     {
         $export = $this->export(1, 2);
@@ -94,7 +117,7 @@ final class EpubExportFilesTest extends TestCase
         $this->files->removePreparation($export);
 
         self::assertDirectoryDoesNotExist($this->directory . '/1/2/work');
-        self::assertNotNull($this->files->findBook($export));
+        self::assertFileExists($this->directory . '/1/2/book.epub');
     }
 
     public function testRemovingAnExportLeavesTheUsersOthers(): void
@@ -107,7 +130,7 @@ final class EpubExportFilesTest extends TestCase
         $this->files->removeExport(1, 2);
 
         self::assertDirectoryDoesNotExist($this->directory . '/1/2');
-        self::assertNotNull($this->files->findBook($other));
+        self::assertFileExists($this->directory . '/1/3/book.epub');
     }
 
     public function testRemovingAUserLeavesTheOthers(): void
@@ -120,7 +143,7 @@ final class EpubExportFilesTest extends TestCase
         $this->files->removeAllForUser(1);
 
         self::assertDirectoryDoesNotExist($this->directory . '/1');
-        self::assertNotNull($this->files->findBook($other));
+        self::assertFileExists($this->directory . '/11/3/book.epub');
     }
 
     private function saveBook(EpubExport $export): void

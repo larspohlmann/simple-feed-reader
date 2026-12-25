@@ -7,6 +7,7 @@ namespace App\Service\Library\EpubExport;
 use App\Entity\EpubExport;
 use App\Enum\EpubExportStatus;
 use App\Repository\Exception\RecordNotFoundException;
+use App\Service\Library\EpubExport\Model\EpubChapterModel;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -22,19 +23,15 @@ final readonly class EpubExportFiles
     ) {
     }
 
-    public function findBook(EpubExport $export): ?string
-    {
-        $book = $this->buildBookPath($export);
-
-        return is_file($book) ? $book : null;
-    }
-
     /** @throws RecordNotFoundException unless the export is ready and its file is there */
     public function requireBook(EpubExport $export): string
     {
-        $book = $export->getStatus() === EpubExportStatus::Ready ? $this->findBook($export) : null;
+        $book = $this->buildBookPath($export);
+        if ($export->getStatus() !== EpubExportStatus::Ready || !is_file($book)) {
+            throw new RecordNotFoundException('No such book.');
+        }
 
-        return $book ?? throw new RecordNotFoundException('No such book.');
+        return $book;
     }
 
     /**
@@ -59,6 +56,18 @@ final readonly class EpubExportFiles
         }
 
         return $bytes;
+    }
+
+    public function findChapter(EpubExport $export, int $entryId): ?EpubChapterModel
+    {
+        $chapter = $this->buildChapterPath($export, $entryId);
+
+        return is_file($chapter) ? EpubChapterModel::parseStoreEntry($this->filesystem->readFile($chapter)) : null;
+    }
+
+    public function saveChapter(EpubExport $export, int $entryId, EpubChapterModel $chapter): void
+    {
+        $this->filesystem->dumpFile($this->buildChapterPath($export, $entryId), $chapter->toStoreEntry());
     }
 
     /** Whether the image was loaded or marked missing. */
@@ -118,6 +127,11 @@ final readonly class EpubExportFiles
     private function buildWorkDirectory(EpubExport $export): string
     {
         return $this->buildDirectory($export) . '/work';
+    }
+
+    private function buildChapterPath(EpubExport $export, int $entryId): string
+    {
+        return $this->buildWorkDirectory($export) . '/chapters/' . $entryId . '.json';
     }
 
     private function buildImagePath(EpubExport $export, string $imageUrl): string
