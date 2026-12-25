@@ -37,7 +37,7 @@ export interface TrendingStoryDto extends StoryCard {
   /** Gaining sources fast (#2906); the list orders it first. */
   rising: boolean;
   articles: StoryArticleDto[];
-  /** The window's posts that link no article, newest first. */
+  /** The window's posts without an article, newest first. */
   posts: EntryDto[];
 }
 

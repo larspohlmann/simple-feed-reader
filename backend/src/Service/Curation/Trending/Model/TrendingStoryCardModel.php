@@ -10,11 +10,12 @@ use App\Service\Curation\Trending\Support\MostShared;
 
 /**
  * One Trending card, one row per article (#2229): an outlet's row for an article the reader's feeds carry, else the
- * newest sharing post with a pictured card. A post whose card links an article is that article's share, not a row.
+ * newest sharing post with a pictured card. A post that joined with a card linking an article is that article's share,
+ * not a row.
  */
 final readonly class TrendingStoryCardModel
 {
-    /** @param list<EntryListRow> $posts the posts that link no article, newest first */
+    /** @param list<EntryListRow> $posts the posts without an article, newest first */
     public function __construct(
         public StoryArticlesModel $articles,
         public RankedStoryModel $story,

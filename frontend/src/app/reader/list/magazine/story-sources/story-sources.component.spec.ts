@@ -660,6 +660,40 @@ describe("a Trending story's posts without an article (#3237)", () => {
     expect(element.querySelector('.mini .title')!.textContent!.trim()).toBe('Hauck & Bauer');
   });
 
+  const titleOfOnly = (post: EntryDto): string => {
+    const element = mount(storyWithPosts([], [post]));
+    expand(element);
+    return element.querySelector('.mini .title')!.textContent!.trim();
+  };
+  const linkCards = [aLinkCard({ title: 'Storm hits the coast' })];
+
+  it("titles a post that is a bare URL by its card's title", () => {
+    const post = aPost(20, { excerpt: 'https://news.example/storm', linkCards });
+
+    expect(titleOfOnly(post)).toBe('Storm hits the coast');
+  });
+
+  it("leaves a carded post's link line out of its title", () => {
+    const post = aPost(20, { excerpt: 'Look at this\nhttps://news.example/storm', linkCards });
+
+    expect(titleOfOnly(post)).toBe('Look at this');
+  });
+
+  it('keeps the text of a post without a card as it is', () => {
+    const post = aPost(20, { excerpt: 'https://news.example/storm' });
+
+    expect(titleOfOnly(post)).toBe('https://news.example/storm');
+  });
+
+  it("clamps a post's title and not an article's", () => {
+    const element = mount(storyWithPosts([copies[0]], [aPost(20)]));
+    expand(element);
+
+    const [article, post] = Array.from(element.querySelectorAll('.mini .title'));
+    expect(article.classList.contains('clamped')).toBe(false);
+    expect(post.classList.contains('clamped')).toBe(true);
+  });
+
   it('shows three posts first and the rest on "+2 more"', () => {
     const element = mount(storyWithPosts([], fivePosts));
     expand(element);

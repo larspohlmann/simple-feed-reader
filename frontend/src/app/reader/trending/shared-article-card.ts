@@ -1,6 +1,7 @@
 import { LinkCardDto } from '../link-card/link-card';
 import { entryDek, entryDisplayTitle, entryHeadline, withoutLinkLines } from '../entry/entry-text';
 import { hostLabelOf } from '../../shared/url-host';
+import { EntryDto } from '../models';
 import { StoryArticleDto } from './trending.models';
 
 /** What a mini card shows of an article; `card` and its `site` are null for an outlet's own row. */
@@ -32,10 +33,15 @@ export function articleFaceOf(article: StoryArticleDto): ArticleFace {
       card,
     };
   }
+  return entryFaceOf(article);
+}
+
+/** What a mini card shows of an entry from its own text and picture, no shared card leading it. */
+export function entryFaceOf(entry: EntryDto): ArticleFace {
   return {
-    title: entryHeadline(article) || entryDisplayTitle(article),
-    dek: withoutLinkLines(entryDek(article)),
-    picture: article.imageUrl,
+    title: entryHeadline(entry) || entryDisplayTitle(entry),
+    dek: withoutLinkLines(entryDek(entry)),
+    picture: entry.imageUrl,
     site: null,
     card: null,
   };

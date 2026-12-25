@@ -105,7 +105,7 @@
       <span class="feed">{{ source.feed }}</span>
       <span class="when">· {{ source.when }}</span>
     </span>
-    <span class="title">{{ source.title }}</span>
+    <span class="title" [class.clamped]="source.clampedTitle">{{ source.title }}</span>
     @if (source.dek) {
       <span class="dek"><app-social-text [text]="source.dek" /></span>
     }

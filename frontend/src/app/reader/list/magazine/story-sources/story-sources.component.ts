@@ -14,6 +14,7 @@ import { EntryDto, EntryListRowDto } from '../../../models';
 import { EntryActionHandler } from '../../../entry/entry-actions/entry-action-handler';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { entryRelativeTime } from '../../../format';
+import { withoutLinkLines } from '../../../entry/entry-text';
 import { FaviconComponent } from '../../../../shared/favicon/favicon.component';
 import { IconComponent } from '../../../../shared/icon/icon.component';
 import { PillDirective } from '../../../../shared/pill/pill.directive';
@@ -25,7 +26,7 @@ import { entryNetwork, sourceNameOf } from '../../../entry/entry-source/source-n
 import { RenditionsDirective } from '../../renditions.directive';
 import { MINI_CARD_THUMB_SIZES } from '../../rendition-sizes';
 import { StorySharersComponent } from '../../../trending/story-sharers/story-sharers.component';
-import { ArticleFace, articleFaceOf } from '../../../trending/shared-article-card';
+import { ArticleFace, articleFaceOf, entryFaceOf } from '../../../trending/shared-article-card';
 import { OpenInReaderComponent } from '../../../link-card/open-in-reader.component';
 import { STORY_ICON } from '../../../trending/story';
 import { StoryArticleDto, TrendingStoryDto } from '../../../trending/trending.models';
@@ -45,9 +46,16 @@ interface MiniCard extends ArticleFace {
   feed: string;
   avatarUrl: string | null;
   when: string;
+  clampedTitle: boolean;
 }
 
 let nextId = 0;
+
+/** A post's link card names its link, so a title need not repeat the URL. */
+function postTitle(post: EntryDto, text: string): string {
+  const card = post.linkCards[0];
+  return card ? withoutLinkLines(text).trim() || card.title : text;
+}
 
 const sameEntries = (left: readonly EntryDto[], right: readonly EntryDto[]): boolean =>
   sameMembers(new Set(left), new Set(right));
@@ -124,6 +132,7 @@ export class StorySourcesComponent {
     const face = articleFaceOf(copy);
     return this.miniCard(copy, face, {
       shares: copy.shares,
+      clampedTitle: false,
       network: null,
       feed: face.site ?? sourceNameOf(copy, this.rows),
       avatarUrl: feedAvatarUrl(this.rows.find(copy.subscriptionId)),
@@ -131,18 +140,24 @@ export class StorySourcesComponent {
   }
 
   private postCard(post: EntryDto): MiniCard {
-    return this.miniCard(post, articleFaceOf({ ...post, shares: [] }), {
-      shares: [],
-      network: entryNetwork(post, this.rows),
-      feed: sourceNameOf(post, this.rows),
-      avatarUrl: post.poster?.imageUrl ?? feedAvatarUrl(this.rows.find(post.subscriptionId)),
-    });
+    const face = entryFaceOf(post);
+    return this.miniCard(
+      post,
+      { ...face, title: postTitle(post, face.title) },
+      {
+        shares: [],
+        clampedTitle: true,
+        network: entryNetwork(post, this.rows),
+        feed: sourceNameOf(post, this.rows),
+        avatarUrl: post.poster?.imageUrl ?? feedAvatarUrl(this.rows.find(post.subscriptionId)),
+      },
+    );
   }
 
   private miniCard(
     entry: EntryDto,
     face: ArticleFace,
-    byline: Pick<MiniCard, 'shares' | 'network' | 'feed' | 'avatarUrl'>,
+    byline: Pick<MiniCard, 'shares' | 'clampedTitle' | 'network' | 'feed' | 'avatarUrl'>,
   ): MiniCard {
     return {
       ...face,

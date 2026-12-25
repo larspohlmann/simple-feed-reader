@@ -2259,11 +2259,11 @@ right-aligned line, set a hit box lower.
 
 A magazine card's footer slot. A Trending story's line (#2291) holds the story actions, then
 `<app-story-source-count>` ("7 sources · 3 shares", wrapping where the line is too long, icon and number where the room beside the buttons is narrower than 11.5rem),
-then at the end the accent toggle for its other outlets (#2036) and its posts that link no article (#3237), "x more in the past 24h" or "in the past 7 days" by the Trending window, that opens in place into a stack of full-width mini cards (#2055) — a smaller
+then at the end the accent toggle for its other outlets (#2036) and its posts without an article (#3237), "x more in the past 24h" or "in the past 7 days" by the Trending window, that opens in place into a stack of full-width mini cards (#2055) — a smaller
 compact card on `--surface-sunken`: the copy's picture at `--mini-card-thumb-w`, 104 / 68, from
 the smallest rendition covering 104px (else, or when the picture fails to load, its favicon
 centred on `--surface-1` in the same box, #2058), a byline of favicon, feed and relative
-time, the full title, and one line of dek; a dek that is only a URL is left out. An outlet's mini card opens its
+time, the title (a post's clamped to 4 lines), and one line of dek; a dek that is only a URL is left out. An outlet's mini card opens its
 copy; it carries no actions. An article no followed outlet carries is led by its card: the mini card links the real
 article in a new tab, carries the link card's "Open in reader" overlay (`<app-open-in-reader>`, top end, the byline
 making room), and its byline names the card's site (its host, without `www.`, when the card names none) without a
