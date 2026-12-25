@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Scenario;
 
+use App\Entity\Entry;
+use App\Entity\EpubExport;
+use App\Entity\EpubExportArticle;
 use App\Entity\Feed;
 use App\Entity\RecommendationSettings;
 use App\Enum\ShareEnrichmentKind;
@@ -14,6 +17,8 @@ use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryQuery;
 use App\Repository\EntryRepository;
+use App\Repository\EpubExportArticleRepository;
+use App\Repository\EpubExportRepository;
 use App\Repository\RecommendationCandidateRepository;
 use App\Repository\RuleDigestRepository;
 use App\Repository\ShareEnrichmentRepository;
@@ -32,6 +37,7 @@ use App\Service\Library\Label\DigestSource\LabelDigestSource;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
+use App\Service\Operations\Queue\Model\QueueName;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use Doctrine\DBAL\ArrayParameterType;
@@ -45,6 +51,8 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
     private const string STORY_MEMBER_BY_ENTRY = 'IDX_8C835665BA364942';
     private const int SWEEP_WINDOW_SECONDS = 60;
     private const int INGEST_BATCH_SIZE = 50;
+    private const int EPUB_EXPORTS = 25;
+    private const int EPUB_ARTICLES = 50;
 
     public function testTrendingDayBuild(): void
     {
@@ -219,6 +227,66 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
             ScenarioKind::Background,
             static fn () => $enrichments->hasPendingForFeed($feed, ShareEnrichmentKind::LinkCards),
         );
+    }
+
+    public function testNextEpubExport(): void
+    {
+        $this->seedEpubExports();
+        $exports = $this->service(EpubExportRepository::class);
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => self::assertNotNull($exports->findNextUnfinished()),
+        );
+    }
+
+    public function testNextEpubExportArticle(): void
+    {
+        $export = $this->seedEpubExports();
+        $articles = $this->service(EpubExportArticleRepository::class);
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => self::assertNotNull($articles->findNextUnprepared($export)),
+            new PlanPin(
+                'EpubExportArticleRepository::findNextUnprepared',
+                'epub_export_article',
+                'uniq_epub_export_article',
+            ),
+        );
+    }
+
+    public function testEpubExportBacklog(): void
+    {
+        $this->seedEpubExports();
+        $exports = $this->service(EpubExportRepository::class);
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => self::assertSame(
+                self::EPUB_EXPORTS,
+                $exports->findBacklog(QueueName::EpubExports)->waiting,
+            ),
+        );
+    }
+
+    /** One account at its limit, each export with a full book's articles; the last one is returned. */
+    private function seedEpubExports(): EpubExport
+    {
+        $user = $this->mainUser();
+        $entryIds = $this->seededIds()->findUnreadEntryIds($user->requireId(), self::EPUB_ARTICLES);
+        for ($number = 0; $number < self::EPUB_EXPORTS; ++$number) {
+            $export = new EpubExport($user, 'Saved', 'saved.epub', \count($entryIds), $this->now());
+            $this->entityManager->persist($export);
+            foreach ($entryIds as $position => $entryId) {
+                $entry = $this->entityManager->getReference(Entry::class, $entryId);
+                self::assertNotNull($entry);
+                $this->entityManager->persist(new EpubExportArticle($export, $entry, $position));
+            }
+        }
+        $this->entityManager->flush();
+
+        return $export;
     }
 
     private function assertTrendingBuild(TrendingWindow $window): void

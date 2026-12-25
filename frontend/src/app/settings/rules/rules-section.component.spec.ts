@@ -25,7 +25,7 @@ import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { RuleDialogComponent } from './rule-dialog/rule-dialog.component';
 import { RuleChange, RuleDto } from './rules-api';
 import { RulesSectionComponent } from './rules-section.component';
-import { MATCHING_POLL_MS } from './rules.store';
+import { WATCH_POLL_MS } from '../watched-list';
 
 const URL = '/api/me/rules';
 
@@ -594,7 +594,7 @@ describe('RulesSectionComponent', () => {
       pick('rules-filter-label');
       pick('rules-sort-matches');
       expect(terms()).toEqual(['b', 'a']);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       http.expectOne(URL).flush({
         rules: [
           aLabelRule({ id: 1, term: 'a', matchCount: 8 }),
@@ -609,11 +609,11 @@ describe('RulesSectionComponent', () => {
 
     it('goes on after a failed poll', () => {
       mount([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
       fixture.detectChanges();
       expect(root().querySelector('app-error-banner')).not.toBeNull();
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       http.expectOne(URL).flush({ rules: [aRule()] });
       fixture.detectChanges();
 
@@ -623,7 +623,7 @@ describe('RulesSectionComponent', () => {
     it('stops once the page is left', () => {
       mount([aRule({ matching: true })]);
       fixture.destroy();
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
+      jest.advanceTimersByTime(WATCH_POLL_MS * 3);
 
       http.expectNone(URL);
       expect(jest.getTimerCount()).toBe(0);
@@ -732,7 +732,7 @@ describe('RulesSectionComponent', () => {
       subscriptions.resolved.set(true);
       subscriptions.subscriptions.set([...FEEDS]);
       fixture.detectChanges();
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       http.expectOne(URL).flush({ rules: [aRule(onlyFeeds(2, 99))] });
       fixture.detectChanges();
 

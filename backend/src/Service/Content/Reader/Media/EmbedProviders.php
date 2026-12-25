@@ -6,6 +6,7 @@ namespace App\Service\Content\Reader\Media;
 
 use App\Service\Content\Reader\Media\EmbedProvider\EmbedProviderInterface;
 use App\Service\Content\Reader\Media\Model\EmbedFrameModel;
+use App\Service\Content\Reader\Media\Model\EmbedKind;
 use App\Service\Content\Reader\Media\Model\EmbedTargetModel;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
@@ -29,6 +30,15 @@ final readonly class EmbedProviders
         }
 
         return null;
+    }
+
+    /** Null for an address that is not one resolve() gives out. */
+    public function findKind(string $playerUrl): ?EmbedKind
+    {
+        return array_find(
+            $this->frames(),
+            static fn (EmbedFrameModel $frame): bool => preg_match('~' . $frame->pattern . '~', $playerUrl) === 1,
+        )?->kind;
     }
 
     /** @return list<EmbedFrameModel> sorted for a stable dump */

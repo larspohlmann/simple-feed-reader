@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Service\Content\Reader\Media;
 
 use App\Service\Content\Reader\Media\EmbedProviders;
+use App\Service\Content\Reader\Media\Model\EmbedKind;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class EmbedProvidersWiringTest extends KernelTestCase
@@ -70,6 +72,21 @@ final class EmbedProvidersWiringTest extends KernelTestCase
 
         self::assertNotNull($target);
         self::assertSame('https://open.spotify.com/embed/playlist/27uRYdAHvcKADidfnR8BN4', $target->url);
+    }
+
+    #[DataProvider('playerKinds')]
+    public function testAPlayersKindIsFoundByItsAddress(string $url, ?EmbedKind $kind): void
+    {
+        self::assertSame($kind, $this->providers()->findKind($url));
+    }
+
+    /** @return iterable<string, array{string, ?EmbedKind}> */
+    public static function playerKinds(): iterable
+    {
+        yield 'a video' => ['https://www.youtube-nocookie.com/embed/M1j_uRqKMKI', EmbedKind::Video];
+        yield 'a short' => ['https://www.youtube-nocookie.com/embed/M1j_uRqKMKI#shorts', EmbedKind::Video];
+        yield 'audio' => ['https://open.spotify.com/embed/episode/27uRYdAHvcKADidfnR8BN4', EmbedKind::Audio];
+        yield 'a page and no player' => ['https://www.youtube.com/watch?v=M1j_uRqKMKI', null];
     }
 
     /** Readability keeps an in-body frame only when the generated regex claims its source host. */

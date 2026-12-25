@@ -72,6 +72,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'epub-exports',
+        title: sectionLabelKey('epub-exports'),
+        loadComponent: () =>
+          import('./epub-exports/epub-exports-section.component').then(
+            (module) => module.EpubExportsSectionComponent,
+          ),
+      },
+      {
         path: 'send-to-reader',
         title: sectionLabelKey('send-to-reader'),
         loadComponent: () =>

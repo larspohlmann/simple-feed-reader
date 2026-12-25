@@ -1,0 +1,21 @@
+{% extends 'epub/page.xhtml.twig' %}
+
+{% block heading %}{{ 'contents'|trans({}, 'epub', locale) }}{% endblock %}
+
+{% block content %}
+<nav epub:type="toc" id="toc">
+    <h1>{{ 'contents'|trans({}, 'epub', locale) }}</h1>
+    <ol>
+{% for section in sections %}
+        <li>
+            <a href="{{ section.file }}">{{ section.title }}</a>
+            <ol>
+{% for article in section.articles %}
+                <li><a href="{{ article.file }}">{{ article.title }}</a></li>
+{% endfor %}
+            </ol>
+        </li>
+{% endfor %}
+    </ol>
+</nav>
+{% endblock %}

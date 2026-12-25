@@ -167,6 +167,16 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertSame(PlannedTaskStatus::PilingUp, $this->statusOf(PlannedTask::Transcripts));
     }
 
+    public function testAnOldWaitingEpubExportIsNotPilingUp(): void
+    {
+        $this->runs[PlannedTask::EpubExports->value] = $this->keptUp(PlannedTask::EpubExports, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(QueueName::EpubExports, QueueBacklogModel::counted(1, $this->at('-1 day'))),
+        ];
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::EpubExports));
+    }
+
     public function testAnOldFailedMessageIsNotPilingUp(): void
     {
         $this->runs[PlannedTask::FailedMessagePurge->value] = $this->keptUp(

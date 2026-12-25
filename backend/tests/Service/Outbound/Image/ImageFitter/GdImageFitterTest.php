@@ -178,6 +178,33 @@ final class GdImageFitterTest extends TestCase
         self::assertSame([80, 40], $this->dimensionsOf($preview));
     }
 
+    public function testAPreviewOfARotatedPhotoIsUpright(): void
+    {
+        $preview = (new GdImageFitter())->buildPreview($this->quadrantJpeg(6), 200);
+
+        self::assertSame([16, 32], $this->dimensionsOf($preview));
+        self::assertSame(['blue', 'red', 'yellow', 'green'], $this->cornersOf($preview));
+    }
+
+    public function testThePreviewWidthLimitsTheUprightImage(): void
+    {
+        $preview = (new GdImageFitter())->buildPreview($this->quadrantJpeg(6, 80, 400), 200);
+
+        self::assertSame([200, 40], $this->dimensionsOf($preview));
+        self::assertSame(['blue', 'red', 'yellow', 'green'], $this->cornersOf($preview));
+    }
+
+    public function testAPreviewOfAPngKeepsItsOrientation(): void
+    {
+        ob_start();
+        imagepng($this->quadrantImage(32, 16));
+
+        $preview = (new GdImageFitter())->buildPreview((string) ob_get_clean(), 200);
+
+        self::assertSame([32, 16], $this->dimensionsOf($preview));
+        self::assertSame(['red', 'green', 'blue', 'yellow'], $this->cornersOf($preview));
+    }
+
     public function testReadDimensionsDoesNotDecode(): void
     {
         $header = "\x89PNG\r\n\x1a\n" . pack('N', 13) . 'IHDR' . pack('NN', 100000, 100000) . "\x08\x06\x00\x00\x00";
@@ -211,15 +238,31 @@ final class GdImageFitterTest extends TestCase
         return $size['mime'];
     }
 
-    private function quadrantJpeg(int $orientation): string
+    /**
+     * @param positive-int $width
+     * @param positive-int $height
+     */
+    private function quadrantImage(int $width, int $height): \GdImage
     {
-        $image = imagecreatetruecolor(32, 16);
-        imagefilledrectangle($image, 0, 0, 15, 7, 0xFF0000);
-        imagefilledrectangle($image, 16, 0, 31, 7, 0x00FF00);
-        imagefilledrectangle($image, 0, 8, 15, 15, 0x0000FF);
-        imagefilledrectangle($image, 16, 8, 31, 15, 0xFFFF00);
+        $image = imagecreatetruecolor($width, $height);
+        $middle = intdiv($width, 2);
+        $center = intdiv($height, 2);
+        imagefilledrectangle($image, 0, 0, $middle - 1, $center - 1, 0xFF0000);
+        imagefilledrectangle($image, $middle, 0, $width - 1, $center - 1, 0x00FF00);
+        imagefilledrectangle($image, 0, $center, $middle - 1, $height - 1, 0x0000FF);
+        imagefilledrectangle($image, $middle, $center, $width - 1, $height - 1, 0xFFFF00);
+
+        return $image;
+    }
+
+    /**
+     * @param positive-int $width
+     * @param positive-int $height
+     */
+    private function quadrantJpeg(int $orientation, int $width = 32, int $height = 16): string
+    {
         ob_start();
-        imagejpeg($image, null, 95);
+        imagejpeg($this->quadrantImage($width, $height), null, 95);
         $jpeg = (string) ob_get_clean();
 
         $tiff = "MM\x00\x2A\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01"

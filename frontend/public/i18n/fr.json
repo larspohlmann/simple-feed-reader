@@ -139,6 +139,20 @@
       "selectFeed": "Sélectionner {{name}}",
       "unreadable": "Ce fichier n'a pas pu être lu."
     },
+    "epubExports": {
+      "title": "Exports EPUB",
+      "caption": "Des livres créés à partir de vos libellés, de vos favoris et des articles mis de côté. Les 25 plus récents sont conservés.",
+      "articlesOne": "{{count}} article",
+      "articlesOther": "{{count}} articles",
+      "queued": "En attente",
+      "preparing": "Préparation : {{done}} sur {{count}}",
+      "failed": "Échec",
+      "download": "Télécharger",
+      "downloadNamed": "Télécharger {{name}}",
+      "retryNamed": "Réessayer {{name}}",
+      "deleteNamed": "Supprimer {{name}}",
+      "empty": "Aucun export pour l'instant. Choisissez « Exporter » dans le menu ⋯ d’un libellé, des Favoris ou de Mis de côté."
+    },
     "backup": {
       "title": "Sauvegarde du compte",
       "lead": "Téléchargez tout ce que possède ce compte dans un seul fichier, ou remplacez ce compte par une sauvegarde provenant d'une autre instance.",
@@ -1110,6 +1124,7 @@
         "link_cards": "Cartes de lien",
         "link_resolutions": "Résolution des liens courts",
         "transcripts": "Transcriptions",
+        "epub_exports": "Exports EPUB",
         "profile_images": "Images de profil",
         "hidden_profiles": "Profils masqués",
         "saved_search_memberships": "Résultats des recherches enregistrées",
@@ -1122,6 +1137,7 @@
         "story_ai": "Titres des sujets",
         "planner_statistics": "Statistiques du planificateur",
         "list_pages": "Pages de liste",
+        "social_cache_prune": "Nettoyage des caches sociaux",
         "failed_message_purge": "Nettoyage des messages en échec",
         "entry_cleanup": "Nettoyage des anciens articles",
         "maintenance_tick": "Tick de maintenance"
@@ -1135,6 +1151,7 @@
         "share_enrichment_link_cards": "Cartes de lien",
         "share_enrichment_self_thread": "Fils d'auto-réponses",
         "transcripts": "Transcriptions",
+        "epub_exports": "Exports EPUB",
         "due_feeds": "Flux à actualiser",
         "trending_builds": "Calculs des tendances",
         "story_titles": "Titres des sujets"
@@ -1626,6 +1643,8 @@
     }
   },
   "problem": {
+    "epub_export_empty": "Aucun article de cette liste ne correspond à ces limites.",
+    "epub_exports_waiting": "25 exports sont encore en attente. Attendez que l’un d’eux se termine, ou supprimez-en un.",
     "social_media_too_large": "Ce fichier est trop volumineux.",
     "social_media_unsupported": "Ce format de fichier n'est pas pris en charge.",
     "social_media_not_an_image": "Cette adresse n'est pas une image.",
@@ -2529,7 +2548,17 @@
       "bookmarksDescription": "Pour les navigateurs et les outils de marque-pages comme Raindrop, Linkding, Wallabag ou Pinboard.",
       "googleReaderName": "JSON Google Reader",
       "googleReaderDescription": "Pour les lecteurs de flux comme FreshRSS. Conserve le texte des articles et vos libellés. FreshRSS s’abonne au flux de chaque article lors de l’import.",
-      "submit": "Exporter"
+      "submit": "Exporter",
+      "epubName": "EPUB",
+      "epubDescription": "À lire sur une liseuse. Texte intégral avec images.",
+      "ageLabel": "Ancienneté des articles",
+      "ageLastDay": "dernier jour",
+      "ageLastDays": "{{count}} derniers jours",
+      "ageAny": "sans limite",
+      "countLabel": "Au maximum",
+      "countOption": "{{count}} articles",
+      "queued": "Votre livre est en préparation. Vous le trouverez dans Exports EPUB.",
+      "openEpubExports": "Ouvrir les exports EPUB"
     },
     "summary": {
       "link": "Résumé",

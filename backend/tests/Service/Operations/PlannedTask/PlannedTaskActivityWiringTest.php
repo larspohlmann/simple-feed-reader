@@ -45,6 +45,7 @@ final class PlannedTaskActivityWiringTest extends DbTestCase
             PlannedTask::ProfileRunsStart,
             PlannedTask::RecommendationRunsAdvance,
             PlannedTask::LinkCards,
+            PlannedTask::EpubExports,
             PlannedTask::ProfileImages,
             PlannedTask::HiddenProfiles,
             PlannedTask::SavedSearchMemberships,

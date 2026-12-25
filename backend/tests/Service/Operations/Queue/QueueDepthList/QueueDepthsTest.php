@@ -27,6 +27,14 @@ final class QueueDepthsTest extends DbTestCase
         self::assertNull($byQueue['story_titles']->backlog->oldestQueuedAt);
     }
 
+    public function testAQueueWithoutASourceIsAProgrammingError(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('No source for the queue "failed_messages".');
+
+        (new QueueDepths([]))->all();
+    }
+
     private function depths(): QueueDepths
     {
         /** @var QueueDepths $depths */

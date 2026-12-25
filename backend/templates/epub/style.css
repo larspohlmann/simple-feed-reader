@@ -1,0 +1,9 @@
+h1 { font-size: 1.5em; line-height: 1.25; margin: 0 0 0.5em; }
+h2, h3, h4 { line-height: 1.3; }
+.meta, .original { color: #666; font-size: 0.85em; margin: 0 0 0.5em; }
+.line { display: block; }
+.note { border: thin solid #999; margin: 1em 0; padding: 0.6em 0.8em; }
+figure { margin: 1em 0; }
+figcaption, .caption { color: #666; font-size: 0.85em; }
+img { height: auto; max-width: 100%; }
+pre, .pre { font-family: monospace; overflow-wrap: break-word; white-space: pre-wrap; }

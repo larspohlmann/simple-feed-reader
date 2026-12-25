@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
+use App\Service\Operations\Queue\Model\QueueName;
+use App\Service\Operations\Queue\QueueBacklogSource\QueueBacklogSourceInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 
 /** The failure transport's table, which `auto_setup` creates only on the first failed delivery. */
-final readonly class FailedMessageRepository
+final readonly class FailedMessageRepository implements QueueBacklogSourceInterface
 {
     private const string FAILURE_QUEUE = 'failed';
 
@@ -29,7 +31,12 @@ final readonly class FailedMessageRepository
         }
     }
 
-    public function backlog(): QueueBacklogModel
+    public function queues(): array
+    {
+        return [QueueName::FailedMessages];
+    }
+
+    public function findBacklog(QueueName $queue): QueueBacklogModel
     {
         try {
             /** @var array{waiting: int|string, oldest: ?string} $row */

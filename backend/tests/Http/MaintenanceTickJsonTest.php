@@ -17,6 +17,7 @@ use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamSweepReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamWordSweepReportModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
+use App\Service\Library\EpubExport\Model\EpubExportSweepReportModel;
 use App\Service\Library\Rule\Model\RuleBackfillReportModel;
 use App\Service\Library\Search\Membership\Model\SavedSearchMembershipSweepReportModel;
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
@@ -90,6 +91,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'yourStreamWords' => new YourStreamWordSweepReportModel(4, 2, 1, 1),
                 'plannerStatistics' => PlannerStatisticsRefresh::Failed,
                 'listPages' => new ListPagesSweepReportModel(60, 61, 62),
+                'epubExports' => new EpubExportSweepReportModel(28, 29),
             ]),
             new LokiSpoolReportModel(14, 15),
         );
@@ -147,6 +149,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'yourStreamWords' => ['due' => 4, 'checked' => 2, 'built' => 1, 'failed' => 1],
                 'plannerStatistics' => ['refreshed' => false, 'failed' => true],
                 'listPages' => ['rebuiltUsers' => 60, 'deferredUsers' => 61, 'prunedChanges' => 62],
+                'epubExports' => ['steps' => 28, 'finished' => 29],
                 'logShipping' => ['shipped' => 14, 'failed' => 15],
             ],
             $this->json()->report($report),

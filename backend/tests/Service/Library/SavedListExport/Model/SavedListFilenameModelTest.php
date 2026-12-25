@@ -9,20 +9,41 @@ use App\Enum\ListOrder;
 use App\Repository\LabelScope;
 use App\Service\Library\SavedListExport\Model\SavedListFilenameModel;
 use App\Service\Library\SavedListExport\Model\SavedListScopeModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class SavedListFilenameModelTest extends TestCase
 {
     private const string NOW = '2026-11-28T10:00:00Z';
 
-    public function testALabelNameIsSanitisedLikeABackupFilename(): void
+    public function testALabelNameIsSanitised(): void
     {
         $scope = $this->labelScope(EntryView::Kept, 3, 'Lesen & Später');
 
         self::assertSame(
-            'simplefeedreader-kept-lesen-sp-ter-20261128.html',
+            'simplefeedreader-kept-lesen-spater-20261128.html',
             (new SavedListFilenameModel($scope, new \DateTimeImmutable(self::NOW)))->withExtension('.html'),
         );
+    }
+
+    #[DataProvider('foreignLetters')]
+    public function testForeignLettersBecomePlainOnes(string $labelName, string $expected): void
+    {
+        $filename = new SavedListFilenameModel(
+            $this->labelScope(EntryView::Kept, 3, $labelName),
+            new \DateTimeImmutable(self::NOW),
+        );
+
+        self::assertSame('simplefeedreader-kept-' . $expected . '-20261128.epub', $filename->withExtension('.epub'));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function foreignLetters(): iterable
+    {
+        yield 'German' => ['Öl & Größe', 'ol-grosse'];
+        yield 'French' => ['Élève à Œuvrer', 'eleve-a-oeuvrer'];
+        yield 'accents as signs of their own' => ["O\u{308}l", 'ol'];
+        yield 'beside other signs' => ['日本 Öl', 'ol'];
     }
 
     public function testALabelThatSanitisesToNothingFallsBackToItsId(): void

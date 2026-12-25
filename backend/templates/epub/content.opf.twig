@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="{{ locale }}">
+    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <dc:identifier id="book-id">{{ identifier }}</dc:identifier>
+        <dc:title>{{ title }}</dc:title>
+        <dc:language>{{ locale }}</dc:language>
+        <dc:creator>Simple Feed Reader</dc:creator>
+        <meta property="dcterms:modified">{{ modified }}</meta>
+    </metadata>
+    <manifest>
+        <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+        <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+        <item id="style" href="style.css" media-type="text/css"/>
+{% for section in sections %}
+        <item id="{{ section.id }}" href="{{ section.file }}" media-type="application/xhtml+xml"/>
+{% for article in section.articles %}
+        <item id="{{ article.id }}" href="{{ article.file }}" media-type="application/xhtml+xml"/>
+{% endfor %}
+{% endfor %}
+{% for image in images %}
+        <item id="image-{{ loop.index }}" href="{{ image.pathInBook }}" media-type="image/jpeg"/>
+{% endfor %}
+    </manifest>
+    <spine toc="ncx">
+        <itemref idref="nav"/>
+{% for section in sections %}
+        <itemref idref="{{ section.id }}"/>
+{% for article in section.articles %}
+        <itemref idref="{{ article.id }}"/>
+{% endfor %}
+{% endfor %}
+    </spine>
+</package>

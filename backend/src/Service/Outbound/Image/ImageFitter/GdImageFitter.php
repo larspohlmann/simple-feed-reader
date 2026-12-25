@@ -25,10 +25,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     public function normalizeJpeg(string $bytes): string
     {
-        $orientation = $this->readOrientation($bytes);
-        $upright = $this->rotateUpright($this->decodeImage($bytes), $orientation);
-
-        return $this->encodeJpeg($upright, self::NORMALIZED_QUALITY);
+        return $this->encodeJpeg($this->decodeUpright($bytes), self::NORMALIZED_QUALITY);
     }
 
     public function fitWithin(string $bytes, ImageCapsModel $caps): string
@@ -61,12 +58,22 @@ final readonly class GdImageFitter implements ImageFitterInterface
     public function buildPreview(string $bytes, int $maxWidth): string
     {
         $image = $this->decodeImage($bytes);
-        if (imagesx($image) > $maxWidth) {
-            $height = max(1, intdiv(imagesy($image) * $maxWidth, imagesx($image)));
-            $image = $this->resizeImage($image, $maxWidth, $height);
+        $orientation = $this->readOrientation($bytes);
+        $uprightWidth = match ($orientation) {
+            5, 6, 7, 8 => imagesy($image),
+            default => imagesx($image),
+        };
+        if ($uprightWidth > $maxWidth) {
+            $image = $this->resizeImage(
+                $image,
+                max(1, intdiv(imagesx($image) * $maxWidth, $uprightWidth)),
+                max(1, intdiv(imagesy($image) * $maxWidth, $uprightWidth)),
+            );
         }
+        // Turned only once it is small: turning holds a second copy of the image.
+        $upright = $this->rotateUpright($image, $orientation);
 
-        return $this->encodeJpeg($this->flattenOnWhite($image), self::PREVIEW_QUALITY);
+        return $this->encodeJpeg($this->flattenOnWhite($upright), self::PREVIEW_QUALITY);
     }
 
     public function readDimensions(string $bytes): ImageDimensionsModel
@@ -94,6 +101,11 @@ final readonly class GdImageFitter implements ImageFitterInterface
         imagepalettetotruecolor($image);
 
         return $image;
+    }
+
+    private function decodeUpright(string $bytes): \GdImage
+    {
+        return $this->rotateUpright($this->decodeImage($bytes), $this->readOrientation($bytes));
     }
 
     private function readOrientation(string $bytes): int

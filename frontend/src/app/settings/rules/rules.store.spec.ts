@@ -24,7 +24,8 @@ import { TokenStore } from '../../core/auth/token.store';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { RuleChange, RuleDto } from './rules-api';
-import { MATCHING_POLL_MS, RulesStore } from './rules.store';
+import { WATCH_POLL_MS } from '../watched-list';
+import { RulesStore } from './rules.store';
 
 const URL = '/api/me/rules';
 const BAD_GATEWAY = { status: 502, statusText: 'Bad Gateway' };
@@ -123,7 +124,7 @@ describe('RulesStore', () => {
 
     openPageWith([aRule({ matching: true })]);
     expect(store.hasLoaded()).toBe(true);
-    jest.advanceTimersByTime(MATCHING_POLL_MS);
+    jest.advanceTimersByTime(WATCH_POLL_MS);
     failList();
 
     expect(store.hasLoaded()).toBe(true);
@@ -197,22 +198,22 @@ describe('RulesStore', () => {
   describe('the poll while a rule matches', () => {
     it('re-lists every 5 s while a rule matches and stops when none does', () => {
       openPageWith([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       answerList([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       answerList([aRule({ matchCount: 9 })]);
 
       expect(store.rules()).toEqual([aRule({ matchCount: 9 })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
+      jest.advanceTimersByTime(WATCH_POLL_MS * 3);
       http.expectNone(URL);
     });
 
     it('reloads the lists, counts and labels once matching has ended', () => {
       openPageWith([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       answerList([aRule({ matching: true })]);
       reloads().forEach((reload) => expect(reload).not.toHaveBeenCalled());
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       answerList([aRule()]);
 
       reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
@@ -220,11 +221,11 @@ describe('RulesStore', () => {
 
     it('goes on after a failed poll', () => {
       openPageWith([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       failList();
       expect(store.loadError()).not.toBeNull();
       expect(terms()).toEqual(['crypto']);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       expect(store.loadError()).not.toBeNull();
       answerList([aRule()]);
 
@@ -234,7 +235,7 @@ describe('RulesStore', () => {
     it('starts for a rule the dialog saved', () => {
       openPageWith([]);
       store.adoptChange({ type: 'saved', rule: aRule({ matching: true }) });
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
 
       answerList([aRule()]);
     });
@@ -244,7 +245,7 @@ describe('RulesStore', () => {
       ['removed', { type: 'removed', ruleId: 7 }, ['a']],
     ])('lets a %s rule win over a poll still in flight', (_change, result, listed) => {
       openPageWith([aRule({ term: 'a', matching: true }), aRule({ id: 7, term: 'b' })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       const poll = http.expectOne(URL);
       store.adoptChange(result);
 
@@ -260,14 +261,14 @@ describe('RulesStore', () => {
       page.destroy();
 
       expect(firstLoad.cancelled).toBe(true);
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
+      jest.advanceTimersByTime(WATCH_POLL_MS * 3);
       http.expectNone(URL);
     });
 
     it('stops once the page is left', () => {
       const page = openPageWith([aRule({ matching: true })]);
       page.destroy();
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
+      jest.advanceTimersByTime(WATCH_POLL_MS * 3);
 
       http.expectNone(URL);
       expect(jest.getTimerCount()).toBe(0);
@@ -289,14 +290,14 @@ describe('RulesStore', () => {
 
     it('starts anew, without the old error, for a page that comes back', () => {
       const page = openPageWith([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       failList();
       page.destroy();
 
       openPage();
       expect([terms(), store.hasLoaded(), store.loadError()]).toEqual([['crypto'], true, null]);
       answerList([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       answerList([aRule()]);
     });
   });
@@ -353,13 +354,13 @@ describe('RulesStore', () => {
 
     it('lists again after a poll failed, and takes the error away', () => {
       openPageWith([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
+      jest.advanceTimersByTime(WATCH_POLL_MS);
       failList();
       store.adoptChange({ type: 'removed', ruleId: 1 });
       answerList([]);
 
       expect(store.loadError()).toBeNull();
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
+      jest.advanceTimersByTime(WATCH_POLL_MS * 3);
       http.expectNone(URL);
     });
   });
@@ -439,7 +440,7 @@ describe('RulesStore', () => {
 
     it('leaves the wait for a matching rule running', () => {
       openPageWith([aRule({ id: 3, matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS - 1);
+      jest.advanceTimersByTime(WATCH_POLL_MS - 1);
       store.setIncludeInDigest(3, true);
       succeed(expectPatch());
       http.expectNone(URL);

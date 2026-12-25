@@ -139,6 +139,20 @@
       "selectFeed": "{{name}} auswählen",
       "unreadable": "Diese Datei konnte nicht gelesen werden."
     },
+    "epubExports": {
+      "title": "EPUB-Exporte",
+      "caption": "Bücher aus deinen Labels, Favoriten und gemerkten Artikeln. Die neuesten 25 bleiben erhalten.",
+      "articlesOne": "{{count}} Artikel",
+      "articlesOther": "{{count}} Artikel",
+      "queued": "In der Warteschlange",
+      "preparing": "{{done}} von {{count}} vorbereitet",
+      "failed": "Fehlgeschlagen",
+      "download": "Herunterladen",
+      "downloadNamed": "{{name}} herunterladen",
+      "retryNamed": "{{name}} erneut versuchen",
+      "deleteNamed": "{{name}} löschen",
+      "empty": "Noch keine Exporte. Wähle „Exportieren“ im ⋯-Menü eines Labels, von „Favoriten“ oder von „Gemerkt“."
+    },
     "backup": {
       "title": "Konto-Backup",
       "lead": "Lade alles herunter, was diesem Konto gehört, in einer Datei, oder ersetze dieses Konto durch ein Backup von einer anderen Instanz.",
@@ -1110,6 +1124,7 @@
         "link_cards": "Linkkarten",
         "link_resolutions": "Kurzlinks auflösen",
         "transcripts": "Transkripte",
+        "epub_exports": "EPUB-Exporte",
         "profile_images": "Profilbilder",
         "hidden_profiles": "Ausgeblendete Profile",
         "saved_search_memberships": "Treffer gespeicherter Suchen",
@@ -1122,6 +1137,7 @@
         "story_ai": "Story-Titel",
         "planner_statistics": "Planer-Statistik",
         "list_pages": "Listenseiten",
+        "social_cache_prune": "Social-Caches aufräumen",
         "failed_message_purge": "Fehlgeschlagene Nachrichten aufräumen",
         "entry_cleanup": "Alte Einträge aufräumen",
         "maintenance_tick": "Wartungs-Tick"
@@ -1135,6 +1151,7 @@
         "share_enrichment_link_cards": "Linkkarten",
         "share_enrichment_self_thread": "Eigene Antwort-Threads",
         "transcripts": "Transkripte",
+        "epub_exports": "EPUB-Exporte",
         "due_feeds": "Fällige Feeds",
         "trending_builds": "Trend-Berechnungen",
         "story_titles": "Story-Titel"
@@ -1626,6 +1643,8 @@
     }
   },
   "problem": {
+    "epub_export_empty": "Kein Artikel in dieser Liste passt zu dieser Auswahl.",
+    "epub_exports_waiting": "25 Exporte warten noch. Warte, bis einer fertig ist, oder lösche einen.",
     "social_media_too_large": "Die Datei ist zu groß.",
     "social_media_unsupported": "Dieses Dateiformat wird nicht unterstützt.",
     "social_media_not_an_image": "Diese Adresse ist kein Bild.",
@@ -2529,7 +2548,17 @@
       "bookmarksDescription": "Für Browser und Lesezeichen-Tools wie Raindrop, Linkding, Wallabag oder Pinboard.",
       "googleReaderName": "Google-Reader-JSON",
       "googleReaderDescription": "Für Feedreader wie FreshRSS. Behält den Artikeltext und deine Labels. FreshRSS abonniert beim Import den Feed jedes Artikels.",
-      "submit": "Exportieren"
+      "submit": "Exportieren",
+      "epubName": "EPUB",
+      "epubDescription": "Zum Lesen auf dem E-Reader. Volltext mit Bildern.",
+      "ageLabel": "Alter der Artikel",
+      "ageLastDay": "letzter Tag",
+      "ageLastDays": "letzte {{count}} Tage",
+      "ageAny": "beliebig",
+      "countLabel": "Höchstens",
+      "countOption": "{{count}} Artikel",
+      "queued": "Dein Buch wird vorbereitet. Du findest es unter EPUB-Exporte.",
+      "openEpubExports": "EPUB-Exporte öffnen"
     },
     "summary": {
       "link": "Zusammenfassung",

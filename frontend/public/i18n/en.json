@@ -139,6 +139,20 @@
       "selectFeed": "Select {{name}}",
       "unreadable": "This file could not be read."
     },
+    "epubExports": {
+      "title": "EPUB exports",
+      "caption": "Books made from your labels, favorites and kept articles. The newest 25 are kept.",
+      "articlesOne": "{{count}} article",
+      "articlesOther": "{{count}} articles",
+      "queued": "Queued",
+      "preparing": "Preparing {{done}} of {{count}}",
+      "failed": "Failed",
+      "download": "Download",
+      "downloadNamed": "Download {{name}}",
+      "retryNamed": "Retry {{name}}",
+      "deleteNamed": "Delete {{name}}",
+      "empty": "No exports yet. Choose Export in the ⋯ menu of a label, Favorites or Kept."
+    },
     "backup": {
       "title": "Account backup",
       "lead": "Download everything this account owns as one file, or replace this account with a backup from another instance.",
@@ -1110,6 +1124,7 @@
         "link_cards": "Link cards",
         "link_resolutions": "Short link resolution",
         "transcripts": "Transcripts",
+        "epub_exports": "EPUB exports",
         "profile_images": "Profile images",
         "hidden_profiles": "Hidden profiles",
         "saved_search_memberships": "Saved search matches",
@@ -1122,6 +1137,7 @@
         "story_ai": "Story titles",
         "planner_statistics": "Planner statistics",
         "list_pages": "List pages",
+        "social_cache_prune": "Social cache cleanup",
         "failed_message_purge": "Failed message cleanup",
         "entry_cleanup": "Old entry cleanup",
         "maintenance_tick": "Maintenance tick"
@@ -1135,6 +1151,7 @@
         "share_enrichment_link_cards": "Link cards",
         "share_enrichment_self_thread": "Self-reply threads",
         "transcripts": "Transcripts",
+        "epub_exports": "EPUB exports",
         "due_feeds": "Feeds due for refresh",
         "trending_builds": "Trending builds",
         "story_titles": "Story titles"
@@ -1626,6 +1643,8 @@
     }
   },
   "problem": {
+    "epub_export_empty": "No article in this list fits these limits.",
+    "epub_exports_waiting": "25 exports are still waiting. Wait for one to finish, or delete one.",
     "social_media_too_large": "That file is too large.",
     "social_media_unsupported": "That file type is not supported.",
     "social_media_not_an_image": "That address is not an image.",
@@ -2529,7 +2548,17 @@
       "bookmarksDescription": "For browsers and bookmark tools such as Raindrop, Linkding, Wallabag or Pinboard.",
       "googleReaderName": "Google Reader JSON",
       "googleReaderDescription": "For feed readers such as FreshRSS. Keeps the article text and your labels. FreshRSS subscribes to each article's feed on import.",
-      "submit": "Export"
+      "submit": "Export",
+      "epubName": "EPUB",
+      "epubDescription": "Read it on an e-reader. Full text with images.",
+      "ageLabel": "Age of the articles",
+      "ageLastDay": "last day",
+      "ageLastDays": "last {{count}} days",
+      "ageAny": "any age",
+      "countLabel": "At most",
+      "countOption": "{{count}} articles",
+      "queued": "Your book is being prepared. You will find it under EPUB exports.",
+      "openEpubExports": "Open EPUB exports"
     },
     "summary": {
       "link": "Summary",

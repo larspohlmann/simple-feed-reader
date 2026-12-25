@@ -9,7 +9,7 @@ use App\Service\Library\ListCache\ListCacheUpkeep;
 use App\Service\Operations\Maintenance\Model\ListPagesSweepReportModel;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
-/** Last, because the sweeps before it write the tables the list pages show. */
+/** After every sweep that writes the tables the list pages show; only the books, which write none, follow. */
 #[AsTaggedItem(index: 'listPages', priority: 1)]
 final readonly class ListPagesTickSweep implements MaintenanceSweepInterface
 {

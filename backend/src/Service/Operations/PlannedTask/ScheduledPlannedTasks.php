@@ -7,6 +7,7 @@ namespace App\Service\Operations\PlannedTask;
 use App\Enum\PlannedTask;
 use App\Service\Operations\Worker\AdvanceRecommendationRuns;
 use App\Service\Operations\Worker\BackfillRules;
+use App\Service\Operations\Worker\BuildEpubExports;
 use App\Service\Operations\Worker\CleanUpEntries;
 use App\Service\Operations\Worker\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\CompleteQueuedTranscripts;
@@ -44,6 +45,7 @@ final readonly class ScheduledPlannedTasks
             CompleteQueuedLinkCards::class => PlannedTask::LinkCards,
             ResolvePendingLinks::class => PlannedTask::LinkResolutions,
             CompleteQueuedTranscripts::class => PlannedTask::Transcripts,
+            BuildEpubExports::class => PlannedTask::EpubExports,
             RefreshProfileImages::class => PlannedTask::ProfileImages,
             SwitchHiddenProfileFeeds::class => PlannedTask::HiddenProfiles,
             SweepSavedSearchMemberships::class => PlannedTask::SavedSearchMemberships,

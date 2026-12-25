@@ -15,6 +15,7 @@ final readonly class PlannedTaskBacklogs
         return match ($task) {
             PlannedTask::Refresh => [QueueName::DueFeeds],
             PlannedTask::Transcripts => [QueueName::Transcripts],
+            PlannedTask::EpubExports => [QueueName::EpubExports],
             PlannedTask::ImageVerification => [QueueName::ImageVerification],
             PlannedTask::LinkCards => [
                 QueueName::ShareEnrichmentAppView,

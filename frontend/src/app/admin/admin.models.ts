@@ -121,6 +121,7 @@ export type QueueNameDto =
   | 'share_enrichment_link_cards'
   | 'share_enrichment_self_thread'
   | 'transcripts'
+  | 'epub_exports'
   | 'due_feeds'
   | 'trending_builds'
   | 'story_titles';
@@ -141,6 +142,7 @@ export type PlannedTaskNameDto =
   | 'link_cards'
   | 'link_resolutions'
   | 'transcripts'
+  | 'epub_exports'
   | 'profile_images'
   | 'hidden_profiles'
   | 'saved_search_memberships'

@@ -41,7 +41,8 @@ final readonly class SavedListFilenameModel
 
     private static function sanitised(string $value): string
     {
-        $withoutForeignCharacters = preg_replace('/[^a-z0-9_-]+/', '-', strtolower($value)) ?? '';
+        $latinAsAscii = (string) transliterator_transliterate('NFC; Latin-ASCII; Lower()', $value);
+        $withoutForeignCharacters = preg_replace('/[^a-z0-9_-]+/', '-', $latinAsAscii) ?? '';
         $withoutRepeatedHyphens = preg_replace('/-{2,}/', '-', $withoutForeignCharacters) ?? '';
         $withoutRepeatedUnderscores = preg_replace('/_{2,}/', '_', $withoutRepeatedHyphens) ?? '';
 

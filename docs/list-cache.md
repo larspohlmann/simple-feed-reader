@@ -117,8 +117,8 @@ prunes it.
   response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). A read-state change that only hides
   entries leaves no page stale and schedules nothing. A failed write that records for its caller marks the reader
   dirty and waits for the tick.
-- **Strato:** the `listPages` sweep runs the same tick last in the maintenance tick, because the sweeps before it
-  write what the pages show, against the tick's own deadline.
+- **Strato:** the `listPages` sweep runs the same tick in the maintenance tick, after every sweep that writes what
+  the pages show, against the tick's own deadline.
 - **After a refresh:** a manual refresh whose last slice completes rebuilds all of that reader's opened views
   (`rebuildUser`) after the response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). Elsewhere,
   and for slices that leave feeds due, it only marks the reader dirty. Until that rebuild lands, a slice that fetched

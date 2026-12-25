@@ -9,13 +9,17 @@ use App\Entity\EntryTranscript;
 use App\Enum\TranscriptStatus;
 use App\Service\Library\Search\TranscriptText\TranscriptTextInterface;
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
+use App\Service\Operations\Queue\Model\QueueName;
+use App\Service\Operations\Queue\QueueBacklogSource\QueueBacklogSourceInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<EntryTranscript> */
-final class EntryTranscriptRepository extends ServiceEntityRepository implements TranscriptTextInterface
+final class EntryTranscriptRepository extends ServiceEntityRepository implements
+    TranscriptTextInterface,
+    QueueBacklogSourceInterface
 {
     /** Outlasts a worker sweep (5 fetches × TranscriptBudgetModel::FETCH_SECONDS) with room to spare. */
     public const string CLAIM_LEASE = 'PT5M';
@@ -110,7 +114,12 @@ final class EntryTranscriptRepository extends ServiceEntityRepository implements
         return $texts;
     }
 
-    public function pendingBacklog(): QueueBacklogModel
+    public function queues(): array
+    {
+        return [QueueName::Transcripts];
+    }
+
+    public function findBacklog(QueueName $queue): QueueBacklogModel
     {
         /** @var array{waiting: int|string, oldest: ?string} $row */
         $row = $this->pendingQuery()

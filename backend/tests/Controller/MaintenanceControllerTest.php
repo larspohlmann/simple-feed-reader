@@ -313,6 +313,7 @@ final class MaintenanceControllerTest extends WebTestCase
                 'plannerStatistics',
                 'socialCaches',
                 'listPages',
+                'epubExports',
                 'logShipping',
             ],
             array_keys($payload),
@@ -323,6 +324,7 @@ final class MaintenanceControllerTest extends WebTestCase
         /** @var array<string, mixed> $recommendations */
         $recommendations = $payload['recommendations'];
         self::assertIsInt($recommendations['activeRuns']);
+        self::assertSame(['steps' => 0, 'finished' => 0], $payload['epubExports']);
         /** @var array<string, mixed> $logShipping */
         $logShipping = $payload['logShipping'];
         self::assertIsInt($logShipping['shipped']);

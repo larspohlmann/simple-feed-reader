@@ -9,6 +9,7 @@ use App\Entity\EntryLabel;
 use App\Entity\EntryLabelRemoval;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
+use App\Entity\EpubExport;
 use App\Entity\KnownSocialCollection;
 use App\Entity\Label;
 use App\Entity\MutedEntry;
@@ -98,6 +99,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(NetworkExclusion::class, $user);
         $this->deleteByUser(ArticleSummary::class, $user);
         $this->deleteByUser(OpenedPage::class, $user);
+        $this->deleteByUser(EpubExport::class, $user);
     }
 
     /** Leaves each account's sync stamp: only a kind not yet synced takes a baseline, which adds nothing back. */

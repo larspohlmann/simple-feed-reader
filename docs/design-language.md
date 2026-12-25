@@ -1045,7 +1045,8 @@ destructive action — it is the moment of destruction and should carry the weig
 of one. `danger-outline` only *initiates* one: the Delete sitting on every row of
 a list, which opens a confirmation rather than destroying anything itself.
 Flattening the two would make every Delete in a list shout as loudly as the
-confirmation.
+confirmation. One recorded exception: Delete on the EPUB exports page removes
+at once, without a question, as a book can be exported again (#3236).
 
 ### `<app-error-banner>`
 

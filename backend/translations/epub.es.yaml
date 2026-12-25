@@ -1,0 +1,14 @@
+list:
+    favorites: 'Favoritos'
+    kept: 'Conservados'
+    labeled: 'Rótulos'
+    unlabeled: 'Sin rótulo'
+media:
+    video: 'Vídeo'
+    audio: 'Audio'
+contents: 'Índice'
+original: 'Artículo original'
+quoted_post: 'Publicación citada'
+note_unreadable: 'No se ha podido leer la página. Este es el texto del feed.'
+note_preview: 'Esta es la vista previa gratuita de un artículo de pago.'
+untitled_feed: 'Feed sin título'

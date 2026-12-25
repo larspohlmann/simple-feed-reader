@@ -2,13 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
-import { EXPORT_FORMATS } from './export-formats';
+import { DownloadExportFormat, EXPORT_FORMATS } from './export-formats';
 import { ExportApi } from './export.api';
 
 describe('ExportApi', () => {
   let http: HttpTestingController;
   let api: ExportApi;
-  const [bookmarks, googleReader] = EXPORT_FORMATS;
+  const [bookmarks, googleReader] = EXPORT_FORMATS as readonly DownloadExportFormat[];
 
   beforeEach(() => {
     TestBed.configureTestingModule({

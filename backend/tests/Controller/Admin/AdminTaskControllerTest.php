@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Admin;
 
+use App\Entity\EpubExport;
 use App\Entity\RecommendationRun;
 use App\Entity\User;
 use App\Enum\PlannedTask;
@@ -89,6 +90,28 @@ final class AdminTaskControllerTest extends ApiTestCase
         $runs = array_column($advance['backlogs'], null, 'queue')['recommendation_runs'];
         self::assertSame(1, $runs['waiting']);
         self::assertSame('2026-10-28T07:00:00+00:00', $runs['oldestQueuedAt']);
+    }
+
+    public function testTheEpubExportsRowIsHiddenWhileNobodyHasAnExport(): void
+    {
+        $this->getAs($this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']));
+
+        self::assertNotContains('epub_exports', array_column($this->tasks(), 'task'));
+    }
+
+    public function testAWaitingEpubExportShowsItsRowWithItsAge(): void
+    {
+        $admin = $this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']);
+        $createdAt = new \DateTimeImmutable('2026-10-28 07:00:00');
+        $this->entityManager()->persist(new EpubExport($admin, 'Saved', 'saved.epub', 1, $createdAt));
+        $this->entityManager()->flush();
+
+        $this->getAs($admin);
+
+        $backlogs = array_column($this->tasks(), null, 'task')['epub_exports']['backlogs'];
+        self::assertSame(['epub_exports'], array_column($backlogs, 'queue'));
+        self::assertSame(1, $backlogs[0]['waiting']);
+        self::assertSame('2026-10-28T07:00:00+00:00', $backlogs[0]['oldestQueuedAt']);
     }
 
     private function getAs(User $user): void

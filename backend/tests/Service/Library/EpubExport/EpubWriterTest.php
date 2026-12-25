@@ -1,0 +1,461 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Library\EpubExport;
+
+use App\Service\Library\EpubExport\EpubWriter;
+use App\Service\Library\EpubExport\Model\EpubArticleModel;
+use App\Service\Library\EpubExport\Model\EpubBookModel;
+use App\Service\Library\EpubExport\Model\EpubImageModel;
+use App\Service\Library\EpubExport\Model\EpubNote;
+use App\Service\Library\EpubExport\Model\EpubSectionModel;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Contracts\Translation\TranslatorInterface;
+use Twig\Environment;
+
+final class EpubWriterTest extends KernelTestCase
+{
+    private const string IDENTIFIER = 'urn:uuid:0b7e6f0a-52c4-4d0c-9d55-3f1d6a3c2b10';
+    private const string PHOTO = 'images/0a4d55a8d778e5022fab701977c5d840bbc486d0.jpg';
+    private const array CONTENTS = [
+        ['section-01.xhtml', 'Alpha'],
+        ['article-001.xhtml', 'First'],
+        ['article-002.xhtml', 'Second'],
+        ['section-02.xhtml', 'Beta'],
+        ['article-003.xhtml', 'Third'],
+    ];
+
+    private string $directory;
+
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/epub-writer-' . bin2hex(random_bytes(8));
+        new Filesystem()->dumpFile($this->directory . '/photo.jpg', 'jpeg bytes');
+    }
+
+    protected function tearDown(): void
+    {
+        new Filesystem()->remove($this->directory);
+        parent::tearDown();
+    }
+
+    public function testTheMimetypeComesFirstStoredAndWithoutExtraField(): void
+    {
+        $this->write($this->buildBook());
+
+        $bytes = (string) file_get_contents($this->directory . '/book.epub');
+
+        self::assertSame('mimetypeapplication/epub+zip', substr($bytes, 30, 28));
+        self::assertSame("\x00\x00", substr($bytes, 8, 2));
+        self::assertSame("\x00\x00", substr($bytes, 28, 2));
+    }
+
+    public function testNoEntryHasACommentAndEveryNameIsReadable(): void
+    {
+        $names = array_keys($this->write($this->buildBook()));
+        $zip = new \ZipArchive();
+        $zip->open($this->directory . '/book.epub');
+
+        self::assertCount($zip->numFiles, $names);
+        foreach ($names as $name) {
+            self::assertMatchesRegularExpression('#^[A-Za-z0-9./-]+$#', $name);
+            self::assertSame('', $zip->getCommentName($name), $name);
+        }
+        $zip->close();
+    }
+
+    public function testEveryFileIsInTheManifestAndEveryManifestEntryExists(): void
+    {
+        $entries = $this->write($this->buildBook());
+
+        $manifest = [];
+        foreach ($this->query($entries['OEBPS/content.opf'], '//o:manifest/o:item') as $item) {
+            $manifest[] = 'OEBPS/' . $item->getAttribute('href');
+        }
+        $outside = ['mimetype', 'META-INF/container.xml', 'OEBPS/content.opf'];
+
+        self::assertEqualsCanonicalizing(array_values(array_diff(array_keys($entries), $outside)), $manifest);
+        self::assertSame([...$outside], array_values(array_intersect(array_keys($entries), $outside)));
+        self::assertSame('jpeg bytes', $entries['OEBPS/' . self::PHOTO]);
+    }
+
+    public function testImagesAreStoredAndTextIsDeflated(): void
+    {
+        $this->write($this->buildBook());
+        $zip = new \ZipArchive();
+        $zip->open($this->directory . '/book.epub');
+
+        $image = $zip->statName('OEBPS/' . self::PHOTO);
+        $article = $zip->statName('OEBPS/article-001.xhtml');
+        $zip->close();
+
+        self::assertIsArray($image);
+        self::assertIsArray($article);
+        self::assertSame(\ZipArchive::CM_STORE, $image['comp_method']);
+        self::assertSame(\ZipArchive::CM_DEFLATE, $article['comp_method']);
+    }
+
+    public function testAllXmlIsWellFormed(): void
+    {
+        $entries = $this->write($this->buildBook(
+            title: 'Tom & "Jerry" <b>',
+            sections: [new EpubSectionModel("a\x0Bb", [
+                $this->buildArticle('Tom & "Jerry" <b>', author: "a\x0Bb", url: "https://e.example/?a=1&b=\"\x01"),
+                $this->buildArticle("a\x0Bb"),
+            ])],
+        ));
+
+        foreach ($entries as $name => $content) {
+            if (preg_match('/\.(xml|opf|ncx|xhtml)$/', $name) === 1) {
+                self::assertTrue(new \DOMDocument()->loadXML($content), $name);
+            }
+        }
+        self::assertSame('Tom & "Jerry" <b>', $this->text($entries['OEBPS/content.opf'], '//dc:title'));
+        self::assertSame('Tom & "Jerry" <b>', $this->text($entries['OEBPS/article-001.xhtml'], '//h:h1'));
+        self::assertSame('ab', $this->text($entries['OEBPS/article-002.xhtml'], '//h:h1'));
+        self::assertSame('ab', $this->text($entries['OEBPS/section-01.xhtml'], '//h:h1'));
+        $meta = $this->text($entries['OEBPS/article-001.xhtml'], '//h:p[@class="meta"]');
+        self::assertStringContainsString('ab', $meta);
+        $link = $this->query($entries['OEBPS/article-001.xhtml'], '//h:p[@class="original"]/h:a')[0];
+        self::assertSame('https://e.example/?a=1&b=%22', $link->getAttribute('href'));
+    }
+
+    public function testTheContentsListsFeedsAndTheirArticles(): void
+    {
+        $entries = $this->write($this->buildBook());
+
+        $navigation = [];
+        foreach ($this->query($entries['OEBPS/nav.xhtml'], '//h:nav//h:a') as $link) {
+            $navigation[] = [$link->getAttribute('href'), $link->textContent];
+        }
+        $contents = $entries['OEBPS/toc.ncx'];
+        $legacy = [];
+        $playOrders = [];
+        foreach ($this->query($contents, '//n:navPoint') as $point) {
+            $path = '//n:navPoint[@id="' . $point->getAttribute('id') . '"]';
+            $playOrders[] = $point->getAttribute('playOrder');
+            $legacy[] = [
+                $this->query($contents, $path . '/n:content')[0]->getAttribute('src'),
+                $this->text($contents, $path . '/n:navLabel/n:text'),
+            ];
+        }
+
+        self::assertSame(self::CONTENTS, $navigation);
+        self::assertSame(self::CONTENTS, $legacy);
+        self::assertSame(['1', '2', '3', '4', '5'], $playOrders);
+        self::assertCount(2, $this->query($entries['OEBPS/nav.xhtml'], '//h:nav/h:ol/h:li/h:ol'));
+        self::assertCount(2, $this->query($entries['OEBPS/toc.ncx'], '//n:navMap/n:navPoint'));
+        self::assertSame(
+            self::IDENTIFIER,
+            $this->query($entries['OEBPS/toc.ncx'], '//n:meta[@name="dtb:uid"]')[0]->getAttribute('content'),
+        );
+    }
+
+    public function testTheSpineStartsWithTheContentsAndKeepsTheOrder(): void
+    {
+        $entries = $this->write($this->buildBook());
+        $package = $entries['OEBPS/content.opf'];
+
+        $spine = [];
+        foreach ($this->query($package, '//o:spine/o:itemref') as $reference) {
+            $item = $this->query($package, '//o:item[@id="' . $reference->getAttribute('idref') . '"]')[0];
+            $spine[] = $item->getAttribute('href');
+        }
+
+        self::assertSame(['nav.xhtml', ...array_column(self::CONTENTS, 0)], $spine);
+        self::assertSame('ncx', $this->query($package, '//o:spine')[0]->getAttribute('toc'));
+        self::assertSame(self::IDENTIFIER, $this->text($package, '//dc:identifier'));
+        self::assertSame('Simple Feed Reader', $this->text($package, '//dc:creator'));
+        self::assertSame('2026-12-25T09:30:05Z', $this->text($package, '//o:meta[@property="dcterms:modified"]'));
+    }
+
+    public function testTheLanguageAndTheHeadingsFollowTheAccount(): void
+    {
+        $entries = $this->write($this->buildBook(locale: 'de'));
+
+        self::assertSame('de', $this->text($entries['OEBPS/content.opf'], '//dc:language'));
+        foreach (['nav.xhtml', 'section-01.xhtml', 'article-001.xhtml'] as $page) {
+            self::assertStringContainsString('xml:lang="de" lang="de"', $entries['OEBPS/' . $page], $page);
+        }
+        self::assertSame('Inhalt', $this->text($entries['OEBPS/nav.xhtml'], '//h:h1'));
+        $article = $entries['OEBPS/article-001.xhtml'];
+        self::assertSame('Originalartikel', $this->text($article, '//h:p[@class="original"]/h:a'));
+        self::assertStringContainsString('24. Dezember 2026', $this->text($article, '//h:p[@class="meta"]'));
+    }
+
+    public function testAnArticleShowsFeedAuthorDateAndOriginal(): void
+    {
+        $entries = $this->write($this->buildBook());
+
+        $full = $entries['OEBPS/article-001.xhtml'];
+        self::assertSame('First', $this->text($full, '//h:h1'));
+        self::assertSame('Alpha · Ada · December 24, 2026', $this->text($full, '//h:p[@class="meta"]'));
+        self::assertSame('Original article', $this->text($full, '//h:p[@class="original"]/h:a'));
+        $link = $this->query($full, '//h:p[@class="original"]/h:a')[0];
+        self::assertSame('https://e.example/1', $link->getAttribute('href'));
+        self::assertSame('one', $this->text($full, '//h:em'));
+
+        $bare = $entries['OEBPS/article-002.xhtml'];
+        self::assertSame('Alpha · December 24, 2026', $this->text($bare, '//h:p[@class="meta"]'));
+        self::assertCount(0, $this->query($bare, '//h:a'));
+    }
+
+    public function testTheOriginalIsLinkedByAValidUri(): void
+    {
+        $entries = $this->write($this->buildBook(sections: [
+            new EpubSectionModel('Alpha', [$this->buildArticle('First', url: 'https://e.example/a]#b#c')]),
+        ]));
+
+        $link = $this->query($entries['OEBPS/article-001.xhtml'], '//h:p[@class="original"]/h:a')[0];
+        self::assertSame('https://e.example/a%5D#b%23c', $link->getAttribute('href'));
+    }
+
+    #[DataProvider('addressesThatAreNotLinked')]
+    public function testOnlyAWebAddressIsLinked(string $address): void
+    {
+        $entries = $this->write($this->buildBook(
+            sections: [new EpubSectionModel('Alpha', [$this->buildArticle('First', url: $address)])],
+        ));
+
+        self::assertCount(0, $this->query($entries['OEBPS/article-001.xhtml'], '//h:a'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function addressesThatAreNotLinked(): iterable
+    {
+        yield 'script' => ['javascript:alert(1)'];
+        yield 'data' => ['data:text/html,x'];
+        yield 'relative' => ['/a'];
+        yield 'no valid port' => ['http://tel:116123/'];
+    }
+
+    #[DataProvider('notes')]
+    public function testANoteIsShownAboveTheText(EpubNote $note, string $sentence): void
+    {
+        $entries = $this->write($this->buildBook(
+            sections: [new EpubSectionModel('Alpha', [$this->buildArticle('First', note: $note)])],
+        ));
+        $article = $entries['OEBPS/article-001.xhtml'];
+
+        self::assertSame($sentence, $this->text($article, '//h:p[@class="note"]'));
+        self::assertCount(1, $this->query($article, '//h:p[@class="note"]/following-sibling::h:p[h:em]'));
+    }
+
+    /** @return iterable<string, array{EpubNote, string}> */
+    public static function notes(): iterable
+    {
+        yield 'unreadable' => [EpubNote::Unreadable, 'The page could not be read. This is the text from the feed.'];
+        yield 'preview' => [EpubNote::Preview, 'This is the free preview of a paywalled article.'];
+    }
+
+    #[DataProvider('untitledArticles')]
+    public function testAnArticleWithoutATitleIsNamedByAuthorOrFeedAndDate(
+        string $title,
+        ?string $author,
+        string $name,
+    ): void {
+        $entries = $this->write($this->buildBook(
+            sections: [new EpubSectionModel('Alpha', [$this->buildArticle($title, author: $author)])],
+        ));
+
+        $this->assertNamed($entries, 'article-001.xhtml', $name);
+    }
+
+    #[DataProvider('unusualDates')]
+    public function testAnUnusualDateIsNeverEmpty(\DateTimeImmutable $publishedAt, string $locale, string $date): void
+    {
+        $article = new EpubArticleModel('', 'Ada', $publishedAt, null, null, '');
+
+        $entries = $this->write($this->buildBook(
+            locale: $locale,
+            sections: [new EpubSectionModel('Alpha', [$article])],
+        ));
+
+        $this->assertNamed($entries, 'article-001.xhtml', 'Ada – ' . $date);
+        self::assertStringContainsString('Alpha · Ada · ' . $date, $entries['OEBPS/article-001.xhtml']);
+    }
+
+    /** @return iterable<string, array{\DateTimeImmutable, string, string}> */
+    public static function unusualDates(): iterable
+    {
+        $zero = new \DateTimeImmutable('0000-00-00 00:00:00+00:00');
+
+        yield 'zero date' => [$zero, 'en', 'December 2, 2'];
+        yield 'zero date in German' => [$zero, 'de', '2. Dezember 2'];
+        yield 'zero date in French' => [$zero, 'fr', '2 décembre 2'];
+        yield 'zero date in Spanish' => [$zero, 'es', '2 de diciembre de 2'];
+        yield 'five-digit year' => [$zero->setDate(12026, 1, 2), 'en', 'January 2, 12026'];
+    }
+
+    /** @return iterable<string, array{string, ?string, string}> */
+    public static function untitledArticles(): iterable
+    {
+        yield 'empty, with author' => ['', 'Ada', 'Ada – December 24, 2026'];
+        yield 'empty, without author' => ['', null, 'Alpha – December 24, 2026'];
+        yield 'control character, with author' => ["\x01", 'Ada', 'Ada – December 24, 2026'];
+        yield 'control character, without author' => ["\x01", null, 'Alpha – December 24, 2026'];
+        yield 'blanks, blank author' => [" \n ", " \x01 ", 'Alpha – December 24, 2026'];
+    }
+
+    #[DataProvider('untitledFeeds')]
+    public function testAFeedWithoutATitleIsNamedInTheAccountLanguage(string $locale, string $name): void
+    {
+        $entries = $this->write($this->buildBook(
+            locale: $locale,
+            sections: [new EpubSectionModel(" \x01 ", [$this->buildArticle('First')])],
+        ));
+
+        $this->assertNamed($entries, 'section-01.xhtml', $name);
+        self::assertStringStartsWith(
+            $name . ' · ',
+            $this->text($entries['OEBPS/article-001.xhtml'], '//h:p[@class="meta"]'),
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function untitledFeeds(): iterable
+    {
+        yield 'English' => ['en', 'Untitled feed'];
+        yield 'German' => ['de', 'Feed ohne Titel'];
+        yield 'French' => ['fr', 'Flux sans titre'];
+        yield 'Spanish' => ['es', 'Feed sin título'];
+    }
+
+    public function testAMissingImageIsAStorageErrorAndLeavesNoBook(): void
+    {
+        $this->expectException(IOException::class);
+
+        try {
+            $this->write($this->buildBook(images: [new EpubImageModel(self::PHOTO, $this->directory . '/gone.jpg')]));
+        } finally {
+            self::assertFileDoesNotExist($this->directory . '/book.epub');
+        }
+    }
+
+    public function testATargetThatCannotBeOpenedIsAStorageError(): void
+    {
+        $this->expectException(IOException::class);
+
+        $this->buildWriter()->write($this->buildBook(), $this->directory);
+    }
+
+    public function testABookThatCannotBeStoredIsAStorageError(): void
+    {
+        $this->expectException(IOException::class);
+
+        $this->buildWriter()->write($this->buildBook(), $this->directory . '/gone/book.epub');
+    }
+
+    /** @param array<string, string> $entries */
+    private function assertNamed(array $entries, string $file, string $name): void
+    {
+        $link = '//h:nav//h:a[@href="' . $file . '"]';
+        $label = '//n:navPoint[n:content/@src="' . $file . '"]/n:navLabel/n:text';
+
+        self::assertSame($name, $this->text($entries['OEBPS/nav.xhtml'], $link));
+        self::assertSame($name, $this->text($entries['OEBPS/toc.ncx'], $label));
+        self::assertSame($name, $this->text($entries['OEBPS/' . $file], '//h:title'));
+        self::assertSame($name, $this->text($entries['OEBPS/' . $file], '//h:h1'));
+    }
+
+    /**
+     * @param list<EpubSectionModel>|null $sections
+     * @param list<EpubImageModel>|null   $images
+     */
+    private function buildBook(
+        string $title = 'Reading list – 2026-12-25',
+        string $locale = 'en',
+        ?array $sections = null,
+        ?array $images = null,
+    ): EpubBookModel {
+        $photo = new EpubImageModel(self::PHOTO, $this->directory . '/photo.jpg');
+
+        return new EpubBookModel(
+            self::IDENTIFIER,
+            $title,
+            $locale,
+            new \DateTimeImmutable('2026-12-25 10:30:05+01:00'),
+            $sections ?? [
+                new EpubSectionModel('Alpha', [
+                    $this->buildArticle('First', author: 'Ada', url: 'https://e.example/1'),
+                    $this->buildArticle('Second'),
+                ]),
+                new EpubSectionModel('Beta', [$this->buildArticle('Third')]),
+            ],
+            $images ?? [$photo],
+        );
+    }
+
+    private function buildArticle(
+        string $title,
+        ?string $author = null,
+        ?string $url = null,
+        ?EpubNote $note = null,
+    ): EpubArticleModel {
+        return new EpubArticleModel(
+            $title,
+            $author,
+            new \DateTimeImmutable('2026-12-24 23:00:00+00:00'),
+            $url,
+            $note,
+            '<p><em>one</em><img src="' . self::PHOTO . '" alt=""/></p>',
+        );
+    }
+
+    private function buildWriter(): EpubWriter
+    {
+        $twig = self::getContainer()->get('twig');
+        self::assertInstanceOf(Environment::class, $twig);
+
+        return new EpubWriter($twig, self::getContainer()->get(TranslatorInterface::class));
+    }
+
+    /** @return array<string, string> content by entry name, in archive order */
+    private function write(EpubBookModel $book): array
+    {
+        $this->buildWriter()->write($book, $this->directory . '/book.epub');
+
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($this->directory . '/book.epub', \ZipArchive::CHECKCONS));
+        $entries = [];
+        for ($index = 0; $index < $zip->numFiles; ++$index) {
+            $name = (string) $zip->getNameIndex($index);
+            self::assertArrayNotHasKey($name, $entries);
+            $entries[$name] = (string) $zip->getFromIndex($index);
+        }
+        $zip->close();
+
+        return $entries;
+    }
+
+    /** @return list<\DOMElement> */
+    private function query(string $xml, string $expression): array
+    {
+        $document = new \DOMDocument();
+        self::assertTrue($document->loadXML($xml));
+        $xpath = new \DOMXPath($document);
+        $xpath->registerNamespace('h', 'http://www.w3.org/1999/xhtml');
+        $xpath->registerNamespace('o', 'http://www.idpf.org/2007/opf');
+        $xpath->registerNamespace('n', 'http://www.daisy.org/z3986/2005/ncx/');
+        $xpath->registerNamespace('dc', 'http://purl.org/dc/elements/1.1/');
+        $nodes = $xpath->query($expression);
+        self::assertInstanceOf(\DOMNodeList::class, $nodes);
+
+        return array_values(array_filter(
+            iterator_to_array($nodes),
+            static fn (mixed $node): bool => $node instanceof \DOMElement,
+        ));
+    }
+
+    private function text(string $xml, string $expression): string
+    {
+        $elements = $this->query($xml, $expression);
+        self::assertCount(1, $elements, $expression);
+
+        return trim($elements[0]->textContent);
+    }
+}

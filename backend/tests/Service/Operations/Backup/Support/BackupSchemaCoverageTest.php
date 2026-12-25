@@ -20,6 +20,8 @@ use App\Entity\EntryLabelRule;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\EntryTranscript;
+use App\Entity\EpubExport;
+use App\Entity\EpubExportArticle;
 use App\Entity\Feed;
 use App\Entity\FeedDirectoryScope;
 use App\Entity\GrafanaSettings;
@@ -220,6 +222,9 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'to an account a backup drops.',
         PrivateFeedSyncChange::class => 'The recent automatic changes to a connected account\'s lists and feeds '
             . '(#1666); account telemetry a backup drops.',
+        EpubExport::class => 'A queued or built EPUB book (#3236); a book can be exported again.',
+        EpubExportArticle::class => 'The articles picked for an unfinished EPUB export (#3236); a book can be '
+            . 'exported again.',
         UserIdentity::class => 'OAuth identity links — see NEVER_BACKED_UP\'s reasoning.',
         ActionToken::class => 'Short-lived, single-use verification and reset tokens.',
         SubscriptionDay::class => 'Daily new-article and read counts of a subscription (#1783); statistics '

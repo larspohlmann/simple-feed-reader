@@ -1,33 +1,75 @@
 <form (ngSubmit)="submit()" cdkTrapFocus>
   <app-overlay-panel [heading]="'reader.export.title' | transloco: { name: target.title }">
-    <fieldset class="formats">
-      <legend class="sr-only">{{ 'reader.export.format' | transloco }}</legend>
-      @for (format of formats; track format.id) {
-        <label class="format">
-          <input
-            class="sr-only"
-            type="radio"
-            name="format"
-            [checked]="chosen() === format"
-            [disabled]="downloading()"
-            (change)="chosen.set(format)"
-          />
-          <app-icon [name]="format.icon" size="sm" />
-          <span class="name">{{ format.nameKey | transloco }}</span>
-          <span class="description">{{ format.descriptionKey | transloco }}</span>
-        </label>
-      }
-    </fieldset>
+    @if (queued()) {
+      <p #queuedMessage class="queued" role="status" tabindex="-1">
+        {{ 'reader.export.queued' | transloco }}
+      </p>
+      <a routerLink="/settings/epub-exports" (click)="ref.close()">
+        {{ 'reader.export.openEpubExports' | transloco }}
+      </a>
+    } @else {
+      <fieldset class="formats">
+        <legend class="sr-only">{{ 'reader.export.format' | transloco }}</legend>
+        @for (format of formats; track format.id) {
+          <div class="card">
+            <label class="format">
+              <input
+                class="sr-only"
+                type="radio"
+                name="format"
+                [checked]="chosen() === format"
+                [disabled]="submitting()"
+                (change)="choose(format)"
+              />
+              <app-icon [name]="format.icon" size="sm" />
+              <span class="name">{{ format.nameKey | transloco }}</span>
+              <span class="description">{{ format.descriptionKey | transloco }}</span>
+            </label>
+            @if (format.delivery === 'queue' && chosen() === format) {
+              <div class="choices">
+                <label for="export-max-age">{{ 'reader.export.ageLabel' | transloco }}</label>
+                <select id="export-max-age" [disabled]="submitting()" (change)="chooseAge($event)">
+                  @for (age of ageChoices; track age.value) {
+                    <option
+                      [value]="age.value ?? 'null'"
+                      [selected]="limits().maxAgeDays === age.value"
+                    >
+                      {{ age.labelKey | transloco: { count: age.value } }}
+                    </option>
+                  }
+                </select>
+                <label for="export-max-articles">
+                  {{ 'reader.export.countLabel' | transloco }}
+                </label>
+                <select
+                  id="export-max-articles"
+                  [disabled]="submitting()"
+                  (change)="chooseCount($event)"
+                >
+                  @for (count of countChoices; track count) {
+                    <option [value]="count" [selected]="limits().maxArticles === count">
+                      {{ 'reader.export.countOption' | transloco: { count } }}
+                    </option>
+                  }
+                </select>
+              </div>
+            }
+          </div>
+        }
+      </fieldset>
+    }
 
     @if (problemMessage(); as message) {
       <app-error-banner [message]="message" />
     }
 
     <app-button footer (click)="ref.close()">
-      {{ 'common.cancel' | transloco }}
+      {{ (queued() ? 'common.close' : 'common.cancel') | transloco }}
     </app-button>
-    <app-button footer type="submit" variant="primary" [disabled]="downloading()">
-      {{ 'reader.export.submit' | transloco }}
-    </app-button>
+    @if (!queued()) {
+      <app-button #submitButton footer type="submit" variant="primary" [loading]="submitting()">
+        {{ 'reader.export.submit' | transloco }}
+      </app-button>
+    }
   </app-overlay-panel>
 </form>

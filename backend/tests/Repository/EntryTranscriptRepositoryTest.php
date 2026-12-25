@@ -7,6 +7,7 @@ namespace App\Tests\Repository;
 use App\Entity\EntryTranscript;
 use App\Entity\TranscriptParagraph;
 use App\Repository\EntryTranscriptRepository;
+use App\Service\Operations\Queue\Model\QueueName;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TranscriptFixtures;
 
@@ -146,7 +147,7 @@ final class EntryTranscriptRepositoryTest extends DbTestCase
         $failed->fail();
         $this->entityManager->flush();
 
-        $backlog = $this->transcripts->pendingBacklog();
+        $backlog = $this->transcripts->findBacklog(QueueName::Transcripts);
 
         self::assertSame(2, $backlog->waiting);
         self::assertSame('2026-10-27 06:00:00', $backlog->oldestQueuedAt?->format('Y-m-d H:i:s'));
