@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { ListOrder } from '../models';
-import { ExportFormat, ExportTarget } from './export-formats';
+import { DownloadExportFormat, ExportTarget } from './export-formats';
 
 @Injectable({ providedIn: 'root' })
 export class ExportApi {
@@ -11,7 +11,7 @@ export class ExportApi {
   private readonly base = inject(API_BASE_URL);
 
   download(
-    format: ExportFormat,
+    format: DownloadExportFormat,
     target: ExportTarget,
     order: ListOrder,
   ): Observable<HttpResponse<Blob>> {

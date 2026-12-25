@@ -1628,6 +1628,8 @@
     }
   },
   "problem": {
+    "epub_export_empty": "No article in this list is that recent.",
+    "epub_exports_waiting": "25 exports are still waiting. Wait for one to finish, or delete one.",
     "social_media_too_large": "That file is too large.",
     "social_media_unsupported": "That file type is not supported.",
     "social_media_not_an_image": "That address is not an image.",
@@ -2531,7 +2533,17 @@
       "bookmarksDescription": "For browsers and bookmark tools such as Raindrop, Linkding, Wallabag or Pinboard.",
       "googleReaderName": "Google Reader JSON",
       "googleReaderDescription": "For feed readers such as FreshRSS. Keeps the article text and your labels. FreshRSS subscribes to each article's feed on import.",
-      "submit": "Export"
+      "submit": "Export",
+      "epubName": "EPUB",
+      "epubDescription": "Read it on an e-reader. Full text with images.",
+      "ageLabel": "Age of the articles",
+      "ageLastDay": "last day",
+      "ageLastDays": "last {{count}} days",
+      "ageAny": "any age",
+      "countLabel": "At most",
+      "countOption": "{{count}} articles",
+      "queued": "Your book is being prepared. You will find it under EPUB exports.",
+      "openEpubExports": "Open EPUB exports"
     },
     "summary": {
       "link": "Summary",
