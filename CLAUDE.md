@@ -20,8 +20,10 @@ composer check       # cs + stan + tramp
 php bin/phpunit      # unit/integration suite (SQLite natively); `composer test` is the same
 composer test:parallel    # the suite over ParaTest, one TEST_TOKEN worker per CPU — what CI runs
 composer infection   # mutation testing over all of src (needs pcov or xdebug)
-composer infection:diff   # …over the lines this branch changes, on ParaTest coverage — what CI gates
-composer infection:coverage    # its first step: the tests that reach the changed src files (all without a map from develop)
+composer infection:diff   # …over the lines this branch changes, on the coverage map — what CI gates
+composer infection:coverage    # its first step: runs the tests of what changed since the last run, and updates the
+                     # coverage map in tests/CoverageMap/data; commit that with the branch, CI starts Infection from it
+composer infection:pre-pr      # the same with every test: the pre-PR SQLite leg, the coverage map and the mutation gate in one
 composer infection:diff:rerun  # its second step alone, on the last coverage; recollect once src lines move
 composer e2e         # black-box e2e against the running Docker stack
 composer perf        # SQL perf suite on Docker MySQL; skips itself when no query changed, --force runs it
@@ -402,8 +404,8 @@ control, not ceremony — do not "simplify" it away, and do not delete
     relevant spec in the container. No full test legs, no `infection:diff`, no `npm run check`.
   - *Reviewers and the controller* do not rerun gates an implementer already ran with
     quoted output; they check the diff.
-  - *Once, before the PR*, after the final review and `/simplify`: cs, stan, md, tramp, both
-    test legs, `infection:diff`, `composer perf` (skips itself when no query changed; not in
+  - *Once, before the PR*, after the final review and `/simplify`: cs, stan, md, tramp, the
+    MySQL leg, `composer infection:pre-pr` (the SQLite leg too), `composer perf` (skips itself when no query changed; not in
     CI), PhpStorm lint, `npm run check` and `npm run build`, started concurrently (Jest never
     alongside the test legs). This run is
     `finishing-a-development-branch`'s "verify tests" step, not an extra one.
@@ -412,12 +414,15 @@ control, not ceremony — do not "simplify" it away, and do not delete
     gates, and the reverse.
   - *No local rerun after merging `develop` or pushing* unless the merge had conflicts;
     CI covers it.
-- Backend unit/integration: `php bin/phpunit` (SQLite) natively, or
+- Backend unit/integration: `php bin/phpunit` (SQLite; `composer infection:pre-pr` before a PR) natively, or
   `docker compose exec php composer test:parallel` (MySQL). Both legs are part of the
   pre-PR run; they can run at the same time.
 - **Direct-invocation tests mislead.** A listener test that bypasses the dispatcher
   can assert something the real wiring makes impossible — back it with a
   functional test.
+- **Commit the coverage map last.** `composer infection:pre-pr` and `infection:diff` update
+  `backend/tests/CoverageMap/data`; an edit after that makes CI collect the coverage itself. Each branch writes only its own directory there; the release workflow
+  folds those of branches deleted from origin into `base`, never do that on a branch (#3244).
 - **Mutation testing gates changed lines.** CI runs Infection over the lines a PR
   touches (`composer infection:diff`), with `minMsi` in `infection.json5`. It is a
   ratchet: raise it as the tree catches up, never lower it to make a branch pass.

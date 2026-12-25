@@ -217,6 +217,37 @@ jobs:
 
   # The exact commit the step above pushed, not develop's tip when the deploy
   # runs, so the page matches the changelog this release wrote.
+  # The coverage map's garbage collection (#3244): a branch deleted from origin leaves its directory behind. Only
+  # here, on develop: branches that rewrote the base themselves would conflict. If it fails, the next release catches up.
+  coverage-map:
+    name: Fold the coverage map
+    needs: release
+    if: needs.release.outputs.develop_sha != ''
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: develop
+          # Every branch, to know which ones were deleted.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-backend
+
+      - name: Fold deleted branches into the base
+        run: |
+          set -euo pipefail
+          composer --working-dir=backend infection:coverage -- --fold
+          git add backend/tests/CoverageMap/data
+          if git diff --cached --quiet; then
+            echo "==> nothing to fold"
+            exit 0
+          fi
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore: fold the coverage map after ${GITHUB_REF_NAME} [skip ci]"
+          git push origin HEAD:develop
+
   homepage:
     name: Homepage
     needs: release
