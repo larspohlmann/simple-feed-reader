@@ -230,6 +230,7 @@ final class AccountDeleterTest extends DbTestCase
         self::assertNull($this->entityManager->find(Feed::class, $feedId));
         self::assertSame(0, $this->entityManager->getRepository(SocialFeed::class)->count([]));
     }
+
     public function testDeletionRemovesTheAccountsEpubFiles(): void
     {
         $admin = $this->userFactory->create('admin-epub@example.com', roles: ['ROLE_ADMIN']);
@@ -242,6 +243,7 @@ final class AccountDeleterTest extends DbTestCase
         self::assertDirectoryDoesNotExist($theirs);
         self::assertDirectoryExists($others);
     }
+
     public function testAFailedFileRemovalKeepsTheAccount(): void
     {
         $admin = $this->userFactory->create('admin-stuck@example.com', roles: ['ROLE_ADMIN']);

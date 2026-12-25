@@ -16,7 +16,7 @@ use Twig\Environment;
 use ZipStream\CompressionMethod;
 use ZipStream\ZipStream;
 
-/** Writes a finished book as EPUB 3 with the EPUB 2 contents list; templates/epub/ owns the markup. */
+/** EPUB 3, plus the contents list of EPUB 2, which older e-readers need. */
 final readonly class EpubWriter
 {
     // ZipStream adds an extra field to every name it flags as UTF-8, which `mimetype` must not have.
@@ -119,8 +119,6 @@ final readonly class EpubWriter
     }
 
     /**
-     * The files and reading order shared by the manifest, both contents lists and the pages.
-     *
      * @return list<array{
      *     id: string, file: string, title: string, playOrder: int, articles: list<array<string, string>>
      * }>

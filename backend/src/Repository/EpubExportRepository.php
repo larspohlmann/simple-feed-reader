@@ -77,11 +77,6 @@ final class EpubExportRepository extends ServiceEntityRepository implements Queu
         return $export instanceof EpubExport ? $export : null;
     }
 
-    public function hasUnfinished(): bool
-    {
-        return ExistenceQuery::hasAnyRow($this->buildUnfinishedQuery()->select('export.id'));
-    }
-
     public function hasAny(): bool
     {
         return ExistenceQuery::hasAnyRow($this->createQueryBuilder('export')->select('export.id'));

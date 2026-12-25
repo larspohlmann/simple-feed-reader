@@ -16,7 +16,6 @@ export interface DownloadExportFormat extends ExportFormatCard {
   fallbackFilename: string;
 }
 
-/** Built by the server in the background and fetched later, so it has no path to download. */
 export interface QueuedExportFormat extends ExportFormatCard {
   delivery: 'queue';
 }

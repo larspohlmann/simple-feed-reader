@@ -70,7 +70,6 @@ final readonly class EpubExportFiles
         $this->filesystem->dumpFile($this->buildChapterPath($export, $entryId), $chapter->toStoreEntry());
     }
 
-    /** Whether the image was loaded or marked missing. */
     public function hasImage(EpubExport $export, string $imageUrl): bool
     {
         return is_file($this->buildImagePath($export, $imageUrl));
@@ -83,7 +82,6 @@ final readonly class EpubExportFiles
         return is_file($image) && filesize($image) > 0 ? $image : null;
     }
 
-    /** Null bytes mark the image as missing. */
     public function saveImage(EpubExport $export, string $imageUrl, ?string $jpegBytes): void
     {
         $this->filesystem->dumpFile($this->buildImagePath($export, $imageUrl), $jpegBytes ?? '');

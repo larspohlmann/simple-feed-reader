@@ -47,7 +47,7 @@ final readonly class EpubSelectionRepository
         return $this->projection->scalarIds($qb);
     }
 
-    /** Without this list of candidates SQLite reads every subscribed entry for a handful of marks (500 ms, not 5). */
+    /** Without this list of candidates SQLite reads every subscribed entry for a handful of marks. */
     private function startFromMarks(QueryBuilder $qb, EntryView $view): void
     {
         $markedAt = match ($view) {

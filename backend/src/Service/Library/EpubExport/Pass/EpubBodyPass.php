@@ -209,7 +209,6 @@ final class EpubBodyPass
         }
     }
 
-    /** A holder already removed with its own parent has none left. */
     private function removeWhileEmptied(Element $element): void
     {
         $parent = $element->parentElement;

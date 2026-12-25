@@ -103,20 +103,17 @@ final class EpubExportRepositoryTest extends DbTestCase
     public function testTheOldestUnfinishedExportComesNextWhoeverOwnsIt(): void
     {
         self::assertNull($this->exports->findNextUnfinished());
-        self::assertFalse($this->exports->hasUnfinished());
         self::assertFalse($this->exports->hasAny());
 
         $done = $this->export($this->user('owner@example.com'));
         $done->finish(1, 100);
         $this->entityManager->flush();
         self::assertTrue($this->exports->hasAny());
-        self::assertFalse($this->exports->hasUnfinished());
 
         $next = $this->export($this->user('other@example.com'));
         $this->export($done->getUser());
 
         self::assertSame($next, $this->exports->findNextUnfinished());
-        self::assertTrue($this->exports->hasUnfinished());
     }
 
     public function testTheBacklogCountsQueuedAndPreparing(): void
