@@ -15,6 +15,7 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryQuery;
 use App\Repository\EntryRepository;
 use App\Repository\RecommendationCandidateRepository;
+use App\Repository\RuleDigestRepository;
 use App\Repository\ShareEnrichmentRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Repository\YourStreamSourceRepository;
@@ -27,6 +28,7 @@ use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamSweep;
 use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
 use App\Service\Foundation\FeatureUse\FeatureUseInterface;
+use App\Service\Library\Label\DigestSource\LabelDigestSource;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
@@ -148,6 +150,21 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
             $ceiling->readSettledCeiling();
             $sweep->run($deadline);
         });
+    }
+
+    public function testLabelsOfADailyDigest(): void
+    {
+        $source = $this->service(LabelDigestSource::class);
+        $userId = $this->mainUser()->requireId();
+        $this->service(RuleDigestRepository::class)
+            ->changeDigestInclusion($userId, $this->seededIds()->findLabelRuleId($userId), true);
+        $since = $this->now()->modify('-1 day');
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => $source->findSections($userId, $since),
+            new PlanPin('RuleDigestRepository::findUnreadIdsForLabel', 'entry', 'idx_entry_fold_keys'),
+        );
     }
 
     public function testFeatureUseChecks(): void

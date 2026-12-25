@@ -61,14 +61,7 @@ describe('SETTINGS_SECTIONS', () => {
       'summaries',
     ]);
     expect(pathsIn('recommendations')).toEqual(['trending', 'your-stream', 'for-you']);
-    expect(pathsIn('configure')).toEqual([
-      'offline',
-      'social',
-      'sharing',
-      'email',
-      'saved-searches',
-      'ai',
-    ]);
+    expect(pathsIn('configure')).toEqual(['offline', 'social', 'sharing', 'email-digest', 'ai']);
     expect(pathsIn('info')).toEqual(['statistics', 'credits']);
   });
 

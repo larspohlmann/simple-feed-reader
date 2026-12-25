@@ -5,7 +5,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
-import { aLabelTally } from '../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../testing/label-testing';
 import { aRule, onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import {
@@ -22,9 +22,10 @@ import { EntriesStore } from '../../reader/state/entries.store';
 import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
-import { RuleDialogComponent, RuleDialogResult } from './rule-dialog/rule-dialog.component';
-import { RuleDto } from './rules-api';
-import { MATCHING_POLL_MS, RulesSectionComponent } from './rules-section.component';
+import { RuleDialogComponent } from './rule-dialog/rule-dialog.component';
+import { RuleChange, RuleDto } from './rules-api';
+import { RulesSectionComponent } from './rules-section.component';
+import { MATCHING_POLL_MS } from './rules.store';
 
 const URL = '/api/me/rules';
 
@@ -53,12 +54,12 @@ function aLabelRule(over: Partial<RuleDto> = {}): RuleDto {
 describe('RulesSectionComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<RulesSectionComponent>;
-  let dialogClosed: Subject<RuleDialogResult | undefined>;
+  let dialogClosed: Subject<RuleChange | undefined>;
   const entries = { reload: jest.fn() };
   const readingCounts = { reloadWithLabels: jest.fn() };
   const badge = stubTrendingCount();
   const labels = {
-    labels: signal<LabelTally[]>([]),
+    ...heldLabels(signal<LabelTally[]>([])),
     reload: jest.fn(),
     reloadIfStale: jest.fn(),
   };
@@ -128,7 +129,7 @@ describe('RulesSectionComponent', () => {
     root().querySelector<HTMLButtonElement>('[data-testid="rule-new"] button')!.click();
   }
 
-  function closeDialog(result?: RuleDialogResult): void {
+  function closeDialog(result?: RuleChange): void {
     dialogClosed.next(result);
     dialogClosed.complete();
     fixture.detectChanges();
@@ -181,11 +182,29 @@ describe('RulesSectionComponent', () => {
   });
 
   it('says so when there are no rules, with no bar and no link to muted posts', () => {
-    mount([]);
+    create();
+    expect(find('rules-empty')).toBeNull();
+
+    http.expectOne(URL).flush({ rules: [] });
+    fixture.detectChanges();
 
     expect(textOf(find('rules-empty'))).toBe('No rules yet.');
     expect(find('rules-bar')).toBeNull();
     expect(find('rules-show-all')).toBeNull();
+  });
+
+  it('shows the rules of the last visit until the fresh ones arrive', () => {
+    mount([aRule()]);
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(RulesSectionComponent);
+    fixture.detectChanges();
+    expect(terms()).toEqual(['crypto']);
+    expect(find('rules-empty')).toBeNull();
+
+    http.expectOne(URL).flush({ rules: [aRule(), aLabelRule()] });
+    fixture.detectChanges();
+    expect(terms()).toEqual(['climate*', 'crypto']);
   });
 
   it.each<[string, RuleDto, string]>([
@@ -566,19 +585,6 @@ describe('RulesSectionComponent', () => {
   describe('the poll while a rule matches', () => {
     beforeEach(() => jest.useFakeTimers());
 
-    it('re-lists every 5 s while a rule matches and stops when none does', () => {
-      mount([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-      http.expectOne(URL).flush({ rules: [aRule({ matching: true })] });
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-      http.expectOne(URL).flush({ rules: [aRule({ matchCount: 9 })] });
-      fixture.detectChanges();
-
-      expect(lineOf(rows()[0])).toBe('Words · All feeds · 9 hidden');
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
-      http.expectNone(URL);
-    });
-
     it('keeps the filter and the sort', () => {
       mount([
         aLabelRule({ id: 1, term: 'a', matching: true }),
@@ -601,17 +607,6 @@ describe('RulesSectionComponent', () => {
       expect(terms()).toEqual(['a', 'b']);
     });
 
-    it('reloads the lists, counts and labels once matching has ended', () => {
-      mount([aLabelRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-      http.expectOne(URL).flush({ rules: [aLabelRule({ matching: true })] });
-      reloads().forEach((reload) => expect(reload).not.toHaveBeenCalled());
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-      http.expectOne(URL).flush({ rules: [aLabelRule()] });
-
-      reloads().forEach((reload) => expect(reload).toHaveBeenCalledTimes(1));
-    });
-
     it('goes on after a failed poll', () => {
       mount([aRule({ matching: true })]);
       jest.advanceTimersByTime(MATCHING_POLL_MS);
@@ -625,40 +620,6 @@ describe('RulesSectionComponent', () => {
       expect(root().querySelector('app-error-banner')).toBeNull();
     });
 
-    it('starts for a rule the dialog saved', () => {
-      mount([]);
-      openNewRule();
-      closeDialog({ type: 'saved', rule: aRule({ matching: true }) });
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-
-      http.expectOne(URL).flush({ rules: [aRule()] });
-    });
-
-    it.each<[string, RuleDialogResult, string[]]>([
-      ['saved', { type: 'saved', rule: aRule({ id: 5, term: 'new' }) }, ['a', 'b', 'new']],
-      ['removed', { type: 'removed', ruleId: 7 }, ['a']],
-    ])('lets a %s rule win over a poll still in flight', (_change, result, listed) => {
-      mount([aRule({ term: 'a', matching: true }), aRule({ id: 7, term: 'b' })]);
-      openNewRule();
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-      const poll = http.expectOne(URL);
-      closeDialog(result);
-
-      expect(poll.cancelled).toBe(true);
-      expect(terms()).toEqual(listed);
-      fixture.destroy();
-    });
-
-    it('never starts for a page left before the first list arrived', () => {
-      create();
-      const firstLoad = http.expectOne(URL);
-      fixture.destroy();
-
-      expect(firstLoad.cancelled).toBe(true);
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
-      http.expectNone(URL);
-    });
-
     it('stops once the page is left', () => {
       mount([aRule({ matching: true })]);
       fixture.destroy();
@@ -666,72 +627,6 @@ describe('RulesSectionComponent', () => {
 
       http.expectNone(URL);
       expect(jest.getTimerCount()).toBe(0);
-    });
-  });
-
-  describe('a change the held list cannot be trusted with', () => {
-    beforeEach(() => jest.useFakeTimers());
-
-    const saved: RuleDialogResult = { type: 'saved', rule: aRule({ id: 5, term: 'new' }) };
-    const everyRule = [aRule({ id: 1, term: 'old' }), aRule({ id: 5, term: 'new' })];
-    const banner = (): Element | null => root().querySelector('app-error-banner');
-
-    function fail(): void {
-      http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
-      fixture.detectChanges();
-    }
-
-    function changeThroughDialog(result: RuleDialogResult): void {
-      openNewRule();
-      closeDialog(result);
-    }
-
-    it('drops the first load under way and lists again', () => {
-      create();
-      const firstLoad = http.expectOne(URL);
-      changeThroughDialog(saved);
-
-      expect(firstLoad.cancelled).toBe(true);
-      expect(terms()).toEqual(['new']);
-      http.expectOne(URL).flush({ rules: everyRule });
-      fixture.detectChanges();
-
-      expect(terms()).toEqual(['new', 'old']);
-    });
-
-    it('still ends as loaded when the list that replaces the first load is empty', () => {
-      create();
-      http.expectOne(URL);
-      changeThroughDialog({ type: 'removed', ruleId: 5 });
-      expect(find('rules-empty')).toBeNull();
-      http.expectOne(URL).flush({ rules: [] });
-      fixture.detectChanges();
-
-      expect(textOf(find('rules-empty'))).toBe('No rules yet.');
-    });
-
-    it('lists again after the first load failed, and takes the error away', () => {
-      create();
-      fail();
-      changeThroughDialog(saved);
-      http.expectOne(URL).flush({ rules: everyRule });
-      fixture.detectChanges();
-
-      expect(banner()).toBeNull();
-      expect(terms()).toEqual(['new', 'old']);
-    });
-
-    it('lists again after a poll failed, and takes the error away', () => {
-      mount([aRule({ matching: true })]);
-      jest.advanceTimersByTime(MATCHING_POLL_MS);
-      fail();
-      changeThroughDialog({ type: 'removed', ruleId: 1 });
-      http.expectOne(URL).flush({ rules: [] });
-      fixture.detectChanges();
-
-      expect(banner()).toBeNull();
-      jest.advanceTimersByTime(MATCHING_POLL_MS * 3);
-      http.expectNone(URL);
     });
   });
 

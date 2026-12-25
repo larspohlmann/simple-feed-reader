@@ -60,6 +60,10 @@ export class LabelsStore {
     () => new Map(this.labels().map((label, index) => [label.id, index])),
   );
 
+  private readonly labelsById = computed(
+    () => new Map(this.storedLabels().map((label) => [label.id, label])),
+  );
+
   constructor() {
     onIdentityChange(() => {
       this.loads.forget();
@@ -72,6 +76,10 @@ export class LabelsStore {
       this.hasLoaded.set(false);
       this.loadError.set(null);
     });
+  }
+
+  byId(id: number): LabelTally | null {
+    return this.labelsById().get(id) ?? null;
   }
 
   /** Waits for the last unsaved move; only the first tallies are asked for at once, and then again after it. */

@@ -23,8 +23,8 @@ enum EntryPlanHint
     case FeedRootWalk;
 
     /**
-     * Forces idx_entry_fold_keys for a count that folds copies: unhinted, MySQL takes the primary key and reads a page
-     * of wide rows for nearly every entry (#3219).
+     * Forces idx_entry_fold_keys for a count or an id read that folds copies: unhinted, MySQL takes the primary key and
+     * reads a page of wide rows for nearly every entry (#3219).
      */
     case FoldKeyLookup;
 

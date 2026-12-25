@@ -71,6 +71,9 @@ final class Rule
     #[ORM\Column(options: ['default' => true])]
     private bool $allFeeds = true;
 
+    #[ORM\Column(name: 'include_in_digest', options: ['default' => false])]
+    private bool $includeInDigest = false;
+
     /** @var Collection<int, Subscription> */
     #[ORM\ManyToMany(targetEntity: Subscription::class)]
     #[ORM\JoinTable(name: 'rule_subscription')]
@@ -168,6 +171,11 @@ final class Rule
     public function isForAllFeeds(): bool
     {
         return $this->allFeeds;
+    }
+
+    public function isIncludeInDigest(): bool
+    {
+        return $this->includeInDigest;
     }
 
     /** @return list<Subscription> empty for a rule on all feeds, and for one with no feed left */

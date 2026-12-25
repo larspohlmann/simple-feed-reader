@@ -19,7 +19,7 @@ export class ToggleComponent {
   /** Blocks interaction -- e.g. a switch that only makes sense once its
    *  prerequisite config is saved (see the proxy enable toggle, #490). */
   readonly disabled = input(false);
-  /** The id of the text that says why the switch is disabled. */
+  /** The id of the text that describes the switch, such as why it is disabled. */
   readonly describedBy = input<string | null>(null);
   readonly toggled = output<boolean>();
 

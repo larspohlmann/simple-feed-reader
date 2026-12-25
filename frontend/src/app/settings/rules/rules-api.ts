@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { PAGE_SIZE } from '../../reader/list/paging';
 import { EntryDto } from '../../reader/models';
-import { RuleAction, RuleCondition } from './rule';
+import { LabelAction, RuleAction, RuleCondition } from './rule';
 import { RuleFeeds } from './rule-feeds';
 
 /** All a client says about a rule; the server adds the rest. */
@@ -16,7 +16,17 @@ export interface RuleDto extends RuleDraft {
   id: number;
   matchCount: number;
   matching: boolean;
+  includeInDigest: boolean;
 }
+
+export interface LabelRuleDto extends RuleDto {
+  action: LabelAction;
+}
+
+/** A change to the rules that the server has taken. */
+export type RuleChange =
+  | { readonly type: 'saved'; readonly rule: RuleDto }
+  | { readonly type: 'removed'; readonly ruleId: number };
 
 /** One post a mute hides, as the muted list's row shows it: where it comes from, its picture and its mute. */
 export interface MutedPostDto extends Pick<
@@ -60,6 +70,10 @@ export class RulesApi {
 
   change(id: number, rule: RuleDraft): Observable<{ rule: RuleDto }> {
     return this.http.put<{ rule: RuleDto }>(`${this.base}/api/me/rules/${id}`, rule);
+  }
+
+  setInDigest(id: number, includeInDigest: boolean): Observable<void> {
+    return this.http.patch<void>(`${this.base}/api/me/rules/${id}`, { includeInDigest });
   }
 
   remove(id: number): Observable<void> {

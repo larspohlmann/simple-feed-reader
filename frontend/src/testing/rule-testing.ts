@@ -11,6 +11,7 @@ export const aRule = (over: Partial<RuleDto> = {}): RuleDto => ({
   action: { type: 'mute' },
   matchCount: 3,
   matching: false,
+  includeInDigest: false,
   ...over,
 });
 

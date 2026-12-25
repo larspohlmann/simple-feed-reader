@@ -1,5 +1,4 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -16,14 +15,10 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Subscription } from 'rxjs';
-import { parseProblem, problemText } from '../../core/problem';
+import { problemText } from '../../core/problem';
 import { LabelTally } from '../../reader/labels/labels.models';
 import { LabelsStore } from '../../reader/labels/labels.store';
 import { selectionQueryParams } from '../../reader/query/selection-params';
-import { EntriesStore } from '../../reader/state/entries.store';
-import { ReadingCounts } from '../../reader/state/reading-counts.service';
-import { TrendingCountStore } from '../../reader/trending/trending-count.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
@@ -34,17 +29,12 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RuleAction, RuleActionType } from './rule';
-import {
-  RuleDialogComponent,
-  RuleDialogData,
-  RuleDialogResult,
-} from './rule-dialog/rule-dialog.component';
+import { RuleDialogComponent, RuleDialogData } from './rule-dialog/rule-dialog.component';
 import { RuleFeedLines } from './rule-feed-lines';
 import { hasNoFeedLeft } from './rule-feeds';
-import { RuleDto, RulesApi } from './rules-api';
+import { RuleChange, RuleDto } from './rules-api';
 import { DEFAULT_ORDER, RulesOrder, RulesSortKey, nextOrder, sortRules } from './rules-order';
-
-export const MATCHING_POLL_MS = 5000;
+import { RulesStore } from './rules.store';
 
 type RulesFilter = 'all' | RuleActionType;
 
@@ -69,15 +59,13 @@ type RulesFilter = 'all' | RuleActionType;
   providers: [RuleFeedLines],
 })
 export class RulesSectionComponent implements OnInit {
-  private readonly api = inject(RulesApi);
-  private readonly entries = inject(EntriesStore);
-  private readonly readingCounts = inject(ReadingCounts);
-  private readonly trendingCount = inject(TrendingCountStore);
+  private readonly store = inject(RulesStore);
   private readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
   private readonly dialog = inject(Dialog);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly feedLines = inject(RuleFeedLines);
 
   protected readonly hasNoFeedLeft = hasNoFeedLeft;
@@ -87,9 +75,12 @@ export class RulesSectionComponent implements OnInit {
   protected readonly filters: readonly RulesFilter[] = ['all', ...RULE_ACTION_TYPES];
   protected readonly sortKeys: readonly RulesSortKey[] = ['name', 'matches'];
 
-  private readonly rules = signal<RuleDto[]>([]);
-  protected readonly loaded = signal(false);
-  protected readonly loadError = signal<string | null>(null);
+  private readonly rules = this.store.rules;
+  protected readonly hasLoaded = this.store.hasLoaded;
+  protected readonly loadError = computed(() => {
+    const problem = this.store.loadError();
+    return problem === null ? null : problemText(problem, this.i18n);
+  });
   private readonly pickedFilter = signal<RulesFilter>('all');
   protected readonly order = signal<RulesOrder>(DEFAULT_ORDER);
 
@@ -107,18 +98,15 @@ export class RulesSectionComponent implements OnInit {
   );
 
   private readonly newRuleButton = viewChild.required<ButtonComponent>('newRule');
-  private pollTimer: ReturnType<typeof setTimeout> | null = null;
-  private load: Subscription | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.cancelLoad());
     effect(() => this.feedLines.loadMissingSubscriptions(this.rules()));
   }
 
   ngOnInit(): void {
     this.feedLines.loadSubscriptionsIfStale();
     this.labels.reloadIfStale();
-    this.loadRules();
+    this.store.watch(this.destroyRef);
   }
 
   protected pickFilter(filter: RulesFilter): void {
@@ -131,36 +119,24 @@ export class RulesSectionComponent implements OnInit {
 
   /** The label a rule sets; null for a mute rule, until the labels have loaded, and for a label that is gone. */
   protected findLabel(action: RuleAction): LabelTally | null {
-    if (action.type !== 'label') return null;
-    return this.labels.labels().find((label) => label.id === action.labelId) ?? null;
+    return action.type === 'label' ? this.labels.byId(action.labelId) : null;
   }
 
   protected openDialog(rule: RuleDto | null): void {
     this.dialog
-      .open<RuleDialogResult, RuleDialogData>(RuleDialogComponent, {
+      .open<RuleChange, RuleDialogData>(RuleDialogComponent, {
         panelClass: 'app-dialog',
         data: { rule },
       })
-      .closed.subscribe((result) => {
-        if (result !== undefined) this.adoptChange(result);
+      .closed.subscribe((change) => {
+        if (change === undefined) return;
+        this.keepFocus();
+        this.store.adoptChange(change);
       });
   }
 
   private filterRules(filter: RulesFilter): RuleDto[] {
     return this.rules().filter((rule) => filter === 'all' || rule.action.type === filter);
-  }
-
-  private adoptChange(change: RuleDialogResult): void {
-    this.keepFocus();
-    const holdsEveryRule = this.loaded() && this.loadError() === null;
-    const changedId = change.type === 'saved' ? change.rule.id : change.ruleId;
-    this.rules.update((rules) => {
-      const others = rules.filter((rule) => rule.id !== changedId);
-      return change.type === 'saved' ? [...others, change.rule] : others;
-    });
-    if (holdsEveryRule) this.schedulePoll();
-    else this.loadRules();
-    this.reloadLists();
   }
 
   /** The closed dialog gave the focus back to its button, which loses it when its row moves or goes. */
@@ -169,57 +145,5 @@ export class RulesSectionComponent implements OnInit {
     afterNextRender(() => (focused?.isConnected ? focused.focus() : this.newRuleButton().focus()), {
       injector: this.injector,
     });
-  }
-
-  /** Restarts the wait: a list still in flight when a change lands may have been read before it. */
-  private schedulePoll(): void {
-    this.cancelLoad();
-    if (!this.rules().some((rule) => rule.matching)) return;
-    this.pollTimer = setTimeout(() => this.loadRules(), MATCHING_POLL_MS);
-  }
-
-  private loadRules(): void {
-    this.cancelLoad();
-    this.load = this.api.list().subscribe({
-      next: ({ rules }) => {
-        const finished = this.hasFinishedMatching(rules);
-        this.rules.set(rules);
-        this.finishLoad(null);
-        if (finished) this.reloadLists();
-      },
-      error: (error: HttpErrorResponse) => this.finishLoad(this.errorText(error)),
-    });
-  }
-
-  private finishLoad(error: string | null): void {
-    this.loadError.set(error);
-    this.loaded.set(true);
-    this.schedulePoll();
-  }
-
-  private cancelLoad(): void {
-    if (this.pollTimer !== null) clearTimeout(this.pollTimer);
-    this.pollTimer = null;
-    this.load?.unsubscribe();
-    this.load = null;
-  }
-
-  private hasFinishedMatching(fresh: readonly RuleDto[]): boolean {
-    const matchingIds = new Set(
-      this.rules()
-        .filter((rule) => rule.matching)
-        .map((rule) => rule.id),
-    );
-    return fresh.some((rule) => !rule.matching && matchingIds.has(rule.id));
-  }
-
-  private reloadLists(): void {
-    this.entries.reload();
-    this.readingCounts.reloadWithLabels();
-    this.trendingCount.load();
-  }
-
-  private errorText(error: HttpErrorResponse): string {
-    return problemText(parseProblem(error), this.i18n);
   }
 }

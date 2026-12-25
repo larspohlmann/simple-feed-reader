@@ -86,12 +86,24 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('ArticleSummariesSectionComponent');
   });
 
-  it('loads the Saved searches page on its own path', async () => {
-    const route = sections.find((candidate) => candidate.path === 'saved-searches')!;
+  it('loads the Email digest page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'email-digest')!;
     const loaded = await (route.loadComponent as () => Promise<unknown>)();
 
-    expect((loaded as { name: string }).name).toBe('SavedSearchesSectionComponent');
+    expect((loaded as { name: string }).name).toBe('EmailDigestSectionComponent');
   });
+
+  it.each(['/email', '/saved-searches'])(
+    'forwards the retired %s to Email digest, so an old link still lands (#3233)',
+    async (from) => {
+      TestBed.configureTestingModule({ providers: [provideRouter(SETTINGS_ROUTES)] });
+      const router = TestBed.inject(Router);
+
+      await router.navigateByUrl(from);
+
+      expect(router.url).toBe('/email-digest');
+    },
+  );
 
   it('loads the muted posts, of every rule and of one, as pages under Rules', async () => {
     for (const path of ['rules/muted', 'rules/muted/:ruleId']) {

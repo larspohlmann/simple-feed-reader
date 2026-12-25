@@ -1,5 +1,6 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, of } from 'rxjs';
+import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
 import { SavedSearchDraft } from '../saved-search-api-shapes';
 import { PendingDigestChoices } from './pending-digest-choices';
@@ -20,17 +21,20 @@ import { sameMembers } from './same-members';
 export class SavedSearchesStore {
   private readonly api = inject(ReaderApi);
 
-  private readonly loaded = signal<SavedSearchWire[]>([]);
+  private readonly loaded = accountSignal<SavedSearchWire[]>([]);
   private readonly readSinceLoad = new ReadSinceLoad();
+  private readonly loads = new StaleGatedLoad();
   private readonly digestChoices = new PendingDigestChoices({
+    rows: this.loaded,
+    loads: this.loads,
     save: (id, includeInDigest) => this.api.updateSavedSearch(id, { includeInDigest }),
-    adopt: (id, includeInDigest) => this.adoptIncludeInDigest(id, includeInDigest),
-    reload: () => this.load(),
+    load: () => this.load(),
   });
 
-  private readonly storedIncludedNetworks = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
-    equal: sameMembers,
-  });
+  private readonly storedIncludedNetworks = accountSignal<ReadonlySet<SocialNetworkName>>(
+    new Set(),
+    { equal: sameMembers },
+  );
   /** The social networks whose feeds count in saved searches; every other network's are left out. */
   readonly includedNetworks = this.storedIncludedNetworks.asReadonly();
   readonly excludedNetworks = computed<ReadonlySet<SocialNetworkName>>(
@@ -38,9 +42,7 @@ export class SavedSearchesStore {
     { equal: sameMembers },
   );
 
-  private readonly loads = new StaleGatedLoad();
-
-  private readonly loadedOnce = signal(false);
+  private readonly loadedOnce = accountSignal(false);
   /** False until the first load() response is adopted, so an empty list is told apart from an unanswered one. */
   readonly hasLoaded = this.loadedOnce.asReadonly();
 
@@ -51,20 +53,22 @@ export class SavedSearchesStore {
   /** The sidebar view: each search with its unread count, the matches read
    *  since the last load already subtracted. */
   readonly savedSearches: Signal<SavedSearchDto[]> = computed(() =>
-    this.loaded()
-      .map((row) => this.digestChoices.overlay(row))
-      .map((wire) => ({
-        id: wire.id,
-        slug: wire.slug,
-        term: wire.term,
-        wholeWord: wire.wholeWord,
-        phrase: wire.phrase,
-        position: wire.position,
-        unreadCount: this.readSinceLoad.countUnread(wire.unreadEntryIds),
-        memberCount: wire.memberCount,
-        includeInDigest: wire.includeInDigest,
-      })),
+    this.digestChoices.rows().map((wire) => ({
+      id: wire.id,
+      slug: wire.slug,
+      term: wire.term,
+      wholeWord: wire.wholeWord,
+      phrase: wire.phrase,
+      position: wire.position,
+      unreadCount: this.readSinceLoad.countUnread(wire.unreadEntryIds),
+      memberCount: wire.memberCount,
+      includeInDigest: wire.includeInDigest,
+    })),
   );
+
+  constructor() {
+    onIdentityChange(() => this.loads.forget());
+  }
 
   load(): void {
     const readsWhenSent = this.readSinceLoad.ids();
@@ -159,14 +163,6 @@ export class SavedSearchesStore {
   }
 
   setIncludeInDigest(id: number, value: boolean): void {
-    if (this.loaded().some((row) => row.id === id)) this.digestChoices.choose(id, value);
-  }
-
-  /** A load sent before the PATCH answered may have read the old value, so a new one cancels it. */
-  private adoptIncludeInDigest(id: number, includeInDigest: boolean): void {
-    this.loaded.update((rows) =>
-      rows.map((row) => (row.id === id ? { ...row, includeInDigest } : row)),
-    );
-    this.load();
+    this.digestChoices.choose(id, value);
   }
 }

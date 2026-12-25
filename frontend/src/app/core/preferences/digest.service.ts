@@ -74,8 +74,7 @@ export class DigestService {
     this.writeAll();
   }
 
-  /** Sends a one-off test digest; the caller (the email section) owns the
-   *  in-flight and result state, the same split as `AuthService.resendVerification()`. */
+  /** Sends a one-off test digest; the caller owns the in-flight and result state. */
   sendTest(days: number): Observable<DigestTestMailResult> {
     return this.writer.sendTest(days);
   }

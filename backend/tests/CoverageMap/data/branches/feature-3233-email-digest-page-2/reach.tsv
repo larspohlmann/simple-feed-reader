@@ -1,0 +1,564 @@
+src/Doctrine/BulkInsert.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Doctrine/ContentWrite/ContentWriteConnection.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/ContentWrite/ContentWriteDriver.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/ContentWrite/ContentWriteMiddleware.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/ContentWrite/ContentWriteStatement.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/ContentWrite/WrittenTables.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/EntryPlanHint.php
+	tests/Command/RefreshFeedsCommandTest.php
+	tests/Controller/Api/AccountBackupControllerTest.php
+	tests/Controller/Api/TrendingStoryEntriesControllerTest.php
+	tests/Repository/RetentionRepositoryTest.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Curation/YourStream/YourStreamTallyReaderTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Search/DigestSource/SavedSearchDigestSourceTest.php
+src/Doctrine/EntryPlanHintWalker.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/SqliteConnectionSetupDriver.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/SqliteConnectionSetupMiddleware.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/UserDefaultLabelListener.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/UserSettingsRowsListener.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Doctrine/ViewedImpliesHiddenListener.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Dto/Rule/UpdateRuleDigestRequest.php
+	tests/Controller/Api/RuleControllerTest.php
+src/Entity/AccountLimits.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/CanonicalItem.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Entity/DigestSettings.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/Entry.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryAuthor.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryDates.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryDiscussion.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Entity/EntryGuid.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryHeadline.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryImage.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryLabel.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Entity/EntryLabelRule.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Entity/EntryLocation.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryMedia.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntrySharedContent.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/EntryState.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Entity/EntryText.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/Feed.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/FeedTraits.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/Headline.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/InclusionSwitches.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/InstanceSetting.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/KeyedByUser.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/Label.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/LabelPositions.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Entity/MutedEntry.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Entity/PersistedId.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/Rule.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Entity/SavedSearch.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/SavedSearchEntry.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/Subscription.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Entity/User.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Enum/EntryView.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Enum/InclusionSurface.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Enum/ListOrder.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Enum/SourceFormat.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Enum/Support/BackedValues.php
+	tests/Controller/Api/EntryControllerTest.php
+	tests/Repository/ThreadChainRepositoryTest.php
+	tests/Service/Curation/Recommendation/Pool/ArticleLinesTest.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerTest.php
+	tests/Service/Operations/Backup/AccountBackupExporterTest.php
+	tests/Service/Operations/Backup/Support/BackupSchemaCoverageTest.php
+	tests/Service/Social/BlueskyPost/PostEnricherTest.php
+	tests/Service/Social/Completion/ShareEnrichmentQueueTest.php
+src/Kernel.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/CollapseScope.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/DatabasePlatform.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/DateOrderedPage.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/DigestSettingsRepository.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/DuplicateCollapseDql.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EffectiveReadState.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryAliases.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryCategoryRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/EntryCopyRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/EntryDuplicateAttacher.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryLabelDql.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryLabelRemovalRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/EntryLabelRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/EntryLikeDql.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListOrdering.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListRepository.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListRow.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListRowEnrichment.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListRowGroupings.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListRowHydrator.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListRowMarks.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListRowSubscription.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryListScope.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Repository/EntryListSort.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryProjection.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Library/Rule/RuleEditorTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryQuery.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Repository/EntryScopePredicates.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryShareDql.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/EntryStateRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/InclusionScopeDql.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/InstanceSettingRepository.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/LabelRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Repository/LabelScope.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+src/Repository/MutedEntryDql.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/MutedEntryRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/QuotedLinkJoin.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/RuleCandidateRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/RuleDigestRepository.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Controller/Api/EntryListCacheTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+	tests/Controller/Api/RuleControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Library/Rule/RuleEditorTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Repository/RuleLabelRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/RuleRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+src/Repository/SavedSearchEntryRepository.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/SavedSearchMemberDql.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/SavedSearchNetworkDql.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/SavedSearchRepository.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/SearchTermsPredicateBuilder.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/SubscriptionDisplayTitle.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/SubscriptionRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/SubscriptionScopeRepository.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/TagExclusionDql.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/TagLineageDql.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/ThreadRootDql.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/UnreadDql.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Repository/UserChangeRepository.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Repository/UserSettingsRowLookup.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Foundation/Clock/NaiveUtcClock.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Foundation/Text/Support/ClippedText.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Foundation/Text/Support/PlainText.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Foundation/Text/Support/Whitespace.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+src/Service/Foundation/Url/Support/AbsoluteHttpUrl.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Foundation/Url/Support/UrlOrigin.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Foundation/UserChanges/UserChanges.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Ingestion/Language/Factory/LanguageDetectionFactory.php
+	tests/Controller/Api/EntryControllerTest.php
+	tests/Repository/ThreadChainRepositoryTest.php
+	tests/Service/Curation/Recommendation/Pool/ArticleLinesTest.php
+	tests/Service/Operations/Backup/AccountBackupExporterTest.php
+	tests/Service/Operations/Backup/Support/BackupSchemaCoverageTest.php
+	tests/Service/Social/BlueskyPost/PostEnricherTest.php
+	tests/Service/Social/Completion/ShareEnrichmentQueueTest.php
+src/Service/Ingestion/Language/PreviewLanguage.php
+	tests/Service/Ingestion/Refresh/RefreshRunner/RefreshRunnerTest.php
+src/Service/Library/Label/DigestSource/LabelDigestSource.php
+	tests/Controller/Api/MeDigestTestControllerTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Operations/Worker/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/DigestComposerTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsHealthTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsTest.php
+	tests/Service/Outbound/Mail/Digest/SendTestDigestTest.php
+src/Service/Library/Label/EntryLabeling.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Label/LabelEditor.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Label/LabelNameLock.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/ListCache/DeclaredWrites.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Library/ListCache/ListCacheKeys.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Library/ListCache/ListCacheMarks.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Library/ListCache/ListCachePool.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Library/ListCache/ListCacheStores.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Library/ListCache/ListContentWrites.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Library/ListCache/Model/ListCacheWriteEffect.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Library/ListCache/MuteExemptionWrites.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/ListCache/ReaderWrites.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Reading/EntryStateResolver.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Rule/Factory/EntryTextFactory.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Rule/Factory/RuleFactory.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Rule/RuleActions.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Rule/RuleDigestInclusion.php
+	tests/Controller/Api/EntryControllerMutedTest.php
+	tests/Controller/Api/EntryListCacheTest.php
+	tests/Controller/Api/ListCacheWriteEffectsTest.php
+	tests/Controller/Api/RuleControllerLabelTest.php
+	tests/Controller/Api/RuleControllerTest.php
+	tests/DependencyInjection/EveryApplicationServiceBuildsTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+src/Service/Library/Rule/RuleEditor.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Rule/RuleLock.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Rule/RuleMatcher.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Library/Rule/Support/RuleText.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+src/Service/Library/Search/DigestSource/SavedSearchDigestSource.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Operations/Logging/Loki/LokiPushHandler.php
+	tests/Command/E2eSeedAdminSubscriptionCommandTest.php
+	tests/Command/RecommendationDrainCommandTest.php
+	tests/Entity/FeedEntryTest.php
+	tests/EventListener/ListCacheSwitchedListenerTest.php
+	tests/Http/ListSourceHeadersTest.php
+	tests/Http/SubscriptionJsonListTest.php
+	tests/Repository/CatalogCategoryRepositoryTest.php
+	tests/Repository/EntryShareRepositoryTest.php
+	tests/Repository/RecommendationRunRepositoryTest.php
+	tests/Repository/SubscriptionDayRepositoryTest.php
+	tests/Repository/TrendingSnapshotRepositoryTest.php
+	tests/Repository/TrendingStoryEntryListRepositoryTest.php
+	tests/Service/Content/LinkCard/LinkCardSweepTest.php
+	tests/Service/Content/Reader/Media/EmbedProvidersWiringTest.php
+	tests/Service/Curation/YourStream/YourStreamSettingsWriterTest.php
+	tests/Service/Curation/YourStream/YourStreamWordBuilderTest.php
+	tests/Service/Curation/YourStream/YourStreamWordStoreTest.php
+	tests/Service/Ingestion/Refresh/FeedOutcomePersisterTimelineTest.php
+	tests/Service/Library/Rule/RuleEditorTest.php
+	tests/Service/Library/SavedListExport/SavedListScopeResolverTest.php
+	tests/Service/Library/Search/EntryIndexerTest.php
+	tests/Service/Library/Subscription/BulkSubscriberTest.php
+	tests/Service/Operations/Backup/Dto/BackupLine/TagLineTest.php
+	tests/Service/Operations/Backup/SavedFeedBackupTest.php
+	tests/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepWiringTest.php
+	tests/Service/Operations/Settings/DebugInformationTest.php
+	tests/Service/Operations/Worker/BackfillRulesTest.php
+	tests/Service/Outbound/Fetch/ResponseExchange/ResponseExchangeWiringTest.php
+	tests/Service/Social/Notification/FeatureUse/NotificationPollInUseTest.php
+	tests/Service/Social/Social/DiscussionVotesTest.php
+	tests/Service/Social/Social/EntryLikingTest.php
+	tests/Service/Social/Social/ProfileImageSweepTest.php
+	tests/SmokeTest.php
+src/Service/Operations/Logging/RequestIdProvider.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Operations/Logging/RequestLogProcessor.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Operations/Redis/Factory/RedisConnectionFactory.php
+	tests/Migrations/Version20261228090000Test.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Operations/Settings/InstanceSettings.php
+	tests/Repository/RuleDigestRepositoryTest.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Library/Rule/RuleDigestInclusionTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/DigestComposer.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/DigestLinkBuilder.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/DigestSchedule.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestEntryModel.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestGroupModel.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestModel.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestSectionModel.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/Model/DigestSweepReportModel.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/Digest/SendDueDigests.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Outbound/Mail/MailCapability.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/AuthorHandle/AuthorHandles.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+src/Service/Social/Bluesky/BlueskyProfileFeedRule.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Bluesky/Support/BlueskyProfileFeed.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Lemmy/LemmyProfileFeedRule.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Lemmy/Support/LemmyProfileFeed.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Mastodon/MastodonProfileFeedRule.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Mastodon/Support/MastodonProfileFeed.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Social/FeedNetworkListener.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Social/ProfileFeeds.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Social/Support/SocialFeedClassifier.php
+	tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php
+src/Service/Social/Social/Support/SocialFeedUrl.php
+	tests/Service/Outbound/Mail/Digest/SendDueDigestsReaderErrorTest.php

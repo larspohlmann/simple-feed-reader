@@ -63,7 +63,7 @@
       <app-error-banner class="state" [message]="message" />
     }
 
-    @if (loaded() && visibleRules().length === 0 && loadError() === null) {
+    @if (hasLoaded() && visibleRules().length === 0 && loadError() === null) {
       <p class="empty" data-testid="rules-empty">
         {{ 'settings.rules.empty.' + filter() | transloco }}
       </p>

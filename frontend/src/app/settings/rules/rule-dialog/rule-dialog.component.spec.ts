@@ -11,7 +11,7 @@ import {
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of } from 'rxjs';
-import { aLabelTally } from '../../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../../testing/label-testing';
 import { aRule, onlyFeeds } from '../../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
@@ -21,8 +21,8 @@ import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../../reader/models';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../../reader/testing/subscription.factory';
-import { RuleDraft, RuleDto } from '../rules-api';
-import { RuleDialogComponent, RuleDialogResult } from './rule-dialog.component';
+import { RuleChange, RuleDraft, RuleDto } from '../rules-api';
+import { RuleDialogComponent } from './rule-dialog.component';
 
 const URL = '/api/me/rules';
 
@@ -45,10 +45,10 @@ const MUTE_CRYPTO: RuleDraft = {
 
 describe('RuleDialogComponent', () => {
   let http: HttpTestingController;
-  let results: (RuleDialogResult | undefined)[];
+  let results: (RuleChange | undefined)[];
   let opener: HTMLButtonElement;
   const labels = {
-    labels: signal<LabelTally[]>([]),
+    ...heldLabels(signal<LabelTally[]>([])),
     error: signal<Problem | null>(null),
     create: jest.fn<Observable<LabelPill>, [string]>(),
     reload: jest.fn(),
@@ -95,7 +95,7 @@ describe('RuleDialogComponent', () => {
 
   function open(rule: RuleDto | null): void {
     TestBed.inject(Dialog)
-      .open<RuleDialogResult>(RuleDialogComponent, { data: { rule } })
+      .open<RuleChange>(RuleDialogComponent, { data: { rule } })
       .closed.subscribe((result) => results.push(result));
     TestBed.tick();
   }

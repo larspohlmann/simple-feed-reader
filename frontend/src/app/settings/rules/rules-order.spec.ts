@@ -1,5 +1,5 @@
 import { aRule } from '../../../testing/rule-testing';
-import { buildNameCollator } from './rule-feeds';
+import { buildNameCollator } from './name-collator';
 import { DEFAULT_ORDER, RulesOrder, nextOrder, sortRules } from './rules-order';
 import { RuleDto } from './rules-api';
 

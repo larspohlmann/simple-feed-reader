@@ -241,8 +241,8 @@ you choose, with filters and a subscribe button on every row.
 
 ### Preferences, email, account
 
-Reading preferences; the email digest with its cadence and format; your
-account and passkeys.
+Reading preferences; the email digest with its schedule and what it includes;
+your account and passkeys.
 
 ![Preferences](screenshots/settings-preferences-light.webp)
 
@@ -276,7 +276,8 @@ recommendations.
 
 ## The email digest
 
-An optional email groups the new entries of the saved searches and followed stories you choose.
+An optional email groups the new entries of the saved searches and followed stories you choose, and those your chosen
+rules label. Settings → Email digest holds the schedule, a switch for each of them and a test mail.
 
 <p>
   <img src="screenshots/digest-light.webp" alt="Email digest of new matches" width="74%">

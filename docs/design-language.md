@@ -1287,6 +1287,12 @@ reuses the same `startOpen`/`opened`/`label`/`[summary]` API. Use `drill-in`
 for an advanced or Expert section that expands in place inside a settings
 group.
 
+**A counter in the summary.** Settings › Email digest lists its sources as `drill-in`
+disclosures in one group: a `sm` icon, the title at weight 600, then "3 of 13" in
+`--text-secondary` at `--fs-sm`, right after the title. The counter tells a closed section's
+state, so it is absent until the list has loaded and reads "Not loaded" when that failed.
+Hairlines separate the sections (`digest-source.component.scss`).
+
 ---
 
 ### `<app-file-drop>`
@@ -3139,7 +3145,8 @@ Compose the `shared/settings/` primitives; do not restyle the look (see
 3. **One `<app-settings-row>` per control**, with the control projected on the
    right. Add an `<app-info-tip rowTitleTip>` for help on the title.
 4. **`<app-disclosure appearance="drill-in">`** for an advanced or Expert
-   grouping that expands in place inside the group.
+   grouping that expands in place inside the group, or for a long list of rows,
+   with a counter in its summary (see [`<app-disclosure>`](#app-disclosure)).
 5. **`<app-settings-save-bar>`** for the typed fields (text, number). Toggles
    and selects save on change instead — confirm those with the global toast.
 6. **Extend `DraftSettingsService`** (`shared/settings/draft-settings.service.ts`)

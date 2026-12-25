@@ -14,12 +14,24 @@ final readonly class DigestSweepReportModel implements VerdictReportInterface
         public int $considered,
         public int $sent,
         public int $skippedEmpty,
+        private int $failed = 0,
     ) {
     }
 
     public static function none(): self
     {
         return new self(0, 0, 0);
+    }
+
+    #[\NoDiscard]
+    public function counting(DigestAttempt $attempt): self
+    {
+        return new self(
+            $this->considered + 1,
+            $this->sent + (DigestAttempt::Sent === $attempt ? 1 : 0),
+            $this->skippedEmpty + (DigestAttempt::NothingToReport === $attempt ? 1 : 0),
+            $this->failed + (DigestAttempt::Errored === $attempt ? 1 : 0),
+        );
     }
 
     /** @return array{considered: int, sent: int, skippedEmpty: int} */
@@ -30,6 +42,8 @@ final readonly class DigestSweepReportModel implements VerdictReportInterface
 
     public function runVerdict(): RunVerdict
     {
-        return RunVerdict::fromWorkDone($this->sent + $this->skippedEmpty);
+        return $this->failed > 0
+            ? RunVerdict::Failed
+            : RunVerdict::fromWorkDone($this->sent + $this->skippedEmpty);
     }
 }

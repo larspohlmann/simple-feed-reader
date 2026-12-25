@@ -12,11 +12,11 @@ use App\Entity\SavedSearch;
 use App\Entity\SavedSearchEntry;
 use App\Entity\SavedSearchNetworkInclusion;
 use App\Entity\Subscription;
-use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Repository\EntryListRepository;
+use App\Repository\RuleDigestRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Service\Outbound\Mail\Digest\DigestComposer;
 use App\Service\Outbound\Mail\Digest\DigestLinkBuilder;
@@ -28,6 +28,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\BuildsDigestComposer;
 use App\Tests\Support\FixedDigestSource;
 use App\Tests\Support\FixedPublicBaseUrl;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\TrendingFixtures;
 
@@ -35,6 +36,7 @@ use App\Tests\Support\TrendingFixtures;
 final class DigestComposerTest extends DbTestCase
 {
     use BuildsDigestComposer;
+    use NamesLabels;
 
     private const int GONE = 999999;
 
@@ -322,12 +324,13 @@ final class DigestComposerTest extends DbTestCase
         $rust = $this->search('rust');
         $this->member($rust, 'Match', 'Feed A', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
         $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
+        $this->persistLabelledPost();
 
         $model = $this->composer->compose($this->user, $this->since);
 
         self::assertNotNull($model);
-        self::assertSame(['rust', 'Alpha leads'], array_column($model->groups, 'title'));
-        self::assertSame(2, $model->totalCount);
+        self::assertSame(['rust', 'Alpha leads', 'Work'], array_column($model->groups, 'title'));
+        self::assertSame(3, $model->totalCount);
         self::assertSame('Alpha leads', $model->groups[1]->entries[0]->title);
         self::assertFalse($model->groups[1]->hasMore);
     }
@@ -352,22 +355,19 @@ final class DigestComposerTest extends DbTestCase
         );
     }
 
-    public function testAStorySectionLinksToItsStory(): void
+    public function testAMailOfStoriesAloneOpensTheReadersStartPage(): void
     {
-        $story = $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
+        $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
 
         $model = $this->composer->compose($this->user, $this->since);
 
         self::assertNotNull($model);
-        self::assertSame(
-            'https://reader.example/trending/stories/' . $story->requireId(),
-            $model->groups[0]->moreUrl,
-        );
+        self::assertSame('https://reader.example/', $model->openReaderUrl);
     }
 
-    public function testAMailOfStoriesAloneOpensTheReadersStartPage(): void
+    public function testAMailOfLabelsAloneOpensTheReadersStartPage(): void
     {
-        $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
+        $this->persistLabelledPost();
 
         $model = $this->composer->compose($this->user, $this->since);
 
@@ -437,7 +437,7 @@ final class DigestComposerTest extends DbTestCase
         return $entry;
     }
 
-    private function followedStory(string $headline, string $joinedAt): TrendingStory
+    private function followedStory(string $headline, string $joinedAt): void
     {
         $fixtures = (new TrendingFixtures($this->entityManager))->ownedBy($this->user);
         $feed = $fixtures->feed('story-' . bin2hex(random_bytes(4)));
@@ -445,8 +445,15 @@ final class DigestComposerTest extends DbTestCase
         $fixtures->follow($this->user, $story, $joinedAt);
         self::getContainer()->get(TrendingStoryFollowRepository::class)
             ->changeDigestInclusion($this->user->requireId(), $story->requireId(), true);
+    }
 
-        return $story;
+    private function persistLabelledPost(): void
+    {
+        $label = $this->labelNamed($this->user, 'Work');
+        $rule = $this->persistLabelingRule($label);
+        self::getContainer()->get(RuleDigestRepository::class)
+            ->changeDigestInclusion($this->user->requireId(), $rule->requireId(), true);
+        $this->attachLabelByRule($label, $this->post('Labelled'), $rule);
     }
 
     private function markRead(string $title): void

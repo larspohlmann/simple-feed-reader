@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Outbound\Mail\Digest;
 
-use App\Entity\DigestSettings;
-use App\Entity\User;
-use App\Enum\DigestCadence;
 use App\Enum\MailKind;
 use App\Repository\MailSendFailureRepository;
 use App\Service\Outbound\Mail\Digest\DigestMailer\DigestMailerInterface;
@@ -18,9 +15,7 @@ use App\Service\Outbound\Mail\MailFailureRecorder\MailDeliveryHealth;
 use App\Service\Outbound\Mail\MailSendingSettings\MailSendingSettingsInterface;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BuildsDigestComposer;
-use App\Tests\Support\SavedSearchMatchFixture;
 use App\Tests\Support\SeedsDigestReaders;
-use App\Tests\Support\StoredUserSettings;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\NullLogger;
@@ -111,23 +106,5 @@ final class SendDueDigestsHealthTest extends DbTestCase
         $settings->method('isSendingEnabled')->willReturn(true);
 
         return new MailCapability($settings);
-    }
-
-    /** Daily cadence, send hour 8, so at NOW (09:30) the occurrence is 08:00 today. */
-    private function dueSettings(User $user, ?\DateTimeImmutable $lastSentAt): DigestSettings
-    {
-        $settings = StoredUserSettings::digest($this->entityManager, $user);
-        $settings->setEnabled(true);
-        $settings->setCadence(DigestCadence::Daily);
-        $settings->setSendHour(8);
-        $settings->setLastSentAt($lastSentAt);
-
-        return $settings;
-    }
-
-    private function givenOneMatch(User $user): void
-    {
-        (new SavedSearchMatchFixture($this->entityManager))
-            ->oneMatch($user, 'rust', new \DateTimeImmutable('2026-08-28T08:30:00Z'));
     }
 }

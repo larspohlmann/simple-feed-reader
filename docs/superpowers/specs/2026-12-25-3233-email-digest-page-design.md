@@ -122,7 +122,8 @@ My calls:
 **Frontend**
 
 - A `RulesStore` holds the rules, their loading and the wait for matching, which live inside the Rules page component
-  today. The Rules page and the digest page both read it, so they cannot disagree.
+  today. The Rules page and the digest page both read it, so they cannot disagree. It keeps the rules between visits, as
+  the stores of saved searches and followed stories do.
 - The digest page is composed of three parts: the schedule, one source section component used three times, and the test
   mail. The section knows only a title, rows and switches. `EmailSectionComponent` and `SavedSearchesSectionComponent` go.
 - The switches use `PendingDigestChoices`, as in the two existing stores, and the sections `<app-disclosure>`.
@@ -141,9 +142,10 @@ Two pull requests, each fit to ship.
 ## Left to the builder
 
 - Names, file split and test layout.
-- Query cost on MySQL and SQLite with a rule that labelled thousands of posts: the read must stay bound to the time since
-  the last mail. The label counts, the labelled list and the clean-up must not get slower. The rules list counts matches
-  for every rule; check what that adds to opening the digest page.
+- Query cost on MySQL and SQLite with a rule that labelled thousands of posts: the read starts from the label's posts, so
+  it grows with the label and not only with the time since the last mail; with 5,000 posts it took 12 ms on MySQL and
+  7 ms on SQLite, and starting from the date was slower on MySQL. The label counts, the labelled list and the clean-up
+  must not get slower. The rules list counts matches for every rule; check what that adds to opening the digest page.
 - Locking and order of writes when a rule, a hand label and an arriving post meet on one post.
 
 ## Framework check

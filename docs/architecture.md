@@ -347,8 +347,9 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
   `RuleActionHandlerInterface`; each action implements it in its own module and keeps its own data there, so
   `Library/Rule` names none of them. `Library/Mute` is the first, `Library/Label` the second.
 - **A digest source lives with its data** (#3233). `Outbound/Mail` owns `DigestSourceInterface` and turns the ids a
-  source returns into the mail; `Library/Search` (saved searches) and `Curation/Trending` (followed stories) implement
-  it, so `Outbound/Mail` names neither. Their `#[AsTaggedItem]` priority is the order of the mail.
+  source returns into the mail; `Library/Search` (saved searches), `Curation/Trending` (followed stories) and
+  `Library/Label` (labels set by rules) implement it, so `Outbound/Mail` names none of them. Their `#[AsTaggedItem]`
+  priority is the order of the mail.
 - **Linking a self-thread's continuations is its own module** (#2658): `Social/Thread` (`ThreadParents`) would close
   `BlueskyPost → Social → Subscription → Completion → BlueskyPost` in `Social/Social`.
 

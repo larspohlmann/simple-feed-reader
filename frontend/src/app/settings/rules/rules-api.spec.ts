@@ -59,6 +59,14 @@ describe('RulesApi', () => {
     request.flush({ rule: {} });
   });
 
+  it('patches only the digest switch of a rule', () => {
+    api.setInDigest(7, true).subscribe();
+    const request = http.expectOne('/api/me/rules/7');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ includeInDigest: true });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('deletes one rule by id', () => {
     api.remove(7).subscribe();
     const request = http.expectOne('/api/me/rules/7');

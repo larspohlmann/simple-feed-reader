@@ -11,4 +11,5 @@ enum DigestAttempt
     case NothingToReport;
     case SendFailed;
     case Sent;
+    case Errored;
 }

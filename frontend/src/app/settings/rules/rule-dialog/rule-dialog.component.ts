@@ -4,7 +4,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Observable, map } from 'rxjs';
-import { LanguageService } from '../../../core/i18n/language.service';
 import { Problem, parseProblem, problemText } from '../../../core/problem';
 import { LABEL_NAME_MAX } from '../../../reader/labels/labels.models';
 import { LabelsStore } from '../../../reader/labels/labels.store';
@@ -22,9 +21,10 @@ import {
 import { OverlayPanelComponent } from '../../../shared/overlay-panel/overlay-panel.component';
 import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.component';
 import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
+import { injectNameCollator } from '../name-collator';
 import { ACTION_SYMBOLS, RULE_ACTION_TYPES, RULE_KINDS, RuleActionType, RuleKind } from '../rule';
-import { UNKNOWN_FEED_PROBLEM, buildNameCollator } from '../rule-feeds';
-import { RuleDto, RulesApi } from '../rules-api';
+import { UNKNOWN_FEED_PROBLEM } from '../rule-feeds';
+import { RuleChange, RuleDto, RulesApi } from '../rules-api';
 import { FeedsScope, RuleForm } from './rule-form';
 
 const UNKNOWN_LABEL_PROBLEM = 'rule_unknown_label';
@@ -34,11 +34,6 @@ export interface RuleDialogData {
   /** Null for a new rule. */
   readonly rule: RuleDto | null;
 }
-
-/** What the dialog changed on the server; it closes without one when it changed nothing. */
-export type RuleDialogResult =
-  | { readonly type: 'saved'; readonly rule: RuleDto }
-  | { readonly type: 'removed'; readonly ruleId: number };
 
 @Component({
   selector: 'app-rule-dialog',
@@ -59,19 +54,18 @@ export type RuleDialogResult =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RuleDialogComponent {
-  private readonly ref = inject<DialogRef<RuleDialogResult>>(DialogRef);
+  private readonly ref = inject<DialogRef<RuleChange>>(DialogRef);
   private readonly api = inject(RulesApi);
   private readonly confirm = inject(ConfirmService);
   protected readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
-  private readonly language = inject(LanguageService);
   protected readonly subscriptions = inject(SubscriptionsStore);
   protected readonly rule = inject<RuleDialogData>(DIALOG_DATA).rule;
 
   protected readonly form = new RuleForm(this.rule, {
     subscriptions: this.subscriptions.subscriptions,
-    labels: this.labels.labels,
-    collator: computed(() => buildNameCollator(this.language.lang())),
+    labels: this.labels,
+    collator: injectNameCollator(),
   });
 
   protected readonly inputValue = inputValue;
@@ -173,7 +167,7 @@ export class RuleDialogComponent {
     });
   }
 
-  private closeAfter(change: Observable<RuleDialogResult>): void {
+  private closeAfter(change: Observable<RuleChange>): void {
     this.ref.disableClose = true;
     this.error.set(null);
     change.subscribe({

@@ -59,11 +59,14 @@ trait PersistsEntryCopies
         ];
     }
 
-    private function persistInNewFeed(User $user, string $feedUrl, ?string $url): Entry
-    {
+    private function persistInNewFeed(
+        User $user,
+        string $feedUrl,
+        ?string $url,
+        \DateTimeImmutable $published = new \DateTimeImmutable('2026-12-20 10:00:00'),
+    ): Entry {
         $feed = $this->persistFeed($feedUrl);
         $this->subscribe($user, $feed);
-        $published = new \DateTimeImmutable('2026-12-20 10:00:00');
         $urlHash = null === $url ? null : hash('sha256', $url);
         $entry = new Entry($feed, 'guid', $url, 'Copy', $published, $published, $urlHash);
         $entry->setPublishedAt($published);

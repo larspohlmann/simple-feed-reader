@@ -15,12 +15,12 @@ admin_pending_approval:
     method_email_password: 'E-Mail und Passwort'
 digest:
     subject: 'Neu in deinen Feeds: %count% Einträge'
-    intro: "Das sind die neuen Einträge aus deinen gespeicherten Suchen und gefolgten Stories."
+    intro: "Das sind die neuen Einträge aus deinen gespeicherten Suchen, gefolgten Stories und Regeln."
     group_heading: '%title% (%count%)'
     more: '+ mehr → %url%'
-    footer: 'Verwalte deinen Digest unter Einstellungen → E-Mail.'
+    footer: 'Verwalte deinen Digest unter Einstellungen → E-Mail-Digest.'
     header: '%date% · %count% neue Beiträge'
     open_reader: 'Im Reader öffnen'
     manage_html: 'Verwalte deinen Digest unter %link%.'
-    manage_link_label: 'Einstellungen → E-Mail'
+    manage_link_label: 'Einstellungen → E-Mail-Digest'
     more_link: '+%count% weitere in „%title%“'

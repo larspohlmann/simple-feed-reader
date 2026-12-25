@@ -1,3 +1,4 @@
+import { Signal } from '@angular/core';
 import { LabelTalliesResponse, LabelTally } from '../app/reader/labels/labels.models';
 
 /** A plain label nothing carries; `over` names what a test is about. */
@@ -22,4 +23,10 @@ export const labelTallies = (over: Partial<LabelTalliesResponse> = {}): LabelTal
   labeledCount: 0,
   unreadLabeledCount: 0,
   ...over,
+});
+
+/** The part of `LabelsStore` that holds the labels and finds one, over a list the test sets. */
+export const heldLabels = <Labels extends Signal<readonly LabelTally[]>>(labels: Labels) => ({
+  labels,
+  byId: (id: number): LabelTally | null => labels().find((label) => label.id === id) ?? null,
 });

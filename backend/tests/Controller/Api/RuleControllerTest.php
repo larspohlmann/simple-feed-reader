@@ -11,6 +11,7 @@ use App\Enum\RuleConditionKind;
 use App\Service\Library\Rule\RuleEditor;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NamesLabels;
 use App\Tests\Support\RequestsRules;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class RuleControllerTest extends ApiTestCase
 {
     use MutesEntries;
+    use NamesLabels;
     use RequestsRules;
 
     private EntityManagerInterface $entityManager;
@@ -39,6 +41,7 @@ final class RuleControllerTest extends ApiTestCase
         yield 'create' => ['POST', self::RULES];
         yield 'change' => ['PUT', self::buildRuleUri(1)];
         yield 'delete' => ['DELETE', self::buildRuleUri(1)];
+        yield 'digest' => ['PATCH', self::buildRuleUri(1)];
     }
 
     public function testCreateListAndDelete(): void
@@ -497,6 +500,7 @@ final class RuleControllerTest extends ApiTestCase
             'action' => ['type' => 'mute'],
             'matchCount' => 1,
             'matching' => false,
+            'includeInDigest' => false,
         ]], $changed);
         self::assertSame(
             [[$user->requireId(), $football->requireId(), $rule->requireId()]],
@@ -555,6 +559,98 @@ final class RuleControllerTest extends ApiTestCase
             [$rule->requireId() => 2, $idle->requireId() => 0],
             array_column($listed['rules'], 'matchCount', 'id'),
         );
+    }
+
+    public function testARuleStartsOutsideTheDigest(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('digest-default@example.com');
+        $this->persistRule($user, RuleConditionKind::Words, 'election');
+
+        self::assertSame([false], $this->listDigestFlags($client, $this->jsonBearerFor($user)));
+    }
+
+    public function testThePatchPutsARuleIntoTheDigest(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('digest-on@example.com');
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $headers = $this->jsonBearerFor($user);
+
+        $this->send($client, 'PATCH', self::buildRuleUri($rule->requireId()), $headers, ['includeInDigest' => true]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([true], $this->listDigestFlags($client, $headers));
+    }
+
+    public function testThePatchAnswers404ForAnotherReadersRule(): void
+    {
+        $client = $this->bootClient();
+        $owner = $this->factory()->create('digest-owner@example.com');
+        $rule = $this->persistRule($owner, RuleConditionKind::Words, 'election');
+        $headers = $this->jsonBearerFor($this->factory()->create('digest-intruder@example.com'));
+
+        $this->send($client, 'PATCH', self::buildRuleUri($rule->requireId()), $headers, ['includeInDigest' => true]);
+
+        $this->assertRejected($client, Response::HTTP_NOT_FOUND);
+        self::assertSame([false], $this->listDigestFlags($client, $this->jsonBearerFor($owner)));
+    }
+
+    public function testThePatchRefusesABodyWithoutTheSwitch(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('digest-empty@example.com');
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $headers = $this->jsonBearerFor($user);
+
+        $this->send($client, 'PATCH', self::buildRuleUri($rule->requireId()), $headers, ['unrelated' => true]);
+
+        $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testSendingTheSameValueAgainAnswers204(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('digest-again@example.com');
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $headers = $this->jsonBearerFor($user);
+        $uri = self::buildRuleUri($rule->requireId());
+        $this->send($client, 'PATCH', $uri, $headers, ['includeInDigest' => true]);
+
+        $this->send($client, 'PATCH', $uri, $headers, ['includeInDigest' => true]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+    }
+
+    public function testEditingARuleKeepsItsPlaceInTheDigest(): void
+    {
+        $client = $this->bootClient();
+        $user = $this->factory()->create('digest-edit@example.com');
+        $rule = $this->persistRule($user, RuleConditionKind::Words, 'election');
+        $labelling = ['type' => 'label', 'labelId' => $this->labelNamed($user, 'Work')->requireId()];
+        $headers = $this->jsonBearerFor($user);
+        $uri = self::buildRuleUri($rule->requireId());
+        $this->send($client, 'PATCH', $uri, $headers, ['includeInDigest' => true]);
+
+        foreach ([['type' => 'mute'], $labelling] as $action) {
+            $this->send($client, 'PUT', $uri, $headers, self::buildBody('words', 'election', ['action' => $action]));
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertSame([true], $this->listDigestFlags($client, $headers));
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return list<mixed> includeInDigest of each listed rule
+     */
+    private function listDigestFlags(KernelBrowser $client, array $headers): array
+    {
+        $listed = $this->send($client, 'GET', self::RULES, $headers);
+        self::assertIsArray($listed['rules']);
+
+        return array_column($listed['rules'], 'includeInDigest');
     }
 
     /**

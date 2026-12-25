@@ -1,24 +1,16 @@
 import { Injectable, computed, inject, linkedSignal, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import { LanguageService } from '../../core/i18n/language.service';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
-import {
-  RuleFeeds,
-  buildNameCollator,
-  hasKnownFeed,
-  hasNoFeedLeft,
-  namedFeeds,
-  shortFeedName,
-} from './rule-feeds';
+import { injectNameCollator } from './name-collator';
+import { RuleFeeds, hasKnownFeed, hasNoFeedLeft, namedFeeds, shortFeedName } from './rule-feeds';
 
 /** How the section names each rule's feeds, from the subscriptions held. */
 @Injectable()
 export class RuleFeedLines {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly i18n = inject(TranslocoService);
-  private readonly language = inject(LanguageService);
 
-  readonly collator = computed(() => buildNameCollator(this.language.lang()));
+  readonly collator = injectNameCollator();
   private readonly sortedByTitle = computed(() => {
     const collator = this.collator();
     return [...this.subscriptions.subscriptions()].sort((left, right) =>

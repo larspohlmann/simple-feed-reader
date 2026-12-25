@@ -188,12 +188,12 @@
       "deleteNote": "Das Löschen deines Kontos entfernt deine Abonnements, Tags und Lesezustände dauerhaft. Exportiere deine Feeds vorher, wenn du sie behalten möchtest.",
       "deleteMessage": "Dies löscht dein Konto dauerhaft, mit allen Abonnements, Tags und Lesezuständen. Das kann nicht rückgängig gemacht werden."
     },
-    "email": {
-      "title": "E-Mail",
-      "mailDisabled": "Diese Instanz kann keine E-Mails versenden, daher ist die E-Mail-Zusammenfassung nicht verfügbar.",
-      "unverified": "Bestätige deine E-Mail-Adresse, um die Zusammenfassung zu aktivieren.",
+    "emailDigest": {
+      "title": "E-Mail-Digest",
+      "mailDisabled": "Diese Instanz kann keine E-Mails versenden, daher ist der E-Mail-Digest nicht verfügbar.",
+      "unverified": "Bestätige deine E-Mail-Adresse, um den Digest zu aktivieren.",
       "resend": "Bestätigungs-E-Mail erneut senden",
-      "enable": "Zusammenfassung per E-Mail senden",
+      "enable": "Digest per E-Mail senden",
       "cadence": "Häufigkeit",
       "daily": "Täglich",
       "weekly": "Wöchentlich",
@@ -216,18 +216,18 @@
       "testMailDaysRange": "Zwischen {{min}} und {{max}} Tagen.",
       "testMailDaysRangeError": "Wähle zwischen {{min}} und {{max}} Tagen.",
       "testMailSent": "Test-E-Mail gesendet – sieh in deinem Postfach nach.",
-      "testMailEmpty": "Deine einbezogenen Suchen und gefolgten Stories hatten in diesem Zeitraum keine Einträge, daher gab es nichts zu senden.",
+      "testMailEmpty": "Deine einbezogenen Suchen, gefolgten Stories und Regeln hatten in diesem Zeitraum keine Einträge, daher gab es nichts zu senden.",
       "testMailRateLimited": "Zu viele Test-E-Mails in kurzer Zeit. Warte ein paar Minuten und versuche es erneut.",
       "testMailFailed": "Die Test-E-Mail konnte nicht gesendet werden. Der Mailserver ist möglicherweise falsch konfiguriert oder nicht erreichbar – prüfe das Server-Log.",
-      "nothingIncluded": "Es ist keine gespeicherte Suche und keine gefolgte Story ausgewählt, daher hat die Zusammenfassung nichts zu senden.",
-      "includeFromSidebar": "Du nimmst sie über ihr ⋯-Menü in der Seitenleiste auf.",
-      "chooseSearches": "Gespeicherte Suchen wählen"
-    },
-    "savedSearches": {
-      "title": "Gespeicherte Suchen",
-      "caption": "Wähle, welche gespeicherten Suchen die E-Mail-Zusammenfassung enthält.",
-      "openEmail": "E-Mail-Einstellungen öffnen",
-      "empty": "Du hast noch keine gespeicherten Suchen. Speichere eine Suche, um ihre Treffer in die Zusammenfassung aufzunehmen."
+      "sources": "Im Digest enthalten",
+      "empty": {
+        "searches": "Du hast noch keine gespeicherten Suchen. Speichere eine Suche, um ihre Treffer in den Digest aufzunehmen.",
+        "stories": "Du folgst noch keiner Story. Folge unter „Im Trend“ einer Story, um ihre neuen Artikel in den Digest aufzunehmen.",
+        "rules": "Du hast noch keine Regel, die ein Label hinzufügt. Erstelle eine unter „Regeln“, um passende Beiträge in den Digest aufzunehmen."
+      },
+      "nothingIncluded": "Noch ist keine gespeicherte Suche, gefolgte Story oder Regel im Digest. Wähle oben welche aus.",
+      "counter": "{{included}} von {{total}}",
+      "notLoaded": "Nicht geladen"
     },
     "offline": {
       "title": "Offline lesen",
@@ -1205,7 +1205,7 @@
         "failedCountOther": "{{count}} fehlgeschlagene Sendungen",
         "badgeLabel": "{{count}} fehlgeschlagene Mailsendungen",
         "kind": {
-          "digest": "Zusammenfassung",
+          "digest": "Digest",
           "account": "Konto-E-Mail",
           "test": "Testnachricht"
         }
