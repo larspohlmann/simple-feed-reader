@@ -10,8 +10,8 @@ use App\Service\Curation\Trending\Support\MostShared;
 
 /**
  * One Trending card, one row per article (#2229): an outlet's row for an article the reader's feeds carry, else the
- * newest sharing post with a pictured card. A post that joined with a card linking an article is that article's share,
- * not a row.
+ * newest sharing post with a pictured card. A post whose card links an article, however late the card came, is that
+ * article's share, not a row.
  */
 final readonly class TrendingStoryCardModel
 {
