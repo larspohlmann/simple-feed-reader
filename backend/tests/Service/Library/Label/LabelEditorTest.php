@@ -21,6 +21,7 @@ use App\Tests\Support\NamesLabels;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Lock\LockFactory;
 
 final class LabelEditorTest extends DbTestCase
@@ -64,16 +65,35 @@ final class LabelEditorTest extends DbTestCase
         );
     }
 
-    public function testCreateAppendsAfterTheHighestPositionOfAnyCollection(): void
+    #[DataProvider('positionsWithTheHighestInOneCollection')]
+    public function testCreateAppendsAfterTheHighestPositionOfAnyCollection(LabelPositions $positions): void
     {
         $user = $this->user('label-position-highest@example.com');
-        $this->editor()->create($user, 'Spread')->moveTo(new LabelPositions(1, 7, 3));
+        $this->editor()->create($user, 'Spread')->moveTo($positions);
         $this->flush();
 
         self::assertEquals(
             LabelPositions::fromSharedPosition(8),
             $this->editor()->create($user, 'Zeta')->getPositions(),
         );
+    }
+
+    /** @return iterable<string, array{LabelPositions}> */
+    public static function positionsWithTheHighestInOneCollection(): iterable
+    {
+        yield 'labeled' => [new LabelPositions(7, 1, 3)];
+        yield 'favorites' => [new LabelPositions(1, 7, 3)];
+        yield 'kept' => [new LabelPositions(1, 3, 7)];
+    }
+
+    public function testCreateGivesTheFirstLabelPositionZeroInEveryCollection(): void
+    {
+        $user = $this->user('label-position-first@example.com');
+        foreach ($this->labels()->findForUser($user->requireId()) as $seeded) {
+            $this->editor()->delete($seeded);
+        }
+
+        self::assertEquals(new LabelPositions(0, 0, 0), $this->editor()->create($user, 'First')->getPositions());
     }
 
     public function testEnsureNamedAppendsNewAndKeepsExistingPosition(): void

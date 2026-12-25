@@ -9,7 +9,6 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-/** Favorites and Kept order labels on their own (#3230); both start in the order of Labels. */
 final class Version20261226120000 extends AbstractMigration
 {
     public function getDescription(): string
