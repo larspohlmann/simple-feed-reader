@@ -25,10 +25,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     public function normalizeJpeg(string $bytes): string
     {
-        $orientation = $this->readOrientation($bytes);
-        $upright = $this->rotateUpright($this->decodeImage($bytes), $orientation);
-
-        return $this->encodeJpeg($upright, self::NORMALIZED_QUALITY);
+        return $this->encodeJpeg($this->decodeUpright($bytes), self::NORMALIZED_QUALITY);
     }
 
     public function fitWithin(string $bytes, ImageCapsModel $caps): string
@@ -60,7 +57,7 @@ final readonly class GdImageFitter implements ImageFitterInterface
 
     public function buildPreview(string $bytes, int $maxWidth): string
     {
-        $image = $this->decodeImage($bytes);
+        $image = $this->decodeUpright($bytes);
         if (imagesx($image) > $maxWidth) {
             $height = max(1, intdiv(imagesy($image) * $maxWidth, imagesx($image)));
             $image = $this->resizeImage($image, $maxWidth, $height);
@@ -94,6 +91,11 @@ final readonly class GdImageFitter implements ImageFitterInterface
         imagepalettetotruecolor($image);
 
         return $image;
+    }
+
+    private function decodeUpright(string $bytes): \GdImage
+    {
+        return $this->rotateUpright($this->decodeImage($bytes), $this->readOrientation($bytes));
     }
 
     private function readOrientation(string $bytes): int
