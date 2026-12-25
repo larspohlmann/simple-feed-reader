@@ -1,0 +1,20 @@
+name: Start Valkey
+description: Starts Valkey and points REDIS_URL at it. Without a server the Redis tests skip (#2780).
+
+runs:
+  using: composite
+  steps:
+    - name: Start Valkey
+      shell: bash
+      run: |
+        docker run --detach --name valkey --publish 6379:6379 valkey/valkey:8 >/dev/null
+        for _ in $(seq 1 30); do
+          if [ "$(docker exec valkey valkey-cli ping 2>/dev/null)" = PONG ]; then
+            echo 'REDIS_URL=redis://127.0.0.1:6379' >> "$GITHUB_ENV"
+            exit 0
+          fi
+          sleep 1
+        done
+        docker logs valkey
+        echo 'Valkey did not answer PING within 30s.' >&2
+        exit 1
