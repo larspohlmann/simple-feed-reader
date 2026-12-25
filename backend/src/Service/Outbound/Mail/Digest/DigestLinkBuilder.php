@@ -27,9 +27,9 @@ final readonly class DigestLinkBuilder
         return $this->base() . $path;
     }
 
-    public function settingsEmailUrl(): string
+    public function settingsUrl(): string
     {
-        return $this->base() . 'settings/email';
+        return $this->base() . 'settings/email-digest';
     }
 
     private function base(): string

@@ -96,7 +96,7 @@ final class DigestMailFactoryTest extends TestCase
         self::assertContains(DigestHtmlRenderer::LOGO_CID, $filenames, 'The brand logo is embedded by its CID name.');
         $header = $email->getHeaders()->get('List-Unsubscribe');
         self::assertNotNull($header);
-        self::assertSame('<https://reader.example/settings/email>', $header->getBodyAsString());
+        self::assertSame('<https://reader.example/settings/email-digest>', $header->getBodyAsString());
     }
 
     public function testTextFormatBuildsPlainTextOnly(): void

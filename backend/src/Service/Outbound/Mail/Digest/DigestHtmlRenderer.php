@@ -34,7 +34,7 @@ final readonly class DigestHtmlRenderer
             'totalCount' => $page->totalCount,
             'logoCid' => self::LOGO_CID,
             'openReaderUrl' => $page->openReaderUrl,
-            'settingsUrl' => $this->links->settingsEmailUrl(),
+            'settingsUrl' => $this->links->settingsUrl(),
             'groups' => array_map($group, $page->groups),
         ]);
     }

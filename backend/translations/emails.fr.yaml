@@ -15,12 +15,12 @@ admin_pending_approval:
     method_email_password: 'e-mail et mot de passe'
 digest:
     subject: 'Du nouveau dans vos flux : %count% articles'
-    intro: "Voici les nouveaux articles de vos recherches enregistrées et de vos sujets suivis."
+    intro: "Voici les nouveaux articles de vos recherches enregistrées, de vos sujets suivis et de vos règles."
     group_heading: '%title% (%count%)'
     more: 'Voir plus → %url%'
-    footer: 'Gérez votre récapitulatif dans Paramètres → E-mail.'
+    footer: 'Gérez votre récapitulatif dans Paramètres → Récapitulatif par e-mail.'
     header: '%date% · %count% nouveaux articles'
     open_reader: 'Ouvrir dans le lecteur'
     manage_html: 'Gérez votre récapitulatif dans %link%.'
-    manage_link_label: 'Paramètres → E-mail'
+    manage_link_label: 'Paramètres → Récapitulatif par e-mail'
     more_link: '+%count% autres dans « %title% »'

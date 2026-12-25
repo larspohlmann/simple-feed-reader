@@ -12,6 +12,7 @@ use App\Service\Outbound\Mail\Digest\Model\DigestPageGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestPageModel;
 use App\Tests\Support\DigestTwigEnvironment;
 use App\Tests\Support\FixedPublicBaseUrl;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
@@ -24,8 +25,9 @@ final class DigestHtmlRendererTest extends TestCase
         $translator = new Translator('en');
         $translator->addLoader('yaml', new YamlFileLoader());
         $translationsDirectory = \dirname(__DIR__, 5) . '/translations';
-        $translator->addResource('yaml', "{$translationsDirectory}/emails.en.yaml", 'en', 'emails');
-        $translator->addResource('yaml', "{$translationsDirectory}/emails.de.yaml", 'de', 'emails');
+        foreach (['en', 'de', 'fr', 'es'] as $locale) {
+            $translator->addResource('yaml', "{$translationsDirectory}/emails.{$locale}.yaml", $locale, 'emails');
+        }
 
         $links = new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example'));
 
@@ -146,14 +148,26 @@ final class DigestHtmlRendererTest extends TestCase
         self::assertStringContainsString('Thailand (10)', $html);
     }
 
-    public function testFooterCarriesTheSettingsLink(): void
+    #[DataProvider('provideSettingsLinkLabels')]
+    public function testFooterCarriesTheSettingsLink(string $locale, string $label): void
     {
         $page = new DigestPageModel([], 0, 'https://reader.example/');
 
-        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), 'en');
+        $html = $this->renderer()->render($page, new DigestImageSetModel([], []), $locale);
 
-        self::assertStringContainsString('https://reader.example/settings/email', $html);
-        self::assertStringContainsString('Settings → Email', $html);
+        self::assertMatchesRegularExpression(
+            '~<a href="https://reader\.example/settings/email-digest"[^>]*>' . preg_quote($label, '~') . '</a>~',
+            $html,
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function provideSettingsLinkLabels(): iterable
+    {
+        yield 'English' => ['en', 'Settings → Email digest'];
+        yield 'German' => ['de', 'Einstellungen → E-Mail-Digest'];
+        yield 'French' => ['fr', 'Paramètres → Récapitulatif par e-mail'];
+        yield 'Spanish' => ['es', 'Configuración → Resumen por correo'];
     }
 
     public function testRenderedPageCarriesAllFourBodySectionsInOrder(): void
@@ -176,7 +190,7 @@ final class DigestHtmlRendererTest extends TestCase
         $headerPosition = strpos($html, 'simple feed reader');
         $introPosition = strpos($html, 'saved searches');
         $groupPosition = strpos($html, 'Thailand-Urlaub');
-        $footerPosition = strpos($html, 'https://reader.example/settings/email');
+        $footerPosition = strpos($html, 'https://reader.example/settings/email-digest');
 
         self::assertNotFalse($headerPosition, 'header section is missing');
         self::assertNotFalse($introPosition, 'intro section is missing');

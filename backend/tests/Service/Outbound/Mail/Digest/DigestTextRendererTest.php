@@ -8,6 +8,7 @@ use App\Service\Outbound\Mail\Digest\DigestTextRenderer;
 use App\Service\Outbound\Mail\Digest\Model\DigestEntryModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestGroupModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\Loader\YamlFileLoader;
 use Symfony\Component\Translation\Translator;
@@ -25,8 +26,9 @@ final class DigestTextRendererTest extends TestCase
         $translator = new Translator('en');
         $translator->addLoader('yaml', new YamlFileLoader());
         $translationsDirectory = \dirname(__DIR__, 5) . '/translations';
-        $translator->addResource('yaml', "{$translationsDirectory}/emails.en.yaml", 'en', 'emails');
-        $translator->addResource('yaml', "{$translationsDirectory}/emails.de.yaml", 'de', 'emails');
+        foreach (['en', 'de', 'fr', 'es'] as $locale) {
+            $translator->addResource('yaml', "{$translationsDirectory}/emails.{$locale}.yaml", $locale, 'emails');
+        }
 
         $this->renderer = new DigestTextRenderer($translator);
     }
@@ -40,7 +42,7 @@ final class DigestTextRendererTest extends TestCase
         self::assertStringContainsString('7', $rendered->subject);
 
         self::assertStringStartsWith(
-            'These are the new entries from your saved searches and followed stories.',
+            'These are the new entries from your saved searches, followed stories and rules.',
             $rendered->body,
         );
 
@@ -67,6 +69,43 @@ final class DigestTextRendererTest extends TestCase
 
         self::assertStringStartsWith('Das sind die neuen Einträge', $rendered->body);
         self::assertStringContainsString('Einstellungen', $rendered->body);
+    }
+
+    #[DataProvider('provideFixedTexts')]
+    public function testNamesTheSourcesAndTheDigestPageInEveryLanguage(
+        string $locale,
+        string $intro,
+        string $footer,
+    ): void {
+        $body = $this->renderer->render($this->twoGroupModel(), $locale)->body;
+
+        self::assertStringStartsWith($intro . "\n\n", $body);
+        self::assertStringEndsWith("\n\n" . $footer, $body);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function provideFixedTexts(): iterable
+    {
+        yield 'English' => [
+            'en',
+            'These are the new entries from your saved searches, followed stories and rules.',
+            'Manage your digest in Settings → Email digest.',
+        ];
+        yield 'German' => [
+            'de',
+            'Das sind die neuen Einträge aus deinen gespeicherten Suchen, gefolgten Stories und Regeln.',
+            'Verwalte deinen Digest unter Einstellungen → E-Mail-Digest.',
+        ];
+        yield 'French' => [
+            'fr',
+            'Voici les nouveaux articles de vos recherches enregistrées, de vos sujets suivis et de vos règles.',
+            'Gérez votre récapitulatif dans Paramètres → Récapitulatif par e-mail.',
+        ];
+        yield 'Spanish' => [
+            'es',
+            'Estas son las entradas nuevas de tus búsquedas guardadas, noticias seguidas y reglas.',
+            'Gestiona tu resumen en Configuración → Resumen por correo.',
+        ];
     }
 
     public function testBodyContainsNoLiteralBackslashN(): void

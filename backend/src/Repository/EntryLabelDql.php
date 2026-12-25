@@ -32,6 +32,22 @@ final class EntryLabelDql
         return 'NOT ' . self::buildCountedCondition($aliases, null);
     }
 
+    /** A rule in the digest set the label :labelScopeId on the entry. Counted, so that MySQL has nothing to join in. */
+    public static function buildDigestRuleCondition(EntryAliases $aliases): string
+    {
+        $ruleRow = 'digestRuleRow' . ucfirst($aliases->entry);
+        $rule = 'digestRule' . ucfirst($aliases->entry);
+
+        return \sprintf(
+            '((SELECT COUNT(%3$s.id) FROM %1$s %2$s JOIN %2$s.rule %3$s'
+            . ' WHERE %2$s.entry = %4$s AND %3$s.label = :labelScopeId AND %3$s.includeInDigest = true) > 0)',
+            EntryLabelRule::class,
+            $ruleRow,
+            $rule,
+            $aliases->entry,
+        );
+    }
+
     /**
      * Leaves out the labels a rule set. $aliasPrefix keeps the subquery aliases apart from another use of this
      * condition on the same entry alias.

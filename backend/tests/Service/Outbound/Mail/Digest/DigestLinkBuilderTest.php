@@ -57,10 +57,10 @@ final class DigestLinkBuilderTest extends TestCase
         );
     }
 
-    public function testSettingsEmailUrl(): void
+    public function testSettingsUrlOpensTheDigestPage(): void
     {
         $links = new DigestLinkBuilder(new FixedPublicBaseUrl('https://reader.example'));
 
-        self::assertSame('https://reader.example/settings/email', $links->settingsEmailUrl());
+        self::assertSame('https://reader.example/settings/email-digest', $links->settingsUrl());
     }
 }

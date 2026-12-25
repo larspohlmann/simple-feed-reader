@@ -59,6 +59,17 @@ final readonly class SeededIds
         );
     }
 
+    public function findLabelRuleId(int $userId): int
+    {
+        return $this->requireId(
+            'SELECT rule.id FROM rule JOIN entry_label_rule ON entry_label_rule.rule_id = rule.id'
+            . ' WHERE rule.user_id = :userId'
+            . ' GROUP BY rule.id ORDER BY COUNT(*) DESC, rule.id LIMIT 1',
+            ['userId' => $userId],
+            'a rule that labels posts',
+        );
+    }
+
     /** @return list<int> */
     public function findSavedSearchIds(int $userId): array
     {

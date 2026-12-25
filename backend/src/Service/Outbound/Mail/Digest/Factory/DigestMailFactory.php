@@ -46,7 +46,7 @@ final readonly class DigestMailFactory
             ->subject($text->subject)
             ->text($text->body);
 
-        $email->getHeaders()->addTextHeader('List-Unsubscribe', '<' . $this->links->settingsEmailUrl() . '>');
+        $email->getHeaders()->addTextHeader('List-Unsubscribe', '<' . $this->links->settingsUrl() . '>');
 
         if ($settings->getFormat() === DigestFormat::Text) {
             return $email;

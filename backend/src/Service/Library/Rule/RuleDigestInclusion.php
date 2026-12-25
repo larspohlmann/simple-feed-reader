@@ -8,7 +8,6 @@ use App\Repository\Exception\RecordNotFoundException;
 use App\Repository\RuleDigestRepository;
 use App\Repository\RuleRepository;
 
-/** Whether the digest mails the posts of a rule. */
 final readonly class RuleDigestInclusion
 {
     public function __construct(
