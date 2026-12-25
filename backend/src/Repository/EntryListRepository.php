@@ -50,7 +50,10 @@ final class EntryListRepository extends ServiceEntityRepository
         if ($listScope === null) {
             return [];
         }
-        $restrictToCandidates = $this->buildCandidateRestriction($query);
+        $restrictToCandidates = $query->view === EntryView::Liked
+            ? $this->buildLikedRestriction($query->userId)
+            : static function (): void {
+            };
         if ($restrictToCandidates === null) {
             return [];
         }
@@ -98,23 +101,9 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The liked view pages over the reader's like rows, never over every subscribed entry; null when it is known to
-     * hold none. Every other view lists without a candidate set.
-     *
-     * @return (\Closure(QueryBuilder): void)|null
-     */
-    private function buildCandidateRestriction(EntryQuery $query): ?\Closure
-    {
-        return match ($query->view) {
-            EntryView::Liked => $this->buildLikedRestriction($query->userId),
-            default => static function (): void {
-            },
-        };
-    }
-
-    /**
-     * MySQL pages fastest over the liked ids fetched first. SQLite caps the variables a statement binds, which a list
-     * of ids per like would pass, so there the likes stay in SQL. Null when MySQL found no like.
+     * The liked view pages over the reader's like rows, never over every subscribed entry. MySQL pages fastest over the
+     * liked ids fetched first. SQLite caps the variables a statement binds, which a list of ids per like would pass, so
+     * there the likes stay in SQL. Null when MySQL found no like.
      *
      * @return (\Closure(QueryBuilder): void)|null
      */
@@ -301,8 +290,7 @@ final class EntryListRepository extends ServiceEntityRepository
     public function findUnreadIdsUpTo(EntryQuery $query, \DateTimeImmutable $until): array
     {
         $listScope = $this->resolveListScope($query);
-        $restrictToCandidates = $this->buildCandidateRestriction($query);
-        if ($listScope === null || $restrictToCandidates === null) {
+        if ($listScope === null) {
             return [];
         }
         $qb = $this->projection->unreadEntriesQueryBuilder($query->userId)
@@ -310,7 +298,6 @@ final class EntryListRepository extends ServiceEntityRepository
             ->andWhere('e.dates.effectiveDate <= :until')
             ->andWhere('e.dates.createdAt <= :until')
             ->setParameter('until', $until);
-        $restrictToCandidates($qb);
         $listScope->buildFor($query)($qb, EntryAliases::primary());
 
         return $this->projection->scalarIds($qb);

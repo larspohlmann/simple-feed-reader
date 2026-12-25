@@ -16,6 +16,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
+use App\Tests\Support\StateMarks;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -53,13 +54,13 @@ final class LabeledEntriesControllerTest extends ApiTestCase
     public function testUnreadLeavesTheReadPostsOutOfEveryLabelledList(): void
     {
         $read = $this->persistEntry($this->feed, 'read');
-        $this->persistState($read, true);
+        $this->persistState($this->user, $read, StateMarks::markRead(...));
         $unread = $this->persistEntry($this->feed, 'unread');
         $feedMarkedRead = $this->persistFeed('https://labeled-entries.example/marked-read.xml');
         $this->subscribe($this->user, $feedMarkedRead)->setMarkedReadUntil(new \DateTimeImmutable('2026-12-01'));
         $markedRead = $this->persistEntry($feedMarkedRead, 'read with its feed');
         $markedUnread = $this->persistEntry($feedMarkedRead, 'marked unread again');
-        $this->persistState($markedUnread, false);
+        $this->persistState($this->user, $markedUnread);
         $onlyLater = $this->persistEntry($this->feed, 'for later');
         $this->attachLabels($this->work, $read, $unread, $markedRead, $markedUnread);
         $this->attachLabels($this->later, $onlyLater);
@@ -165,7 +166,7 @@ final class LabeledEntriesControllerTest extends ApiTestCase
         $forWork = $this->persistEntry($this->feed, 'work');
         $forLater = $this->persistEntry($this->feed, 'later');
         $markedUnread = $this->persistEntry($this->feed, 'marked unread again');
-        $this->persistState($markedUnread, false);
+        $this->persistState($this->user, $markedUnread);
         $unlabelled = $this->persistEntry($this->feed, 'no label');
         $this->attachLabels($this->work, $forWork, $markedUnread);
         $this->attachLabels($this->later, $forLater);
@@ -355,16 +356,6 @@ final class LabeledEntriesControllerTest extends ApiTestCase
         $this->entityManager->createQuery(
             'UPDATE ' . Entry::class . ' entry SET entry.dates.createdAt = :fetchedAt WHERE entry = :entry',
         )->execute(['fetchedAt' => new \DateTimeImmutable($fetchedAt), 'entry' => $entry]);
-    }
-
-    private function persistState(Entry $entry, bool $isHidden): void
-    {
-        $state = new EntryState($this->user, $entry);
-        if ($isHidden) {
-            $state->hide(new \DateTimeImmutable('2026-12-20 10:00:00'));
-        }
-        $this->entityManager->persist($state);
-        $this->entityManager->flush();
     }
 
     /** @return array{User, Label} a reader of the same feed whose label is on the entry too */

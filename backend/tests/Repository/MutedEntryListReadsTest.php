@@ -70,7 +70,7 @@ final class MutedEntryListReadsTest extends DbTestCase
         $this->starred = $this->persistMutedEntry('Election B');
         $this->plain = $this->persistEntry($this->feed, 'Election C');
         $this->labelled = $this->persistMutedEntry('Election D');
-        $this->persistState($this->starred, StateMarks::markFavorite(...));
+        $this->persistState($this->user, $this->starred, StateMarks::markFavorite(...));
         $this->label($this->user, $this->labelled);
     }
 
@@ -94,9 +94,10 @@ final class MutedEntryListReadsTest extends DbTestCase
     {
         $exempt = $this->persistMutedEntry('Election exempt');
         match ($exemption) {
-            'starred' => $this->persistState($exempt, StateMarks::markFavorite(...)),
-            'kept' => $this->persistState($exempt, StateMarks::markKept(...)),
+            'starred' => $this->persistState($this->user, $exempt, StateMarks::markFavorite(...)),
+            'kept' => $this->persistState($this->user, $exempt, StateMarks::markKept(...)),
             'local like' => $this->persistState(
+                $this->user,
                 $exempt,
                 static fn (EntryState $state): EntryState => StateMarks::markLiked(
                     $state,
@@ -262,13 +263,6 @@ final class MutedEntryListReadsTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
-    }
-
-    /** @param \Closure(EntryState): EntryState $mark */
-    private function persistState(Entry $entry, \Closure $mark): void
-    {
-        $this->entityManager->persist($mark(new EntryState($this->user, $entry)));
-        $this->entityManager->flush();
     }
 
     private function label(User $owner, Entry $entry): void

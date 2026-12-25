@@ -141,7 +141,7 @@ final class LabelRepository extends ServiceEntityRepository
     public function countByRuleForUser(int $userId): array
     {
         $folder = new EntryQuery($userId, EntryView::Labeled);
-        $query = $this->createLabeledQuery($userId);
+        $query = $this->createLabeledQuery($folder);
         $query
             ->select('IDENTITY(labeled.label) AS labelId', 'IDENTITY(labeled.rule) AS ruleId')
             ->addSelect(self::buildCount($this->buildSharedFold($query, $folder, 'label')) . ' AS folderCount')
@@ -178,8 +178,8 @@ final class LabelRepository extends ServiceEntityRepository
     {
         $folder = new EntryQuery($userId, EntryView::Labeled);
         $unreadFolder = $folder->withUnreadOnly();
-        $isUnread = '(' . UnreadDql::predicate() . ')';
-        $query = $this->createLabeledQuery($userId)
+        $isUnread = UnreadDql::predicate();
+        $query = $this->createLabeledQuery($folder)
             ->leftJoin(EntryState::class, 'es', Join::ON, 'es.entry = e AND es.user = :user')
             ->setParameter('notHidden', false, Types::BOOLEAN);
         $query
@@ -226,7 +226,7 @@ final class LabelRepository extends ServiceEntityRepository
     }
 
     /** The label rows of the posts the labeled view may list, before any copy is folded. */
-    private function createLabeledQuery(int $userId): QueryBuilder
+    private function createLabeledQuery(EntryQuery $folder): QueryBuilder
     {
         $query = $this->getEntityManager()->createQueryBuilder()
             ->from(Entry::class, 'e')
@@ -234,8 +234,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->join(EntryLabel::class, 'labeled', Join::ON, 'labeled.entry = e')
             ->join('labeled.label', 'label')
             ->andWhere('label.user = :user')
-            ->setParameter('user', $userId);
-        $folder = new EntryQuery($userId, EntryView::Labeled);
+            ->setParameter('user', $folder->userId);
         $this->buildListScope()->buildFor($folder)($query, EntryAliases::primary());
 
         return $query;
@@ -324,7 +323,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->join(Subscription::class, 's', Join::ON, 's.feed = e.feed AND IDENTITY(s.user) = :user')
             ->andWhere('IDENTITY(es.user) = :user')
             ->andWhere('es.' . $markField . ' IS NOT NULL')
-            ->andWhere('NOT ' . EntryLabelDql::exists(EntryAliases::primary()))
+            ->andWhere(EntryLabelDql::buildUnlabeledCondition(EntryAliases::primary()))
             ->setParameter('user', $userId);
 
         return (int) $query->getQuery()->getSingleScalarResult();

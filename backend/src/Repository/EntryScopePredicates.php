@@ -106,7 +106,7 @@ final readonly class EntryScopePredicates
     private function inLabels(QueryBuilder $qb, EntryAliases $aliases, ?LabelScope $scope): void
     {
         if ($scope !== null && $scope->labelId === null) {
-            $qb->andWhere('NOT ' . EntryLabelDql::exists($aliases));
+            $qb->andWhere(EntryLabelDql::buildUnlabeledCondition($aliases));
 
             return;
         }

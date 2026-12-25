@@ -25,9 +25,9 @@ final class EntryLabelDql
             : self::buildCountedCondition($aliases, $scope);
     }
 
-    public static function exists(EntryAliases $aliases): string
+    public static function buildUnlabeledCondition(EntryAliases $aliases): string
     {
-        return self::buildCountedCondition($aliases, null);
+        return 'NOT ' . self::buildCountedCondition($aliases, null);
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Entity\Category;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\EntryCategory;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\Rule;
@@ -47,6 +48,14 @@ trait MutesEntries
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    /** @param (\Closure(EntryState): EntryState)|null $mark without one the entry is unread and has no mark */
+    private function persistState(User $user, Entry $entry, ?\Closure $mark = null): void
+    {
+        $state = new EntryState($user, $entry);
+        $this->entityManager->persist($mark === null ? $state : $mark($state));
+        $this->entityManager->flush();
     }
 
     private function persistCategories(Entry $entry, string ...$labels): void

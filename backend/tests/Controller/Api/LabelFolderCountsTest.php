@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
-use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\Rule;
@@ -17,6 +16,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
+use App\Tests\Support\StateMarks;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
@@ -64,9 +64,7 @@ final class LabelFolderCountsTest extends ApiTestCase
         self::assertSame(7, $articleCounts[$this->work->requireId()]);
         self::assertSame(2, $articleCounts[$this->later->requireId()]);
         self::assertSame(7, $tallies['labeledCount']);
-        foreach ($articleCounts as $labelId => $articleCount) {
-            self::assertSame(\count($this->listFolder('&label=' . $labelId)), $articleCount);
-        }
+        $this->assertEachCountIsItsRows($articleCounts);
         self::assertSame(\count($this->listFolder('')), $tallies['labeledCount']);
         self::assertSame([$this->rule->requireId() => 5], $this->countByRule());
     }
@@ -89,14 +87,18 @@ final class LabelFolderCountsTest extends ApiTestCase
         self::assertSame(6, $unreadCounts[$this->work->requireId()]);
         self::assertSame(2, $unreadCounts[$this->later->requireId()]);
         self::assertSame(7, $tallies['unreadLabeledCount']);
-        foreach ($unreadCounts as $labelId => $unreadCount) {
-            self::assertSame(\count($this->listFolder('&unread=1&label=' . $labelId)), $unreadCount);
-        }
+        $this->assertEachCountIsItsRows($unreadCounts, '&unread=1');
         self::assertSame(\count($this->listFolder('&unread=1')), $tallies['unreadLabeledCount']);
-        foreach (array_column($tallies['labels'], 'articleCount', 'id') as $labelId => $articleCount) {
-            self::assertSame(\count($this->listFolder('&label=' . $labelId)), $articleCount);
-        }
+        $this->assertEachCountIsItsRows(array_column($tallies['labels'], 'articleCount', 'id'));
         self::assertSame(\count($this->listFolder('')), $tallies['labeledCount']);
+    }
+
+    /** @param array<array-key, mixed> $counts by label id */
+    private function assertEachCountIsItsRows(array $counts, string $parameters = ''): void
+    {
+        foreach ($counts as $labelId => $count) {
+            self::assertSame(\count($this->listFolder($parameters . '&label=' . $labelId)), $count);
+        }
     }
 
     /** Two unread articles for Work: a copy whose lower twin was read with its feed, and one whose twin Later holds. */
@@ -108,18 +110,18 @@ final class LabelFolderCountsTest extends ApiTestCase
 
         $itemCopies = $this->persistItemCopies($this->user);
         $this->labelByRule(...$itemCopies);
-        $this->persistState($itemCopies[0], true);
-        $this->persistState($itemCopies[1], true);
+        $this->persistState($this->user, $itemCopies[0], StateMarks::markRead(...));
+        $this->persistState($this->user, $itemCopies[1], StateMarks::markRead(...));
 
         [$readPost, $unreadCrossPost] = $this->persistCrossPosts($this->user);
         $this->labelByRule($readPost, $unreadCrossPost);
-        $this->persistState($readPost, true);
+        $this->persistState($this->user, $readPost, StateMarks::markRead(...));
 
         $url = 'https://article.example/two-folders';
         $readForLater = $this->persistInNewFeed($this->user, 'https://copies.example/later.xml', $url);
         $unreadForWork = $this->persistInNewFeed($this->user, 'https://copies.example/work.xml', $url);
         $this->attachLabel($this->later, $readForLater);
-        $this->persistState($readForLater, true);
+        $this->persistState($this->user, $readForLater, StateMarks::markRead(...));
         $this->labelByRule($unreadForWork);
     }
 
@@ -130,9 +132,9 @@ final class LabelFolderCountsTest extends ApiTestCase
         $this->subscribe($this->user, $feed);
         $this->markFeedRead($feed);
         $markedUnread = $this->persistEntry($feed, 'Marked unread again');
-        $this->persistState($markedUnread, false);
+        $this->persistState($this->user, $markedUnread);
         $read = $this->persistEntry($this->feed, 'Read');
-        $this->persistState($read, true);
+        $this->persistState($this->user, $read, StateMarks::markRead(...));
         $this->labelByRule($markedUnread, $read, $this->persistEntry($feed, 'Read with its feed'));
     }
 
@@ -142,16 +144,6 @@ final class LabelFolderCountsTest extends ApiTestCase
             ->findOneBy(['user' => $this->user, 'feed' => $feed]);
         self::assertInstanceOf(Subscription::class, $subscription);
         $subscription->setMarkedReadUntil(new \DateTimeImmutable('2026-12-21 00:00:00'));
-        $this->entityManager->flush();
-    }
-
-    private function persistState(Entry $entry, bool $isHidden): void
-    {
-        $state = new EntryState($this->user, $entry);
-        if ($isHidden) {
-            $state->hide(new \DateTimeImmutable('2026-12-20 12:00:00'));
-        }
-        $this->entityManager->persist($state);
         $this->entityManager->flush();
     }
 
