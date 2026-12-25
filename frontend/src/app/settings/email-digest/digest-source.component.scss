@@ -1,0 +1,35 @@
+@use '../../theme/callout';
+@include callout.callout;
+
+.head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.head app-icon {
+  color: var(--accent);
+}
+
+.head-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.head-count {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.body {
+  border-top: 1px solid var(--border);
+}
+
+// Inherited by the row's title and description, so a long unbroken one cannot push the switch out.
+app-settings-row {
+  overflow-wrap: anywhere;
+}

@@ -8,13 +8,13 @@
       @case ('mailDisabled') {
         <div class="callout">
           <app-icon name="info" size="sm" />
-          <span>{{ 'settings.email.mailDisabled' | transloco }}</span>
+          <span>{{ 'settings.emailDigest.mailDisabled' | transloco }}</span>
         </div>
       }
       @case ('unverified') {
         <div class="callout">
           <app-icon name="info" size="sm" />
-          <span>{{ 'settings.email.unverified' | transloco }}</span>
+          <span>{{ 'settings.emailDigest.unverified' | transloco }}</span>
           <a routerLink="/settings/email">{{ 'settings.savedSearches.openEmail' | transloco }}</a>
         </div>
       }

@@ -1,0 +1,55 @@
+<app-settings-group icon="mail" [title]="'settings.emailDigest.testMail' | transloco">
+  @if (nothingIncluded()) {
+    <div class="callout" data-testid="nothing-included">
+      <app-icon name="info" size="sm" />
+      <span>{{ 'settings.emailDigest.nothingIncluded' | transloco }}</span>
+    </div>
+  }
+
+  <app-settings-row
+    [stackable]="true"
+    [title]="'settings.emailDigest.testMailDays' | transloco"
+    [description]="
+      (testMailDaysInvalid()
+        ? 'settings.emailDigest.testMailDaysRangeError'
+        : 'settings.emailDigest.testMailDaysRange'
+      ) | transloco: { min: minTestMailDays, max: maxTestMailDays }
+    "
+    labelFor="test-mail-days"
+  >
+    <input
+      id="test-mail-days"
+      type="number"
+      data-testid="test-mail-days"
+      class="test-mail-days"
+      [min]="minTestMailDays"
+      [max]="maxTestMailDays"
+      [attr.aria-invalid]="testMailDaysInvalid()"
+      [value]="testMailDays()"
+      (change)="onTestMailDays($event)"
+    />
+  </app-settings-row>
+
+  <app-settings-row>
+    <app-button
+      data-testid="test-mail-send"
+      [loading]="sendingTestMail()"
+      [disabled]="sourcesPending() || nothingIncluded() || testMailDaysInvalid()"
+      (click)="sendTestMail()"
+    >
+      {{ 'settings.emailDigest.testMailSend' | transloco }}
+    </app-button>
+  </app-settings-row>
+
+  @if (testMailFeedback(); as feedback) {
+    <div
+      class="callout"
+      [class.callout--success]="feedback.severity === 'success'"
+      [class.callout--error]="feedback.severity === 'error'"
+      data-testid="test-mail-result"
+    >
+      <app-icon [name]="feedback.icon" size="sm" />
+      <span>{{ feedback.key | transloco }}</span>
+    </div>
+  }
+</app-settings-group>

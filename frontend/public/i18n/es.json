@@ -189,7 +189,9 @@
       "deleteMessage": "Esto elimina para siempre tu cuenta con todas sus suscripciones, etiquetas y estado de lectura. No se puede deshacer."
     },
     "email": {
-      "title": "Correo",
+      "title": "Correo"
+    },
+    "emailDigest": {
       "mailDisabled": "Esta instancia no puede enviar correos, así que el resumen por correo no está disponible.",
       "unverified": "Verifica tu dirección de correo para activar el resumen.",
       "resend": "Reenviar correo de verificación",
@@ -216,12 +218,11 @@
       "testMailDaysRange": "Entre {{min}} y {{max}} días.",
       "testMailDaysRangeError": "Elige entre {{min}} y {{max}} días.",
       "testMailSent": "Correo de prueba enviado: revisa tu bandeja de entrada.",
-      "testMailEmpty": "Tus búsquedas y noticias seguidas incluidas no tenían ninguna entrada en ese periodo, así que no había nada que enviar.",
+      "testMailEmpty": "Tus búsquedas, noticias seguidas y reglas incluidas no tenían ninguna entrada en ese periodo, así que no había nada que enviar.",
       "testMailRateLimited": "Demasiados correos de prueba en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
       "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor.",
-      "nothingIncluded": "No hay ninguna búsqueda guardada ni noticia seguida incluida, así que el resumen no tiene nada que enviar.",
-      "includeFromSidebar": "Inclúyelas desde su menú ⋯ en la barra lateral.",
-      "chooseSearches": "Elegir búsquedas guardadas"
+      "nothingIncluded": "Aún no hay ninguna búsqueda guardada, noticia seguida ni regla incluida en el resumen. Elige algunas arriba.",
+      "counter": "{{included}} de {{total}}"
     },
     "savedSearches": {
       "title": "Búsquedas guardadas",

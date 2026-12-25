@@ -189,11 +189,13 @@
       "deleteMessage": "Dies löscht dein Konto dauerhaft, mit allen Abonnements, Tags und Lesezuständen. Das kann nicht rückgängig gemacht werden."
     },
     "email": {
-      "title": "E-Mail",
-      "mailDisabled": "Diese Instanz kann keine E-Mails versenden, daher ist die E-Mail-Zusammenfassung nicht verfügbar.",
-      "unverified": "Bestätige deine E-Mail-Adresse, um die Zusammenfassung zu aktivieren.",
+      "title": "E-Mail"
+    },
+    "emailDigest": {
+      "mailDisabled": "Diese Instanz kann keine E-Mails versenden, daher ist der E-Mail-Digest nicht verfügbar.",
+      "unverified": "Bestätige deine E-Mail-Adresse, um den Digest zu aktivieren.",
       "resend": "Bestätigungs-E-Mail erneut senden",
-      "enable": "Zusammenfassung per E-Mail senden",
+      "enable": "Digest per E-Mail senden",
       "cadence": "Häufigkeit",
       "daily": "Täglich",
       "weekly": "Wöchentlich",
@@ -216,12 +218,11 @@
       "testMailDaysRange": "Zwischen {{min}} und {{max}} Tagen.",
       "testMailDaysRangeError": "Wähle zwischen {{min}} und {{max}} Tagen.",
       "testMailSent": "Test-E-Mail gesendet – sieh in deinem Postfach nach.",
-      "testMailEmpty": "Deine einbezogenen Suchen und gefolgten Stories hatten in diesem Zeitraum keine Einträge, daher gab es nichts zu senden.",
+      "testMailEmpty": "Deine einbezogenen Suchen, gefolgten Stories und Regeln hatten in diesem Zeitraum keine Einträge, daher gab es nichts zu senden.",
       "testMailRateLimited": "Zu viele Test-E-Mails in kurzer Zeit. Warte ein paar Minuten und versuche es erneut.",
       "testMailFailed": "Die Test-E-Mail konnte nicht gesendet werden. Der Mailserver ist möglicherweise falsch konfiguriert oder nicht erreichbar – prüfe das Server-Log.",
-      "nothingIncluded": "Es ist keine gespeicherte Suche und keine gefolgte Story ausgewählt, daher hat die Zusammenfassung nichts zu senden.",
-      "includeFromSidebar": "Du nimmst sie über ihr ⋯-Menü in der Seitenleiste auf.",
-      "chooseSearches": "Gespeicherte Suchen wählen"
+      "nothingIncluded": "Noch ist keine gespeicherte Suche, gefolgte Story oder Regel im Digest. Wähle oben welche aus.",
+      "counter": "{{included}} von {{total}}"
     },
     "savedSearches": {
       "title": "Gespeicherte Suchen",

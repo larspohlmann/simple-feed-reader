@@ -97,7 +97,7 @@ describe('SavedSearchesSectionComponent', () => {
   it('explains that mail is off and offers no toggle or link', () => {
     const element = mount([savedSearch()], 'mailDisabled').nativeElement as HTMLElement;
 
-    expect(element.textContent).toContain(en.settings.email.mailDisabled);
+    expect(element.textContent).toContain(en.settings.emailDigest.mailDisabled);
     expect(element.querySelector('app-toggle')).toBeNull();
     expect(element.querySelector('a')).toBeNull();
   });
@@ -105,7 +105,7 @@ describe('SavedSearchesSectionComponent', () => {
   it('explains an unverified address and links to the Email page', () => {
     const element = mount([savedSearch()], 'unverified').nativeElement as HTMLElement;
 
-    expect(element.textContent).toContain(en.settings.email.unverified);
+    expect(element.textContent).toContain(en.settings.emailDigest.unverified);
     expect(element.querySelector('app-toggle')).toBeNull();
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/settings/email');
   });

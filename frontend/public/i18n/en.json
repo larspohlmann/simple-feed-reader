@@ -189,7 +189,9 @@
       "deleteMessage": "This permanently deletes your account with all subscriptions, tags and read state. This cannot be undone."
     },
     "email": {
-      "title": "Email",
+      "title": "Email"
+    },
+    "emailDigest": {
       "mailDisabled": "This instance cannot send mail, so the email digest is unavailable.",
       "unverified": "Verify your email address to enable the digest.",
       "resend": "Resend verification email",
@@ -216,12 +218,11 @@
       "testMailDaysRange": "Between {{min}} and {{max}} days.",
       "testMailDaysRangeError": "Choose between {{min}} and {{max}} days.",
       "testMailSent": "Test email sent — check your inbox.",
-      "testMailEmpty": "Your included searches and followed stories had no entries in that period, so there was nothing to send.",
+      "testMailEmpty": "Your included searches, followed stories and rules had no entries in that period, so there was nothing to send.",
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
       "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log.",
-      "nothingIncluded": "No saved search or followed story is included, so the digest has nothing to send.",
-      "includeFromSidebar": "Include them from their ⋯ menu in the sidebar.",
-      "chooseSearches": "Choose saved searches"
+      "nothingIncluded": "No saved search, followed story or rule is included in the digest yet. Choose some above.",
+      "counter": "{{included}} of {{total}}"
     },
     "savedSearches": {
       "title": "Saved searches",

@@ -189,7 +189,9 @@
       "deleteMessage": "Cela supprime définitivement votre compte avec tous ses abonnements, étiquettes et états de lecture. Cette action est irréversible."
     },
     "email": {
-      "title": "E-mail",
+      "title": "E-mail"
+    },
+    "emailDigest": {
       "mailDisabled": "Cette instance ne peut pas envoyer d'e-mails, le récapitulatif par e-mail n'est donc pas disponible.",
       "unverified": "Vérifiez votre adresse e-mail pour activer le récapitulatif.",
       "resend": "Renvoyer l'e-mail de vérification",
@@ -216,12 +218,11 @@
       "testMailDaysRange": "Entre {{min}} et {{max}} jours.",
       "testMailDaysRangeError": "Choisissez entre {{min}} et {{max}} jours.",
       "testMailSent": "E-mail de test envoyé — vérifiez votre boîte de réception.",
-      "testMailEmpty": "Vos recherches et sujets suivis inclus n'avaient aucun article sur cette période, il n'y avait donc rien à envoyer.",
+      "testMailEmpty": "Vos recherches, sujets suivis et règles inclus n'avaient aucun article sur cette période, il n'y avait donc rien à envoyer.",
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
       "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur.",
-      "nothingIncluded": "Aucune recherche enregistrée ni aucun sujet suivi n'est inclus, le récapitulatif n'a donc rien à envoyer.",
-      "includeFromSidebar": "Incluez-les depuis leur menu ⋯ dans la barre latérale.",
-      "chooseSearches": "Choisir les recherches enregistrées"
+      "nothingIncluded": "Aucune recherche enregistrée, aucun sujet suivi ni aucune règle n'est encore inclus dans le récapitulatif. Choisissez-en ci-dessus.",
+      "counter": "{{included}} sur {{total}}"
     },
     "savedSearches": {
       "title": "Recherches enregistrées",
