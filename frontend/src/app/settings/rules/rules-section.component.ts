@@ -123,8 +123,7 @@ export class RulesSectionComponent implements OnInit {
 
   /** The label a rule sets; null for a mute rule, until the labels have loaded, and for a label that is gone. */
   protected findLabel(action: RuleAction): LabelTally | null {
-    if (action.type !== 'label') return null;
-    return this.labels.labels().find((label) => label.id === action.labelId) ?? null;
+    return action.type === 'label' ? this.labels.byId(action.labelId) : null;
   }
 
   protected openDialog(rule: RuleDto | null): void {

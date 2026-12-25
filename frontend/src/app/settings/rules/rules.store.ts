@@ -8,7 +8,7 @@ import { ReadingCounts } from '../../reader/state/reading-counts.service';
 import { StaleGatedLoad } from '../../reader/state/stale-gated-load';
 import { TrendingCountStore } from '../../reader/trending/trending-count.store';
 import type { RuleDialogResult } from './rule-dialog/rule-dialog.component';
-import { RuleDto, RulesApi } from './rules-api';
+import { LabelRuleDto, RuleDto, RulesApi } from './rules-api';
 
 export const MATCHING_POLL_MS = 5000;
 
@@ -30,7 +30,9 @@ export class RulesStore {
   });
 
   readonly rules = computed(() => this.listed().map((rule) => this.digestChoices.overlay(rule)));
-  readonly labelRules = computed(() => this.rules().filter((rule) => rule.action.type === 'label'));
+  readonly labelRules = computed(() =>
+    this.rules().filter((rule): rule is LabelRuleDto => rule.action.type === 'label'),
+  );
   readonly hasLoaded = this.answered.asReadonly();
   readonly loadError = this.problem.asReadonly();
 

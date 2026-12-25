@@ -11,7 +11,7 @@ import {
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of } from 'rxjs';
-import { aLabelTally } from '../../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../../testing/label-testing';
 import { aRule, onlyFeeds } from '../../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../../core/api';
@@ -48,7 +48,7 @@ describe('RuleDialogComponent', () => {
   let results: (RuleDialogResult | undefined)[];
   let opener: HTMLButtonElement;
   const labels = {
-    labels: signal<LabelTally[]>([]),
+    ...heldLabels(signal<LabelTally[]>([])),
     error: signal<Problem | null>(null),
     create: jest.fn<Observable<LabelPill>, [string]>(),
     reload: jest.fn(),

@@ -50,6 +50,14 @@ describe('LabelsStore (#2581)', () => {
     expect(store.unlabeled()).toEqual({ favoriteCount: 4, keptCount: 5 });
   });
 
+  it('finds a label by its id, and none for an id it does not hold', () => {
+    store.reload();
+    answerTallies([aLabelTally({ id: 4, name: 'Home' }), work]);
+
+    expect(store.byId(3)).toEqual(work);
+    expect(store.byId(99)).toBeNull();
+  });
+
   it('holds how many articles carry a label, until another account signs in (#3215)', () => {
     store.reload();
     answerTallies([work], undefined, 7);

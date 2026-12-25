@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { aFollowedStory } from '../../../testing/entry-testing';
-import { aLabelTally } from '../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../testing/label-testing';
 import { aRule } from '../../../testing/rule-testing';
 import { savedSearch } from '../../../testing/saved-search-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -57,7 +57,7 @@ function stubStores() {
       watch: jest.fn(),
       setIncludeInDigest: jest.fn(),
     },
-    labels: { labels: signal<LabelTally[]>([CLIMATE]), reloadIfStale: jest.fn() },
+    labels: { ...heldLabels(signal<LabelTally[]>([CLIMATE])), reloadIfStale: jest.fn() },
   };
 }
 

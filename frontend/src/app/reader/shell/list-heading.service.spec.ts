@@ -36,7 +36,7 @@ import { OpenStory } from '../state/open-story';
 import { StoryCard } from '../trending/trending.models';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { TestListContext } from '../../../testing/list-context-testing';
-import { aLabelTally } from '../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../testing/label-testing';
 import { LabelsStore } from '../labels/labels.store';
 
 const home = (accountId: number, over: Partial<SubscriptionDto> = {}): SubscriptionDto =>
@@ -466,7 +466,7 @@ describe('ListHeading for a Favorites or Kept label (#2581)', () => {
     TestBed.overrideProvider(LabelsStore, {
       useValue: {
         loaded: signal(loaded),
-        labels: signal([work]),
+        ...heldLabels(signal([work])),
         unlabeled: signal({ favoriteCount: 5, keptCount: 2 }),
       },
     });
@@ -520,7 +520,7 @@ describe('ListHeading for a Favorites or Kept label (#2581)', () => {
     TestBed.overrideProvider(LabelsStore, {
       useValue: {
         loaded: signal(true),
-        labels: signal([{ ...work, icon: 'rocket', color: '#ff0000' }]),
+        ...heldLabels(signal([{ ...work, icon: 'rocket', color: '#ff0000' }])),
         unlabeled: signal({ favoriteCount: 5, keptCount: 2 }),
       },
     });
@@ -562,7 +562,7 @@ describe('ListHeading for the labelled articles (#3215)', () => {
     TestBed.overrideProvider(LabelsStore, {
       useValue: {
         loaded: signal(true),
-        labels: signal([work]),
+        ...heldLabels(signal([work])),
         unlabeled: signal({ favoriteCount: 5, keptCount: 2 }),
         labeledCount: signal(11),
         unreadLabeledCount: signal(5),

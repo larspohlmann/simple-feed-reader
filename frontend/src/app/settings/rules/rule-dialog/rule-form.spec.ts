@@ -1,10 +1,10 @@
 import { signal } from '@angular/core';
-import { aLabelTally } from '../../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../../testing/label-testing';
 import { aRule, onlyFeeds } from '../../../../testing/rule-testing';
-import { LabelPill } from '../../../reader/labels/labels.models';
+import { LabelTally } from '../../../reader/labels/labels.models';
 import { SubscriptionDto } from '../../../reader/models';
 import { makeSubscription } from '../../../reader/testing/subscription.factory';
-import { buildNameCollator } from '../rule-feeds';
+import { buildNameCollator } from '../name-collator';
 import { RuleDto } from '../rules-api';
 import { RuleForm } from './rule-form';
 
@@ -19,10 +19,14 @@ const ENERGY = aLabelTally({ id: 7, name: 'Energy' });
 
 describe('RuleForm', () => {
   const subscriptions = signal<readonly SubscriptionDto[]>([]);
-  const labels = signal<readonly LabelPill[]>([]);
+  const labels = signal<readonly LabelTally[]>([]);
 
   const formFor = (rule: RuleDto | null): RuleForm =>
-    new RuleForm(rule, { subscriptions, labels, collator: signal(buildNameCollator('en')) });
+    new RuleForm(rule, {
+      subscriptions,
+      labels: heldLabels(labels),
+      collator: signal(buildNameCollator('en')),
+    });
 
   beforeEach(() => {
     subscriptions.set([HEISE, GOLEM, HOME]);

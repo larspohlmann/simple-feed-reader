@@ -1,14 +1,8 @@
 import { onlyFeeds } from '../../../testing/rule-testing';
 import { makeNetworkSavedFeed, makeSubscription } from '../../reader/testing/subscription.factory';
 import { SubscriptionDto } from '../../reader/models';
-import {
-  ALL_FEEDS,
-  buildNameCollator,
-  feedOption,
-  namedFeeds,
-  offeredFeeds,
-  shortFeedName,
-} from './rule-feeds';
+import { buildNameCollator } from './name-collator';
+import { ALL_FEEDS, feedOption, namedFeeds, offeredFeeds, shortFeedName } from './rule-feeds';
 
 const collator = buildNameCollator('en');
 

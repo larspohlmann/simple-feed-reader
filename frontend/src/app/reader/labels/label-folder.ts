@@ -34,8 +34,8 @@ export function findLabelFolder(
       glyph: UNLABELED_GLYPH,
     };
   }
-  const label = labels.labels().find((tally) => tally.id === selection.label);
-  if (label === undefined) return null;
+  const label = typeof selection.label === 'number' ? labels.byId(selection.label) : null;
+  if (label === null) return null;
   return {
     name: label.name,
     count:

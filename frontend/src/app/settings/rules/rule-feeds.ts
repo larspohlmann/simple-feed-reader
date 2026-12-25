@@ -24,10 +24,6 @@ export interface FeedOption extends ChecklistOption<number> {
 const NAMED_FEEDS = 2;
 const SHORT_NAME_MAX = 20;
 
-export function buildNameCollator(lang: string): Intl.Collator {
-  return new Intl.Collator(lang, { sensitivity: 'base', numeric: true });
-}
-
 export function feedOption(subscription: SubscriptionDto): FeedOption {
   const network = networkOf(subscription);
   return {

@@ -5,7 +5,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
-import { aLabelTally } from '../../../testing/label-testing';
+import { aLabelTally, heldLabels } from '../../../testing/label-testing';
 import { aRule, onlyFeeds } from '../../../testing/rule-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import {
@@ -59,7 +59,7 @@ describe('RulesSectionComponent', () => {
   const readingCounts = { reloadWithLabels: jest.fn() };
   const badge = stubTrendingCount();
   const labels = {
-    labels: signal<LabelTally[]>([]),
+    ...heldLabels(signal<LabelTally[]>([])),
     reload: jest.fn(),
     reloadIfStale: jest.fn(),
   };

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ActiveDictionary } from '../../core/i18n/active-dictionary';
-import { LanguageService } from '../../core/i18n/language.service';
 import { DigestAvailabilityService } from '../../core/preferences/digest-availability.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { problemText } from '../../core/problem';
@@ -10,8 +9,8 @@ import { FollowedStoriesStore } from '../../reader/state/followed-stories.store'
 import { SavedSearchesStore } from '../../reader/state/saved-searches.store';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { buildNameCollator } from '../rules/rule-feeds';
-import { RuleDto } from '../rules/rules-api';
+import { injectNameCollator } from '../rules/name-collator';
+import { LabelRuleDto } from '../rules/rules-api';
 import { DEFAULT_ORDER, sortRules } from '../rules/rules-order';
 import { RulesStore } from '../rules/rules.store';
 import { DigestScheduleComponent } from './digest-schedule.component';
@@ -36,7 +35,7 @@ export class EmailDigestSectionComponent {
   private readonly labels = inject(LabelsStore);
   private readonly i18n = inject(TranslocoService);
   private readonly dictionary = inject(ActiveDictionary);
-  private readonly language = inject(LanguageService);
+  private readonly collator = injectNameCollator();
   protected readonly searches = inject(SavedSearchesStore);
   protected readonly stories = inject(FollowedStoriesStore);
   protected readonly rules = inject(RulesStore);
@@ -63,8 +62,7 @@ export class EmailDigestSectionComponent {
 
   protected readonly ruleRows = computed<DigestSourceRow[]>(() => {
     this.dictionary.loaded();
-    const collator = buildNameCollator(this.language.lang());
-    return sortRules(this.rules.labelRules(), DEFAULT_ORDER, collator).map((rule) => ({
+    return sortRules(this.rules.labelRules(), DEFAULT_ORDER, this.collator()).map((rule) => ({
       id: rule.id,
       title: rule.term,
       description: this.describeRule(rule),
@@ -98,10 +96,9 @@ export class EmailDigestSectionComponent {
     this.rules.watch(inject(DestroyRef));
   }
 
-  private describeRule({ kind, action }: RuleDto): string {
+  private describeRule({ kind, action }: LabelRuleDto): string {
     const kindText = this.i18n.translate(`settings.rules.kind.${kind}`);
-    if (action.type !== 'label') return kindText;
-    const label = this.labels.labels().find((candidate) => candidate.id === action.labelId);
-    return label === undefined ? kindText : `${kindText} · ${label.name}`;
+    const label = this.labels.byId(action.labelId);
+    return label === null ? kindText : `${kindText} · ${label.name}`;
   }
 }

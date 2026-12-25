@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { PAGE_SIZE } from '../../reader/list/paging';
 import { EntryDto } from '../../reader/models';
-import { RuleAction, RuleCondition } from './rule';
+import { LabelAction, RuleAction, RuleCondition } from './rule';
 import { RuleFeeds } from './rule-feeds';
 
 /** All a client says about a rule; the server adds the rest. */
@@ -17,6 +17,10 @@ export interface RuleDto extends RuleDraft {
   matchCount: number;
   matching: boolean;
   includeInDigest: boolean;
+}
+
+export interface LabelRuleDto extends RuleDto {
+  action: LabelAction;
 }
 
 /** One post a mute hides, as the muted list's row shows it: where it comes from, its picture and its mute. */

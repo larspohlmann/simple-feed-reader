@@ -1,5 +1,5 @@
 import { Signal, computed, signal } from '@angular/core';
-import { LabelPill } from '../../../reader/labels/labels.models';
+import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionDto } from '../../../reader/models';
 import { Checklist } from '../../../shared/checklist/checklist';
 import { RuleAction, RuleActionType, RuleKind } from '../rule';
@@ -18,7 +18,7 @@ export type FeedsScope = 'all' | 'only';
 
 export interface RuleFormSources {
   readonly subscriptions: Signal<readonly SubscriptionDto[]>;
-  readonly labels: Signal<readonly LabelPill[]>;
+  readonly labels: Pick<LabelsStore, 'byId'>;
   readonly collator: Signal<Intl.Collator>;
 }
 
@@ -43,8 +43,9 @@ export class RuleForm {
   readonly action = computed<RuleAction | null>(() => {
     const type = this.actionType();
     if (type !== 'label') return { type };
-    const label = this.sources.labels().find((candidate) => candidate.id === this.labelId());
-    return label === undefined ? null : { type, labelId: label.id };
+    const labelId = this.labelId();
+    if (labelId === null || this.sources.labels.byId(labelId) === null) return null;
+    return { type, labelId };
   });
 
   private readonly chosenFeeds = computed<RuleFeeds>(() =>

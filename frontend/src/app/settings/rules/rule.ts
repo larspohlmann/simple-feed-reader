@@ -13,4 +13,8 @@ export const ACTION_SYMBOLS: Record<RuleActionType, string> = {
   mute: 'visibility_off',
   label: 'label',
 };
-export type RuleAction = { type: 'mute' } | { type: 'label'; labelId: number };
+export interface LabelAction {
+  type: 'label';
+  labelId: number;
+}
+export type RuleAction = { type: 'mute' } | LabelAction;

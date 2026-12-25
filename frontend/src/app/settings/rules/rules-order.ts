@@ -16,11 +16,11 @@ export function nextOrder(current: RulesOrder, by: RulesSortKey): RulesOrder {
 }
 
 /** Ties go by name from A to Z, then by age, in either direction. */
-export function sortRules(
-  rules: readonly RuleDto[],
+export function sortRules<Rule extends RuleDto>(
+  rules: readonly Rule[],
   order: RulesOrder,
   collator: Intl.Collator,
-): RuleDto[] {
+): Rule[] {
   const direction = order.descending ? -1 : 1;
   const byName = (left: RuleDto, right: RuleDto): number => collator.compare(left.term, right.term);
   const matches = (rule: RuleDto): number => (rule.matching ? 0 : rule.matchCount);
