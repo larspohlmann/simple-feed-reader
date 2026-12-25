@@ -10,6 +10,7 @@ use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\LabelPositions;
 use App\Entity\Rule;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\RuleAction;
 use App\Enum\RuleConditionKind;
@@ -177,13 +178,65 @@ final class LabelDigestSourceTest extends DbTestCase
         );
     }
 
-    public function testAReadCopyDoesNotHideTheUnreadOne(): void
+    public function testAReadCopyAtTheSameAddressDoesNotHideTheUnreadOne(): void
     {
         [$read, $unread] = $this->persistAddressCopies($this->user);
         $this->labelByRule($this->rule, $read, $unread);
         $this->markRead($read);
 
         self::assertSame([$unread->requireId()], $this->findOnlySection()->entryIds);
+    }
+
+    public function testAReadCrossPostHidesALaterUnreadOne(): void
+    {
+        [$read, $later] = $this->persistCrossPosts($this->user);
+        $later->setPublishedAt(new \DateTimeImmutable(self::SINCE_THEN));
+        $this->labelByRule($this->rule, $read, $later);
+        $this->markRead($read);
+
+        self::assertSame([], $this->findSections());
+    }
+
+    public function testAnUnreadCopyFromBeforeTheLastMailHidesTheNewerOne(): void
+    {
+        $address = 'https://article.example/1';
+        $older = $this->persistInNewFeed(
+            $this->user,
+            'https://copies.example/older.xml',
+            $address,
+            new \DateTimeImmutable('2026-12-19 10:00:00'),
+        );
+        $newer = $this->persistInNewFeed(
+            $this->user,
+            'https://copies.example/newer.xml',
+            $address,
+            new \DateTimeImmutable(self::SINCE_THEN),
+        );
+        $this->labelByRule($this->rule, $older, $newer);
+
+        self::assertSame([], $this->findSections());
+    }
+
+    /** @param \Closure(self): array{Entry, Entry} $persistCopies */
+    #[DataProvider('waysToBeACopy')]
+    public function testAMutedCopyHidesNoPost(\Closure $persistCopies): void
+    {
+        [$muted, $copy] = $persistCopies($this);
+        $this->labelByRule($this->rule, $muted, $copy);
+        $this->muteEntry($this->user, $muted, $this->persistRule($this->user, RuleConditionKind::Words, 'muted'));
+
+        self::assertSame([$copy->requireId()], $this->findOnlySection()->entryIds);
+    }
+
+    /** @param \Closure(self): array{Entry, Entry} $persistCopies */
+    #[DataProvider('waysToBeACopy')]
+    public function testACopyInAFeedTheReaderDoesNotFollowHidesNoPost(\Closure $persistCopies): void
+    {
+        [$unfollowed, $copy] = $persistCopies($this);
+        $this->labelByRule($this->rule, $unfollowed, $copy);
+        $this->unsubscribe($this->user, $unfollowed->getFeed());
+
+        self::assertSame([$copy->requireId()], $this->findOnlySection()->entryIds);
     }
 
     /** @return iterable<string, array{\Closure(self): array{Entry, Entry}}> */
@@ -247,13 +300,23 @@ final class LabelDigestSourceTest extends DbTestCase
         );
     }
 
-    public function testAnotherReadersRuleGivesNoSection(): void
+    public function testEachReaderGetsOnlyTheirOwnSection(): void
     {
-        $this->labelByRule($this->rule, $this->persistPost());
+        $post = $this->persistPost();
         $other = $this->user('other@example.com');
         $this->subscribe($other, $this->feed);
+        $theirs = $this->labelNamed($other, 'Theirs');
+        $this->labelByRule($this->rule, $post);
+        $this->labelByRule($this->persistIncludedRule($theirs, 'tablet'), $post);
 
-        self::assertSame([], $this->findSections($other));
+        self::assertSame(
+            ['Work' => [$post->requireId()]],
+            array_column($this->findSections(), 'entryIds', 'title'),
+        );
+        self::assertSame(
+            ['Theirs' => [$post->requireId()]],
+            array_column($this->findSections($other), 'entryIds', 'title'),
+        );
     }
 
     private function findOnlySection(): DigestSectionModel
@@ -296,6 +359,15 @@ final class LabelDigestSourceTest extends DbTestCase
 
             return $state;
         });
+    }
+
+    private function unsubscribe(User $reader, Feed $feed): void
+    {
+        $subscription = $this->entityManager->getRepository(Subscription::class)
+            ->findOneBy(['user' => $reader, 'feed' => $feed]);
+        self::assertNotNull($subscription);
+        $this->entityManager->remove($subscription);
+        $this->entityManager->flush();
     }
 
     private function persistPost(string $published = self::SINCE_THEN): Entry
