@@ -6,6 +6,8 @@ namespace App\Repository;
 
 use App\Entity\Entry;
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
+use App\Service\Operations\Queue\Model\QueueName;
+use App\Service\Operations\Queue\QueueBacklogSource\QueueBacklogSourceInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -15,7 +17,7 @@ use Doctrine\Persistence\ManagerRegistry;
  *
  * @extends ServiceEntityRepository<Entry>
  */
-final class PendingImageVerificationRepository extends ServiceEntityRepository
+final class PendingImageVerificationRepository extends ServiceEntityRepository implements QueueBacklogSourceInterface
 {
     public function __construct(ManagerRegistry $registry)
     {
@@ -38,7 +40,12 @@ final class PendingImageVerificationRepository extends ServiceEntityRepository
         return $entries;
     }
 
-    public function backlog(): QueueBacklogModel
+    public function queues(): array
+    {
+        return [QueueName::ImageVerification];
+    }
+
+    public function findBacklog(QueueName $queue): QueueBacklogModel
     {
         /** @var array{waiting: int|string, oldest: ?string} $row */
         $row = $this->pendingQuery()

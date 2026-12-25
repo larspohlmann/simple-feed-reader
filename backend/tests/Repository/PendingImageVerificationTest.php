@@ -7,6 +7,7 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Repository\PendingImageVerificationRepository;
+use App\Service\Operations\Queue\Model\QueueName;
 use App\Tests\DbTestCase;
 
 final class PendingImageVerificationTest extends DbTestCase
@@ -86,7 +87,7 @@ final class PendingImageVerificationTest extends DbTestCase
         $verified->getImage()->recordMeasurement(800, 600, new \DateTimeImmutable('2026-09-21 10:00:00'));
         $this->entityManager->flush();
 
-        $backlog = $this->repository()->backlog();
+        $backlog = $this->repository()->findBacklog(QueueName::ImageVerification);
 
         self::assertSame(1, $backlog->waiting);
         self::assertSame('2026-09-21 06:00:00', $backlog->oldestQueuedAt?->format('Y-m-d H:i:s'));

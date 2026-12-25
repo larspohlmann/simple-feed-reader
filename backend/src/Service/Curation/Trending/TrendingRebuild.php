@@ -17,6 +17,9 @@ use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Curation\Trending\SnapshotBuilder\SnapshotBuilderInterface;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Persistence\ManagerReopener;
+use App\Service\Operations\Queue\Model\QueueBacklogModel;
+use App\Service\Operations\Queue\Model\QueueName;
+use App\Service\Operations\Queue\QueueBacklogSource\QueueBacklogSourceInterface;
 use Doctrine\DBAL\Exception\RetryableException;
 use Psr\Log\LoggerInterface;
 
@@ -26,7 +29,7 @@ use Psr\Log\LoggerInterface;
  * stalest first across readers; the worker and the tick call it.
  * A tick or build that finds another running, or loses a lock wait or a deadlock, is skipped and stays due.
  */
-final readonly class TrendingRebuild
+final readonly class TrendingRebuild implements QueueBacklogSourceInterface
 {
     public function __construct(
         private SnapshotBuilderInterface $builder,
@@ -55,8 +58,13 @@ final readonly class TrendingRebuild
         });
     }
 
+    public function queues(): array
+    {
+        return [QueueName::TrendingBuilds];
+    }
+
     /** A build is due since its interval ran out or news arrived, whichever came later; a tick since its first news. */
-    public function findDueWork(): DueWorkModel
+    public function findBacklog(QueueName $queue): QueueBacklogModel
     {
         [$dueBuilds, $dueTicks] = $this->collectDueWork($this->clock->now());
         $work = DueWorkModel::none();
@@ -67,7 +75,7 @@ final readonly class TrendingRebuild
             $work = $work->plus(new DueWorkModel(1, $this->findTickDueSince($due)));
         }
 
-        return $work;
+        return QueueBacklogModel::counted($work->count, $work->oldestDueSince);
     }
 
     private function findBuildDueSince(DueTrendingBuildModel $due): ?\DateTimeImmutable

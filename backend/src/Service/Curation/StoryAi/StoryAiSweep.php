@@ -12,10 +12,13 @@ use App\Service\Curation\StoryAi\Model\StoryAiReportModel;
 use App\Service\Curation\StoryAi\Pass\StoryAiPass;
 use App\Service\Curation\StoryAi\StoryAiTask\StoryAiTaskInterface;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Operations\Queue\Model\QueueBacklogModel;
+use App\Service\Operations\Queue\Model\QueueName;
+use App\Service\Operations\Queue\QueueBacklogSource\QueueBacklogSourceInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /** Runs every story AI task over the due stories of each active Trending reader; a rate limit stops that reader. */
-final readonly class StoryAiSweep
+final readonly class StoryAiSweep implements QueueBacklogSourceInterface
 {
     /** @param iterable<StoryAiTaskInterface> $tasks */
     public function __construct(
@@ -37,14 +40,19 @@ final readonly class StoryAiSweep
         return $this->runDueUntil($deadline);
     }
 
-    public function findDueWork(): DueWorkModel
+    public function queues(): array
+    {
+        return [QueueName::StoryTitles];
+    }
+
+    public function findBacklog(QueueName $queue): QueueBacklogModel
     {
         $work = DueWorkModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             $work = $work->plus($this->findDueWorkForReader($reader));
         }
 
-        return $work;
+        return QueueBacklogModel::counted($work->count, $work->oldestDueSince);
     }
 
     private function findDueWorkForReader(User $reader): DueWorkModel

@@ -21,6 +21,7 @@ use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Persistence\ManagerReopener;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Operations\Queue\Model\QueueName;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\TrendingFixtures;
@@ -623,10 +624,11 @@ final class TrendingRebuildTest extends DbTestCase
         $this->loggedInReader('never-built@example.test');
         $clock = new MockClock('2031-05-14 12:05:00', 'UTC');
 
-        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)
+            ->findBacklog(QueueName::TrendingBuilds);
 
-        self::assertSame(3, $work->count);
-        self::assertSame('2031-05-14 12:03:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+        self::assertSame(3, $work->waiting);
+        self::assertSame('2031-05-14 12:03:00', $work->oldestQueuedAt?->format('Y-m-d H:i:s'));
     }
 
     public function testATickIsDueSinceTheFirstNewsAfterTheLastTickNotSinceTheTick(): void
@@ -638,10 +640,11 @@ final class TrendingRebuildTest extends DbTestCase
         $this->newsFor($owner, '2031-05-14 11:55:00');
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
-        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)
+            ->findBacklog(QueueName::TrendingBuilds);
 
-        self::assertSame(1, $work->count);
-        self::assertSame('2031-05-14 11:55:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+        self::assertSame(1, $work->waiting);
+        self::assertSame('2031-05-14 11:55:00', $work->oldestQueuedAt?->format('Y-m-d H:i:s'));
     }
 
     public function testABuildIsDueSinceTheLaterOfItsIntervalAndTheFirstNewsAfterIt(): void
@@ -652,10 +655,11 @@ final class TrendingRebuildTest extends DbTestCase
         $this->newsFor($owner, '2031-05-14 09:45:00');
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
-        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)
+            ->findBacklog(QueueName::TrendingBuilds);
 
-        self::assertSame(1, $work->count);
-        self::assertSame('2031-05-14 10:30:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+        self::assertSame(1, $work->waiting);
+        self::assertSame('2031-05-14 10:30:00', $work->oldestQueuedAt?->format('Y-m-d H:i:s'));
     }
 
     public function testABuildWhoseNewsCameAfterItsIntervalIsDueSinceTheNews(): void
@@ -664,10 +668,11 @@ final class TrendingRebuildTest extends DbTestCase
         $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:30:00');
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
-        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)
+            ->findBacklog(QueueName::TrendingBuilds);
 
-        self::assertSame(1, $work->count);
-        self::assertSame('2031-05-14 11:59:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+        self::assertSame(1, $work->waiting);
+        self::assertSame('2031-05-14 11:59:00', $work->oldestQueuedAt?->format('Y-m-d H:i:s'));
     }
 
     public function testNothingDueIsAnEmptyBacklog(): void
@@ -676,10 +681,11 @@ final class TrendingRebuildTest extends DbTestCase
         $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:59:30');
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
-        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)
+            ->findBacklog(QueueName::TrendingBuilds);
 
-        self::assertSame(0, $work->count);
-        self::assertNull($work->oldestDueSince);
+        self::assertSame(0, $work->waiting);
+        self::assertNull($work->oldestQueuedAt);
     }
 
     private function loggedInReader(string $email): User

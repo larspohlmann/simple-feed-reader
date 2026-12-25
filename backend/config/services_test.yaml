@@ -138,3 +138,8 @@ services:
         class: IteratorIterator
         public: true
         arguments: [!tagged_iterator app.feature_use]
+
+    test.queue_backlog_sources:
+        class: IteratorIterator
+        public: true
+        arguments: [!tagged_iterator app.queue_backlog_source]

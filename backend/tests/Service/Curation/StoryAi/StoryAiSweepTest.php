@@ -10,6 +10,7 @@ use App\Repository\UserRepository;
 use App\Service\Curation\StoryAi\StoryAiSweep;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Operations\Queue\Model\QueueName;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RecommendationRunFixtures;
 use App\Tests\Support\SeedsUsers;
@@ -217,10 +218,10 @@ final class StoryAiSweepTest extends DbTestCase
             dueSince: new \DateTimeImmutable('2031-05-14 06:30:00'),
         );
 
-        $work = $this->sweep($later, $earlier)->findDueWork();
+        $work = $this->sweep($later, $earlier)->findBacklog(QueueName::StoryTitles);
 
-        self::assertSame(3, $work->count);
-        self::assertEquals(new \DateTimeImmutable('2031-05-14 06:30:00'), $work->oldestDueSince);
+        self::assertSame(3, $work->waiting);
+        self::assertEquals(new \DateTimeImmutable('2031-05-14 06:30:00'), $work->oldestQueuedAt);
         self::assertSame([], $later->runs);
     }
 
@@ -229,10 +230,10 @@ final class StoryAiSweepTest extends DbTestCase
         $reader = $this->activeReader('sweep-work-idle@example.test');
         $task = new RecordingStoryAiTask($this->connectionOf($reader), []);
 
-        $work = $this->sweep($task)->findDueWork();
+        $work = $this->sweep($task)->findBacklog(QueueName::StoryTitles);
 
-        self::assertSame(0, $work->count);
-        self::assertNull($work->oldestDueSince);
+        self::assertSame(0, $work->waiting);
+        self::assertNull($work->oldestQueuedAt);
     }
 
     private function activeReader(string $email): User

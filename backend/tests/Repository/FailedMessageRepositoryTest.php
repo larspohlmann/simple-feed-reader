@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Repository\FailedMessageRepository;
+use App\Service\Operations\Queue\Model\QueueName;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TemporaryMessengerMessagesTable;
 
@@ -18,7 +19,7 @@ final class FailedMessageRepositoryTest extends DbTestCase
 
     public function testAStackThatNeverFailedAMessageHasAnEmptyBacklog(): void
     {
-        $backlog = $this->repository()->backlog();
+        $backlog = $this->repository()->findBacklog(QueueName::FailedMessages);
 
         self::assertSame(0, $backlog->waiting);
         self::assertNull($backlog->oldestQueuedAt);
@@ -31,7 +32,7 @@ final class FailedMessageRepositoryTest extends DbTestCase
         $this->insertMessage('failed', '2026-10-28 07:30:00');
         $this->insertMessage('default', '2026-10-28 06:00:00');
 
-        $backlog = $this->repository()->backlog();
+        $backlog = $this->repository()->findBacklog(QueueName::FailedMessages);
 
         self::assertSame(2, $backlog->waiting);
         self::assertSame('2026-10-28 07:30:00', $backlog->oldestQueuedAt?->format('Y-m-d H:i:s'));
