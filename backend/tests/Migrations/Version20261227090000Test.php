@@ -7,8 +7,10 @@ namespace App\Tests\Migrations;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\AbstractMigration;
 use Doctrine\Migrations\Exception\SkipMigration;
 use DoctrineMigrations\Version20261227090000;
+use DoctrineMigrations\Version20261227120000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
@@ -20,6 +22,7 @@ final class Version20261227090000Test extends TestCase
     {
         // Migration classes are deliberately excluded from Composer's autoloader (doctrine_migrations.yaml).
         require_once \dirname(__DIR__, 2) . '/migrations/Version20261227090000.php';
+        require_once \dirname(__DIR__, 2) . '/migrations/Version20261227120000.php';
         $this->connection = $this->openSeededDatabase();
     }
 
@@ -60,13 +63,19 @@ final class Version20261227090000Test extends TestCase
         self::assertSame($rowsBefore, $this->readRows());
     }
 
-    public function testUpSkipsWhenAlreadyApplied(): void
+    public function testUpChangesNothingOnceTheLaterMigrationDroppedTheRuleColumn(): void
     {
         $this->migrateUp($this->connection);
+        $later = new Version20261227120000($this->connection, new NullLogger());
+        $later->up(new Schema());
+        $this->execute($this->connection, $later);
+        $schemaBefore = $this->readSchema();
+        $rowsBefore = $this->readRows();
 
-        $this->expectException(SkipMigration::class);
+        $this->migrateUp($this->connection);
 
-        $this->buildMigration($this->connection)->up(new Schema());
+        self::assertSame($schemaBefore, $this->readSchema());
+        self::assertSame($rowsBefore, $this->readRows());
     }
 
     public function testDownSkipsWhenNotApplied(): void
@@ -83,7 +92,7 @@ final class Version20261227090000Test extends TestCase
         $statementCount = \count($planned->getSql());
         self::assertSame(2, $statementCount);
 
-        for ($done = 1; $done < $statementCount; $done++) {
+        for ($done = 1; $done <= $statementCount; $done++) {
             $connection = $this->openSeededDatabase();
             $broken = $this->buildMigration($connection);
             $broken->up(new Schema());
@@ -119,6 +128,9 @@ final class Version20261227090000Test extends TestCase
                 'CREATE TABLE entry_label (label_id INTEGER NOT NULL, entry_id INTEGER NOT NULL,'
                     . ' labeled_at DATETIME NOT NULL, rule_id INTEGER DEFAULT NULL, PRIMARY KEY (label_id, entry_id))',
                 'CREATE INDEX idx_entry_label_rule ON entry_label (rule_id) WHERE rule_id IS NOT NULL',
+                'CREATE TABLE rule (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, action VARCHAR(16) NOT NULL,'
+                    . ' matched_up_to_entry_id INTEGER DEFAULT 0 NOT NULL,'
+                    . ' backfill_ceiling_entry_id INTEGER DEFAULT 0 NOT NULL)',
                 'INSERT INTO entry_label (label_id, entry_id, labeled_at, rule_id) VALUES'
                     . " (5, 21, '2026-12-01 10:00:00', NULL), (5, 22, '2026-12-01 11:00:00', 3),"
                     . " (6, 21, '2026-12-01 12:00:00', NULL)",
@@ -142,7 +154,7 @@ final class Version20261227090000Test extends TestCase
         return new Version20261227090000($connection, new NullLogger());
     }
 
-    private function execute(Connection $connection, Version20261227090000 $migration): void
+    private function execute(Connection $connection, AbstractMigration $migration): void
     {
         foreach ($migration->getSql() as $query) {
             $connection->executeStatement($query->getStatement());

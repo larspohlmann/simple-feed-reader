@@ -124,13 +124,14 @@ final class Version20261227120000Test extends TestCase
         self::assertSame($before, $this->readIndexesAndTables());
     }
 
-    public function testUpSkipsWhenAlreadyApplied(): void
+    public function testUpRunsNothingWhenAlreadyApplied(): void
     {
         $this->migrateUp($this->connection);
 
-        $this->expectException(SkipMigration::class);
+        $repeated = $this->buildMigration($this->connection);
+        $repeated->up(new Schema());
 
-        $this->buildMigration($this->connection)->up(new Schema());
+        self::assertSame([], $repeated->getSql());
     }
 
     public function testDownSkipsWhenNotApplied(): void
@@ -147,7 +148,7 @@ final class Version20261227120000Test extends TestCase
         $statementCount = \count($planned->getSql());
         self::assertGreaterThan(4, $statementCount);
 
-        for ($done = 1; $done < $statementCount; $done++) {
+        for ($done = 1; $done <= $statementCount; $done++) {
             $connection = $this->openSeededDatabase();
             $broken = $this->buildMigration($connection);
             $broken->up(new Schema());

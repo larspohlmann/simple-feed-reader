@@ -63,7 +63,9 @@ final class Version20261225090000 extends AbstractMigration
             self::NEW_UNIQUE_INDEX,
             'user_id, action, action_target_id, kind, normalized_term',
         );
-        foreach (array_keys(self::REFERENCES) as $table) {
+        // Version20261227120000 replaces entry_label.rule_id by that table.
+        $isRuleColumnReplaced = $this->sm->tablesExist(['entry_label_rule']);
+        foreach ($isRuleColumnReplaced ? ['rule'] : array_keys(self::REFERENCES) as $table) {
             $this->isMySql() ? $this->addMySqlReference($table) : $this->addSqliteReference($table);
         }
         $this->createRemovalTable();

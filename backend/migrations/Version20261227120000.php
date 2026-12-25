@@ -27,12 +27,17 @@ final class Version20261227120000 extends AbstractMigration
         return 'Store every rule that sets a label on an article, and let label rules match older articles again (#3233).';
     }
 
-    /** The column goes last: while it is there, a run that broke off starts over, and no step minds a repetition. */
+    /**
+     * The column goes last: while it is there, a run that broke off starts over, and no step minds a repetition.
+     * Without it nothing is left to do; not a skip, which would leave the version unrecorded.
+     */
     public function up(Schema $schema): void
     {
         $this->requireSupportedPlatform();
         $labels = $this->describe('entry_label');
-        $this->skipIf(!$labels->hasColumn('rule_id'), 'Already applied.');
+        if (!$labels->hasColumn('rule_id')) {
+            return;
+        }
 
         $this->createRuleTable();
         $this->addSql(\sprintf(
