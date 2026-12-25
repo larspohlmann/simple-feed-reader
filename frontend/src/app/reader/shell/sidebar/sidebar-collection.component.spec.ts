@@ -498,9 +498,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       expect(confirmThen).toHaveBeenCalledWith(
         expect.objectContaining({
-          message:
-            "Delete “Home”? It's on 12 articles. Old-entry cleanup may delete them, " +
-            'unless they are favorites or kept.',
+          message: "Delete “Home”? It's on 12 articles.",
           danger: true,
         }),
         expect.any(Function),
@@ -518,9 +516,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       expect(confirmThen).toHaveBeenCalledWith(
         expect.objectContaining({
-          message:
-            "Delete “Home”? It's on 1 article. Old-entry cleanup may delete the article, " +
-            'unless it is a favorite or kept.',
+          message: "Delete “Home”? It's on 1 article.",
         }),
         expect.any(Function),
       );
@@ -532,9 +528,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
         1,
         /^Delete “Home”\? It's on no article\. 1 rule sets this label and will be deleted too\.$/,
       ],
-      [1, 1, /^Delete .* a favorite or kept\. 1 rule sets this label and will be deleted too\.$/],
-      [12, 3, /^Delete .* favorites or kept\. 3 rules set this label and will be deleted too\.$/],
-      [12, 0, /favorites or kept\.$/],
+      [1, 1, /^Delete .* on 1 article\. 1 rule sets this label and will be deleted too\.$/],
+      [12, 3, /^Delete .* on 12 articles\. 3 rules set this label and will be deleted too\.$/],
+      [12, 0, /on 12 articles\.$/],
     ])(
       'on %i articles, says that %i rules setting the label go with it (#3219)',
       (articleCount, ruleCount, message) => {
