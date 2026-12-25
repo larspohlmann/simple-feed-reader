@@ -3,11 +3,17 @@
     <span summary class="head">
       <app-icon [name]="icon()" size="sm" />
       <span class="head-title">{{ title() }}</span>
-      @if (showsCount()) {
-        <span class="head-count" [attr.data-testid]="'digest-' + kind() + '-count'">{{
-          'settings.emailDigest.counter'
-            | transloco: { included: includedCount(), total: rows().length }
-        }}</span>
+      @if (failedToLoad() || hasLoaded()) {
+        <span class="head-count" [attr.data-testid]="'digest-' + kind() + '-count'">
+          @if (failedToLoad()) {
+            {{ 'settings.emailDigest.notLoaded' | transloco }}
+          } @else {
+            {{
+              'settings.emailDigest.counter'
+                | transloco: { included: includedCount(), total: rows().length }
+            }}
+          }
+        </span>
       }
     </span>
 

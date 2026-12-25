@@ -41,8 +41,6 @@ export class DigestSourceComponent {
   readonly toggled = output<{ id: number; included: boolean }>();
 
   readonly includedCount = computed(() => this.rows().filter((row) => row.includeInDigest).length);
-  /** A list that failed before it ever arrived has nothing to count. */
-  readonly showsCount = computed(
-    () => this.hasLoaded() && (this.error() === null || this.rows().length > 0),
-  );
+  /** A closed section hides its error banner, so the summary has to say it. */
+  readonly failedToLoad = computed(() => this.error() !== null && this.rows().length === 0);
 }

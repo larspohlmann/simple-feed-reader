@@ -222,7 +222,8 @@
       "testMailRateLimited": "Zu viele Test-E-Mails in kurzer Zeit. Warte ein paar Minuten und versuche es erneut.",
       "testMailFailed": "Die Test-E-Mail konnte nicht gesendet werden. Der Mailserver ist möglicherweise falsch konfiguriert oder nicht erreichbar – prüfe das Server-Log.",
       "nothingIncluded": "Noch ist keine gespeicherte Suche, gefolgte Story oder Regel im Digest. Wähle oben welche aus.",
-      "counter": "{{included}} von {{total}}"
+      "counter": "{{included}} von {{total}}",
+      "notLoaded": "Nicht geladen"
     },
     "savedSearches": {
       "title": "Gespeicherte Suchen",

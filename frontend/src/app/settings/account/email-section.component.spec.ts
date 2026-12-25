@@ -193,12 +193,25 @@ describe('EmailSectionComponent', () => {
       expect(sendButton(fixture.nativeElement).disabled).toBe(false);
     });
 
-    it('disables the send button while the lists are loading', () => {
-      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
+    it('disables the send button without a note while nothing is known yet', () => {
+      const fixture = mount(user());
       searchesStub.hasLoaded.set(false);
+      storiesStub.hasLoaded.set(false);
       fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
 
-      expect(sendButton(fixture.nativeElement).disabled).toBe(true);
+      expect(note(element)).toBeNull();
+      expect(sendButton(element).disabled).toBe(true);
+    });
+
+    it('enables the send button while one list is missing and another has an included row', () => {
+      const fixture = mount(user(), [savedSearch({ includeInDigest: true })]);
+      storiesStub.hasLoaded.set(false);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(note(element)).toBeNull();
+      expect(sendButton(element).disabled).toBe(false);
     });
 
     it('leaves the master toggle as the only toggle on the page', () => {

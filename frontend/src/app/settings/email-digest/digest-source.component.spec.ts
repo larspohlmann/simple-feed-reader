@@ -89,8 +89,24 @@ describe('DigestSourceComponent', () => {
     expect(root.textContent).not.toContain('You follow no story.');
   });
 
-  it('shows no counter when the load failed and nothing is listed', () => {
-    expect(mount([], true, 'Bad gateway').count()).toBeNull();
+  it.each([true, false])(
+    'says the list is not loaded where the counter stands (hasLoaded: %s)',
+    (hasLoaded) => {
+      const { count, details } = mount([], hasLoaded, 'Bad gateway');
+
+      expect(count()?.textContent?.trim()).toBe('Not loaded');
+      expect(count()?.closest('summary')).not.toBeNull();
+      expect(details.open).toBe(false);
+    },
+  );
+
+  it('keeps the counter of rows loaded before when a later load fails', () => {
+    const { fixture, host, count } = mount(some);
+
+    host.error.set('Bad gateway');
+    fixture.detectChanges();
+
+    expect(count()?.textContent?.trim()).toBe('1 of 3');
   });
 
   it('lists each row with its switch, title and description', () => {

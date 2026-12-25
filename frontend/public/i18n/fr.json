@@ -222,7 +222,8 @@
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
       "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur.",
       "nothingIncluded": "Aucune recherche enregistrée, aucun sujet suivi ni aucune règle n'est encore inclus dans le récapitulatif. Choisissez-en ci-dessus.",
-      "counter": "{{included}} sur {{total}}"
+      "counter": "{{included}} sur {{total}}",
+      "notLoaded": "Non chargé"
     },
     "savedSearches": {
       "title": "Recherches enregistrées",

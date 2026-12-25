@@ -1,5 +1,5 @@
 <app-settings-group icon="mail" [title]="'settings.emailDigest.testMail' | transloco">
-  @if (nothingIncluded()) {
+  @if (sourcesLoaded() && nothingIncluded()) {
     <div class="callout" data-testid="nothing-included">
       <app-icon name="info" size="sm" />
       <span>{{ 'settings.emailDigest.nothingIncluded' | transloco }}</span>
@@ -34,7 +34,7 @@
     <app-button
       data-testid="test-mail-send"
       [loading]="sendingTestMail()"
-      [disabled]="sourcesPending() || nothingIncluded() || testMailDaysInvalid()"
+      [disabled]="nothingIncluded() || testMailDaysInvalid()"
       (click)="sendTestMail()"
     >
       {{ 'settings.emailDigest.testMailSend' | transloco }}

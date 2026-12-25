@@ -11,7 +11,7 @@ import en from '../../../../public/i18n/en.json';
 describe('DigestTestMailComponent', () => {
   let digest: DigestService;
 
-  function mount(nothingIncluded = false, sourcesPending = false) {
+  function mount(nothingIncluded = false, sourcesLoaded = true) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
@@ -20,7 +20,7 @@ describe('DigestTestMailComponent', () => {
     digest = TestBed.inject(DigestService);
     const fixture = TestBed.createComponent(DigestTestMailComponent);
     fixture.componentRef.setInput('nothingIncluded', nothingIncluded);
-    fixture.componentRef.setInput('sourcesPending', sourcesPending);
+    fixture.componentRef.setInput('sourcesLoaded', sourcesLoaded);
     fixture.detectChanges();
     return fixture;
   }
@@ -49,8 +49,8 @@ describe('DigestTestMailComponent', () => {
       expect(sendButton(element).disabled).toBe(false);
     });
 
-    it('blocks the send without a note while the sources are loading', () => {
-      const element = mount(false, true).nativeElement as HTMLElement;
+    it('blocks the send without a note while nothing is known yet', () => {
+      const element = mount(true, false).nativeElement as HTMLElement;
 
       expect(note(element)).toBeNull();
       expect(sendButton(element).disabled).toBe(true);
