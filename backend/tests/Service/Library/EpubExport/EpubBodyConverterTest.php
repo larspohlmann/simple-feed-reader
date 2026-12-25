@@ -289,12 +289,301 @@ final class EpubBodyConverterTest extends KernelTestCase
         );
     }
 
+    #[DataProvider('captions')]
+    public function testACaptionKeepsItsElementOnlyAtTheEdgeOfItsFigure(string $html, string $expected): void
+    {
+        self::assertSame($expected, $this->convert($html, [self::PHOTO => 'images/1.jpg']));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function captions(): iterable
+    {
+        $image = '<img src="' . self::PHOTO . '">';
+        $kept = '<img src="images/1.jpg"/>';
+
+        yield 'last' => [
+            '<figure>' . $image . "<figcaption>C</figcaption>\n</figure>",
+            '<figure>' . $kept . '<figcaption>C</figcaption></figure>',
+        ];
+        yield 'first' => [
+            "<figure>\n<figcaption>C</figcaption>" . $image . '</figure>',
+            '<figure><figcaption>C</figcaption>' . $kept . '</figure>',
+        ];
+        yield 'between' => [
+            '<figure><a>' . $image . '</a><figcaption>C</figcaption><div>MCD, 2026</div></figure>',
+            '<figure><a>' . $kept . '</a><div class="caption">C</div><div>MCD, 2026</div></figure>',
+        ];
+        yield 'between text and an element' => [
+            '<figure>t<figcaption>C</figcaption><p>p</p></figure>',
+            '<figure>t<div class="caption">C</div><p>p</p></figure>',
+        ];
+        yield 'first once a dropped image is gone' => [
+            '<figure><p><img src="/gone.jpg"></p><figcaption>C</figcaption><p>p</p></figure>',
+            '<figure><figcaption>C</figcaption><p>p</p></figure>',
+        ];
+        yield 'two' => [
+            '<figure><figcaption>C</figcaption>' . $image . '<figcaption>D</figcaption></figure>',
+            '<figure><figcaption>C</figcaption>' . $kept . '<div class="caption">D</div></figure>',
+        ];
+        yield 'deeper in the figure' => [
+            '<figure><div>' . $image . '<figcaption lang="en">C</figcaption></div></figure>',
+            '<figure><div>' . $kept . '<div lang="en" class="caption">C</div></div></figure>',
+        ];
+        yield 'in an inline element that goes' => [
+            '<figure><span><p>a</p><figcaption>C</figcaption>d</span></figure>',
+            '<figure><p>a</p><div class="caption">C</div>d</figure>',
+        ];
+        yield 'after text in several parts' => [
+            '<figure><font>t</font> <font> </font><figcaption>C</figcaption><p>p</p></figure>',
+            '<figure>t  <div class="caption">C</div><p>p</p></figure>',
+        ];
+        yield 'first after a no-break space' => [
+            '<figure>&nbsp;<figcaption>C</figcaption>' . $image . '</figure>',
+            '<figure><figcaption>C</figcaption>' . $kept . '</figure>',
+        ];
+        yield 'last before a no-break space' => [
+            '<figure>' . $image . '<figcaption>C</figcaption>&nbsp;&emsp;</figure>',
+            '<figure>' . $kept . '<figcaption>C</figcaption></figure>',
+        ];
+        yield 'first after white space in several parts' => [
+            '<figure>&nbsp;<font> </font><figcaption>C</figcaption>' . $image . '</figure>',
+            '<figure><figcaption>C</figcaption>' . $kept . '</figure>',
+        ];
+        yield 'after words with a no-break space between' => [
+            '<figure><b>a</b>&nbsp;<i>b</i><figcaption>C</figcaption></figure>',
+            "<figure><b>a</b>\u{A0}<i>b</i><figcaption>C</figcaption></figure>",
+        ];
+        yield 'without a figure' => [
+            '<div><figcaption><p>C</p></figcaption></div>',
+            '<div><div class="caption"><p>C</p></div></div>',
+        ];
+    }
+
+    #[DataProvider('lists')]
+    public function testAListHoldsNothingButItsItems(string $html, string $expected): void
+    {
+        self::assertSame($expected, $this->convert($html, [self::PHOTO => 'images/1.jpg']));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function lists(): iterable
+    {
+        yield 'blocks' => [
+            "<ul><p>a</p>\n<li>b</li><div>c</div><div>d</div></ul>",
+            "<ul><li><p>a</p>\n</li><li>b</li><li><div>c</div></li><li><div>d</div></li></ul>",
+        ];
+        yield 'text up to the next block or item' => [
+            '<ol start="2">a <b>b</b> c<p>d</p>e<li>f</li></ol>',
+            '<ol start="2"><li>a <b>b</b> c</li><li><p>d</p>e</li><li>f</li></ol>',
+        ];
+        yield 'an image' => [
+            '<ul><img src="' . self::PHOTO . '"></ul>',
+            '<ul><li><img src="images/1.jpg"/></li></ul>',
+        ];
+        yield 'nothing to read' => [
+            "<ul><p></p>\n<li>a</li><p>&nbsp;</p><br><p><img src=\"/gone.jpg\"></p></ul>",
+            '<ul>  <li>a</li>  </ul>',
+        ];
+        yield 'no-break spaces beside items' => [
+            '<ul>&nbsp;<li>a</li>&emsp;<li>b</li></ul>',
+            '<ul> <li>a</li> <li>b</li></ul>',
+        ];
+        yield 'no-break spaces beside items in a wrapper' => [
+            '<ol><div>&nbsp;<li>a</li></div></ol>',
+            '<ol> <li>a</li></ol>',
+        ];
+        yield 'no-break spaces beside terms' => [
+            '<dl>&nbsp;<dt>a</dt>&nbsp;<dd>b</dd>&emsp;</dl>',
+            '<dl> <dt>a</dt> <dd>b</dd> </dl>',
+        ];
+        yield 'a list after an item' => [
+            '<ol><li>a</li> <ol><li>b</li></ol><li>c</li></ol>',
+            '<ol><li>a<ol><li>b</li></ol></li> <li>c</li></ol>',
+        ];
+        yield 'a list after a stray block' => [
+            '<ul><p>a</p><p></p><ul><li>b</li></ul></ul>',
+            '<ul><li><p>a</p><ul><li>b</li></ul></li> </ul>',
+        ];
+        yield 'a list before any item' => [
+            '<ul><ul><li>a</li></ul><li>b</li></ul>',
+            '<ul><li><ul><li>a</li></ul></li><li>b</li></ul>',
+        ];
+        yield 'definitions after an item' => [
+            '<ul><li>a</li><dl><dt>b</dt><dd>c</dd></dl></ul>',
+            '<ul><li>a<dl><dt>b</dt><dd>c</dd></dl></li></ul>',
+        ];
+        yield 'items in a wrapper' => [
+            '<ul><div><li>a</li> <li>b</li></div><li>c</li></ul>',
+            '<ul><li>a</li> <li>b</li><li>c</li></ul>',
+        ];
+        yield 'terms in a wrapper' => [
+            '<dl><div><dt>a</dt><dd>b</dd></div><div><dt>c</dt><dt>d</dt><dd>e</dd></div></dl>',
+            '<dl><dt>a</dt><dd>b</dd><dt>c</dt><dt>d</dt><dd>e</dd></dl>',
+        ];
+        yield 'empty paragraphs around terms' => [
+            '<dl><p></p><dt>a</dt><dd>b</dd><p> <br></p><dt>c</dt><dd></dd></dl>',
+            '<dl> <dt>a</dt><dd>b</dd> <dt>c</dt><dd/></dl>',
+        ];
+        yield 'items without a list' => [
+            '<div><li>a</li></div><dt>b</dt><dd>c</dd>',
+            '<div><div>a</div></div><div>b</div><div>c</div>',
+        ];
+        yield 'an item in the wrong list' => ['<ul><dd>a</dd></ul>', '<ul><li><div>a</div></li></ul>'];
+        yield 'a definition without a term' => ['<dl><dd>a</dd></dl>', '<div><div>a</div></div>'];
+        yield 'a term without a definition' => [
+            '<dl><dt>a</dt><dd>b</dd><dt>c</dt></dl>',
+            '<div><div>a</div><div>b</div><div>c</div></div>',
+        ];
+        yield 'text among definitions' => [
+            '<dl><dt>a</dt>b<dd>c</dd></dl>',
+            '<div><div>a</div>b<div>c</div></div>',
+        ];
+        yield 'no definitions at all' => ['<dl></dl>', '<dl/>'];
+    }
+
+    #[DataProvider('blocksInALine')]
+    public function testABlockStandsOnlyWhereABlockMay(string $html, string $expected): void
+    {
+        self::assertSame($expected, $this->convert($html));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function blocksInALine(): iterable
+    {
+        yield 'in a span' => ['<div><span lang="en">a<p>b</p></span></div>', '<div>a<p>b</p></div>'];
+        yield 'below several inline elements' => [
+            '<b>a<i><u>b</u><div>c</div></i></b><b>d</b>',
+            'a<u>b</u><div>c</div><b>d</b>',
+        ];
+        yield 'in a list' => ['<ul><span><p>a</p></span></ul>', '<ul><li><p>a</p></li></ul>'];
+        yield 'in a link' => [
+            '<div><a href="https://e.example/"><div>a</div></a></div>',
+            '<div><a href="https://e.example/"><div>a</div></a></div>',
+        ];
+        yield 'in a link in a span' => [
+            '<span><a href="https://e.example/"><div>a</div></a></span>',
+            '<a href="https://e.example/"><div>a</div></a>',
+        ];
+        yield 'in a heading' => [
+            '<h2><b><div>a</div></b><p>b</p></h2>',
+            '<h2><b><span class="line">a</span></b><span class="line">b</span></h2>',
+        ];
+        yield 'in preformatted text' => [
+            '<pre><div>a</div><div>b</div></pre>',
+            '<pre><span class="line">a</span><span class="line">b</span></pre>',
+        ];
+        yield 'a list in a heading' => [
+            '<h3><ol start="3"><li>a</li></ol></h3>',
+            '<h3><span class="line"><span class="line">a</span></span></h3>',
+        ];
+        yield 'a table in a heading' => [
+            '<h3><table><tr><td colspan="2" rowspan="3">a</td></tr></table></h3>',
+            '<h3>' . str_repeat('<span class="line">', 4) . 'a' . str_repeat('</span>', 4) . '</h3>',
+        ];
+        yield 'a video in a span' => [
+            '<span>a<video src="https://v.example/a.mp4"></video></span>',
+            '<span>a<span class="line"><a href="https://v.example/a.mp4">Video</a></span></span>',
+        ];
+        yield 'a video between words of a paragraph' => [
+            '<p>a<video src="https://v.example/a.mp4"></video>b</p>',
+            '<p>a<span class="line"><a href="https://v.example/a.mp4">Video</a></span>b</p>',
+        ];
+        yield 'a video alone in a dropped element of a paragraph' => [
+            '<p>a<font><video src="https://v.example/a"></video></font>b</p>',
+            '<p>a<span class="line"><a href="https://v.example/a">Video</a></span>b</p>',
+        ];
+        yield 'two media in a span' => [
+            '<span><video src="https://v.example/a"></video><audio src="https://v.example/b"></audio></span>',
+            '<span><span class="line"><a href="https://v.example/a">Video</a></span>'
+            . '<span class="line"><a href="https://v.example/b">Audio</a></span></span>',
+        ];
+        yield 'a table in a paragraph' => [
+            'a <p lang="en">b<table><tr><td>c</td></tr></table>d</p>e',
+            'a <div lang="en">b<table><tbody><tr><td>c</td></tr></tbody></table>d</div>e',
+        ];
+        yield 'a table in a line of a paragraph' => [
+            '<p>a<span>b<table><tr><td>c</td></tr></table></span></p>d',
+            '<div>ab<table><tbody><tr><td>c</td></tr></tbody></table></div>d',
+        ];
+        yield 'a rule' => ['<span>a<hr>b</span>', 'a<hr/>b'];
+        yield 'a figure' => [
+            '<span>a<figure><figcaption>b</figcaption></figure></span>',
+            'a<figure><figcaption>b</figcaption></figure>',
+        ];
+        yield 'a quotation' => ['<span>a<blockquote>b</blockquote></span>', 'a<blockquote>b</blockquote>'];
+        yield 'in a quotation' => ['<blockquote><p>a</p></blockquote>', '<blockquote><p>a</p></blockquote>'];
+        yield 'in the caption of a table' => [
+            '<table><caption><p>a</p></caption><tr><td>b</td></tr></table>',
+            '<table><caption><p>a</p></caption><tbody><tr><td>b</td></tr></tbody></table>',
+        ];
+        yield 'in cells, terms and a caption' => [
+            '<table><tr><th><p>a</p></th><td><p>b</p></td></tr></table><dl><dt><p>c</p></dt><dd><p>d</p></dd></dl>'
+            . '<figure><figcaption><p>e</p></figcaption></figure>',
+            '<table><tbody><tr><th><p>a</p></th><td><p>b</p></td></tr></tbody></table>'
+            . '<dl><dt><p>c</p></dt><dd><p>d</p></dd></dl><figure><figcaption><p>e</p></figcaption></figure>',
+        ];
+        yield 'a table in preformatted text' => [
+            '<pre lang="en"><b><table><tr><td><pre>1</pre></td><td><pre>a  b</pre></td></tr></table></b></pre>',
+            '<div lang="en" class="pre"><table><tbody><tr><td><pre>1</pre></td><td><pre>a  b</pre></td></tr></tbody>'
+            . '</table></div>',
+        ];
+    }
+
+    public function testALinkHoldsNoOtherLink(): void
+    {
+        self::assertSame(
+            '<a href="https://e.example/"><span class="line">Video</span>a</a>',
+            $this->convert('<a href="https://e.example/"><video src="https://v.example/a.mp4"></video>a</a>'),
+        );
+    }
+
+    public function testALinkHoldsNoOtherLinkBelowADroppedElement(): void
+    {
+        self::assertSame(
+            '<a href="https://e.example/">a<b>b</b></a>',
+            $this->convert(
+                '<a href="https://e.example/">a<object><b><a href="https://e.example/b">b</a></b></object></a>',
+            ),
+        );
+    }
+
+    public function testAnEmbedInACaptionGetsItsOwnParagraph(): void
+    {
+        self::assertSame(
+            '<figure><figcaption><p><a href="' . self::WATCH . '">Video</a></p></figcaption></figure>',
+            $this->convert('<figure><figcaption>' . $this->buildEmbed(self::WATCH) . '</figcaption></figure>'),
+        );
+    }
+
+    #[DataProvider('deepNesting')]
+    public function testTheDepthLimitCutsNoElementFromItsParts(string $html, string $wholes): void
+    {
+        $xhtml = $this->convert($html . 'deep');
+
+        self::assertStringContainsString('deep', $xhtml);
+        self::assertDoesNotMatchRegularExpression('/<(' . $wholes . ')>[^<]/', $xhtml);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function deepNesting(): iterable
+    {
+        yield 'lists alone' => [str_repeat('<ul>', 5000), 'ul'];
+        yield 'definitions' => [str_repeat('<dl><dt>a</dt><dd>', 5000), 'dl'];
+        foreach (['', '<div>', '<div><div>', '<div><div><div>'] as $shift => $opening) {
+            yield 'lists shifted by ' . $shift => [$opening . str_repeat('<ul><li>', 5000), 'ul'];
+            yield 'tables shifted by ' . $shift => [
+                $opening . str_repeat('<table><tr><td>', 5000),
+                'table|tbody|tr',
+            ];
+        }
+    }
+
     public function testDeepNestingIsFlattenedToWhatAReaderCanOpen(): void
     {
-        $xhtml = $this->convert(str_repeat('<div><b>', 15000) . 'deep<br>end');
+        $xhtml = $this->convert(str_repeat('<div><blockquote>', 15000) . 'deep<br>end');
 
         self::assertStringContainsString('deep<br/>end', $xhtml);
-        self::assertSame(100, substr_count($xhtml, '<div>') + substr_count($xhtml, '<b>'));
+        self::assertSame(100, substr_count($xhtml, '<div>') + substr_count($xhtml, '<blockquote>'));
     }
 
     /** @param array<string, string> $imagePaths */

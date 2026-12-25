@@ -10,6 +10,7 @@ use App\Service\Foundation\Html\Support\HtmlDocumentParser;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\YouTubeUrl;
 use App\Service\Library\EpubExport\Pass\EpubBodyPass;
+use App\Service\Library\EpubExport\Pass\EpubPlacementPass;
 use App\Service\Library\EpubExport\Support\AddressAttribute;
 use App\Service\Library\EpubExport\Support\XmlText;
 use Dom\Element;
@@ -20,7 +21,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final readonly class EpubBodyConverter
 {
     private const array BLOCK_PARENTS = [
-        'body', 'div', 'section', 'article', 'main', 'aside', 'center', 'blockquote', 'figure', 'li', 'dd', 'td', 'th',
+        ...EpubPlacementPass::BLOCK_PARENTS, 'section', 'article', 'main', 'aside', 'center',
     ];
 
     public function __construct(

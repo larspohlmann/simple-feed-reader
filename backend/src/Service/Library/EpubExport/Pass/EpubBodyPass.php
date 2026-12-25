@@ -27,7 +27,7 @@ final class EpubBodyPass
 
     private const array CELL_ATTRIBUTES = ['colspan', 'rowspan'];
 
-    private const array KEPT_ATTRIBUTES = [
+    public const array KEPT_ATTRIBUTES = [
         'ol' => ['start'],
         'th' => self::CELL_ATTRIBUTES,
         'td' => self::CELL_ATTRIBUTES,
@@ -39,6 +39,8 @@ final class EpubBodyPass
 
     /** libxml, and e-readers built on it, refuse a document nested deeper than 256. */
     private const int MAX_DEPTH = 100;
+
+    private const array ELEMENTS_WITHOUT_DEPTH = ['br', 'hr'];
 
     private readonly XMLDocument $document;
 
@@ -61,6 +63,7 @@ final class EpubBodyPass
         $this->document->appendChild($root);
         $this->copyTree($body, $root);
         $this->removeEmptiedHolders();
+        new EpubPlacementPass($this->document)->placeElements($root);
 
         $xhtml = '';
         foreach ($root->childNodes as $node) {
@@ -110,7 +113,7 @@ final class EpubBodyPass
             return [];
         }
 
-        if (!$this->isKept($name, $depth)) {
+        if (!$this->isKept($name, $target, $depth)) {
             return $this->listPendingChildren($source, $target, $depth);
         }
 
@@ -123,13 +126,14 @@ final class EpubBodyPass
         return $this->listPendingChildren($source, $copy, $depth + 1);
     }
 
-    private function isKept(string $name, int $depth): bool
+    private function isKept(string $name, Element $target, int $depth): bool
     {
         if (!\in_array($name, self::KEPT_ELEMENTS, true)) {
             return false;
         }
 
-        return $depth <= self::MAX_DEPTH || $name === 'br' || $name === 'hr';
+        return $depth <= self::MAX_DEPTH || \in_array($name, self::ELEMENTS_WITHOUT_DEPTH, true)
+            || \in_array($target->localName, EpubPlacementPass::WHOLES[$name] ?? [], true);
     }
 
     private function appendElement(Element $target, string $name): Element
@@ -182,10 +186,25 @@ final class EpubBodyPass
             return;
         }
 
-        $paragraph = $target->localName === 'p' ? $target : $this->appendElement($target, 'p');
-        $link = $this->appendElement($paragraph, 'a');
+        $link = $this->appendElement($this->startMediaLine($media, $target), 'a');
         $link->setAttribute('href', $address);
         $link->appendChild($this->document->createTextNode($word));
+    }
+
+    private function startMediaLine(Element $media, Element $target): Element
+    {
+        if (\in_array($target->localName, EpubPlacementPass::BLOCK_PARENTS, true)) {
+            return $this->appendElement($target, 'p');
+        }
+        $siblings = [$media->previousSibling, $media->nextSibling];
+        if ($media->parentElement?->localName === 'p' && $siblings === [null, null]) {
+            return $target;
+        }
+
+        $line = $this->appendElement($target, 'span');
+        $line->setAttribute('class', 'line');
+
+        return $line;
     }
 
     private function findMediaAddress(Element $media): ?string
