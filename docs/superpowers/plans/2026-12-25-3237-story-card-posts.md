@@ -21,14 +21,14 @@
 - The list layout's footer (`also-foot.ts`) is not touched.
 - CLAUDE.md applies: no abbreviations, no comment that restates code, PHPMD-clean `src` files, no hex colours or ad-hoc `px` in `.scss`.
 - Per task run only the targeted tests plus cs/stan or lint on the changed files. Foreground commands only.
-- Work only in this worktree. Backend tests run natively on SQLite; frontend specs run with `./node_modules/.bin/jest <path>` from `frontend/`.
+- Work only in this worktree. Backend tests run natively on SQLite; every Jest run goes through the worktree's own container, `docker exec sfr-3237-frontend npx jest <path>`, never natively and never through the shared `frontend` service, which serves another checkout.
 - Commits: `type(#3237): lower-case summary`, no attribution lines.
 
 ## Review Focus
 
 - A post seen in several timelines (Home, Discover, For you), or cross-posted to a second network: listed and counted once. Task 1.
 - A muted post: absent from the dropdown and from the button's count. Task 1.
-- An account opened from the dropdown: the story loses its unread mark without a reload, and the open post is found in the list. Task 2.
+- A post opened from the dropdown: the story loses its unread mark without a reload, and the open post is found in the list. Task 2.
 - A post with a picture and no text: its mini card still has a title line. Task 3.
 - A story with posts and no other article: the button shows, and its dropdown has no empty article part. Task 3.
 
@@ -40,7 +40,7 @@
 - Modify: `backend/src/Repository/TrendingStoryRepository.php`
 - Modify: `backend/src/Service/Curation/Trending/TrendingStories.php`
 - Modify: `backend/src/Service/Curation/Trending/Pass/StoryCardSource.php`
-- Modify: `backend/src/Service/Curation/Trending/Model/TrendingStoryCardModel.php`
+- Modify: `backend/src/Service/Curation/Trending/Model/TrendingStoryCardModel.php`, `backend/src/Service/Curation/Trending/Model/ShownRowModel.php`
 - Modify: `backend/src/Http/TrendingJson.php`
 - Test: `backend/tests/Repository/TrendingStoryRepositoryTest.php`, `backend/tests/Service/Curation/Trending/TrendingStoriesTest.php`, `backend/tests/Service/Curation/Trending/Pass/StoryCardSourceTest.php`, `backend/tests/Http/TrendingJsonTest.php`
 - Modify: `backend/tests/Performance/Scenario/CurationListScenarioTest.php` only if the new statement needs a pin
@@ -70,7 +70,7 @@ testAPostCopiedIntoSeveralTimelinesIsListedOnce          // same url hash in thr
 testACrossPostIsListedOnce                               // two canonical items, one cross_post_hash
     self::assertCount(1, $stories[0]->posts);
 testACopyOfAPostThatSharesAnArticleIsNoPostOfItsOwn      // same post, one copy with an article site, one without
-    self::assertSame([], $stories[0]->posts);
+    self::assertSame([], $stories[0]->posts);          // data provider: the plain copy older, and the plain copy newer
 testAMutedPostIsNotListed
     self::assertSame([], $stories[0]->posts);
 testAStoryWithOnlyPostsLeftHasNoCard                     // every article row muted, one plain post visible
@@ -91,12 +91,12 @@ Expected: FAIL, undefined method `findPostIdsWithoutArticleByStory` and undefine
 - [ ] **Step 6: Implement the card's posts**
 
 - `TrendingStories` loads article and post ids in one `rowsByIdsForUser()` and one `enrichContent()` call; no second enrichment pass.
-- A row whose post names no link is keyed by the row the list kept for it (`$listedRow->keyBy(null)`), so copies and cross-posts share one key; a copy folded under a post that shares an article already takes that article's key through `resolveLinkHash()`.
-- `StoryCardSource` takes `array $postIdsByStory` (`array<int, list<int>>`) after `$entryIdsByStory`. It builds a card from the article rows as today, then `withPosts()`: one row per key, keys of the card's article rows left out, newest first by `getEffectiveDate()`, then id.
+- `ShownRowModel` gains `public int $listedEntryId`: the entry of the row the list kept, which a folded copy or cross-post shares. `$articleKey` keeps its meaning and value.
+- `StoryCardSource` takes `array $postIdsByStory` (`array<int, list<int>>`) after `$entryIdsByStory`. It builds a card from the article rows as today, then `withPosts()`: one row per `listedEntryId`, a `listedEntryId` one of the card's article rows has left out, newest first by `getEffectiveDate()`, then id.
 
 - [ ] **Step 7: Map `posts` in `TrendingJson::story()`** with `EntryJson::listRow()`, and add it to the return shape.
 
-- [ ] **Step 8: Run the tests of Step 4 again.** Expected: PASS. Then `composer cs`, `composer stan`, and `vendor/bin/phpmd` with the repository's ruleset on the five changed `src` files. Expected: clean.
+- [ ] **Step 8: Run the tests of Step 4 again.** Expected: PASS. Then `composer cs`, `composer stan`, and `vendor/bin/phpmd` with the repository's ruleset on the changed `src` files. Expected: clean.
 
 - [ ] **Step 9: Commit** `feat(#3237): list a story's posts that link no article`
 
@@ -129,7 +129,7 @@ it("loads the reader's states for a story's posts too")      // the state reques
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run from `frontend/`: `./node_modules/.bin/jest src/app/reader/state src/app/reader/trending`
+Run: `docker exec sfr-3237-frontend npx jest src/app/reader/state src/app/reader/trending`
 Expected: FAIL, `entriesOf` is not exported and `posts` is unknown.
 
 - [ ] **Step 3: Implement.** `heldStory()` holds each post through `heldRow()` as it does an article, and adds the posts' ids to `ids`; `isStoryViewed()` reads the posts too; every caller of `articlesOf` uses `entriesOf`.
@@ -171,7 +171,7 @@ The existing cases that expect "2 more" and "1 more" keep passing.
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `./node_modules/.bin/jest src/app/reader/list/magazine/story-sources src/app/reader/trending src/app/core/i18n`
+Run: `docker exec sfr-3237-frontend npx jest src/app/reader/list/magazine/story-sources src/app/reader/trending src/app/core/i18n`
 Expected: FAIL on the new cases.
 
 - [ ] **Step 3: Add the strings,** replacing `reader.moreArticles` and `reader.moreArticlesOne`; read through `pluralKey('reader.storyMore.' + window, count)`, the window falling back to `DEFAULT_TRENDING_WINDOW`
