@@ -13,6 +13,7 @@ use App\Service\Library\EpubExport\Model\EpubSectionModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 use ZipStream\Exception\FileNotFoundException;
 
@@ -227,11 +228,70 @@ final class EpubWriterTest extends KernelTestCase
         yield 'preview' => [EpubNote::Preview, 'This is the free preview of a paywalled article.'];
     }
 
+    #[DataProvider('untitledArticles')]
+    public function testAnArticleWithoutATitleIsNamedByAuthorOrFeedAndDate(
+        string $title,
+        ?string $author,
+        string $name,
+    ): void {
+        $entries = $this->write($this->buildBook(
+            sections: [new EpubSectionModel('Alpha', [$this->buildArticle($title, author: $author)])],
+        ));
+
+        $this->assertNamed($entries, 'article-001.xhtml', $name);
+    }
+
+    /** @return iterable<string, array{string, ?string, string}> */
+    public static function untitledArticles(): iterable
+    {
+        yield 'empty, with author' => ['', 'Ada', 'Ada – December 24, 2026'];
+        yield 'empty, without author' => ['', null, 'Alpha – December 24, 2026'];
+        yield 'control character, with author' => ["\x01", 'Ada', 'Ada – December 24, 2026'];
+        yield 'control character, without author' => ["\x01", null, 'Alpha – December 24, 2026'];
+        yield 'blanks, blank author' => [" \n ", " \x01 ", 'Alpha – December 24, 2026'];
+    }
+
+    #[DataProvider('untitledFeeds')]
+    public function testAFeedWithoutATitleIsNamedInTheAccountLanguage(string $locale, string $name): void
+    {
+        $entries = $this->write($this->buildBook(
+            locale: $locale,
+            sections: [new EpubSectionModel(" \x01 ", [$this->buildArticle('First')])],
+        ));
+
+        $this->assertNamed($entries, 'section-01.xhtml', $name);
+        self::assertStringStartsWith(
+            $name . ' · ',
+            $this->text($entries['OEBPS/article-001.xhtml'], '//h:p[@class="meta"]'),
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function untitledFeeds(): iterable
+    {
+        yield 'English' => ['en', 'Untitled feed'];
+        yield 'German' => ['de', 'Feed ohne Titel'];
+        yield 'French' => ['fr', 'Flux sans titre'];
+        yield 'Spanish' => ['es', 'Feed sin título'];
+    }
+
     public function testAFailedWriteLetsTheExceptionThrough(): void
     {
         $this->expectException(FileNotFoundException::class);
 
         $this->write($this->buildBook(images: [new EpubImageModel(self::PHOTO, $this->directory . '/gone.jpg')]));
+    }
+
+    /** @param array<string, string> $entries */
+    private function assertNamed(array $entries, string $file, string $name): void
+    {
+        $link = '//h:nav//h:a[@href="' . $file . '"]';
+        $label = '//n:navPoint[n:content/@src="' . $file . '"]/n:navLabel/n:text';
+
+        self::assertSame($name, $this->text($entries['OEBPS/nav.xhtml'], $link));
+        self::assertSame($name, $this->text($entries['OEBPS/toc.ncx'], $label));
+        self::assertSame($name, $this->text($entries['OEBPS/' . $file], '//h:title'));
+        self::assertSame($name, $this->text($entries['OEBPS/' . $file], '//h:h1'));
     }
 
     /**
@@ -283,7 +343,8 @@ final class EpubWriterTest extends KernelTestCase
     {
         $twig = self::getContainer()->get('twig');
         self::assertInstanceOf(Environment::class, $twig);
-        new EpubWriter($twig)->write($book, $this->directory . '/book.epub');
+        $translator = self::getContainer()->get(TranslatorInterface::class);
+        new EpubWriter($twig, $translator)->write($book, $this->directory . '/book.epub');
 
         $zip = new \ZipArchive();
         self::assertTrue($zip->open($this->directory . '/book.epub', \ZipArchive::CHECKCONS));

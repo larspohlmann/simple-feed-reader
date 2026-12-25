@@ -11,6 +11,7 @@ use App\Service\Library\EpubExport\Model\EpubImageModel;
 use App\Service\Library\EpubExport\Model\EpubSectionModel;
 use App\Service\Library\EpubExport\Support\XmlText;
 use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 use ZipStream\CompressionMethod;
 use ZipStream\ZipStream;
@@ -22,8 +23,10 @@ final readonly class EpubWriter
     // A comment that is not UTF-8 stops the flag.
     private const string UNFLAGGING_COMMENT = "\xFF";
 
-    public function __construct(private Environment $twig)
-    {
+    public function __construct(
+        private Environment $twig,
+        private TranslatorInterface $translator,
+    ) {
     }
 
     public function write(EpubBookModel $book, string $path): void
@@ -130,6 +133,7 @@ final readonly class EpubWriter
         $articleNumber = 0;
         $playOrder = 0;
         foreach ($book->sections as $index => $section) {
+            $feedTitle = $this->buildFeedTitle($section, $book->locale);
             $sectionOrder = ++$playOrder;
             $articles = [];
             foreach ($section->articles as $article) {
@@ -138,14 +142,14 @@ final readonly class EpubWriter
                     'id' => $id,
                     'file' => $id . '.xhtml',
                     'playOrder' => (string) ++$playOrder,
-                    ...$this->buildArticle($article, $section, $dateFormatter),
+                    ...$this->buildArticle($article, $feedTitle, $dateFormatter),
                 ];
             }
             $id = sprintf('section-%02d', $index + 1);
             $sections[] = [
                 'id' => $id,
                 'file' => $id . '.xhtml',
-                'title' => XmlText::clean($section->feedTitle),
+                'title' => $feedTitle,
                 'playOrder' => $sectionOrder,
                 'articles' => $articles,
             ];
@@ -154,19 +158,29 @@ final readonly class EpubWriter
         return $sections;
     }
 
+    private function buildFeedTitle(EpubSectionModel $section, string $locale): string
+    {
+        $title = trim(XmlText::clean($section->feedTitle));
+
+        return $title !== '' ? $title : $this->translator->trans('untitled_feed', domain: 'epub', locale: $locale);
+    }
+
     /** @return array<string, string> */
     private function buildArticle(
         EpubArticleModel $article,
-        EpubSectionModel $section,
+        string $feedTitle,
         \IntlDateFormatter $dateFormatter,
     ): array {
+        $title = trim(XmlText::clean($article->title));
+        $author = trim(XmlText::clean($article->author ?? ''));
+        $date = (string) $dateFormatter->format($article->publishedAt);
         $url = XmlText::clean($article->url ?? '');
 
         return [
-            'title' => XmlText::clean($article->title),
-            'feed' => XmlText::clean($section->feedTitle),
-            'author' => XmlText::clean($article->author ?? ''),
-            'date' => (string) $dateFormatter->format($article->publishedAt),
+            'title' => $title !== '' ? $title : ($author !== '' ? $author : $feedTitle) . ' – ' . $date,
+            'feed' => $feedTitle,
+            'author' => $author,
+            'date' => $date,
             'url' => AbsoluteHttpUrl::matches($url) ? $url : '',
             'note' => $article->note->value ?? '',
             'body' => $article->bodyXhtml,
