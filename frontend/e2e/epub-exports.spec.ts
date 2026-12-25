@@ -79,5 +79,5 @@ test('an EPUB queued from a label turns from progress into a download', async ({
 
   await expect(row.getByRole('button', { name: 'Download Work' })).toBeVisible({ timeout: 10_000 });
   await expect(row).toContainText('4.2 MB');
-  expect(server.queued).toEqual({ view: 'labeled', label: '3', maxAgeDays: 7, maxArticles: 25 });
+  expect(server.queued).toEqual({ view: 'labeled', label: '3', maxAgeDays: null, maxArticles: 25 });
 });

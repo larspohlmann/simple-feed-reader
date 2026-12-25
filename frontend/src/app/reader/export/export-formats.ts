@@ -62,7 +62,7 @@ export const EPUB_AGE_CHOICES: readonly {
 
 export const EPUB_COUNT_CHOICES: readonly EpubExportLimits['maxArticles'][] = [10, 25, 50];
 
-export const EPUB_DEFAULT_LIMITS: EpubExportLimits = { maxAgeDays: 7, maxArticles: 25 };
+export const EPUB_DEFAULT_LIMITS: EpubExportLimits = { maxAgeDays: null, maxArticles: 25 };
 
 /** What an export covers; `title` is the dialog heading's subject, already translated. */
 export interface ExportTarget {

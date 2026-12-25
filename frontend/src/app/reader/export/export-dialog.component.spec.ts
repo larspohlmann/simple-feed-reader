@@ -249,11 +249,11 @@ describe('ExportDialogComponent', () => {
       expect(fixture.nativeElement.querySelector('select')).toBeNull();
     });
 
-    it('starts at 7 days and 25 articles, again after the dialog reopens', () => {
+    it('starts at any age and 25 articles, again after the dialog reopens', () => {
       const first = mount();
       pickEpub(first);
 
-      expect(shownOption(first, 'export-max-age')).toBe('last 7 days');
+      expect(shownOption(first, 'export-max-age')).toBe('any age');
       expect(shownOption(first, 'export-max-articles')).toBe('25 articles');
 
       choose(first, 'export-max-age', '30');
@@ -263,7 +263,7 @@ describe('ExportDialogComponent', () => {
       const reopened = mount();
       pickEpub(reopened);
 
-      expect(shownOption(reopened, 'export-max-age')).toBe('last 7 days');
+      expect(shownOption(reopened, 'export-max-age')).toBe('any age');
       expect(shownOption(reopened, 'export-max-articles')).toBe('25 articles');
     });
 
@@ -273,19 +273,19 @@ describe('ExportDialogComponent', () => {
       pickEpub(fixture);
       submit(fixture);
 
-      expect(queue).toHaveBeenCalledWith(target, { maxAgeDays: 7, maxArticles: 25 });
+      expect(queue).toHaveBeenCalledWith(target, { maxAgeDays: null, maxArticles: 25 });
       expect(download).not.toHaveBeenCalled();
     });
 
-    it('queues null for any age and the chosen count', () => {
+    it('queues the chosen age and count', () => {
       const fixture = mount();
 
       pickEpub(fixture);
-      choose(fixture, 'export-max-age', 'null');
+      choose(fixture, 'export-max-age', '7');
       choose(fixture, 'export-max-articles', '10');
       submit(fixture);
 
-      expect(queue).toHaveBeenCalledWith(target, { maxAgeDays: null, maxArticles: 10 });
+      expect(queue).toHaveBeenCalledWith(target, { maxAgeDays: 7, maxArticles: 10 });
     });
 
     it('shows the pending state and refuses a second request', () => {
