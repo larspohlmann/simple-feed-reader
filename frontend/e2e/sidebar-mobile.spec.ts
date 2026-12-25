@@ -1,9 +1,10 @@
 import { test, expect, Page } from '@playwright/test';
 import { aFollowedStoryWire } from '../src/testing/entry-testing';
+import { labelTallies } from '../src/testing/label-testing';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { settleAnimations } from './support/animations';
 import { signInAsAdmin } from './support/auth';
-import { subscriptionsJson } from './support/reader';
+import { savedSearchesJson, subscriptionsJson } from './support/reader';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 
 const NEWS_TAG = makeTag(1, 'News', { position: 0 });
@@ -44,6 +45,16 @@ async function stubSidebarData(page: Page): Promise<void> {
   await page.route('**/api/entries*', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ status: 200, json: { entries: [], nextCursor: null } })
+      : route.fallback(),
+  );
+  await page.route('**/api/labels', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, json: labelTallies() })
+      : route.fallback(),
+  );
+  await page.route('**/api/saved-searches', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, json: savedSearchesJson() })
       : route.fallback(),
   );
   await page.route('**/api/trending/followed', (route) =>
@@ -152,6 +163,9 @@ test.describe('Sidebar on a phone', () => {
     await sidebar.getByRole('button', { name: 'Toggle News' }).click();
     await expect(sidebar.getByText('Daring Fireball')).toBeHidden();
 
+    await expect(
+      sidebar.getByRole('button', { name: 'Show or hide followed stories' }),
+    ).toBeVisible();
     const handle = sidebar.locator('.tagfeeds .handle').first();
     await settleAnimations(page.locator('aside.sidebar'));
     const grip = (await handle.boundingBox())!;

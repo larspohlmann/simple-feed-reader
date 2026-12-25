@@ -116,7 +116,7 @@ describe('SidebarSavedSearchesComponent while organising (#3257)', () => {
   });
 
   it('opens the sheet of a row from its ⋯', () => {
-    const fixture = mountOrganising([search(4)]);
+    const fixture = mountOrganising([search(4, { unreadCount: 3 }), search(5)]);
     const removed: number[] = [];
     fixture.componentInstance.removeSavedSearch.subscribe((id) => removed.push(id));
     click(fixture, '.chevzone');
@@ -133,7 +133,10 @@ describe('SidebarSavedSearchesComponent while organising (#3257)', () => {
       removeLabel: 'Remove saved search',
     });
     expect(row.isIncluded()).toBe(false);
-    fixture.componentRef.setInput('savedSearches', [search(4, { includeInDigest: true })]);
+    fixture.componentRef.setInput('savedSearches', [
+      search(4, { includeInDigest: true }),
+      search(5, { unreadCount: 3 }),
+    ]);
     expect(row.isIncluded()).toBe(true);
 
     row.setIncluded(true);
@@ -142,6 +145,16 @@ describe('SidebarSavedSearchesComponent while organising (#3257)', () => {
     expect(removed).toEqual([]);
     row.remove();
     expect(removed).toEqual([4]);
+  });
+
+  it('leaves the check of an open sheet as it is when its row goes', () => {
+    const fixture = mountOrganising([search(4, { includeInDigest: true })]);
+    click(fixture, '.chevzone');
+    click(fixture, '.savedsearch-item .dots');
+
+    fixture.componentRef.setInput('savedSearches', [search(5)]);
+
+    expect(openDigestRowSheet.mock.calls[0][0].isIncluded()).toBe(true);
   });
 
   it('keeps the drawer folder as it was after organising', () => {

@@ -469,7 +469,7 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     });
 
     it('opens the sheet of a row from its ⋯', () => {
-      const fixture = mountOrganising([story(4)]);
+      const fixture = mountOrganising([story(4, { unreadCount: 3 }), story(5)]);
       click(fixture, '.chevzone');
 
       const dots = root(fixture).querySelector('.followed-row .dots')!;
@@ -484,7 +484,10 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
         removeLabel: 'Unfollow story',
       });
       expect(row.isIncluded()).toBe(false);
-      fixture.componentRef.setInput('stories', [story(4, { includeInDigest: true })]);
+      fixture.componentRef.setInput('stories', [
+        story(4, { includeInDigest: true }),
+        story(5, { unreadCount: 3 }),
+      ]);
       expect(row.isIncluded()).toBe(true);
 
       row.setIncluded(true);
@@ -493,6 +496,16 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
       expect(unfollow).not.toHaveBeenCalled();
       row.remove();
       expect(unfollow).toHaveBeenCalledWith(4);
+    });
+
+    it('leaves the check of an open sheet as it is when its row goes', () => {
+      const fixture = mountOrganising([story(4, { includeInDigest: true })]);
+      click(fixture, '.chevzone');
+      click(fixture, '.followed-row .dots');
+
+      fixture.componentRef.setInput('stories', [story(5)]);
+
+      expect(openDigestRowSheet.mock.calls[0][0].isIncluded()).toBe(true);
     });
 
     it('names a story without a headline "Followed story" in its row, ⋯ and sheet', () => {
