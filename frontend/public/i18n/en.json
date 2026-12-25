@@ -1879,8 +1879,13 @@
     "alsoIn": "Also in",
     "alsoPublishedAs": "Also published as",
     "alsoMore": "+{{count}} more",
-    "moreArticlesOne": "1 more",
-    "moreArticles": "{{count}} more",
+    "storyMore": {
+      "dayOne": "{{count}} more in the past 24h",
+      "dayOther": "{{count}} more in the past 24h",
+      "weekOne": "{{count}} more in the past 7 days",
+      "weekOther": "{{count}} more in the past 7 days"
+    },
+    "storyPostsHeading": "Posts",
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
     "lastRefreshed": "Last refreshed",

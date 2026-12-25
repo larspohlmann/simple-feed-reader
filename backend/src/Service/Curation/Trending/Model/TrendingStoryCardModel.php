@@ -10,16 +10,44 @@ use App\Service\Curation\Trending\Support\MostShared;
 
 /**
  * One Trending card, one row per article (#2229): an outlet's row for an article the reader's feeds carry, else the
- * newest sharing post with a pictured card. Posts are shares of the article their card links, never rows of their own.
+ * newest sharing post with a pictured card. A post that joined with a card linking an article is that article's share,
+ * not a row.
  */
 final readonly class TrendingStoryCardModel
 {
+    /** @param list<EntryListRow> $posts the posts without an article, newest first */
     public function __construct(
         public StoryArticlesModel $articles,
         public RankedStoryModel $story,
         public bool $viewed,
         public bool $followed,
+        public array $posts = [],
     ) {
+    }
+
+    /**
+     * Lists the posts newest first, none a copy of an article row or of a newer post.
+     *
+     * @param non-empty-list<ShownRowModel> $articleRows
+     * @param list<ShownRowModel>           $postRows
+     */
+    #[\NoDiscard]
+    public function withPosts(array $articleRows, array $postRows): self
+    {
+        $takenKeys = [];
+        foreach ($articleRows as $shown) {
+            $takenKeys += array_flip($shown->row->collectCopyKeys());
+        }
+        $posts = [];
+        foreach (self::newestRowsFirst(array_column($postRows, 'row')) as $post) {
+            $keys = array_flip($post->collectCopyKeys());
+            if (array_intersect_key($keys, $takenKeys) === []) {
+                $posts[] = $post;
+                $takenKeys += $keys;
+            }
+        }
+
+        return clone($this, ['posts' => $posts]);
     }
 
     public function face(): StoryFaceModel

@@ -93,8 +93,11 @@ describe('i18n dictionaries', () => {
     const labels = [
       'reader.trendingSources',
       'reader.alsoCoveredBy',
-      'reader.moreArticles',
-      'reader.moreArticlesOne',
+      'reader.storyMore.dayOne',
+      'reader.storyMore.dayOther',
+      'reader.storyMore.weekOne',
+      'reader.storyMore.weekOther',
+      'reader.storyPostsHeading',
       'reader.hideStory',
       'reader.followStory',
       'reader.unfollowStory',
@@ -105,6 +108,6 @@ describe('i18n dictionaries', () => {
       'reader.trendingSharesOne',
     ].filter((key) => String(values.get(key) ?? '').trim() !== '');
 
-    expect(labels).toHaveLength(12);
+    expect(labels).toHaveLength(15);
   });
 });

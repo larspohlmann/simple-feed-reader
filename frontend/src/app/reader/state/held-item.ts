@@ -7,7 +7,7 @@ import { ListItem, isStory } from './list-item';
 export interface HeldItem<T extends ListItem = ListItem> {
   readonly item: Signal<T>;
   /** Every entry the item shows: its row, the copies in its `duplicates` and the posts in its `foldedShares`, or a story's
-   *  articles and theirs. */
+   *  articles and theirs, and its posts. */
   readonly ids: readonly number[];
 }
 
@@ -62,17 +62,22 @@ function shownRows(held: HeldItem<EntryDto>[] | undefined): EntryDto[] | undefin
   return held?.map((row) => row.item());
 }
 
-/** A story's own fields and its articles' shares stay with the list; its articles are entries like any row's. */
+/** A story's own fields and its articles' shares stay with the list; its articles and posts are entries like any row's. */
 function heldStory(story: TrendingStoryDto, record: EntryRecord): HeldItem<TrendingStoryDto> {
-  const { articles, ...fields } = story;
+  const { articles, posts, ...fields } = story;
   const held = articles.map(({ shares, ...article }) => {
     const row = heldRow(article, record);
     const item = computed((): StoryArticleDto => ({ ...row.item(), shares }));
     return { ids: row.ids, item };
   });
+  const heldPosts = posts.map((post) => heldRow(post, record));
   return {
-    item: computed(() => ({ ...fields, articles: held.map((article) => article.item()) })),
-    ids: held.flatMap((article) => article.ids),
+    item: computed(() => ({
+      ...fields,
+      articles: held.map((article) => article.item()),
+      posts: heldPosts.map((post) => post.item()),
+    })),
+    ids: [...held, ...heldPosts].flatMap((row) => row.ids),
   };
 }
 

@@ -1955,6 +1955,34 @@ describe('EntriesStore', () => {
       if (story === null) throw new Error('the list holds no story');
       return story;
     };
+    const storyWithPost = () => ({ ...storyOfThree(4), posts: [entry(7)] });
+
+    it("finds a story's post among the list's entries", () => {
+      loadStories([storyWithPost()]);
+
+      expect(store.entry(7)).toMatchObject(entry(7));
+      expect(store.entries().map((listed) => listed.id)).toEqual([41, 42, 43, 7]);
+    });
+
+    it("shows a change of a story's post on the story", () => {
+      loadStories([storyWithPost()]);
+
+      store.setState(7, { isViewed: true });
+
+      expect(firstStory().posts[0].isViewed).toBe(true);
+      ctrl.expectOne('https://api.test/api/entries/7/state');
+    });
+
+    it("loads the reader's states for a story's posts too", () => {
+      store.load({ view: 'trending', window: 'day' });
+      ctrl
+        .expectOne((request) => request.url === 'https://api.test/api/trending')
+        .flush({ window: 'day', builtAt: null, stories: [storyWithPost()] });
+
+      const asked = ctrl.expectOne('https://api.test/api/entries/state');
+
+      expect(asked.request.body).toEqual({ ids: [41, 42, 43, 7] });
+    });
 
     it('loads a Trending page as story items', () => {
       const story = storyOfThree(4);

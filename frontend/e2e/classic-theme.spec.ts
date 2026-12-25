@@ -78,6 +78,7 @@ async function openTrending(
               lastAddedAt: '2026-11-18T07:00:00Z',
               leadEntryId: lead.id,
               articles: [lead],
+              posts: [],
             },
           ],
         },

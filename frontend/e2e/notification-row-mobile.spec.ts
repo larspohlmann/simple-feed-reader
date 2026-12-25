@@ -42,6 +42,7 @@ const TRENDING: TrendingResponseDto = {
       lastAddedAt: '2026-11-04T07:00:00Z',
       leadEntryId: 9001,
       articles: [{ ...entryWire({ id: 9001, title: 'Fixture lead' }), shares: [] }],
+      posts: [],
     },
   ],
 };

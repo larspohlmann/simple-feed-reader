@@ -73,10 +73,12 @@ final readonly class TrendingStories
     {
         $storyIds = RankedStoryModel::collectStoryIds($ranked);
         $shown = $this->stories->shownEntriesByStory($window, $storyIds);
+        $postIdsByStory = $this->storyEntries->findPostIdsWithoutArticleByStory($window, $storyIds);
 
         return new StoryCardSource(
             $shown->entryIdsByStory(),
-            $this->rowsByEntryId($userId, $shown),
+            $postIdsByStory,
+            $this->rowsByEntryId($userId, $shown, array_merge(...$postIdsByStory)),
             array_flip($this->stories->viewedStoryIds($userId, $window, $storyIds)),
             array_flip($this->follows->followedStoryIds($userId, $storyIds)),
             $this->stories->findHeadings($storyIds),
@@ -86,14 +88,18 @@ final readonly class TrendingStories
 
     /**
      * Every row is indexed, a copy the list folded into another row's duplicates too, with the article it is about.
+     * Posts load apart: the list keeps one row per cross-posted item, so a plain copy could displace a share.
+     *
+     * @param list<int> $postIds
      *
      * @return array<int, ShownRowModel>
      */
-    private function rowsByEntryId(int $userId, ShownEntriesModel $shownEntries): array
+    private function rowsByEntryId(int $userId, ShownEntriesModel $shownEntries, array $postIds): array
     {
-        $rows = $this->entryList->rowsByIdsForUser($userId, $shownEntries->entryIds());
+        $articleRows = $this->entryList->rowsByIdsForUser($userId, $shownEntries->entryIds());
+        $postRows = $this->entryList->rowsByIdsForUser($userId, $postIds);
         $rowsByEntryId = [];
-        foreach ($this->enricher->enrichContent($rows, $userId) as $row) {
+        foreach ($this->enricher->enrichContent([...$articleRows, ...$postRows], $userId) as $row) {
             $rowId = $row->entry->requireId();
             foreach ([$row, ...$row->duplicates] as $shown) {
                 $shownId = $shown->entry->requireId();

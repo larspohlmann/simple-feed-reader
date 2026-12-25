@@ -42,6 +42,7 @@ const story = (
     { ...entryWire({ id: leadEntryId, title, source: 'Fixture lead' }), shares: [] },
     ...others,
   ],
+  posts: [],
 });
 
 const DAY: TrendingResponseDto = {

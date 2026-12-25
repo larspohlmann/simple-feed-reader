@@ -57,6 +57,7 @@ function trending(counts: Counts, dates: Dates): TrendingResponseDto {
       ...dates,
       leadEntryId: leadOf(id).id,
       articles: [{ ...leadOf(id), shares: [] }],
+      posts: [],
     })),
   };
 }
