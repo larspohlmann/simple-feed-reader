@@ -205,7 +205,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     );
   });
 
-  it('keeps the store’s order, the one label order, Unlabeled last', () => {
+  it('keeps the store’s order among equal places, Unlabeled last', () => {
     labels.set([tally(1, 'zebra'), tally(2, 'Apple'), tally(3, 'mango')]);
     unlabeled.set({ favoriteCount: 4, keptCount: 0 });
     const fixture = mount('favorites');
@@ -1125,9 +1125,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
         const fixture = mount('favorites');
         toggle(fixture);
 
-        drop(fixture, 2, 0);
+        drop(fixture, 1, 2);
 
-        expect(reorder).toHaveBeenCalledWith('favorites', [1, 2, 3, 4]);
+        expect(reorder).toHaveBeenCalledWith('favorites', [2, 3, 1, 4]);
       });
 
       it.each([

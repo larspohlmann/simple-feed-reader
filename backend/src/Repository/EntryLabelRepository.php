@@ -141,7 +141,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
      * @param list<int> $entryIds
      *
      * @return array<int, list<array{id: int, name: string, color: ?string, icon: ?string}>>
-     *     the user's own labels per entry, in the user's label order
+     *     the user's own labels per entry, in the order of Labels
      */
     public function findLabelsByEntryIds(int $userId, array $entryIds): array
     {
@@ -179,7 +179,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, list<NamedLabelModel>> the labels the user set by hand per entry, in the user's label order
+     * @return array<int, list<NamedLabelModel>> the labels the user set by hand per entry, in the order of Labels
      */
     public function findHandLabelsByEntryIds(int $userId, array $entryIds): array
     {

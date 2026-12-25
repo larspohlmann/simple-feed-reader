@@ -44,7 +44,7 @@ final readonly class LabelOrdering
      */
     public function orderRestored(User $user, array $restoredLabels): void
     {
-        $listed = $this->applyRestored($user, $restoredLabels);
+        $listed = $this->applyRestoredLabels($user, $restoredLabels);
         $unlisted = self::sortAlphabetically(array_diff_key($this->collectOwnedLabelsById($user), $listed));
         foreach (LabelCollection::cases() as $collection) {
             self::numberCollection($collection, self::sortByPositionIn($collection, $listed) + $unlisted);
@@ -57,7 +57,7 @@ final readonly class LabelOrdering
      *
      * @return array<int, Label> in the order of Labels, each at the positions restored for it
      */
-    private function applyRestored(User $user, array $restoredLabels): array
+    private function applyRestoredLabels(User $user, array $restoredLabels): array
     {
         usort(
             $restoredLabels,

@@ -52,7 +52,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->getScalarResult();
     }
 
-    /** @return list<Label> the user's labels in their own order */
+    /** @return list<Label> the user's labels in the order of Labels */
     public function findForUser(int $userId): array
     {
         /** @var list<Label> $labels */

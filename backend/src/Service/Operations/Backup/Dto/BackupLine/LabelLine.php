@@ -25,7 +25,6 @@ final readonly class LabelLine implements BackupLineInterface, RestoreGateInterf
     public static function fromLabel(Label $label): self
     {
         $style = $label->getStyle();
-
         $positions = $label->getPositions();
 
         return new self(

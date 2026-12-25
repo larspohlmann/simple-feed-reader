@@ -7,7 +7,7 @@ namespace App\Service\Library\SavedListExport\Model;
 final readonly class SavedListEntryModel
 {
     /**
-     * @param list<string> $labelNames in the user's label order
+     * @param list<string> $labelNames in the order of Labels
      */
     public function __construct(
         public string $guid,

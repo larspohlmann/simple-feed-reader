@@ -1,6 +1,5 @@
 import { LabelCollection, LabelPill, LabelTally } from './labels.models';
 
-/** Labels with equal places stay as they came. */
 export function sortByPosition(
   labels: readonly LabelTally[],
   collection: LabelCollection,

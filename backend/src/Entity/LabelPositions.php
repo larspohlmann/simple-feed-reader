@@ -9,9 +9,9 @@ use App\Enum\LabelCollection;
 final readonly class LabelPositions
 {
     public function __construct(
-        public int $labeled = 0,
-        public int $favorites = 0,
-        public int $kept = 0,
+        public int $labeled,
+        public int $favorites,
+        public int $kept,
     ) {
     }
 
