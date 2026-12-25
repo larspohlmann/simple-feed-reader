@@ -1,7 +1,0 @@
-<app-settings-stack>
-  <app-digest-schedule />
-
-  @if (state() === 'ready') {
-    <app-digest-test-mail [nothingIncluded]="nothingIncluded()" [sourcesLoaded]="hasLoaded()" />
-  }
-</app-settings-stack>

@@ -188,10 +188,8 @@
       "deleteNote": "Deleting your account removes your subscriptions, tags and read state permanently. Export your feeds first if you want to keep them.",
       "deleteMessage": "This permanently deletes your account with all subscriptions, tags and read state. This cannot be undone."
     },
-    "email": {
-      "title": "Email"
-    },
     "emailDigest": {
+      "title": "Email digest",
       "mailDisabled": "This instance cannot send mail, so the email digest is unavailable.",
       "unverified": "Verify your email address to enable the digest.",
       "resend": "Resend verification email",
@@ -221,15 +219,15 @@
       "testMailEmpty": "Your included searches, followed stories and rules had no entries in that period, so there was nothing to send.",
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
       "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log.",
+      "sources": "Included in the digest",
+      "empty": {
+        "searches": "You have no saved searches yet. Save a search to include its matches in the digest.",
+        "stories": "You follow no stories yet. Follow a story in Trending to include its new articles in the digest.",
+        "rules": "You have no rules that add a label yet. Create one under Rules to include matching posts in the digest."
+      },
       "nothingIncluded": "No saved search, followed story or rule is included in the digest yet. Choose some above.",
       "counter": "{{included}} of {{total}}",
       "notLoaded": "Not loaded"
-    },
-    "savedSearches": {
-      "title": "Saved searches",
-      "caption": "Choose which saved searches the email digest includes.",
-      "openEmail": "Open Email settings",
-      "empty": "You have no saved searches yet. Save a search to include its matches in the digest."
     },
     "offline": {
       "title": "Offline reading",

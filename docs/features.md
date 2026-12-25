@@ -32,9 +32,10 @@ screenshots; the [gallery](screenshots.md) has more.
   count — open one, or open all as a combined list.
 - Offline reading of the Kept list: full text, and images on request, saved on the device in Automatic mode or on Sync now; the app starts and reads with no connection.
 - Email digests: a daily or weekly summary of new articles from the saved
-  searches and followed stories you choose from their ⋯ menu in the sidebar
-  (saved searches also in Settings → Saved searches), switched on and scheduled
-  in Settings → Email.
+  searches and followed stories you choose, and of the new posts that the rules
+  you choose label. Settings → Email digest switches the mail on, sets when it
+  goes out, lists all three kinds with a switch each, and sends a test mail. The
+  ⋯ menu of a saved search or followed story in the sidebar has the same switch.
 - Reading-time estimates, a progress bar, and an optional reading focus that
   dims everything but the passage in front of you.
 - Videos in lists and comments start on their own as they scroll into view,

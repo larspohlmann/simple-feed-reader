@@ -3,7 +3,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { DisclosureComponent } from '../../shared/disclosure/disclosure.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
-import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { ToggleComponent } from '../../shared/toggle/toggle.component';
 
@@ -14,14 +13,13 @@ export interface DigestSourceRow {
   readonly includeInDigest: boolean;
 }
 
-/** One kind of thing the digest can include: a collapsed section with a switch per row. */
+/** One kind of thing the digest can include: a collapsed section of a settings group, with a switch per row. */
 @Component({
   selector: 'app-digest-source',
   imports: [
     DisclosureComponent,
     ErrorBannerComponent,
     IconComponent,
-    SettingsGroupComponent,
     SettingsRowComponent,
     ToggleComponent,
     TranslocoPipe,

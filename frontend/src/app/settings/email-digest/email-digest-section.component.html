@@ -1,0 +1,40 @@
+<app-settings-stack>
+  <app-digest-schedule />
+
+  @if (availability() === 'ready') {
+    <app-settings-group icon="checklist" [title]="'settings.emailDigest.sources' | transloco">
+      <app-digest-source
+        kind="searches"
+        icon="saved_search"
+        [title]="'reader.savedSearches' | transloco"
+        [emptyText]="'settings.emailDigest.empty.searches' | transloco"
+        [rows]="searchRows()"
+        [hasLoaded]="searches.hasLoaded()"
+        (toggled)="searches.setIncludeInDigest($event.id, $event.included)"
+      />
+      @if (trendingEnabled()) {
+        <app-digest-source
+          kind="stories"
+          icon="notifications_active"
+          [title]="'reader.followedStories' | transloco"
+          [emptyText]="'settings.emailDigest.empty.stories' | transloco"
+          [rows]="storyRows()"
+          [hasLoaded]="stories.hasLoaded()"
+          (toggled)="stories.setIncludeInDigest($event.id, $event.included)"
+        />
+      }
+      <app-digest-source
+        kind="rules"
+        icon="rule"
+        [title]="'settings.rules.title' | transloco"
+        [emptyText]="'settings.emailDigest.empty.rules' | transloco"
+        [rows]="ruleRows()"
+        [hasLoaded]="rules.hasLoaded()"
+        [error]="rulesError()"
+        (toggled)="rules.setIncludeInDigest($event.id, $event.included)"
+      />
+    </app-settings-group>
+
+    <app-digest-test-mail [nothingIncluded]="nothingIncluded()" [sourcesLoaded]="sourcesLoaded()" />
+  }
+</app-settings-stack>

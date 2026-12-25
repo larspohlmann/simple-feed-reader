@@ -1,47 +1,45 @@
-<app-settings-group headless>
-  <app-disclosure appearance="drill-in">
-    <span summary class="head">
-      <app-icon [name]="icon()" size="sm" />
-      <span class="head-title">{{ title() }}</span>
-      @if (failedToLoad() || hasLoaded()) {
-        <span class="head-count" [attr.data-testid]="'digest-' + kind() + '-count'">
-          @if (failedToLoad()) {
-            {{ 'settings.emailDigest.notLoaded' | transloco }}
-          } @else {
-            {{
-              'settings.emailDigest.counter'
-                | transloco: { included: includedCount(), total: rows().length }
-            }}
-          }
-        </span>
-      }
-    </span>
+<app-disclosure appearance="drill-in">
+  <span summary class="head">
+    <app-icon [name]="icon()" size="sm" />
+    <span class="head-title">{{ title() }}</span>
+    @if (failedToLoad() || hasLoaded()) {
+      <span class="head-count" [attr.data-testid]="'digest-' + kind() + '-count'">
+        @if (failedToLoad()) {
+          {{ 'settings.emailDigest.notLoaded' | transloco }}
+        } @else {
+          {{
+            'settings.emailDigest.counter'
+              | transloco: { included: includedCount(), total: rows().length }
+          }}
+        }
+      </span>
+    }
+  </span>
 
-    <div class="body">
-      @if (error(); as message) {
-        <app-error-banner [message]="message" />
-      } @else if (hasLoaded() && rows().length === 0) {
-        <div class="callout">
-          <app-icon name="info" size="sm" />
-          <span>{{ emptyText() }}</span>
-        </div>
-      }
+  <div class="body">
+    @if (error(); as message) {
+      <app-error-banner [message]="message" />
+    } @else if (hasLoaded() && rows().length === 0) {
+      <div class="callout">
+        <app-icon name="info" size="sm" />
+        <span>{{ emptyText() }}</span>
+      </div>
+    }
 
-      @for (row of rows(); track row.id) {
-        @let controlId = 'digest-' + kind() + '-' + row.id;
-        <app-settings-row [attr.data-testid]="controlId" [title]="row.title" [labelFor]="controlId">
-          @if (row.description) {
-            <span rowDescription [id]="controlId + '-description'">{{ row.description }}</span>
-          }
-          <app-toggle
-            [inputId]="controlId"
-            [checked]="row.includeInDigest"
-            [label]="row.title"
-            [describedBy]="row.description ? controlId + '-description' : null"
-            (toggled)="toggled.emit({ id: row.id, included: $event })"
-          />
-        </app-settings-row>
-      }
-    </div>
-  </app-disclosure>
-</app-settings-group>
+    @for (row of rows(); track row.id) {
+      @let controlId = 'digest-' + kind() + '-' + row.id;
+      <app-settings-row [attr.data-testid]="controlId" [title]="row.title" [labelFor]="controlId">
+        @if (row.description) {
+          <span rowDescription [id]="controlId + '-description'">{{ row.description }}</span>
+        }
+        <app-toggle
+          [inputId]="controlId"
+          [checked]="row.includeInDigest"
+          [label]="row.title"
+          [describedBy]="row.description ? controlId + '-description' : null"
+          (toggled)="toggled.emit({ id: row.id, included: $event })"
+        />
+      </app-settings-row>
+    }
+  </div>
+</app-disclosure>

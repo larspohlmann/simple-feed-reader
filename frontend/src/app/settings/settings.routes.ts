@@ -105,21 +105,15 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
-        path: 'email',
-        title: sectionLabelKey('email'),
+        path: 'email-digest',
+        title: sectionLabelKey('email-digest'),
         loadComponent: () =>
-          import('./account/email-section.component').then(
-            (module) => module.EmailSectionComponent,
+          import('./email-digest/email-digest-section.component').then(
+            (module) => module.EmailDigestSectionComponent,
           ),
       },
-      {
-        path: 'saved-searches',
-        title: sectionLabelKey('saved-searches'),
-        loadComponent: () =>
-          import('./saved-searches/saved-searches-section.component').then(
-            (module) => module.SavedSearchesSectionComponent,
-          ),
-      },
+      { path: 'email', redirectTo: 'email-digest', pathMatch: 'full' },
+      { path: 'saved-searches', redirectTo: 'email-digest', pathMatch: 'full' },
       {
         path: 'account',
         title: sectionLabelKey('account'),

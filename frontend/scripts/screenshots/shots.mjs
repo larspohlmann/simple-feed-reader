@@ -592,7 +592,7 @@ const SETS = {
       preferences: { feedDirectoryScope: { countries: ['US', 'GB'], languages: ['en'] } },
     }),
     desktop('settings-preferences-light', '/settings/preferences'),
-    desktop('settings-email-light', '/settings/email'),
+    desktop('settings-email-light', '/settings/email-digest'),
     desktop('settings-account-light', '/settings/account'),
     desktop('settings-import-light', '/settings/import'),
     desktop('settings-ai-dark', '/settings/ai', { theme: 'dark', stub: stubAiModels }),
