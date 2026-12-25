@@ -79,7 +79,7 @@ final class EpubExportRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$middle->requireId()],
-            $this->collectIds($this->exports->findSurplusForUser($owner->requireId(), 1)),
+            $this->collectIds($this->exports->findSurplusForUser($owner->requireId(), 2)),
         );
     }
 

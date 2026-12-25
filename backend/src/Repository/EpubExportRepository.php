@@ -52,15 +52,16 @@ final class EpubExportRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
     }
 
-    /** @return list<EpubExport> finished ones beyond the newest $keep exports, oldest first */
+    /** @return list<EpubExport> the oldest finished ones, as many as the exports exceed $keep, oldest first */
     public function findSurplusForUser(int $userId, int $keep): array
     {
-        $beyond = \array_slice($this->findAllForUser($userId), $keep);
-
-        return array_reverse(array_values(array_filter(
-            $beyond,
+        $exports = $this->findAllForUser($userId);
+        $finished = array_values(array_filter(
+            array_reverse($exports),
             static fn (EpubExport $export): bool => !$export->isUnfinished(),
-        )));
+        ));
+
+        return \array_slice($finished, 0, max(0, \count($exports) - $keep));
     }
 
     public function findNextUnfinished(): ?EpubExport
