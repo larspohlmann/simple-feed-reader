@@ -50,6 +50,7 @@ function trendingWith(followed: boolean): TrendingResponseDto {
       lastAddedAt: '2026-11-18T07:00:00Z',
       leadEntryId: leadOf(id).id,
       articles: [{ ...leadOf(id), shares: [] }],
+      posts: [],
     })),
   };
 }

@@ -17,7 +17,7 @@ import { accountSignal, onIdentityChange } from '../../core/auth/session-identit
 import { ReaderApi } from '../reader-api';
 import { EntryDetailDto, EntryDto, EntryQuery, EntryStatePatch } from '../models';
 import { ExclusionSurface, SURFACE_DESCRIPTOR } from '../feed-exclusions';
-import { ListItem, articlesOf } from './list-item';
+import { ListItem, entriesOf } from './list-item';
 import { RetryableFailure } from './retryable-failure';
 import { LandedList } from './landed-list';
 import { MatchedWords } from './matched-words';
@@ -55,8 +55,8 @@ export class EntriesStore {
   private readonly unlisted = signal<readonly HeldItem<EntryDto>[]>([]);
   private readonly failure = new RetryableFailure();
   readonly items = computed(() => this.heldItems().map((held) => held.item()));
-  /** Every article the list shows, a story's included; for lookups, not for counting rows. */
-  readonly entries: Signal<EntryDto[]> = computed(() => this.items().flatMap(articlesOf));
+  /** Every entry the list shows, a story's articles and posts included; for lookups, not for counting rows. */
+  readonly entries: Signal<EntryDto[]> = computed(() => this.items().flatMap(entriesOf));
   readonly nextCursor = accountSignal<string | null>(null);
   readonly loading = accountSignal(false);
   /** A mutation that changes the list in place, with no reload to follow — kept off `loading`,
@@ -150,7 +150,7 @@ export class EntriesStore {
   }
 
   private adoptStoredStates(page: ListPage, ids: number[]): void {
-    const states = page.items.flatMap(articlesOf).map(pickEntryState);
+    const states = page.items.flatMap(entriesOf).map(pickEntryState);
     this.rows.adoptStates(states, ids, this.rows.changesSince(ids));
   }
 

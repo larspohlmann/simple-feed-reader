@@ -17,8 +17,8 @@ export function otherArticlesOf(story: TrendingStoryDto): StoryArticleDto[] {
   return story.articles.slice(1);
 }
 
-export function articlesOf(item: ListItem): EntryDto[] {
-  return isStory(item) ? item.articles : [item];
+export function entriesOf(item: ListItem): EntryDto[] {
+  return isStory(item) ? [...item.articles, ...item.posts] : [item];
 }
 
 export function storyOf(item: ListItem): TrendingStoryDto | null {

@@ -6,7 +6,7 @@ import { ReaderApi } from '../../reader/reader-api';
 import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
 import { withAdoptedState, withHeldState } from '../../reader/state/entry-state';
 import { MAX_STATE_IDS } from '../../reader/state/entry-states-loader';
-import { articlesOf } from '../../reader/state/list-item';
+import { entriesOf } from '../../reader/state/list-item';
 import { ListPage } from '../../reader/state/list-page';
 import { ArticleDownload } from '../articles/article-download.service';
 import { ConnectivityService } from '../connectivity.service';
@@ -243,7 +243,7 @@ export class OfflineSync {
     do {
       this.passSignal().throwIfAborted();
       const page: ListPage = await firstValueFrom(this.api.entries({ view: 'kept' }, cursor));
-      for (const row of page.items.flatMap(articlesOf)) rows.set(row.id, row);
+      for (const row of page.items.flatMap(entriesOf)) rows.set(row.id, row);
       cursor = page.nextCursor;
     } while (cursor !== null);
     return [...rows.values()];

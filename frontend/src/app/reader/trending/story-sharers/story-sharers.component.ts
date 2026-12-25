@@ -3,9 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { EntryListRowDto } from '../../models';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { SubscriptionRows } from '../../state/subscription-rows';
-import { entryNetwork, sourceNameOf } from '../../entry/entry-source/source-name';
-import { feedAvatarUrl } from '../../state/social-sections';
-import { SocialNetworkName } from '../../../core/social-network';
+import { SocialByline, socialBylineOf } from '../../entry/entry-source/source-name';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { PillDirective } from '../../../shared/pill/pill.directive';
@@ -13,11 +11,8 @@ import { PillDirective } from '../../../shared/pill/pill.directive';
 /** The sharers a row shows before its "+N" pill. */
 export const SHOWN_SHARERS = 3;
 
-interface Sharer {
+interface Sharer extends SocialByline {
   share: EntryListRowDto;
-  name: string;
-  network: SocialNetworkName | null;
-  avatarUrl: string | null;
 }
 
 /** One account per network: the poster's profile, else the feed that posted it, else a profile-less poster's name. */
@@ -59,13 +54,7 @@ export class StorySharersComponent {
   protected readonly hiddenCount = computed(() => this.all().length - this.shown().length);
 
   private sharerOf(share: EntryListRowDto): Sharer {
-    const feed = this.rows.find(share.subscriptionId);
-    return {
-      share,
-      name: sourceNameOf(share, this.rows),
-      network: entryNetwork(share, this.rows),
-      avatarUrl: share.poster?.imageUrl ?? feedAvatarUrl(feed),
-    };
+    return { share, ...socialBylineOf(share, this.rows) };
   }
 
   showAll(event: Event): void {

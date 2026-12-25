@@ -1,8 +1,13 @@
 import { provideSocialAccounts } from '../../../../../testing/social-accounts-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { EntryDto } from '../../../models';
-import { StoryArticleDto, TrendingStoryDto } from '../../../trending/trending.models';
+import {
+  StoryArticleDto,
+  TrendingStoryDto,
+  TrendingWindow,
+} from '../../../trending/trending.models';
 import { StorySourcesComponent } from './story-sources.component';
 import { provideTranslocoTesting } from '../../../../../testing/transloco-testing';
 import { EntryActionHandler } from '../../../entry/entry-actions/entry-action-handler';
@@ -10,6 +15,7 @@ import { aLinkCard, anEntry, aStory, aStoryArticle } from '../../../../../testin
 import { provideAccountIdentity } from '../../../../../testing/account-identity-testing';
 import { LinkReaderNavigation } from '../../../shell/link-reader-navigation.service';
 import { provideConnectivityForTest } from '../../../../../testing/connectivity-testing';
+import { ListContext } from '../../../state/list-context';
 
 const open = jest.fn();
 const navigation = { layer: jest.fn(), openAlone: jest.fn() };
@@ -24,6 +30,7 @@ beforeEach(() => {
 function mount(
   story: TrendingStoryDto,
   reader: Partial<LinkReaderNavigation> | null = navigation,
+  window: TrendingWindow = 'day',
 ): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StorySourcesComponent, provideTranslocoTesting()],
@@ -34,6 +41,7 @@ function mount(
       { provide: EntryActionHandler, useValue: { open } },
       ...(reader ? [{ provide: LinkReaderNavigation, useValue: reader }] : []),
       provideRouter([]),
+      { provide: ListContext, useValue: { selection: signal({ kind: 'trending', window }) } },
     ],
   });
   fixture = TestBed.createComponent(StorySourcesComponent);
@@ -547,4 +555,182 @@ it('leads a link post with a title of its own by the card it shares, as a Lemmy 
   expect(element.querySelector('.mini a.face')!.getAttribute('href')).toBe(cardUrl);
   expect(element.querySelector('.mini .feed')!.textContent!.trim()).toBe('CNN');
   expect(element.querySelector('.mini .dek')).toBeNull();
+});
+
+const aPost = (id: number, overrides: Partial<EntryDto> = {}): EntryDto =>
+  anEntry({
+    id,
+    title: '',
+    titleDerived: true,
+    excerpt: `post ${id}`,
+    poster: { name: 'Hauck & Bauer', url: null, imageUrl: null },
+    social: { network: 'bluesky', isLiked: false, canLike: false, isOwn: false },
+    ...overrides,
+  });
+
+const storyWithPosts = (others: StoryArticleDto[], posts: EntryDto[]): TrendingStoryDto => ({
+  ...storyWith(others),
+  posts,
+});
+
+const fivePosts = [20, 21, 22, 23, 24].map((id) => aPost(id));
+
+const toggleText = (element: HTMLElement): string =>
+  element.querySelector('.toggle .pill-label')!.textContent!.trim();
+
+describe("a Trending story's posts without an article (#3237)", () => {
+  it('counts the other articles and the posts on the toggle', () => {
+    const element = mount(storyWithPosts(copies, [aPost(20)]));
+
+    expect(toggleText(element)).toBe('3 more in the past 24h');
+  });
+
+  it('names the week on the week tab', () => {
+    const element = mount(storyWithPosts(copies, [aPost(20)]), navigation, 'week');
+
+    expect(toggleText(element)).toBe('3 more in the past 7 days');
+  });
+
+  it('shows the toggle for a story with posts and no other article', () => {
+    const element = mount(storyWithPosts([], [aPost(20)]));
+    expand(element);
+
+    expect(toggleText(element)).toBe('1 more in the past 24h');
+    expect(element.querySelectorAll('.mini').length).toBe(1);
+    expect(element.querySelector('.minis')!.firstElementChild!.className).toBe('posts-heading');
+  });
+
+  it('lists the posts under their own heading after the articles', () => {
+    const element = mount(storyWithPosts([copies[0]], [aPost(20)]));
+    expand(element);
+
+    const [article, heading, post] = Array.from(element.querySelector('.minis')!.children);
+    expect(article.querySelector('.title')!.textContent).toContain('Storm hits the coast');
+    expect(heading.textContent!.trim()).toBe('Posts');
+    expect(post.querySelector('.title')!.textContent).toContain('post 20');
+  });
+
+  it('shows no posts heading for a story without posts', () => {
+    const element = mount(storyWith(copies));
+    expand(element);
+
+    expect(element.querySelector('.posts-heading')).toBeNull();
+    expect(element.querySelector('.posts-more')).toBeNull();
+  });
+
+  it('names a post by its poster, with the network logo in its byline', () => {
+    const element = mount(storyWithPosts([], [aPost(20)]));
+    expand(element);
+
+    expect(element.querySelector('.mini .byline .feed')!.textContent!.trim()).toBe('Hauck & Bauer');
+    expect(element.querySelector('.mini .byline app-network-logo')).not.toBeNull();
+  });
+
+  it("shows the poster's avatar in a post's byline", () => {
+    const avatar = 'https://img/avatar.jpg';
+    const poster = { name: 'Hauck & Bauer', url: null, imageUrl: avatar };
+    const element = mount(storyWithPosts([], [aPost(20, { poster })]));
+    expand(element);
+
+    expect(element.querySelector('.mini .byline app-favicon img')!.getAttribute('src')).toBe(
+      avatar,
+    );
+  });
+
+  it('opens a post, and not the card it sits on', () => {
+    const post = aPost(20);
+    const { element, reached } = mountOnCardWith('click', storyWithPosts([], [post]));
+    expand(element);
+    reached.mockReset();
+
+    element.querySelector<HTMLButtonElement>('.mini .face')!.click();
+
+    expect(open).toHaveBeenCalledWith(post);
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it('gives a post without text a title line', () => {
+    const picture = aPost(20, { excerpt: '', imageUrl: 'https://img/20.jpg' });
+    const element = mount(storyWithPosts([], [picture]));
+    expand(element);
+
+    expect(element.querySelector('.mini .title')!.textContent!.trim()).toBe('Hauck & Bauer');
+  });
+
+  const titleOfOnly = (post: EntryDto): string => {
+    const element = mount(storyWithPosts([], [post]));
+    expand(element);
+    return element.querySelector('.mini .title')!.textContent!.trim();
+  };
+  const linkCards = [aLinkCard({ title: 'Storm hits the coast' })];
+
+  it("titles a post that is a bare URL by its card's title", () => {
+    const post = aPost(20, { excerpt: 'https://news.example/storm', linkCards });
+
+    expect(titleOfOnly(post)).toBe('Storm hits the coast');
+  });
+
+  it("leaves a carded post's link line out of its title", () => {
+    const post = aPost(20, { excerpt: 'Look at this\nhttps://news.example/storm', linkCards });
+
+    expect(titleOfOnly(post)).toBe('Look at this');
+  });
+
+  it('keeps the text of a post without a card as it is', () => {
+    const post = aPost(20, { excerpt: 'https://news.example/storm' });
+
+    expect(titleOfOnly(post)).toBe('https://news.example/storm');
+  });
+
+  it("clamps a post's title and not an article's", () => {
+    const element = mount(storyWithPosts([copies[0]], [aPost(20)]));
+    expand(element);
+
+    const [article, post] = Array.from(element.querySelectorAll('.mini .title'));
+    expect(article.classList.contains('clamped')).toBe(false);
+    expect(post.classList.contains('clamped')).toBe(true);
+  });
+
+  it('shows three posts first and the rest on "+2 more"', () => {
+    const element = mount(storyWithPosts([], fivePosts));
+    expand(element);
+    expect(element.querySelectorAll('.mini').length).toBe(3);
+
+    const more = element.querySelector<HTMLButtonElement>('.posts-more')!;
+    expect(more.textContent!.trim()).toBe('+2 more');
+    more.click();
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.mini').length).toBe(5);
+    expect(element.querySelector('.posts-more')).toBeNull();
+  });
+
+  it('counts every post on the toggle, the folded ones too', () => {
+    expect(toggleText(mount(storyWithPosts([], fivePosts)))).toBe('5 more in the past 24h');
+  });
+
+  it.each(['click', 'Enter', ' '])('keeps "%s" on "+2 more" from reaching the card', (action) => {
+    const type = action === 'click' ? 'click' : 'keydown';
+    const { element, reached } = mountOnCardWith(type, storyWithPosts([], fivePosts));
+    expand(element);
+    reached.mockReset();
+
+    const more = element.querySelector<HTMLButtonElement>('.posts-more')!;
+    if (type === 'click') more.click();
+    else more.dispatchEvent(new KeyboardEvent('keydown', { key: action, bubbles: true }));
+
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it('keeps a broken picture dropped when the story is rebuilt around the same entries', () => {
+    const story = storyWithPosts([], [aPost(20, { imageUrl: 'https://img/20.jpg' })]);
+    const element = mount(story);
+    expand(element);
+    breakThumb(element, 0);
+
+    fixture.componentRef.setInput('story', { ...story, posts: [...story.posts] });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.mini img.thumb')).toBeNull();
+  });
 });

@@ -30,6 +30,13 @@ export function withoutLinkLines(text: string): string {
     .join('\n');
 }
 
+export function withoutLinkLinesBesideCard(
+  entry: Pick<EntryDto, 'linkCards'>,
+  text: string,
+): string {
+  return entry.linkCards.length > 0 ? withoutLinkLines(text) : text;
+}
+
 function isLinkLine(line: string): boolean {
   const words = line.split(/\s+/).filter((word) => word !== '');
   return words.length > 0 && words.every(isLink);
