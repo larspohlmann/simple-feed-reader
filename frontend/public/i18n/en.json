@@ -1109,6 +1109,7 @@
         "link_cards": "Link cards",
         "link_resolutions": "Short link resolution",
         "transcripts": "Transcripts",
+        "epub_exports": "EPUB exports",
         "profile_images": "Profile images",
         "hidden_profiles": "Hidden profiles",
         "saved_search_memberships": "Saved search matches",
@@ -1135,6 +1136,7 @@
         "share_enrichment_link_cards": "Link cards",
         "share_enrichment_self_thread": "Self-reply threads",
         "transcripts": "Transcripts",
+        "epub_exports": "EPUB exports",
         "due_feeds": "Feeds due for refresh",
         "trending_builds": "Trending builds",
         "story_titles": "Story titles"

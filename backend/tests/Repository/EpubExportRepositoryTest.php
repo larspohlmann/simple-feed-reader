@@ -13,6 +13,7 @@ use App\Repository\AccountWipeRepository;
 use App\Repository\EpubExportArticleRepository;
 use App\Repository\EpubExportRepository;
 use App\Repository\Exception\RecordNotFoundException;
+use App\Service\Operations\Queue\Model\QueueName;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
 
@@ -126,7 +127,7 @@ final class EpubExportRepositoryTest extends DbTestCase
         $this->export($owner, '2026-12-25 08:00:00')->fail();
         $this->entityManager->flush();
 
-        $backlog = $this->exports->findUnfinishedBacklog();
+        $backlog = $this->exports->findBacklog(QueueName::EpubExports);
 
         self::assertSame(2, $backlog->waiting);
         self::assertEquals(

@@ -17,6 +17,7 @@ use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamSweepReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamWordSweepReportModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
+use App\Service\Library\EpubExport\Model\EpubExportSweepReportModel;
 use App\Service\Library\Rule\Model\RuleBackfillReportModel;
 use App\Service\Library\Search\Membership\Model\SavedSearchMembershipSweepReportModel;
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
@@ -45,6 +46,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'linkCards' => new LinkCardSweepReportModel(16, 17),
                 'linkResolutions' => new LinkResolutionReportModel(31, 32, 33, 34, 35, 1.5),
                 'transcripts' => new TranscriptSweepReportModel(26, 27),
+                'epubExports' => new EpubExportSweepReportModel(28, 29),
                 'profileImages' => new ProfileImageSweepReportModel(18, 19),
                 'hiddenProfiles' => new HiddenProfileSwitchReportModel(24, 25),
                 'savedSearchMemberships' => new SavedSearchMembershipSweepReportModel(11, 12, 13, true, false),
@@ -126,6 +128,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                     'deferred' => 35,
                 ],
                 'transcripts' => ['claimed' => 26, 'filled' => 27],
+                'epubExports' => ['steps' => 28, 'finished' => 29],
                 'profileImages' => ['checked' => 18, 'changed' => 19],
                 'hiddenProfiles' => ['started' => 24, 'finished' => 25],
                 'savedSearchMemberships' => [

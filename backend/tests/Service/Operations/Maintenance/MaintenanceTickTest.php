@@ -23,10 +23,12 @@ use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Persistence\ManagerReopener;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
+use App\Service\Library\EpubExport\EpubExportSweep;
 use App\Service\Operations\Logging\Loki\LokiClient;
 use App\Service\Operations\Logging\Loki\LokiSpoolShipper;
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
 use App\Service\Operations\Maintenance\MaintenanceSweep\DigestsTickSweep;
+use App\Service\Operations\Maintenance\MaintenanceSweep\EpubExportsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\HiddenProfilesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\ImageVerificationTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\LinkCardsTickSweep;
@@ -834,6 +836,8 @@ final class MaintenanceTickTest extends DbTestCase
         self::assertInstanceOf(ForYouSweep::class, $forYouSweep);
         $transcriptSweep = self::getContainer()->get(TranscriptSweep::class);
         self::assertInstanceOf(TranscriptSweep::class, $transcriptSweep);
+        $epubExportSweep = self::getContainer()->get(EpubExportSweep::class);
+        self::assertInstanceOf(EpubExportSweep::class, $epubExportSweep);
         $imageVerificationSweep = ImageVerificationSweepWiring::build(
             self::getContainer(),
             $this->entityManager,
@@ -875,6 +879,7 @@ final class MaintenanceTickTest extends DbTestCase
                     $clock,
                 ),
                 new TranscriptsTickSweep($transcriptSweep, $clock),
+                new EpubExportsTickSweep($epubExportSweep),
                 new LinkCardsTickSweep(
                     $overrides->linkCardSweep
                         ?? LinkCardSweepWiring::build($this->entityManager, new MockHttpClient(), $clock),

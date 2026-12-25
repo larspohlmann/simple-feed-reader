@@ -14,6 +14,7 @@ enum QueueName: string
     case ShareEnrichmentLinkCards = 'share_enrichment_link_cards';
     case ShareEnrichmentSelfThread = 'share_enrichment_self_thread';
     case Transcripts = 'transcripts';
+    case EpubExports = 'epub_exports';
     case DueFeeds = 'due_feeds';
     case TrendingBuilds = 'trending_builds';
     case StoryTitles = 'story_titles';
@@ -29,6 +30,7 @@ enum QueueName: string
             self::ImageVerification,
             self::ShareEnrichmentLinkCards,
             self::Transcripts,
+            self::EpubExports,
             self::DueFeeds,
             self::TrendingBuilds,
             self::StoryTitles => true,

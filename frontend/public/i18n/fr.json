@@ -1109,6 +1109,7 @@
         "link_cards": "Cartes de lien",
         "link_resolutions": "Résolution des liens courts",
         "transcripts": "Transcriptions",
+        "epub_exports": "Exports EPUB",
         "profile_images": "Images de profil",
         "hidden_profiles": "Profils masqués",
         "saved_search_memberships": "Résultats des recherches enregistrées",
@@ -1135,6 +1136,7 @@
         "share_enrichment_link_cards": "Cartes de lien",
         "share_enrichment_self_thread": "Fils d'auto-réponses",
         "transcripts": "Transcriptions",
+        "epub_exports": "Exports EPUB",
         "due_feeds": "Flux à actualiser",
         "trending_builds": "Calculs des tendances",
         "story_titles": "Titres des sujets"

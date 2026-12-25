@@ -127,7 +127,7 @@ whose feature nobody uses does not run; its report keeps its counts at zero:
       "recommendations": { "startedRuns": n, "advancedRuns": m, "activeRuns": k,
         "startedProfileRuns": p, "advancedProfileRuns": q, "activeProfileRuns": r },
       "digests": { ... }, "imageVerification": { ... }, "linkCards": { ... },
-      "transcripts": { ... }, "profileImages": { ... }, "hiddenProfiles": { ... },
+      "transcripts": { ... }, "epubExports": { "steps": n, "finished": m }, "profileImages": { ... }, "hiddenProfiles": { ... },
       "savedSearchMemberships": { ... }, "privateFeedSync": { ... }, "notificationPoll": { ... },
       "trending": { "windowsRebuilt": w, "storiesBuilt": s, "daysTicked": t },
       "logShipping": { "shipped": a, "failed": b } }

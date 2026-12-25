@@ -8,12 +8,14 @@ use App\Entity\EpubExport;
 use App\Enum\EpubExportStatus;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
+use App\Service\Operations\Queue\Model\QueueName;
+use App\Service\Operations\Queue\QueueBacklogSource\QueueBacklogSourceInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<EpubExport> */
-final class EpubExportRepository extends ServiceEntityRepository
+final class EpubExportRepository extends ServiceEntityRepository implements QueueBacklogSourceInterface
 {
     public function __construct(ManagerRegistry $registry)
     {
@@ -85,7 +87,12 @@ final class EpubExportRepository extends ServiceEntityRepository
         return ExistenceQuery::hasAnyRow($this->createQueryBuilder('export')->select('export.id'));
     }
 
-    public function findUnfinishedBacklog(): QueueBacklogModel
+    public function queues(): array
+    {
+        return [QueueName::EpubExports];
+    }
+
+    public function findBacklog(QueueName $queue): QueueBacklogModel
     {
         /** @var array{waiting: int|string, oldest: ?string} $row */
         $row = $this->buildUnfinishedQuery()

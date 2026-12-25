@@ -1109,6 +1109,7 @@
         "link_cards": "Linkkarten",
         "link_resolutions": "Kurzlinks auflösen",
         "transcripts": "Transkripte",
+        "epub_exports": "EPUB-Exporte",
         "profile_images": "Profilbilder",
         "hidden_profiles": "Ausgeblendete Profile",
         "saved_search_memberships": "Treffer gespeicherter Suchen",
@@ -1135,6 +1136,7 @@
         "share_enrichment_link_cards": "Linkkarten",
         "share_enrichment_self_thread": "Eigene Antwort-Threads",
         "transcripts": "Transkripte",
+        "epub_exports": "EPUB-Exporte",
         "due_feeds": "Fällige Feeds",
         "trending_builds": "Trend-Berechnungen",
         "story_titles": "Story-Titel"

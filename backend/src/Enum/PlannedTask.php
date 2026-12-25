@@ -15,6 +15,7 @@ enum PlannedTask: string
     case LinkCards = 'link_cards';
     case LinkResolutions = 'link_resolutions';
     case Transcripts = 'transcripts';
+    case EpubExports = 'epub_exports';
     case ProfileImages = 'profile_images';
     case HiddenProfiles = 'hidden_profiles';
     case SavedSearchMemberships = 'saved_search_memberships';
@@ -40,6 +41,7 @@ enum PlannedTask: string
             self::LinkCards,
             self::LinkResolutions,
             self::Transcripts,
+            self::EpubExports,
             self::SavedSearchMemberships,
             self::YourStream,
             self::Rules,
