@@ -44,11 +44,6 @@ final readonly class FollowedStoryDigestSource implements DigestSourceInterface
         return $sections;
     }
 
-    public function overviewPath(): null
-    {
-        return null;
-    }
-
     /**
      * @param list<UnreadMemberModel> $members
      *

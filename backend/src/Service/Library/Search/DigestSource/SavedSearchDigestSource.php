@@ -15,6 +15,8 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(priority: 30)]
 final readonly class SavedSearchDigestSource implements DigestSourceInterface
 {
+    private const string OVERVIEW_PATH = '?view=saved-searches';
+
     public function __construct(
         private SavedSearchRepository $savedSearches,
         private SavedSearchEntryRepository $members,
@@ -27,16 +29,16 @@ final readonly class SavedSearchDigestSource implements DigestSourceInterface
         foreach ($this->savedSearches->findIncludedInDigestForUser($userId) as $search) {
             $entryIds = $this->members->unreadMemberIdsForUserSince($userId, $search->requireId(), $since);
             if ($entryIds !== []) {
-                $sections[] = new DigestSectionModel($search->getTerm(), self::buildSearchPath($search), $entryIds);
+                $sections[] = new DigestSectionModel(
+                    $search->getTerm(),
+                    self::buildSearchPath($search),
+                    $entryIds,
+                    self::OVERVIEW_PATH,
+                );
             }
         }
 
         return $sections;
-    }
-
-    public function overviewPath(): string
-    {
-        return '?view=saved-searches';
     }
 
     private static function buildSearchPath(SavedSearch $search): string

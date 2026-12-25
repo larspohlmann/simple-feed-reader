@@ -13,7 +13,4 @@ interface DigestSourceInterface
 {
     /** @return list<DigestSectionModel> only sections with something new, in the order of the mail */
     public function findSections(int $userId, \DateTimeImmutable $since): array;
-
-    /** The reader page for a whole mail, below the base URL; null to leave that to another source. */
-    public function overviewPath(): ?string;
 }

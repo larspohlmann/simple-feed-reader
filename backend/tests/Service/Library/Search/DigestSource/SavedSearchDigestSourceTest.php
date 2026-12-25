@@ -48,7 +48,7 @@ final class SavedSearchDigestSourceTest extends DbTestCase
         $this->hide($this->member('2026-07-16T00:00:00Z'));
 
         self::assertEquals(
-            [new DigestSectionModel('klima', '?q=klima', $newestFirst)],
+            [new DigestSectionModel('klima', '?q=klima', $newestFirst, '?view=saved-searches')],
             $this->source->findSections($this->user->requireId(), $this->since),
         );
     }
@@ -115,9 +115,20 @@ final class SavedSearchDigestSourceTest extends DbTestCase
         );
     }
 
-    public function testTheOverviewIsTheSavedSearchesList(): void
+    public function testEverySectionNamesTheSavedSearchesListForTheWholeMail(): void
     {
-        self::assertSame('?view=saved-searches', $this->source->overviewPath());
+        $this->member('2026-07-20T00:00:00Z');
+        $this->search = $this->includedSearch('rust', false);
+        $this->member('2026-07-20T00:00:00Z');
+
+        self::assertSame(
+            ['klima' => '?view=saved-searches', 'rust' => '?view=saved-searches'],
+            array_column(
+                $this->source->findSections($this->user->requireId(), $this->since),
+                'overviewPath',
+                'title',
+            ),
+        );
     }
 
     private function followedFeed(string $url): Feed

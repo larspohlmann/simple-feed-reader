@@ -136,15 +136,20 @@ interface DigestSourceInterface
 {
     /** @return list<DigestSectionModel> only sections with something new, in the order of the mail */
     public function findSections(int $userId, \DateTimeImmutable $since): array;
-
-    /** The reader page for a whole mail, below the base URL; null to leave that to another source. */
-    public function overviewPath(): ?string;
 }
 
 final readonly class DigestSectionModel
 {
-    /** @param non-empty-list<int> $entryIds every new post in the order to show, not capped */
-    public function __construct(public string $title, public string $morePath, public array $entryIds) {}
+    /**
+     * @param non-empty-list<int> $entryIds every new post in the order to show, not capped
+     * @param ?string $overviewPath the reader page for a whole mail, below the base URL; null when this section names none
+     */
+    public function __construct(
+        public string $title,
+        public string $morePath,
+        public array $entryIds,
+        public ?string $overviewPath = null,
+    ) {}
 }
 ```
 
@@ -159,13 +164,13 @@ public function testSectionsFollowTheOrderOfTheSources(): void
 public function testASectionShowsTenPostsAndCountsAll(): void          // 12 ids: 10 entries, totalCount 12, hasMore
 public function testAPostThatIsGoneIsLeftOut(): void                   // unknown id between two known: those two, in order
 public function testASectionWhosePostsAreAllGoneIsLeftOut(): void
-public function testTheMailOpensThePageOfTheFirstSourceWithSectionsThatNamesOne(): void
-public function testTheMailOpensTheStartPageWhenNoSourceWithSectionsNamesOne(): void
+public function testTheMailOpensThePageOfTheFirstSectionThatNamesOne(): void
+public function testTheMailOpensTheStartPageWhenNoSectionNamesOne(): void
 public function testNoSectionMeansNoMail(): void                       // null
 ```
 
 - [ ] **Step 2: Implement the composer.** Load the rows of all sections with one `findCompletionRowsForUser()` call on the capped ids and put them back in each section's order.
-- [ ] **Step 3: Move the two sources.** `SavedSearchDigestSource`: title the term, path `?q=<rawurlencoded term>` with a trailing encoded space for whole words, overview `?view=saved-searches`. `FollowedStoryDigestSource`: title the headline through `Whitespace::collapse()`, path `trending/stories/<id>`, no overview, latest joined first as `pickNewestJoinedSince()` sorts today. Both query their repositories directly. The tests of the two finders move along as `SavedSearchDigestSourceTest` and `FollowedStoryDigestSourceTest`, asserting ids in place of rows.
+- [ ] **Step 3: Move the two sources.** `SavedSearchDigestSource`: title the term, path `?q=<rawurlencoded term>` with a trailing encoded space for whole words, `overviewPath` `?view=saved-searches` on each section. `FollowedStoryDigestSource`: title the headline through `Whitespace::collapse()`, path `trending/stories/<id>`, no `overviewPath`, latest joined first as `pickNewestJoinedSince()` sorts today. Both query their repositories directly. The tests of the two finders move along as `SavedSearchDigestSourceTest` and `FollowedStoryDigestSourceTest`, asserting ids in place of rows.
 - [ ] **Step 4: Prove the mail is the same.** The remaining tests of `DigestComposerTest` run on the two real sources through the container, with unchanged expected titles, counts, entries and links. Add `testTheContainerOrdersTheSources`: searches, then stories.
 - [ ] **Step 5: Run** `Digest*`, `SendDueDigests*`, `SendTestDigest*`, `TrendingStoryFollowRepositoryTest`, `MutedEntryMembershipReadsTest`, `EveryApplicationServiceBuildsTest`, `composer stan` (module cycles). Expected: PASS. `git grep -n 'Curation\\Trending' -- backend/src/Service/Outbound` finds nothing.
 - [ ] **Step 6: Commit** `refactor(#3233): each source owns its part of the digest`

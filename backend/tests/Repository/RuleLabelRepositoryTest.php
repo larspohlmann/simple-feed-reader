@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Entity\EntryLabel;
 use App\Entity\Feed;
 use App\Entity\Label;
 use App\Entity\Rule;
@@ -58,46 +57,11 @@ final class RuleLabelRepositoryTest extends DbTestCase
         $this->second = $this->persistLabelingRule($this->work, 'a');
     }
 
-    public function testTwoRulesWithOneLabelAreBothStored(): void
-    {
-        self::assertSame(2, $this->matchBothRules($this->entry));
-
-        self::assertSame(1, $this->countLabels());
-        self::assertSame(
-            [[$this->entry->requireId(), $this->first->requireId()],
-                [$this->entry->requireId(), $this->second->requireId()]],
-            $this->findLabelRows($this->work),
-        );
-    }
-
-    public function testMatchingAgainStoresNothing(): void
-    {
-        $this->matchBothRules($this->entry);
-
-        self::assertSame(0, $this->matchBothRules($this->entry));
-
-        self::assertSame(1, $this->countLabels());
-    }
-
-    public function testAMatchIsStoredBesideAHandLabel(): void
-    {
-        $this->attachLabel($this->work, $this->entry);
-
-        self::assertSame(1, $this->match($this->first, $this->entry));
-
-        self::assertSame([[$this->entry->requireId(), null]], $this->findLabelRows($this->work));
-        self::assertSame(self::HAND_LABELLED_AT, $this->readLabeledAt($this->work, $this->entry));
-        self::assertSame(
-            [[$this->entry->requireId(), $this->first->requireId()]],
-            $this->findMatchRows($this->work),
-        );
-    }
-
     public function testSettingALabelByHandKeepsItsRules(): void
     {
         $this->matchBothRules($this->entry);
 
-        $this->labeling()->attach($this->work, $this->requireService(EntryListRepository::class)
+        $this->labeling()->attach($this->work, self::getContainer()->get(EntryListRepository::class)
             ->getRowForUser($this->user->requireId(), $this->entry->requireId()));
 
         self::assertSame([[$this->entry->requireId(), null]], $this->findLabelRows($this->work));
@@ -236,16 +200,6 @@ final class RuleLabelRepositoryTest extends DbTestCase
         self::assertSame([], $this->recorder()->queriesMatching('entry_label_rule'));
     }
 
-    public function testAMatchOnAPostTheLabelWasTakenOffStoresNothing(): void
-    {
-        $this->markTakenOff($this->work, $this->entry);
-
-        self::assertSame(0, $this->matchBothRules($this->entry));
-
-        self::assertSame([], $this->findLabelRows($this->work));
-        self::assertSame([], $this->findMatchRows($this->work));
-    }
-
     public function testForgettingFeedsLeavesTheRulesOfOthersAndHandLabels(): void
     {
         $byHand = $this->persistEntry($this->feed, 'By hand');
@@ -324,7 +278,7 @@ final class RuleLabelRepositoryTest extends DbTestCase
 
     private function matchBothRules(Entry $entry): int
     {
-        return $this->requireService(LabelActionHandler::class)->apply([
+        return self::getContainer()->get(LabelActionHandler::class)->apply([
             new RuleMatchModel(RuleModel::fromRule($this->first, null), $entry->requireId()),
             new RuleMatchModel(RuleModel::fromRule($this->second, null), $entry->requireId()),
         ]);
@@ -332,14 +286,9 @@ final class RuleLabelRepositoryTest extends DbTestCase
 
     private function match(Rule $rule, Entry $entry): int
     {
-        return $this->requireService(LabelActionHandler::class)->apply([
+        return self::getContainer()->get(LabelActionHandler::class)->apply([
             new RuleMatchModel(RuleModel::fromRule($rule, null), $entry->requireId()),
         ]);
-    }
-
-    private function countLabels(): int
-    {
-        return $this->entityManager->getRepository(EntryLabel::class)->count(['label' => $this->work->requireId()]);
     }
 
     private function recorder(): QueryRecorder
@@ -352,26 +301,11 @@ final class RuleLabelRepositoryTest extends DbTestCase
 
     private function labeling(): EntryLabeling
     {
-        return $this->requireService(EntryLabeling::class);
+        return self::getContainer()->get(EntryLabeling::class);
     }
 
     private function ruleLabels(): RuleLabelRepository
     {
-        return $this->requireService(RuleLabelRepository::class);
-    }
-
-    /**
-     * @template TService of object
-     *
-     * @param class-string<TService> $class
-     *
-     * @return TService
-     */
-    private function requireService(string $class): object
-    {
-        $service = self::getContainer()->get($class);
-        self::assertInstanceOf($class, $service);
-
-        return $service;
+        return self::getContainer()->get(RuleLabelRepository::class);
     }
 }

@@ -11,17 +11,12 @@ use App\Service\Outbound\Mail\Digest\Model\DigestSectionModel;
 final readonly class FixedDigestSource implements DigestSourceInterface
 {
     /** @param list<DigestSectionModel> $sections */
-    public function __construct(private array $sections, private ?string $overviewPath = null)
+    public function __construct(private array $sections)
     {
     }
 
     public function findSections(int $userId, \DateTimeImmutable $since): array
     {
         return $this->sections;
-    }
-
-    public function overviewPath(): ?string
-    {
-        return $this->overviewPath;
     }
 }

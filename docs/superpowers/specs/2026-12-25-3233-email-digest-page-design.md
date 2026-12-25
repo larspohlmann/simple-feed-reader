@@ -106,9 +106,9 @@ My calls:
   sources are tagged services in a fixed order, as rule actions and feed parsers are found today.
 - `DigestComposer` then only collects sections and turns posts into mail entries. It names no source, and the mail module
   no longer depends on Trending. The limit of 10 posts and the total live in one place, not in each finder.
-- A source may also name a page for the whole mail. "Open in the reader" uses the first one named by a source that has
-  sections, else the start page. Only saved searches name one, so today's links stay and a mail with only labels opens the
-  start page (call).
+- A section may also name a page for the whole mail. "Open in the reader" uses the first one a section in the mail names,
+  else the start page. Only the sections of saved searches name one, so today's links stay and a mail with only labels
+  opens the start page (call).
 - This closes no module cycle: `Outbound/Mail` reaches none of the three modules.
 
 **The rule and its switch**

@@ -36,29 +36,23 @@ final readonly class DigestComposer
     public function compose(User $user, \DateTimeImmutable $since): ?DigestModel
     {
         $sections = [];
-        $overviewPaths = [];
         foreach ($this->sources as $source) {
-            foreach ($source->findSections($user->requireId(), $since) as $section) {
-                $sections[] = $section;
-                $overviewPaths[] = $source->overviewPath();
-            }
+            array_push($sections, ...$source->findSections($user->requireId(), $since));
         }
         $groups = $this->buildGroups($user->requireId(), $sections);
         if ($groups === []) {
             return null;
         }
+        $overviewSection = array_find(
+            array_intersect_key($sections, $groups),
+            static fn (DigestSectionModel $section): bool => $section->overviewPath !== null,
+        );
 
         return new DigestModel(
             array_values($groups),
             array_sum(array_map(static fn (DigestGroupModel $group): int => $group->totalCount, $groups)),
-            $this->links->pageUrl(self::pickOverviewPath(array_intersect_key($overviewPaths, $groups))),
+            $this->links->pageUrl($overviewSection->overviewPath ?? ''),
         );
-    }
-
-    /** @param array<int, ?string> $overviewPaths */
-    private static function pickOverviewPath(array $overviewPaths): string
-    {
-        return array_find($overviewPaths, static fn (?string $path): bool => $path !== null) ?? '';
     }
 
     /**

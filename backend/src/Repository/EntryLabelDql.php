@@ -73,29 +73,13 @@ final class EntryLabelDql
      */
     public static function buildSharedCondition(EntryAliases $aliases, string $rowAlias): string
     {
-        $sharing = 'sharing' . ucfirst($aliases->entry);
-
-        return \sprintf(
-            '(SELECT IDENTITY(%2$s.label) FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.label = %4$s.label)'
-            . ' = IDENTITY(%4$s.label)',
-            EntryLabel::class,
-            $sharing,
-            $aliases->entry,
-            $rowAlias,
-        );
+        return self::buildSharedFieldCondition(EntryLabel::class, 'label', 'sharing', $aliases, $rowAlias);
     }
 
     /** As buildSharedCondition(), for the rule of the EntryLabelRule row $rowAlias. */
     public static function buildSharedRuleCondition(EntryAliases $aliases, string $rowAlias): string
     {
-        return \sprintf(
-            '(SELECT IDENTITY(%2$s.rule) FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.rule = %4$s.rule)'
-            . ' = IDENTITY(%4$s.rule)',
-            EntryLabelRule::class,
-            'sharingRule' . ucfirst($aliases->entry),
-            $aliases->entry,
-            $rowAlias,
-        );
+        return self::buildSharedFieldCondition(EntryLabelRule::class, 'rule', 'sharingRule', $aliases, $rowAlias);
     }
 
     /**
@@ -175,6 +159,25 @@ final class EntryLabelDql
             $label,
             $aliases->entry,
             $scope === null ? '' : \sprintf(' AND %s.id = :labelScopeId', $label),
+        );
+    }
+
+    /** @param class-string<EntryLabel|EntryLabelRule> $rowClass */
+    private static function buildSharedFieldCondition(
+        string $rowClass,
+        string $field,
+        string $aliasPrefix,
+        EntryAliases $aliases,
+        string $rowAlias,
+    ): string {
+        return \sprintf(
+            '(SELECT IDENTITY(%2$s.%5$s) FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.%5$s = %4$s.%5$s)'
+            . ' = IDENTITY(%4$s.%5$s)',
+            $rowClass,
+            $aliasPrefix . ucfirst($aliases->entry),
+            $aliases->entry,
+            $rowAlias,
+            $field,
         );
     }
 }

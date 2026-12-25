@@ -168,6 +168,7 @@ final class LabelRepository extends ServiceEntityRepository
                 'matched.rule IS NOT NULL',
                 $this->buildSharedRuleFold($query, $folder),
             ) . ' AS ruleCount')
+            // The IS NOT NULL changes no count: it stays because SQLite measured slower without it (#3233).
             ->andWhere(\sprintf(
                 '(matched.rule IS NOT NULL'
                 . ' OR (SELECT COUNT(labelRule.id) FROM %s labelRule WHERE labelRule.label = labeled.label) > 0)',

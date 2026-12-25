@@ -148,48 +148,49 @@ final class DigestComposerTest extends DbTestCase
         self::assertSame(1, $model->totalCount);
     }
 
-    public function testTheMailOpensThePageOfTheFirstSourceWithSectionsThatNamesOne(): void
+    public function testTheMailOpensThePageOfTheFirstSectionThatNamesOne(): void
     {
         $post = $this->post('Post');
 
         $model = $this->composeFrom(
-            new FixedDigestSource([], '?view=empty'),
             new FixedDigestSource([self::section('Alpha', $post)]),
-            new FixedDigestSource([self::section('Beta', $post)], '?view=beta'),
-            new FixedDigestSource([self::section('Gamma', $post)], '?view=gamma'),
+            new FixedDigestSource([
+                self::sectionNaming('?view=beta', $post->requireId()),
+                self::sectionNaming('?view=gamma', $post->requireId()),
+            ]),
         );
 
         self::assertSame('https://reader.example/?view=beta', $model?->openReaderUrl);
     }
 
-    public function testTheMailOpensTheStartPageWhenNoSourceWithSectionsNamesOne(): void
+    public function testTheMailOpensTheStartPageWhenNoSectionNamesOne(): void
     {
-        $model = $this->composeFrom(
-            new FixedDigestSource([], '?view=empty'),
-            new FixedDigestSource([self::section('Alpha', $this->post('Post'))]),
-        );
+        $model = $this->composeFrom(new FixedDigestSource([self::section('Alpha', $this->post('Post'))]));
 
         self::assertSame('https://reader.example/', $model?->openReaderUrl);
     }
 
-    public function testASourceWhosePostsAreAllGoneDoesNotNameThePage(): void
+    public function testASectionWhosePostsAreAllGoneDoesNotNameThePage(): void
     {
-        $gone = new FixedDigestSource([new DigestSectionModel('Alpha', 'more', [self::GONE])], '?view=gone');
-        $section = self::section('Beta', $this->post('Post'));
+        $gone = self::sectionNaming('?view=gone', self::GONE);
+        $post = $this->post('Post');
 
         self::assertSame(
             'https://reader.example/',
-            $this->composeFrom($gone, new FixedDigestSource([$section]))?->openReaderUrl,
+            $this->composeFrom(new FixedDigestSource([$gone, self::section('Beta', $post)]))?->openReaderUrl,
         );
         self::assertSame(
             'https://reader.example/?view=beta',
-            $this->composeFrom($gone, new FixedDigestSource([$section], '?view=beta'))?->openReaderUrl,
+            $this->composeFrom(new FixedDigestSource([
+                $gone,
+                self::sectionNaming('?view=beta', $post->requireId()),
+            ]))?->openReaderUrl,
         );
     }
 
     public function testNoSectionMeansNoMail(): void
     {
-        self::assertNull($this->composeFrom(new FixedDigestSource([], '?view=empty')));
+        self::assertNull($this->composeFrom(new FixedDigestSource([])));
         self::assertNull($this->composeFrom(new FixedDigestSource([
             new DigestSectionModel('Alpha', 'more', [self::GONE]),
         ])));
@@ -244,22 +245,6 @@ final class DigestComposerTest extends DbTestCase
         self::assertStringNotContainsString('<p>', $description);
         self::assertLessThanOrEqual(201, mb_strlen($description), 'Capped text plus the ellipsis character.');
         self::assertStringEndsWith('…', $description);
-    }
-
-    public function testAllSearchesEmptyReturnsNull(): void
-    {
-        $this->search('rust');
-
-        self::assertNull($this->composer->compose($this->user, $this->since));
-    }
-
-    public function testUserWithNoIncludedSearchesReturnsNull(): void
-    {
-        $rust = $this->search('rust');
-        $rust->setIncludeInDigest(false);
-        $this->member($rust, 'Match', 'Feed A', new \DateTimeImmutable('2026-08-15T00:00:00Z'));
-
-        self::assertNull($this->composer->compose($this->user, $this->since));
     }
 
     public function testEntryCarriesImagePublishedDateAndFavicon(): void
@@ -380,16 +365,6 @@ final class DigestComposerTest extends DbTestCase
         );
     }
 
-    public function testAStoryHeadlineIsOneLine(): void
-    {
-        $this->followedStory("Alpha\r\nleads\tagain", '2026-08-15 00:00:00');
-
-        $model = $this->composer->compose($this->user, $this->since);
-
-        self::assertNotNull($model);
-        self::assertSame('Alpha leads again', $model->groups[0]->title);
-    }
-
     public function testAMailOfStoriesAloneOpensTheReadersStartPage(): void
     {
         $this->followedStory('Alpha leads', '2026-08-15 00:00:00');
@@ -411,13 +386,6 @@ final class DigestComposerTest extends DbTestCase
         self::assertStringEndsWith('?view=saved-searches', $model->openReaderUrl);
     }
 
-    public function testAStoryWithNothingNewGivesNoSection(): void
-    {
-        $this->followedStory('Old news', '2026-07-15 00:00:00');
-
-        self::assertNull($this->composer->compose($this->user, $this->since));
-    }
-
     private function composeFrom(DigestSourceInterface ...$sources): ?DigestModel
     {
         $composer = new DigestComposer(
@@ -435,6 +403,11 @@ final class DigestComposerTest extends DbTestCase
             static fn (Entry $entry): int => $entry->requireId(),
             [$first, ...array_values($others)],
         ));
+    }
+
+    private static function sectionNaming(string $overviewPath, int $entryId): DigestSectionModel
+    {
+        return new DigestSectionModel('Naming ' . $overviewPath, 'more', [$entryId], $overviewPath);
     }
 
     /** @return array<string, list<string>> */

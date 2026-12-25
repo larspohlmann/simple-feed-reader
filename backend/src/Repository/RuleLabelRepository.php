@@ -11,7 +11,6 @@ use App\Service\Library\Rule\Model\RuleMatchModel;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 
 /**
@@ -233,12 +232,17 @@ final readonly class RuleLabelRepository
      */
     private function lockMatches(array $entryIds): array
     {
-        return self::readMatches(
-            $this->createMatchQuery()
-                ->where('stored.entry IN (:entryIds)')
-                ->setParameter('entryIds', $entryIds)
-                ->getQuery()
-                ->setLockMode(LockMode::PESSIMISTIC_WRITE),
+        /** @var list<array{ruleId: int|string, entryId: int|string}> $rows */
+        $rows = $this->createMatchQuery()
+            ->where('stored.entry IN (:entryIds)')
+            ->setParameter('entryIds', $entryIds)
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->getScalarResult();
+
+        return array_map(
+            static fn (array $row): array => ['ruleId' => (int) $row['ruleId'], 'entryId' => (int) $row['entryId']],
+            $rows,
         );
     }
 
@@ -254,17 +258,16 @@ final readonly class RuleLabelRepository
     {
         $matchedIds = [];
         foreach (array_chunk($entryIds, self::MOVES_PER_STATEMENT) as $chunk) {
-            $matches = self::readMatches(
+            array_push($matchedIds, ...self::readIds(
                 $this->createMatchQuery()
+                    ->select('DISTINCT IDENTITY(stored.entry) AS entryId')
                     ->where('stored.entry IN (:entryIds)')
-                    ->setParameter('entryIds', $chunk)
-                    ->getQuery(),
-            );
-            array_push($matchedIds, ...array_column($matches, 'entryId'));
+                    ->setParameter('entryIds', $chunk),
+            ));
         }
         sort($matchedIds);
 
-        return array_values(array_unique($matchedIds));
+        return $matchedIds;
     }
 
     /** @param non-empty-array<int, int> $targetByEntryId */
@@ -407,22 +410,6 @@ final readonly class RuleLabelRepository
             ->select('IDENTITY(stored.rule) AS ruleId', 'IDENTITY(stored.entry) AS entryId')
             ->from(EntryLabelRule::class, 'stored')
             ->orderBy('stored.entry');
-    }
-
-    /**
-     * @param Query<mixed, mixed> $query
-     *
-     * @return list<array{ruleId: int, entryId: int}>
-     */
-    private static function readMatches(Query $query): array
-    {
-        /** @var list<array{ruleId: int|string, entryId: int|string}> $rows */
-        $rows = $query->getScalarResult();
-
-        return array_map(
-            static fn (array $row): array => ['ruleId' => (int) $row['ruleId'], 'entryId' => (int) $row['entryId']],
-            $rows,
-        );
     }
 
     /**

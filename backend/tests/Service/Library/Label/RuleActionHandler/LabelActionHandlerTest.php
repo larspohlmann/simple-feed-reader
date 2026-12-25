@@ -77,11 +77,13 @@ final class LabelActionHandlerTest extends DbTestCase
     {
         $entry = $this->persistEntry($this->feed, 'A tablet');
         $this->attachLabel($this->work, $entry);
+        $rule = $this->persistLabelingRule($this->work);
 
-        self::assertSame(1, $this->handler->apply([self::match($this->persistLabelingRule($this->work), $entry)]));
+        self::assertSame(1, $this->handler->apply([self::match($rule, $entry)]));
 
         self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($this->work));
         self::assertSame('2026-12-24 10:00:00', $this->readLabeledAt($this->work, $entry));
+        self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findMatchRows($this->work));
     }
 
     public function testTwoRulesWithTheSameLabelAreBothStoredOnce(): void
@@ -91,7 +93,7 @@ final class LabelActionHandlerTest extends DbTestCase
         $entry = $this->persistEntry($this->feed, '(g+) tablet');
 
         self::assertSame(2, $this->handler->apply([self::match($first, $entry), self::match($second, $entry)]));
-        self::assertSame(0, $this->handler->apply([self::match($second, $entry)]));
+        self::assertSame(0, $this->handler->apply([self::match($first, $entry), self::match($second, $entry)]));
 
         self::assertSame(
             [[$entry->requireId(), $first->requireId()], [$entry->requireId(), $second->requireId()]],
@@ -319,8 +321,13 @@ final class LabelActionHandlerTest extends DbTestCase
     {
         $entry = $this->persistEntry($this->feed, 'A tablet');
         $this->markTakenOff($this->work, $entry);
+        $first = $this->persistLabelingRule($this->work, 'tablet');
+        $second = $this->persistLabelingRule($this->work, 'a');
 
-        self::assertSame(0, $this->handler->apply([self::match($this->persistLabelingRule($this->work), $entry)]));
+        self::assertSame(0, $this->handler->apply([self::match($first, $entry), self::match($second, $entry)]));
+
+        self::assertSame([], $this->findLabelRows($this->work));
+        self::assertSame([], $this->findMatchRows($this->work));
     }
 
     public function testALabelTakenOffAfterTheMatchingStaysOff(): void

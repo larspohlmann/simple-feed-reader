@@ -72,7 +72,7 @@ public function testEditingARuleKeepsItsPlaceInTheDigest(): void        // PUT t
 - Produces:
   - `LabelRepository::findIncludedInDigestForUser(int $userId): list<Label>`: labels set by an included rule, by `position`, then id.
   - `RuleLabelRepository::findUnreadIdsForDigest(int $userId, int $labelId, \DateTimeImmutable $since): list<int>`: newest first.
-  - `LabelDigestSource`, priority 10, title the label's name, path `?view=labeled&label=<id>`, no overview.
+  - `LabelDigestSource`, priority 10, title the label's name, path `?view=labeled&label=<id>`, no `overviewPath` on its sections.
   - `DigestLinkBuilder::settingsUrl(): string` → `settings/email-digest`, in place of `settingsEmailUrl()`.
 
 - [ ] **Step 1: Write the failing source tests** on the database:

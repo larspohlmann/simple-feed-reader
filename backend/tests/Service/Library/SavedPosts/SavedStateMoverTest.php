@@ -16,7 +16,6 @@ use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Repository\DatabasePlatform;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryShareRepository;
 use App\Service\Library\SavedPosts\SavedStateMover;
@@ -681,9 +680,7 @@ final class SavedStateMoverTest extends DbTestCase
 
     public function testMySqlLocksTheRulesAndTheirMatchesBeforeAMoveWritesALabel(): void
     {
-        if (!DatabasePlatform::isMySql($this->entityManager->getConnection())) {
-            self::markTestSkipped('Only MySQL locks rows.');
-        }
+        $this->skipUnlessMySql();
         $work = $this->labelNamed($this->user, 'Work');
         $this->attachLabelByRule($work, $this->source, $this->persistLabelingRule($work));
         $recorder = $this->recorder();
@@ -704,9 +701,7 @@ final class SavedStateMoverTest extends DbTestCase
 
     public function testMySqlLocksNoGapForATargetWithoutAMatch(): void
     {
-        if (!DatabasePlatform::isMySql($this->entityManager->getConnection())) {
-            self::markTestSkipped('Only MySQL locks rows.');
-        }
+        $this->skipUnlessMySql();
         $this->attachLabel($this->labelNamed($this->user, 'Work'), $this->source);
         $recorder = $this->recorder();
 
