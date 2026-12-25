@@ -52,15 +52,33 @@ final readonly class SendDueDigests
         foreach ($this->recipients->findWithDigestEnabled() as $settings) {
             ++$considered;
 
-            $attempt = $this->attemptSend($settings, $now);
+            $attempt = $this->attemptIsolated($settings, $now);
             if (DigestAttempt::Sent === $attempt) {
                 ++$sent;
             } elseif (DigestAttempt::NothingToReport === $attempt) {
                 ++$skippedEmpty;
             }
+            // Without a manager lastSentAt cannot be stored, so every further mail would go out again each run.
+            if (DigestAttempt::Errored === $attempt && !$this->entityManager->isOpen()) {
+                break;
+            }
         }
 
         return new DigestSweepReportModel($considered, $sent, $skippedEmpty);
+    }
+
+    private function attemptIsolated(DigestSettings $settings, \DateTimeImmutable $now): DigestAttempt
+    {
+        try {
+            return $this->attemptSend($settings, $now);
+        } catch (\Throwable $exception) {
+            $this->logger->error(
+                'Digest failed for user {userId}; the next run tries again.',
+                ['userId' => $settings->getUser()->requireId(), 'exception' => $exception],
+            );
+
+            return DigestAttempt::Errored;
+        }
     }
 
     private function attemptSend(DigestSettings $settings, \DateTimeImmutable $now): DigestAttempt
