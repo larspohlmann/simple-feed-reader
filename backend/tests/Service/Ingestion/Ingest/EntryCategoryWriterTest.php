@@ -189,4 +189,31 @@ final class EntryCategoryWriterTest extends DbTestCase
         self::assertCount(1, $links);
         self::assertSame($existing->getId(), $links[0]->getCategory()->getId());
     }
+
+    public function testALabelEndingInANoBreakSpaceReusesTheStoredCategory(): void
+    {
+        $existing = new Category('katholische kirche', '');
+        $this->entityManager->persist($existing);
+        $entry = $this->persistEntry($this->persistFeed(), 'nbsp');
+        $this->entityManager->flush();
+
+        $this->writer->attachCategories([[$entry, [new ParsedCategoryModel("Katholische Kirche\u{a0}")]]]);
+        $this->entityManager->flush();
+
+        self::assertSame([$existing], $this->entityManager->getRepository(Category::class)->findAll());
+    }
+
+    public function testAStoredKeyWithATrailingSpaceDoesNotBlockTheCleanOne(): void
+    {
+        $this->entityManager->persist(new Category('ruanda ', ''));
+        $entry = $this->persistEntry($this->persistFeed(), 'padded');
+        $this->entityManager->flush();
+
+        $this->writer->attachCategories([[$entry, [new ParsedCategoryModel('Ruanda')]]]);
+        $this->entityManager->flush();
+
+        $links = $this->entityManager->getRepository(EntryCategory::class)->findBy(['entry' => $entry->getId()]);
+        self::assertCount(1, $links);
+        self::assertSame('ruanda', $links[0]->getCategory()->getCanonicalKey());
+    }
 }

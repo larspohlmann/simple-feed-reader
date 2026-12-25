@@ -19,11 +19,6 @@ final class CategoryRepository extends ServiceEntityRepository
         parent::__construct($registry, Category::class);
     }
 
-    public function findOneByIdentity(string $canonicalKey, string $scheme): ?Category
-    {
-        return $this->findOneBy(['canonicalKey' => $canonicalKey, 'scheme' => $scheme]);
-    }
-
     /**
      * @param list<NormalizedCategoryModel> $normalizedCategories
      *

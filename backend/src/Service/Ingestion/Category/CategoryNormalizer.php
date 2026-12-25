@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Ingestion\Category;
 
+use App\Service\Foundation\Text\Support\Whitespace;
 use App\Service\Ingestion\Category\Model\NormalizedCategoryModel;
 use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 
@@ -42,18 +43,20 @@ final readonly class CategoryNormalizer
 
     private function normalizeOne(ParsedCategoryModel $category): ?NormalizedCategoryModel
     {
-        $label = trim($category->label);
+        $label = mb_trim($category->label);
         if ($label === '') {
             return null;
         }
 
-        $collapsed = (string) preg_replace('/\s+/u', ' ', $label);
-        $canonicalKey = mb_substr(mb_strtolower($collapsed), 0, self::LABEL_MAX);
-
         return new NormalizedCategoryModel(
-            $canonicalKey,
-            mb_substr($label, 0, self::LABEL_MAX),
-            mb_substr(trim($category->scheme ?? ''), 0, self::SCHEME_MAX),
+            $this->truncate(mb_strtolower(Whitespace::collapse($label)), self::LABEL_MAX),
+            $this->truncate($label, self::LABEL_MAX),
+            $this->truncate(mb_trim($category->scheme ?? ''), self::SCHEME_MAX),
         );
+    }
+
+    private function truncate(string $text, int $maxLength): string
+    {
+        return mb_rtrim(mb_substr($text, 0, $maxLength));
     }
 }
