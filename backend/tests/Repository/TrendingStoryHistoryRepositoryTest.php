@@ -420,6 +420,23 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertSame(['other.example', 'news.example'], $this->sites());
     }
 
+    public function testEveryStoryOfASaveTakesItsMembersLateLinks(): void
+    {
+        [$one, $two] = $this->entries(2);
+        $assignments = [];
+        foreach ([[$one, 'news.example'], [$two, 'other.example']] as [$entry, $articleSite]) {
+            $assignments[] = new StoryAssignmentModel(
+                $this->group([$entry->requireId()], $articleSite),
+                $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', $entry)->requireId(),
+                [$entry->requireId()],
+            );
+        }
+
+        $this->history()->saveAll($this->build(TrendingWindow::Day), $assignments);
+
+        self::assertSame(['news.example', 'other.example'], $this->sites());
+    }
+
     public function testALateLinkReachesNoStoryOutsideTheSave(): void
     {
         [$one] = $this->entries(1);
