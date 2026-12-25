@@ -122,13 +122,14 @@ final class BackupLineGoldenTest extends KernelTestCase
             . '"includeInTrending":true,"includeInYourStream":true}',
         ];
         yield 'label styled' => [
-            new LabelLine('Später lesen', 2, '#112233', 'bookmark'),
+            new LabelLine('Später lesen', 2, '#112233', 'bookmark', 0, 5),
             '{"kind":"label","name":"Später lesen","position":2,"color":"#112233",'
-            . '"icon":"bookmark"}',
+            . '"icon":"bookmark","favoritesPosition":0,"keptPosition":5}',
         ];
         yield 'label unstyled' => [
             new LabelLine('Plain', 0, null, null),
-            '{"kind":"label","name":"Plain","position":0,"color":null,"icon":null}',
+            '{"kind":"label","name":"Plain","position":0,"color":null,"icon":null,'
+            . '"favoritesPosition":null,"keptPosition":null}',
         ];
         yield 'saved search' => [
             new SavedSearchLine('rust "lang"', true, false, 1),

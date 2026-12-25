@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\LabelStyle;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
@@ -16,6 +17,8 @@ final readonly class LabelLine implements BackupLineInterface, RestoreGateInterf
         public int $position,
         public ?string $color,
         public ?string $icon,
+        public ?int $favoritesPosition = null,
+        public ?int $keptPosition = null,
     ) {
     }
 
@@ -23,17 +26,30 @@ final readonly class LabelLine implements BackupLineInterface, RestoreGateInterf
     {
         $style = $label->getStyle();
 
+        $positions = $label->getPositions();
+
         return new self(
             name: $label->getName(),
-            position: $label->getPositions()->labeled,
+            position: $positions->labeled,
             color: $style->color,
             icon: $style->icon,
+            favoritesPosition: $positions->favorites,
+            keptPosition: $positions->kept,
         );
     }
 
     public function style(): LabelStyle
     {
         return new LabelStyle(color: $this->color, icon: $this->icon);
+    }
+
+    public function positions(): LabelPositions
+    {
+        return new LabelPositions(
+            labeled: $this->position,
+            favorites: $this->favoritesPosition ?? $this->position,
+            kept: $this->keptPosition ?? $this->position,
+        );
     }
 
     #[\Override]

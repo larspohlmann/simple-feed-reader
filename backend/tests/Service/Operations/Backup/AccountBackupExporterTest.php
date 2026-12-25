@@ -9,6 +9,7 @@ use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\RecommendationPoolLimits;
 use App\Entity\RecommendationSettings;
 use App\Entity\RecommendationSettingsValues;
@@ -471,8 +472,8 @@ final class AccountBackupExporterTest extends DbTestCase
         foreach ($this->entityManager->getRepository(Label::class)->findBy(['user' => $user]) as $defaultLabel) {
             $this->entityManager->remove($defaultLabel);
         }
-        $this->persistLabel($user, 'Alpha', 1);
-        $this->persistLabel($user, 'Beta', 0);
+        $this->persistLabel($user, 'Alpha', 1)->moveTo(new LabelPositions(1, 0, 1));
+        $this->persistLabel($user, 'Beta', 0)->moveTo(new LabelPositions(0, 1, 0));
         $this->entityManager->flush();
 
         $parts = $this->decodedParts($user);
@@ -481,8 +482,14 @@ final class AccountBackupExporterTest extends DbTestCase
         $labelLines = array_values(array_filter($parts[0], static fn (array $line): bool => 'label' === $line['kind']));
         self::assertSame(
             [
-                ['kind' => 'label', 'name' => 'Beta', 'position' => 0, 'color' => null, 'icon' => null],
-                ['kind' => 'label', 'name' => 'Alpha', 'position' => 1, 'color' => null, 'icon' => null],
+                [
+                    'kind' => 'label', 'name' => 'Beta', 'position' => 0, 'color' => null, 'icon' => null,
+                    'favoritesPosition' => 1, 'keptPosition' => 0,
+                ],
+                [
+                    'kind' => 'label', 'name' => 'Alpha', 'position' => 1, 'color' => null, 'icon' => null,
+                    'favoritesPosition' => 0, 'keptPosition' => 1,
+                ],
             ],
             $labelLines,
         );

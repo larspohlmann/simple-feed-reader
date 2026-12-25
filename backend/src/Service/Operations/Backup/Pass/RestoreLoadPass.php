@@ -16,7 +16,7 @@ use App\Enum\InclusionSurface;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
-use App\Service\Library\Label\Model\LabelChangeModel;
+use App\Service\Library\Label\Model\RestoredLabelModel;
 use App\Service\Library\Rule\Factory\RuleFactory;
 use App\Service\Library\Rule\Model\RuleDefinitionModel;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
@@ -251,13 +251,14 @@ final class RestoreLoadPass
     /** Runs with no label line too: the labels the wipe kept then come back alphabetically. */
     private function orderLabels(): void
     {
-        $lines = $this->labelLines;
-        usort($lines, static fn (LabelLine $left, LabelLine $right): int => $left->position <=> $right->position);
-        $changes = [];
-        foreach ($lines as $line) {
-            $changes[] = new LabelChangeModel($line->name, $line->style());
-        }
-        $this->labelOrdering->orderRestored($this->user, $changes);
+        $this->labelOrdering->orderRestored($this->user, array_map(
+            static fn (LabelLine $line): RestoredLabelModel => new RestoredLabelModel(
+                $line->name,
+                $line->style(),
+                $line->positions(),
+            ),
+            $this->labelLines,
+        ));
     }
 
     private function holdLabel(LabelLine $line): void

@@ -162,7 +162,10 @@ final class BackupFieldDeclarations
             'entry' => ['feedUrl', 'guidHash'],
             'sharedAt' => 'sharedAt',
         ],
-        Label::class => ['name' => 'name', 'position' => 'position', 'color' => 'color', 'icon' => 'icon'],
+        Label::class => [
+            'name' => 'name', 'position' => 'position', 'favoritesPosition' => 'favoritesPosition',
+            'keptPosition' => 'keptPosition', 'color' => 'color', 'icon' => 'icon',
+        ],
         EntryLabel::class => [
             'label' => ['datedLabels', 'datedLabels.name'], 'entry' => ['feedUrl', 'guidHash'],
             'labeledAt' => 'datedLabels.labeledAt',

@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Service\Library\Label;
 
 use App\Entity\Label;
-use App\Entity\LabelPositions;
 use App\Entity\User;
 use App\Enum\LabelCollection;
 use App\Repository\LabelRepository;
 use App\Service\Foundation\Ordering\ExactSetGuard;
-use App\Service\Library\Label\Model\LabelChangeModel;
+use App\Service\Library\Label\Model\RestoredLabelModel;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class LabelOrdering
@@ -30,35 +29,73 @@ final readonly class LabelOrdering
     {
         $byId = $this->collectOwnedLabelsById($user);
         $this->exactSet->assertPermutation($orderedLabelIds, array_keys($byId), self::ALL_LABELS_MESSAGE);
-        foreach ($orderedLabelIds as $index => $labelId) {
-            $label = $byId[$labelId];
-            $label->moveTo($label->getPositions()->withPositionIn($collection, $index));
+        self::numberCollection($collection, array_map(
+            static fn (int $labelId): Label => $byId[$labelId],
+            $orderedLabelIds,
+        ));
+        $this->entityManager->flush();
+    }
+
+    /**
+     * A restore's order, per collection: the listed labels by their place there, then the rest alphabetically.
+     * A missing name is created; one listed twice, in any case, counts as first listed in Labels.
+     *
+     * @param list<RestoredLabelModel> $restoredLabels
+     */
+    public function orderRestored(User $user, array $restoredLabels): void
+    {
+        $listed = $this->applyRestored($user, $restoredLabels);
+        $unlisted = self::sortAlphabetically(array_diff_key($this->collectOwnedLabelsById($user), $listed));
+        foreach (LabelCollection::cases() as $collection) {
+            self::numberCollection($collection, self::sortByPositionIn($collection, $listed) + $unlisted);
         }
         $this->entityManager->flush();
     }
 
     /**
-     * A restore's order: the listed names first, a name the account lacks created, then every other label
-     * alphabetically. A name listed twice, in any case, keeps its first place and its first style.
+     * @param list<RestoredLabelModel> $restoredLabels
      *
-     * @param list<LabelChangeModel> $restoredInOrder
+     * @return array<int, Label> in the order of Labels, each at the positions restored for it
      */
-    public function orderRestored(User $user, array $restoredInOrder): void
+    private function applyRestored(User $user, array $restoredLabels): array
     {
+        usort(
+            $restoredLabels,
+            static fn (RestoredLabelModel $left, RestoredLabelModel $right): int
+                => $left->positions->labeled <=> $right->positions->labeled,
+        );
         $listed = [];
-        foreach ($restoredInOrder as $restored) {
+        foreach ($restoredLabels as $restored) {
             $label = $this->editor->ensureNamed($user, $restored->name);
             if (!isset($listed[$label->requireId()])) {
                 $label->restyle($restored->style);
+                $label->moveTo($restored->positions);
                 $listed[$label->requireId()] = $label;
             }
         }
 
-        $byId = $listed + self::sortAlphabetically($this->collectOwnedLabelsById($user));
-        foreach (array_values($byId) as $index => $label) {
-            $label->moveTo(LabelPositions::fromSharedPosition($index));
+        return $listed;
+    }
+
+    /**
+     * @param array<int, Label> $byId
+     *
+     * @return array<int, Label>
+     */
+    private static function sortByPositionIn(LabelCollection $collection, array $byId): array
+    {
+        $place = static fn (Label $label): int => $label->getPositions()->getPositionIn($collection);
+        uasort($byId, static fn (Label $left, Label $right): int => $place($left) <=> $place($right));
+
+        return $byId;
+    }
+
+    /** @param array<int, Label> $ordered */
+    private static function numberCollection(LabelCollection $collection, array $ordered): void
+    {
+        foreach (array_values($ordered) as $index => $label) {
+            $label->moveTo($label->getPositions()->withPositionIn($collection, $index));
         }
-        $this->entityManager->flush();
     }
 
     /**
