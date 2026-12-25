@@ -17,6 +17,7 @@ use App\Repository\Exception\RecordNotFoundException;
 use App\Repository\LabelRepository;
 use App\Repository\MutedEntryRepository;
 use App\Repository\RuleCandidateRepository;
+use App\Repository\RuleDigestRepository;
 use App\Repository\RuleRepository;
 use App\Repository\SubscriptionRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -854,6 +855,18 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame([], $this->findReasons($entry));
         self::assertBackfillStartsOver($this->reload($rule));
         self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findLabelRows($label));
+    }
+
+    public function testAChangeLeavesTheRuleInTheDigest(): void
+    {
+        $rule = $this->persistFinishedRule(RuleConditionKind::Words, 'tablet');
+        $digestRules = self::getContainer()->get(RuleDigestRepository::class);
+        self::assertInstanceOf(RuleDigestRepository::class, $digestRules);
+        $digestRules->changeDigestInclusion($this->user->requireId(), $rule->requireId(), true);
+
+        $this->editor->change($rule, self::toMute(RuleConditionKind::Words, 'phone'), $this->onAllFeeds());
+
+        self::assertTrue($this->reload($rule)->isIncludeInDigest());
     }
 
     public function testChangingTheLabelMovesThePostsToTheNewOne(): void

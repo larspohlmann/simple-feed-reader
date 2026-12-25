@@ -405,6 +405,7 @@ final class BackupSchemaCoverageTest extends DbTestCase
         Rule::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
             'actionTargetId' => 'The id of the label, which the file names instead.',
+            'includeInDigest' => self::DIGEST_BACKUP_NOT_YET_WIRED,
             'normalizedTerm' => 'Derived from term on restore.',
             'createdAt' => 'The restore\'s own time.',
             'matchedUpToEntryId' => 'Backfill bookkeeping; a restored rule is matched again.',

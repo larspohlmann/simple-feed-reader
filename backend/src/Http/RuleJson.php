@@ -9,7 +9,7 @@ use App\Entity\Rule;
 /**
  * @phpstan-type RuleRow array{
  *     id: int, kind: string, term: string, allFeeds: bool, subscriptionIds: list<int>,
- *     action: array{type: string, labelId?: int}, matchCount: int, matching: bool
+ *     action: array{type: string, labelId?: int}, matchCount: int, matching: bool, includeInDigest: bool
  * }
  */
 final class RuleJson
@@ -26,6 +26,7 @@ final class RuleJson
             'action' => self::buildAction($rule),
             'matchCount' => $matchCount,
             'matching' => $rule->isBackfilling(),
+            'includeInDigest' => $rule->isIncludeInDigest(),
         ];
     }
 

@@ -324,6 +324,7 @@ article mark, each label, each included social network, each social network kept
 | `matchedUpToEntryId` | Backfill bookkeeping; a restored rule is matched again. |
 | `backfillCeilingEntryId` | Backfill bookkeeping; a restored rule is matched again. |
 | `actionTargetId` | The id of the label the rule adds. The file names the label instead. |
+| `includeInDigest` | Whether the posts of a rule feed the email digest. The backup format does not carry it yet. |
 
 **On a label of an article.**
 

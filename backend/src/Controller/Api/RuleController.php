@@ -6,12 +6,14 @@ namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Rule\RuleRequest;
+use App\Dto\Rule\UpdateRuleDigestRequest;
 use App\Entity\User;
 use App\Http\RuleJson;
 use App\Repository\RuleRepository;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Rule\RuleActions;
 use App\Service\Library\Rule\RuleBackfill;
+use App\Service\Library\Rule\RuleDigestInclusion;
 use App\Service\Library\Rule\RuleEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,6 +29,7 @@ final readonly class RuleController
         private RuleActions $actions,
         private RuleEditor $editor,
         private RuleBackfill $backfill,
+        private RuleDigestInclusion $digestInclusion,
     ) {
     }
 
@@ -66,6 +69,18 @@ final readonly class RuleController
         $this->backfill->matchChosenFeedsNow($rule);
 
         return new JsonResponse(['rule' => RuleJson::one($rule, $this->actions->countForRule($rule))]);
+    }
+
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
+    #[Route('/{id}', name: 'api_rules_digest', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+    public function changeDigestInclusion(
+        int $id,
+        #[CurrentUser] User $user,
+        #[MapRequestPayload] UpdateRuleDigestRequest $request,
+    ): JsonResponse {
+        $this->digestInclusion->change($user->requireId(), $id, $request->includeInDigest);
+
+        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]

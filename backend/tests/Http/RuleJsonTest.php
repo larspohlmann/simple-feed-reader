@@ -33,6 +33,7 @@ final class RuleJsonTest extends TestCase
                 'action' => ['type' => 'mute'],
                 'matchCount' => 7,
                 'matching' => true,
+                'includeInDigest' => false,
             ],
             RuleJson::one($rule, 7),
         );
@@ -72,6 +73,7 @@ final class RuleJsonTest extends TestCase
                     'action' => ['type' => 'mute'],
                     'matchCount' => 0,
                     'matching' => false,
+                    'includeInDigest' => false,
                 ],
                 [
                     'id' => 4,
@@ -82,6 +84,7 @@ final class RuleJsonTest extends TestCase
                     'action' => ['type' => 'mute'],
                     'matchCount' => 9,
                     'matching' => false,
+                    'includeInDigest' => false,
                 ],
             ],
             $shaped['rules'],
