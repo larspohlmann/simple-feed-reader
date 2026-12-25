@@ -96,10 +96,15 @@ trait NamesLabels
         $entityManager = $this->labelEntityManager();
         $entityManager->clear();
 
+        $rows = $entityManager->getRepository(EntryLabel::class)
+            ->findBy(['label' => $label->requireId()], ['entry' => 'ASC']);
+        foreach ($rows as $row) {
+            self::assertSame(null === $row->getRule(), $row->isByHand());
+        }
+
         return array_map(
             static fn (EntryLabel $row): array => [$row->getEntry()->requireId(), $row->getRule()?->requireId()],
-            $entityManager->getRepository(EntryLabel::class)
-                ->findBy(['label' => $label->requireId()], ['entry' => 'ASC']),
+            $rows,
         );
     }
 

@@ -27,10 +27,12 @@ final class EntryLabel
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $labeledAt;
 
-    /** The rule that set the label; null for one the reader set by hand. */
     #[ORM\ManyToOne(targetEntity: Rule::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?Rule $rule;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $byHand;
 
     public function __construct(Label $label, Entry $entry, \DateTimeImmutable $labeledAt, ?Rule $rule = null)
     {
@@ -38,6 +40,7 @@ final class EntryLabel
         $this->entry = $entry;
         $this->labeledAt = $labeledAt;
         $this->rule = $rule;
+        $this->byHand = null === $rule;
     }
 
     public function getLabel(): Label
@@ -58,5 +61,10 @@ final class EntryLabel
     public function getRule(): ?Rule
     {
         return $this->rule;
+    }
+
+    public function isByHand(): bool
+    {
+        return $this->byHand;
     }
 }

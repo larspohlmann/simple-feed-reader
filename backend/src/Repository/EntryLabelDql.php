@@ -41,7 +41,7 @@ final class EntryLabelDql
 
         return \sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.label %3$s'
-            . ' WHERE %2$s.entry = %4$s AND %3$s.user = :user AND %2$s.rule IS NULL)',
+            . ' WHERE %2$s.entry = %4$s AND %3$s.user = :user AND %2$s.byHand = true)',
             EntryLabel::class,
             $entryLabel,
             $label,

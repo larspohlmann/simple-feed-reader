@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Doctrine\BulkInsert;
-use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Label;
 use App\Service\Library\Label\Model\NamedLabelModel;
-use App\Service\Library\Rule\Model\RuleMatchModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\QueryBuilder;
@@ -41,78 +39,6 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Labels each matched entry in its rule's name, with the entry's own date. The statement itself reads the removals:
-     * one stored after the matching still counts.
-     *
-     * @param list<RuleMatchModel> $matches for an entry, each user's lowest rule id first
-     *
-     * @return int the rows written
-     */
-    public function addForRules(array $matches): int
-    {
-        return RuleMatchInsert::into(
-            'entry_label (label_id, entry_id, labeled_at, rule_id)',
-            'rule.label_id, entry.id, entry.effective_date, rule.id',
-            'NOT EXISTS (SELECT 1 FROM entry_label_removal removal'
-            . ' WHERE removal.label_id = rule.label_id AND removal.entry_id = entry.id)',
-        )->store($this->getEntityManager()->getConnection(), $matches);
-    }
-
-    /** @param list<int> $entryIds */
-    public function deleteRuleLabelsOfEntries(array $entryIds): void
-    {
-        if ($entryIds === []) {
-            return;
-        }
-
-        $this->getEntityManager()->createQuery(\sprintf(
-            'DELETE FROM %s entryLabel WHERE entryLabel.entry IN (:entryIds) AND entryLabel.rule IS NOT NULL',
-            EntryLabel::class,
-        ))
-            ->setParameter('entryIds', $entryIds)
-            ->execute();
-    }
-
-    /** @param list<int> $feedIds */
-    public function deleteRuleLabelsInFeeds(int $userId, array $feedIds): void
-    {
-        if ($feedIds === []) {
-            return;
-        }
-
-        $this->getEntityManager()->createQuery(\sprintf(
-            'DELETE FROM %s entryLabel WHERE entryLabel.rule IS NOT NULL'
-            . ' AND entryLabel.label IN (SELECT label.id FROM %s label WHERE label.user = :user)'
-            . ' AND entryLabel.entry IN (SELECT entry.id FROM %s entry WHERE entry.feed IN (:feedIds))',
-            EntryLabel::class,
-            Label::class,
-            Entry::class,
-        ))
-            ->setParameter('user', $userId)
-            ->setParameter('feedIds', $feedIds)
-            ->execute();
-    }
-
-    /**
-     * @param list<int> $keptFeedIds with none, all the rule's labels go
-     *
-     * @return list<int> the entries it took the label off
-     */
-    public function deleteForRule(int $ruleId, array $keptFeedIds): array
-    {
-        $entryIds = $this->findRuleEntryIds($ruleId, $keptFeedIds);
-        $delete = $this->getEntityManager()->createQuery(\sprintf(
-            'DELETE FROM %s entryLabel WHERE entryLabel.rule = :rule AND entryLabel.entry IN (:entryIds)',
-            EntryLabel::class,
-        ))->setParameter('rule', $ruleId);
-        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
-            $delete->setParameter('entryIds', $chunk)->execute();
-        }
-
-        return $entryIds;
-    }
-
-    /**
      * Takes the label off the entry, and off those of its copies where a rule set it.
      *
      * @param list<int> $copyIds the entry's own id included
@@ -122,7 +48,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
     public function removeWithCopies(int $labelId, int $entryId, array $copyIds): array
     {
         $condition = 'entryLabel.label = :label AND entryLabel.entry IN (:copyIds)'
-            . ' AND (entryLabel.entry = :entry OR entryLabel.rule IS NOT NULL)';
+            . ' AND (entryLabel.entry = :entry OR entryLabel.byHand = false)';
         $parameters = ['label' => $labelId, 'copyIds' => $copyIds, 'entry' => $entryId];
         $entityManager = $this->getEntityManager();
         /** @var list<int|string> $labelledIds */
@@ -190,7 +116,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
         /** @var list<array{entryId: int, name: string, labeledAt: \DateTimeImmutable}> $rows */
         $rows = $this->buildOwnLabelsQuery($userId, $entryIds)
             ->select('entry.id AS entryId', 'label.name AS name', 'entryLabel.labeledAt AS labeledAt')
-            ->andWhere('entryLabel.rule IS NULL')
+            ->andWhere('entryLabel.byHand = true')
             ->orderBy('label.position')
             ->addOrderBy('label.id')
             ->getQuery()
@@ -220,7 +146,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
                 $byHand[] = $row;
                 continue;
             }
-            $byRule[] = [...$row, $label['coveringRuleId']];
+            $byRule[] = [...$row, $label['coveringRuleId'], (int) (null === $label['coveringRuleId'])];
         }
         $this->storeByHand($byHand);
         $this->storeMissing($byRule);
@@ -261,13 +187,13 @@ final class EntryLabelRepository extends ServiceEntityRepository
         /** @var list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, coveringRuleId: ?int}> $labels */
         $labels = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             'SELECT source.label_id AS labelId, target.id AS targetId, source.labeled_at AS labeledAt,'
-            . ' source.rule_id IS NULL AS isByHand, rule.id AS coveringRuleId'
+            . ' source.by_hand AS isByHand, rule.id AS coveringRuleId'
             . ' FROM entry_label source'
             . ' JOIN label ON label.id = source.label_id AND label.user_id = :user'
             . ' JOIN entry target ON target.id = ' . $target->expression
             . ' LEFT JOIN rule ON rule.id = source.rule_id'
             . ' AND ' . RuleMatchInsert::buildFeedCondition('target.feed_id')
-            . ' WHERE source.entry_id IN (:sources) AND (source.rule_id IS NULL OR NOT EXISTS ('
+            . ' WHERE source.entry_id IN (:sources) AND (source.by_hand = 1 OR NOT EXISTS ('
             . 'SELECT 1 FROM entry_label_removal removal'
             . ' WHERE removal.label_id = source.label_id AND removal.entry_id = target.id))',
             ['user' => $userId, 'sources' => array_keys($targetByEntryId)] + $target->parameters,
@@ -279,7 +205,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
 
     /**
      * A pair already stored by hand keeps its date; a rule's row becomes the reader's own, with the incoming date. The
-     * date comes first in the clause: MySQL would otherwise decide it on the cleared rule.
+     * date comes first in the clause: MySQL would otherwise decide it on the new flag.
      *
      * @param list<array{int, int, string}> $rows label id, entry id, stored date
      */
@@ -287,25 +213,26 @@ final class EntryLabelRepository extends ServiceEntityRepository
     {
         $connection = $this->getEntityManager()->getConnection();
         $takeOver = sprintf(
-            '%s labeled_at = CASE WHEN rule_id IS NULL THEN labeled_at ELSE %s END, rule_id = NULL',
+            '%s labeled_at = CASE WHEN by_hand = 1 THEN labeled_at ELSE %s END, by_hand = 1, rule_id = NULL',
             DatabasePlatform::buildConflictClause($connection, ['label_id', 'entry_id']),
             DatabasePlatform::buildIncomingValue($connection, 'labeled_at'),
         );
         $insert = BulkInsert::into(
-            'INSERT INTO entry_label (label_id, entry_id, labeled_at)',
+            'INSERT INTO entry_label (label_id, entry_id, labeled_at, by_hand)',
             self::INSERT_CHUNK_SIZE,
             $takeOver,
         );
-        $connection->transactional(static fn (): int => $insert->rows($connection, $rows));
+        $handRows = array_map(static fn (array $row): array => [...$row, 1], $rows);
+        $connection->transactional(static fn (): int => $insert->rows($connection, $handRows));
     }
 
-    /** @param list<array{int, int, string, ?int}> $rows label id, entry id, stored date, rule id */
+    /** @param list<array{int, int, string, ?int, int}> $rows label id, entry id, stored date, rule id, by hand */
     private function storeMissing(array $rows): void
     {
         $connection = $this->getEntityManager()->getConnection();
         BulkInsert::into(
             sprintf(
-                'INSERT %s INTO entry_label (label_id, entry_id, labeled_at, rule_id)',
+                'INSERT %s INTO entry_label (label_id, entry_id, labeled_at, rule_id, by_hand)',
                 DatabasePlatform::insertIgnoreClause($connection),
             ),
             self::INSERT_CHUNK_SIZE,
@@ -321,7 +248,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
     {
         foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
             $this->getEntityManager()->getConnection()->executeStatement(
-                'DELETE FROM entry_label WHERE entry_id IN (:entryIds) AND rule_id IS NOT NULL'
+                'DELETE FROM entry_label WHERE entry_id IN (:entryIds) AND by_hand = 0'
                 . ' AND label_id IN (SELECT id FROM label WHERE user_id = :user)'
                 . ' AND EXISTS (SELECT 1 FROM entry_label_removal removal'
                 . ' WHERE removal.label_id = entry_label.label_id AND removal.entry_id = entry_label.entry_id)',
@@ -343,29 +270,6 @@ final class EntryLabelRepository extends ServiceEntityRepository
         foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
             $delete->setParameter('entryIds', $chunk)->execute();
         }
-    }
-
-    /**
-     * @param list<int> $exceptFeedIds
-     *
-     * @return list<int> lowest first
-     */
-    private function findRuleEntryIds(int $ruleId, array $exceptFeedIds): array
-    {
-        $query = $this->createQueryBuilder('entryLabel')
-            ->select('IDENTITY(entryLabel.entry) AS entryId')
-            ->where('entryLabel.rule = :rule')
-            ->setParameter('rule', $ruleId)
-            ->orderBy('entryId');
-        if ($exceptFeedIds !== []) {
-            $query->join('entryLabel.entry', 'entry')
-                ->andWhere('entry.feed NOT IN (:feedIds)')
-                ->setParameter('feedIds', $exceptFeedIds);
-        }
-        /** @var list<int|string> $entryIds */
-        $entryIds = $query->getQuery()->getSingleColumnResult();
-
-        return array_map(intval(...), $entryIds);
     }
 
     /**

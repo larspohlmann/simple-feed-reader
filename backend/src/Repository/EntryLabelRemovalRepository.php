@@ -78,8 +78,8 @@ final class EntryLabelRemovalRepository extends ServiceEntityRepository
             $this->getEntityManager()->getConnection()->executeStatement(
                 'DELETE FROM entry_label_removal WHERE entry_id IN (:entryIds)'
                 . ' AND label_id IN (SELECT id FROM label WHERE user_id = :user)'
-                . ' AND EXISTS (SELECT 1 FROM entry_label byHand WHERE byHand.label_id = entry_label_removal.label_id'
-                . ' AND byHand.entry_id = entry_label_removal.entry_id AND byHand.rule_id IS NULL)',
+                . ' AND EXISTS (SELECT 1 FROM entry_label own WHERE own.label_id = entry_label_removal.label_id'
+                . ' AND own.entry_id = entry_label_removal.entry_id AND own.by_hand = 1)',
                 ['entryIds' => $chunk, 'user' => $userId],
                 ['entryIds' => ArrayParameterType::INTEGER],
             );

@@ -398,6 +398,7 @@ final class BackupSchemaCoverageTest extends DbTestCase
         ],
         EntryLabel::class => [
             'rule' => 'The rule that set the label; a restored rule is matched again.',
+            'byHand' => 'Always true for a label in the file, which holds only those set by hand.',
         ],
         Rule::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,

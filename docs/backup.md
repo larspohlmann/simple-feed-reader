@@ -329,6 +329,7 @@ article mark, each label, each included social network, each social network kept
 | Field | Why the file leaves it out |
 |---|---|
 | `rule` | The rule that set the label. A restored rule is matched again. |
+| `byHand` | Whether you set the label by hand. The file holds only labels you set by hand, so a restore knows it. |
 
 **On a feed.**
 
