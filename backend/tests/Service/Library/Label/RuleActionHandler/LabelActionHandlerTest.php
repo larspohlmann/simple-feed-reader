@@ -78,22 +78,25 @@ final class LabelActionHandlerTest extends DbTestCase
         $entry = $this->persistEntry($this->feed, 'A tablet');
         $this->attachLabel($this->work, $entry);
 
-        self::assertSame(0, $this->handler->apply([self::match($this->persistLabelingRule($this->work), $entry)]));
+        self::assertSame(1, $this->handler->apply([self::match($this->persistLabelingRule($this->work), $entry)]));
 
         self::assertSame([[$entry->requireId(), null]], $this->findLabelRows($this->work));
         self::assertSame('2026-12-24 10:00:00', $this->readLabeledAt($this->work, $entry));
     }
 
-    public function testTwoRulesWithTheSameLabelKeepTheFirst(): void
+    public function testTwoRulesWithTheSameLabelAreBothStoredOnce(): void
     {
         $first = $this->persistLabelingRule($this->work, 'tablet');
         $second = $this->persistLabelingRule($this->work, '(g+)');
         $entry = $this->persistEntry($this->feed, '(g+) tablet');
 
-        self::assertSame(1, $this->handler->apply([self::match($first, $entry), self::match($second, $entry)]));
+        self::assertSame(2, $this->handler->apply([self::match($first, $entry), self::match($second, $entry)]));
         self::assertSame(0, $this->handler->apply([self::match($second, $entry)]));
 
-        self::assertSame([[$entry->requireId(), $first->requireId()]], $this->findLabelRows($this->work));
+        self::assertSame(
+            [[$entry->requireId(), $first->requireId()], [$entry->requireId(), $second->requireId()]],
+            $this->findLabelRows($this->work),
+        );
     }
 
     public function testTwoRulesWithDifferentLabelsBothCount(): void
@@ -164,6 +167,74 @@ final class LabelActionHandlerTest extends DbTestCase
 
         self::assertEquals(
             [$first->requireId() => 1, $second->requireId() => 1],
+            $this->handler->countByRule($this->alice->requireId()),
+        );
+    }
+
+    public function testCountByRuleCountsAPostForEachRuleThatMatchedIt(): void
+    {
+        $this->subscribe($this->alice, $this->feed);
+        $first = $this->persistLabelingRule($this->work, 'tablet');
+        $second = $this->persistLabelingRule($this->work, 'phone');
+        $entry = $this->persistEntry($this->feed, 'A tablet and a phone');
+        $this->handler->apply([self::match($first, $entry), self::match($second, $entry)]);
+
+        self::assertEquals(
+            [$first->requireId() => 1, $second->requireId() => 1],
+            $this->handler->countByRule($this->alice->requireId()),
+        );
+    }
+
+    public function testCountByRuleCountsAMatchedPostLabelledByHand(): void
+    {
+        $this->subscribe($this->alice, $this->feed);
+        $rule = $this->persistLabelingRule($this->work);
+        $entry = $this->persistEntry($this->feed, 'A tablet');
+        $this->attachLabel($this->work, $entry);
+        $this->handler->apply([self::match($rule, $entry)]);
+
+        self::assertSame([$rule->requireId() => 1], $this->handler->countByRule($this->alice->requireId()));
+    }
+
+    /** Two of its three posts carry a second rule: they must not count twice towards the folder that caps the first. */
+    public function testCountByRuleCapsByTheFolderWhateverOtherRulesMatched(): void
+    {
+        $url = 'https://article.example/chain';
+        $first = $this->persistInNewFeed($this->alice, 'https://copies.example/chain-a.xml', $url);
+        $middle = $this->persistInNewFeed($this->alice, 'https://copies.example/chain-b.xml', $url);
+        $last = $this->persistInNewFeed($this->alice, 'https://copies.example/chain-c.xml', null);
+        $last->linkTo(LikedPostFixtures::linkNewItem(
+            $this->entityManager,
+            $middle,
+            CanonicalItemKind::Mastodon,
+            'mastodon:labelled-chain',
+        ));
+        $rule = $this->persistLabelingRule($this->work, 'both ends');
+        $other = $this->persistLabelingRule($this->work, 'both ends too');
+        $this->attachLabel($this->work, $middle);
+        $this->attachLabelByRule($this->work, $first, $rule);
+        $this->attachLabelByRule($this->work, $last, $rule);
+        $this->storeMatchRow($other, $first);
+        $this->storeMatchRow($other, $last);
+
+        self::assertEquals(
+            [$rule->requireId() => 1, $other->requireId() => 1],
+            $this->handler->countByRule($this->alice->requireId()),
+        );
+    }
+
+    public function testCountByRuleIgnoresTheRulesOfOtherLabelsAndReaders(): void
+    {
+        $this->subscribe($this->alice, $this->feed);
+        $bob = $this->user('bob@example.com');
+        $entry = $this->persistEntry($this->feed, 'A tablet');
+        $work = $this->persistLabelingRule($this->work);
+        $later = $this->persistLabelingRule($this->labelNamed($this->alice, 'Later'));
+        $bobs = $this->persistLabelingRule($this->labelNamed($bob, 'Work'));
+        $this->handler->apply([self::match($work, $entry), self::match($later, $entry), self::match($bobs, $entry)]);
+
+        self::assertEquals(
+            [$work->requireId() => 1, $later->requireId() => 1],
             $this->handler->countByRule($this->alice->requireId()),
         );
     }
@@ -257,7 +328,7 @@ final class LabelActionHandlerTest extends DbTestCase
         [$entry] = $this->persistItemCopies($this->alice);
         $match = self::match($this->persistLabelingRule($this->work), $entry);
         $this->recorder()->interruptBefore(
-            'INTO entry_label (',
+            'INTO entry_label_rule (',
             function () use ($entry): void {
                 $this->labeling()->detach($this->work, $entry);
             },
@@ -302,7 +373,7 @@ final class LabelActionHandlerTest extends DbTestCase
             $entry,
             $rule,
             new RuleDefinitionModel($condition, $action, $labelId),
-            'INTO entry_label (',
+            'INTO entry_label_rule (',
         );
         self::assertSame([], $this->findLabelRows($this->work));
 
@@ -334,7 +405,7 @@ final class LabelActionHandlerTest extends DbTestCase
             $this->persistEntry($this->feed, 'A tablet'),
             $rule,
             $kept,
-            'INTO entry_label (',
+            'INTO entry_label_rule (',
         );
 
         self::assertSame([], $this->findLabelRows($this->work));
@@ -357,7 +428,7 @@ final class LabelActionHandlerTest extends DbTestCase
         self::assertSame([[$chosen->requireId(), $rule->requireId()]], $this->findLabelRows($this->work));
     }
 
-    public function testAPostWhoseMatchesFallIntoTwoStatementsKeepsTheFirstRule(): void
+    public function testAPostWhoseMatchesFallIntoTwoStatementsKeepsBothRules(): void
     {
         $first = $this->persistLabelingRule($this->work, 'tablet');
         $second = $this->persistLabelingRule($this->work, '(g+)');
@@ -367,15 +438,15 @@ final class LabelActionHandlerTest extends DbTestCase
             array_push($matches, self::match($first, $entry), self::match($second, $entry));
         }
 
-        self::assertSame(251, $this->handler->apply($matches));
+        self::assertSame(501, $this->handler->apply($matches));
 
-        self::assertSame(
-            [$first->requireId()],
-            array_values(array_unique(array_column($this->findLabelRows($this->work), 1))),
+        self::assertEquals(
+            [$first->requireId() => 251, $second->requireId() => 250],
+            array_count_values(array_column($this->findMatchRows($this->work), 1)),
         );
     }
 
-    public function testFiveHundredMatchesTakeFourStatements(): void
+    public function testFiveHundredMatchesTakeFiveStatements(): void
     {
         $rule = $this->persistLabelingRule($this->work);
         $matches = self::matchAll($rule, $this->persistMany(500));
@@ -383,7 +454,7 @@ final class LabelActionHandlerTest extends DbTestCase
 
         self::assertSame(500, $this->handler->apply($matches));
 
-        self::assertCount(4, $recorder->queries());
+        self::assertCount(5, $recorder->queries());
     }
 
     /** Read by another index, the rule would be locked in the other order than RuleEditor locks it: a deadlock. */
@@ -396,7 +467,35 @@ final class LabelActionHandlerTest extends DbTestCase
 
         $this->handler->apply([$match]);
 
-        self::assertCount(1, $recorder->queriesMatching('FROM rule FORCE INDEX (PRIMARY)'));
+        foreach (
+            [
+                'INTO entry_label_rule (rule_id, entry_id) SELECT rule.id, entry.id',
+                'INTO entry_label (label_id, entry_id, labeled_at, by_hand)'
+                    . ' SELECT rule.label_id, entry.id, entry.effective_date, 0',
+            ] as $insert
+        ) {
+            self::assertCount(1, $recorder->queriesMatching($insert . ' FROM rule FORCE INDEX (PRIMARY)'));
+        }
+    }
+
+    /** Two rules of one label removed at once would each delete its own matches first and then wait for the other's. */
+    public function testMySqlLocksTheMatchesOfAllRulesBeforeOneTakesItsOwnBack(): void
+    {
+        $this->skipUnlessMySql();
+        $rule = $this->persistLabelingRule($this->work);
+        $this->handler->apply([self::match($rule, $this->persistEntry($this->feed, 'A tablet'))]);
+        $recorder = $this->recorder();
+
+        $this->handler->withdraw($rule->requireId(), []);
+
+        $isLock = static fn (string $sql): bool => str_ends_with($sql, ' FOR UPDATE');
+        self::assertSame(
+            [true, false, false],
+            array_map($isLock, array_values(array_filter(
+                $recorder->queries(),
+                static fn (string $sql): bool => $isLock($sql) || str_starts_with($sql, 'DELETE FROM entry_label'),
+            ))),
+        );
     }
 
     public function testWithdrawTakesOnlyTheRulesOwnLabels(): void

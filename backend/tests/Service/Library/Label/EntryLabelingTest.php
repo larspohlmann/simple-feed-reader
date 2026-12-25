@@ -236,7 +236,8 @@ final class EntryLabelingTest extends DbTestCase
         $this->attachLabelByRule($label, $entry, $rule);
         $this->attachLabelByRule($label, $copy, $rule);
         $this->attachLabelByRule($label, $unrelated, $rule);
-        $this->attachLabelByRule($other, $entry, $rule);
+        $otherRule = $this->persistLabelingRule($other);
+        $this->attachLabelByRule($other, $entry, $otherRule);
 
         self::assertSame(
             [$entry->requireId(), $copy->requireId()],
@@ -244,7 +245,7 @@ final class EntryLabelingTest extends DbTestCase
         );
 
         self::assertSame([[$unrelated->requireId(), $rule->requireId()]], $this->findLabelRows($label));
-        self::assertSame([[$entry->requireId(), $rule->requireId()]], $this->findLabelRows($other));
+        self::assertSame([[$entry->requireId(), $otherRule->requireId()]], $this->findLabelRows($other));
     }
 
     public function testDetachLeavesAHandLabelOnAnotherCopy(): void

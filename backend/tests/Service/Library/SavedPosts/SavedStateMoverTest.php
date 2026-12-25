@@ -8,6 +8,7 @@ use App\Entity\BackedUpReadMark;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryLabelRemoval;
+use App\Entity\EntryLabelRule;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -563,17 +564,118 @@ final class SavedStateMoverTest extends DbTestCase
         self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
-    public function testOfTwoSourcesWithOneDateTheLowestRuleKeepsTheLabel(): void
+    public function testOfTwoSourcesTheRulesOfBothSetTheLabel(): void
     {
         $work = $this->labelNamed($this->user, 'Work');
         $other = $this->persistOtherSource();
         $lowest = $this->persistLabelingRule($work, 'lowest');
-        $this->attachLabelByRule($work, $this->source, $this->persistLabelingRule($work, 'second'));
+        $second = $this->persistLabelingRule($work, 'second');
+        $this->attachLabelByRule($work, $this->source, $second);
         $this->attachLabelByRule($work, $other, $lowest);
 
         $this->moveBothSourcesToTarget($other);
 
-        self::assertSame([[$this->target->requireId(), $lowest->requireId()]], $this->findLabelRows($work));
+        $targetId = $this->target->requireId();
+        self::assertSame(
+            [[$targetId, $lowest->requireId()], [$targetId, $second->requireId()]],
+            $this->findLabelRows($work),
+        );
+    }
+
+    public function testBothRulesOfALabelMoveAlong(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        [$first, $second] = [$this->persistLabelingRule($work, 'first'), $this->persistLabelingRule($work, 'second')];
+        $this->attachLabelByRule($work, $this->source, $first, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->storeMatchRow($second, $this->source);
+
+        $this->moveSourceToTarget();
+
+        $targetId = $this->target->requireId();
+        self::assertSame(
+            [[$targetId, $first->requireId()], [$targetId, $second->requireId()]],
+            $this->findLabelRows($work),
+        );
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    #[TestWith([true], 'the covering rule was stored first')]
+    #[TestWith([false], 'the covering rule was stored last')]
+    public function testOnlyTheRulesThatCoverTheTargetMove(bool $isCoveringFirst): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $covering = $isCoveringFirst ? $this->persistLabelingRule($work, 'covering') : null;
+        $elsewhere = $this->persistRuleOnFeed($work, $this->persistFeed('https://chosen.example/feed.xml'));
+        $covering ??= $this->persistLabelingRule($work, 'covering');
+        $this->attachLabelByRule($work, $this->source, $elsewhere);
+        $this->storeMatchRow($covering, $this->source);
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), $covering->requireId()]], $this->findLabelRows($work));
+    }
+
+    public function testTheRulesOfAHandLabelMoveAlong(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $covering = $this->persistLabelingRule($work, 'covering');
+        $elsewhere = $this->persistRuleOnFeed($work, $this->persistFeed('https://chosen.example/feed.xml'));
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->storeMatchRow($covering, $this->source);
+        $this->storeMatchRow($elsewhere, $this->source);
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame([[$this->target->requireId(), $covering->requireId()]], $this->findMatchRows($work));
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
+    }
+
+    #[TestWith([true], 'taken off the target')]
+    #[TestWith([false], 'taken off another source')]
+    public function testNoRuleMovesWhereTheLabelWasTakenOff(bool $isTakenOffTarget): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $this->attachLabelByRule($work, $this->source, $this->persistLabelingRule($work));
+        $this->attachLabelByRule($work, $this->target, $this->persistLabelingRule($work, 'on the target'));
+        $this->markTakenOff($work, $isTakenOffTarget ? $this->target : $other);
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([], $this->findLabelRows($work));
+        self::assertSame([], $this->findMatchRows($work));
+        self::assertSame([$this->target->requireId()], $this->findTakenOffEntryIds($work));
+    }
+
+    public function testAHandLabelLiftsTheRemovalForTheRulesThatMoveWithIt(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $rule = $this->persistLabelingRule($work);
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::LATER_LABELING));
+        $this->attachLabelByRule($work, $other, $rule, new \DateTimeImmutable(self::EARLIER_LABELING));
+        $this->markTakenOff($work, $this->target);
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame([[$this->target->requireId(), null]], $this->findLabelRows($work));
+        self::assertSame(self::LATER_LABELING, $this->readLabeledAt($work, $this->target));
+        self::assertSame([[$this->target->requireId(), $rule->requireId()]], $this->findMatchRows($work));
+        self::assertSame([], $this->findTakenOffEntryIds($work));
+    }
+
+    public function testOfTwoHandLabelsTheEarlierDateCountsThoughARuleSetsTheLater(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $other = $this->persistOtherSource();
+        $this->attachLabel($work, $this->source, new \DateTimeImmutable(self::LATER_LABELING));
+        $this->storeMatchRow($this->persistLabelingRule($work), $this->source);
+        $this->attachLabel($work, $other, new \DateTimeImmutable(self::EARLIER_LABELING));
+
+        $this->moveBothSourcesToTarget($other);
+
+        self::assertSame(self::EARLIER_LABELING, $this->readLabeledAt($work, $this->target));
     }
 
     public function testAnotherUsersRuleLabelsAndMarksStayWhereTheyAre(): void
@@ -615,7 +717,8 @@ final class SavedStateMoverTest extends DbTestCase
         $sources = $this->persistManySources(501);
         foreach ($sources as $index => $source) {
             $labeledAt = new \DateTimeImmutable(500 === $index ? self::EARLIER_LABELING : self::LATER_LABELING);
-            $this->entityManager->persist(new EntryLabel($work, $source, $labeledAt, $rule));
+            $this->entityManager->persist(new EntryLabel($work, $source, $labeledAt, false));
+            $this->entityManager->persist(new EntryLabelRule($rule, $source));
             $this->entityManager->persist(new EntryLabelRemoval($unwanted, $source));
         }
         $this->entityManager->flush();

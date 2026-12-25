@@ -334,7 +334,6 @@ Enforced mechanically by `composer check` and `composer md`:
   `entry` also recreates `idx_entry_parent` without its `WHERE`: run `EntryParentIndex::installPartial()` too.
   A rebuild of `entry_state` does the same to its favourited and kept indexes: run
   `EntryStateMarkIndexes::installPartial()`.
-  A rebuild of `entry_label` does the same to its rule index: run `EntryLabelRuleIndex::installPartial()`.
 - **Never nest `cdkDropList`s.** Nesting silently breaks cross-list drag; use
   sibling lists.
 - **Migrations need their own verification.** `tests/bootstrap.php` builds the

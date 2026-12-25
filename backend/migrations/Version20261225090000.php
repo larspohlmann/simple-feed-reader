@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace DoctrineMigrations;
 
-use App\Doctrine\EntryLabelRuleIndex;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
@@ -18,6 +17,8 @@ final class Version20261225090000 extends AbstractMigration
 
     private const string NEW_UNIQUE_INDEX = 'uniq_rule_user_action_target_kind_term';
 
+    private const string ENTRY_LABEL_RULE_INDEX = 'idx_entry_label_rule';
+
     /** The nullable column each table gains, and what it refers to. */
     private const array REFERENCES = [
         'rule' => [
@@ -30,7 +31,7 @@ final class Version20261225090000 extends AbstractMigration
             'column' => 'rule_id',
             'target' => 'rule',
             'foreignKey' => 'FK_8ABD334E744E0351',
-            'index' => EntryLabelRuleIndex::NAME,
+            'index' => self::ENTRY_LABEL_RULE_INDEX,
         ],
     ];
 
@@ -154,12 +155,9 @@ final class Version20261225090000 extends AbstractMigration
         if ($table->hasIndex($index)) {
             return;
         }
-        $statements = EntryLabelRuleIndex::NAME === $index
-            ? EntryLabelRuleIndex::installPartial()
-            : [\sprintf('CREATE INDEX %s ON %s (%s)', $index, $name, $column)];
-        foreach ($statements as $statement) {
-            $this->addSql($statement);
-        }
+        // Partial: with NULLs in the index, ANALYZE can rate it selective for hand labels.
+        $condition = self::ENTRY_LABEL_RULE_INDEX === $index ? ' WHERE rule_id IS NOT NULL' : '';
+        $this->addSql(\sprintf('CREATE INDEX %s ON %s (%s)%s', $index, $name, $column, $condition));
     }
 
     /** @param key-of<self::REFERENCES> $name */

@@ -11,6 +11,7 @@ use App\Repository\EntryCopyRepository;
 use App\Repository\EntryLabelRemovalRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryListRow;
+use App\Repository\RuleLabelRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Library\ListCache\MuteExemptionWrites;
@@ -21,6 +22,7 @@ final readonly class EntryLabeling
     public function __construct(
         private EntryLabelRepository $entryLabels,
         private EntryLabelRemovalRepository $entryLabelRemovals,
+        private RuleLabelRepository $ruleLabels,
         private EntryCopyRepository $entryCopies,
         private LabelEditor $labelEditor,
         private EntryStateResolver $stateResolver,
@@ -72,6 +74,7 @@ final readonly class EntryLabeling
         $this->entryLabelRemovals->addMissing($labelId, [$entryId]);
         $copyIds = $this->entryCopies->findCopyIds($user->requireId(), $entryId);
         $this->entryLabelRemovals->addMissing($labelId, $copyIds);
+        $this->ruleLabels->deleteForLabel($labelId, $copyIds);
         $takenOffIds = $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
 

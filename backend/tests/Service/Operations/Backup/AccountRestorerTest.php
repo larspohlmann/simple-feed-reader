@@ -1172,8 +1172,10 @@ final class AccountRestorerTest extends DbTestCase
         return $this->entityManager->getConnection()->fetchAllNumeric(
             'SELECT entry.title, label.name, link.labeled_at, rule.term FROM entry_label link'
             . ' JOIN label ON label.id = link.label_id JOIN entry ON entry.id = link.entry_id'
-            . ' LEFT JOIN rule ON rule.id = link.rule_id'
-            . ' WHERE label.user_id = ? ORDER BY entry.title, label.name',
+            . ' LEFT JOIN entry_label_rule matched ON matched.entry_id = link.entry_id AND matched.rule_id IN'
+            . ' (SELECT id FROM rule WHERE label_id = link.label_id)'
+            . ' LEFT JOIN rule ON rule.id = matched.rule_id AND link.by_hand = 0'
+            . ' WHERE label.user_id = ? ORDER BY entry.title, label.name, rule.term',
             [$user->requireId()],
         );
     }

@@ -968,7 +968,7 @@ final class RuleBackfillTest extends DbTestCase
         $rule->fixBackfillCeiling($newest->requireId());
         $this->entityManager->flush();
         $this->queryRecorder()->interruptBefore(
-            'INTO entry_label (',
+            'INTO entry_label_rule (',
             function () use ($label): void {
                 $this->entityManager->getConnection()->delete('label', ['id' => $label->requireId()]);
             },

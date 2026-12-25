@@ -7,6 +7,7 @@ namespace App\Tests\Support;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryLabelRemoval;
+use App\Entity\EntryLabelRule;
 use App\Entity\Label;
 use App\Entity\Rule;
 use App\Entity\User;
@@ -50,7 +51,18 @@ trait NamesLabels
         Rule $rule,
         \DateTimeImmutable $labeledAt = new \DateTimeImmutable('2026-12-24T10:00:00Z'),
     ): EntryLabel {
-        return $this->storeEntryLabel(new EntryLabel($label, $entry, $labeledAt, $rule));
+        $entryLabel = $this->storeEntryLabel(new EntryLabel($label, $entry, $labeledAt, false));
+        $this->storeMatchRow($rule, $entry);
+
+        return $entryLabel;
+    }
+
+    /** For a post that carries the rule's label already. */
+    private function storeMatchRow(Rule $rule, Entry $entry): void
+    {
+        $entityManager = $this->labelEntityManager();
+        $entityManager->persist(new EntryLabelRule($rule, $entry));
+        $entityManager->flush();
     }
 
     private function storeEntryLabel(EntryLabel $entryLabel): EntryLabel
@@ -90,21 +102,56 @@ trait NamesLabels
         $entityManager->flush();
     }
 
-    /** @return list<array{int, ?int}> entry id and rule id of each row that carries the label */
+    /**
+     * Fails for a rule's label without a rule, and for a match without its label.
+     *
+     * @return list<array{int, ?int}> each entry that carries the label with null for one set by hand, else once with
+     *     each rule that sets it
+     */
     private function findLabelRows(Label $label): array
+    {
+        $matchRows = $this->findMatchRows($label);
+        $rows = [];
+        $labelledIds = [];
+        foreach (
+            $this->labelEntityManager()->getRepository(EntryLabel::class)
+                ->findBy(['label' => $label->requireId()], ['entry' => 'ASC']) as $entryLabel
+        ) {
+            $entryId = $entryLabel->getEntry()->requireId();
+            $labelledIds[] = $entryId;
+            $rowsOfEntry = array_values(array_filter(
+                $matchRows,
+                static fn (array $matchRow): bool => $matchRow[0] === $entryId,
+            ));
+            self::assertTrue($entryLabel->isByHand() || [] !== $rowsOfEntry, 'No rule sets this label.');
+            array_push($rows, ...($entryLabel->isByHand() ? [[$entryId, null]] : $rowsOfEntry));
+        }
+        self::assertSame([], array_diff(array_column($matchRows, 0), $labelledIds), 'A match lacks its label.');
+
+        return $rows;
+    }
+
+    /** @return list<array{int, int}> entry id and rule id of each match stored for a rule with the label */
+    private function findMatchRows(Label $label): array
     {
         $entityManager = $this->labelEntityManager();
         $entityManager->clear();
-
-        $rows = $entityManager->getRepository(EntryLabel::class)
-            ->findBy(['label' => $label->requireId()], ['entry' => 'ASC']);
-        foreach ($rows as $row) {
-            self::assertSame(null === $row->getRule(), $row->isByHand());
-        }
+        /** @var list<EntryLabelRule> $matchRows */
+        $matchRows = $entityManager->createQueryBuilder()
+            ->select('matchRow')
+            ->from(EntryLabelRule::class, 'matchRow')
+            ->join('matchRow.rule', 'rule')
+            ->where('rule.label = :label')
+            ->setParameter('label', $label->requireId())
+            ->orderBy('matchRow.entry')
+            ->addOrderBy('matchRow.rule')
+            ->getQuery()
+            ->getResult();
 
         return array_map(
-            static fn (EntryLabel $row): array => [$row->getEntry()->requireId(), $row->getRule()?->requireId()],
-            $rows,
+            static fn (EntryLabelRule $matchRow): array
+                => [$matchRow->getEntry()->requireId(), $matchRow->getRule()->requireId()],
+            $matchRows,
         );
     }
 

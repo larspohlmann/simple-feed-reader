@@ -132,8 +132,9 @@ final class EntryLabelRepository extends ServiceEntityRepository
 
     /**
      * Moves this user's labels, each with its date, from each source entry onto its target. One set by hand wins over
-     * the target's row; one a rule set goes only where the target has no row and the reader did not take it off.
-     * Expects the removal marks to be on the targets already.
+     * the target's row; one a rule set goes only where the target has no row and the reader did not take it off, as the
+     * reader's own where none of its rules covers the target's feed. Expects the removal marks to be on the targets
+     * already, and the rule rows still on the sources.
      *
      * @param array<int, int> $targetByEntryId
      */
@@ -146,7 +147,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
                 $byHand[] = $row;
                 continue;
             }
-            $byRule[] = [...$row, $label['coveringRuleId'], (int) (null === $label['coveringRuleId'])];
+            $byRule[] = [...$row, $label['losesItsRules']];
         }
         $this->storeByHand($byHand);
         $this->storeMissing($byRule);
@@ -155,11 +156,12 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Of labels that meet on one target the first is kept: one whose rule covers the target's feed, then the oldest.
+     * Of labels that meet on one target the first is kept: one with a rule that covers the target's feed, then the
+     * oldest.
      *
      * @param array<int, int> $targetByEntryId
      *
-     * @return list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, coveringRuleId: ?int}>
+     * @return list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, losesItsRules: int}>
      */
     private function findMovingLabels(int $userId, array $targetByEntryId): array
     {
@@ -167,11 +169,8 @@ final class EntryLabelRepository extends ServiceEntityRepository
         foreach (array_chunk($targetByEntryId, self::ID_CHUNK_SIZE, true) as $chunk) {
             array_push($labels, ...$this->findMovingLabelsOfChunk($userId, $chunk));
         }
-        usort($labels, static fn (array $left, array $right): int => [
-            null === $left['coveringRuleId'], $left['labeledAt'], $left['coveringRuleId'],
-        ] <=> [
-            null === $right['coveringRuleId'], $right['labeledAt'], $right['coveringRuleId'],
-        ]);
+        usort($labels, static fn (array $left, array $right): int
+            => [$left['losesItsRules'], $left['labeledAt']] <=> [$right['losesItsRules'], $right['labeledAt']]);
 
         return $labels;
     }
@@ -179,20 +178,22 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * @param non-empty-array<int, int> $targetByEntryId
      *
-     * @return list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, coveringRuleId: ?int}>
+     * @return list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, losesItsRules: int}>
      */
     private function findMovingLabelsOfChunk(int $userId, array $targetByEntryId): array
     {
         $target = IdMappingSql::build('source.entry_id', $targetByEntryId);
-        /** @var list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, coveringRuleId: ?int}> $labels */
+        /** @var list<array{labelId: int, targetId: int, labeledAt: string, isByHand: int, losesItsRules: int}> $labels */
         $labels = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             'SELECT source.label_id AS labelId, target.id AS targetId, source.labeled_at AS labeledAt,'
-            . ' source.by_hand AS isByHand, rule.id AS coveringRuleId'
+            . ' source.by_hand AS isByHand,'
+            . ' CASE WHEN source.by_hand = 1 OR EXISTS (SELECT 1 FROM entry_label_rule held'
+            . ' JOIN rule ON rule.id = held.rule_id AND rule.label_id = source.label_id'
+            . ' WHERE held.entry_id = source.entry_id'
+            . ' AND ' . RuleMatchInsert::buildFeedCondition('target.feed_id') . ') THEN 0 ELSE 1 END AS losesItsRules'
             . ' FROM entry_label source'
             . ' JOIN label ON label.id = source.label_id AND label.user_id = :user'
             . ' JOIN entry target ON target.id = ' . $target->expression
-            . ' LEFT JOIN rule ON rule.id = source.rule_id'
-            . ' AND ' . RuleMatchInsert::buildFeedCondition('target.feed_id')
             . ' WHERE source.entry_id IN (:sources) AND (source.by_hand = 1 OR NOT EXISTS ('
             . 'SELECT 1 FROM entry_label_removal removal'
             . ' WHERE removal.label_id = source.label_id AND removal.entry_id = target.id))',
@@ -213,7 +214,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
     {
         $connection = $this->getEntityManager()->getConnection();
         $takeOver = sprintf(
-            '%s labeled_at = CASE WHEN by_hand = 1 THEN labeled_at ELSE %s END, by_hand = 1, rule_id = NULL',
+            '%s labeled_at = CASE WHEN by_hand = 1 THEN labeled_at ELSE %s END, by_hand = 1',
             DatabasePlatform::buildConflictClause($connection, ['label_id', 'entry_id']),
             DatabasePlatform::buildIncomingValue($connection, 'labeled_at'),
         );
@@ -226,13 +227,13 @@ final class EntryLabelRepository extends ServiceEntityRepository
         $connection->transactional(static fn (): int => $insert->rows($connection, $handRows));
     }
 
-    /** @param list<array{int, int, string, ?int, int}> $rows label id, entry id, stored date, rule id, by hand */
+    /** @param list<array{int, int, string, int}> $rows label id, entry id, stored date, by hand */
     private function storeMissing(array $rows): void
     {
         $connection = $this->getEntityManager()->getConnection();
         BulkInsert::into(
             sprintf(
-                'INSERT %s INTO entry_label (label_id, entry_id, labeled_at, rule_id, by_hand)',
+                'INSERT %s INTO entry_label (label_id, entry_id, labeled_at, by_hand)',
                 DatabasePlatform::insertIgnoreClause($connection),
             ),
             self::INSERT_CHUNK_SIZE,

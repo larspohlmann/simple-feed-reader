@@ -843,14 +843,17 @@ final class RuleEditorTest extends DbTestCase
         self::assertSame($new->requireId(), $this->reload($rule)->getLabel()?->requireId());
     }
 
-    public function testALabelAnotherRuleAlsoSetsStaysAndBelongsToThatRule(): void
+    public function testALabelAnotherRuleAlsoSetsStays(): void
     {
         $label = $this->labelNamed($this->user, 'Work');
         $first = $this->persistLabelingRule($label, 'tablet');
         $second = $this->persistLabelingRule($label, '(g+)');
         $entry = $this->persistEntry($this->feed, '(g+) tablet');
         $this->matcher->matchArrived([$entry]);
-        self::assertSame([[$entry->requireId(), $first->requireId()]], $this->findLabelRows($label));
+        self::assertSame(
+            [[$entry->requireId(), $first->requireId()], [$entry->requireId(), $second->requireId()]],
+            $this->findLabelRows($label),
+        );
 
         $this->editor->change(
             $this->reload($first),

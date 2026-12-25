@@ -12,7 +12,7 @@ use App\Service\Library\Rule\Model\RuleMatchModel;
 use App\Service\Library\Rule\RuleActionHandler\RuleActionHandlerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
-/** Adds the rule's label to a matched post, unless the reader set it by hand or took it off the post or a copy. */
+/** Adds the rule's label to a matched post, unless the reader took it off the post or a copy. */
 #[AsTaggedItem(index: RuleAction::Label->value)]
 final readonly class LabelActionHandler implements RuleActionHandlerInterface
 {

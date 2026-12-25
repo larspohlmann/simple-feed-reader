@@ -24,7 +24,7 @@ interface RuleActionHandlerInterface
     /**
      * @param list<int> $keptFeedIds with none, everything the rule did goes
      *
-     * @return list<int> the entries it took its result from
+     * @return list<int> the entries the rule gave up, whether or not the result stays for another reason
      */
     public function withdraw(int $ruleId, array $keptFeedIds): array;
 

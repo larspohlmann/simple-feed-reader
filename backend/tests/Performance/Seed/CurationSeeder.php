@@ -261,18 +261,17 @@ final readonly class CurationSeeder implements AreaSeederInterface
 
         $ruleLabelId = \count(self::LABELS);
         $this->seedLabelRule($context, $ruleLabelId);
-        $entryRows = [];
+        [$entryRows, $ruleRows] = [[], []];
         foreach ($this->pickLabelledEntryIds($context) as $index => $entryId) {
             $labelId = $index % \count(self::LABELS) + 1;
-            $ruleId = $labelId === $ruleLabelId ? self::LABEL_RULE_ID : null;
-            $labeledAt = $context->formatSecondsAgo($index * self::HOUR);
-            $entryRows[] = [$labelId, $entryId, $labeledAt, $ruleId, (int) (null === $ruleId)];
+            $isByRule = $labelId === $ruleLabelId;
+            $entryRows[] = [$labelId, $entryId, $context->formatSecondsAgo($index * self::HOUR), (int) !$isByRule];
+            if ($isByRule) {
+                $ruleRows[] = [self::LABEL_RULE_ID, $entryId];
+            }
         }
-        $context->inserter->insertRows(
-            'entry_label',
-            ['label_id', 'entry_id', 'labeled_at', 'rule_id', 'by_hand'],
-            $entryRows,
-        );
+        $context->inserter->insertRows('entry_label', ['label_id', 'entry_id', 'labeled_at', 'by_hand'], $entryRows);
+        $context->inserter->insertRows('entry_label_rule', ['rule_id', 'entry_id'], $ruleRows);
     }
 
     private function seedLabelRule(SeedContext $context, int $labelId): void
