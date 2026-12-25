@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\Entry;
 use App\Entity\Subscription;
 use App\Entity\TrendingStoryEntry;
+use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryLifespanModel;
@@ -90,6 +91,37 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         $rows = $qb->getQuery()->getResult();
 
         return array_map(fn (array $row): EntryListRow => $this->rowHydrator->hydrate($row), $rows);
+    }
+
+    /**
+     * @param list<int> $storyIds
+     *
+     * @return array<int, list<int>> entry ids by story id; a story without such a post has no key
+     */
+    public function findPostIdsWithoutArticleByStory(TrendingWindow $window, array $storyIds): array
+    {
+        if ($storyIds === []) {
+            return [];
+        }
+
+        /** @var list<array{story_id: int|string, entry_id: int|string}> $rows */
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT shown.story_id, shown.entry_id FROM trending_story_entry shown'
+            . ' JOIN feed shown_feed ON shown_feed.id = shown.feed_id'
+            . ' JOIN entry shown_entry ON shown_entry.id = shown.entry_id'
+            . ' WHERE shown.story_id IN (:storyIds) AND ' . TrendingPlacementSql::buildPlacedCondition($window, 'shown')
+            . ' AND shown_feed.network IS NOT NULL AND shown.article_site IS NULL'
+            . ' AND ' . ThreadRootSql::buildRootOnly('shown_entry'),
+            ['storyIds' => $storyIds],
+            ['storyIds' => ArrayParameterType::INTEGER],
+        );
+
+        $postIds = [];
+        foreach ($rows as $row) {
+            $postIds[(int) $row['story_id']][] = (int) $row['entry_id'];
+        }
+
+        return $postIds;
     }
 
     /**

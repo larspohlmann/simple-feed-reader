@@ -89,6 +89,25 @@ final class TrendingJsonTest extends TestCase
         self::assertNull($story['synopsis']);
     }
 
+    public function testAStoryListsItsPostsWithoutAnArticle(): void
+    {
+        $ranked = new RankedStoryModel(12, 2, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan());
+        $card = new TrendingStoryCardModel(
+            new StoryArticlesModel(new StoryArticleModel($this->row(501), []), []),
+            $ranked,
+            false,
+            false,
+        );
+
+        $page = (new TrendingJson(JsonMappers::entryJson(), new StoryCardJson()))
+            ->page(new TrendingPageModel(TrendingWindow::Day, null, [$card->withPosts([$this->row(701)])]));
+
+        $posts = $page['stories'][0]['posts'];
+        self::assertIsList($posts);
+        self::assertSame([701], array_column($posts, 'id'));
+        self::assertSame([], $this->storyOf($ranked)['posts']);
+    }
+
     public function testEveryArticleAndShareKeepsTheEntryRowShape(): void
     {
         $card = new TrendingStoryCardModel(

@@ -30,10 +30,12 @@ use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Tests\DbTestCase;
+use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
 
 final class TrendingStoriesTest extends DbTestCase
@@ -822,6 +824,159 @@ final class TrendingStoriesTest extends DbTestCase
 
         self::assertSame(2, $this->minimumOutletsOf(TrendingWindow::Day));
         self::assertSame([$three->requireId()], $this->storyIdsFor(TrendingWindow::Day));
+    }
+
+    public function testACardListsThePostsThatLinkNoArticleNewestFirst(): void
+    {
+        $social = $this->fixtures->feed('social', SocialNetwork::Bluesky);
+        $older = $this->fixtures->entry($social, 'Older post', '2031-05-14 07:00:00');
+        $newer = $this->fixtures->entry($social, 'Newer post', '2031-05-14 09:00:00');
+        $this->storyWithTwoArticlesAnd($older, $newer);
+
+        $stories = $this->storiesFor(TrendingWindow::Day);
+
+        self::assertSame([$newer->requireId(), $older->requireId()], self::idsOf($stories[0]->posts));
+        self::assertSame(2, $stories[0]->story->outletCount);
+    }
+
+    public function testAPostCopiedIntoSeveralTimelinesIsListedOnce(): void
+    {
+        $copies = array_map(
+            fn (string $timeline): Entry => $this->fixtures->article(
+                $this->fixtures->feed($timeline, SocialNetwork::Bluesky),
+                'Post',
+                '2031-05-14 07:00:00',
+                'https://social.example/@poster/1',
+            ),
+            ['home', 'discover', 'local'],
+        );
+        $this->storyWithTwoArticlesAnd(...$copies);
+
+        self::assertCount(1, $this->storiesFor(TrendingWindow::Day)[0]->posts);
+    }
+
+    public function testACrossPostIsListedOnce(): void
+    {
+        $crossPosts = array_map(
+            fn (string $community): Entry => $this->crossPost(
+                $community,
+                'https://lemmy.example.com/post/' . $community,
+                '2031-05-14 09:00:00',
+            ),
+            ['games', 'technology'],
+        );
+        $this->storyWithTwoArticlesAnd(...$crossPosts);
+
+        self::assertCount(1, $this->storiesFor(TrendingWindow::Day)[0]->posts);
+    }
+
+    #[DataProvider('plainCopyDates')]
+    public function testACopyOfAPostThatSharesAnArticleIsNoPostOfItsOwn(string $plainCopyDate): void
+    {
+        $url = 'https://social.example/@poster/1';
+        $home = $this->fixtures->feed('home', SocialNetwork::Bluesky);
+        $discover = $this->fixtures->feed('discover', SocialNetwork::Bluesky);
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', [
+            [$this->fixtures->entry($this->fixtures->feed('alpha'), 'Alpha', '2031-05-14 08:00:00'), null],
+            [$this->fixtures->entry($this->fixtures->feed('beta'), 'Beta', '2031-05-14 08:30:00'), null],
+            [$this->fixtures->article($home, 'Post', '2031-05-14 08:00:00', $url), 'shared.example'],
+            [$this->fixtures->article($discover, 'Post', $plainCopyDate, $url), null],
+        ]);
+
+        self::assertSame([], $this->storiesFor(TrendingWindow::Day)[0]->posts);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function plainCopyDates(): iterable
+    {
+        yield 'the plain copy older' => ['2031-05-14 07:00:00'];
+        yield 'the plain copy newer' => ['2031-05-14 09:00:00'];
+    }
+
+    public function testACrossPostWithoutACardLeavesTheSharesAsTheyAre(): void
+    {
+        $url = 'https://news.example.com/storm';
+        $alpha = $this->fixtures->article($this->fixtures->feed('alpha'), 'Alpha', '2031-05-14 09:30:00', $url);
+        $beta = $this->fixtures->entry($this->fixtures->feed('beta'), 'Beta', '2031-05-14 08:30:00');
+        $earlier = $this->crossPost('first', 'https://lemmy.example.com/post/1', '2031-05-14 07:00:00');
+        $page = 'https://lemmy.example.com/post/2';
+        $plainCopy = $this->crossPost('plain', $page, '2031-05-14 08:00:00');
+        $sharingCopy = $this->fixtures->article(
+            $this->fixtures->feed('carded', SocialNetwork::Lemmy),
+            'Post',
+            '2031-05-14 08:00:00',
+            $page,
+        );
+        $sharingCopy->setPublishedAt(new \DateTimeImmutable('2031-05-14 08:00:00'));
+        $item = $plainCopy->getCanonicalItem();
+        self::assertNotNull($item);
+        $sharingCopy->linkTo($item);
+        $this->fixtures->flush();
+        $card = new LinkCardContent($url, 'Storm', null, null, 'news.example.com');
+        $link = SharedLinks::of($this->entityManager, $card);
+        $this->entityManager->persist(new LinkCard($sharingCopy, 0, $link));
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', [
+            [$alpha, null],
+            [$beta, null],
+            [$earlier, null],
+            [$plainCopy, null],
+            [$sharingCopy, 'news.example.com'],
+        ]);
+
+        $stories = $this->storiesFor(TrendingWindow::Day);
+
+        self::assertCount(1, $stories[0]->articles->lead->shares);
+        self::assertSame([], $stories[0]->posts);
+    }
+
+    public function testAMutedPostIsNotListed(): void
+    {
+        $social = $this->fixtures->feed('social', SocialNetwork::Bluesky);
+        $post = $this->fixtures->entry($social, 'Muted post', '2031-05-14 07:00:00');
+        $this->storyWithTwoArticlesAnd($post);
+        $this->muteEntry($this->reader, $post, $this->persistRule($this->reader, RuleConditionKind::Words, 'muted'));
+
+        self::assertSame([], $this->storiesFor(TrendingWindow::Day)[0]->posts);
+    }
+
+    public function testAStoryWithOnlyPostsLeftHasNoCard(): void
+    {
+        $post = $this->fixtures->entry(
+            $this->fixtures->feed('social', SocialNetwork::Bluesky),
+            'Post',
+            '2031-05-14 07:00:00',
+        );
+        $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 10:00:00',
+            $this->fixtures->entry($this->fixtures->feedNobodyFollows('alpha'), 'Alpha', '2031-05-14 08:00:00'),
+            $this->fixtures->entry($this->fixtures->feedNobodyFollows('beta'), 'Beta', '2031-05-14 09:00:00'),
+            $post,
+        );
+
+        self::assertCount(1, $this->rankedDay());
+        self::assertSame([], $this->storiesFor(TrendingWindow::Day));
+    }
+
+    private function crossPost(string $community, string $page, string $publishedAt): Entry
+    {
+        $feed = $this->fixtures->feed($community, SocialNetwork::Lemmy);
+        $post = $this->fixtures->article($feed, 'Post', $publishedAt, $page);
+        $post->setPublishedAt(new \DateTimeImmutable($publishedAt));
+        LemmyPostEntries::linkCrossPost($this->entityManager, $post, $page, 'one-cross-post');
+
+        return $post;
+    }
+
+    private function storyWithTwoArticlesAnd(Entry ...$posts): void
+    {
+        $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 10:00:00',
+            $this->fixtures->entry($this->fixtures->feed('alpha'), 'Alpha', '2031-05-14 08:00:00'),
+            $this->fixtures->entry($this->fixtures->feed('beta'), 'Beta', '2031-05-14 08:30:00'),
+            ...$posts,
+        );
     }
 
     private function activeFeedCountOf(User $user): int

@@ -10,16 +10,25 @@ use App\Service\Curation\Trending\Support\MostShared;
 
 /**
  * One Trending card, one row per article (#2229): an outlet's row for an article the reader's feeds carry, else the
- * newest sharing post with a pictured card. Posts are shares of the article their card links, never rows of their own.
+ * newest sharing post with a pictured card. A post whose card links an article is that article's share, not a row.
  */
 final readonly class TrendingStoryCardModel
 {
+    /** @param list<EntryListRow> $posts the posts that link no article, newest first */
     public function __construct(
         public StoryArticlesModel $articles,
         public RankedStoryModel $story,
         public bool $viewed,
         public bool $followed,
+        public array $posts = [],
     ) {
+    }
+
+    /** @param list<EntryListRow> $posts */
+    #[\NoDiscard]
+    public function withPosts(array $posts): self
+    {
+        return clone($this, ['posts' => $posts]);
     }
 
     public function face(): StoryFaceModel
@@ -148,7 +157,7 @@ final readonly class TrendingStoryCardModel
      *
      * @return list<EntryListRow>
      */
-    private static function newestRowsFirst(array $rows): array
+    public static function newestRowsFirst(array $rows): array
     {
         usort(
             $rows,

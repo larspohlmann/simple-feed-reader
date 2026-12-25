@@ -48,6 +48,24 @@ final readonly class EntryListRow
         return $hash ?? 'entry ' . $this->entry->requireId();
     }
 
+    /** @return list<string> two rows sharing one are copies */
+    public function collectCopyKeys(): array
+    {
+        $keys = [
+            'url' => $this->entry->getLocation()->getUrlHash(),
+            'item' => $this->entry->getCanonicalItemId(),
+            'crossPost' => $this->entry->getCanonicalItem()?->getCrossPostHash(),
+        ];
+        $copyKeys = [];
+        foreach ($keys as $kind => $key) {
+            if ($key !== null) {
+                $copyKeys[] = $kind . ':' . $key;
+            }
+        }
+
+        return $copyKeys;
+    }
+
     /**
      * @param list<self> $duplicates the in-scope copies this row collapsed
      */
