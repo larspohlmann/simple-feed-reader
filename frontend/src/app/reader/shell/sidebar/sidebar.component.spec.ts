@@ -30,7 +30,6 @@ import { NotificationCounts } from '../../state/notification-counts';
 import { SidebarNotificationsBellComponent } from './sidebar-notifications-bell.component';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { DropData } from './sidebar-drops';
-import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SavedSearchesStore } from '../../state/saved-searches.store';
 import { Dialog } from '@angular/cdk/dialog';
@@ -44,6 +43,7 @@ import { YourStreamTallyDto } from '../../state/your-stream-tally';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { aFollowedStory } from '../../../../testing/entry-testing';
 import { aLabelTally } from '../../../../testing/label-testing';
+import { savedSearch as aSavedSearch } from '../../../../testing/saved-search-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { makeNetworkSavedFeed } from '../../testing/subscription.factory';
 import { LayoutService } from '../../layout.service';
@@ -162,11 +162,6 @@ const sub = (id: number, unread = 0): SubscriptionDto => ({
   languageEditable: true,
   social: null,
 });
-
-const savedSearchesOf = (
-  fixture: ComponentFixture<SidebarComponent>,
-): SidebarSavedSearchesComponent =>
-  fixture.debugElement.query(By.directive(SidebarSavedSearchesComponent)).componentInstance;
 
 const treeOf = (fixture: ComponentFixture<SidebarComponent>): SidebarTagTreeComponent =>
   fixture.debugElement.query(By.directive(SidebarTagTreeComponent)).componentInstance;
@@ -2088,7 +2083,7 @@ describe('SidebarComponent', () => {
 
       expect(chevronIcon()).toBe('chevron_right');
 
-      savedSearchesOf(fixture).toggleSavedSearches();
+      fixture.nativeElement.querySelector('.savedsearch-head .chevzone').click();
       fixture.detectChanges();
 
       expect(chevronIcon()).toBe('expand_more');
@@ -2121,7 +2116,7 @@ describe('SidebarComponent', () => {
           },
         ],
       });
-      savedSearchesOf(fixture).toggleSavedSearches();
+      fixture.nativeElement.querySelector('.savedsearch-head .chevzone').click();
       fixture.detectChanges();
 
       const items = [...fixture.nativeElement.querySelectorAll('.savedsearch-item')];
@@ -2150,7 +2145,7 @@ describe('SidebarComponent', () => {
           },
         ],
       });
-      savedSearchesOf(fixture).toggleSavedSearches();
+      fixture.nativeElement.querySelector('.savedsearch-head .chevzone').click();
       fixture.detectChanges();
 
       const row = fixture.nativeElement.querySelector('.savedsearch-item')!;
@@ -2193,7 +2188,7 @@ describe('SidebarComponent', () => {
         ],
         selection: savedSearch(1),
       });
-      savedSearchesOf(fixture).toggleSavedSearches();
+      fixture.nativeElement.querySelector('.savedsearch-head .chevzone').click();
       fixture.detectChanges();
 
       const items = [...fixture.nativeElement.querySelectorAll('.savedsearch-item')];
@@ -2218,7 +2213,7 @@ describe('SidebarComponent', () => {
           },
         ],
       });
-      savedSearchesOf(fixture).toggleSavedSearches();
+      fixture.nativeElement.querySelector('.savedsearch-head .chevzone').click();
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.savedsearch-item.active')).toBeNull();
@@ -2240,7 +2235,7 @@ describe('SidebarComponent', () => {
           },
         ],
       });
-      savedSearchesOf(fixture).toggleSavedSearches();
+      fixture.nativeElement.querySelector('.savedsearch-head .chevzone').click();
       fixture.detectChanges();
 
       const link: HTMLAnchorElement = fixture.nativeElement.querySelector('.savedsearch-item .nav');
@@ -2472,7 +2467,7 @@ describe('SidebarComponent', () => {
 
     const mountRows = (over: Parameters<typeof mount>[0] = {}) => {
       const fixture = mount({ savedSearches: [climate, space], mailEnabled: true, ...over });
-      savedSearchesOf(fixture).toggleSavedSearches();
+      fixture.nativeElement.querySelector('.savedsearch-head .chevzone').click();
       fixture.detectChanges();
       return fixture;
     };
@@ -2987,7 +2982,7 @@ describe('organise mode', () => {
       ),
     ).toEqual(['Favorites', 'Kept', 'Labels']);
     expect(card.querySelectorAll('.collection-head .dots')).toHaveLength(3);
-    expect(card.nextElementSibling?.querySelector('.tags-head')).not.toBeNull();
+    expect(card.nextElementSibling?.nextElementSibling?.querySelector('.tags-head')).not.toBeNull();
   });
 
   it('organise tag rows carry a handle, a body, ⋯ and a chevron that expands', () => {
@@ -3178,32 +3173,84 @@ describe('organise mode', () => {
     });
   });
 
+  describe('saved searches and followed stories (#3257)', () => {
+    const climate = aSavedSearch({ term: 'climate' });
+    const SAVED_CHEVRON = '.savedsearch-head .chevzone';
+    const mountLists = (
+      over: Parameters<typeof mount>[0] = {},
+    ): ComponentFixture<SidebarComponent> => {
+      const fixture = mount({ coarse: true, tagTree: tree, savedSearches: [climate], ...over });
+      fixture.componentRef.setInput('followedStories', [aFollowedStory()]);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const digestCard = (fixture: ComponentFixture<SidebarComponent>): Element =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('app-sidebar-saved-searches')!
+        .closest('.card')!;
+
+    it('puts them in one card between the collections and Tags while organising', () => {
+      const fixture = mountLists({
+        organising: true,
+        yourStream: { available: true, unreadCount: 0, entryCount: 9 },
+      });
+      TestBed.inject(AiAvailabilityService).apply({
+        ready: true,
+        model: 'model',
+        capabilities: null,
+      });
+      fixture.detectChanges();
+      const card = digestCard(fixture);
+
+      expect(
+        [...card.querySelectorAll('.folder-head .label')].map((label) => label.textContent?.trim()),
+      ).toEqual(['Saved searches', 'Followed stories']);
+      expect(card.querySelector('app-sidebar-views')).toBeNull();
+      expect([...card.classList]).toEqual(['card', 'collections-card']);
+      expect(card.previousElementSibling?.querySelector('app-sidebar-collection')).not.toBeNull();
+      expect(card.nextElementSibling?.querySelector('.tags-head')).not.toBeNull();
+    });
+
+    it('forwards the removal of a saved search while organising', () => {
+      const fixture = mountLists({ organising: true, sheetChoice: 'remove' });
+      const removed: number[] = [];
+      fixture.componentInstance.removeSavedSearch.subscribe((id) => removed.push(id));
+
+      openFolder(fixture, SAVED_CHEVRON);
+      openFolder(fixture, '.savedsearch-item .dots');
+
+      expect(removed).toEqual([climate.id]);
+    });
+
+    it('keeps the digest rows inert offline while organising', () => {
+      expect(
+        digestCard(mountLists({ organising: true, offline: true })).hasAttribute('inert'),
+      ).toBe(true);
+    });
+
+    it('keeps saved searches open in the drawer after organising', () => {
+      const fixture = mountLists();
+      const element = fixture.nativeElement as HTMLElement;
+      openFolder(fixture, SAVED_CHEVRON);
+      expect(element.querySelector('.savedsearch-item')).not.toBeNull();
+
+      fixture.componentRef.setInput('organising', true);
+      fixture.detectChanges();
+      expect(element.querySelector('.savedsearch-item')).toBeNull();
+
+      fixture.componentRef.setInput('organising', false);
+      fixture.detectChanges();
+      expect(element.querySelector('.savedsearch-item')).not.toBeNull();
+    });
+  });
+
   describe('organise layout', () => {
     afterEach(() => localStorage.clear());
 
-    it('leaves out saved searches and collapses the tags under a button title', () => {
-      const fixture = mount({
-        coarse: true,
-        tagTree: tree,
-        savedSearches: [
-          {
-            id: 1,
-            slug: '1-climate',
-            term: 'climate',
-            wholeWord: false,
-            phrase: false,
-            position: 0,
-            unreadCount: 3,
-            memberCount: 3,
-            includeInDigest: false,
-          },
-        ],
-      });
-      fixture.componentRef.setInput('organising', true);
-      fixture.detectChanges();
-      const element = fixture.nativeElement as HTMLElement;
+    it('collapses the tags under a button title', () => {
+      const element = mount({ coarse: true, organising: true, tagTree: tree })
+        .nativeElement as HTMLElement;
 
-      expect(element.querySelector('app-sidebar-saved-searches')).toBeNull();
       expect(element.querySelector('.taghead')).toBeNull();
       expect(element.querySelector('.tags-head .section-link')!.tagName).toBe('BUTTON');
       expect(element.querySelector(TAGS_CHEVRON)).not.toBeNull();

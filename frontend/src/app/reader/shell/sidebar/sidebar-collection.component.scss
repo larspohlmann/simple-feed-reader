@@ -20,6 +20,7 @@
 
 @include row.row-link('.nav');
 @include row.row-states('.label-row', '.label-row.active');
+@include row.organise-columns('.label-row');
 
 .label-row:not(.active) .nav > :is(app-label-glyph, app-icon) {
   color: var(--text-muted);
@@ -36,7 +37,6 @@
   margin-right: calc(var(--row-gap) * -1);
 }
 
-.folder-head,
 .label-row,
 app-sidebar-show-more {
   --row-inset: var(--icon-lead-space);

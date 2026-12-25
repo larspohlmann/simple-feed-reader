@@ -8,8 +8,9 @@ import { LayoutService } from '../../layout.service';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { FollowedStoryDto } from '../../trending/trending.models';
 import { storyRootState } from '../../trending/story';
+import { OrganiseFolders } from './organise-folders.service';
 import { SidebarFollowedStoriesComponent } from './sidebar-followed-stories.component';
-import { SidebarRowActions } from './sidebar-row-actions.service';
+import { DigestRow, SidebarRowActions } from './sidebar-row-actions.service';
 
 const story = (id: number, over: Partial<FollowedStoryDto> = {}): FollowedStoryDto =>
   aFollowedStory({ id, headline: `Headline ${id}`, ...over });
@@ -18,6 +19,7 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
   const unfollow = jest.fn();
   const setIncludeInDigest = jest.fn();
   const closeMenu = jest.fn();
+  const openDigestRowSheet = jest.fn<void, [DigestRow]>();
   const menuFor = signal<string | null>(null);
 
   function mount(
@@ -29,11 +31,12 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     TestBed.configureTestingModule({
       imports: [SidebarFollowedStoriesComponent, provideTranslocoTesting()],
       providers: [
+        OrganiseFolders,
         provideRouter([{ path: '**', children: [] }]),
         { provide: FollowedStoriesStore, useValue: { unfollow, setIncludeInDigest } },
         {
           provide: SidebarRowActions,
-          useValue: { menuFor, toggleMenu: jest.fn(), closeMenu },
+          useValue: { menuFor, toggleMenu: jest.fn(), closeMenu, openDigestRowSheet },
         },
         { provide: LayoutService, useValue: { isCoarse: signal(false) } },
       ],
@@ -392,6 +395,138 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
       expand(fixture);
 
       expect(rowOf(fixture, 2).querySelector('.count')?.textContent).toBe('');
+    });
+  });
+
+  describe('while organising (#3257)', () => {
+    const eightNew = Array.from({ length: 8 }, (_, index) =>
+      story(index + 1, { unreadCount: 3, newCount: 2 }),
+    );
+    const organise = (fixture: ComponentFixture<unknown>, organising: boolean): void => {
+      fixture.componentRef.setInput('organising', organising);
+      fixture.detectChanges();
+    };
+    const mountOrganising = (
+      stories: FollowedStoryDto[],
+      activeStoryId: number | null = null,
+    ): ComponentFixture<SidebarFollowedStoriesComponent> => {
+      const fixture = mount(stories, activeStoryId);
+      organise(fixture, true);
+      return fixture;
+    };
+    const click = (fixture: ComponentFixture<unknown>, selector: string): void => {
+      root(fixture).querySelector<HTMLElement>(selector)!.click();
+      fixture.detectChanges();
+    };
+
+    it('starts collapsed under a button title while organising', () => {
+      const fixture = mountOrganising([story(1)]);
+      const title = root(fixture).querySelector('.section-link')!;
+
+      expect(rowTexts(fixture)).toEqual([]);
+      expect(title.tagName).toBe('BUTTON');
+      expect(title.getAttribute('aria-expanded')).toBe('false');
+
+      click(fixture, '.section-link');
+      expect(rowTexts(fixture)).toEqual(['Headline 1']);
+
+      click(fixture, '.chevzone');
+      expect(rowTexts(fixture)).toEqual([]);
+    });
+
+    it('lists every row, with no link, count, bubble, highlight or Show more while organising', () => {
+      const fixture = mountOrganising(eightNew, 2);
+      expect(root(fixture).querySelector('.badge')).toBeNull();
+      click(fixture, '.chevzone');
+
+      expect(rowTexts(fixture)).toHaveLength(8);
+      expect(
+        root(fixture).querySelector(
+          'a, .count, .section-count, .badge, .active, app-sidebar-show-more, app-sidebar-row-menu',
+        ),
+      ).toBeNull();
+    });
+
+    it('keeps the quiet badge while organising', () => {
+      const fixture = mountOrganising([story(1, { quiet: true })]);
+      click(fixture, '.chevzone');
+
+      expect(root(fixture).querySelector('.quiet-badge')?.textContent?.trim()).toBe('quiet');
+    });
+
+    it('marks the included rows with the envelope while organising, and none with the digest off', () => {
+      const fixture = mountOrganising([story(1), story(2, { includeInDigest: true })]);
+      click(fixture, '.chevzone');
+
+      const marked = [...root(fixture).querySelectorAll('.followed-row')]
+        .filter((row) => row.querySelector('app-digest-marker') !== null)
+        .map((row) => row.querySelector('.name')?.textContent?.trim());
+      expect(marked).toEqual(['Headline 2']);
+
+      fixture.componentRef.setInput('digestOn', false);
+      fixture.detectChanges();
+      expect(root(fixture).querySelector('app-digest-marker')).toBeNull();
+    });
+
+    it('opens the sheet of a row from its ⋯', () => {
+      const fixture = mountOrganising([story(4)]);
+      click(fixture, '.chevzone');
+
+      const dots = root(fixture).querySelector('.followed-row .dots')!;
+      expect(dots.getAttribute('aria-label')).toBe('Manage Headline 4');
+      expect(dots.getAttribute('aria-haspopup')).toBe('dialog');
+      click(fixture, '.followed-row .dots');
+
+      const [row] = openDigestRowSheet.mock.calls[0];
+      expect(row).toMatchObject({
+        title: 'Headline 4',
+        digestOn: true,
+        removeLabel: 'Unfollow story',
+      });
+      expect(row.isIncluded()).toBe(false);
+      fixture.componentRef.setInput('stories', [story(4, { includeInDigest: true })]);
+      expect(row.isIncluded()).toBe(true);
+
+      row.setIncluded(true);
+      expect(setIncludeInDigest).toHaveBeenCalledWith(4, true);
+
+      expect(unfollow).not.toHaveBeenCalled();
+      row.remove();
+      expect(unfollow).toHaveBeenCalledWith(4);
+    });
+
+    it('names a story without a headline "Followed story" in its row, ⋯ and sheet', () => {
+      const fixture = mountOrganising([story(4, { headline: null })]);
+      click(fixture, '.chevzone');
+      click(fixture, '.followed-row .dots');
+
+      expect(rowTexts(fixture)).toEqual(['Followed story']);
+      expect(root(fixture).querySelector('.followed-row .dots')?.getAttribute('aria-label')).toBe(
+        'Manage Followed story',
+      );
+      expect(openDigestRowSheet).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Followed story' }),
+      );
+    });
+
+    it('keeps the drawer folder as it was after organising', () => {
+      const fixture = mount(eightNew);
+      expand(fixture);
+      click(fixture, '.show-more');
+      expect(rowTexts(fixture)).toHaveLength(8);
+
+      organise(fixture, true);
+      expect(rowTexts(fixture)).toEqual([]);
+      click(fixture, '.chevzone');
+
+      organise(fixture, false);
+      expect(rowTexts(fixture)).toHaveLength(8);
+
+      expand(fixture);
+      organise(fixture, true);
+      expect(rowTexts(fixture)).toHaveLength(8);
+      organise(fixture, false);
+      expect(rowTexts(fixture)).toEqual([]);
     });
   });
 });

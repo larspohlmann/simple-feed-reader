@@ -116,7 +116,7 @@
   }
 }
 
-.views-group:not(:has(.nav, .folder-head)) {
+:is(.views-group, .collections-card):not(:has(.nav, .folder-head)) {
   display: none;
 }
 
@@ -236,7 +236,7 @@
 }
 
 .organising .card.collections-card {
-  padding: var(--card-pad-y) var(--sidebar-card-pad);
+  padding-block: var(--card-pad-y);
 }
 
 .offline [inert] {

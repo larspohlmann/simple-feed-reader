@@ -489,6 +489,25 @@
   }
 }
 
+/* Organise mode, for a component of view heads and their rows: the leads, ⋯ and chevrons of its heads stand in the
+   columns of the section heads, and a row's ⋯ under the chevrons. */
+@mixin organise-columns($row) {
+  :host-context(.organising) .folder-head,
+  :host-context(.organising) #{$row} {
+    padding-right: 0;
+  }
+
+  :host-context(.organising) .folder-head {
+    --row-inset: var(--icon-lead-space);
+    --icon-lead-space: #{icon-lead.space(var(--control-h))};
+  }
+
+  // The rail follows its lead, whose space at both ends is measured on the lower section head.
+  :host-context(.organising) .sublist {
+    --sidebar-rail-x: calc((var(--sidebar-label-x) - var(--tap-target) + var(--control-h)) / 2);
+  }
+}
+
 /* A section head — Saved searches, Tags, Feeds, a network: a title that opens the combined list (#1735). */
 @mixin section-head {
   .section-head {

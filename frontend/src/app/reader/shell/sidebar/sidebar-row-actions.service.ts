@@ -1,5 +1,5 @@
 import { moveItemInArray } from '@angular/cdk/drag-drop';
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
 import {
@@ -21,9 +21,20 @@ import { siblingIdsOf } from '../../state/subscription-derivations';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { TagsStore } from '../../state/tags.store';
 
-/** The row menus and action sheets of the sidebar's tag and feed rows. Provided
- *  on the sidebar, so all rows share one open menu and a late sheet choice dies
- *  with the sidebar. */
+/** A saved search or followed story, as its organise sheet needs it. */
+export interface DigestRow {
+  title: string;
+  digestOn: boolean;
+  /** Reads the live row, so the check follows it while the sheet is open. */
+  isIncluded: () => boolean;
+  setIncluded: (included: boolean) => void;
+  /** Already translated. */
+  removeLabel: string;
+  remove: () => void;
+}
+
+/** The row menus and action sheets of the sidebar's rows. Provided on the sidebar, so all rows
+ *  share one open menu and a late sheet choice dies with the sidebar. */
 @Injectable()
 export class SidebarRowActions {
   private readonly manage = inject(ManageActions);
@@ -177,6 +188,35 @@ export class SidebarRowActions {
     return (
       this.subscriptions.subscriptions().find(({ id }) => id === subscription.id) ?? subscription
     );
+  }
+
+  /** ⋯ on a saved search or followed story (Organise): its digest switch, then its removal. */
+  openDigestRowSheet(row: DigestRow): void {
+    this.sheet
+      .open({
+        title: row.title,
+        actions: [
+          ...this.digestSwitchItems(row),
+          { id: 'remove', label: row.removeLabel, danger: true },
+        ],
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((choice) => {
+        if (choice === 'remove') row.remove();
+      });
+  }
+
+  private digestSwitchItems(row: DigestRow): ActionSheetItem[] {
+    if (!row.digestOn) return [];
+    return [
+      {
+        id: 'includeInDigest',
+        label: this.transloco.translate('reader.digest.include'),
+        checked: computed(row.isIncluded),
+        toggle: () => row.setIncluded(!row.isIncluded()),
+      },
+      ACTION_SHEET_DIVIDER,
+    ];
   }
 
   /** ⋯ on a network head (coarse): one item per account of the network, then its switches. */

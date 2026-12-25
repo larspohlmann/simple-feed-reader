@@ -1,7 +1,9 @@
 @use 'sidebar-row' as row;
 @include row.row-parts;
+@include row.toggle-button('.section-toggle');
 @include row.folder-head;
 @include row.chevron('.chevzone');
+@include row.dots;
 @include row.sublist;
 
 :host {
@@ -14,6 +16,12 @@
 
 @include row.row-link('.nav');
 @include row.row-states('.savedsearch-item', '.savedsearch-item.active');
+@include row.organise-columns('.savedsearch-item');
+
+// In line with a label row, whose handle takes this column.
+:host-context(.organising) .savedsearch-item {
+  --row-inset: var(--sidebar-handle-w);
+}
 
 .savedsearch-item:not(.active) .nav > app-icon {
   color: var(--text-muted);
@@ -30,4 +38,4 @@
   min-width: 0;
 }
 
-@include row.menu-takes-chevron-column('.savedsearch-item app-sidebar-row-menu');
+@include row.menu-takes-chevron-column('.savedsearch-item > :is(app-sidebar-row-menu, .dots)');

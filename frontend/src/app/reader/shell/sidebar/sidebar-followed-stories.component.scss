@@ -3,6 +3,7 @@
 @include row.toggle-button('.followed-toggle');
 @include row.folder-head;
 @include row.chevron('.chevzone');
+@include row.dots;
 @include row.sublist;
 
 :host {
@@ -15,6 +16,12 @@
 
 @include row.row-link('.nav');
 @include row.row-states('.followed-row', '.followed-row.active');
+@include row.organise-columns('.followed-row');
+
+// In line with a label row, whose handle takes this column.
+:host-context(.organising) .followed-row {
+  --row-inset: var(--sidebar-handle-w);
+}
 
 .followed-row:not(.active) .nav > .lead {
   color: var(--text-muted);
@@ -27,4 +34,4 @@
   font-size: var(--fs-2xs);
 }
 
-@include row.menu-takes-chevron-column('.followed-row app-sidebar-row-menu');
+@include row.menu-takes-chevron-column('.followed-row > :is(app-sidebar-row-menu, .dots)');

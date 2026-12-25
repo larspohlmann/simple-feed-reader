@@ -93,15 +93,21 @@
         />
       }
     </div>
-    @if (!organising()) {
-      <div class="card views-group" [attr.inert]="offlineInert()">
-        <app-sidebar-saved-searches
-          [savedSearches]="savedSearches()"
-          [activeSavedSearchId]="activeSavedSearchId()"
-          [combinedActive]="selection().kind === 'saved-searches'"
-          [digestOn]="digestOn()"
-          (removeSavedSearch)="removeSavedSearch.emit($event)"
-        />
+    <div
+      class="card"
+      [class.collections-card]="organising()"
+      [class.views-group]="!organising()"
+      [attr.inert]="offlineInert()"
+    >
+      <app-sidebar-saved-searches
+        [savedSearches]="savedSearches()"
+        [activeSavedSearchId]="activeSavedSearchId()"
+        [combinedActive]="selection().kind === 'saved-searches'"
+        [digestOn]="digestOn()"
+        [organising]="organising()"
+        (removeSavedSearch)="removeSavedSearch.emit($event)"
+      />
+      @if (!organising()) {
         <app-sidebar-views
           section="for-you"
           [selection]="selection()"
@@ -115,13 +121,14 @@
           [totalUnread]="totalUnread()"
           [trendingStories]="trendingCount.stories()"
         />
-        <app-sidebar-followed-stories
-          [stories]="followedStories()"
-          [activeStoryId]="activeStoryId()"
-          [digestOn]="digestOn()"
-        />
-      </div>
-    }
+      }
+      <app-sidebar-followed-stories
+        [stories]="followedStories()"
+        [activeStoryId]="activeStoryId()"
+        [digestOn]="digestOn()"
+        [organising]="organising()"
+      />
+    </div>
 
     @if (tagTree().length) {
       <div class="card" [attr.inert]="offlineInert()">

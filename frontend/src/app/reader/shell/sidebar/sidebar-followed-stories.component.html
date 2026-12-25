@@ -3,12 +3,12 @@
     <button
       class="section-link followed-toggle"
       type="button"
-      [attr.aria-expanded]="expanded()"
-      (click)="toggle()"
+      [attr.aria-expanded]="list.open()"
+      (click)="list.toggle()"
     >
-      <app-sidebar-followed-bell class="lead" [newCount]="newTotal()" />
+      <app-sidebar-followed-bell class="lead" [newCount]="organising() ? 0 : newTotal()" />
       <span class="label">{{ 'reader.followedStories' | transloco }}</span>
-      @if (unreadTotal() > 0) {
+      @if (!organising() && unreadTotal() > 0) {
         <span class="section-count">{{ unreadTotal() }}</span>
       }
     </button>
@@ -16,29 +16,25 @@
     <button
       class="chevzone"
       type="button"
-      [attr.aria-expanded]="expanded()"
+      [attr.aria-expanded]="list.open()"
       [attr.aria-label]="'reader.toggleFollowedStories' | transloco"
-      (click)="toggle()"
+      (click)="list.toggle()"
     >
-      <app-icon [name]="expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
+      <app-icon [name]="list.open() ? 'expand_more' : 'chevron_right'" size="dense" />
     </button>
   </div>
-  @if (expanded()) {
+  @if (list.open()) {
     <div class="sublist">
-      @for (story of storyList.visible(); track story.id) {
+      @for (story of list.capped.visible(); track story.id) {
         @let marked = digestOn() && story.includeInDigest;
-        <div class="followed-row" [class.active]="story.id === activeStoryId()">
-          <a
-            class="nav"
-            [routerLink]="storyListLink(story.id)"
-            [queryParams]="storyListQueryParams"
-            queryParamsHandling="merge"
-            [state]="storyRootState(story.id)"
-          >
-            <app-sidebar-followed-bell class="lead" [newCount]="story.newCount" />
-            <span class="name">{{
-              story.headline ?? ('reader.followedStoryFallback' | transloco)
-            }}</span>
+        @let name = story.headline ?? ('reader.followedStoryFallback' | transloco);
+        <div class="followed-row" [class.active]="!organising() && story.id === activeStoryId()">
+          <ng-template #rowContent>
+            <app-sidebar-followed-bell
+              class="lead"
+              [newCount]="organising() ? 0 : story.newCount"
+            />
+            <span class="name">{{ name }}</span>
             @if (story.quiet) {
               <span class="quiet-badge" [attr.title]="'reader.followedStoryQuietHint' | transloco">
                 {{ 'reader.followedStoryQuiet' | transloco }}
@@ -47,40 +43,64 @@
             @if (marked) {
               <app-digest-marker />
             }
-            @if (story.unreadCount > 0 || marked) {
-              <span class="count">{{ story.unreadCount || '' }}</span>
-            }
-          </a>
-          <app-sidebar-row-menu
-            [menuKey]="'followed-story-' + story.id"
-            [label]="'reader.followedStoryMenu' | transloco"
-          >
-            <ng-template>
-              @if (digestOn()) {
-                <app-menu-checkbox
-                  [label]="'reader.digest.include' | transloco"
-                  [checked]="story.includeInDigest"
-                  (toggled)="followed.setIncludeInDigest(story.id, !story.includeInDigest)"
-                />
-                <hr />
+          </ng-template>
+          @if (organising()) {
+            <span class="nav"><ng-container [ngTemplateOutlet]="rowContent" /></span>
+            <button
+              class="dots"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-label]="'reader.manage' | transloco: { name }"
+              (click)="openSheet(story, name)"
+            >
+              <app-icon name="more_horiz" size="md" />
+            </button>
+          } @else {
+            <a
+              class="nav"
+              [routerLink]="storyListLink(story.id)"
+              [queryParams]="storyListQueryParams"
+              queryParamsHandling="merge"
+              [state]="storyRootState(story.id)"
+            >
+              <ng-container [ngTemplateOutlet]="rowContent" />
+              @if (story.unreadCount > 0 || marked) {
+                <span class="count">{{ story.unreadCount || '' }}</span>
               }
-              <button
-                role="menuitem"
-                class="danger"
-                (click)="followed.unfollow(story.id); rows.closeMenu()"
-              >
-                {{ 'reader.unfollowStory' | transloco }}
-              </button>
-            </ng-template>
-          </app-sidebar-row-menu>
+            </a>
+            <app-sidebar-row-menu
+              [menuKey]="'followed-story-' + story.id"
+              [label]="'reader.followedStoryMenu' | transloco"
+            >
+              <ng-template>
+                @if (digestOn()) {
+                  <app-menu-checkbox
+                    [label]="'reader.digest.include' | transloco"
+                    [checked]="story.includeInDigest"
+                    (toggled)="followed.setIncludeInDigest(story.id, !story.includeInDigest)"
+                  />
+                  <hr />
+                }
+                <button
+                  role="menuitem"
+                  class="danger"
+                  (click)="followed.unfollow(story.id); rows.closeMenu()"
+                >
+                  {{ 'reader.unfollowStory' | transloco }}
+                </button>
+              </ng-template>
+            </app-sidebar-row-menu>
+          }
           <span class="trail" aria-hidden="true"></span>
         </div>
       }
-      <app-sidebar-show-more
-        [expanded]="storyList.expanded()"
-        [hiddenCount]="storyList.hiddenCount()"
-        (toggled)="storyList.toggle()"
-      />
+      @if (!organising()) {
+        <app-sidebar-show-more
+          [expanded]="list.capped.expanded()"
+          [hiddenCount]="list.capped.hiddenCount()"
+          (toggled)="list.capped.toggle()"
+        />
+      }
     </div>
   }
 }
