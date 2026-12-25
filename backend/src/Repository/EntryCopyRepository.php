@@ -21,7 +21,7 @@ final readonly class EntryCopyRepository
     {
     }
 
-    /** @return list<int> the entry's own id and those of its copies in the user's feeds, lowest id first */
+    /** @return non-empty-list<int> the entry's own id and those of its copies in the user's feeds, lowest id first */
     public function findCopyIds(int $userId, int $entryId): array
     {
         $copyIds = [$entryId];

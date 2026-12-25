@@ -16,6 +16,7 @@ use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Label\Model\NamedLabelModel;
 use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\EntryStateResolver;
+use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class EntryLabeling
 {
@@ -28,6 +29,7 @@ final readonly class EntryLabeling
         private EntryStateResolver $stateResolver,
         private MuteExemptionWrites $exemptionWrites,
         private NaiveUtcClock $clock,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -74,8 +76,11 @@ final readonly class EntryLabeling
         $this->entryLabelRemovals->addMissing($labelId, [$entryId]);
         $copyIds = $this->entryCopies->findCopyIds($user->requireId(), $entryId);
         $this->entryLabelRemovals->addMissing($labelId, $copyIds);
-        $this->ruleLabels->deleteForLabel($labelId, $copyIds);
-        $takenOffIds = $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
+        $takenOffIds = $this->entityManager->wrapInTransaction(function () use ($labelId, $entryId, $copyIds): array {
+            $this->ruleLabels->deleteForLabel($labelId, $copyIds);
+
+            return $this->entryLabels->removeWithCopies($labelId, $entryId, $copyIds);
+        });
         $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
 
         return $takenOffIds;

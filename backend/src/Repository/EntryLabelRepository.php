@@ -10,6 +10,7 @@ use App\Entity\Label;
 use App\Service\Library\Label\Model\NamedLabelModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -18,9 +19,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class EntryLabelRepository extends ServiceEntityRepository
 {
-    private const int INSERT_CHUNK_SIZE = 500;
-
-    private const int ID_CHUNK_SIZE = 1000;
+    private const int CHUNK_SIZE = 1000;
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -39,7 +38,8 @@ final class EntryLabelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Takes the label off the entry, and off those of its copies where a rule set it.
+     * Takes the label off the entry, and off those of its copies where a rule set it. Runs in a transaction: the rows
+     * are read as they are now, not as the transaction first saw them.
      *
      * @param list<int> $copyIds the entry's own id included
      *
@@ -56,7 +56,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
             'SELECT IDENTITY(entryLabel.entry) AS entryId FROM %s entryLabel WHERE %s ORDER BY entryId',
             EntryLabel::class,
             $condition,
-        ))->setParameters($parameters)->getSingleColumnResult();
+        ))->setParameters($parameters)->setLockMode(LockMode::PESSIMISTIC_WRITE)->getSingleColumnResult();
         $entityManager->createQuery(\sprintf('DELETE FROM %s entryLabel WHERE %s', EntryLabel::class, $condition))
             ->execute($parameters);
 
@@ -165,7 +165,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
     private function findMovingLabels(int $userId, array $targetByEntryId): array
     {
         $labels = [];
-        foreach (array_chunk($targetByEntryId, self::ID_CHUNK_SIZE, true) as $chunk) {
+        foreach (array_chunk($targetByEntryId, self::CHUNK_SIZE, true) as $chunk) {
             array_push($labels, ...$this->findMovingLabelsOfChunk($userId, $chunk));
         }
         usort($labels, static fn (array $left, array $right): int
@@ -219,7 +219,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
         );
         $insert = BulkInsert::into(
             'INSERT INTO entry_label (label_id, entry_id, labeled_at, by_hand)',
-            self::INSERT_CHUNK_SIZE,
+            self::CHUNK_SIZE,
             $takeOver,
         );
         $handRows = array_map(static fn (array $row): array => [...$row, 1], $rows);
@@ -235,7 +235,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
                 'INSERT %s INTO entry_label (label_id, entry_id, labeled_at, by_hand)',
                 DatabasePlatform::insertIgnoreClause($connection),
             ),
-            self::INSERT_CHUNK_SIZE,
+            self::CHUNK_SIZE,
         )->rows($connection, $rows);
     }
 
@@ -248,7 +248,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
             EntryLabel::class,
             Label::class,
         ))->setParameter('user', $userId);
-        foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
+        foreach (array_chunk($entryIds, self::CHUNK_SIZE) as $chunk) {
             $delete->setParameter('entryIds', $chunk)->execute();
         }
     }

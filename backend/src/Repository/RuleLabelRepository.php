@@ -6,7 +6,6 @@ namespace App\Repository;
 
 use App\Entity\EntryLabel;
 use App\Entity\EntryLabelRule;
-use App\Entity\Label;
 use App\Entity\Rule;
 use App\Service\Library\Rule\Model\RuleMatchModel;
 use Doctrine\DBAL\ArrayParameterType;
@@ -16,11 +15,8 @@ use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * What rules do to labels. A label not set by hand always has the row of a rule that sets it.
- *
- * The lock order, for whoever writes both: the rules, then their rows on the entries, then the labels. Matching and
- * taking back follow it by the order of their statements, a move by calling lockForMove() first. A rule somebody else
- * may be changing is looked up in a query of its own: inside a DELETE, MySQL would lock it too late.
+ * What rules do to labels. A label not set by hand always has the row of a rule that sets it. Whoever writes both locks
+ * the rules first, then their rows, then the labels; else MySQL can deadlock.
  */
 final readonly class RuleLabelRepository
 {
@@ -84,9 +80,12 @@ final readonly class RuleLabelRepository
             return;
         }
 
-        $matches = $this->findMatchesInFeeds($userId, $feedIds);
-        $ruleIds = array_values(array_unique(array_column($matches, 'ruleId')));
-        $entryIds = array_values(array_unique(array_column($matches, 'entryId')));
+        $entryIds = $this->findMatchedEntryIdsInFeeds($userId, $feedIds);
+        if ($entryIds === []) {
+            return;
+        }
+
+        $ruleIds = $this->findRuleIds('rule.user = :user', ['user' => $userId]);
         $this->entityManager->getConnection()->transactional(function () use ($userId, $ruleIds, $entryIds): void {
             foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
                 $this->delete(
@@ -94,15 +93,7 @@ final readonly class RuleLabelRepository
                     'stored.rule IN (:ruleIds) AND stored.entry IN (:entryIds)',
                     ['ruleIds' => $ruleIds, 'entryIds' => $chunk],
                 );
-                $this->delete(
-                    EntryLabel::class,
-                    \sprintf(
-                        'stored.byHand = false AND stored.entry IN (:entryIds)'
-                        . ' AND stored.label IN (SELECT label.id FROM %s label WHERE label.user = :user)',
-                        Label::class,
-                    ),
-                    ['user' => $userId, 'entryIds' => $chunk],
-                );
+                $this->deleteUnheldLabels($userId, $chunk);
             }
         });
     }
@@ -127,12 +118,13 @@ final readonly class RuleLabelRepository
     }
 
     /**
-     * Clears the rows of every rule with the label and leaves the label itself to the caller.
+     * Clears the rows of every rule with the label and leaves the label itself to the caller, in one transaction.
      *
-     * @param list<int> $entryIds
+     * @param non-empty-list<int> $entryIds
      */
     public function deleteForLabel(int $labelId, array $entryIds): void
     {
+        $this->lockMatches($entryIds);
         $this->delete(EntryLabelRule::class, 'stored.rule IN (:ruleIds) AND stored.entry IN (:entryIds)', [
             'ruleIds' => $this->findRuleIds('rule.label = :label', ['label' => $labelId]),
             'entryIds' => $entryIds,
@@ -159,15 +151,14 @@ final readonly class RuleLabelRepository
         );
         $matchedIds = $this->findMatchedEntryIds(self::collectEntryIds($targetByEntryId));
         foreach (array_chunk($matchedIds, self::MOVES_PER_STATEMENT) as $chunk) {
-            $this->fetchLockedMatches($chunk);
+            $this->lockMatches($chunk);
         }
     }
 
     /**
-     * Moves the rows of this user's rules from each source entry onto its target, where the rule covers the target's
-     * feed, then drops the labels no rule sets any more, as where the reader took one off. Expects the labels and the
-     * removal marks to have moved. Those were read as this transaction first saw them, but these statements see what
-     * was stored since: so no match moves without its label, and no label stays without a rule.
+     * Moves the rows of this user's rules onto the targets whose feed they cover, once the labels and the removal
+     * marks have moved. What another request stored since those were read is seen here: no row moves without its label,
+     * and no label stays without a rule.
      *
      * @param array<int, int> $targetByEntryId
      */
@@ -177,7 +168,9 @@ final readonly class RuleLabelRepository
             $this->copyToEntries($userId, $chunk);
             $this->deleteAfterMove($userId, $chunk);
         }
-        $this->deleteUnheldLabels($userId, self::collectEntryIds($targetByEntryId));
+        foreach (array_chunk(self::collectEntryIds($targetByEntryId), self::MOVES_PER_STATEMENT) as $entryIds) {
+            $this->deleteUnheldLabels($userId, $entryIds);
+        }
     }
 
     /** @param non-empty-list<int> $entryIds */
@@ -201,9 +194,8 @@ final readonly class RuleLabelRepository
     }
 
     /**
-     * The entries another rule sets the same label on. Locks every rule row of the entries, so neither a match nor
-     * another rule's removal changes the answer before this transaction ends. A rule too new for this transaction to
-     * see counts as one with the label: better a label too many than one lost.
+     * The entries another rule sets the same label on; no match and no removal changes that while the rows are locked.
+     * A rule this transaction cannot see yet counts too: better a label too many than one lost.
      *
      * @param non-empty-list<int> $entryIds
      *
@@ -212,7 +204,7 @@ final readonly class RuleLabelRepository
     private function findEntryIdsLeftToOthers(int $ruleId, array $entryIds): array
     {
         $entryIdsByRuleId = [];
-        foreach ($this->fetchLockedMatches($entryIds) as $match) {
+        foreach ($this->lockMatches($entryIds) as $match) {
             $entryIdsByRuleId[$match['ruleId']][] = $match['entryId'];
         }
         $ruleIdsOfOtherLabels = $this->findRuleIds(
@@ -229,15 +221,15 @@ final readonly class RuleLabelRepository
     }
 
     /**
-     * Every match of the entries, of any rule and user.
+     * Locks every match of the entries, of any rule and user.
      *
      * @param non-empty-list<int> $entryIds
      *
      * @return list<array{ruleId: int, entryId: int}>
      */
-    private function fetchLockedMatches(array $entryIds): array
+    private function lockMatches(array $entryIds): array
     {
-        return self::fetchMatches(
+        return self::readMatches(
             $this->createMatchQuery()
                 ->where('stored.entry IN (:entryIds)')
                 ->setParameter('entryIds', $entryIds)
@@ -258,7 +250,7 @@ final readonly class RuleLabelRepository
     {
         $matchedIds = [];
         foreach (array_chunk($entryIds, self::MOVES_PER_STATEMENT) as $chunk) {
-            $matches = self::fetchMatches(
+            $matches = self::readMatches(
                 $this->createMatchQuery()
                     ->where('stored.entry IN (:entryIds)')
                     ->setParameter('entryIds', $chunk)
@@ -316,35 +308,52 @@ final readonly class RuleLabelRepository
     }
 
     /**
-     * Looks up this user's rules, which a move has locked, and not those of others: MySQL would lock them here. A rule
-     * too new for this transaction to see is looked up as well, so that its label is not lost. By the index a move
-     * locked: by the primary key, MySQL would wait for a match that waits for the move.
+     * Deletes this user's rule labels that no match holds. Forced: by the primary key, MySQL would wait for a match
+     * that waits for the locks taken by this index.
      *
-     * @param list<int> $entryIds
+     * @param non-empty-list<int> $entryIds
      */
     private function deleteUnheldLabels(int $userId, array $entryIds): void
     {
-        $ruleIds = $this->findRuleIds('rule.user = :user', ['user' => $userId]);
-        $newestSeen = $this->findRuleIds(\sprintf('rule.id = (SELECT MAX(newest.id) FROM %s newest)', Rule::class), []);
         $connection = $this->entityManager->getConnection();
-        $forcedIndex = DatabasePlatform::isMySql($connection) ? 'FORCE INDEX (idx_entry_label_rule_entry)' : '';
-        foreach (array_chunk($entryIds, self::MOVES_PER_STATEMENT) as $chunk) {
-            $connection->executeStatement(
+        $connection->executeStatement(
+            \sprintf(
                 'DELETE FROM entry_label WHERE entry_id IN (:entryIds) AND by_hand = 0'
                 . ' AND label_id IN (SELECT id FROM label WHERE user_id = :user)'
-                . ' AND NOT EXISTS (SELECT 1 FROM entry_label_rule held ' . $forcedIndex
-                . ' JOIN rule ON rule.id = held.rule_id'
-                . ' WHERE held.entry_id = entry_label.entry_id AND rule.label_id = entry_label.label_id'
-                . ' AND (held.rule_id IN (:ruleIds) OR held.rule_id > :newestSeenId))',
-                [
-                    'entryIds' => $chunk,
-                    'user' => $userId,
-                    'ruleIds' => $ruleIds,
-                    'newestSeenId' => $newestSeen[0] ?? 0,
-                ],
-                ['entryIds' => ArrayParameterType::INTEGER, 'ruleIds' => ArrayParameterType::INTEGER],
-            );
-        }
+                . ' AND NOT EXISTS (SELECT 1 FROM entry_label_rule held %s JOIN rule ON rule.id = held.rule_id'
+                . ' WHERE held.entry_id = entry_label.entry_id AND held.rule_id NOT IN (:otherRuleIds)'
+                . ' AND rule.label_id = entry_label.label_id)',
+                DatabasePlatform::isMySql($connection) ? 'FORCE INDEX (idx_entry_label_rule_entry)' : '',
+            ),
+            [
+                'entryIds' => $entryIds,
+                'user' => $userId,
+                // Never empty: NOT IN () becomes NOT IN (NULL), which is true for no row.
+                'otherRuleIds' => [0, ...$this->findRuleIdsOfOtherUsers($userId, $entryIds)],
+            ],
+            ['entryIds' => ArrayParameterType::INTEGER, 'otherRuleIds' => ArrayParameterType::INTEGER],
+        );
+    }
+
+    /**
+     * Left out of the DELETE, which would lock them. A rule not seen yet is missing here and so still counts there.
+     *
+     * @param non-empty-list<int> $entryIds
+     *
+     * @return list<int>
+     */
+    private function findRuleIdsOfOtherUsers(int $userId, array $entryIds): array
+    {
+        return self::readIds(
+            $this->entityManager->createQueryBuilder()
+                ->select('DISTINCT IDENTITY(stored.rule) AS ruleId')
+                ->from(EntryLabelRule::class, 'stored')
+                ->join('stored.rule', 'rule')
+                ->where('stored.entry IN (:entryIds)')
+                ->andWhere('rule.user <> :user')
+                ->setParameter('entryIds', $entryIds)
+                ->setParameter('user', $userId),
+        );
     }
 
     /**
@@ -372,11 +381,12 @@ final readonly class RuleLabelRepository
      *
      * @param non-empty-list<int> $feedIds
      *
-     * @return list<array{ruleId: int, entryId: int}> lowest entry id first
+     * @return list<int> lowest first
      */
-    private function findMatchesInFeeds(int $userId, array $feedIds): array
+    private function findMatchedEntryIdsInFeeds(int $userId, array $feedIds): array
     {
         $query = $this->createMatchQuery()
+            ->select('DISTINCT IDENTITY(stored.entry) AS entryId')
             ->join('stored.rule', 'rule')
             ->join('stored.entry', 'entry')
             ->where('rule.user = :user')
@@ -384,7 +394,7 @@ final readonly class RuleLabelRepository
             ->setParameter('user', $userId)
             ->setParameter('feedIds', $feedIds);
 
-        return self::fetchMatches($query->getQuery());
+        return self::readIds($query);
     }
 
     private function createMatchQuery(): QueryBuilder
@@ -400,7 +410,7 @@ final readonly class RuleLabelRepository
      *
      * @return list<array{ruleId: int, entryId: int}>
      */
-    private static function fetchMatches(Query $query): array
+    private static function readMatches(Query $query): array
     {
         /** @var list<array{ruleId: int|string, entryId: int|string}> $rows */
         $rows = $query->getScalarResult();
@@ -426,7 +436,7 @@ final readonly class RuleLabelRepository
             $query->setParameter($name, $value);
         }
 
-        return self::fetchIds($query);
+        return self::readIds($query);
     }
 
     /**
@@ -448,11 +458,11 @@ final readonly class RuleLabelRepository
                 ->setParameter('feedIds', $exceptFeedIds);
         }
 
-        return self::fetchIds($query);
+        return self::readIds($query);
     }
 
     /** @return list<int> */
-    private static function fetchIds(QueryBuilder $query): array
+    private static function readIds(QueryBuilder $query): array
     {
         /** @var list<int|string> $ids */
         $ids = $query->getQuery()->getSingleColumnResult();

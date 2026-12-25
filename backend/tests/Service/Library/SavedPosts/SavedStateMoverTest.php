@@ -745,6 +745,36 @@ final class SavedStateMoverTest extends DbTestCase
         self::assertSame([], $this->findLabelRows($work));
     }
 
+    /** Ids do not commit in order: the rule that appears has a lower one than a rule the move saw. */
+    public function testALabelSetByARuleThatAppearsMeanwhileStays(): void
+    {
+        $work = $this->labelNamed($this->user, 'Work');
+        $appearing = $this->persistLabelingRule($work, 'appearing')->requireId();
+        $this->persistLabelingRule($work, 'seen');
+        $connection = $this->entityManager->getConnection();
+        $ruleRow = $connection->fetchAssociative('SELECT * FROM rule WHERE id = ?', [$appearing]);
+        self::assertIsArray($ruleRow);
+        $connection->delete('rule', ['id' => $appearing]);
+        $match = ['rule_id' => $appearing, 'entry_id' => $this->target->requireId()];
+        $this->recorder()->interruptBefore(
+            'NOT EXISTS (SELECT 1 FROM entry_label_rule held',
+            function () use ($connection, $ruleRow, $match, $work): void {
+                $connection->insert('rule', $ruleRow);
+                $connection->insert('entry_label_rule', $match);
+                $connection->insert('entry_label', [
+                    'label_id' => $work->requireId(),
+                    'entry_id' => $match['entry_id'],
+                    'labeled_at' => self::LATER_LABELING,
+                    'by_hand' => 0,
+                ]);
+            },
+        );
+
+        $this->moveSourceToTarget();
+
+        self::assertSame([[$match['entry_id'], $appearing]], $this->findLabelRows($work));
+    }
+
     public function testARuleLabelFromTheLastOfManySourcesStays(): void
     {
         $work = $this->labelNamed($this->user, 'Work');

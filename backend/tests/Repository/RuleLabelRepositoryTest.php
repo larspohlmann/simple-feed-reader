@@ -20,7 +20,9 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\PersistsEntryCopies;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\SimulatedFailure;
 
 final class RuleLabelRepositoryTest extends DbTestCase
 {
@@ -242,6 +244,33 @@ final class RuleLabelRepositoryTest extends DbTestCase
         self::assertCount(1, $this->findLabelRows($strangersLabel));
     }
 
+    public function testForgettingFeedsKeepsTheLabelOfARuleThatMatchedMeanwhile(): void
+    {
+        $this->match($this->first, $this->entry);
+        $this->recorder()->interruptBefore('DELETE FROM entry_label_rule', function (): void {
+            $this->match($this->persistLabelingRule($this->work, 'new'), $this->entry);
+        });
+
+        $this->ruleLabels()->deleteInFeeds($this->user->requireId(), [$this->feed->requireId()]);
+
+        self::assertCount(1, $this->findLabelRows($this->work));
+        self::assertNotContains($this->first->requireId(), array_column($this->findMatchRows($this->work), 1));
+    }
+
+    public function testTakingALabelOffThatBreaksOffLeavesTheLabelAndItsRules(): void
+    {
+        $this->matchBothRules($this->entry);
+        $this->recorder()->failQueriesMatching('DELETE FROM entry_label WHERE');
+
+        try {
+            $this->labeling()->detach($this->work, $this->entry);
+            self::fail('Taking the label off did not break off.');
+        } catch (SimulatedFailure) {
+        }
+
+        self::assertCount(2, $this->findLabelRows($this->work));
+    }
+
     public function testForgettingEntriesTakesTheRulesOfEveryReader(): void
     {
         $byHand = $this->persistEntry($this->feed, 'By hand');
@@ -276,6 +305,14 @@ final class RuleLabelRepositoryTest extends DbTestCase
     private function countLabels(): int
     {
         return $this->entityManager->getRepository(EntryLabel::class)->count(['label' => $this->work->requireId()]);
+    }
+
+    private function recorder(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+
+        return $recorder;
     }
 
     private function labeling(): EntryLabeling
