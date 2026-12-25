@@ -87,12 +87,16 @@ My calls:
 - A new table, owned by the Label module, holds every rule that sets its label on a post.
 - A label stays on a post while it was set by hand or at least one rule sets it. Removing or changing a rule takes away its
   own rows, then the labels nothing holds any more.
-- Setting a label by hand keeps the rules' rows beside it, so the post still counts as labelled by those rules. Removing
-  the rule then leaves the hand label. Taking a label off still clears it for every rule and keeps it off.
-- On the Rules page two rules that match the same post now both count it.
-- The hand-over of posts between rules stays for mutes only, as `muted_entry` keeps naming one rule.
+- A match is recorded beside a hand label too, whichever came first, and also when labels move between copies. So the post
+  counts for the rule and can reach the mail; removing the rule leaves the hand label (call).
+- Taking a label off clears the rules' rows on the post and on all its copies, and keeps it off. A copy the reader
+  labelled by hand keeps its hand label, as today (call).
+- On the Rules page a label rule now counts every post it matches that carries its label, also one that another rule or
+  the reader labelled first.
+- Handing posts over to another rule stays for mutes only, as `muted_entry` keeps naming one rule. An edited rule of either
+  action still matches the posts it just gave up at once, so its labels do not vanish until the next background pass.
 - The migration carries existing rule labels over (only development installs have any) and lets label rules match older
-  posts again in the background, to find the rules that came second.
+  posts again in the background, to find the matches not recorded so far. Until that ends they show "Matching".
 
 **Each source owns its part of the digest**
 
@@ -102,6 +106,9 @@ My calls:
   sources are tagged services in a fixed order, as rule actions and feed parsers are found today.
 - `DigestComposer` then only collects sections and turns posts into mail entries. It names no source, and the mail module
   no longer depends on Trending. The limit of 10 posts and the total live in one place, not in each finder.
+- A source may also name a page for the whole mail. "Open in the reader" uses the first one named by a source that has
+  sections, else the start page. Only saved searches name one, so today's links stay and a mail with only labels opens the
+  start page (call).
 - This closes no module cycle: `Outbound/Mail` reaches none of the three modules.
 
 **The rule and its switch**
@@ -127,7 +134,8 @@ My calls:
 Two pull requests, each fit to ship.
 
 1. **Refactoring.** Labels remember every rule, and the digest reads tagged sources. The mail and all pages stay as they
-   are, except that the second rule's count is now right. Existing tests prove it.
+   are, except for the higher counts of label rules and their "Matching" until the pass after the update is done. The
+   tests that pin the old rule of one rule per label change with it; all others prove the rest.
 2. **Feature.** The switch on a rule, the label sections in the mail, `RulesStore` and the Email digest page.
 
 ## Left to the builder
