@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Service\Curation\Trending;
 
 use App\Entity\Entry;
+use App\Entity\LinkCard;
+use App\Entity\LinkCardContent;
 use App\Entity\TrendingStory;
+use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Tests\DbTestCase;
+use App\Tests\Support\SharedLinks;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingRuns;
 use App\Tests\Support\TrendingWiring;
@@ -265,6 +269,34 @@ final class TrendingDayTickTest extends DbTestCase
             [self::TICKED_AT],
             $this->connection()->fetchFirstColumn("SELECT ticked_at FROM trending_snapshot WHERE time_window = 'day'"),
         );
+    }
+
+    public function testATickThatGrowsAStoryStoresTheLateCardOfItsPost(): void
+    {
+        $this->hafenstreik();
+        $post = $this->fixtures->hafenstreik(
+            $this->fixtures->feed('ann', SocialNetwork::Lemmy),
+            3,
+            '2031-05-14 09:30:00',
+        );
+        $this->fixtures->flush();
+        $this->buildDay();
+        [$storyId] = $this->storyIds();
+        $card = new LinkCardContent('https://news.example.com/hafen', 'Hamburg steht still', null, null, 'News');
+        $this->entityManager->persist(new LinkCard($post, 0, SharedLinks::of($this->entityManager, $card)));
+        $this->fixtures->hafenstreik($this->fixtures->feed('delta'), 4, '2031-05-14 12:03:00');
+        $this->fixtures->flush();
+
+        $this->tick();
+
+        self::assertSame(
+            ['news.example.com'],
+            $this->connection()->fetchFirstColumn(
+                'SELECT article_site FROM trending_story_entry WHERE entry_id = ?',
+                [$post->requireId()],
+            ),
+        );
+        self::assertSame(self::BUILT_AT, $this->joinedAt($storyId, $post));
     }
 
     public function testADayPlacementWhoseEntryLeftTheWindowIsRemoved(): void

@@ -30,7 +30,7 @@ final class TrendingStoryEntry
     #[ORM\Column(name: 'article_site', length: 255, nullable: true)]
     public readonly ?string $articleSite;
 
-    /** The shared link of the entry's first top-level card when the story was grouped: a post's article key. */
+    /** The shared link of the entry's first top-level card when a build last grouped it: a post's article key. */
     #[ORM\ManyToOne(targetEntity: SharedLink::class)]
     #[ORM\JoinColumn(name: 'shared_link_id', nullable: true, onDelete: 'SET NULL')]
     public readonly ?SharedLink $link;

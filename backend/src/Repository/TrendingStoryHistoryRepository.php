@@ -19,6 +19,9 @@ use Doctrine\ORM\EntityManagerInterface;
  * The one writer of Trending's stories, their members and where each window places them (#2128, #2272).
  *
  * @phpstan-type FollowRow array{followed_at: string, last_opened_at: string, include_in_digest: int}
+ * @phpstan-type StoredLinkRow array{
+ *     story_id: int|string, entry_id: int|string, article_site: ?string, shared_link_id: int|string|null,
+ * }
  */
 final readonly class TrendingStoryHistoryRepository
 {
@@ -106,6 +109,7 @@ final readonly class TrendingStoryHistoryRepository
             $storyId = $this->save($assignment, $build, $earliestJoins);
             $storyIdByEntry += array_fill_keys($assignment->group->entryIds(), $storyId);
         }
+        $this->refreshLinks(array_values(array_unique($storyIdByEntry)), $assignments);
 
         return $storyIdByEntry;
     }
@@ -331,13 +335,63 @@ final readonly class TrendingStoryHistoryRepository
                     $storyId,
                     $member->entryId,
                     $member->feedId,
-                    $member->articleSite === null ? null : mb_substr($member->articleSite, 0, self::SITE_LENGTH),
+                    self::cutSite($member->articleSite),
                     $member->sharedLinkId,
                     $joinedAts[$member->entryId],
                 ],
                 $members,
             ),
         );
+    }
+
+    /**
+     * A post's link card often arrives after the post joined, so a member takes the site and link its entry names now;
+     * its join stays, or the reader and the digest would see it as new again (#3238).
+     *
+     * @param list<int>                  $storyIds
+     * @param list<StoryAssignmentModel> $assignments
+     */
+    private function refreshLinks(array $storyIds, array $assignments): void
+    {
+        $linkedMembers = array_column(array_merge(...array_map(
+            static fn (StoryAssignmentModel $assignment): array => $assignment->group->linkedMembers(),
+            $assignments,
+        )), null, 'entryId');
+        foreach (array_chunk($storyIds, self::INSERT_ROWS) as $chunk) {
+            /** @var list<StoredLinkRow> $rows */
+            $rows = $this->connection()->fetchAllAssociative(
+                'SELECT story_id, entry_id, article_site, shared_link_id FROM trending_story_entry'
+                . ' WHERE story_id IN (?)',
+                [$chunk],
+                [ArrayParameterType::INTEGER],
+            );
+            foreach ($rows as $row) {
+                $member = $linkedMembers[(int) $row['entry_id']] ?? null;
+                if ($member !== null) {
+                    $this->refreshLink($row, $member);
+                }
+            }
+        }
+    }
+
+    /** @param StoredLinkRow $row */
+    private function refreshLink(array $row, StoryMemberModel $member): void
+    {
+        $storedLinkId = $row['shared_link_id'] === null ? null : (int) $row['shared_link_id'];
+        $articleSite = self::cutSite($member->articleSite);
+        if ($row['article_site'] === $articleSite && $storedLinkId === $member->sharedLinkId) {
+            return;
+        }
+        $this->connection()->update(
+            'trending_story_entry',
+            ['article_site' => $articleSite, 'shared_link_id' => $member->sharedLinkId],
+            ['story_id' => $row['story_id'], 'entry_id' => $row['entry_id']],
+        );
+    }
+
+    private static function cutSite(?string $articleSite): ?string
+    {
+        return $articleSite === null ? null : mb_substr($articleSite, 0, self::SITE_LENGTH);
     }
 
     /**

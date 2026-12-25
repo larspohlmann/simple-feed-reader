@@ -347,7 +347,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         $story = $this->fixtures->storyOfSites(
             TrendingWindow::Week,
             '2031-05-14 10:00:00',
-            [[$one, 'kept.example'], [$two, null]],
+            [[$one, 'stale.example'], [$two, null]],
         );
         $this->clearPlacements();
         $bystander = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $three);
@@ -355,7 +355,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
 
         $this->saveAndPlace(
             new StoryAssignmentModel(
-                $this->group([$one->requireId(), $two->requireId(), $three->requireId()], 'rewritten.example'),
+                $this->group([$one->requireId(), $two->requireId(), $three->requireId()], 'current.example'),
                 $story->requireId(),
                 [$one->requireId(), $two->requireId()],
             ),
@@ -371,7 +371,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             ],
             $this->members(),
         );
-        self::assertSame(['kept.example', null, 'rewritten.example', null], $this->sites());
+        self::assertSame(['current.example', 'current.example', 'current.example', null], $this->sites());
         self::assertSame(
             ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
             $this->joinTimes($story->requireId()),
@@ -380,6 +380,68 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
             $this->joinTimes($bystander->requireId()),
         );
+    }
+
+    public function testAStayingMemberTakesTheLinkItsEntryCarriesNow(): void
+    {
+        [$one] = $this->entries(1);
+        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', [[$one, 'news.example']]);
+        $linkId = SharedLinks::named($this->entityManager, 'https://news.example/vulkan', 'news.example');
+
+        $this->saveStaying($story, new StoryMemberModel($one->requireId(), 101, 'news.example', $linkId));
+
+        self::assertEquals([$one->requireId() => $linkId], $this->linksByEntry());
+        self::assertSame(['news.example'], $this->sites());
+    }
+
+    public function testAStayingMemberWhoseLinksNameNoStoryKeepsItsStoredSite(): void
+    {
+        [$one] = $this->entries(1);
+        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', [[$one, 'news.example']]);
+        $linkId = SharedLinks::named($this->entityManager, 'https://news.example/', 'news.example');
+
+        $this->saveStaying($story, new StoryMemberModel($one->requireId(), 101, null, $linkId));
+
+        self::assertSame(['news.example'], $this->sites());
+        self::assertSame([$one->requireId() => null], $this->linksByEntry());
+    }
+
+    public function testAMemberOutsideItsStorysGroupKeepsItsStoredSite(): void
+    {
+        [$one, $two] = $this->entries(2);
+        $story = $this->fixtures->storyOfSites(
+            TrendingWindow::Day,
+            '2031-05-14 10:00:00',
+            [[$one, null], [$two, 'news.example']],
+        );
+
+        $this->saveStaying($story, new StoryMemberModel($one->requireId(), 101, 'other.example'));
+
+        self::assertSame(['other.example', 'news.example'], $this->sites());
+    }
+
+    public function testASaveOverUnchangedLinksUpdatesNoMember(): void
+    {
+        [$one, $two] = $this->entries(2);
+        $linkId = SharedLinks::named($this->entityManager, 'https://news.example/vulkan', 'news.example');
+        $members = [
+            new StoryMemberModel($one->requireId(), 101, str_repeat('a', 300), $linkId),
+            new StoryMemberModel($two->requireId(), 101, null),
+        ];
+        $storyId = $this->saveNew(
+            TrendingWindow::Day,
+            new TrendingStoryModel($members, self::utc('2031-05-14 08:00:00'), self::utc('2031-05-14 09:00:00')),
+        );
+        $story = $this->entityManager->find(TrendingStory::class, $storyId);
+        self::assertNotNull($story);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->saveStaying($story, ...$members);
+
+        self::assertNotSame([], $recorder->queriesMatching('article_site'));
+        self::assertSame([], $recorder->queriesMatching('UPDATE trending_story_entry'));
     }
 
     public function testAnEntryJoiningASecondStoryKeepsItsEarliestJoin(): void
@@ -1054,6 +1116,20 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         TrendingWiring::placements($this->entityManager)->place($build, array_fill_keys($group->entryIds(), $storyId));
 
         return $storyId;
+    }
+
+    /** A day save of the story's group, all of it stored members. */
+    private function saveStaying(TrendingStory $story, StoryMemberModel $member, StoryMemberModel ...$others): void
+    {
+        $group = new TrendingStoryModel(
+            [$member, ...array_values($others)],
+            self::utc('2031-05-14 08:00:00'),
+            self::utc('2031-05-14 09:00:00'),
+        );
+        $this->save(
+            new StoryAssignmentModel($group, $story->requireId(), $group->entryIds()),
+            $this->build(TrendingWindow::Day),
+        );
     }
 
     private function save(StoryAssignmentModel $assignment, StoryBuildModel $build): int
