@@ -20,14 +20,9 @@ final class Version20261226120000 extends AbstractMigration
     {
         $this->abortIfUnsupportedPlatform();
 
-        if ($this->isMySql()) {
-            $this->addSql(
-                'ALTER TABLE label ADD favorites_position INT DEFAULT 0 NOT NULL, '
-                . 'ADD kept_position INT DEFAULT 0 NOT NULL',
-            );
-        } else {
-            $this->addSql('ALTER TABLE label ADD COLUMN favorites_position INTEGER DEFAULT 0 NOT NULL');
-            $this->addSql('ALTER TABLE label ADD COLUMN kept_position INTEGER DEFAULT 0 NOT NULL');
+        // MySQL commits the ALTER at once, so a retry after a failed UPDATE finds the columns there.
+        if (!$this->sm->introspectTableByUnquotedName('label')->hasColumn('favorites_position')) {
+            $this->addSectionColumns();
         }
 
         $this->addSql('UPDATE label SET favorites_position = position, kept_position = position');
@@ -44,6 +39,20 @@ final class Version20261226120000 extends AbstractMigration
     public function isTransactional(): bool
     {
         return !$this->isMySql();
+    }
+
+    private function addSectionColumns(): void
+    {
+        if ($this->isMySql()) {
+            $this->addSql(
+                'ALTER TABLE label ADD favorites_position INT DEFAULT 0 NOT NULL, '
+                . 'ADD kept_position INT DEFAULT 0 NOT NULL',
+            );
+
+            return;
+        }
+        $this->addSql('ALTER TABLE label ADD COLUMN favorites_position INTEGER DEFAULT 0 NOT NULL');
+        $this->addSql('ALTER TABLE label ADD COLUMN kept_position INTEGER DEFAULT 0 NOT NULL');
     }
 
     private function isMySql(): bool
