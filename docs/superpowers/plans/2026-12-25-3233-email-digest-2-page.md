@@ -64,14 +64,14 @@ public function testEditingARuleKeepsItsPlaceInTheDigest(): void        // PUT t
 
 **Files:**
 - Create: `backend/src/Service/Library/Label/DigestSource/LabelDigestSource.php`
-- Modify: `backend/src/Repository/{LabelRepository,RuleLabelRepository}.php`, `DigestLinkBuilder.php`, `DigestHtmlRenderer.php`, `Factory/DigestMailFactory.php`, `backend/translations/emails.{en,de,fr,es}.yaml`, `docs/architecture.md`, a scenario in `backend/tests/Performance/Scenario/`
+- Modify: `backend/src/Repository/{LabelRepository,EntryLabelDql}.php`, `DigestLinkBuilder.php`, `DigestHtmlRenderer.php`, `Factory/DigestMailFactory.php`, `backend/translations/emails.{en,de,fr,es}.yaml`, `docs/architecture.md`, a scenario in `backend/tests/Performance/Scenario/`
 - Test: `backend/tests/Service/Library/Label/DigestSource/LabelDigestSourceTest.php`, `DigestLinkBuilderTest`, `DigestTextRendererTest`, `DigestHtmlRendererTest`
 
 **Interfaces:**
 - Consumes: `DigestSourceInterface`, `DigestSectionModel`, `EntryLabelRule` (part 1), `rule.include_in_digest` (Task 1).
 - Produces:
   - `LabelRepository::findIncludedInDigestForUser(int $userId): list<Label>`: labels set by an included rule, by `position`, then id.
-  - `RuleLabelRepository::findUnreadIdsForDigest(int $userId, int $labelId, \DateTimeImmutable $since): list<int>`: newest first.
+  - `LabelRepository::findUnreadIdsForDigest(int $userId, int $labelId, \DateTimeImmutable $since): list<int>`: newest first, each post once. It sits there because that repository has the list scope and the copy fold already.
   - `LabelDigestSource`, priority 10, title the label's name, path `?view=labeled&label=<id>`, no `overviewPath` on its sections.
   - `DigestLinkBuilder::settingsUrl(): string` → `settings/email-digest`, in place of `settingsEmailUrl()`.
 
@@ -93,8 +93,8 @@ public function testSectionsFollowTheLabelOrder(): void
 public function testASectionLinksToTheLabelsFolder(): void
 ```
 
-- [ ] **Step 2: Implement.** Start from `unreadEntriesQueryBuilder()` with `effectiveDate > :since` and the scope of the Labels folder (`EntryListScope` for `EntryView::Labeled`, unread). A copy hides a post only when an included rule set the same label on it too, as saved searches fold within one search.
-- [ ] **Step 3: Extend the order test** of part 1: searches, stories, labels. Add `testAMailOfLabelsAloneOpensTheReadersStartPage`.
+- [ ] **Step 2: Implement.** Start from `unreadEntriesQueryBuilder()` with `effectiveDate > :since` and the scope of the Labels folder (`EntryListScope` for `EntryView::Labeled`, unread). A copy hides a post only when an included rule set the same label on it too, as saved searches fold within one search; that is a new condition beside `buildSharedRuleCondition()`, which asks for the same rule. A post two included rules labelled must come back once.
+- [ ] **Step 3: Extend the order test** of part 1: searches, stories, labels. Drop the composer tests that repeat what a source's own test proves (`testAStorySectionLinksToItsStory`). Add `testAMailOfLabelsAloneOpensTheReadersStartPage`.
 - [ ] **Step 4: Change the mail texts**, with the renderer tests first. Everything else in the mail stays.
 
 | | `digest.intro` | `manage_link_label` |
