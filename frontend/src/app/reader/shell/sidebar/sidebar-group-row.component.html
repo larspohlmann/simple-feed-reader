@@ -1,10 +1,38 @@
-<a
-  class="nav grow"
-  [class.active]="active()"
-  [routerLink]="['/']"
-  [queryParams]="link()"
-  queryParamsHandling="merge"
+@if (organising()) {
+  <button
+    class="nav grow"
+    type="button"
+    [class.active]="active()"
+    [attr.aria-expanded]="expanded()"
+    (click)="toggled.emit()"
+  >
+    <ng-container *ngTemplateOutlet="title" />
+  </button>
+} @else {
+  <a
+    class="nav grow"
+    [class.active]="active()"
+    [routerLink]="['/']"
+    [queryParams]="link()"
+    queryParamsHandling="merge"
+  >
+    <ng-container *ngTemplateOutlet="title" />
+  </a>
+}
+<ng-content />
+<button
+  class="chevzone"
+  type="button"
+  [attr.aria-expanded]="expanded()"
+  [attr.aria-label]="toggleLabel()"
+  [attr.aria-describedby]="subtagCount() > 0 ? subtags.descriptionId : null"
+  (click)="toggled.emit()"
 >
+  <app-icon [name]="expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
+  <app-sidebar-subtag-badge #subtags [count]="subtagCount()" />
+</button>
+
+<ng-template #title>
   <span
     class="lead favicon-slot"
     [class.hidden-feed]="excluded()"
@@ -19,16 +47,4 @@
   @if (count() > 0) {
     <span class="count">{{ count() }}</span>
   }
-</a>
-<ng-content />
-<button
-  class="chevzone"
-  type="button"
-  [attr.aria-expanded]="expanded()"
-  [attr.aria-label]="toggleLabel()"
-  [attr.aria-describedby]="subtagCount() > 0 ? subtags.descriptionId : null"
-  (click)="toggled.emit()"
->
-  <app-icon [name]="expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
-  <app-sidebar-subtag-badge #subtags [count]="subtagCount()" />
-</button>
+</ng-template>

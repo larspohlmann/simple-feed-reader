@@ -1,8 +1,10 @@
 import { test, expect, Page } from '@playwright/test';
+import { aFollowedStoryWire } from '../src/testing/entry-testing';
+import { labelTallies } from '../src/testing/label-testing';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { settleAnimations } from './support/animations';
 import { signInAsAdmin } from './support/auth';
-import { subscriptionsJson } from './support/reader';
+import { savedSearchesJson, subscriptionsJson } from './support/reader';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 
 const NEWS_TAG = makeTag(1, 'News', { position: 0 });
@@ -45,6 +47,24 @@ async function stubSidebarData(page: Page): Promise<void> {
       ? route.fulfill({ status: 200, json: { entries: [], nextCursor: null } })
       : route.fallback(),
   );
+  await page.route('**/api/labels', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, json: labelTallies() })
+      : route.fallback(),
+  );
+  await page.route('**/api/saved-searches', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, json: savedSearchesJson() })
+      : route.fallback(),
+  );
+  await page.route('**/api/trending/followed', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status: 200,
+          json: { stories: [aFollowedStoryWire({ headline: 'Harbour bridge' })] },
+        })
+      : route.fallback(),
+  );
 }
 
 test.describe('Sidebar on a phone', () => {
@@ -82,6 +102,19 @@ test.describe('Sidebar on a phone', () => {
     await expect(sidebar.getByRole('link', { name: /All items/ })).toBeHidden();
     await expect(sidebar.getByRole('button', { name: 'Refresh' })).toBeHidden();
 
+    // Every folder starts collapsed, also News, which was open in the drawer.
+    await expect(sidebar.getByRole('button', { name: 'Manage News' })).toBeHidden();
+    await sidebar.getByRole('button', { name: 'Toggle tags' }).click();
+    await expect(sidebar.getByRole('button', { name: 'Manage News' })).toBeVisible();
+    await expect(sidebar.getByText('The Verge')).toBeHidden();
+
+    await sidebar.getByRole('button', { name: 'Show or hide followed stories' }).click();
+    await sidebar.getByRole('button', { name: 'Manage Harbour bridge' }).click();
+    const storySheet = page.getByRole('menu', { name: 'Harbour bridge' });
+    await expect(storySheet.getByRole('menuitem', { name: 'Unfollow story' })).toBeVisible();
+    await page.locator('.cdk-overlay-backdrop').click({ position: { x: 10, y: 10 } });
+    await expect(storySheet).toBeHidden();
+
     // The row menu is a bottom sheet, fully inside the viewport (#185: the old
     // popover could leave the screen).
     await sidebar.getByRole('button', { name: 'Manage News' }).click();
@@ -104,10 +137,54 @@ test.describe('Sidebar on a phone', () => {
     await expect(sheet).toBeHidden();
     await sidebar.getByRole('switch', { name: 'Organise' }).click();
     await expect(sidebar.getByRole('link', { name: /All items/ })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: /The Verge/ })).toBeVisible();
 
     // The sheet's own close button dismisses it.
     await sidebar.getByRole('button', { name: 'Close sidebar' }).click();
     await expect(drawer).not.toHaveClass(/\bopen\b/);
+  });
+
+  test('a feed dragged out of a tag lands in the collapsed Feeds list', async ({ page }) => {
+    // Tall enough to keep the drag clear of the edges, where the list scrolls under the pointer.
+    await page.setViewportSize({ width: 375, height: 1000 });
+    await stubSidebarData(page);
+    await page.route('**/api/subscriptions/5/move-to-tag', (route) =>
+      route.fulfill({ status: 200, json: { subscription: SUBS.subscriptions[0] } }),
+    );
+    const signedIn = await signInAsAdmin(page);
+    test.skip(
+      !signedIn,
+      'seeded admin login unavailable (run app:e2e:seed-admin against the stack)',
+    );
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    const sidebar = page.getByRole('navigation', { name: 'Feeds' });
+    await sidebar.getByRole('switch', { name: 'Organise' }).click();
+    await sidebar.getByRole('button', { name: 'Toggle tags' }).click();
+    await sidebar.getByRole('button', { name: 'Toggle News' }).click();
+    await expect(sidebar.getByText('Daring Fireball')).toBeHidden();
+
+    await expect(
+      sidebar.getByRole('button', { name: 'Show or hide followed stories' }),
+    ).toBeVisible();
+    const handle = sidebar.locator('.tagfeeds .handle').first();
+    await settleAnimations(page.locator('aside.sidebar'));
+    const grip = (await handle.boundingBox())!;
+    const x = grip.x + grip.width / 2;
+    const y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 2, y + 12, { steps: 4 });
+    await expect(sidebar.getByText('Daring Fireball')).toBeVisible();
+    const feeds = (await sidebar.locator('.feedlist').boundingBox())!;
+    await page.mouse.move(x + 20, feeds.y + feeds.height / 2, { steps: 15 });
+    const move = page.waitForRequest(
+      (request) =>
+        request.method() === 'PATCH' && request.url().endsWith('/subscriptions/5/move-to-tag'),
+      { timeout: 5_000 },
+    );
+    await page.mouse.up();
+
+    expect((await move).postDataJSON()).toMatchObject({ toTagId: null });
   });
 
   test('a swipe below an empty list opens the drawer (#2046)', async ({ page }) => {

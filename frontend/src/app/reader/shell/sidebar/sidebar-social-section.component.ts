@@ -5,7 +5,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { NetworkFeedKind, SocialNetworkName } from '../../../core/social-network';
-import { PersistedToggle, persistedToggle } from '../../../core/preferences/persisted-toggle';
+import { FolderToggle } from '../../../core/preferences/folder-toggle';
+import { persistedToggle } from '../../../core/preferences/persisted-toggle';
 import { Selection, notificationsNetworkOf } from '../../query/query';
 import { selectionQueryParams } from '../../query/selection-params';
 import { LayoutService } from '../../layout.service';
@@ -17,6 +18,7 @@ import {
   SocialSection,
 } from '../../state/social-sections';
 import { ActiveDictionary } from '../../../core/i18n/active-dictionary';
+import { organisableToggle } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarNotificationsBellComponent } from './sidebar-notifications-bell.component';
 import { SidebarComposeButtonComponent } from './sidebar-compose-button.component';
@@ -65,11 +67,14 @@ export class SidebarSocialSectionComponent {
   private readonly dictionary = inject(ActiveDictionary);
   private readonly textPosts = inject(TextPostComposer);
 
-  private readonly collapsible = persistedToggle(() => collapsedKey(this.section().network));
-  protected readonly expanded = this.collapsible.expanded;
+  protected readonly networkToggle = organisableToggle({
+    folder: () => this.section().network,
+    organising: this.organising,
+    drawer: persistedToggle(() => collapsedKey(this.section().network)),
+  });
   protected readonly groupToggles = Object.fromEntries(
     NETWORK_FEED_KINDS_IN_ORDER.map((kind) => [kind, this.groupToggle(kind)]),
-  ) as Readonly<Record<NetworkFeedKind, PersistedToggle>>;
+  ) as Readonly<Record<NetworkFeedKind, FolderToggle>>;
   protected readonly feedGroups = computed(() => {
     const section = this.section();
     return NETWORK_FEED_KINDS_IN_ORDER.map((kind) => ({
@@ -117,11 +122,11 @@ export class SidebarSocialSectionComponent {
     this.textPosts.open(network);
   }
 
-  protected toggle(): void {
-    this.collapsible.toggle();
-  }
-
-  private groupToggle(kind: NetworkFeedKind): PersistedToggle {
-    return persistedToggle(() => groupCollapsedKey(this.section().network, kind), 'collapsed');
+  private groupToggle(kind: NetworkFeedKind): FolderToggle {
+    return organisableToggle({
+      folder: () => `${this.section().network}-${kind}`,
+      organising: this.organising,
+      drawer: persistedToggle(() => groupCollapsedKey(this.section().network, kind), 'collapsed'),
+    });
   }
 }

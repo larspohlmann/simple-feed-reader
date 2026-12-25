@@ -3,6 +3,7 @@
 @use 'sidebar-row' as row;
 @include row.card;
 @include row.row-slot;
+@include row.toggle-button('.section-toggle');
 @include row.section-head;
 @include row.chevron('.section-chevron');
 @include row.feed-drag;
@@ -120,7 +121,7 @@
 }
 
 /* The airy sheet's first group: no rule under the search band or the drawer's title. */
-:host-context(.sidebar-airy) .views-group:nth-child(1 of .views-group) {
+:host-context(.sidebar-airy) .sidebar:not(.organising) .views-group:nth-child(1 of .views-group) {
   padding-top: var(--space-1);
   border-top-color: transparent;
 }
@@ -166,6 +167,7 @@
 
 .sidebar.organising {
   --row-inset: 0px;
+  --row-end: 0px;
   --row-fs: var(--fs-base);
 
   @include row.organise-placeholder-margin;
@@ -230,12 +232,8 @@
   --row-inset: 0px;
 }
 
-.organising .tags-head {
-  padding-right: 0;
-}
-
-.organising .card.collections-card {
-  padding: var(--card-pad-y) var(--sidebar-card-pad);
+.organising .card.views-group {
+  padding-block: var(--card-pad-y);
 }
 
 .offline [inert] {

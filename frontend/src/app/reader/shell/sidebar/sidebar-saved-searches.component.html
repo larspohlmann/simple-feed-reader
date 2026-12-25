@@ -1,30 +1,47 @@
 @if (savedSearches().length) {
-  <div class="folder-head savedsearch-head" [class.current]="combinedActive()">
-    <!-- savedsearch-toggle carries no CSS; it is a test anchor for specs and e2e. Keep it. -->
-    <a class="section-link savedsearch-toggle" [routerLink]="['/searches/saved/all']">
+  <div class="folder-head savedsearch-head" [class.current]="!organising() && combinedActive()">
+    <ng-template #headTitle>
       <app-icon name="saved_search" size="md" />
       <span class="label">{{ 'reader.savedSearches' | transloco }}</span>
-      @if (savedSearchesUnread() > 0) {
-        <span class="count section-count">{{ savedSearchesUnread() }}</span>
-      }
-    </a>
+    </ng-template>
+    @if (organising()) {
+      <button
+        class="section-link section-toggle"
+        type="button"
+        [attr.aria-expanded]="list.open()"
+        (click)="list.toggle()"
+      >
+        <ng-container [ngTemplateOutlet]="headTitle" />
+      </button>
+    } @else {
+      <!-- savedsearch-toggle carries no CSS; it is a test anchor for specs and e2e. Keep it. -->
+      <a class="section-link savedsearch-toggle" [routerLink]="['/searches/saved/all']">
+        <ng-container [ngTemplateOutlet]="headTitle" />
+        @if (savedSearchesUnread() > 0) {
+          <span class="count section-count">{{ savedSearchesUnread() }}</span>
+        }
+      </a>
+    }
     <span class="slot" aria-hidden="true"></span>
     <button
       class="chevzone"
       type="button"
-      [attr.aria-expanded]="savedSearchesExpanded()"
+      [attr.aria-expanded]="list.open()"
       [attr.aria-label]="'reader.toggleSavedSearches' | transloco"
-      (click)="toggleSavedSearches()"
+      (click)="list.toggle()"
     >
-      <app-icon [name]="savedSearchesExpanded() ? 'expand_more' : 'chevron_right'" size="dense" />
+      <app-icon [name]="list.open() ? 'expand_more' : 'chevron_right'" size="dense" />
     </button>
   </div>
-  @if (savedSearchesExpanded()) {
+  @if (list.open()) {
     <div class="sublist">
-      @for (saved of savedSearchList.visible(); track saved.id) {
+      @for (saved of list.capped.visible(); track saved.id) {
         @let marked = digestOn() && saved.includeInDigest;
-        <div class="savedsearch-item" [class.active]="saved.id === activeSavedSearchId()">
-          <a class="nav" [routerLink]="['/searches/saved', saved.slug]">
+        <div
+          class="savedsearch-item"
+          [class.active]="!organising() && saved.id === activeSavedSearchId()"
+        >
+          <ng-template #rowContent>
             <app-icon name="search" size="md" />
             <span class="saved-term-group">
               <span class="name saved-term">{{ saved.term }}</span>
@@ -56,40 +73,58 @@
             @if (marked) {
               <app-digest-marker />
             }
-            @if (saved.unreadCount > 0 || marked) {
-              <span class="count">{{ saved.unreadCount || '' }}</span>
-            }
-          </a>
-          <app-sidebar-row-menu
-            [menuKey]="'saved-search-' + saved.id"
-            [label]="'reader.savedSearchMenu' | transloco"
-          >
-            <ng-template>
-              @if (digestOn()) {
-                <app-menu-checkbox
-                  [label]="'reader.digest.include' | transloco"
-                  [checked]="saved.includeInDigest"
-                  (toggled)="searches.setIncludeInDigest(saved.id, !saved.includeInDigest)"
-                />
-                <hr />
+          </ng-template>
+          @if (organising()) {
+            <span class="nav"><ng-container [ngTemplateOutlet]="rowContent" /></span>
+            <button
+              class="dots"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-label]="'reader.manage' | transloco: { name: saved.term }"
+              (click)="openSheet(saved)"
+            >
+              <app-icon name="more_horiz" size="md" />
+            </button>
+          } @else {
+            <a class="nav" [routerLink]="['/searches/saved', saved.slug]">
+              <ng-container [ngTemplateOutlet]="rowContent" />
+              @if (saved.unreadCount > 0 || marked) {
+                <span class="count">{{ saved.unreadCount || '' }}</span>
               }
-              <button
-                role="menuitem"
-                class="danger"
-                (click)="removeSavedSearch.emit(saved.id); rows.closeMenu()"
-              >
-                {{ 'reader.removeSavedSearch' | transloco }}
-              </button>
-            </ng-template>
-          </app-sidebar-row-menu>
+            </a>
+            <app-sidebar-row-menu
+              [menuKey]="'saved-search-' + saved.id"
+              [label]="'reader.savedSearchMenu' | transloco"
+            >
+              <ng-template>
+                @if (digestOn()) {
+                  <app-menu-checkbox
+                    [label]="'reader.digest.include' | transloco"
+                    [checked]="saved.includeInDigest"
+                    (toggled)="searches.setIncludeInDigest(saved.id, !saved.includeInDigest)"
+                  />
+                  <hr />
+                }
+                <button
+                  role="menuitem"
+                  class="danger"
+                  (click)="removeSavedSearch.emit(saved.id); rows.closeMenu()"
+                >
+                  {{ 'reader.removeSavedSearch' | transloco }}
+                </button>
+              </ng-template>
+            </app-sidebar-row-menu>
+          }
           <span class="trail" aria-hidden="true"></span>
         </div>
       }
-      <app-sidebar-show-more
-        [expanded]="savedSearchList.expanded()"
-        [hiddenCount]="savedSearchList.hiddenCount()"
-        (toggled)="savedSearchList.toggle()"
-      />
+      @if (!organising()) {
+        <app-sidebar-show-more
+          [expanded]="list.capped.expanded()"
+          [hiddenCount]="list.capped.hiddenCount()"
+          (toggled)="list.capped.toggle()"
+        />
+      }
     </div>
   }
 }

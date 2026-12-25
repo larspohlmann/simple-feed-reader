@@ -2,6 +2,7 @@
 @use 'sidebar-row' as row;
 @include row.card;
 @include row.row-slot;
+@include row.toggle-button('.section-toggle');
 @include row.section-head;
 @include row.chevron('.section-chevron');
 @include row.dots;
@@ -116,6 +117,8 @@
 :host-context(.sidebar-airy) .divider {
   border-top-color: var(--airy-hrule);
 }
+
+@include row.dots-beside-chevron('.section-head > .dots');
 
 .organising .section-head :is(.favicon-slot, app-network-logo) {
   --icon-lead-self: var(--icon-sm);

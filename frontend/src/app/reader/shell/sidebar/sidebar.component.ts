@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   computed,
@@ -33,6 +34,7 @@ import { SidebarFollowedStoriesComponent } from './sidebar-followed-stories.comp
 import { SidebarCollectionComponent } from './sidebar-collection.component';
 import { SidebarSavedSearchesComponent } from './sidebar-saved-searches.component';
 import { SidebarSocialSectionComponent } from './sidebar-social-section.component';
+import { OrganiseFolders, organisableToggle } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarTagTreeComponent } from './sidebar-tag-tree.component';
 import { SidebarTagsHeadMenuComponent } from './sidebar-tags-head-menu.component';
@@ -99,7 +101,7 @@ const FEEDS_COLLAPSED_KEY = 'sfr.feeds.collapsed';
   ],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
-  providers: [SidebarRowActions, TagDragSession],
+  providers: [SidebarRowActions, TagDragSession, OrganiseFolders],
   host: { '[class.sidebar-no-counts]': '!counts.visible()' },
 })
 export class SidebarComponent {
@@ -165,6 +167,8 @@ export class SidebarComponent {
   readonly visibility = inject(SidebarVisibilityService);
   protected readonly counts = inject(SidebarCountsService);
   private readonly tagsStore = inject(TagsStore);
+  private readonly folders = inject(OrganiseFolders);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   readonly organising = model(false);
 
   private readonly collapseButton = viewChild<ElementRef<HTMLButtonElement>>('collapseButton');
@@ -180,14 +184,25 @@ export class SidebarComponent {
   private readonly exitOrganiseOnFinePointer = effect(() => {
     if (!this.screen.isCoarse()) untracked(() => this.organising.set(false));
   });
+
+  private readonly collapseFoldersOnOrganise = effect(() => {
+    if (this.organising()) untracked(() => this.folders.closeAll());
+  });
+
   readonly expanded = signal<ReadonlySet<number>>(new Set());
+  protected readonly openTags = computed(() =>
+    this.organising() ? this.folders.openTags() : this.expanded(),
+  );
 
   /** Unlike the in-memory Saved-searches and per-tag toggles, the Tags section persists across reloads. */
   private readonly tagsSection = persistedToggle(() => TAGS_COLLAPSED_KEY);
-  readonly tagsExpanded = this.tagsSection.expanded;
   protected readonly tagsHead: SectionHeadView = {
     group: 'tags',
-    section: this.tagsSection,
+    section: organisableToggle({
+      folder: () => 'tags',
+      organising: this.organising,
+      drawer: this.tagsSection,
+    }),
     icon: 'sell',
     label: 'reader.tags',
     toggleLabel: 'reader.toggleTags',
@@ -216,10 +231,13 @@ export class SidebarComponent {
   /** The drop list the Feeds section heads stays mounted while collapsed (see the template), so a feed drag out of
    *  a tag still lands. */
   private readonly feedsSection = persistedToggle(() => FEEDS_COLLAPSED_KEY);
-  readonly feedsExpanded = this.feedsSection.expanded;
   protected readonly feedsHead: SectionHeadView = {
     group: 'feeds',
-    section: this.feedsSection,
+    section: organisableToggle({
+      folder: () => 'feeds',
+      organising: this.organising,
+      drawer: this.feedsSection,
+    }),
     icon: 'rss_feed',
     label: 'reader.feeds',
     toggleLabel: 'reader.toggleFeeds',
@@ -244,8 +262,15 @@ export class SidebarComponent {
   /** Stable drop-target for the untagged bucket. */
   readonly untaggedDrop: DropData = { kind: 'untagged' };
 
+  protected setOpenTags(tagIds: ReadonlySet<number>): void {
+    if (this.organising()) this.folders.setOpenTags(tagIds);
+    else this.expanded.set(tagIds);
+  }
+
   onFeedDragStart(): void {
     this.dragging.set(true);
+    // CDK measures the drop lists right after this event; a Feeds list still collapsed then takes no drop.
+    this.changeDetector.detectChanges();
   }
 
   onDragEnd(): void {

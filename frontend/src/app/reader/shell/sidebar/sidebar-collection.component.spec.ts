@@ -21,6 +21,7 @@ import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { ExportDialogService } from '../../export/export-dialog.service';
 import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
 import { SidebarCollectionComponent } from './sidebar-collection.component';
+import { OrganiseFolders } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 
 const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelTally =>
@@ -53,6 +54,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     TestBed.configureTestingModule({
       imports: [SidebarCollectionComponent, provideTranslocoTesting()],
       providers: [
+        OrganiseFolders,
         provideRouter([{ path: '**', children: [] }]),
         {
           provide: LabelsStore,
@@ -169,6 +171,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     const browsing = mount('favorites');
     toggle(browsing);
     const organising = mount('favorites', { kind: 'all', unread: false }, true);
+    toggle(organising);
 
     for (const fixture of [browsing, organising]) {
       const icons = Array.from(root(fixture).querySelectorAll('.label-row .nav app-icon')).map(
@@ -647,6 +650,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       openSheet.mockReturnValue(of('edit'));
       labels.set([tally(1, 'Home')]);
       const fixture = organise('favorites');
+      toggle(fixture);
 
       expect(root(fixture).querySelector('app-sidebar-row-menu')).toBeNull();
       root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
@@ -670,21 +674,78 @@ describe('SidebarCollectionComponent (#2581)', () => {
       );
     });
 
-    it('lists the labels without a toggle, a link or a count while organising', () => {
+    it('lists the labels without a link or a count while organising', () => {
       labels.set([tally(1, 'Home')]);
       const fixture = organise('favorites');
+      toggle(fixture);
 
       expect(rowNames(fixture)).toEqual(['Home', 'Unlabeled']);
-      expect(root(fixture).querySelector('.chevzone')).toBeNull();
       expect(root(fixture).querySelector('a')).toBeNull();
       expect(root(fixture).querySelector('.count, .section-count')).toBeNull();
       expect(root(fixture).querySelectorAll('.handle-gap')).toHaveLength(1);
+    });
+
+    it('starts with its labels folded while organising, and opens from the title or the chevron', () => {
+      labels.set([tally(1, 'Home')]);
+      const fixture = organise('favorites');
+      const chevronState = (): string | null =>
+        root(fixture).querySelector('.chevzone')!.getAttribute('aria-expanded');
+      expect(rowNames(fixture)).toEqual([]);
+      expect(chevronState()).toBe('false');
+
+      const title = root(fixture).querySelector<HTMLButtonElement>(
+        '.collection-head button.section-link',
+      )!;
+      expect(title.getAttribute('aria-expanded')).toBe('false');
+      title.click();
+      fixture.detectChanges();
+      expect(rowNames(fixture)).toEqual(['Home', 'Unlabeled']);
+      expect(title.getAttribute('aria-expanded')).toBe('true');
+      expect(chevronState()).toBe('true');
+
+      toggle(fixture);
+      expect(rowNames(fixture)).toEqual([]);
+      expect(localStorage.getItem('sfr.sidebar.favorites.collapsed')).toBeNull();
+    });
+
+    it('has no chevron and a plain title while organising without label folders', () => {
+      const fixture = organise('favorites');
+
+      expect(root(fixture).querySelector('.chevzone')).toBeNull();
+      expect(root(fixture).querySelector('.collection-head .section-link')!.tagName).toBe('SPAN');
+      expect(dotsIn(fixture)).toBe(1);
+    });
+
+    it('does not open the folder of the label that is showing while organising', () => {
+      labels.set([tally(1, 'Home'), tally(2, 'Work')]);
+      coarse.set(true);
+      const fixture = mount('favorites', { kind: 'favorites', label: 2 }, true);
+
+      expect(rowNames(fixture)).toEqual([]);
+    });
+
+    it('keeps a folder closed by its chevron closed after organising', () => {
+      labels.set([tally(1, 'Home'), tally(2, 'Work')]);
+      coarse.set(true);
+      const fixture = mount('favorites', { kind: 'favorites', label: 2 });
+      expect(rowNames(fixture)).toEqual(['Home', 'Work', 'Unlabeled']);
+      toggle(fixture);
+
+      fixture.componentRef.setInput('organising', true);
+      fixture.detectChanges();
+      toggle(fixture);
+      expect(rowNames(fixture)).toEqual(['Home', 'Work', 'Unlabeled']);
+      fixture.componentRef.setInput('organising', false);
+      fixture.detectChanges();
+
+      expect(rowNames(fixture)).toEqual([]);
     });
 
     it('highlights no row while organising, whatever the selection filters by', () => {
       labels.set([tally(1, 'Home'), tally(2, 'Work')]);
       coarse.set(true);
       const fixture = mount('favorites', { kind: 'favorites', label: 2 }, true);
+      toggle(fixture);
 
       expect(root(fixture).querySelectorAll('.label-row.active')).toHaveLength(0);
     });
@@ -705,6 +766,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       remove.mockReturnValue(of(undefined));
       labels.set([tally(1, 'Home', { articleCount: 3 })]);
       const fixture = organise('favorites');
+      toggle(fixture);
 
       root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
 
@@ -721,6 +783,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       openSheet.mockReturnValue(of('export'));
       labels.set([tally(4, 'Home')]);
       const fixture = organise('kept');
+      toggle(fixture);
 
       root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
 
@@ -735,6 +798,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       openSheet.mockReturnValue(of('export'));
       labels.set([tally(4, 'Home')]);
       const fixture = organise('favorites');
+      toggle(fixture);
 
       root(fixture).querySelector<HTMLButtonElement>('.collection-head .dots')!.click();
       const rows = root(fixture).querySelectorAll<HTMLButtonElement>('.label-row .dots');
@@ -965,6 +1029,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     it('lists every label and no link while organising', () => {
       labels.set(eight);
       const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+      toggle(fixture);
 
       expect(rowNames(fixture)).toHaveLength(9);
       expect(showMore(fixture)).toBeNull();
@@ -994,6 +1059,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
     it('gives each label row a handle while organising, and Unlabeled none', () => {
       const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+      toggle(fixture);
 
       const rows = Array.from(root(fixture).querySelectorAll('.label-row'));
       expect(rows.map((row) => row.querySelector('.handle') !== null)).toEqual([
@@ -1064,6 +1130,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       it('moves the last label up one place from the sheet while organising', () => {
         openSheet.mockReturnValue(of('moveUp'));
         const fixture = mount('favorites', { kind: 'favorites', label: 8 }, true);
+        toggle(fixture);
 
         root(fixture)
           .querySelectorAll<HTMLButtonElement>('.label-drop .label-row .dots')[7]
@@ -1124,6 +1191,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       ])('stores %s from the sheet in Kept over the Kept order', (choice, ids) => {
         openSheet.mockReturnValue(of(choice));
         const fixture = mount('kept', { kind: 'all', unread: false }, true);
+        toggle(fixture);
 
         root(fixture)
           .querySelectorAll<HTMLButtonElement>('.label-drop .label-row .dots')[2]
@@ -1144,6 +1212,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     it('moves a label down past the next label this collection shows', () => {
       openSheet.mockReturnValue(of('moveDown'));
       const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+      toggle(fixture);
 
       root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
 
@@ -1160,6 +1229,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     it('moves the last label up and offers no move down from it', () => {
       openSheet.mockReturnValue(of('moveUp'));
       const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+      toggle(fixture);
 
       root(fixture).querySelectorAll<HTMLButtonElement>('.label-drop .label-row .dots')[2].click();
 

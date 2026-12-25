@@ -1,6 +1,7 @@
 @use '../../../theme/busy';
 @use 'sidebar-row' as row;
 @include row.row-parts;
+@include row.toggle-button('.section-toggle');
 @include row.folder-head;
 @include row.chevron('.chevzone');
 @include row.dots;
@@ -19,6 +20,7 @@
 
 @include row.row-link('.nav');
 @include row.row-states('.label-row', '.label-row.active');
+@include row.organise-columns;
 
 .label-row:not(.active) .nav > :is(app-label-glyph, app-icon) {
   color: var(--text-muted);
@@ -29,9 +31,8 @@
 }
 
 @include row.menu-takes-chevron-column('.label-row .dots');
-@include row.menu-takes-chevron-column('.collection-head .dots');
+@include row.dots-beside-chevron('.collection-head > .dots', $gap: var(--row-gap));
 
-.folder-head,
 .label-row,
 app-sidebar-show-more {
   --row-inset: var(--icon-lead-space);

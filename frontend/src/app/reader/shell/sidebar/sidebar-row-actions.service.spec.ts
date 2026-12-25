@@ -22,7 +22,7 @@ import {
   ActionSheetData,
 } from '../../../shared/action-sheet/action-sheet.component';
 import { makeSubscription } from '../../testing/subscription.factory';
-import { SidebarRowActions } from './sidebar-row-actions.service';
+import { DigestRow, SidebarRowActions } from './sidebar-row-actions.service';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { ExclusionSurface, INCLUSION_FLAG } from '../../feed-exclusions';
 
@@ -136,6 +136,83 @@ describe('SidebarRowActions', () => {
 
       expect(choices).not.toHaveBeenCalled();
       expect(rows.menuFor()).toBe('sub-5');
+    });
+  });
+
+  describe('the sheet of a saved search or followed story (#3257)', () => {
+    const included = signal(false);
+    const setIncluded = jest.fn((value: boolean) => included.set(value));
+    const remove = jest.fn();
+    const sheetOpen = jest.fn();
+    const row: DigestRow = {
+      title: 'climate',
+      digestOn: true,
+      isIncluded: included,
+      setIncluded,
+      removeLabel: 'Remove saved search',
+      remove,
+    };
+
+    beforeEach(() => {
+      included.set(false);
+      jest.clearAllMocks();
+      sheetOpen.mockReturnValue(of(undefined));
+      TestBed.configureTestingModule({
+        imports: [provideTranslocoTesting()],
+        providers: [
+          SidebarRowActions,
+          { provide: ActionSheet, useValue: { open: sheetOpen } },
+          { provide: ManageActions, useValue: {} },
+          { provide: TagActions, useValue: {} },
+          { provide: NetworkSurfaceSwitches, useValue: {} },
+          { provide: SubscriptionsStore, useValue: { subscriptions: signal([]) } },
+          { provide: TagsStore, useValue: tagsStoreStub(signal<TagDto[]>([])) },
+        ],
+      });
+    });
+
+    it('offers the digest switch, then the removal', () => {
+      TestBed.inject(SidebarRowActions).openDigestRowSheet(row);
+
+      expect(sheetOpen).toHaveBeenCalledWith({
+        title: 'climate',
+        actions: [
+          expect.objectContaining({ id: 'includeInDigest', label: 'Include in digest' }),
+          ACTION_SHEET_DIVIDER,
+          { id: 'remove', label: 'Remove saved search', danger: true },
+        ],
+      });
+    });
+
+    it('offers only the removal with the digest off', () => {
+      TestBed.inject(SidebarRowActions).openDigestRowSheet({ ...row, digestOn: false });
+
+      expect(sheetOpen).toHaveBeenCalledWith({
+        title: 'climate',
+        actions: [{ id: 'remove', label: 'Remove saved search', danger: true }],
+      });
+    });
+
+    it('flips from the live row, so a second tap undoes the first', () => {
+      TestBed.inject(SidebarRowActions).openDigestRowSheet(row);
+      const check = (sheetOpen.mock.calls[0][0] as ActionSheetData).actions[0] as ActionSheetCheck;
+      expect(check.checked()).toBe(false);
+
+      check.toggle();
+      expect(check.checked()).toBe(true);
+      check.toggle();
+
+      expect(setIncluded.mock.calls).toEqual([[true], [false]]);
+      expect(check.checked()).toBe(false);
+    });
+
+    it('removes only when the removal is chosen', () => {
+      TestBed.inject(SidebarRowActions).openDigestRowSheet(row);
+      expect(remove).not.toHaveBeenCalled();
+
+      sheetOpen.mockReturnValue(of('remove'));
+      TestBed.inject(SidebarRowActions).openDigestRowSheet(row);
+      expect(remove).toHaveBeenCalledTimes(1);
     });
   });
 

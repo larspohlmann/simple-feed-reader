@@ -40,6 +40,7 @@ import { isCollectionSelection } from '../../labels/label-folder';
 import { Selection } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { organisableToggle } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
@@ -156,19 +157,25 @@ export class SidebarCollectionComponent {
     showAll: this.organising,
   });
 
-  protected readonly folder = folderToggle(
+  private readonly drawerFolder = folderToggle(
     () => `sfr.sidebar.${this.collection()}.collapsed`,
     this.activeFilter,
   );
+  protected readonly folder = organisableToggle({
+    folder: this.collection,
+    organising: this.organising,
+    drawer: {
+      expanded: this.drawerFolder.expanded,
+      toggle: () => {
+        this.drawerFolder.toggle();
+        this.labelList.collapse();
+      },
+    },
+  });
 
   protected readonly headCurrent = computed(
     () => this.selection().kind === this.collection() && this.activeFilter() === null,
   );
-
-  protected toggleFolder(): void {
-    this.folder.toggle();
-    this.labelList.collapse();
-  }
 
   protected listName(): string {
     return this.transloco.translate(`reader.${this.collection()}`);
