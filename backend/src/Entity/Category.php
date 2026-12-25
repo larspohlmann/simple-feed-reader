@@ -22,7 +22,8 @@ final class Category
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(name: 'canonical_key', length: 128)]
+    /** `utf8mb4_0900_bin`: byte-exact and NO PAD, like tag names, so the unique index agrees with identity(). */
+    #[ORM\Column(name: 'canonical_key', length: 128, options: ['collation' => 'utf8mb4_0900_bin'])]
     private string $canonicalKey;
 
     /**
@@ -30,7 +31,7 @@ final class Category
      * Empty string, never NULL: MySQL and SQLite both treat NULLs as distinct
      * in a unique index, which would let duplicate schemeless rows through.
      */
-    #[ORM\Column(length: 255, options: ['default' => ''])]
+    #[ORM\Column(length: 255, options: ['default' => '', 'collation' => 'utf8mb4_0900_bin'])]
     private string $scheme;
 
     public function __construct(string $canonicalKey, string $scheme)
