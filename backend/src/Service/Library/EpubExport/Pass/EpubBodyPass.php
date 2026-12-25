@@ -154,8 +154,10 @@ final class EpubBodyPass
     private function copyLinkAddress(Element $source, Element $copy): void
     {
         $address = AddressAttribute::read($source, 'href');
-        if (AbsoluteHttpUrl::matches($address) || str_starts_with(strtolower($address), 'mailto:')) {
-            $copy->setAttribute('href', $address);
+        $isLinked = AbsoluteHttpUrl::matches($address) || str_starts_with(strtolower($address), 'mailto:');
+        $uri = $isLinked ? AddressAttribute::buildUri($address) : null;
+        if ($uri !== null) {
+            $copy->setAttribute('href', $uri);
         }
     }
 
@@ -194,8 +196,9 @@ final class EpubBodyPass
             }
 
             $address = AddressAttribute::read($candidate, 'src');
-            if (AbsoluteHttpUrl::matches($address)) {
-                return $address;
+            $uri = AbsoluteHttpUrl::matches($address) ? AddressAttribute::buildUri($address) : null;
+            if ($uri !== null) {
+                return $uri;
             }
         }
 

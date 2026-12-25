@@ -122,7 +122,7 @@ final class EpubWriterTest extends KernelTestCase
         $meta = $this->text($entries['OEBPS/article-001.xhtml'], '//h:p[@class="meta"]');
         self::assertStringContainsString('ab', $meta);
         $link = $this->query($entries['OEBPS/article-001.xhtml'], '//h:p[@class="original"]/h:a')[0];
-        self::assertSame('https://e.example/?a=1&b="', $link->getAttribute('href'));
+        self::assertSame('https://e.example/?a=1&b=%22', $link->getAttribute('href'));
     }
 
     public function testTheContentsListsFeedsAndTheirArticles(): void
@@ -205,6 +205,16 @@ final class EpubWriterTest extends KernelTestCase
         self::assertCount(0, $this->query($bare, '//h:a'));
     }
 
+    public function testTheOriginalIsLinkedByAValidUri(): void
+    {
+        $entries = $this->write($this->buildBook(sections: [
+            new EpubSectionModel('Alpha', [$this->buildArticle('First', url: 'https://e.example/a]#b#c')]),
+        ]));
+
+        $link = $this->query($entries['OEBPS/article-001.xhtml'], '//h:p[@class="original"]/h:a')[0];
+        self::assertSame('https://e.example/a%5D#b%23c', $link->getAttribute('href'));
+    }
+
     #[DataProvider('addressesThatAreNotLinked')]
     public function testOnlyAWebAddressIsLinked(string $address): void
     {
@@ -221,6 +231,7 @@ final class EpubWriterTest extends KernelTestCase
         yield 'script' => ['javascript:alert(1)'];
         yield 'data' => ['data:text/html,x'];
         yield 'relative' => ['/a'];
+        yield 'no valid port' => ['http://tel:116123/'];
     }
 
     #[DataProvider('notes')]

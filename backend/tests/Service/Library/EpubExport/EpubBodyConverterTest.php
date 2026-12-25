@@ -152,6 +152,11 @@ final class EpubBodyConverterTest extends KernelTestCase
         yield 'javascript' => ['javascript:alert(1)', '<a>go</a>'];
         yield 'relative' => ['/a', '<a>go</a>'];
         yield 'fragment' => ['#note', '<a>go</a>'];
+        yield 'characters no URI holds' => [
+            'https://e.example/a]#b#c',
+            '<a href="https://e.example/a%5D#b%23c">go</a>',
+        ];
+        yield 'no valid port' => ['http://tel:116123/', '<a>go</a>'];
     }
 
     #[DataProvider('media')]
@@ -179,6 +184,14 @@ final class EpubBodyConverterTest extends KernelTestCase
         yield 'already in a paragraph' => [
             '<p><video src="https://v.example/a.mp4"></video></p>',
             '<p><a href="https://v.example/a.mp4">Video</a></p>',
+        ];
+        yield 'characters no URI holds' => [
+            '<video src="https://v.example/[a].mp4"></video>',
+            '<p><a href="https://v.example/%5Ba%5D.mp4">Video</a></p>',
+        ];
+        yield 'first valid address' => [
+            '<video src="http://tel:116123/"><source src="https://v.example/b.mp4"></video>',
+            '<p><a href="https://v.example/b.mp4">Video</a></p>',
         ];
         yield 'no address' => ['<video><source src="/a.mp4">fallback</video><audio></audio>', ''];
     }

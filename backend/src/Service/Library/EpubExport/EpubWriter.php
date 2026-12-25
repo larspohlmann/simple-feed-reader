@@ -9,6 +9,7 @@ use App\Service\Library\EpubExport\Model\EpubArticleModel;
 use App\Service\Library\EpubExport\Model\EpubBookModel;
 use App\Service\Library\EpubExport\Model\EpubImageModel;
 use App\Service\Library\EpubExport\Model\EpubSectionModel;
+use App\Service\Library\EpubExport\Support\AddressAttribute;
 use App\Service\Library\EpubExport\Support\XmlText;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -162,14 +163,14 @@ final readonly class EpubWriter
         $title = trim(XmlText::clean($article->title));
         $author = trim(XmlText::clean($article->author ?? ''));
         $date = (string) $dateFormatter->format($article->publishedAt);
-        $url = XmlText::clean($article->url ?? '');
+        $url = AbsoluteHttpUrl::keepIfAbsolute(XmlText::clean($article->url ?? ''));
 
         return [
             'title' => $title !== '' ? $title : ($author !== '' ? $author : $feedTitle) . ' – ' . $date,
             'feed' => $feedTitle,
             'author' => $author,
             'date' => $date,
-            'url' => AbsoluteHttpUrl::matches($url) ? $url : '',
+            'url' => $url === null ? '' : (AddressAttribute::buildUri($url) ?? ''),
             'note' => $article->note->value ?? '',
             'body' => $article->bodyXhtml,
         ];
