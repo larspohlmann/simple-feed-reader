@@ -16,11 +16,11 @@ screenshots; the [gallery](screenshots.md) has more.
   which fills the reader pane while keeping a margin of page on both sides.
 - Read/unread tracking with "mark all read", favorites, and a separate
   "keep" list. Put your own labels on any article: they show as pills on each
-  row and in the article header. Only favorites and kept articles are never
-  cleaned up. Labels in the sidebar, there once an article has a label, lists
-  everything you labelled, with a folder per label and its unread count, and can
-  show only unread posts or mark them all read; Favorites and Kept have a folder
-  for each label in use there.
+  row and in the article header. A label does not keep an article from being
+  cleaned up; making it a favorite or keeping it does. Labels in the sidebar,
+  there once an article has a label, lists everything you labelled, with a
+  folder per label and its unread count, and can show only unread posts or mark
+  them all read; Favorites and Kept have a folder for each label in use there.
 - Export Favorites, Kept, Labels or a single label as a bookmarks file (`bookmarks.html`,
   for browsers and tools such as Raindrop, Linkding, Wallabag or Pinboard) or as
   Google Reader JSON with the article text and labels, for feed readers such as

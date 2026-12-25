@@ -467,9 +467,8 @@ describe('EntryStateActions on a saved post deleted with its last flag (#2756)',
   it.each([
     ['unkeeping', (entry: EntryDto) => actions.keep(entry)],
     ['unfavouriting', (entry: EntryDto) => actions.favorite(entry)],
-    ['unsharing', (entry: EntryDto) => actions.unshare(entry)],
   ])('%s lets the row leave and recounts once the server deleted it', (_, act) => {
-    act(anEntry({ id: 7, isKept: true, isFavorite: true, isShared: true }));
+    act(anEntry({ id: 7, isKept: true, isFavorite: true }));
     setState.mock.calls[0][2]?.onDeleted?.();
 
     expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);

@@ -47,7 +47,6 @@ final readonly class RuleActions
         return $this->buildWithdrawnResults($rule, $keptFeedIds, $entryIds);
     }
 
-    /** Gives up everything the rule did, and leaves to the reader what can stay without a rule. */
     public function release(Rule $rule): WithdrawnResultsModel
     {
         return $this->buildWithdrawnResults($rule, [], $this->selectHandler($rule)->release($rule->requireId()));
