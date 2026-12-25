@@ -158,6 +158,8 @@ All with a bearer token alone, JSON in and out, errors as `application/problem+j
   texts are deflated.
 - **XHTML.** The text is already sanitised. The writer keeps only what EPUB allows: it drops `data-` attributes, `loading`,
   `target` and unknown elements, and links with an address that is not http, https or mailto.
+  An address is written as a strict URI, with the characters one may not hold percent-encoded; one that still is none is
+  left out and its text stays.
 - **Background task.** `epub_exports`, once a minute, with its queue (waiting exports, age of the oldest; an old one alone is
   no warning, as a long book takes longer than the limit) and a check that
   hides and idles it while no user has an export.
