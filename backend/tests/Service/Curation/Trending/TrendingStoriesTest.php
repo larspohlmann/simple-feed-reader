@@ -870,6 +870,43 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertCount(1, $this->storiesFor(TrendingWindow::Day)[0]->posts);
     }
 
+    public function testTwoStoriesHoldingOneCrossPostEachListTheirOwnPost(): void
+    {
+        [$games, $technology] = array_map(
+            fn (string $community): Entry => $this->crossPost(
+                $community,
+                'https://lemmy.example.com/post/' . $community,
+                '2031-05-14 09:00:00',
+            ),
+            ['games', 'technology'],
+        );
+        [$alpha, $beta] = $this->articleFeeds('alpha', 'beta');
+        $first = $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 10:00:00',
+            $this->fixtures->entry($alpha, 'Alpha first', '2031-05-14 08:00:00'),
+            $this->fixtures->entry($beta, 'Beta first', '2031-05-14 08:30:00'),
+            $games,
+        );
+        $second = $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 11:00:00',
+            $this->fixtures->entry($alpha, 'Alpha second', '2031-05-14 09:00:00'),
+            $this->fixtures->entry($beta, 'Beta second', '2031-05-14 09:30:00'),
+            $technology,
+        );
+
+        $postsByStory = [];
+        foreach ($this->storiesFor(TrendingWindow::Day) as $card) {
+            $postsByStory[$this->storyIdOf($card)] = self::idsOf($card->posts);
+        }
+
+        self::assertEquals(
+            [$first->requireId() => [$games->requireId()], $second->requireId() => [$technology->requireId()]],
+            $postsByStory,
+        );
+    }
+
     #[DataProvider('plainCopyDates')]
     public function testACopyOfAPostThatSharesAnArticleIsNoPostOfItsOwn(string $plainCopyDate): void
     {

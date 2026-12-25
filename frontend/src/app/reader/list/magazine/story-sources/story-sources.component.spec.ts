@@ -3,7 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { EntryDto } from '../../../models';
-import { StoryArticleDto, TrendingStoryDto } from '../../../trending/trending.models';
+import {
+  StoryArticleDto,
+  TrendingStoryDto,
+  TrendingWindow,
+} from '../../../trending/trending.models';
 import { StorySourcesComponent } from './story-sources.component';
 import { provideTranslocoTesting } from '../../../../../testing/transloco-testing';
 import { EntryActionHandler } from '../../../entry/entry-actions/entry-action-handler';
@@ -12,7 +16,6 @@ import { provideAccountIdentity } from '../../../../../testing/account-identity-
 import { LinkReaderNavigation } from '../../../shell/link-reader-navigation.service';
 import { provideConnectivityForTest } from '../../../../../testing/connectivity-testing';
 import { ListContext } from '../../../state/list-context';
-import { TrendingWindow } from '../../../trending/trending.models';
 
 const open = jest.fn();
 const navigation = { layer: jest.fn(), openAlone: jest.fn() };
