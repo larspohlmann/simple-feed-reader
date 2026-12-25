@@ -96,7 +96,7 @@ EPUB exports
 - **Time.** The worker takes at most 20 seconds each minute, so its other tasks are not held up (call). The tick gives
   what is left of its window. A step starts only with 5 seconds left; a very slow page or image can run past the end, as
   one page load may take 20 seconds (call). In the dev log a page took about one second.
-- **Order in the tick:** after transcripts.
+- **Order in the tick:** last (call). A book takes all the time it gets, so any task after it would starve while one waits.
 - **Progress** counts finished articles.
 - **Failure** (agreed). An unreadable page or image never fails a book. A crash or a storage error leaves the step
   undone, and the next run tries again. The third start of the same step takes the feed's text instead of the page, or
@@ -152,7 +152,8 @@ All with a bearer token alone, JSON in and out, errors as `application/problem+j
 - **Images** come through the image proxy service the reader uses, so hosts that want cookies work here too.
 - **XHTML.** The text is already sanitised. The writer keeps only what EPUB allows: it drops `data-` attributes, `loading`,
   `target` and unknown elements, and links with an address that is not http, https or mailto.
-- **Background task.** `epub_exports`, once a minute, with its queue (waiting exports, age of the oldest) and a check that
+- **Background task.** `epub_exports`, once a minute, with its queue (waiting exports, age of the oldest; an old one alone is
+  no warning, as a long book takes longer than the limit) and a check that
   hides and idles it while no user has an export.
 
 ## Texts and docs
