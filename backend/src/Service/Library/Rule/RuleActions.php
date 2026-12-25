@@ -49,7 +49,6 @@ final readonly class RuleActions
         return new WithdrawnResultsModel(
             $ruleId,
             $action,
-            $rule->getActionTargetId(),
             $keptFeedIds,
             $handler->withdraw($ruleId, $keptFeedIds),
             $handler->hasResultPerRule(),

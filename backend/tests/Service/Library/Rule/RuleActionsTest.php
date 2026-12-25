@@ -108,7 +108,7 @@ final class RuleActionsTest extends KernelTestCase
     public function testWithdrawAsksOnlyTheRulesOwnHandler(): void
     {
         self::assertEquals(
-            new WithdrawnResultsModel(7, RuleAction::Mute, 0, [3], [21, 22], false),
+            new WithdrawnResultsModel(7, RuleAction::Mute, [3], [21, 22], false),
             $this->actions->withdraw(self::buildMuteRule(7), [3]),
         );
 

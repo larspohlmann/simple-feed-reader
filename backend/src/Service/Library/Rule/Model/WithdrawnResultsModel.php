@@ -16,7 +16,6 @@ final readonly class WithdrawnResultsModel
     public function __construct(
         public int $ruleId,
         public RuleAction $action,
-        public int $actionTargetId,
         public array $keptFeedIds,
         public array $entryIds,
         public bool $hasResultPerRule,
@@ -33,8 +32,6 @@ final readonly class WithdrawnResultsModel
             return [] === $this->keptFeedIds;
         }
 
-        return !$this->hasResultPerRule
-            && $rule->action === $this->action
-            && $rule->actionTargetId === $this->actionTargetId;
+        return !$this->hasResultPerRule && $rule->action === $this->action;
     }
 }
