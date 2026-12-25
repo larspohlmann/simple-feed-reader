@@ -13,20 +13,28 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\SocialFeedKind;
 use App\Exception\ValidationException;
+use App\Repository\FeedRepository;
+use App\Repository\UserRepository;
 use App\Service\Identity\Account\AccountDeleter;
 use App\Service\Identity\Account\Exception\LastAdminException;
+use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
+use App\Service\Library\EpubExport\EpubExportFiles;
+use App\Service\Operations\Admin\SelfActionGuard;
 use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LeavesEpubFiles;
 use App\Tests\Support\PrivateFeedsWiring;
 use App\Tests\Support\RecommendationRunFixtures;
+use App\Tests\Support\RefusesEpubRemovals;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Filesystem\Exception\IOException;
 
 final class AccountDeleterTest extends DbTestCase
 {
     use LeavesEpubFiles;
+    use RefusesEpubRemovals;
 
     private const string NOW = '2026-07-01 10:00:00';
 
@@ -233,5 +241,49 @@ final class AccountDeleterTest extends DbTestCase
 
         self::assertDirectoryDoesNotExist($theirs);
         self::assertDirectoryExists($others);
+    }
+    public function testAFailedFileRemovalKeepsTheAccount(): void
+    {
+        $admin = $this->userFactory->create('admin-stuck@example.com', roles: ['ROLE_ADMIN']);
+        $target = $this->userFactory->create('target-stuck@example.com');
+        $feed = new Feed('https://stuck.example.com/rss');
+        $this->entityManager->persist($feed);
+        $this->entityManager->persist(new Subscription($target, $feed, new \DateTimeImmutable(self::NOW)));
+        $this->entityManager->flush();
+        $targetId = $target->requireId();
+        $feedId = $feed->requireId();
+
+        try {
+            $this->buildDeleterWithUnremovableFiles()->deleteAsAdmin($target, $admin);
+            self::fail('The storage error must reach the caller.');
+        } catch (IOException) {
+        }
+
+        $this->entityManager->clear();
+        self::assertNotNull($this->entityManager->find(User::class, $targetId));
+        self::assertNotNull($this->entityManager->find(Feed::class, $feedId));
+        self::assertSame(1, $this->entityManager->getRepository(Subscription::class)->count(['user' => $targetId]));
+    }
+
+    private function buildDeleterWithUnremovableFiles(): AccountDeleter
+    {
+        $container = self::getContainer();
+        $users = $container->get(UserRepository::class);
+        self::assertInstanceOf(UserRepository::class, $users);
+        $feeds = $container->get(FeedRepository::class);
+        self::assertInstanceOf(FeedRepository::class, $feeds);
+        $reclaimer = $container->get(OrphanedFeedReclaimer::class);
+        self::assertInstanceOf(OrphanedFeedReclaimer::class, $reclaimer);
+        $guard = $container->get(SelfActionGuard::class);
+        self::assertInstanceOf(SelfActionGuard::class, $guard);
+
+        return new AccountDeleter(
+            $this->entityManager,
+            $users,
+            $feeds,
+            $reclaimer,
+            $guard,
+            $this->buildUnremovableEpubFiles(),
+        );
     }
 }

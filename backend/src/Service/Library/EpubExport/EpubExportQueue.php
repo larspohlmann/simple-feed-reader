@@ -78,11 +78,9 @@ final readonly class EpubExportQueue
 
     public function delete(EpubExport $export): void
     {
-        $userId = $export->getUser()->requireId();
-        $exportId = $export->requireId();
+        $this->files->removeExport($export->getUser()->requireId(), $export->requireId());
         $this->entityManager->remove($export);
         $this->entityManager->flush();
-        $this->files->removeExport($userId, $exportId);
     }
 
     private function ensureRoomForAnotherWaiting(int $userId): void

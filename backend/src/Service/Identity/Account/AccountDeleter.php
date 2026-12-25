@@ -47,13 +47,13 @@ final readonly class AccountDeleter
         $userId = $user->requireId();
         $feedIds = $this->feeds->idsSubscribedByUser($userId);
 
+        $this->epubExportFiles->removeAllForUser($userId);
         $this->entityManager->remove($user);
         $this->entityManager->flush();
 
         foreach ($feedIds as $feedId) {
             $this->orphanedFeeds->reclaim($feedId);
         }
-        $this->epubExportFiles->removeAllForUser($userId);
     }
 
     private function ensureNotTheLastAdmin(User $user): void

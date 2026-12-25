@@ -52,22 +52,28 @@ use App\Enum\StoryAiTask;
 use App\Enum\SummarySource;
 use App\Enum\TrendingWindow;
 use App\Enum\YourStreamPrecision;
+use App\Repository\AccountWipeRepository;
+use App\Repository\ReadingSettingsRepository;
 use App\Service\Identity\Account\AccountReset;
+use App\Service\Library\EpubExport\EpubExportFiles;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LeavesEpubFiles;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\OpenedPages;
+use App\Tests\Support\RefusesEpubRemovals;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\TrendingFixtures;
+use Symfony\Component\Filesystem\Exception\IOException;
 
 final class AccountResetTest extends DbTestCase
 {
     use LeavesEpubFiles;
     use MutesEntries;
     use NamesLabels;
+    use RefusesEpubRemovals;
     use SeedsUsers;
 
     private const string LAST_CHECKED_AT = '2026-10-17 11:00:00';
@@ -578,6 +584,41 @@ final class AccountResetTest extends DbTestCase
 
         self::assertDirectoryDoesNotExist($theirs);
         self::assertDirectoryExists($others);
+    }
+
+    public function testAFailedFileRemovalKeepsTheAccountsRows(): void
+    {
+        [$user] = $this->seedAccount('reset-stuck@example.com');
+        $userId = $user->requireId();
+
+        try {
+            $this->buildResetWithUnremovableFiles()->reset($user);
+            self::fail('The storage error must reach the caller.');
+        } catch (IOException) {
+        }
+
+        $this->entityManager->clear();
+        foreach ([Subscription::class, Tag::class, EntryState::class, RecommendationRun::class] as $owned) {
+            self::assertSame(1, $this->entityManager->getRepository($owned)->count(['user' => $userId]), $owned);
+        }
+        $kept = $this->entityManager->find(User::class, $userId);
+        self::assertInstanceOf(User::class, $kept);
+        self::assertTrue(StoredUserSettings::reading($this->entityManager, $kept)->isScrapeFallbackEnabled());
+    }
+
+    private function buildResetWithUnremovableFiles(): AccountReset
+    {
+        $wipe = self::getContainer()->get(AccountWipeRepository::class);
+        self::assertInstanceOf(AccountWipeRepository::class, $wipe);
+        $readingSettings = self::getContainer()->get(ReadingSettingsRepository::class);
+        self::assertInstanceOf(ReadingSettingsRepository::class, $readingSettings);
+
+        return new AccountReset(
+            $wipe,
+            $readingSettings,
+            $this->entityManager,
+            $this->buildUnremovableEpubFiles(),
+        );
     }
 
     public function testASecondResetIsANoOp(): void

@@ -32,14 +32,17 @@ use App\Service\Library\EpubExport\Model\EpubExportLimitsModel;
 use App\Service\Library\SavedListExport\Model\SavedListScopeModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\NamesLabels;
+use App\Tests\Support\RefusesEpubRemovals;
 use App\Tests\Support\SeedsUsers;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class EpubExportQueueTest extends DbTestCase
 {
     use NamesLabels;
+    use RefusesEpubRemovals;
     use SeedsUsers;
 
     private const string NOW = '2026-12-25 10:00:00';
@@ -61,7 +64,7 @@ final class EpubExportQueueTest extends DbTestCase
         $this->files = new EpubExportFiles(new Filesystem(), $this->directory);
         $this->exports = self::getContainer()->get(EpubExportRepository::class);
         $this->articles = self::getContainer()->get(EpubExportArticleRepository::class);
-        $this->queue = $this->buildQueue();
+        $this->queue = $this->buildQueue($this->files);
         $this->reader = $this->user('epub-queue@example.com');
         $this->feed = new Feed('https://example.com/feed.xml');
         $this->entityManager->persist($this->feed);
@@ -217,7 +220,22 @@ final class EpubExportQueueTest extends DbTestCase
         self::assertDirectoryDoesNotExist($exportDirectory);
     }
 
-    private function buildQueue(): EpubExportQueue
+    public function testAFailedFileRemovalKeepsTheRow(): void
+    {
+        $export = $this->seedExports($this->reader, 1, EpubExportStatus::Ready)[0];
+        $queue = $this->buildQueue($this->buildUnremovableEpubFiles());
+
+        try {
+            $queue->delete($export);
+            self::fail('The storage error must reach the caller.');
+        } catch (IOException) {
+        }
+
+        $this->entityManager->clear();
+        self::assertSame(1, $this->exports->count());
+    }
+
+    private function buildQueue(EpubExportFiles $files): EpubExportQueue
     {
         $container = self::getContainer();
         $translator = $container->get(TranslatorInterface::class);
@@ -234,7 +252,7 @@ final class EpubExportQueueTest extends DbTestCase
             $this->articles,
             new EpubSelectionRepository($predicates, $collapse, $projection),
             new EpubExportName($translator),
-            $this->files,
+            $files,
             new NaiveUtcClock(new MockClock(self::NOW, 'UTC')),
             $this->entityManager,
         );

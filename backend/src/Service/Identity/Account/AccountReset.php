@@ -26,12 +26,12 @@ final readonly class AccountReset
 
     public function reset(User $user): void
     {
+        $this->epubExportFiles->removeAllForUser($user->requireId());
         $this->wipe->deleteRecommendationData($user);
         $this->wipe->deleteOwnedRows($user);
         $this->wipe->deletePrivateFeedSyncMemory($user);
         $this->readingSettings->forUser($user)->setScrapeFallbackEnabled(false);
         $this->entityManager->flush();
-        $this->epubExportFiles->removeAllForUser($user->requireId());
         $this->entityManager->clear();
     }
 }
