@@ -45,9 +45,9 @@ final readonly class LabelOrdering
     public function orderRestored(User $user, array $restoredLabels): void
     {
         $listed = $this->applyRestoredLabels($user, $restoredLabels);
-        $unlisted = self::sortAlphabetically(array_diff_key($this->collectOwnedLabelsById($user), $listed));
+        $alphabetical = self::sortAlphabetically($this->collectOwnedLabelsById($user));
         foreach (LabelCollection::cases() as $collection) {
-            self::numberCollection($collection, self::sortByPositionIn($collection, $listed) + $unlisted);
+            self::numberCollection($collection, self::sortByPositionIn($collection, $listed) + $alphabetical);
         }
         $this->entityManager->flush();
     }
