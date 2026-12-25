@@ -13,62 +13,52 @@ use App\Service\Library\EpubExport\Support\XmlText;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
-use ZipStream\CompressionMethod;
-use ZipStream\ZipStream;
 
 /** EPUB 3, plus the contents list of EPUB 2, which older e-readers need. */
 final readonly class EpubWriter
 {
-    // ZipStream adds an extra field to every name it flags as UTF-8, which `mimetype` must not have.
-    // A comment that is not UTF-8 stops the flag.
-    private const string UNFLAGGING_COMMENT = "\xFF";
-
     public function __construct(
         private Environment $twig,
         private TranslatorInterface $translator,
     ) {
     }
 
+    /** @throws IOException when any part of the book cannot be stored */
     public function write(EpubBookModel $book, string $path): void
     {
-        $stream = fopen($path, 'wb');
-        if ($stream === false) {
-            throw new IOException('The book cannot be written.', path: $path);
-        }
+        $zip = new \ZipArchive();
+        $this->requireStored($zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true);
         try {
-            $this->writeArchive($book, $stream);
-        } finally {
-            fclose($stream);
+            $this->addEntries($zip, $book);
+        } catch (\Throwable $exception) {
+            // An archive that is freed with entries in it is written after all.
+            $zip->unchangeAll();
+            throw $exception;
+        }
+        $this->requireStored(@$zip->close());
+    }
+
+    private function addEntries(\ZipArchive $zip, EpubBookModel $book): void
+    {
+        $this->requireStored($zip->addFromString('mimetype', 'application/epub+zip'));
+        $this->requireStored($zip->setCompressionName('mimetype', \ZipArchive::CM_STORE));
+        $images = $this->selectDistinctImages($book);
+        foreach ($this->renderTexts($book, $images) as $name => $text) {
+            $this->requireStored($zip->addFromString($name, $text));
+            $this->requireStored($zip->setCompressionName($name, \ZipArchive::CM_DEFLATE));
+        }
+        foreach ($images as $image) {
+            $name = 'OEBPS/' . $image->pathInBook;
+            $this->requireStored(@$zip->addFile($image->file, $name));
+            $this->requireStored($zip->setCompressionName($name, \ZipArchive::CM_STORE));
         }
     }
 
-    /** @param resource $stream */
-    private function writeArchive(EpubBookModel $book, $stream): void
+    private function requireStored(bool $isStored): void
     {
-        $zip = new ZipStream(
-            outputStream: $stream,
-            enableZip64: false,
-            defaultEnableZeroHeader: false,
-            sendHttpHeaders: false,
-        );
-        $zip->addFile(
-            fileName: 'mimetype',
-            data: 'application/epub+zip',
-            comment: self::UNFLAGGING_COMMENT,
-            compressionMethod: CompressionMethod::STORE,
-        );
-        $images = $this->selectDistinctImages($book);
-        foreach ($this->renderTexts($book, $images) as $name => $text) {
-            $zip->addFile(fileName: $name, data: $text);
+        if (!$isStored) {
+            throw new IOException('The book cannot be written.');
         }
-        foreach ($images as $image) {
-            $zip->addFileFromPath(
-                fileName: 'OEBPS/' . $image->pathInBook,
-                path: $image->file,
-                compressionMethod: CompressionMethod::STORE,
-            );
-        }
-        $zip->finish();
     }
 
     /** @return list<EpubImageModel> */

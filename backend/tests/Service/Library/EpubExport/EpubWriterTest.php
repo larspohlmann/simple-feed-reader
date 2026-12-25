@@ -12,10 +12,10 @@ use App\Service\Library\EpubExport\Model\EpubNote;
 use App\Service\Library\EpubExport\Model\EpubSectionModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
-use ZipStream\Exception\FileNotFoundException;
 
 final class EpubWriterTest extends KernelTestCase
 {
@@ -52,6 +52,20 @@ final class EpubWriterTest extends KernelTestCase
         self::assertSame('mimetypeapplication/epub+zip', substr($bytes, 30, 28));
         self::assertSame("\x00\x00", substr($bytes, 8, 2));
         self::assertSame("\x00\x00", substr($bytes, 28, 2));
+    }
+
+    public function testNoEntryHasACommentAndEveryNameIsReadable(): void
+    {
+        $names = array_keys($this->write($this->buildBook()));
+        $zip = new \ZipArchive();
+        $zip->open($this->directory . '/book.epub');
+
+        self::assertCount($zip->numFiles, $names);
+        foreach ($names as $name) {
+            self::assertMatchesRegularExpression('#^[A-Za-z0-9./-]+$#', $name);
+            self::assertSame('', $zip->getCommentName($name), $name);
+        }
+        $zip->close();
     }
 
     public function testEveryFileIsInTheManifestAndEveryManifestEntryExists(): void
@@ -301,11 +315,29 @@ final class EpubWriterTest extends KernelTestCase
         yield 'Spanish' => ['es', 'Feed sin título'];
     }
 
-    public function testAFailedWriteLetsTheExceptionThrough(): void
+    public function testAMissingImageIsAStorageErrorAndLeavesNoBook(): void
     {
-        $this->expectException(FileNotFoundException::class);
+        $this->expectException(IOException::class);
 
-        $this->write($this->buildBook(images: [new EpubImageModel(self::PHOTO, $this->directory . '/gone.jpg')]));
+        try {
+            $this->write($this->buildBook(images: [new EpubImageModel(self::PHOTO, $this->directory . '/gone.jpg')]));
+        } finally {
+            self::assertFileDoesNotExist($this->directory . '/book.epub');
+        }
+    }
+
+    public function testATargetThatCannotBeOpenedIsAStorageError(): void
+    {
+        $this->expectException(IOException::class);
+
+        $this->buildWriter()->write($this->buildBook(), $this->directory);
+    }
+
+    public function testABookThatCannotBeStoredIsAStorageError(): void
+    {
+        $this->expectException(IOException::class);
+
+        $this->buildWriter()->write($this->buildBook(), $this->directory . '/gone/book.epub');
     }
 
     /** @param array<string, string> $entries */
@@ -364,13 +396,18 @@ final class EpubWriterTest extends KernelTestCase
         );
     }
 
-    /** @return array<string, string> content by entry name, in archive order */
-    private function write(EpubBookModel $book): array
+    private function buildWriter(): EpubWriter
     {
         $twig = self::getContainer()->get('twig');
         self::assertInstanceOf(Environment::class, $twig);
-        $translator = self::getContainer()->get(TranslatorInterface::class);
-        new EpubWriter($twig, $translator)->write($book, $this->directory . '/book.epub');
+
+        return new EpubWriter($twig, self::getContainer()->get(TranslatorInterface::class));
+    }
+
+    /** @return array<string, string> content by entry name, in archive order */
+    private function write(EpubBookModel $book): array
+    {
+        $this->buildWriter()->write($book, $this->directory . '/book.epub');
 
         $zip = new \ZipArchive();
         self::assertTrue($zip->open($this->directory . '/book.epub', \ZipArchive::CHECKCONS));

@@ -30,13 +30,14 @@ still be told to change.
   second path to the same result.
 - **Where books live.** Files beside the cache pools, versus blobs in the database. **Picked: files** (agreed). Books of
   many megabytes would bloat both engines and every database dump.
-- **Who writes the EPUB.** A small writer on the installed ZipStream, versus a package. **Picked: our own** (agreed).
+- **Who writes the EPUB.** A small writer on PHP's ZipArchive, versus a package. **Picked: our own** (agreed).
 
 ## Framework check
 
 - **Installed:** using `symfony/lock` (on the database) so one sweep runs at a time, `symfony/scheduler` for the worker
   task, `symfony/filesystem` for atomic writes, `symfony/translation` for the book's headings, HttpFoundation's
-  `BinaryFileResponse` for the download, PHP's `Dom` classes for XHTML, and `maennchen/zipstream-php` for the container.
+  `BinaryFileResponse` for the download, PHP's `Dom` classes for XHTML, and `ZipArchive` for the container.
+  `maennchen/zipstream-php` does not fit there: it writes an extra field to `mimetype`, which EPUB forbids.
   Messenger does not fit, because installs without a worker consume no messages. A cache pool does not fit, because it
   loads whole values into memory and may drop them.
 - **Not installed:** `rampmaster/phpepub` is maintained but has one star and is LGPL; `wallabag/phpepub`,
@@ -153,6 +154,8 @@ All with a bearer token alone, JSON in and out, errors as `application/problem+j
   deployments on Docker, where the worker and the web server mount the same volume, and on Strato. No setting is added.
 - **Account deletion and reset** remove the user's files explicitly, as the database only removes rows.
 - **Images** come through the image proxy service the reader uses, so hosts that want cookies work here too.
+- **Container.** `ZipArchive` packs the book, so `ext-zip` is a required extension. Images are stored from their files,
+  texts are deflated.
 - **XHTML.** The text is already sanitised. The writer keeps only what EPUB allows: it drops `data-` attributes, `loading`,
   `target` and unknown elements, and links with an address that is not http, https or mailto.
 - **Background task.** `epub_exports`, once a minute, with its queue (waiting exports, age of the oldest; an old one alone is

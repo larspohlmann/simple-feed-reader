@@ -17,6 +17,7 @@
         "ext-pdo": "*",
         "ext-sodium": "*",
         "ext-xmlreader": "*",
+        "ext-zip": "*",
         "ext-zlib": "*",
         "doctrine/doctrine-bundle": "^3.3",
         "doctrine/doctrine-migrations-bundle": "^3.7",
@@ -60,7 +61,6 @@
     },
     "require-dev": {
         "ext-openssl": "*",
-        "ext-zip": "*",
         "brianium/paratest": "^7.20",
         "dama/doctrine-test-bundle": "^8.6",
         "infection/infection": "^0.34.1",
