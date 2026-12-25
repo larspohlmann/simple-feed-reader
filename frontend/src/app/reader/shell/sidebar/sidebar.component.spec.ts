@@ -3173,7 +3173,7 @@ describe('organise mode', () => {
       organise(fixture, true);
 
       expect(element.querySelector('app-sidebar-collection')).toBe(favorites);
-      expect([...card.classList]).toEqual(['card', 'collections-card']);
+      expect([...card.classList]).toEqual(['card', 'views-group']);
     });
   });
 
@@ -3210,7 +3210,7 @@ describe('organise mode', () => {
         [...card.querySelectorAll('.folder-head .label')].map((label) => label.textContent?.trim()),
       ).toEqual(['Saved searches', 'Followed stories']);
       expect(card.querySelector('app-sidebar-views')).toBeNull();
-      expect([...card.classList]).toEqual(['card', 'collections-card']);
+      expect([...card.classList]).toEqual(['card', 'views-group']);
       expect(card.previousElementSibling?.querySelector('app-sidebar-collection')).not.toBeNull();
       expect(card.nextElementSibling?.querySelector('.tags-head')).not.toBeNull();
     });

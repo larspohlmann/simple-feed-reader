@@ -31,6 +31,7 @@
 :host-context(.cdk-drag-preview).organising {
   --row-fs: var(--fs-base);
   --row-inset: 0px;
+  --row-end: 0px;
 }
 
 :host-context(.cdk-drag-preview) .rowmenu {
@@ -39,7 +40,6 @@
 
 :host(.organising) {
   gap: 0;
-  padding-right: 0;
 }
 
 :host(.organising) .feedname {

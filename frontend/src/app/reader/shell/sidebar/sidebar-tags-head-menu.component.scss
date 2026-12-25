@@ -5,7 +5,4 @@
   display: contents;
 }
 
-// Beside the chevron column without the head's gap, so ⋯ lines up with the rows' ⋯.
-.dots {
-  margin-right: calc(var(--space-3) * -1);
-}
+@include row.dots-beside-chevron('.dots');

@@ -20,7 +20,7 @@
 
 @include row.row-link('.nav');
 @include row.row-states('.label-row', '.label-row.active');
-@include row.organise-columns('.label-row');
+@include row.organise-columns;
 
 .label-row:not(.active) .nav > :is(app-label-glyph, app-icon) {
   color: var(--text-muted);
@@ -31,11 +31,7 @@
 }
 
 @include row.menu-takes-chevron-column('.label-row .dots');
-
-// Beside the chevron column without the row's gap, as a tag row's ⋯.
-.collection-head > .dots {
-  margin-right: calc(var(--row-gap) * -1);
-}
+@include row.dots-beside-chevron('.collection-head > .dots', $gap: var(--row-gap));
 
 .label-row,
 app-sidebar-show-more {

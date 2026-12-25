@@ -116,12 +116,12 @@
   }
 }
 
-:is(.views-group, .collections-card):not(:has(.nav, .folder-head)) {
+.views-group:not(:has(.nav, .folder-head)) {
   display: none;
 }
 
 /* The airy sheet's first group: no rule under the search band or the drawer's title. */
-:host-context(.sidebar-airy) .views-group:nth-child(1 of .views-group) {
+:host-context(.sidebar-airy) .sidebar:not(.organising) .views-group:nth-child(1 of .views-group) {
   padding-top: var(--space-1);
   border-top-color: transparent;
 }
@@ -167,6 +167,7 @@
 
 .sidebar.organising {
   --row-inset: 0px;
+  --row-end: 0px;
   --row-fs: var(--fs-base);
 
   @include row.organise-placeholder-margin;
@@ -231,11 +232,7 @@
   --row-inset: 0px;
 }
 
-.organising .section-head {
-  padding-right: 0;
-}
-
-.organising .card.collections-card {
+.organising .card.views-group {
   padding-block: var(--card-pad-y);
 }
 

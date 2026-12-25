@@ -107,7 +107,7 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
   it('opens on the head label too', () => {
     const fixture = mount([story(1)]);
 
-    root(fixture).querySelector<HTMLButtonElement>('.followed-toggle')?.click();
+    root(fixture).querySelector<HTMLButtonElement>('.section-toggle')?.click();
     fixture.detectChanges();
 
     expect(root(fixture).querySelectorAll('.followed-row')).toHaveLength(1);

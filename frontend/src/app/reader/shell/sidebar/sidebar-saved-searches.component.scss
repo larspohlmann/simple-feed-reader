@@ -16,12 +16,7 @@
 
 @include row.row-link('.nav');
 @include row.row-states('.savedsearch-item', '.savedsearch-item.active');
-@include row.organise-columns('.savedsearch-item');
-
-// In line with a label row, whose handle takes this column.
-:host-context(.organising) .savedsearch-item {
-  --row-inset: var(--sidebar-handle-w);
-}
+@include row.organise-columns;
 
 .savedsearch-item:not(.active) .nav > app-icon {
   color: var(--text-muted);

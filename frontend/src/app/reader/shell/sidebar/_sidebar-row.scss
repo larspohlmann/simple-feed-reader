@@ -2,7 +2,7 @@
 @use '../../../theme/icon-lead';
 
 // The grouped-card sidebar's anatomy (#1749), shared by the sidebar and its row components. A row
-// takes its height, left inset and type size from the surface it sits on: --row-h, --row-inset, --row-fs.
+// takes its height, insets and type size from the surface it sits on: --row-h, --row-inset, --row-end, --row-fs.
 
 @mixin card {
   .card {
@@ -133,7 +133,7 @@
 
   display: flex;
   height: var(--row-box);
-  padding: 0 var(--space-2) 0 var(--row-inset, var(--icon-lead-space));
+  padding: 0 var(--row-end, var(--space-2)) 0 var(--row-inset, var(--icon-lead-space));
   border-radius: var(--radius);
   color: $color;
   font-size: var(--row-fs, var(--fs-base));
@@ -396,6 +396,13 @@
   }
 }
 
+// A head's ⋯ beside the chevron column without the head's gap, so it lines up with the rows' ⋯.
+@mixin dots-beside-chevron($dots, $gap: var(--space-3)) {
+  #{$dots} {
+    margin-right: calc(#{$gap} * -1);
+  }
+}
+
 /* The row menu component's own styles; its items are projected from the row's template, hence `::ng-deep`. */
 @mixin row-menu {
   :host {
@@ -491,20 +498,18 @@
 
 /* Organise mode, for a component of view heads and their rows: the leads, ⋯ and chevrons of its heads stand in the
    columns of the section heads, and a row's ⋯ under the chevrons. */
-@mixin organise-columns($row) {
-  :host-context(.organising) .folder-head,
-  :host-context(.organising) #{$row} {
-    padding-right: 0;
-  }
-
+@mixin organise-columns {
   :host-context(.organising) .folder-head {
     --row-inset: var(--icon-lead-space);
     --icon-lead-space: #{icon-lead.space(var(--control-h))};
   }
 
-  // The rail follows its lead, whose space at both ends is measured on the lower section head.
   :host-context(.organising) .sublist {
+    // The rail follows its lead, whose space at both ends is measured on the lower section head.
     --sidebar-rail-x: calc((var(--sidebar-label-x) - var(--tap-target) + var(--control-h)) / 2);
+
+    // In line with a label row, whose handle takes this column.
+    --row-inset: var(--sidebar-handle-w);
   }
 }
 
@@ -517,7 +522,7 @@
     display: flex;
     flex: none;
     height: var(--row-box);
-    padding: 0 var(--space-2) 0 var(--icon-lead-space);
+    padding: 0 var(--row-end, var(--space-2)) 0 var(--icon-lead-space);
     border-radius: var(--radius);
     font-size: var(--fs-sm);
 

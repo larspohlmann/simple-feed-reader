@@ -55,7 +55,7 @@
         </button>
       </div>
     }
-    <div class="card" [class.collections-card]="organising()" [class.views-group]="!organising()">
+    <div class="card views-group">
       @if (!organising()) {
         <app-sidebar-views
           section="all-items"
@@ -93,12 +93,7 @@
         />
       }
     </div>
-    <div
-      class="card"
-      [class.collections-card]="organising()"
-      [class.views-group]="!organising()"
-      [attr.inert]="offlineInert()"
-    >
+    <div class="card views-group" [attr.inert]="offlineInert()">
       <app-sidebar-saved-searches
         [savedSearches]="savedSearches()"
         [activeSavedSearchId]="activeSavedSearchId()"
