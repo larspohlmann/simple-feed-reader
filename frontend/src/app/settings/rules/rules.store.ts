@@ -22,6 +22,7 @@ export class RulesStore {
 
   private readonly listed = accountSignal<RuleDto[]>([]);
   private readonly answered = accountSignal(false);
+  private readonly received = accountSignal(false);
   private readonly problem = accountSignal<Problem | null>(null);
   private readonly digestChoices = new PendingDigestChoices({
     save: (id, includeInDigest) => this.api.setInDigest(id, includeInDigest),
@@ -35,6 +36,8 @@ export class RulesStore {
   );
   readonly hasLoaded = this.answered.asReadonly();
   readonly loadError = this.problem.asReadonly();
+  /** Whether `rules` holds the server's list; a later load that fails keeps it. */
+  readonly hasListed = this.received.asReadonly();
 
   private readonly loads = new StaleGatedLoad();
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -81,6 +84,7 @@ export class RulesStore {
     this.stopLoading();
     this.listed.set([]);
     this.answered.set(false);
+    this.received.set(false);
     this.problem.set(null);
   }
 
@@ -92,6 +96,7 @@ export class RulesStore {
       ({ rules }) => {
         const finished = this.hasFinishedMatching(rules);
         this.listed.set(rules);
+        this.received.set(true);
         this.finishLoad(null);
         if (finished) this.reloadLists();
       },

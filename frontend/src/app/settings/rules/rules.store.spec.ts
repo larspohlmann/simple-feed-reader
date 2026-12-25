@@ -98,13 +98,46 @@ describe('RulesStore', () => {
     expect([store.hasLoaded(), store.loadError()?.status]).toEqual([true, 502]);
   });
 
+  it('has listed the rules once a load succeeded, whatever comes after it', () => {
+    const page = openPage();
+    failList();
+    expect(store.hasListed()).toBe(false);
+
+    openPageWith([aRule({ matching: true })]);
+    expect(store.hasListed()).toBe(true);
+    jest.advanceTimersByTime(MATCHING_POLL_MS);
+    failList();
+
+    expect(store.hasListed()).toBe(true);
+    page.destroy();
+    expect(store.hasListed()).toBe(true);
+  });
+
+  it('has listed nothing for a page that comes back', () => {
+    openPageWith([aRule()]).destroy();
+
+    openPage();
+
+    expect(store.hasListed()).toBe(false);
+    answerList([aRule()]);
+  });
+
+  it('has listed nothing after a change that followed a failed first load', () => {
+    openPage();
+    failList();
+    store.adoptChange({ type: 'saved', rule: aRule() });
+
+    expect([terms(), store.hasListed()]).toEqual([['crypto'], false]);
+    answerList([aRule()]);
+  });
+
   it('clears the rules when another account signs in', () => {
     openPageWith([aRule({ matching: true })]);
 
     TestBed.inject(TokenStore).set('another.account.token');
     TestBed.tick();
 
-    expect([store.rules(), store.hasLoaded()]).toEqual([[], false]);
+    expect([store.rules(), store.hasLoaded(), store.hasListed()]).toEqual([[], false, false]);
     expect(jest.getTimerCount()).toBe(0);
   });
 

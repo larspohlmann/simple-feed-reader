@@ -37,11 +37,6 @@
   border-top: 1px solid var(--border);
 }
 
-app-error-banner {
-  display: block;
-  padding: var(--panel-inset-y) var(--panel-inset-x);
-}
-
 // Inherited by the row's title and description, so a long unbroken one cannot push the switch out.
 app-settings-row {
   overflow-wrap: anywhere;

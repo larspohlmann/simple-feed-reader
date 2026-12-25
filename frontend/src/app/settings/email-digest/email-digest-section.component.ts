@@ -77,11 +77,7 @@ export class EmailDigestSectionComponent {
   });
 
   protected readonly sourcesLoaded = computed(
-    () =>
-      this.searches.hasLoaded() &&
-      this.stories.hasLoaded() &&
-      this.rules.hasLoaded() &&
-      this.rules.loadError() === null,
+    () => this.searches.hasLoaded() && this.stories.hasLoaded() && this.rules.hasListed(),
   );
   protected readonly nothingIncluded = computed(() =>
     [...this.searchRows(), ...this.storyRows(), ...this.ruleRows()].every(

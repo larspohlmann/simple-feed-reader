@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { aFollowedStory } from '../../../testing/entry-testing';
@@ -53,6 +53,7 @@ function stubStores() {
       rules,
       labelRules: () => rules().filter((rule) => rule.action.type === 'label'),
       hasLoaded: signal(true),
+      hasListed: signal(true),
       loadError: signal<Problem | null>(null),
       watch: jest.fn(),
       setIncludeInDigest: jest.fn(),
@@ -88,6 +89,11 @@ describe('EmailDigestSectionComponent', () => {
     });
     fixture = TestBed.createComponent(EmailDigestSectionComponent);
     fixture.detectChanges();
+  }
+
+  function failFirstRulesLoad(): void {
+    stores.rules.hasListed.set(false);
+    stores.rules.loadError.set(BAD_GATEWAY);
   }
 
   const root = (): HTMLElement => fixture.nativeElement;
@@ -266,7 +272,7 @@ describe('EmailDigestSectionComponent', () => {
     it('still lists searches and stories when the rules cannot be loaded', () => {
       stores.searches.savedSearches.set([savedSearch({ term: 'rust' })]);
       stores.stories.stories.set([aFollowedStory({ headline: 'Rail strike' })]);
-      stores.rules.loadError.set(BAD_GATEWAY);
+      failFirstRulesLoad();
       mount();
 
       expect(titles('searches')).toEqual(['rust']);
@@ -293,15 +299,20 @@ describe('EmailDigestSectionComponent', () => {
   });
 
   describe('the test mail', () => {
-    it.each<SourceKind>(['searches', 'stories', 'rules'])(
+    it.each<[SourceKind, () => WritableSignal<boolean>]>([
+      ['searches', () => stores.searches.hasLoaded],
+      ['stories', () => stores.stories.hasLoaded],
+      ['rules', () => stores.rules.hasListed],
+    ])(
       'says nothing is included only once all three have loaded (%s last)',
-      (last) => {
-        stores[last].hasLoaded.set(false);
+      (_kind, arrivedSignal) => {
+        const arrived = arrivedSignal();
+        arrived.set(false);
         mount();
         expect(note()).toBeNull();
         expect(sendButton().disabled).toBe(true);
 
-        stores[last].hasLoaded.set(true);
+        arrived.set(true);
         fixture.detectChanges();
 
         expect(textOf(note())).toContain(en.settings.emailDigest.nothingIncluded);
@@ -310,15 +321,26 @@ describe('EmailDigestSectionComponent', () => {
     );
 
     it('does not say nothing is included when the rules cannot be loaded', () => {
-      stores.rules.loadError.set(BAD_GATEWAY);
+      failFirstRulesLoad();
       mount();
 
       expect(note()).toBeNull();
     });
 
+    it('goes on saying nothing is included when a later load of the rules fails', () => {
+      stores.rules.rules.set([aLabelRule()]);
+      mount();
+      expect(note()).not.toBeNull();
+
+      stores.rules.loadError.set(BAD_GATEWAY);
+      fixture.detectChanges();
+
+      expect(note()).not.toBeNull();
+    });
+
     it('can be sent with an included search when the rules cannot be loaded', () => {
       stores.searches.savedSearches.set([savedSearch({ includeInDigest: true })]);
-      stores.rules.loadError.set(BAD_GATEWAY);
+      failFirstRulesLoad();
       mount();
 
       expect(sendButton().disabled).toBe(false);

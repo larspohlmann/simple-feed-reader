@@ -56,7 +56,7 @@ export class DigestTestMailComponent {
 
   /** A test digest with nothing included could only come back empty. */
   readonly nothingIncluded = input.required<boolean>();
-  /** Until every list has arrived the note would be a guess; a failed one must not block the send. */
+  /** Until every list has arrived the note would be a guess. */
   readonly sourcesLoaded = input.required<boolean>();
 
   readonly minTestMailDays = MIN_TEST_MAIL_DAYS;
