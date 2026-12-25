@@ -52,7 +52,7 @@ final class WorkerIsolationTest extends TestCase
         WorkerIsolation::applyToEnvironment();
 
         self::assertSame('sqlite:///var/data_test3.db', $_SERVER['DATABASE_URL']);
-        self::assertSame('/pools/app3', $_SERVER['CACHE_DIRECTORY']);
+        self::assertSame('/pools/app-sqlite3', $_SERVER['CACHE_DIRECTORY']);
     }
 
     public function testAnIsolatedValueIsNoLongerDotenvsToOverwrite(): void
@@ -74,7 +74,7 @@ final class WorkerIsolationTest extends TestCase
         (new Dotenv())->populate(['DATABASE_URL' => 'sqlite:///var/data_test.db', 'CACHE_DIRECTORY' => '/pools/app']);
 
         self::assertSame('sqlite:///var/data_test3.db', $_SERVER['DATABASE_URL']);
-        self::assertSame('/pools/app3', $_SERVER['CACHE_DIRECTORY']);
+        self::assertSame('/pools/app-sqlite3', $_SERVER['CACHE_DIRECTORY']);
     }
 
     public function testDotenvsVariableListMayEndUpEmpty(): void
@@ -86,15 +86,24 @@ final class WorkerIsolationTest extends TestCase
         self::assertSame('', $_SERVER['SYMFONY_DOTENV_VARS']);
     }
 
-    public function testASerialRunChangesNothing(): void
+    public function testASerialRunKeepsItsDatabaseFile(): void
     {
         $this->startSerialRun('APP_ENV,DATABASE_URL,CACHE_DIRECTORY');
 
         WorkerIsolation::applyToEnvironment();
 
         self::assertSame('sqlite:///var/data_test.db', $_SERVER['DATABASE_URL']);
-        self::assertSame('/pools/app', $_SERVER['CACHE_DIRECTORY']);
-        self::assertSame('APP_ENV,DATABASE_URL,CACHE_DIRECTORY', $_SERVER['SYMFONY_DOTENV_VARS']);
+        self::assertSame('/pools/app-sqlite', $_SERVER['CACHE_DIRECTORY']);
+    }
+
+    public function testRunsOnTwoEnginesShareNoCacheDirectory(): void
+    {
+        $this->startWorker('3', 'APP_ENV,DATABASE_URL,CACHE_DIRECTORY');
+        $this->exportEverywhere('DATABASE_URL', 'mysql://reader:secret@127.0.0.1:3306/reader?charset=utf8mb4');
+
+        WorkerIsolation::applyToEnvironment();
+
+        self::assertSame('/pools/app-mysql3', $_SERVER['CACHE_DIRECTORY']);
     }
 
     private function startWorker(string $workerToken, string $dotenvVariables): void
