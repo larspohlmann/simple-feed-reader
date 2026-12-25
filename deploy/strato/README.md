@@ -498,7 +498,7 @@ earlier review rounds had flagged as undiagnosable:
 | `mod_authz_core` | yes — dotfile denied with 403 |
 | Symlinked directory served over the web | **yes** — 200 through a symlink in the docroot |
 | Web-context PHP | **8.5.12**, cgi-fcgi — set in the Strato panel |
-| Required extensions | all present (ctype, dom, iconv, libxml, filter, mbstring, openssl, sodium, xml, pdo_mysql, curl, intl, tokenizer, session, json) |
+| Required extensions | all present (ctype, dom, iconv, libxml, filter, mbstring, openssl, sodium, xml, pdo_mysql, curl, intl, tokenizer, session, json, zip) |
 | `memory_limit` / `max_execution_time` | 512M / 240s |
 | `exif` / `gd` (#2475) | both present — read-only `/opt/RZphp85/bin/php-cli -m` lists `exif` and `gd`, and `gd_info()` reports WebP Support true; the image staging needs all three |
 | `post_max_size` / `upload_max_filesize` | 128M / 128M — measured 2026-12-20 with `/opt/RZphp85/bin/php-cli -i`; the 20 MB image cap (#2475) fits |
