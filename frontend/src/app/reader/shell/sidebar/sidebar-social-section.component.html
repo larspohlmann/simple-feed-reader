@@ -8,8 +8,14 @@
   >
     @let manageLabel = 'reader.manageSocialSection' | transloco: { network: networkName };
     @if (organising()) {
-      <ng-container *ngTemplateOutlet="networkLogo" />
-      <span class="label">{{ networkName }}</span>
+      <button
+        class="section-link section-toggle"
+        type="button"
+        [attr.aria-expanded]="open()"
+        (click)="toggle()"
+      >
+        <ng-container *ngTemplateOutlet="networkTitle" />
+      </button>
       <button
         class="dots"
         type="button"
@@ -26,8 +32,7 @@
         [queryParams]="selectionQueryParams({ network: current.network })"
         queryParamsHandling="merge"
       >
-        <ng-container *ngTemplateOutlet="networkLogo" />
-        <span class="label">{{ networkName }}</span>
+        <ng-container *ngTemplateOutlet="networkTitle" />
         @if (current.unreadCount > 0) {
           <span class="sr-only section-count">{{ current.unreadCount }}</span>
         }
@@ -87,18 +92,18 @@
           </ng-template>
         </app-sidebar-row-menu>
       }
-      <button
-        class="section-chevron"
-        type="button"
-        [attr.aria-expanded]="expanded()"
-        [attr.aria-label]="'reader.toggleSocialSection' | transloco: { network: networkName }"
-        (click)="toggle()"
-      >
-        <app-icon [name]="expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
-      </button>
     }
+    <button
+      class="section-chevron"
+      type="button"
+      [attr.aria-expanded]="open()"
+      [attr.aria-label]="'reader.toggleSocialSection' | transloco: { network: networkName }"
+      (click)="toggle()"
+    >
+      <app-icon [name]="open() ? 'expand_more' : 'chevron_right'" size="dense" />
+    </button>
   </div>
-  @if (expanded() || organising()) {
+  @if (open()) {
     <div class="sublist">
       @for (group of current.accounts; track group.accountId) {
         @if (current.showsHandles && group.handle) {
@@ -115,11 +120,11 @@
         }
       }
       @for (group of feedGroups(); track group.kind; let first = $first) {
-        @let groupExpanded = groupToggles[group.kind].expanded();
+        @let groupOpen = isGroupOpen(group.kind);
         @if (first && current.accounts.length) {
           <div class="divider" aria-hidden="true"></div>
         }
-        <div class="group" [class.open]="groupExpanded">
+        <div class="group" [class.open]="groupOpen">
           <div class="tag" [attr.data-testid]="group.testId">
             @if (organising()) {
               <span class="handle-gap" aria-hidden="true"></span>
@@ -130,14 +135,15 @@
               [glyph]="group.glyph"
               [count]="group.feeds.unreadCount"
               [active]="activeFeedKind() === group.kind"
-              [expanded]="groupExpanded"
+              [expanded]="groupOpen"
+              [organising]="organising()"
               [toggleLabel]="group.toggleKey | transloco: { network: networkName }"
-              (toggled)="groupToggles[group.kind].toggle()"
+              (toggled)="toggleGroup(group.kind)"
             >
               <span class="slot" aria-hidden="true"></span>
             </app-sidebar-group-row>
           </div>
-          @if (groupExpanded) {
+          @if (groupOpen) {
             <div class="tagfeeds">
               @for (subscription of group.feeds.subscriptions; track subscription.id) {
                 <div class="feedrow">
@@ -165,11 +171,12 @@
   }
 </div>
 
-<ng-template #networkLogo>
+<ng-template #networkTitle>
   <span class="favicon-slot" [class.hidden-feed]="networkExcluded()">
     <app-network-logo [network]="current.network" />
     @if (networkExcluded()) {
       <app-feed-exclusion-marker [surfaces]="networkExcludedSurfaces()" />
     }
   </span>
+  <span class="label">{{ networkName }}</span>
 </ng-template>

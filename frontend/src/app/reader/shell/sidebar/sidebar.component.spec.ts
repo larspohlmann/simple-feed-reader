@@ -3617,6 +3617,7 @@ describe('organise mode', () => {
       const edited = jest.fn();
       manageActions.editSubscription.mockImplementation(edited);
 
+      openFolder(fixture, 'app-sidebar-social-section .section-chevron');
       social.querySelector<HTMLButtonElement>('.feedrow .dots')!.click();
 
       expect(social.querySelector('.handle')).toBeNull();

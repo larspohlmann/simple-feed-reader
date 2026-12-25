@@ -17,6 +17,7 @@ import { SidebarGroupRowComponent } from './sidebar-group-row.component';
         [count]="count()"
         [active]="active()"
         [expanded]="expanded()"
+        [organising]="organising()"
         [subtagCount]="subtagCount()"
         (toggled)="toggles = toggles + 1"
       >
@@ -31,6 +32,7 @@ class HostComponent {
   readonly subtagCount = signal(0);
   readonly active = signal(false);
   readonly expanded = signal(false);
+  readonly organising = signal(false);
   toggles = 0;
 }
 
@@ -96,6 +98,23 @@ describe('SidebarGroupRowComponent', () => {
     expect(fixture.componentInstance.toggles).toBe(1);
     expect(chevron.getAttribute('aria-expanded')).toBe('true');
     expect(chevron.textContent).toContain('expand_more');
+  });
+
+  it('is a button that toggles while organising', () => {
+    const fixture = mount();
+    fixture.componentInstance.organising.set(true);
+    fixture.detectChanges();
+    const title = root(fixture).querySelector('button.nav') as HTMLButtonElement;
+
+    expect(root(fixture).querySelector('a')).toBeNull();
+    expect(title.textContent).toContain('Politics');
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    title.click();
+    fixture.componentInstance.expanded.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.toggles).toBe(1);
+    expect(title.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('wears the subtag count as a badge on the chevron, not after the name', () => {

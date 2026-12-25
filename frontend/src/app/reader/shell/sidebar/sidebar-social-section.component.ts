@@ -17,6 +17,7 @@ import {
   SocialSection,
 } from '../../state/social-sections';
 import { ActiveDictionary } from '../../../core/i18n/active-dictionary';
+import { OrganiseFolders } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarNotificationsBellComponent } from './sidebar-notifications-bell.component';
 import { SidebarComposeButtonComponent } from './sidebar-compose-button.component';
@@ -64,10 +65,13 @@ export class SidebarSocialSectionComponent {
   protected readonly screen = inject(LayoutService);
   private readonly dictionary = inject(ActiveDictionary);
   private readonly textPosts = inject(TextPostComposer);
+  private readonly folders = inject(OrganiseFolders);
 
   private readonly collapsible = persistedToggle(() => collapsedKey(this.section().network));
-  protected readonly expanded = this.collapsible.expanded;
-  protected readonly groupToggles = Object.fromEntries(
+  protected readonly open = computed(() =>
+    this.organising() ? this.folders.isOpen(this.section().network) : this.collapsible.expanded(),
+  );
+  private readonly groupToggles = Object.fromEntries(
     NETWORK_FEED_KINDS_IN_ORDER.map((kind) => [kind, this.groupToggle(kind)]),
   ) as Readonly<Record<NetworkFeedKind, PersistedToggle>>;
   protected readonly feedGroups = computed(() => {
@@ -118,7 +122,19 @@ export class SidebarSocialSectionComponent {
   }
 
   protected toggle(): void {
-    this.collapsible.toggle();
+    if (this.organising()) this.folders.toggle(this.section().network);
+    else this.collapsible.toggle();
+  }
+
+  protected isGroupOpen(kind: NetworkFeedKind): boolean {
+    return this.organising()
+      ? this.folders.isOpen(`${this.section().network}-${kind}`)
+      : this.groupToggles[kind].expanded();
+  }
+
+  protected toggleGroup(kind: NetworkFeedKind): void {
+    if (this.organising()) this.folders.toggle(`${this.section().network}-${kind}`);
+    else this.groupToggles[kind].toggle();
   }
 
   private groupToggle(kind: NetworkFeedKind): PersistedToggle {

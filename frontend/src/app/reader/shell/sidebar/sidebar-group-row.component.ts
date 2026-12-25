@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ICON_SIZE_TOKEN, IconComponent, IconSize } from '../../../shared/icon/icon.component';
@@ -8,10 +9,11 @@ import { ownExcludedSurfaces } from '../../feed-exclusions';
 import { FeedExclusionMarkerComponent } from './feed-exclusion-marker.component';
 import { SidebarSubtagBadgeComponent } from './sidebar-subtag-badge.component';
 
-/** A tag-style group header: a link to the group's combined list, an optional projected menu, and the expand chevron wearing the subtag count. */
+/** A tag-style group header: a link to the group's combined list (while organising, a button that toggles), an optional projected menu, and the expand chevron wearing the subtag count. */
 @Component({
   selector: 'app-sidebar-group-row',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     IconComponent,
     TagGlyphComponent,
@@ -34,6 +36,7 @@ export class SidebarGroupRowComponent {
   readonly subtagCount = input(0);
   readonly active = input(false);
   readonly expanded = input(false);
+  readonly organising = input(false);
   /** A tag's own switches; a row without them carries no exclusion marker. */
   readonly inclusion = input<TagInclusion | null>(null);
   readonly toggled = output();

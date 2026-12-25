@@ -19,6 +19,7 @@ import { Selection } from '../../query/query';
 import { SocialNetworkName } from '../../../core/social-network';
 import { SocialSection, socialFeedGroup } from '../../state/social-sections';
 import { makeSubscription } from '../../testing/subscription.factory';
+import { OrganiseFolders } from './organise-folders.service';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarSocialSectionComponent } from './sidebar-social-section.component';
 
@@ -68,6 +69,8 @@ const ONE_ACCOUNT: SocialSection = {
 
 const expandProfiles = (network: SocialSection['network']): void =>
   localStorage.setItem(`sfr.${network}.profiles.collapsed`, 'false');
+
+const NETWORK_CHEVRON = '.section-head .section-chevron';
 
 const ALL: Selection = { kind: 'all', unread: true };
 
@@ -139,6 +142,7 @@ function mount(
       { provide: API_BASE_URL, useValue: 'https://api.test' },
       { provide: LayoutService, useValue: { isCoarse: signal(coarse), isNarrow: signal(false) } },
       { provide: ManageActions, useValue: {} },
+      OrganiseFolders,
       { provide: SidebarRowActions, useValue: rowActions },
       { provide: TextPostComposer, useValue: textPosts },
     ],
@@ -152,6 +156,19 @@ function mount(
 
 const element = (fixture: ComponentFixture<SidebarSocialSectionComponent>): HTMLElement =>
   fixture.nativeElement as HTMLElement;
+
+function organise(
+  fixture: ComponentFixture<SidebarSocialSectionComponent>,
+  organising: boolean,
+): void {
+  fixture.componentRef.setInput('organising', organising);
+  fixture.detectChanges();
+}
+
+function press(fixture: ComponentFixture<SidebarSocialSectionComponent>, selector: string): void {
+  element(fixture).querySelector<HTMLButtonElement>(selector)!.click();
+  fixture.detectChanges();
+}
 
 describe('SidebarSocialSectionComponent', () => {
   describe('Notifications bell', () => {
@@ -223,8 +240,7 @@ describe('SidebarSocialSectionComponent', () => {
 
     it('hides the bell while organising', () => {
       const fixture = mount(ONE_ACCOUNT);
-      fixture.componentRef.setInput('organising', true);
-      fixture.detectChanges();
+      organise(fixture, true);
 
       expect(bellOf(element(fixture))).toBeNull();
     });
@@ -258,8 +274,7 @@ describe('SidebarSocialSectionComponent', () => {
     it('shows wherever the bell shows, and nowhere else', () => {
       expect(composeOf(element(mount({ ...ONE_ACCOUNT, networkAccounts: [] })))).toBeNull();
       const organising = mount(ONE_ACCOUNT);
-      organising.componentRef.setInput('organising', true);
-      organising.detectChanges();
+      organise(organising, true);
       expect(composeOf(element(organising))).toBeNull();
     });
 
@@ -485,10 +500,84 @@ describe('SidebarSocialSectionComponent', () => {
     const fixture = mount(WITH_PROFILES);
     expect(feedsRow(element(fixture))!.querySelector(':scope > .handle-gap')).toBeNull();
 
-    fixture.componentRef.setInput('organising', true);
-    fixture.detectChanges();
+    organise(fixture, true);
+    press(fixture, NETWORK_CHEVRON);
 
     expect(feedsRow(element(fixture))!.querySelector(':scope > .handle-gap')).not.toBeNull();
+  });
+
+  describe('collapsed folders while organising (#3257)', () => {
+    const NETWORK_TITLE = '.section-head button.section-link';
+    const FEEDS_TITLE = '[data-testid="sidebar-social-feeds"] button.nav';
+    const feedRowCount = (fixture: ComponentFixture<SidebarSocialSectionComponent>) =>
+      element(fixture).querySelectorAll('app-sidebar-feed-row').length;
+    const groupRowCount = (fixture: ComponentFixture<SidebarSocialSectionComponent>) =>
+      element(fixture).querySelectorAll('.tagfeeds app-sidebar-feed-row').length;
+    const expandedState = (
+      fixture: ComponentFixture<SidebarSocialSectionComponent>,
+      selector: string,
+    ) => element(fixture).querySelector(selector)!.getAttribute('aria-expanded');
+
+    it('starts collapsed while organising, and opens from the title or the chevron', () => {
+      const fixture = mount(ONE_ACCOUNT);
+      organise(fixture, true);
+
+      expect(feedRowCount(fixture)).toBe(0);
+      expect(element(fixture).querySelector('.section-head a')).toBeNull();
+      expect(expandedState(fixture, NETWORK_CHEVRON)).toBe('false');
+      expect(expandedState(fixture, NETWORK_TITLE)).toBe('false');
+
+      press(fixture, NETWORK_TITLE);
+      expect(feedRowCount(fixture)).toBe(2);
+      expect(expandedState(fixture, NETWORK_CHEVRON)).toBe('true');
+      expect(expandedState(fixture, NETWORK_TITLE)).toBe('true');
+
+      press(fixture, NETWORK_CHEVRON);
+      expect(feedRowCount(fixture)).toBe(0);
+    });
+
+    it('leaves the stored state of the network and its groups alone while organising', () => {
+      const fixture = mount(WITH_PROFILES);
+      organise(fixture, true);
+      press(fixture, NETWORK_TITLE);
+      press(fixture, FEEDS_TITLE);
+      expect(groupRowCount(fixture)).toBe(2);
+
+      organise(fixture, false);
+
+      expect(localStorage.getItem('sfr.bluesky.collapsed')).toBeNull();
+      expect(localStorage.getItem('sfr.bluesky.profiles.collapsed')).toBeNull();
+      expect(feedRowCount(fixture)).toBe(2);
+      expect(groupRowCount(fixture)).toBe(0);
+    });
+
+    it('opens a feed group from its title while organising, without a link', () => {
+      expandProfiles('bluesky');
+      const fixture = mount(WITH_PROFILES);
+      organise(fixture, true);
+      press(fixture, NETWORK_TITLE);
+
+      expect(feedsRow(element(fixture))!.querySelector('a')).toBeNull();
+      expect(groupRowCount(fixture)).toBe(0);
+
+      press(fixture, FEEDS_TITLE);
+      expect(groupRowCount(fixture)).toBe(2);
+
+      press(fixture, '[data-testid="sidebar-social-feeds"] .chevzone');
+      expect(groupRowCount(fixture)).toBe(0);
+    });
+
+    it('orders the head as title, ⋯ and chevron', () => {
+      const fixture = mount(ONE_ACCOUNT);
+      organise(fixture, true);
+
+      const head = element(fixture).querySelector('.section-head') as HTMLElement;
+      expect([...head.children].map((child) => child.className)).toEqual([
+        'section-link section-toggle',
+        'dots',
+        'section-chevron',
+      ]);
+    });
   });
 
   it('shows the profile feeds as a collapsed Feeds row with their summed count', () => {
@@ -709,8 +798,7 @@ describe('SidebarSocialSectionComponent', () => {
 
     it('keeps the mark while organising', () => {
       const fixture = mount(ONE_ACCOUNT);
-      fixture.componentRef.setInput('organising', true);
-      fixture.detectChanges();
+      organise(fixture, true);
 
       expect(headSlot(fixture).querySelector('.feed-exclusion-marker')).not.toBeNull();
     });
@@ -745,8 +833,7 @@ describe('SidebarSocialSectionComponent', () => {
   it('keeps the head neutral while organising, even with its view open', () => {
     const bluesky: Selection = { kind: 'network', unread: true, network: 'bluesky' };
     const fixture = mount(ONE_ACCOUNT, bluesky);
-    fixture.componentRef.setInput('organising', true);
-    fixture.detectChanges();
+    organise(fixture, true);
 
     expect(element(fixture).querySelector('.section-head.current')).toBeNull();
   });
@@ -908,8 +995,7 @@ describe('SidebarSocialSectionComponent', () => {
 
     it('opens the sheet from the head while organising', () => {
       const fixture = mount(ONE_ACCOUNT, ALL, true);
-      fixture.componentRef.setInput('organising', true);
-      fixture.detectChanges();
+      organise(fixture, true);
 
       (element(fixture).querySelector('.section-head .dots') as HTMLButtonElement).click();
 
