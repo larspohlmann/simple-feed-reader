@@ -127,4 +127,34 @@ final class CategoryNormalizerTest extends TestCase
 
         self::assertSame('X' . str_repeat('ü', 254), $out[0]->scheme);
     }
+
+    public function testNoBreakSpacesAroundALabelAreTrimmed(): void
+    {
+        $out = $this->normalizer->normalize([
+            new ParsedCategoryModel("\u{a0}Katholische Kirche\u{a0}"),
+            new ParsedCategoryModel("\u{a0}"),
+        ]);
+
+        self::assertCount(1, $out);
+        self::assertSame('Katholische Kirche', $out[0]->displayLabel);
+        self::assertSame('katholische kirche', $out[0]->canonicalKey);
+    }
+
+    public function testNoBreakSpacesAroundASchemeAreTrimmed(): void
+    {
+        $out = $this->normalizer->normalize([new ParsedCategoryModel('Politics', "\u{a0}https://a.test\u{a0}")]);
+
+        self::assertSame('https://a.test', $out[0]->scheme);
+    }
+
+    public function testTruncationLeavesNoTrailingSpace(): void
+    {
+        $out = $this->normalizer->normalize([
+            new ParsedCategoryModel(str_repeat('a', 127) . ' tail', str_repeat('s', 254) . ' tail'),
+        ]);
+
+        self::assertSame(str_repeat('a', 127), $out[0]->displayLabel);
+        self::assertSame(str_repeat('a', 127), $out[0]->canonicalKey);
+        self::assertSame(str_repeat('s', 254), $out[0]->scheme);
+    }
 }
