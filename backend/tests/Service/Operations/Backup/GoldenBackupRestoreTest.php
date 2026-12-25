@@ -6,6 +6,7 @@ namespace App\Tests\Service\Operations\Backup;
 
 use App\Entity\Label;
 use App\Entity\User;
+use App\Enum\LabelCollection;
 use App\Repository\LabelRepository;
 use App\Service\Operations\Backup\AccountRestorer;
 use App\Service\Operations\Backup\EntryPartRestorer;
@@ -103,6 +104,11 @@ final class GoldenBackupRestoreTest extends DbTestCase
         );
 
         self::assertSame(['Zeitung', 'Archiv', 'Später lesen'], $this->labelNames($user));
+        self::assertSame(
+            ['Archiv', 'Zeitung', 'Später lesen'],
+            $this->labelNamesIn($user, LabelCollection::Favorites),
+        );
+        self::assertSame(['Zeitung', 'Archiv', 'Später lesen'], $this->labelNamesIn($user, LabelCollection::Kept));
     }
 
     public function testTheOldestContractListsTheLabelsTheAccountAlreadyHadAlphabetically(): void
@@ -123,14 +129,20 @@ final class GoldenBackupRestoreTest extends DbTestCase
     /** @return list<string> */
     private function labelNames(User $user): array
     {
+        return $this->labelNamesIn($user, LabelCollection::Labeled);
+    }
+
+    /** @return list<string> */
+    private function labelNamesIn(User $user, LabelCollection $collection): array
+    {
         $labels = self::getContainer()->get(LabelRepository::class);
         self::assertInstanceOf(LabelRepository::class, $labels);
         $this->entityManager->clear();
+        $stored = $labels->findForUser($user->requireId());
+        usort($stored, static fn (Label $left, Label $right): int => $left->getPositions()->getPositionIn($collection)
+            <=> $right->getPositions()->getPositionIn($collection));
 
-        return array_map(
-            static fn (Label $label): string => $label->getName(),
-            $labels->findForUser($user->requireId()),
-        );
+        return array_map(static fn (Label $label): string => $label->getName(), $stored);
     }
 
     public function testAVersionTwoHeaderIsRejected(): void

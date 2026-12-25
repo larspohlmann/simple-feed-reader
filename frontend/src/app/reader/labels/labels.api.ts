@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
-import { LabelChange, LabelPill, LabelTalliesResponse } from './labels.models';
+import { LabelChange, LabelCollection, LabelPill, LabelTalliesResponse } from './labels.models';
 
 /** The reader's labels and which entries carry them. */
 @Injectable({ providedIn: 'root' })
@@ -26,8 +26,8 @@ export class LabelsApi {
       .pipe(map((response) => response.label));
   }
 
-  reorder(labelIds: number[]): Observable<void> {
-    return this.http.patch<void>(`${this.base}/api/labels/reorder`, { labelIds });
+  reorder(collection: LabelCollection, labelIds: number[]): Observable<void> {
+    return this.http.patch<void>(`${this.base}/api/labels/reorder`, { collection, labelIds });
   }
 
   remove(id: number): Observable<void> {

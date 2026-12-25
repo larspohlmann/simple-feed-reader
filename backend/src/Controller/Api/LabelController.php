@@ -51,7 +51,7 @@ final readonly class LabelController
     #[Route('/reorder', name: 'api_labels_reorder', methods: ['PATCH'])]
     public function reorder(#[CurrentUser] User $user, #[MapRequestPayload] ReorderLabelsRequest $request): JsonResponse
     {
-        $this->ordering->reorder($user, $request->labelIds);
+        $this->ordering->reorder($user, $request->collection, $request->labelIds);
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }

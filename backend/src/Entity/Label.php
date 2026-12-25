@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: LabelRepository::class)]
 #[ORM\Table(name: 'label')]
 #[ORM\UniqueConstraint(name: 'uniq_label_user_name', columns: ['user_id', 'name'])]
-final class Label implements PositionedInterface
+final class Label
 {
     use PersistedId;
 
@@ -31,6 +31,12 @@ final class Label implements PositionedInterface
 
     #[ORM\Column(options: ['default' => 0])]
     private int $position = 0;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $favoritesPosition = 0;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $keptPosition = 0;
 
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $color = null;
@@ -59,14 +65,16 @@ final class Label implements PositionedInterface
         return $this->name;
     }
 
-    public function getPosition(): int
+    public function getPositions(): LabelPositions
     {
-        return $this->position;
+        return new LabelPositions($this->position, $this->favoritesPosition, $this->keptPosition);
     }
 
-    public function setPosition(int $position): void
+    public function moveTo(LabelPositions $positions): void
     {
-        $this->position = $position;
+        $this->position = $positions->labeled;
+        $this->favoritesPosition = $positions->favorites;
+        $this->keptPosition = $positions->kept;
     }
 
     public function rename(string $name): void

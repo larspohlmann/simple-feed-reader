@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\Label;
+use App\Entity\LabelPositions;
 use App\Entity\LabelStyle;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Tests\Support\BackupLineRecords;
@@ -18,12 +19,33 @@ final class LabelLineTest extends KernelTestCase
     public function testItWritesItsLineInTheBackupFormat(): void
     {
         $label = new Label(BackupLineRecords::user(), 'Work');
-        $label->setPosition(2);
+        $label->moveTo(new LabelPositions(2, 0, 5));
 
         self::assertSame(
-            '{"kind":"label","name":"Work","position":2,"color":null,"icon":null}',
+            '{"kind":"label","name":"Work","position":2,"color":null,"icon":null,'
+            . '"favoritesPosition":0,"keptPosition":5}',
             self::lines()->formatLine(LabelLine::fromLabel($label)),
         );
+    }
+
+    public function testALineWithOnePositionPlacesTheLabelThereInEveryCollection(): void
+    {
+        $line = self::lines()->requireLine(LabelLine::class, ['kind' => 'label', 'name' => 'Work', 'position' => 3]);
+
+        self::assertEquals(LabelPositions::fromSharedPosition(3), $line->positions());
+    }
+
+    public function testAZeroPositionInACollectionIsKept(): void
+    {
+        $line = self::lines()->requireLine(LabelLine::class, [
+            'kind' => 'label',
+            'name' => 'Work',
+            'position' => 3,
+            'favoritesPosition' => 0,
+            'keptPosition' => 0,
+        ]);
+
+        self::assertEquals(new LabelPositions(3, 0, 0), $line->positions());
     }
 
     public function testItReadsANameOfTheLongestLengthALabelHolds(): void

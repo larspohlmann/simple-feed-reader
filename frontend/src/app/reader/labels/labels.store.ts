@@ -7,8 +7,16 @@ import { reloadAfter } from '../feeds/manage/reload-after';
 import { EntryDto } from '../models';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { StaleGatedLoad } from '../state/stale-gated-load';
+import { sortByPosition } from './label-order';
 import { LabelsApi } from './labels.api';
-import { LabelChange, LabelPill, LabelTally, UnlabeledTally } from './labels.models';
+import {
+  LabelChange,
+  LabelCollection,
+  LabelPill,
+  LabelPositions,
+  LabelTally,
+  UnlabeledTally,
+} from './labels.models';
 
 const NO_UNLABELED: UnlabeledTally = { favoriteCount: 0, keptCount: 0 };
 
@@ -18,7 +26,7 @@ export interface UnreadMove {
   onFailed(): void;
 }
 
-/** The reader's labels, in the reader's order, with how many posts each sorts, how many favorites and kept
+/** The reader's labels, in the order of Labels, with how many posts each sorts, how many favorites and kept
  *  posts carry none, and how many articles carry any.
  *  Every change to a label reloads the tallies (a new one through the attach that follows it) and reaches the rows
  *  on screen; a row's own labels change through `EntryActionHandler`. */
@@ -42,14 +50,14 @@ export class LabelsStore {
   /** The id of a label just deleted on the server, while the rows on screen still carry it. */
   readonly removed$ = this.removed.asObservable();
   readonly loaded = this.hasLoaded.asReadonly();
-  readonly labels = this.storedLabels.asReadonly();
+  readonly labels = computed(() => sortByPosition(this.storedLabels(), 'labeled'));
   /** Why the last load failed; null while one is out and once one has succeeded. */
   readonly error = this.loadError.asReadonly();
   readonly unlabeled = this.storedUnlabeled.asReadonly();
   readonly labeledCount = this.storedLabeledCount.asReadonly();
   readonly unreadLabeledCount = this.storedUnreadLabeledCount.asReadonly();
   readonly order = computed<ReadonlyMap<number, number>>(
-    () => new Map(this.storedLabels().map((label, index) => [label.id, index])),
+    () => new Map(this.labels().map((label, index) => [label.id, index])),
   );
 
   constructor() {
@@ -103,16 +111,15 @@ export class LabelsStore {
   }
 
   /** Shows the new order at once; the reload after the PATCH, failed or not, restores what the server kept. */
-  reorder(labelIds: number[]): void {
+  reorder(collection: LabelCollection, labelIds: number[]): void {
     this.loads.supersede();
-    const byId = new Map(this.storedLabels().map((label) => [label.id, label]));
-    this.storedLabels.set(
-      labelIds.flatMap((id) => {
-        const label = byId.get(id);
-        return label === undefined ? [] : [label];
-      }),
+    this.storedLabels.update((labels) =>
+      labels.map((label) => ({
+        ...label,
+        positions: { ...label.positions, [collection]: labelIds.indexOf(label.id) },
+      })),
     );
-    reloadAfter(this.api.reorder(labelIds), () => this.reload());
+    reloadAfter(this.api.reorder(collection, labelIds), () => this.reload());
   }
 
   edit(id: number, change: LabelChange): Observable<void> {
@@ -206,6 +213,7 @@ export class LabelsStore {
       articleCount: 0,
       unreadCount: 0,
       ruleCount: 0,
+      positions: lastPositions(this.storedLabels()),
     };
     this.storedLabels.update((labels) => [...labels, label]);
   }
@@ -216,6 +224,11 @@ export class LabelsStore {
       map(() => undefined),
     );
   }
+}
+
+function lastPositions(labels: readonly LabelTally[]): LabelPositions {
+  const last = Math.max(-1, ...labels.flatMap((label) => Object.values(label.positions))) + 1;
+  return { labeled: last, favorites: last, kept: last };
 }
 
 /** The labels whose unread count the entry is part of. */

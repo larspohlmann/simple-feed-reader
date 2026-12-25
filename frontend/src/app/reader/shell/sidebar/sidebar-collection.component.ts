@@ -34,7 +34,7 @@ import { ExportDialogService } from '../../export/export-dialog.service';
 import { LayoutService } from '../../layout.service';
 import { COLLECTIONS, LabelCollection, LabelFilter, LabelTally } from '../../labels/labels.models';
 import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
-import { LabelMove, placeLabel } from '../../labels/label-order';
+import { LabelMove, placeLabel, sortByPosition } from '../../labels/label-order';
 import { LabelsStore } from '../../labels/labels.store';
 import { isCollectionSelection } from '../../labels/label-folder';
 import { Selection } from '../../query/query';
@@ -116,12 +116,15 @@ export class SidebarCollectionComponent {
     }
   });
 
+  private readonly orderedLabels = computed(() =>
+    sortByPosition(this.labels.labels(), this.collection()),
+  );
+
   protected readonly labelFolders = computed((): LabelFolder[] => {
     const collection = this.collection();
     const { countField } = COLLECTIONS[collection];
     const listsEveryLabel = collection === 'labeled';
-    return this.labels
-      .labels()
+    return this.orderedLabels()
       .filter((label) => listsEveryLabel || label[countField] > 0)
       .map((label) => ({
         ...this.folderFor(label.id, label[countField]),
@@ -208,8 +211,8 @@ export class SidebarCollectionComponent {
 
   protected moveLabel(move: LabelMove): void {
     if (move.previousIndex === move.currentIndex) return;
-    const fullOrder = this.labels.labels().map((label) => label.id);
-    this.labels.reorder(placeLabel(fullOrder, this.visibleLabelIds(), move));
+    const fullOrder = this.orderedLabels().map((label) => label.id);
+    this.labels.reorder(this.collection(), placeLabel(fullOrder, this.visibleLabelIds(), move));
   }
 
   protected openSheet(folder: CollectionFolder | null): void {

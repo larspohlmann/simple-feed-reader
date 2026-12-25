@@ -6,10 +6,11 @@ namespace App\Service\Library\Label;
 
 use App\Entity\Label;
 use App\Entity\User;
+use App\Enum\LabelCollection;
 use App\Repository\LabelRepository;
 use App\Service\Foundation\Ordering\ExactSetGuard;
-use App\Service\Foundation\Ordering\PositionReorderer;
-use App\Service\Library\Label\Model\LabelChangeModel;
+use App\Service\Library\Label\Model\RestoredLabelModel;
+use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class LabelOrdering
 {
@@ -18,38 +19,83 @@ final readonly class LabelOrdering
     public function __construct(
         private LabelRepository $labels,
         private ExactSetGuard $exactSet,
-        private PositionReorderer $reorderer,
         private LabelEditor $editor,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
     /** @param list<int> $orderedLabelIds */
-    public function reorder(User $user, array $orderedLabelIds): void
+    public function reorder(User $user, LabelCollection $collection, array $orderedLabelIds): void
     {
         $byId = $this->collectOwnedLabelsById($user);
         $this->exactSet->assertPermutation($orderedLabelIds, array_keys($byId), self::ALL_LABELS_MESSAGE);
-        $this->reorderer->reorder($orderedLabelIds, $byId);
+        self::numberCollection($collection, array_map(
+            static fn (int $labelId): Label => $byId[$labelId],
+            $orderedLabelIds,
+        ));
+        $this->entityManager->flush();
     }
 
     /**
-     * A restore's order: the listed names first, a name the account lacks created, then every other label
-     * alphabetically. A name listed twice, in any case, keeps its first place and its first style.
+     * A restore's order, per collection: the listed labels by their place there, then the rest alphabetically.
+     * A missing name is created; one listed twice, in any case, counts as first listed in Labels.
      *
-     * @param list<LabelChangeModel> $restoredInOrder
+     * @param list<RestoredLabelModel> $restoredLabels
      */
-    public function orderRestored(User $user, array $restoredInOrder): void
+    public function orderRestored(User $user, array $restoredLabels): void
     {
+        $listed = $this->applyRestoredLabels($user, $restoredLabels);
+        $alphabetical = self::sortAlphabetically($this->collectOwnedLabelsById($user));
+        foreach (LabelCollection::cases() as $collection) {
+            self::numberCollection($collection, self::sortByPositionIn($collection, $listed) + $alphabetical);
+        }
+        $this->entityManager->flush();
+    }
+
+    /**
+     * @param list<RestoredLabelModel> $restoredLabels
+     *
+     * @return array<int, Label> in the order of Labels, each at the positions restored for it
+     */
+    private function applyRestoredLabels(User $user, array $restoredLabels): array
+    {
+        usort(
+            $restoredLabels,
+            static fn (RestoredLabelModel $left, RestoredLabelModel $right): int
+                => $left->positions->labeled <=> $right->positions->labeled,
+        );
         $listed = [];
-        foreach ($restoredInOrder as $restored) {
+        foreach ($restoredLabels as $restored) {
             $label = $this->editor->ensureNamed($user, $restored->name);
             if (!isset($listed[$label->requireId()])) {
                 $label->restyle($restored->style);
+                $label->moveTo($restored->positions);
                 $listed[$label->requireId()] = $label;
             }
         }
 
-        $byId = $listed + self::sortAlphabetically($this->collectOwnedLabelsById($user));
-        $this->reorderer->reorder(array_keys($byId), $byId);
+        return $listed;
+    }
+
+    /**
+     * @param array<int, Label> $byId
+     *
+     * @return array<int, Label>
+     */
+    private static function sortByPositionIn(LabelCollection $collection, array $byId): array
+    {
+        $place = static fn (Label $label): int => $label->getPositions()->getPositionIn($collection);
+        uasort($byId, static fn (Label $left, Label $right): int => $place($left) <=> $place($right));
+
+        return $byId;
+    }
+
+    /** @param array<int, Label> $ordered */
+    private static function numberCollection(LabelCollection $collection, array $ordered): void
+    {
+        foreach (array_values($ordered) as $index => $label) {
+            $label->moveTo($label->getPositions()->withPositionIn($collection, $index));
+        }
     }
 
     /**

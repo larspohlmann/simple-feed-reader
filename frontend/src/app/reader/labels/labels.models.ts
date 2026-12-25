@@ -23,7 +23,10 @@ export interface LabelTally extends LabelPill {
   articleCount: number;
   unreadCount: number;
   ruleCount: number;
+  positions: LabelPositions;
 }
+
+export type LabelPositions = Record<LabelCollection, number>;
 
 /** The favorites and kept posts that carry no label. */
 export interface UnlabeledTally {
