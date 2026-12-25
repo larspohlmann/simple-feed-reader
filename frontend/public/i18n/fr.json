@@ -1121,6 +1121,7 @@
         "story_ai": "Titres des sujets",
         "planner_statistics": "Statistiques du planificateur",
         "list_pages": "Pages de liste",
+        "social_cache_prune": "Nettoyage des caches sociaux",
         "failed_message_purge": "Nettoyage des messages en échec",
         "entry_cleanup": "Nettoyage des anciens articles",
         "maintenance_tick": "Tick de maintenance"
