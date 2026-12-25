@@ -23,6 +23,10 @@ describe('isStoryViewed', () => {
 
     expect(isStoryViewed(story)).toBe(true);
   });
+
+  it('is viewed once a post of it was opened here', () => {
+    expect(isStoryViewed(aStory({ posts: [anEntry({ isViewed: true })] }))).toBe(true);
+  });
 });
 
 describe('showsUnreadMark', () => {

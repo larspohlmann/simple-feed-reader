@@ -1,5 +1,6 @@
 import { Params } from '@angular/router';
 import { EntryDto } from '../models';
+import { entriesOf } from '../state/list-item';
 import { TrendingStoryDto } from './trending.models';
 
 /** The glyph that marks a Trending story wherever a card names one. */
@@ -43,9 +44,9 @@ export function parseRootStory(state: unknown): number | null {
 }
 
 /** A Trending story is viewed once any of its entries was opened: by the server's word, which counts
- *  entries the card does not show, or because one of its articles was opened here (#2017). */
+ *  entries the card does not show, or because one of its articles or posts was opened here (#2017). */
 export function isStoryViewed(story: TrendingStoryDto): boolean {
-  return story.viewed || story.articles.some((article) => article.isViewed);
+  return story.viewed || entriesOf(story).some((entry) => entry.isViewed);
 }
 
 /** Whether a card shows the unread dot: an ordinary row by its read state, a Trending lead by its story. */

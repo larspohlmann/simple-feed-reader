@@ -1,5 +1,5 @@
 import { anEntry, aStory, aStoryArticle } from '../../../testing/entry-testing';
-import { articlesOf, isStory, leadOf, storyOf } from './list-item';
+import { entriesOf, isStory, leadOf, storyOf } from './list-item';
 
 describe('list items', () => {
   it('leads an entry with itself', () => {
@@ -19,13 +19,22 @@ describe('list items', () => {
       articles: [aStoryArticle({ id: 1 }), aStoryArticle({ id: 2 }), aStoryArticle({ id: 3 })],
     });
 
-    expect(articlesOf(story)).toHaveLength(3);
+    expect(entriesOf(story)).toHaveLength(3);
+  });
+
+  it("lists a story's posts after its articles", () => {
+    const story = aStory({
+      articles: [aStoryArticle({ id: 1 }), aStoryArticle({ id: 2 })],
+      posts: [anEntry({ id: 7 })],
+    });
+
+    expect(entriesOf(story).map(({ id }) => id)).toEqual([1, 2, 7]);
   });
 
   it('lists an entry as its own only article', () => {
     const entry = anEntry({ id: 5 });
 
-    expect(articlesOf(entry)).toEqual([entry]);
+    expect(entriesOf(entry)).toEqual([entry]);
   });
 
   it('does not take an entry for a story', () => {
