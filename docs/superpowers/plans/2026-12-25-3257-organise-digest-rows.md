@@ -229,7 +229,7 @@ it('starts collapsed under a button title while organising')
 //   no rows; '.section-link' is a BUTTON; click it → rows; click '.chevzone' → none
 it('lists every row, with no link, count, bubble, highlight or Show more while organising')
 //   8 rows with unread (stories: also newCount) and one of them active: 8 rows; no 'a', '.count', '.section-count',
-//   '.badge', '.active', '.current', 'app-sidebar-show-more .hidden rows link', 'app-sidebar-row-menu'
+//   '.badge', '.active', '.current', 'app-sidebar-show-more', 'app-sidebar-row-menu'
 it('marks the included rows with the envelope while organising, and none with the digest off')
 it('opens the sheet of a row from its ⋯')
 //   aria-label 'Manage <name>'; openDigestRowSheet called with title, digestOn true, removeLabel;
@@ -278,7 +278,7 @@ git add frontend/src && git commit -m "feat(#3257): saved searches and followed 
 
 - [ ] **Step 1: Extend 'drawer navigation, organise mode and the action sheet stay on-screen'**
 
-Stub `GET **/api/me/trending/followed` (confirm the path in `trending-api.ts`) with one `aFollowedStoryWire({ headline: 'Harbour bridge' })`, keeping the spec independent of the account's data. After the Organise switch: `Manage News` is hidden; a click on `Toggle tags` shows it, and `The Verge` stays hidden although News was open in the drawer. A click on `Show or hide followed stories` shows `Manage Harbour bridge`; its sheet has the menuitem `Unfollow story`. After Organise is switched off, `The Verge` is visible again. The rest of the test stays.
+Stub `GET **/api/trending/followed` with one `aFollowedStoryWire({ headline: 'Harbour bridge' })`, keeping the spec independent of the account's data. After the Organise switch: `Manage News` is hidden; a click on `Toggle tags` shows it, and `The Verge` stays hidden although News was open in the drawer. A click on `Show or hide followed stories` shows `Manage Harbour bridge`; its sheet has the menuitem `Unfollow story`. After Organise is switched off, `The Verge` is visible again. The rest of the test stays.
 
 - [ ] **Step 2: Run it from the repo root's `frontend/`**
 
