@@ -98,6 +98,17 @@ final class RuleControllerLabelTest extends ApiTestCase
         self::assertSame(['rules' => []], $this->listRules());
     }
 
+    public function testAnUnreadableKeepLabelsFlagRemovesNothing(): void
+    {
+        $rule = $this->persistLabelingRule($this->label, 'election');
+
+        $uri = self::buildRuleUri($rule->requireId()) . '?keepLabels=abc';
+        $this->send($this->client, 'DELETE', $uri, $this->headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertSame(['election'], $this->listTerms());
+    }
+
     public function testAMutedPostWhoseLabelIsKeptShowsAgain(): void
     {
         $muting = $this->persistRule($this->user, RuleConditionKind::Words, 'election');

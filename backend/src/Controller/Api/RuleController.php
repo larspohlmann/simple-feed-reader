@@ -89,7 +89,7 @@ final readonly class RuleController
     public function delete(
         int $id,
         #[CurrentUser] User $user,
-        #[MapQueryParameter] bool $keepLabels = false,
+        #[MapQueryParameter(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)] bool $keepLabels = false,
     ): JsonResponse {
         $rule = $this->rules->requireOneForUser($user->requireId(), $id);
         if ($keepLabels) {

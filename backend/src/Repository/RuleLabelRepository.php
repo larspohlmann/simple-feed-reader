@@ -106,7 +106,9 @@ final readonly class RuleLabelRepository
      */
     public function deleteForRule(int $ruleId, array $keptFeedIds): array
     {
-        return $this->giveUpLabels('DELETE FROM %s stored', $ruleId, $keptFeedIds);
+        $delete = \sprintf('DELETE FROM %s stored', EntryLabel::class);
+
+        return $this->giveUpLabels($delete, $ruleId, $keptFeedIds);
     }
 
     /**
@@ -116,7 +118,9 @@ final readonly class RuleLabelRepository
      */
     public function handOverToReader(int $ruleId): array
     {
-        return $this->giveUpLabels('UPDATE %s stored SET stored.byHand = true', $ruleId, []);
+        $handOver = \sprintf('UPDATE %s stored SET stored.byHand = true', EntryLabel::class);
+
+        return $this->giveUpLabels($handOver, $ruleId, []);
     }
 
     /**
@@ -182,7 +186,7 @@ final readonly class RuleLabelRepository
     }
 
     /**
-     * @param string $statement what happens to the labels only this rule set
+     * @param string $statement what happens to the labels only this rule set, up to the condition
      * @param list<int> $keptFeedIds
      *
      * @return list<int> the entries the rule gave up
@@ -190,14 +194,15 @@ final readonly class RuleLabelRepository
     private function giveUpLabels(string $statement, int $ruleId, array $keptFeedIds): array
     {
         $query = $this->entityManager->createQuery(\sprintf(
-            $statement . ' WHERE stored.label = (SELECT IDENTITY(rule.label) FROM %s rule WHERE rule.id = :rule)'
+            '%s WHERE stored.label = (SELECT IDENTITY(rule.label) FROM %s rule WHERE rule.id = :rule)'
             . ' AND stored.entry IN (:entryIds) AND stored.byHand = false',
-            EntryLabel::class,
+            $statement,
             Rule::class,
         ));
         $entryIds = $this->findEntryIds($ruleId, $keptFeedIds);
         foreach (array_chunk($entryIds, self::ID_CHUNK_SIZE) as $chunk) {
-            $query->execute(['rule' => $ruleId, 'entryIds' => $this->giveUpEntries($ruleId, $chunk)]);
+            $unsharedIds = $this->giveUpEntries($ruleId, $chunk);
+            $query->execute(['rule' => $ruleId, 'entryIds' => $unsharedIds]);
         }
 
         return $entryIds;
