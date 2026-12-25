@@ -57,7 +57,8 @@ final readonly class EpubChapterReader
             $row->subscription->title,
             $entry->getAuthor()->getName(),
             $entry->getEffectiveDate(),
-            $entry->getUrl() ?? AbsoluteHttpUrl::keepIfAbsolute($entry->getDiscussion()->url),
+            AbsoluteHttpUrl::keepIfAbsolute($entry->getUrl())
+                ?? AbsoluteHttpUrl::keepIfAbsolute($entry->getDiscussion()->url),
             $note,
             $html,
         );

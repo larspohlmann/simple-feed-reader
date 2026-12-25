@@ -117,9 +117,11 @@ EPUB exports
   text goes in without a note.
 - **Threads and quotes.** A thread goes in whole: the author's follow-up posts come after the first one. A quoted post
   goes in as a quotation with its author and a link (call).
+- **Shared links.** A link a post shares goes in as its title, linked to its address, unless the text links it already
+  (call).
 - **Pictures.** All images in the text, at most 1200 px wide, as JPEG in colour. One that can't be loaded is left out
-  (agreed). When the feed's text is used, the article's picture and a post's own pictures are added, as the reader shows
-  them (call).
+  (agreed). When the feed's text is used, the article's picture is added, and to a post its own pictures, as the reader
+  shows them (call).
 - **Video and audio** become links. An embedded player becomes the word "Video" or "Audio" below its poster; a YouTube
   one links the video's page, as its player address does not open on its own (call).
 - Nothing is marked as read or viewed.

@@ -18,6 +18,7 @@ use App\Repository\EntryScopePredicates;
 use App\Repository\EpubExportArticleRepository;
 use App\Repository\EpubExportRepository;
 use App\Repository\EpubSelectionRepository;
+use App\Repository\LinkCardRepository;
 use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractorInterface;
 use App\Service\Content\Reader\EntryArticleReader;
@@ -924,6 +925,7 @@ final class EpubExportSweepTest extends DbTestCase
             new EpubFeedTextComposer(
                 new OriginalHeroResolver(new HeroImageSelector()),
                 ThreadChains::repository($this->entityManager),
+                self::getContainer()->get(LinkCardRepository::class),
                 $translator,
                 new ServedHtmlSanitizer(),
             ),

@@ -12,10 +12,13 @@ use App\Entity\EntryState;
 use App\Entity\EntryText;
 use App\Entity\Feed;
 use App\Entity\Headline;
+use App\Entity\LinkCard;
+use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Entity\User;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
+use App\Repository\LinkCardRepository;
 use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
 use App\Service\Content\Reader\EntryArticleReader;
 use App\Service\Content\Reader\ExtractionCoverageGate;
@@ -31,6 +34,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\SharedLinks;
 use App\Tests\Support\ThreadChains;
 use Dom\HTMLDocument;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -59,6 +63,7 @@ final class EpubChapterReaderTest extends DbTestCase
             new EpubFeedTextComposer(
                 new OriginalHeroResolver(new HeroImageSelector()),
                 ThreadChains::repository($this->entityManager),
+                self::getContainer()->get(LinkCardRepository::class),
                 self::getContainer()->get(TranslatorInterface::class),
                 new ServedHtmlSanitizer(),
             ),
@@ -145,9 +150,21 @@ final class EpubChapterReaderTest extends DbTestCase
         self::assertSame([], $this->extractor->calls);
     }
 
-    public function testTheFeedsTextStartsWithTheArticlesPictureAndEndsWithItsMedia(): void
+    public function testAnArticlesOwnPictureStartsTheFeedsTextAndItsMediaStaysOut(): void
     {
         $entry = $this->persistArticle();
+        $entry->getImage()->storePending(self::PICTURE, 800, 450);
+        $entry->setMedia([
+            new EntryMedium('https://example.com/chosen-against.jpg', 'image'),
+            new EntryMedium(self::PICTURE, 'image'),
+        ], []);
+
+        $this->assertFeedText('<p><img src="' . self::PICTURE . '" alt=""></p><p>From the feed</p>', $entry);
+    }
+
+    public function testAPostStartsWithItsPictureAndEndsWithItsMedia(): void
+    {
+        $entry = $this->persistPost();
         $entry->getImage()->storePending(self::PICTURE, 800, 450);
         $entry->setMedia([
             new EntryMedium(self::PICTURE, 'image'),
@@ -157,7 +174,7 @@ final class EpubChapterReaderTest extends DbTestCase
         ], []);
 
         $this->assertFeedText(
-            '<p><img src="https://example.com/picture.jpg" alt=""></p><p>From the feed</p>'
+            '<p><img src="https://example.com/picture.jpg" alt=""></p><p>First</p>'
             . '<p><img src="https://example.com/b.jpg?w=1&amp;h=2" alt="A &quot;quoted&quot; &lt;alt&gt;"></p>'
             . '<p><video src="https://example.com/clip.mp4"></video></p>',
             $entry,
@@ -168,7 +185,7 @@ final class EpubChapterReaderTest extends DbTestCase
     {
         $html = '<p>Text</p><img src="https://example.com/b.jpg?w=1&amp;h=2" alt="">'
             . '<video><source src="https://example.com/clip.mp4"></video>';
-        $entry = $this->persistArticle($html);
+        $entry = $this->persistPost($html);
         $entry->setMedia([
             new EntryMedium('https://example.com/b.jpg?w=1&h=2', 'image'),
             new EntryMedium('https://example.com/clip.mp4', 'video'),
@@ -224,6 +241,63 @@ final class EpubChapterReaderTest extends DbTestCase
         );
     }
 
+    public function testASharedLinkFollowsTheMediaByItsTitle(): void
+    {
+        $post = $this->persistPost();
+        $post->setMedia([new EntryMedium('https://example.com/1.jpg', 'image')], []);
+        $this->persistLinkCard($post, 0, 'https://news.example/a?b=1&c=2', 'Cats & <dogs>');
+        $this->persistLinkCard($post, 1, 'https://news.example/untitled', '');
+
+        $this->assertFeedText(
+            '<p>First</p><p><img src="https://example.com/1.jpg" alt=""></p>'
+            . $this->buildLinkParagraph('https://news.example/a?b=1&amp;c=2', 'Cats &amp; &lt;dogs&gt;')
+            . $this->buildLinkParagraph('https://news.example/untitled', 'https://news.example/untitled'),
+            $post,
+        );
+    }
+
+    public function testASharedLinkTheTextHoldsAlreadyIsNotRepeated(): void
+    {
+        $post = $this->persistPost('<p>Read <a href="https://news.example/a?b=1&amp;c=2">this</a></p>');
+        $this->persistLinkCard($post, 0, 'https://news.example/a?b=1&c=2', 'The title');
+
+        $html = $this->chapters->readFeedText($this->findRow($post), 'en')->html;
+
+        self::assertSame(1, substr_count($html, '<a '));
+        self::assertStringNotContainsString('The title', $html);
+    }
+
+    public function testAFollowUpPostHasItsOwnSharedLink(): void
+    {
+        $post = $this->persistPost();
+        $second = $this->persistFollowUp($post, 'Second', '2026-12-24 10:01:00');
+        $this->persistLinkCard($second, 0, 'https://news.example/second', 'In the thread');
+        $this->persistFollowUp($second, 'Third', '2026-12-24 10:02:00');
+
+        $this->assertFeedText(
+            '<p>First</p><hr><p>Second</p>'
+            . $this->buildLinkParagraph('https://news.example/second', 'In the thread')
+            . '<hr><p>Third</p>',
+            $post,
+        );
+    }
+
+    public function testAQuotedPostKeepsItsSharedLinkInTheQuotation(): void
+    {
+        $post = $this->persistPost();
+        $card = new LinkCardContent('https://news.example/quoted', 'In the quotation', null, null, 'News');
+        $post->shareQuotedPost($this->buildQuote(), SharedLinks::of($this->entityManager, $card));
+
+        $this->assertFeedText(
+            "<p>First</p><blockquote><p>Ada &amp; Co</p><p>1 &lt; 2<br>\nNext line</p>"
+            . '<p><img src="https://example.com/quoted.jpg" alt="Chart"></p>'
+            . $this->buildLinkParagraph('https://news.example/quoted', 'In the quotation')
+            . $this->buildLinkParagraph('https://social.example/@ada/1?a=1&amp;b=2', 'Quoted post')
+            . '</blockquote>',
+            $post,
+        );
+    }
+
     #[DataProvider('quotedPostWords')]
     public function testTheQuotationsLinkIsInTheAccountLanguage(string $locale, string $words): void
     {
@@ -266,6 +340,16 @@ final class EpubChapterReaderTest extends DbTestCase
     {
         yield 'a web page' => ['https://forum.example/t/1', 'https://forum.example/t/1'];
         yield 'anything else' => ['javascript:alert(1)', null];
+    }
+
+    public function testAnEmptyAddressCountsAsNone(): void
+    {
+        $entry = $this->persistArticle(url: '');
+        $entry->setDiscussion(Discussion::platformThread('https://forum.example/t/1'));
+
+        $chapter = $this->chapters->readFeedText($this->findRow($entry), 'en');
+
+        self::assertSame('https://forum.example/t/1', $chapter->url);
     }
 
     public function testNothingIsMarkedAsRead(): void
@@ -324,10 +408,10 @@ final class EpubChapterReaderTest extends DbTestCase
         );
     }
 
-    private function persistArticle(string $html = '<p>From the feed</p>'): Entry
+    private function persistArticle(string $html = '<p>From the feed</p>', string $url = self::PAGE): Entry
     {
         $published = new \DateTimeImmutable('2026-12-24 10:00:00');
-        $entry = new Entry($this->feed, uniqid('guid-', true), self::PAGE, 'Article', $published, $published);
+        $entry = new Entry($this->feed, uniqid('guid-', true), $url, 'Article', $published, $published);
         $entry->setAuthor(new EntryAuthor('Jana Steger'));
         $entry->recordText(new EntryText(null, $html));
         $this->entityManager->persist($entry);
@@ -336,11 +420,11 @@ final class EpubChapterReaderTest extends DbTestCase
         return $entry;
     }
 
-    private function persistPost(): Entry
+    private function persistPost(string $html = '<p>First</p>'): Entry
     {
         $post = $this->persistEntry($this->feed, 'Post');
         $post->setHeadline(Headline::derived('Post'));
-        $post->recordText(new EntryText(null, '<p>First</p>'));
+        $post->recordText(new EntryText(null, $html));
 
         return $post;
     }
@@ -353,6 +437,19 @@ final class EpubChapterReaderTest extends DbTestCase
         $followUp->setParent($parent);
 
         return $followUp;
+    }
+
+    private function persistLinkCard(Entry $entry, int $position, string $url, string $title): void
+    {
+        $preview = new LinkCardContent($url, $title, null, null, 'News');
+        $link = SharedLinks::of($this->entityManager, $preview);
+        $this->entityManager->persist(new LinkCard($entry, $position, $link));
+    }
+
+    private function buildLinkParagraph(string $escapedUrl, string $escapedText): string
+    {
+        return '<p><a href="' . $escapedUrl . '" rel="noopener noreferrer" target="_blank">'
+            . $escapedText . '</a></p>';
     }
 
     private function findRow(Entry $entry): EntryListRow

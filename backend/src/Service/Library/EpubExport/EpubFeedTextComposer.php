@@ -7,7 +7,9 @@ namespace App\Service\Library\EpubExport;
 use App\Entity\Entry;
 use App\Entity\EntryMedium;
 use App\Entity\EntryText;
+use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
+use App\Repository\LinkCardRepository;
 use App\Repository\ThreadChainRepository;
 use App\Service\Content\Reader\OriginalHeroResolver;
 use App\Service\Foundation\Html\Support\HtmlDocumentParser;
@@ -23,6 +25,7 @@ final readonly class EpubFeedTextComposer
     public function __construct(
         private OriginalHeroResolver $heroResolver,
         private ThreadChainRepository $threadChains,
+        private LinkCardRepository $linkCards,
         private TranslatorInterface $translator,
         private ServedHtmlSanitizer $sanitizer,
     ) {
@@ -30,16 +33,20 @@ final readonly class EpubFeedTextComposer
 
     public function buildHtml(Entry $entry, string $locale): string
     {
-        $html = $this->appendMedia(
-            $this->buildHero($entry) . $this->buildBody($entry->getText()),
-            $entry->getMedia(),
-        );
+        $html = $this->buildHero($entry) . $this->buildBody($entry->getText());
+        if ($entry->isTitleDerived()) {
+            $html = $this->appendMedia($html, $entry->getMedia());
+        }
         $quote = $entry->getQuotedPost();
         if ($quote !== null) {
             $html .= $this->buildQuotation($quote, $locale);
         }
+        $entryId = $entry->requireId();
+        foreach ($this->linkCards->contentsByEntryIds([$entryId])[$entryId] ?? [] as $card) {
+            $html = $this->appendLinkCard($html, $card);
+        }
 
-        return $this->sanitizer->sanitize($this->appendThread($html, $entry->requireId()));
+        return $this->sanitizer->sanitize($this->appendThread($html, $entryId));
     }
 
     private function buildHero(Entry $entry): string
@@ -58,7 +65,7 @@ final readonly class EpubFeedTextComposer
     private function appendThread(string $html, int $entryId): string
     {
         foreach ($this->threadChains->findChainsByRootIds([$entryId])[$entryId] ?? [] as $post) {
-            $html = $this->appendMedia($html . '<hr>' . $post->html, $post->media);
+            $html .= '<hr>' . $this->appendLinkCard($this->appendMedia($post->html, $post->media), $post->linkCard);
         }
 
         return $html;
@@ -67,13 +74,24 @@ final readonly class EpubFeedTextComposer
     private function buildQuotation(QuotedPostContent $quote, string $locale): string
     {
         $text = $this->buildParagraph($quote->authorName) . $this->buildParagraph($quote->text);
-        $link = sprintf(
-            '<p><a href="%s">%s</a></p>',
-            HtmlEscape::text($quote->url),
-            HtmlEscape::text($this->translator->trans('quoted_post', domain: 'epub', locale: $locale)),
-        );
+        $post = $this->appendLinkCard($this->appendMedia($text, $quote->media), $quote->linkCard);
+        $words = $this->translator->trans('quoted_post', domain: 'epub', locale: $locale);
 
-        return '<blockquote>' . $this->appendMedia($text, $quote->media) . $link . '</blockquote>';
+        return '<blockquote>' . $post . $this->buildLink($quote->url, $words) . '</blockquote>';
+    }
+
+    private function appendLinkCard(string $html, ?LinkCardContent $card): string
+    {
+        if ($card === null || \in_array($card->url, $this->collectAddresses($html, 'a', 'href'), true)) {
+            return $html;
+        }
+
+        return $html . $this->buildLink($card->url, trim($card->title) === '' ? $card->url : $card->title);
+    }
+
+    private function buildLink(string $address, string $text): string
+    {
+        return sprintf('<p><a href="%s">%s</a></p>', HtmlEscape::text($address), HtmlEscape::text($text));
     }
 
     private function buildParagraph(string $text): string
@@ -84,7 +102,7 @@ final readonly class EpubFeedTextComposer
     /** @param list<EntryMedium> $media */
     private function appendMedia(string $html, array $media): string
     {
-        $shown = $this->collectAddresses($html);
+        $shown = $this->collectAddresses($html, 'img, video, source', 'src');
         foreach ($media as $medium) {
             if (AbsoluteHttpUrl::matches($medium->url) && !\in_array($medium->url, $shown, true)) {
                 $html .= $this->buildMedium($medium);
@@ -95,11 +113,11 @@ final readonly class EpubFeedTextComposer
     }
 
     /** @return list<string> */
-    private function collectAddresses(string $html): array
+    private function collectAddresses(string $html, string $selector, string $attribute): array
     {
         $addresses = [];
-        foreach (HtmlDocumentParser::parseFragment($html)->querySelectorAll('img, video, source') as $element) {
-            $addresses[] = AddressAttribute::read($element, 'src');
+        foreach (HtmlDocumentParser::parseFragment($html)->querySelectorAll($selector) as $element) {
+            $addresses[] = AddressAttribute::read($element, $attribute);
         }
 
         return $addresses;
