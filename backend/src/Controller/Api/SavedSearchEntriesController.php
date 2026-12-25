@@ -6,7 +6,7 @@ namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryPageParameters;
-use App\Dto\Entry\MarkSavedSearchesReadRequest;
+use App\Dto\Entry\MarkListReadRequest;
 use App\Entity\User;
 use App\Http\ListSourceHeaders;
 use App\Http\SavedSearchPage;
@@ -88,7 +88,7 @@ final readonly class SavedSearchEntriesController
     #[Route('/mark-read', name: 'api_entries_saved_searches_mark_read', methods: ['POST'])]
     public function markRead(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MarkSavedSearchesReadRequest $request,
+        #[MapRequestPayload] MarkListReadRequest $request,
     ): JsonResponse {
         $this->markRead->mark($user, $request->until);
 
@@ -105,7 +105,7 @@ final readonly class SavedSearchEntriesController
     public function markOneRead(
         int $id,
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MarkSavedSearchesReadRequest $request,
+        #[MapRequestPayload] MarkListReadRequest $request,
     ): JsonResponse {
         $savedSearch = $this->savedSearches->getOneForUser($user->requireId(), $id);
         $this->markRead->markOne($user, $savedSearch->requireId(), $request->until);

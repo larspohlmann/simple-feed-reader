@@ -6,7 +6,7 @@ namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\MarkEntriesReadRequest;
-use App\Dto\Entry\MarkForYouReadRequest;
+use App\Dto\Entry\MarkListReadRequest;
 use App\Dto\Entry\MarkReadRequest;
 use App\Entity\User;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
@@ -48,7 +48,7 @@ final readonly class EntryMarkReadController
     #[Route('/for-you/mark-read', name: 'api_entries_for_you_mark_read', methods: ['POST'])]
     public function markForYouRead(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MarkForYouReadRequest $request,
+        #[MapRequestPayload] MarkListReadRequest $request,
     ): JsonResponse {
         $this->forYouMarkRead->mark($user, $request->until);
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
-use App\Dto\Entry\MarkLabeledReadRequest;
+use App\Dto\Entry\MarkListReadRequest;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
@@ -30,7 +30,7 @@ final readonly class LabeledEntriesController
     #[Route('/mark-read', name: 'api_entries_labeled_mark_read', methods: ['POST'])]
     public function markRead(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MarkLabeledReadRequest $request,
+        #[MapRequestPayload] MarkListReadRequest $request,
     ): JsonResponse {
         $this->markRead->mark($user, $request->until);
 
@@ -47,7 +47,7 @@ final readonly class LabeledEntriesController
     public function markOneRead(
         int $id,
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MarkLabeledReadRequest $request,
+        #[MapRequestPayload] MarkListReadRequest $request,
     ): JsonResponse {
         $label = $this->labels->requireOneForUser($user->requireId(), $id);
         $this->markRead->markOne($user, $label, $request->until);

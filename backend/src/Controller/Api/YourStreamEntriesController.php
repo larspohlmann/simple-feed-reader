@@ -6,7 +6,7 @@ namespace App\Controller\Api;
 
 use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryPageParameters;
-use App\Dto\Entry\MarkYourStreamReadRequest;
+use App\Dto\Entry\MarkListReadRequest;
 use App\Entity\User;
 use App\Http\EntryPage;
 use App\Http\ListSourceHeaders;
@@ -63,7 +63,7 @@ final readonly class YourStreamEntriesController
     #[Route('/mark-read', name: 'api_entries_your_stream_mark_read', methods: ['POST'])]
     public function markRead(
         #[CurrentUser] User $user,
-        #[MapRequestPayload] MarkYourStreamReadRequest $request,
+        #[MapRequestPayload] MarkListReadRequest $request,
     ): JsonResponse {
         $this->markRead->mark($user, $request->until);
 
