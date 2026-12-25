@@ -8,7 +8,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of } from 'rxjs';
 import { aLabelTally, heldLabels } from '../../../../testing/label-testing';
@@ -119,6 +119,8 @@ describe('RuleDialogComponent', () => {
     Array.from(question()!.querySelectorAll('button')).find(
       (button) => button.textContent!.trim() === label,
     )!;
+  const takeLabelsOff = (): HTMLInputElement | null =>
+    question()!.querySelector<HTMLInputElement>('input[type="checkbox"]');
   const termField = (): HTMLInputElement => find<HTMLInputElement>('rule-term')!;
   const boxes = (): HTMLInputElement[] => all<HTMLInputElement>('.opt input');
   const chips = (): string[] => texts('.chip-name');
@@ -129,6 +131,12 @@ describe('RuleDialogComponent', () => {
   function click(element: HTMLElement): void {
     element.click();
     TestBed.tick();
+  }
+
+  /** ngModel writes the box's first value in a microtask, which would undo a click made before it. */
+  async function tickBox(): Promise<void> {
+    await TestBed.inject(ApplicationRef).whenStable();
+    click(takeLabelsOff()!);
   }
 
   function confirmRemoval(): void {
@@ -299,6 +307,7 @@ describe('RuleDialogComponent', () => {
       expect(question()!.textContent).toContain(
         'Remove “crypto”? Posts that only this rule hides show again.',
       );
+      expect(takeLabelsOff()).toBeNull();
       http.expectNone(`${URL}/1`);
       click(answerIn('Remove'));
       http.expectOne({ method: 'DELETE', url: `${URL}/1` }).flush(null);
@@ -306,14 +315,39 @@ describe('RuleDialogComponent', () => {
       expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
     });
 
-    it('says what goes with a label rule, as it is stored', () => {
+    it('offers to take the labels of a label rule off, unticked, named as stored', () => {
       open(aRule({ term: 'climate*', action: { type: 'label', labelId: 7 } }));
       typeInto(termField(), 'something else');
       click(removeButton()!);
 
-      expect(question()!.textContent).toContain(
-        'Remove “climate*”? Posts that only this rule labelled lose their label.',
+      expect(question()!.querySelector('.msg')!.textContent!.trim()).toBe('Remove “climate*”?');
+      expect(question()!.querySelector('label')!.textContent!.trim()).toBe(
+        'Also take the label off posts that only this rule labelled',
       );
+      expect(takeLabelsOff()!.checked).toBe(false);
+    });
+
+    it.each<[string, boolean, string]>([
+      ['keeps the labels while the box is unticked', false, `${URL}/1?keepLabels=1`],
+      ['takes the labels off once the box is ticked', true, `${URL}/1`],
+    ])('%s', async (_case, ticked, url) => {
+      open(aRule({ action: { type: 'label', labelId: 7 } }));
+      click(removeButton()!);
+      if (ticked) await tickBox();
+      click(answerIn('Remove'));
+      http.expectOne({ method: 'DELETE', url }).flush(null);
+
+      expect(results).toStrictEqual([{ type: 'removed', ruleId: 1 }]);
+    });
+
+    it('sends nothing for a label rule when the answer is no', async () => {
+      open(aRule({ action: { type: 'label', labelId: 7 } }));
+      click(removeButton()!);
+      await tickBox();
+      click(answerIn('Cancel'));
+
+      expect(question()).toBeNull();
+      expect(results).toStrictEqual([]);
     });
 
     it('keeps the rule and the input when the answer is no', () => {

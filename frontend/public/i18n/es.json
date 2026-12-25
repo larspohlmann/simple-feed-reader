@@ -388,8 +388,9 @@
         "removeTitle": "Quitar la regla",
         "removeQuestion": {
           "mute": "¿Quitar “{{term}}”? Las publicaciones que solo oculta esta regla vuelven a aparecer.",
-          "label": "¿Quitar “{{term}}”? Las publicaciones que tienen el rótulo solo por esta regla lo pierden."
+          "label": "¿Quitar “{{term}}”?"
         },
+        "takeLabelsOff": "Quitar también el rótulo de las publicaciones que lo tienen solo por esta regla",
         "add": "Añadir regla",
         "placeholder": {
           "words": "p. ej. cripto",

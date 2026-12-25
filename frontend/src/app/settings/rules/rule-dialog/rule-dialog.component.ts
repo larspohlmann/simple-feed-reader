@@ -10,6 +10,7 @@ import { LabelsStore } from '../../../reader/labels/labels.store';
 import { SubscriptionsStore } from '../../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { ChecklistComponent } from '../../../shared/checklist/checklist.component';
+import { ConfirmOutcome } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
@@ -131,22 +132,32 @@ export class RuleDialogComponent {
   }
 
   protected askToRemove(rule: RuleDto): void {
-    this.confirm.confirmThen(
-      {
+    const takeLabelsOff = {
+      label: this.i18n.translate('settings.rules.dialog.takeLabelsOff'),
+      checked: false,
+    };
+    this.confirm
+      .askWithCheckbox({
         title: this.i18n.translate('settings.rules.dialog.removeTitle'),
         message: this.i18n.translate(`settings.rules.dialog.removeQuestion.${rule.action.type}`, {
           term: rule.term,
         }),
         confirmLabel: this.i18n.translate('settings.rules.dialog.remove'),
         danger: true,
-      },
-      () => this.remove(rule),
-    );
+        checkbox: rule.action.type === 'label' ? takeLabelsOff : undefined,
+      })
+      .subscribe((outcome) => {
+        if (outcome !== 'cancelled') this.remove(rule, outcome);
+      });
   }
 
-  private remove({ id }: RuleDto): void {
+  private remove({ id, action }: RuleDto, outcome: ConfirmOutcome): void {
+    const removal =
+      action.type === 'label' && outcome === 'confirmed'
+        ? this.api.removeKeepingLabels(id)
+        : this.api.remove(id);
     this.running.set('remove');
-    this.closeAfter(this.api.remove(id).pipe(map(() => ({ type: 'removed', ruleId: id }))));
+    this.closeAfter(removal.pipe(map(() => ({ type: 'removed', ruleId: id }))));
   }
 
   protected cancel(): void {

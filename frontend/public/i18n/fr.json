@@ -388,8 +388,9 @@
         "removeTitle": "Retirer la règle",
         "removeQuestion": {
           "mute": "Retirer « {{term}} » ? Les publications que seule cette règle masque réapparaissent.",
-          "label": "Retirer « {{term}} » ? Les publications qui n'ont leur libellé que par cette règle le perdent."
+          "label": "Retirer « {{term}} » ?"
         },
+        "takeLabelsOff": "Retirer aussi le libellé des publications qui ne l'ont que par cette règle",
         "add": "Ajouter la règle",
         "placeholder": {
           "words": "par ex. crypto",

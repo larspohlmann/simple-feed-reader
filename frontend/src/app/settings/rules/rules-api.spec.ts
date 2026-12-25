@@ -73,4 +73,11 @@ describe('RulesApi', () => {
     expect(request.request.method).toBe('DELETE');
     request.flush(null);
   });
+
+  it('asks to keep the labels of the rule it deletes', () => {
+    api.removeKeepingLabels(7).subscribe();
+    const request = http.expectOne('/api/me/rules/7?keepLabels=1');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null);
+  });
 });

@@ -53,14 +53,15 @@ screenshots; the [gallery](screenshots.md) has more.
   whole title or a category (`*` and `?` are wildcards), or for an account (a
   Mastodon, Bluesky or Lemmy handle), in all feeds or only in the ones you
   choose, and works through older posts as well as new ones. Everything about a
-  rule can be changed later, and what it did is redone to match. A mute hides
-  the post in every list; favorites, kept, liked and shared posts always stay,
-  and so do posts you labelled yourself. No label, set by a rule or by hand,
-  keeps a post from being cleaned up, nor carries it over when you unsubscribe
-  from its feed; keeping it or making it a favorite does. A label you take off a
-  post stays off, and a post that matches both a mute and a label rule is hidden.
-  Settings → Rules lists each rule with how many posts it hides or labels, and
-  that count opens them.
+  rule can be changed later, and what it did is redone to match; removing a
+  label rule asks whether its labels go with it. A mute hides the post in every
+  list; favorites, kept, liked and shared posts always stay, and so do posts you
+  labelled yourself. No label, set by a rule or by hand, keeps a post from being
+  cleaned up, nor carries it over when you unsubscribe from its feed; keeping it
+  or making it a favorite does. A label you take off a post stays off, and a
+  post that matches both a mute and a label rule is hidden. Settings → Rules
+  lists each rule with how many posts it hides or labels, and that count opens
+  them.
 
 ## Listening
 

@@ -388,8 +388,9 @@
         "removeTitle": "Remove rule",
         "removeQuestion": {
           "mute": "Remove “{{term}}”? Posts that only this rule hides show again.",
-          "label": "Remove “{{term}}”? Posts that only this rule labelled lose their label."
+          "label": "Remove “{{term}}”?"
         },
+        "takeLabelsOff": "Also take the label off posts that only this rule labelled",
         "add": "Add rule",
         "placeholder": {
           "words": "e.g. crypto",

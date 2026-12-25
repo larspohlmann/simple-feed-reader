@@ -388,8 +388,9 @@
         "removeTitle": "Regel entfernen",
         "removeQuestion": {
           "mute": "„{{term}}“ entfernen? Beiträge, die nur diese Regel ausblendet, erscheinen wieder.",
-          "label": "„{{term}}“ entfernen? Beiträge, die ihr Label nur durch diese Regel haben, verlieren es."
+          "label": "„{{term}}“ entfernen?"
         },
+        "takeLabelsOff": "Label auch von Beiträgen entfernen, die es nur durch diese Regel haben",
         "add": "Regel hinzufügen",
         "placeholder": {
           "words": "z. B. Krypto",
