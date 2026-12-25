@@ -353,10 +353,10 @@ final readonly class TrendingStoryHistoryRepository
      */
     private function refreshLinks(array $storyIds, array $assignments): void
     {
-        $linkedMembers = array_column(array_merge(...array_map(
-            static fn (StoryAssignmentModel $assignment): array => $assignment->group->linkedMembers(),
-            $assignments,
-        )), null, 'entryId');
+        $linkedMembers = [];
+        foreach ($assignments as $assignment) {
+            $linkedMembers += array_column($assignment->group->linkedMembers(), null, 'entryId');
+        }
         foreach (array_chunk($storyIds, self::INSERT_ROWS) as $chunk) {
             /** @var list<StoredLinkRow> $rows */
             $rows = $this->connection()->fetchAllAssociative(

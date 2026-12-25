@@ -97,17 +97,22 @@ final readonly class TrendingFixtures
     public function postSharing(Feed $feed, string $title, string $effectiveDate, string $cardUrl): Entry
     {
         $post = $this->entry($feed, $title, $effectiveDate);
-        $this->entityManager->flush();
-        $this->entityManager->persist(new LinkCard(
+        $this->giveCard(
             $post,
-            0,
-            SharedLinks::of(
-                $this->entityManager,
-                new LinkCardContent($cardUrl, 'Card', null, null, (string) parse_url($cardUrl, PHP_URL_HOST)),
-            ),
-        ));
+            new LinkCardContent($cardUrl, 'Card', null, null, (string) parse_url($cardUrl, PHP_URL_HOST)),
+        );
 
         return $post;
+    }
+
+    /** Flushes first: a card copies its entry's id. */
+    public function giveCard(Entry $post, LinkCardContent $content): SharedLink
+    {
+        $this->entityManager->flush();
+        $link = SharedLinks::of($this->entityManager, $content);
+        $this->entityManager->persist(new LinkCard($post, 0, $link));
+
+        return $link;
     }
 
     /** A post sharing a link, with its card; flushes first, a card copies its entry's id. */
@@ -115,8 +120,7 @@ final readonly class TrendingFixtures
     {
         $post = $this->entry($feed, 'Worth a read', $effectiveDate);
         $post->setShareKind(ShareKind::Link);
-        $this->entityManager->flush();
-        $this->entityManager->persist(new LinkCard($post, 0, SharedLinks::of($this->entityManager, $card)));
+        $this->giveCard($post, $card);
 
         return $post;
     }
@@ -138,8 +142,7 @@ final readonly class TrendingFixtures
             new \DateTimeImmutable($effectiveDate),
             (new UrlNormalizer())->hash($postUrl),
         ));
-        $this->entityManager->flush();
-        $this->entityManager->persist(new LinkCard($post, 0, SharedLinks::of($this->entityManager, $card)));
+        $this->giveCard($post, $card);
 
         return $post;
     }

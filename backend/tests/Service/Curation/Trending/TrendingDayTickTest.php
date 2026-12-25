@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Service\Curation\Trending;
 
 use App\Entity\Entry;
-use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\TrendingStory;
 use App\Enum\SocialNetwork;
@@ -14,7 +13,6 @@ use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Tests\DbTestCase;
-use App\Tests\Support\SharedLinks;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingRuns;
 use App\Tests\Support\TrendingWiring;
@@ -283,7 +281,7 @@ final class TrendingDayTickTest extends DbTestCase
         $this->buildDay();
         [$storyId] = $this->storyIds();
         $card = new LinkCardContent('https://news.example.com/hafen', 'Hamburg steht still', null, null, 'News');
-        $this->entityManager->persist(new LinkCard($post, 0, SharedLinks::of($this->entityManager, $card)));
+        $this->fixtures->giveCard($post, $card);
         $this->fixtures->hafenstreik($this->fixtures->feed('delta'), 4, '2031-05-14 12:03:00');
         $this->fixtures->flush();
 

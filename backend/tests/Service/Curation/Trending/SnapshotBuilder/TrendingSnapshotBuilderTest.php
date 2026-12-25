@@ -6,9 +6,7 @@ namespace App\Tests\Service\Curation\Trending\SnapshotBuilder;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
-use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
-use App\Entity\SharedLink;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryFollow;
@@ -36,7 +34,6 @@ use App\Service\Curation\Trending\TrendingStoryFollowing;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CountingLockStore;
-use App\Tests\Support\SharedLinks;
 use App\Tests\Support\SimulatedFailure;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
@@ -534,10 +531,11 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     #[DataProvider('windows')]
     public function testAPostWhoseCardArrivesAfterItJoinedCountsAsSharingItsArticle(TrendingWindow $window): void
     {
-        $post = $this->postJoinedWithoutACard($window, '2031-05-14 08:00:00');
+        $post = $this->postJoinedWithoutACard($window);
         self::assertSame(['article_site' => null, 'shared_link_id' => null], $this->linkOf($post));
         self::assertSame([2], $this->shownOutletCounts($window));
-        $link = $this->giveCard($post, self::sharedTwice());
+        $link = $this->fixtures->giveCard($post, self::sharedTwice());
+        $this->fixtures->flush();
         $this->clock->modify('+1 hour');
 
         $this->builder()->build($this->ownerId(), $window);
@@ -552,29 +550,32 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     #[DataProvider('windows')]
     public function testACardArrivingLateMakesNoMemberNewAgain(TrendingWindow $window): void
     {
-        $post = $this->postJoinedWithoutACard($window, '2031-05-14 08:00:00');
+        $post = $this->postJoinedWithoutACard($window);
         $joinedAt = $this->joinedAtByEntry();
         $stories = $this->storyRows();
-        $this->giveCard($post, self::sharedTwice());
+        $this->fixtures->giveCard($post, self::sharedTwice());
+        $this->fixtures->flush();
         $this->clock->modify('+1 hour');
 
         $this->builder()->build($this->ownerId(), $window);
 
+        self::assertNotNull($this->linkOf($post)['article_site']);
         self::assertSame($joinedAt, $this->joinedAtByEntry());
         self::assertSame($stories, $this->storyRows());
     }
 
     public function testOldPostsWhoseCardsArriveTogetherMakeNoStoryRise(): void
     {
-        $posts = [$this->postJoinedWithoutACard(TrendingWindow::Day, '2031-05-14 08:00:00')];
+        $posts = [$this->postJoinedWithoutACard(TrendingWindow::Day)];
         foreach (['ben', 'cat'] as $handle) {
-            $posts[] = $this->postWithoutACard($handle, '2031-05-14 08:00:00');
+            $posts[] = $this->postWithoutACard($handle);
         }
         $this->fixtures->flush();
         $this->builder()->build($this->ownerId(), TrendingWindow::Day);
         foreach ($posts as $post) {
-            $this->giveCard($post, self::sharedTwice());
+            $this->fixtures->giveCard($post, self::sharedTwice());
         }
+        $this->fixtures->flush();
 
         $this->builder()->build($this->ownerId(), TrendingWindow::Day);
 
@@ -1485,33 +1486,24 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     }
 
     /** Two outlets and one post without a card make a story of the window. */
-    private function postJoinedWithoutACard(TrendingWindow $window, string $effectiveDate): Entry
+    private function postJoinedWithoutACard(TrendingWindow $window): Entry
     {
         $this->fixtures->hafenstreik($this->fixtures->feed('alpha'), 0, '2031-05-14 06:00:00');
         $this->fixtures->hafenstreik($this->fixtures->feed('beta'), 1, '2031-05-14 07:00:00');
-        $post = $this->postWithoutACard('ann', $effectiveDate);
+        $post = $this->postWithoutACard('ann');
         $this->fixtures->flush();
         $this->builder()->build($this->ownerId(), $window);
 
         return $post;
     }
 
-    private function postWithoutACard(string $handle, string $effectiveDate): Entry
+    private function postWithoutACard(string $handle): Entry
     {
         return $this->fixtures->hafenstreik(
             $this->fixtures->feed($handle, SocialNetwork::Lemmy),
             2,
-            $effectiveDate,
+            '2031-05-14 08:00:00',
         );
-    }
-
-    private function giveCard(Entry $post, LinkCardContent $content): SharedLink
-    {
-        $link = SharedLinks::of($this->entityManager, $content);
-        $this->entityManager->persist(new LinkCard($post, 0, $link));
-        $this->entityManager->flush();
-
-        return $link;
     }
 
     /** @return array{article_site: ?string, shared_link_id: ?int} */

@@ -420,6 +420,24 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertSame(['other.example', 'news.example'], $this->sites());
     }
 
+    public function testALateLinkReachesNoStoryOutsideTheSave(): void
+    {
+        [$one] = $this->entries(1);
+        $saved = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', $one);
+        $ownOther = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $one);
+        $reader = $this->fixtures->reader('other-reader@example.com');
+        $anothers = $this->fixtures->storyOf($reader, TrendingWindow::Day, '2031-05-14 10:00:00', $one);
+
+        $this->saveStaying($saved, new StoryMemberModel($one->requireId(), 101, 'news.example'));
+
+        self::assertSame(
+            [$saved->requireId() => 'news.example', $ownOther->requireId() => null, $anothers->requireId() => null],
+            $this->entityManager->getConnection()->fetchAllKeyValue(
+                'SELECT story_id, article_site FROM trending_story_entry ORDER BY story_id',
+            ),
+        );
+    }
+
     public function testASaveOverUnchangedLinksUpdatesNoMember(): void
     {
         [$one, $two] = $this->entries(2);
@@ -428,10 +446,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             new StoryMemberModel($one->requireId(), 101, str_repeat('a', 300), $linkId),
             new StoryMemberModel($two->requireId(), 101, null),
         ];
-        $storyId = $this->saveNew(
-            TrendingWindow::Day,
-            new TrendingStoryModel($members, self::utc('2031-05-14 08:00:00'), self::utc('2031-05-14 09:00:00')),
-        );
+        $storyId = $this->saveNew(TrendingWindow::Day, self::groupOf($members));
         $story = $this->entityManager->find(TrendingStory::class, $storyId);
         self::assertNotNull($story);
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
@@ -1121,11 +1136,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
     /** A day save of the story's group, all of it stored members. */
     private function saveStaying(TrendingStory $story, StoryMemberModel $member, StoryMemberModel ...$others): void
     {
-        $group = new TrendingStoryModel(
-            [$member, ...array_values($others)],
-            self::utc('2031-05-14 08:00:00'),
-            self::utc('2031-05-14 09:00:00'),
-        );
+        $group = self::groupOf([$member, ...array_values($others)]);
         $this->save(
             new StoryAssignmentModel($group, $story->requireId(), $group->entryIds()),
             $this->build(TrendingWindow::Day),
@@ -1157,11 +1168,17 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
     /** @param non-empty-list<int> $entryIds */
     private function group(array $entryIds, ?string $articleSite = null): TrendingStoryModel
     {
+        return self::groupOf(array_map(
+            static fn (int $entryId): StoryMemberModel => new StoryMemberModel($entryId, 101, $articleSite),
+            $entryIds,
+        ));
+    }
+
+    /** @param non-empty-list<StoryMemberModel> $members */
+    private static function groupOf(array $members): TrendingStoryModel
+    {
         return new TrendingStoryModel(
-            array_map(
-                static fn (int $entryId): StoryMemberModel => new StoryMemberModel($entryId, 101, $articleSite),
-                $entryIds,
-            ),
+            $members,
             self::utc('2031-05-14 08:00:00'),
             self::utc('2031-05-14 09:00:00'),
         );

@@ -10,10 +10,10 @@ makes it the usual case for Lemmy, not a rare one.
 ## Decided
 
 - **What is refreshed:** at the end of `TrendingStoryHistoryRepository::saveAll()`, every member the build groups whose
-  links name a story takes that site and link, in the story the group belongs to. Both values are compared, so a short
-  link that resolved late is corrected too.
+  links name a story takes that site and link, in the reader's stories that build saves. Both values are compared, so a
+  short link that resolves late to a story is corrected too.
 - **What is not:** a member whose links name no story now keeps what it has, so a card lost for a moment takes no
-  source away. A member no build groups any more, such as one older than the week, stays as it is; there is no backfill.
+  source away; a short link that turns out to land on a front page keeps the shortener's site, as before. A member no build groups any more, such as one older than the week, stays as it is; there is no backfill.
 - **When:** the full builds (Today hourly, Week every three hours) cover every grouped member. A day tick covers the
   stories it adds to; any other story waits for the next full build. A late card alone still starts no build or tick.
 - **`joined_at` does not move**, nor do the story's join times: the post is not new again on the story's page.
@@ -22,7 +22,7 @@ makes it the usual case for Lemmy, not a rare one.
 - **Rising:** unchanged. `settledSources()` dates a source by its entry's `effective_date`, not by when its card came.
   An old post counts as settled the moment it counts at all; a post of the last two hours may help a story rise, as it
   would have with its card in time.
-- **Ranking:** follows from the counts. A late sharer adds a sharing account, the second sort key after article
+- **Ranking:** follows from the counts. A late sharer adds a sharing account, the sort key after article
   sources, and its article's site can be the second site a story of posts needs to be shown (#2229, D11).
 
 ## Measured
