@@ -1,5 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { cssPixels } from '../../../shared/css-pixels';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { IconButtonDirective } from '../../../shared/icon-button/icon-button.directive';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
@@ -19,7 +28,9 @@ export class StoryActionsComponent {
 
   private readonly provided = inject(STORY_ACTIONS, { optional: true });
 
-  protected readonly actions = computed(() => {
+  private readonly group = viewChild<ElementRef<HTMLElement>>('group');
+
+  readonly actions = computed(() => {
     const actions = this.provided?.();
     if (!actions) return null;
     const story = this.story();
@@ -29,4 +40,16 @@ export class StoryActionsComponent {
       actions,
     };
   });
+
+  /** Its width now, and with the envelope a follow adds. */
+  measureWidths(): { shown: number; withEnvelope: number } {
+    const group = this.group()?.nativeElement;
+    if (!group) return { shown: 0, withEnvelope: 0 };
+    const shown = group.getBoundingClientRect().width;
+    const hasEnvelope = this.actions()?.inDigest != null;
+    if (hasEnvelope) return { shown, withEnvelope: shown };
+    const button = group.firstElementChild?.getBoundingClientRect().width ?? 0;
+    const gap = cssPixels(getComputedStyle(group).columnGap);
+    return { shown, withEnvelope: shown + gap + button };
+  }
 }

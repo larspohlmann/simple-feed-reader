@@ -22,6 +22,7 @@
 }
 
 .window,
+.window-short,
 .separator {
   flex: none;
   white-space: nowrap;
@@ -31,9 +32,20 @@
   display: none;
 }
 
+/* The label that does not show keeps its width, so the row can tell whether the long one would fit. */
+:host(:not(.short-window)) .window-short {
+  position: absolute;
+  visibility: hidden;
+}
+
+/* Clipped, so assistive tech still reads the long one. */
+:host(.short-window) .window {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
 @container (width < #{bp.$container-story-counts-narrow}) {
-  .words,
-  .rising-label {
+  .words {
     position: absolute;
     clip-path: inset(50%);
   }
@@ -41,9 +53,4 @@
   .number {
     display: inline;
   }
-}
-
-.rising-icon,
-.rising-label {
-  color: var(--accent);
 }

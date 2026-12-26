@@ -1,5 +1,5 @@
-import { Component, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { Component, WritableSignal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { aStory } from '../../../../testing/entry-testing';
 import { provideStoryActions } from '../../../../testing/story-actions-testing';
@@ -8,11 +8,18 @@ import { SelectionKind } from '../../query/query';
 import { TrendingStoryDto, TrendingWindow } from '../trending.models';
 import { STORY_ICON } from '../story';
 import { ListContext } from '../../state/list-context';
+import { STORY_ACTIONS, StoryActions } from '../story-actions/story-actions';
 import { StoryTitleComponent } from './story-title.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 @Component({ template: '' })
 class StoryListStubComponent {}
+
+let fixture: ComponentFixture<StoryTitleComponent>;
+const trendingSelection = signal<{ kind: 'trending'; window: TrendingWindow }>({
+  kind: 'trending',
+  window: 'day',
+});
 
 function mount(title: string, id = 12, synopsis: string | null = null): HTMLElement {
   return mountStory(aStory({ id, title, synopsis }));
@@ -23,6 +30,7 @@ function mountStory(
   kind: SelectionKind = 'trending',
   { linked = true, rising = false, unreadCount = 0, window = null as TrendingWindow | null } = {},
 ): HTMLElement {
+  if (window !== null) trendingSelection.set({ kind: 'trending', window });
   TestBed.configureTestingModule({
     imports: [StoryTitleComponent, provideTranslocoTesting()],
     providers: [
@@ -34,12 +42,12 @@ function mountStory(
         : [
             {
               provide: ListContext,
-              useValue: { selection: signal({ kind: 'trending', window }) },
+              useValue: { selection: trendingSelection },
             },
           ]),
     ],
   });
-  const fixture = TestBed.createComponent(StoryTitleComponent);
+  fixture = TestBed.createComponent(StoryTitleComponent);
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('linked', linked);
   fixture.componentRef.setInput('rising', rising);
@@ -114,6 +122,145 @@ describe('the unread count beside the glyph (#3104)', () => {
   });
 });
 
+describe('a rising story (#3279)', () => {
+  const glyphsOf = (element: HTMLElement) =>
+    [...element.querySelectorAll('.lead app-icon')].map((icon) => icon.textContent!.trim());
+
+  it('wears a flame in place of the story glyph, named by its tooltip and for assistive tech', () => {
+    const element = mountStory(aStory(), 'trending', { rising: true, unreadCount: 3 });
+    const flame = element.querySelector('.lead .rising')!;
+
+    expect(glyphsOf(element)).toEqual(['local_fire_department']);
+    expect(flame.getAttribute('role')).toBe('img');
+    expect(flame.getAttribute('aria-label')).toBe('Rising');
+    expect(flame.getAttribute('title')).toBe('Rising');
+    expect(flame.nextElementSibling!.classList.contains('unread')).toBe(true);
+  });
+
+  it('describes the link by it, ahead of the synopsis', () => {
+    const story = aStory({ id: 12, synopsis: 'Dockers walked out.' });
+    const element = mountStory(story, 'trending', { rising: true });
+
+    expect(element.querySelector('.lead .rising')!.id).toBe('story-rising-12');
+    expect(element.querySelector('a.story-link')!.getAttribute('aria-describedby')).toBe(
+      'story-rising-12 story-synopsis-12',
+    );
+  });
+
+  it('keeps the story glyph on a story that is not rising', () => {
+    const element = mountStory(aStory());
+
+    expect(glyphsOf(element)).toEqual([STORY_ICON]);
+    expect(element.querySelector('.rising')).toBeNull();
+  });
+});
+
+describe('the label before the counts (#3279)', () => {
+  const WIDTHS: readonly [string, number][] = [
+    ['window', 70],
+    ['window-short', 20],
+    ['count', 60],
+    ['separator', 4],
+    ['boxed', 32],
+  ];
+  let inDigest: WritableSignal<boolean | null>;
+
+  function widthOf(element: Element): number {
+    if (element.matches('.story-actions')) return element.childElementCount * 32;
+    if (element.textContent!.trim() === 'Last 7 days:') return 110;
+    return WIDTHS.find(([name]) => element.classList.contains(name))?.[1] ?? 0;
+  }
+
+  /** The counts take 194px with the long label and 144px with the short one, two buttons 64px and three 96px. */
+  function mountOnLine(width: number): HTMLElement {
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return { width: widthOf(this) } as DOMRect;
+    });
+    inDigest = signal(null);
+    const actions: StoryActions = {
+      follow: jest.fn(),
+      hide: jest.fn(),
+      isFollowed: () => inDigest() !== null,
+      digest: { inclusion: () => inDigest(), toggle: jest.fn() },
+    };
+    TestBed.overrideProvider(STORY_ACTIONS, { useValue: signal(actions) });
+    const element = mountStory(aStory({ outletCount: 7, shareCount: 2 }), 'trending', {
+      window: 'day',
+    });
+    TestBed.tick();
+    return element;
+  }
+
+  const isShort = (element: HTMLElement) =>
+    element.querySelector('app-story-source-count')!.classList.contains('short-window');
+
+  function follow(): void {
+    inDigest.set(false);
+    TestBed.tick();
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    { room: 'for everything', width: 300, before: false, followed: false },
+    { room: 'for everything but the envelope', width: 270, before: false, followed: true },
+    { room: 'for the envelope on a second line only', width: 230, before: false, followed: false },
+    { room: 'for less than the counts alone', width: 180, before: true, followed: true },
+  ])(
+    'with room $room, is short before a follow: $before, after: $followed',
+    ({ width, before, followed }) => {
+      const element = mountOnLine(width);
+      expect(isShort(element)).toBe(before);
+
+      follow();
+      expect(isShort(element)).toBe(followed);
+    },
+  );
+
+  it('keeps its label while the list is hidden and nothing has a size', () => {
+    const element = mountOnLine(300);
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0);
+
+    follow();
+
+    expect(isShort(element)).toBe(false);
+  });
+
+  it('is chosen anew for new counts', () => {
+    const element = mountOnLine(270);
+    follow();
+    expect(isShort(element)).toBe(true);
+
+    fixture.componentRef.setInput('story', aStory({ outletCount: 7, shareCount: 0 }));
+    TestBed.tick();
+
+    expect(isShort(element)).toBe(false);
+  });
+
+  it('is chosen anew for the other window, whose label has its own width', () => {
+    const element = mountOnLine(270);
+    expect(isShort(element)).toBe(false);
+
+    trendingSelection.set({ kind: 'trending', window: 'week' });
+    TestBed.tick();
+
+    expect(isShort(element)).toBe(true);
+  });
+
+  it('is long again once the envelope is gone', () => {
+    const element = mountOnLine(270);
+    follow();
+
+    inDigest.set(null);
+    TestBed.tick();
+
+    expect(isShort(element)).toBe(false);
+  });
+});
+
 it('shows the whole title, with no tooltip standing in for a cut line', () => {
   const heading = mount('A very long event headline').querySelector('h3.title');
 
@@ -176,18 +323,6 @@ it('opens the story over the current list but closes the open article (#2479)', 
 });
 
 describe("the card's counts and actions (#2435)", () => {
-  it('says a rising story is rising, beside its counts (#2906)', () => {
-    const element = mountStory(aStory(), 'trending', { rising: true });
-
-    expect(element.querySelector('app-story-source-count .rising-label')?.textContent?.trim()).toBe(
-      'Rising',
-    );
-  });
-
-  it('says nothing of rising when the card is not given it, as on the story page (#2906)', () => {
-    expect(mountStory(aStory()).querySelector('.rising-icon, .rising-label')).toBeNull();
-  });
-
   it('names how many feeds covered the story and how often it was shared', () => {
     const counts = mountStory(aStory({ outletCount: 7, shareCount: 2 })).querySelector(
       'app-story-source-count',

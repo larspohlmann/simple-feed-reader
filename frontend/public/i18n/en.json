@@ -1946,6 +1946,10 @@
       "day": "Last 24 h:",
       "week": "Last 7 days:"
     },
+    "trendingCountsShort": {
+      "day": "24h",
+      "week": "7 days"
+    },
     "trendingSources": "{{count}} sources",
     "trendingShares": "{{count}} shares",
     "trendingSharesOne": "1 share",

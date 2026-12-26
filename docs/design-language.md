@@ -554,7 +554,13 @@ The trending story header is a section front in both magazines, in the list and
 on the story page (`story-card.front`, #3082, #3094, #3096): the glyph centred on
 a hairline, a centred `--fs-2xl` title (midway to `--fs-xl` on a phone, still
 above the hero) and dates, a synopsis centred like the story page's when
-expanded (#3106), and the counts and actions on one centred line. Airy
+expanded (#3106), and the counts and actions on one centred line. A rising
+story wears a filled `--warning` flame in place of its glyph, in the list
+layout too, with "Rising" as its tooltip (#3279). Where the counts and
+the actions, the envelope of a followed story included, do not fit on one line,
+"Last 24 h:" shortens to "24h" (#3279). A row too long even for that breaks
+from the start, so a follow does not move it; only within a few pixels, where the
+short label saves less than the envelope takes, it still does. Airy
 (`front('.airy')`) draws no card: an `--airy-rule` line takes the block
 divider's place, the synopsis is italic, Hide, Follow and the digest envelope
 are bare, and a `--surface-0` band crosses the sheet between two stories

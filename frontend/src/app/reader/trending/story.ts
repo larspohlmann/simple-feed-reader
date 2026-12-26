@@ -10,6 +10,10 @@ export function storyTitleId(storyId: number): string {
   return `story-title-${storyId}`;
 }
 
+export function storyRisingId(storyId: number): string {
+  return `story-rising-${storyId}`;
+}
+
 export function storySynopsisId(storyId: number): string {
   return `story-synopsis-${storyId}`;
 }

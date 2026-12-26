@@ -1,9 +1,15 @@
 import { expect, Page, test } from '@playwright/test';
-import { presetLocalStorage, signInWithLayout, stubMePreferences } from './support/auth';
+import {
+  ACCOUNT_PREFERENCES,
+  presetLocalStorage,
+  signInWithLayout,
+  stubMePreferences,
+} from './support/auth';
 import { resolveColour } from './support/colour';
 import { measureToken } from './support/first-line';
 import { boxOf } from './support/geometry';
 import { entryWire, oneFeedJson, stubEntryStates } from './support/reader';
+import { aFollowedStoryWire } from '../src/testing/entry-testing';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
 import type { StoryPageDto, TrendingStoryDto } from '../src/app/reader/trending/trending.models';
 
@@ -24,12 +30,12 @@ const TYPICAL_COUNTS: Counts = {
   memberCount: 24,
   rising: false,
 };
-/** The widest counts the story header can carry: three-digit counts, rising, in the longest wording (es). */
+/** The widest counts the story header can carry: three-digit counts in the longest wording (es). */
 const WIDEST_COUNTS: Counts = {
   outletCount: 123,
   shareCount: 123,
   memberCount: 123,
-  rising: true,
+  rising: false,
 };
 
 type Dates = Pick<TrendingStoryDto, 'createdAt' | 'lastAddedAt'>;
@@ -87,12 +93,40 @@ function storyPage(id: number): StoryPageDto {
   };
 }
 
+/** Counts that leave room for two icons beside them on a 390px phone at 120% text size, but not for three. */
+const TIGHT_COUNTS: Counts = { outletCount: 15, shareCount: 19, memberCount: 28, rising: true };
+
+/** Keeps the follows of the test itself, with the digest on, so a followed story shows its envelope. */
+async function stubFollowing(page: Page): Promise<void> {
+  const followed = new Set<number>();
+  await page.route(
+    (url) => /^\/api\/trending\/stories\/\d+\/follow$/.test(url.pathname),
+    (route) => {
+      const id = Number(new URL(route.request().url()).pathname.split('/').at(-2));
+      if (route.request().method() === 'DELETE') followed.delete(id);
+      else followed.add(id);
+      return route.fulfill({ status: 204 });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/trending/followed',
+    (route) =>
+      route.fulfill({
+        json: {
+          stories: [...followed].map((id) => aFollowedStoryWire({ id, headline: TITLE })),
+        },
+      }),
+  );
+}
+
 interface Opening {
   readonly layout?: 'magazine' | 'list';
   readonly magazineStyle?: 'airy' | 'boxed';
   readonly counts?: Counts;
   readonly dates?: Dates;
   readonly lang?: string;
+  readonly digestOn?: boolean;
+  readonly textSize?: number;
 }
 
 async function openTrending(page: Page, opening: Opening): Promise<void> {
@@ -102,6 +136,8 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
     counts = TYPICAL_COUNTS,
     dates = RECENT_DATES,
     lang = 'en',
+    digestOn = false,
+    textSize = 100,
   } = opening;
   await stubEntryStates(page, STORY_IDS.map(leadOf));
   await page.route(
@@ -126,12 +162,13 @@ async function openTrending(page: Page, opening: Opening): Promise<void> {
       return route.fulfill({ status: 200, json: storyPage(id) });
     },
   );
-  await page.route(
-    (url) => url.pathname === '/api/trending/followed',
-    (route) => route.fulfill({ status: 200, json: { stories: [] } }),
-  );
-  await stubMePreferences(page, () => ({ magazineStyle }));
-  await presetLocalStorage(page, { 'sfr.theme': 'light' });
+  await stubFollowing(page);
+  await stubMePreferences(page, () => ({
+    magazineStyle,
+    theme: 'classic',
+    digest: { ...ACCOUNT_PREFERENCES.digest, enabled: digestOn },
+  }));
+  await presetLocalStorage(page, { 'sfr.theme': 'light', 'sfr.textSize': String(textSize) });
   test.skip(
     !(await signInWithLayout(page, layout)),
     'seeded admin login unavailable (run app:e2e:seed-admin against the stack)',
@@ -257,6 +294,44 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
       await expect(title.locator('.title')).toHaveCSS('font-size', `${phoneSize}px`);
       await expect(title.locator('app-story-source-count .number').first()).toBeHidden();
     });
+
+    test.describe('the label before the counts (#3279)', () => {
+      const footOf = (page: Page) => airyTitles(page).first().locator('.story-foot');
+      const shortLabelOf = (page: Page) => footOf(page).locator('.window-short');
+
+      test('shortens only while the envelope needs the room, and the row keeps its height', async ({
+        page,
+      }) => {
+        await openTrending(page, { counts: TIGHT_COUNTS, digestOn: true, textSize: 120 });
+        const foot = footOf(page);
+        const before = await boxOf(foot);
+        await expect(shortLabelOf(page)).toBeHidden();
+        await expect(airyTitles(page).first().locator('.lead .rising')).toHaveAttribute(
+          'title',
+          'Rising',
+        );
+
+        await foot.getByRole('button', { name: 'Follow story' }).click();
+        await expect(foot.getByRole('button', { name: 'Include in digest' })).toBeVisible();
+        await expect(shortLabelOf(page)).toBeVisible();
+        await expect(shortLabelOf(page)).toHaveText('24h');
+        expect((await boxOf(foot)).height).toBe(before.height);
+
+        await foot.getByRole('button', { name: 'Unfollow story' }).click();
+        await expect(foot.getByRole('button', { name: 'Include in digest' })).toHaveCount(0);
+        await expect(shortLabelOf(page)).toBeHidden();
+      });
+
+      test('stays long on a followed story whose counts leave room', async ({ page }) => {
+        await openTrending(page, { digestOn: true });
+        const foot = footOf(page);
+
+        await foot.getByRole('button', { name: 'Follow story' }).click();
+        await expect(foot.getByRole('button', { name: 'Include in digest' })).toBeVisible();
+
+        await expect(shortLabelOf(page)).toBeHidden();
+      });
+    });
   });
 
   test.describe('narrow phone', () => {
@@ -296,7 +371,7 @@ test.describe('the trending story header in the airy magazine (#3082)', () => {
     test('the list layout cuts off none of the widest counts (#3214)', async ({ page }) => {
       await openTrending(page, { layout: 'list', counts: WIDEST_COUNTS, lang: 'es' });
       const counts = page.locator('app-story-title app-story-source-count').first();
-      await expect(counts.locator('.rising-label')).toHaveText('En auge');
+      await expect(counts.locator('.words').last()).toHaveText('compartido 123 veces');
       const column = await boxOf(counts);
 
       for (const part of await counts.locator('.window, .count').all()) {

@@ -1,7 +1,12 @@
 @if (actions(); as shown) {
   @let followed = shown.followed;
   @let inDigest = shown.inDigest;
-  <span class="story-actions" role="group" [attr.aria-label]="'reader.storyActions' | transloco">
+  <span
+    class="story-actions"
+    role="group"
+    #group
+    [attr.aria-label]="'reader.storyActions' | transloco"
+  >
     <button
       type="button"
       appIconButton

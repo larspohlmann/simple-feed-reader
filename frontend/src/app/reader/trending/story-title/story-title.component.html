@@ -4,6 +4,7 @@
     [title]="story().title"
     [synopsis]="rowSynopsis() ? null : story().synopsis"
     [unreadCount]="unreadCount()"
+    [rising]="rising()"
   >
     <app-story-dates storyMeta [story]="story()" [postCount]="postCount()" />
   </app-story-headline>
@@ -16,7 +17,7 @@
     [queryParams]="storyListQueryParams"
     queryParamsHandling="merge"
     [attr.aria-labelledby]="titleId()"
-    [attr.aria-describedby]="synopsisId()"
+    [attr.aria-describedby]="descriptionIds()"
   >
     <ng-container [ngTemplateOutlet]="headline" />
   </a>
@@ -45,7 +46,11 @@
     }
   </div>
 }
-<div class="story-foot">
-  <app-story-source-count [story]="story()" [rising]="rising()" [window]="countsWindow()" />
+<div class="story-foot" #foot>
+  <app-story-source-count
+    [story]="story()"
+    [window]="countsWindow()"
+    [shortWindow]="shortWindow()"
+  />
   <app-story-actions [story]="story()" />
 </div>

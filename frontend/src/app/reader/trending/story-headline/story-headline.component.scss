@@ -23,6 +23,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.rising {
+  color: var(--warning);
+}
+
 .text {
   display: flex;
   flex: 1;
