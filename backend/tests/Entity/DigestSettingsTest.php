@@ -8,6 +8,7 @@ use App\Entity\DigestSettings;
 use App\Entity\User;
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
 use App\Tests\Support\UnsavedUserSettings;
 use PHPUnit\Framework\TestCase;
 
@@ -23,6 +24,11 @@ final class DigestSettingsTest extends TestCase
         self::assertSame(8, $settings->getSendHour());
         self::assertSame(1, $settings->getWeekday());
         self::assertNull($settings->getLastSentAt());
+    }
+
+    public function testImagesAreEmbeddedByDefault(): void
+    {
+        self::assertSame(DigestImageDelivery::Embedded, UnsavedUserSettings::digest()->getImageDelivery());
     }
 
     public function testItKeepsWhatItIsGiven(): void

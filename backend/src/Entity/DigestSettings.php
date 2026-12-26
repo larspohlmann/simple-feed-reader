@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
 use App\Repository\DigestSettingsRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -25,6 +26,9 @@ final class DigestSettings
 
     #[ORM\Column(length: 10, enumType: DigestFormat::class, options: ['default' => 'html'])]
     private DigestFormat $format = DigestFormat::Html;
+
+    #[ORM\Column(length: 10, enumType: DigestImageDelivery::class, options: ['default' => 'embedded'])]
+    private DigestImageDelivery $imageDelivery = DigestImageDelivery::Embedded;
 
     /** The local hour (0–23) the digest is sent, interpreted in the instance timezone. */
     #[ORM\Column(type: Types::SMALLINT, options: ['default' => 8])]
@@ -66,6 +70,16 @@ final class DigestSettings
     public function setFormat(DigestFormat $format): void
     {
         $this->format = $format;
+    }
+
+    public function getImageDelivery(): DigestImageDelivery
+    {
+        return $this->imageDelivery;
+    }
+
+    public function setImageDelivery(DigestImageDelivery $imageDelivery): void
+    {
+        $this->imageDelivery = $imageDelivery;
     }
 
     public function getSendHour(): int

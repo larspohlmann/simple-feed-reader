@@ -7,6 +7,7 @@ namespace App\Tests\Service\Identity\Account;
 use App\Entity\ReadingSettingsChange;
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
 use App\Enum\Handedness;
 use App\Enum\MagazineStyle;
 use App\Enum\SupportedLocale;
@@ -94,7 +95,14 @@ final class AccountPreferencesWriterTest extends DbTestCase
 
         $this->writer()->changeDigest(
             $user,
-            new DigestConfigurationModel(true, DigestCadence::Weekly, 7, 3, DigestFormat::Text),
+            new DigestConfigurationModel(
+                true,
+                DigestCadence::Weekly,
+                7,
+                3,
+                DigestFormat::Text,
+                DigestImageDelivery::Embedded,
+            ),
         );
 
         $settings = StoredUserSettings::digest($this->entityManager, $this->reload($user));

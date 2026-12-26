@@ -102,6 +102,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
                     'enabled' => false,
                     'cadence' => 'daily',
                     'format' => 'html',
+                    'imageDelivery' => 'embedded',
                     'sendHour' => 8,
                     'weekday' => 1,
                     'timezone' => 'UTC',

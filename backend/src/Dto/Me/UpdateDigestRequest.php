@@ -6,6 +6,7 @@ namespace App\Dto\Me;
 
 use App\Enum\DigestCadence;
 use App\Enum\DigestFormat;
+use App\Enum\DigestImageDelivery;
 use App\Service\Outbound\Mail\Digest\Model\DigestConfigurationModel;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -23,6 +24,7 @@ final readonly class UpdateDigestRequest
         #[Assert\Range(min: 1, max: 7)]
         public int $weekday,
         public DigestFormat $format,
+        public DigestImageDelivery $imageDelivery,
     ) {
     }
 
@@ -34,6 +36,7 @@ final readonly class UpdateDigestRequest
             sendHour: $this->sendHour,
             weekday: $this->weekday,
             format: $this->format,
+            imageDelivery: $this->imageDelivery,
         );
     }
 }

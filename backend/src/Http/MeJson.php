@@ -64,6 +64,7 @@ final class MeJson
                 'enabled' => $settings->digest->isEnabled(),
                 'cadence' => $settings->digest->getCadence()->value,
                 'format' => $settings->digest->getFormat()->value,
+                'imageDelivery' => $settings->digest->getImageDelivery()->value,
                 'sendHour' => $settings->digest->getSendHour(),
                 'weekday' => $settings->digest->getWeekday(),
                 'timezone' => $instanceTimezone,

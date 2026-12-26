@@ -198,6 +198,7 @@ final class MeControllerTest extends ApiTestCase
                     'enabled' => false,
                     'cadence' => 'daily',
                     'format' => 'html',
+                    'imageDelivery' => 'embedded',
                     'sendHour' => 8,
                     'weekday' => 1,
                     'timezone' => 'UTC',
@@ -234,14 +235,22 @@ final class MeControllerTest extends ApiTestCase
         $this->patch(
             $client,
             '/api/me/digest',
-            ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 3, 'format' => 'text'],
+            [
+                'enabled' => true,
+                'cadence' => 'weekly',
+                'sendHour' => 9,
+                'weekday' => 3,
+                'format' => 'text',
+                'imageDelivery' => 'embedded',
+            ],
         );
         $expected = '{"scrapeFallbackEnabled":true,"magazineStyle":"airy","sidebarStyle":"boxed","theme":"classic",'
             . '"handedness":"left","readingWidth":"wide",'
             . '"passkeyOfferAnswered":true,"trendingEnabled":false,"confirmMarkRead":false,"articleLinkMenu":true,'
             . '"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
             . '"sharing":{"enabled":false,"hiddenTargets":["x","email"],"rememberShares":false},'
-            . '"digest":{"enabled":true,"cadence":"weekly","format":"text","sendHour":9,"weekday":3,"timezone":"UTC"}}';
+            . '"digest":{"enabled":true,"cadence":"weekly","format":"text","imageDelivery":"embedded",'
+            . '"sendHour":9,"weekday":3,"timezone":"UTC"}}';
         self::assertSame($expected, json_encode($this->payload($client)['preferences'], \JSON_THROW_ON_ERROR));
 
         $client->request('GET', '/api/me');

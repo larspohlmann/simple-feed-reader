@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\User;
+use App\Enum\DigestImageDelivery;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\StoredUserSettings;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Includes first-enable seeding: an account's first digest covers only entries that arrive after it opts in. */
 final class MeDigestControllerTest extends ApiTestCase
@@ -22,7 +25,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 3, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'weekly',
+                    'sendHour' => 9,
+                    'weekday' => 3,
+                    'format' => 'html',
+                    'imageDelivery' => 'linked',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -35,6 +45,7 @@ final class MeDigestControllerTest extends ApiTestCase
                 'enabled' => true,
                 'cadence' => 'weekly',
                 'format' => 'html',
+                'imageDelivery' => 'linked',
                 'sendHour' => 9,
                 'weekday' => 3,
                 'timezone' => 'UTC',
@@ -45,7 +56,9 @@ final class MeDigestControllerTest extends ApiTestCase
         $this->entityManager()->clear();
         $reloaded = $this->users()->find($user->getId());
         self::assertInstanceOf(User::class, $reloaded);
-        self::assertTrue(StoredUserSettings::digest($this->entityManager(), $reloaded)->isEnabled());
+        $stored = StoredUserSettings::digest($this->entityManager(), $reloaded);
+        self::assertTrue($stored->isEnabled());
+        self::assertSame(DigestImageDelivery::Linked, $stored->getImageDelivery());
     }
 
     public function testTheLowestAndHighestValidSendHoursAreAccepted(): void
@@ -58,7 +71,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 0, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => 0,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -69,7 +89,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 23, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => 23,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -91,7 +118,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => -1, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => -1,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -113,7 +147,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 30, 'weekday' => 3, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'weekly',
+                    'sendHour' => 30,
+                    'weekday' => 3,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -135,7 +176,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 7, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'weekly',
+                    'sendHour' => 9,
+                    'weekday' => 7,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -158,7 +206,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 8, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'weekly',
+                    'sendHour' => 9,
+                    'weekday' => 8,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -180,7 +235,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 9, 'weekday' => 0, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'weekly',
+                    'sendHour' => 9,
+                    'weekday' => 0,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -202,12 +264,48 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'hourly', 'sendHour' => 9, 'weekday' => 3, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'hourly',
+                    'sendHour' => 9,
+                    'weekday' => 3,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
 
         self::assertResponseStatusCodeSame(422);
+        self::assertStringStartsWith(
+            'application/problem+json',
+            (string) $client->getResponse()->headers->get('Content-Type'),
+        );
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function missingOrUnknownImageDeliveries(): iterable
+    {
+        yield 'absent' => [[]];
+        yield 'unknown' => [['imageDelivery' => 'ftp']];
+    }
+
+    /** @param array<string, string> $imageDelivery */
+    #[DataProvider('missingOrUnknownImageDeliveries')]
+    public function testAMissingOrUnknownImageDeliveryIsRejected(array $imageDelivery): void
+    {
+        $client = static::createClient();
+        $this->signIn($client, 'digest-bad-images@example.test');
+        $configuration = ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'];
+
+        $client->request(
+            'PATCH',
+            '/api/me/digest',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode([...$configuration, ...$imageDelivery], \JSON_THROW_ON_ERROR),
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringStartsWith(
             'application/problem+json',
             (string) $client->getResponse()->headers->get('Content-Type'),
@@ -227,7 +325,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => 8,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -251,7 +356,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => 8,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -268,7 +380,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'weekly', 'sendHour' => 10, 'weekday' => 5, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'weekly',
+                    'sendHour' => 10,
+                    'weekday' => 5,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -292,7 +411,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => 8,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -309,7 +435,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => false, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => false,
+                    'cadence' => 'daily',
+                    'sendHour' => 8,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -320,7 +453,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => 8,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
@@ -342,7 +482,14 @@ final class MeDigestControllerTest extends ApiTestCase
             '/api/me/digest',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(
-                ['enabled' => true, 'cadence' => 'daily', 'sendHour' => 8, 'weekday' => 1, 'format' => 'html'],
+                [
+                    'enabled' => true,
+                    'cadence' => 'daily',
+                    'sendHour' => 8,
+                    'weekday' => 1,
+                    'format' => 'html',
+                    'imageDelivery' => 'embedded',
+                ],
                 \JSON_THROW_ON_ERROR,
             ),
         );
