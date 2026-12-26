@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 import { map } from 'rxjs';
 import { PendingDigestChoices } from '../../reader/state/pending-digest-choices';
-import { ReaderListReload } from '../../reader/state/reader-list-reload.service';
+import { HiddenEntriesReload } from '../../reader/state/hidden-entries-reload.service';
 import { WatchedList } from '../watched-list';
 import { LabelRuleDto, RuleChange, RuleDto, RulesApi } from './rules-api';
 
@@ -9,13 +9,13 @@ import { LabelRuleDto, RuleChange, RuleDto, RulesApi } from './rules-api';
 @Injectable({ providedIn: 'root' })
 export class RulesStore {
   private readonly api = inject(RulesApi);
-  private readonly listReload = inject(ReaderListReload);
+  private readonly hiddenEntriesReload = inject(HiddenEntriesReload);
 
   private readonly list = new WatchedList<RuleDto>({
     list: () => this.api.list().pipe(map(({ rules }) => rules)),
     isUnfinished: (rule) => rule.matching,
     adopted: (before, fresh) => {
-      if (this.hasFinishedMatching(before, fresh)) this.listReload.reload();
+      if (this.hasFinishedMatching(before, fresh)) this.hiddenEntriesReload.reload();
     },
   });
   private readonly digestChoices = new PendingDigestChoices({
@@ -43,7 +43,7 @@ export class RulesStore {
       return change.type === 'saved' ? [...others, change.rule] : others;
     });
     this.list.followChange();
-    this.listReload.reload();
+    this.hiddenEntriesReload.reload();
   }
 
   setIncludeInDigest(id: number, value: boolean): void {

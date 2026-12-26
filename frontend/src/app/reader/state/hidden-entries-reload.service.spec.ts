@@ -4,10 +4,10 @@ import {
   stubTrendingCount,
 } from '../../../testing/trending-count-testing';
 import { EntriesStore } from './entries.store';
-import { ReaderListReload } from './reader-list-reload.service';
+import { HiddenEntriesReload } from './hidden-entries-reload.service';
 import { ReadingCounts } from './reading-counts.service';
 
-describe('ReaderListReload', () => {
+describe('HiddenEntriesReload', () => {
   it('reloads the open list, the sidebar counts with labels, and the trending count', () => {
     const entries = { reload: jest.fn() };
     const readingCounts = { reloadWithLabels: jest.fn() };
@@ -20,7 +20,7 @@ describe('ReaderListReload', () => {
       ],
     });
 
-    TestBed.inject(ReaderListReload).reload();
+    TestBed.inject(HiddenEntriesReload).reload();
 
     expect(entries.reload).toHaveBeenCalledTimes(1);
     expect(readingCounts.reloadWithLabels).toHaveBeenCalledTimes(1);

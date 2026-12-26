@@ -5,7 +5,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { ListAutoplayService } from '../../core/preferences/list-autoplay.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { PREFERENCES_WRITER } from '../../core/preferences/preferences-writer';
-import { ReaderListReload } from '../../reader/state/reader-list-reload.service';
+import { HiddenEntriesReload } from '../../reader/state/hidden-entries-reload.service';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { PreferencesSectionComponent } from './preferences-section.component';
@@ -14,7 +14,7 @@ import en from '../../../../public/i18n/en.json';
 describe('PreferencesSectionComponent', () => {
   let saveFailed: ReturnType<typeof signal<boolean>>;
   let preferences: PreferencesService;
-  const listReload = { reload: jest.fn() };
+  const hiddenEntriesReload = { reload: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -29,7 +29,7 @@ describe('PreferencesSectionComponent', () => {
       providers: [
         provideAccountIdentity(),
         { provide: LanguageService, useValue: { lang: signal('en'), set: jest.fn(), saveFailed } },
-        { provide: ReaderListReload, useValue: listReload },
+        { provide: HiddenEntriesReload, useValue: hiddenEntriesReload },
       ],
     });
     preferences = TestBed.inject(PreferencesService);
@@ -221,12 +221,12 @@ describe('PreferencesSectionComponent', () => {
     (fixture.nativeElement.querySelector('#hide-shorts-toggle') as HTMLInputElement).click();
 
     expect(write).toHaveBeenCalledWith({ hideShorts: true });
-    expect(listReload.reload).not.toHaveBeenCalled();
+    expect(hiddenEntriesReload.reload).not.toHaveBeenCalled();
 
     fixture.destroy();
     answer.next(true);
 
-    expect(listReload.reload).toHaveBeenCalledTimes(1);
+    expect(hiddenEntriesReload.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows a banner and keeps the lists when the Shorts choice could not be saved', () => {
@@ -239,6 +239,6 @@ describe('PreferencesSectionComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain(en.settings.hideShortsSaveFailed);
-    expect(listReload.reload).not.toHaveBeenCalled();
+    expect(hiddenEntriesReload.reload).not.toHaveBeenCalled();
   });
 });

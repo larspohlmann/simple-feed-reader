@@ -3,9 +3,9 @@ import { TrendingCountStore } from '../trending/trending-count.store';
 import { EntriesStore } from './entries.store';
 import { ReadingCounts } from './reading-counts.service';
 
-/** For a change that alters which entries the lists and counts hold. */
+/** Reloads the lists and counts after a rule or the Shorts switch changed what is hidden from them. */
 @Injectable({ providedIn: 'root' })
-export class ReaderListReload {
+export class HiddenEntriesReload {
   private readonly entries = inject(EntriesStore);
   private readonly readingCounts = inject(ReadingCounts);
   private readonly trendingCount = inject(TrendingCountStore);
